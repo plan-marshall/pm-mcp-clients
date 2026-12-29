@@ -30,10 +30,12 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.regex.Pattern;
 import org.jline.terminal.Size;
 import org.jline.terminal.impl.DumbTerminal;
 
 import de.planmarshall.api.json.JsonTree;
+import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.testsupport.RuntimeFixture;
 
 import org.junit.jupiter.api.AfterEach;
@@ -136,7 +138,7 @@ class AnswerDecisionPromptTest {
             var code = run(locale, "?r\n" + leaveKey(locale) + "\n", "answer", "Q-009");
 
             assertAll(
-                                () -> assertEquals(0, code, err.toString()),
+                                () -> assertEquals(3, code, err.toString()),
                                 () -> assertTrue(out.toString().contains(line), out.toString()),
                                 () -> assertTrue(terminalText.toString().contains(key), terminalText.toString()),
                                 () -> assertTrue(acts.isEmpty(), acts.toString()));
@@ -174,7 +176,7 @@ class AnswerDecisionPromptTest {
             var code = run("en", "x\nq\n", "answer", "Q-030");
 
             assertAll(
-                                () -> assertEquals(0, code, err.toString()),
+                                () -> assertEquals(3, code, err.toString()),
                                 () -> assertFalse(terminalText.toString().contains("x) none fits"), terminalText.toString()),
                                 () -> assertTrue(out.toString().contains("x is not offered here: 1-2, h, l, ?, q"),
                                                     out.toString()),
@@ -282,7 +284,7 @@ class AnswerDecisionPromptTest {
             var code = run(locale, input + "\n" + leaveKey(locale) + "\n", "answer", "Q-007");
 
             assertAll(
-                                () -> assertEquals(0, code, err.toString()),
+                                () -> assertEquals(3, code, err.toString()),
                                 () -> assertTrue(out.toString().contains(expected), out.toString()),
                                 () -> assertFalse(out.toString().contains("Please choose a valid option"), out.toString()),
                                 () -> assertFalse(out.toString().contains("Bitte wähle eine gültige Option"), out.toString()),
@@ -297,6 +299,82 @@ class AnswerDecisionPromptTest {
             run("en", "\nq\n", "answer", "Q-009");
 
             assertTrue(out.toString().contains("Enter does nothing here; type one of the keys."), out.toString());
+        }
+    }
+
+    @Nested
+    @DisplayName("CR2-137: every confirmation of a decision names the way out and takes it")
+    class ConfirmationNamesLeave {
+
+        @ParameterizedTest(name = "{0}: {1} at {3}")
+        @CsvSource(delimiter = '|', value = {
+                            "en | Q-009 | irreversible | 2    | b) back   q) leave   ?      | zz is not offered here: Enter, b, q, ?",
+                            "de | Q-009 | irreversible | 2    | z) zurück   v) verlassen   ? | zz wird hier nicht angeboten: Enter, z, v, ?",
+                            "en | Q-007 | reversible   | x    | b) back   q) leave   ?      | zz is not offered here: Enter, b, q, ?",
+                            "de | Q-007 | reversible   | x    | z) zurück   v) verlassen   ? | zz wird hier nicht angeboten: Enter, z, v, ?"})
+        @DisplayName("a confirmation shows leave and ?, and leaving sends nothing")
+        void confirmationNamesLeave(String locale, String id, String reversibility, String choice, String keys,
+                            String refused) throws Exception {
+            serve(id, asked(id, reversibility, true));
+
+            // The Enter behind the leave key would decide, had the key not left: the end of the input ends with 3 too.
+            var code = run(locale, choice + "\nzz\n?\n" + leaveKey(locale) + "\n\n", "answer", id);
+
+            assertAll(
+                                () -> assertEquals(3, code, err.toString()),
+                                () -> assertTrue(unwrapped(terminalText.toString()).contains(keys), terminalText.toString()),
+                                () -> assertTrue(out.toString().contains(refused), out.toString()),
+                                () -> assertFalse(out.toString().contains("? is not offered"), out.toString()),
+                                () -> assertFalse(out.toString().contains("? wird hier nicht"), out.toString()),
+                                () -> assertTrue(acts.isEmpty(), acts.toString()));
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @CsvSource(delimiter = '|', value = {
+                            "en | 1-2) change a part   q) leave   ?",
+                            "de | 1-2) ändere einen Teil   v) verlassen   ?"})
+        @DisplayName("the confirmation of several parts shows leave")
+        void partsNameLeave(String locale, String keys) throws Exception {
+            serve("Q-021", twoParts("reversible"));
+
+            // As above: the Enter behind the leave key would decide, had the key not left.
+            var code = run(locale, "2\n1\n" + leaveKey(locale) + "\n\n", "answer", "Q-021");
+
+            assertAll(
+                                () -> assertEquals(3, code, err.toString()),
+                                () -> assertTrue(unwrapped(terminalText.toString()).contains(keys), terminalText.toString()),
+                                () -> assertTrue(acts.isEmpty(), acts.toString()));
+        }
+
+        /** The prompt as one line: a narrow terminal breaks it between its keys. */
+        private static String unwrapped(String shown) {
+            return String.join("   ", shown.lines().map(String::strip).filter(row -> !row.isEmpty()).toList());
+        }
+    }
+
+    @Nested
+    @DisplayName("CR2-137: a line of the operator's own names leave and ?, and takes neither as its text")
+    class FieldNamesLeave {
+
+        @ParameterizedTest(name = "{0}: {1}")
+        @CsvSource(delimiter = '|', value = {
+                            "en | w | Your answer (Enter sends it)   q) leave   ?",
+                            "de | w | Deine Antwort (Enter sendet sie)   v) verlassen   ?",
+                            "en | m | Your note   q) leave   ?",
+                            "de | n | Deine Notiz   v) verlassen   ?"})
+        @DisplayName("? explains and asks again, the leave key ends the decision and sends nothing")
+        void fieldNamesLeave(String locale, String key, String prompt) throws Exception {
+            serve("Q-007", asked("Q-007", "reversible", true));
+
+            var code = run(locale, key + "\n?\n" + leaveKey(locale) + "\n", "answer", "Q-007");
+
+            assertAll(
+                                () -> assertEquals(3, code, err.toString()),
+                                () -> assertEquals(2, terminalText.toString().split(Pattern.quote(prompt), -1).length - 1,
+                                                    terminalText.toString()),
+                                () -> assertTrue(out.toString().contains(MessageCatalogue.format(locale,
+                                                    "operator.dialogue.field_explain", Map.of())), out.toString()),
+                                () -> assertTrue(acts.isEmpty(), acts.toString()));
         }
     }
 
@@ -325,7 +403,7 @@ class AnswerDecisionPromptTest {
             var code = run(locale, act + "\n" + leave + "\n", "answer", "WR-7");
 
             assertAll(
-                                () -> assertEquals(0, code, err.toString()),
+                                () -> assertEquals(3, code, err.toString()),
                                 () -> assertTrue(out.toString().contains(expected), out.toString()),
                                 () -> assertTrue(acts.isEmpty(), acts.toString()));
         }
@@ -343,13 +421,24 @@ class AnswerDecisionPromptTest {
         }
 
         @Test
+        @DisplayName("CR2-130: ? at the reason explains it, asks again, and is never the reason")
+        void explainIsNoReason() {
+            var code = run("en", "y\n?\nq\n", "answer", "WR-7");
+
+            assertAll(
+                                () -> assertEquals(3, code, err.toString()),
+                                () -> assertTrue(out.toString().contains("Type why; the reason is recorded with your answer."), out.toString()),
+                                () -> assertTrue(acts.isEmpty(), acts.toString()));
+        }
+
+        @Test
         @DisplayName("nothing is sent until a real reason is typed, and the prompt names back and leave")
         void realReasonIsSent() {
             var code = run("en", "y\n\nb\ny\n" + reason + "\n", "answer", "WR-7");
 
             assertAll(
                                 () -> assertEquals(0, code, err.toString()),
-                                () -> assertTrue(terminalText.toString().contains("Reason (required):   b) back   q) leave"),
+                                () -> assertTrue(terminalText.toString().contains("Reason (required)   b) back   q) leave   ?"),
                                                     terminalText.toString()),
                                 () -> assertTrue(out.toString().contains("A reason is required."), out.toString()),
                                 () -> assertEquals(1, acts.size(), acts.toString()),
@@ -360,6 +449,23 @@ class AnswerDecisionPromptTest {
 
     private static String leaveKey(String locale) {
         return "de".equals(locale) ? "v" : "q";
+    }
+
+    @Test
+    @DisplayName("a percent sign in the recommended answer stands in the prompt as it was written")
+    void percentIsNoPattern() throws Exception {
+        var option = letters(6) + " 100%done";
+        serve("Q-041", """
+                            {"id": "Q-041", "title": "%s", "subject": "plan fix-relay", "scope": "plan", "plan": "fix-relay",
+                             "blocks": "plan", "reversibility": "reversible",
+                             "parts": [{"part_id": "1", "question": "%s", "recommendation": "1",
+                               "recommending_role": "implement", "recommendation_rationale": "%s",
+                               "options": [{"key": "1", "label": "%s"}, {"key": "2", "label": "%s"}]}]}
+                            """.formatted(letters(8), letters(8), letters(9), option, letters(5)));
+
+        run("en", "q\n", "answer", "Q-041");
+
+        assertTrue(terminalText.toString().contains(option + "? [Enter]"), terminalText.toString());
     }
 
     private void serve(String id, String envelope) throws IOException {

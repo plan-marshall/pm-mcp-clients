@@ -29,6 +29,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import org.jline.terminal.impl.DumbTerminal;
 
 import de.planmarshall.api.testsupport.FakeRuntimeServer;
@@ -294,16 +295,18 @@ class EpicCommandTest {
     }
 
     @Test
-    @DisplayName("epic <id> prints a malformed process body as it came")
-    void malformedProcessBodyFallsBack() throws Exception {
+    @DisplayName("CC-132: epic <id> says that an answer it cannot read is not readable, and prints no raw body")
+    void malformedProcessBodyIsUnreadable() throws Exception {
         var epicId = Generators.letterStrings(6, 12).next();
         var body = "{\"epic_id\":\"" + epicId + "\",\"running_plans\":[";
         serveEpicProcess(epicId, body);
 
         int code = execute("epic", epicId);
         assertAll(
-                            () -> assertEquals(0, code, err.toString()),
-                            () -> assertTrue(out.toString().contains(body), out.toString())
+                            () -> assertEquals(1, code, err.toString()),
+                            () -> assertFalse(out.toString().contains("running_plans"), out.toString()),
+                            () -> assertTrue(err.toString().contains("The answer of the runtime about " + epicId
+                                                + " cannot be read. Nothing was changed."), err.toString())
         );
     }
 
@@ -468,10 +471,10 @@ class EpicCommandTest {
         fixture.start((request, response) -> {
             if ("/api/v1/epics".equals(request.target()) && "GET".equals(request.method())) {
                 response.json(200, """
-                                    [
-                                      {"id":"ep-001","state":"running","title":"Hardening Relay"},
-                                      {"id":"ep-002","state":"staged","title":"Storage Migration"}
-                                    ]
+                                    {"epics":[
+                                      {"id":"ep-001","title":"Hardening Relay","running_plans_count":1,"staged_plans_count":3},
+                                      {"id":"ep-002","title":"Storage Migration","running_plans_count":0,"staged_plans_count":2}
+                                    ]}
                                     """);
             } else {
                 response.send(404, null, "");
@@ -485,7 +488,9 @@ class EpicCommandTest {
                             () -> assertTrue(output.contains("Epics")),
                             () -> assertTrue(output.contains("ep-001")),
                             () -> assertTrue(output.contains("Hardening Relay")),
-                            () -> assertTrue(output.contains("ep-002"))
+                            () -> assertTrue(output.contains("ep-002")),
+                            () -> assertTrue(output.contains("ep-001  1 running \u00b7 3 staged  Hardening Relay"), output),
+                            () -> assertTrue(output.contains("ep-002  0 running \u00b7 2 staged  Storage Migration"), output)
         );
     }
 
@@ -552,6 +557,7 @@ class EpicCommandTest {
         var epicId = Generators.letterStrings(6, 12).next();
         var planId = Generators.letterStrings(6, 12).next();
         var epicPath = "/api/v1/epics/" + epicId;
+        var status = new AtomicReference<>("staged");
         var server = fixture.start((request, response) -> {
             if (epicPath.equals(request.target()) && "GET".equals(request.method())) {
                 response.json(200, """
@@ -559,11 +565,12 @@ class EpicCommandTest {
                                      "state":"running","auto_start":false,"overlap_max_files":0,
                                      "scope":3,"running":3,
                                      "workstreams":[{"id":"WS-1","name":"W","open":true,"rows":[
-                                       {"plan_id":"%s","title":"%s","status":"staged","wait_reason":"scope"}]}],
+                                       {"plan_id":"%s","title":"%s","status":"%s","wait_reason":"scope"}]}],
                                      "sources":[],"landings":0,"findings":{"new":0,"open":0,"kept":0},
                                      "watches":{"new":0,"open":0,"kept":0},"events":[]}
-                                    """.formatted(epicId, planId, planId));
+                                    """.formatted(epicId, planId, planId, status.get()));
             } else if ((epicPath + "/actions/next").equals(request.target()) && "POST".equals(request.method())) {
+                status.set("running");
                 response.json(200, "{\"subject_id\":\"" + epicId + "\",\"subject_kind\":\"epic\","
                                     + "\"state\":\"running\",\"actions\":[]}");
             } else {
@@ -571,7 +578,7 @@ class EpicCommandTest {
             }
         });
 
-        int code = execute("epic", "next", epicId, "--raise-scope");
+        int code = execute("epic", "next", epicId, "--over-scope");
 
         var targets = server.requests().stream().map(FakeRuntimeServer.Request::target).toList();
         assertAll(
@@ -584,8 +591,8 @@ class EpicCommandTest {
     }
 
     /**
-     * {@code epic next} reads the epic and asks to raise a full scope by one; the flags answer the
-     * question and {@code raise_scope} is sent only as the operator's answer (19-actions.adoc).
+     * {@code epic next} reads the epic and asks to start one plan over a full scope; the flags answer the
+     * question and {@code over_scope} is sent only as the operator's answer (19-actions.adoc).
      */
     @Nested
     @DisplayName("epic next")
@@ -608,16 +615,24 @@ class EpicCommandTest {
         private FakeRuntimeServer serve(String epicBody) throws IOException {
             var epicPath = "/api/v1/epics/" + epicId;
             var nextPath = epicPath + "/actions/next";
+            var resource = new AtomicReference<>(epicBody);
             return fixture.start((request, response) -> {
                 if (epicPath.equals(request.target()) && "GET".equals(request.method())) {
-                    response.json(200, epicBody);
+                    response.json(200, resource.get());
                 } else if (nextPath.equals(request.target()) && "POST".equals(request.method())) {
+                    resource.set(started(epicBody));
                     response.json(200, "{\"subject_id\":\"" + epicId + "\",\"subject_kind\":\"epic\","
                                         + "\"state\":\"running\",\"actions\":[]}");
                 } else {
                     response.send(404, null, "");
                 }
             });
+        }
+
+        /** The epic as it reads once its one staged plan runs: the row's status and the count, the scope untouched. */
+        private String started(String epicBody) {
+            return epicBody.replace("\"status\":\"staged\"", "\"status\":\"running\"")
+                                .replace("\"running\":3", "\"running\":4").replace("\"running\":2", "\"running\":3");
         }
 
         private List<String> posted(FakeRuntimeServer server) {
@@ -628,7 +643,7 @@ class EpicCommandTest {
         }
 
         @Test
-        @DisplayName("a plain run reads the epic and starts its next plan without raising the scope")
+        @DisplayName("a plain run reads the epic and starts its next plan within the scope")
         void plainRun() throws Exception {
             var server = serve(epic("\"scope\":3,\"running\":2", "none"));
 
@@ -638,14 +653,14 @@ class EpicCommandTest {
                                 () -> assertEquals(0, code, err.toString()),
                                 () -> assertEquals("/api/v1/epics/" + epicId, server.requests().getFirst().target(),
                                                     server.requests().toString()),
-                                () -> assertEquals(List.of("{\"raise_scope\":false}"), bodies),
+                                () -> assertEquals(List.of("{\"over_scope\":false}"), bodies),
                                 () -> assertTrue(out.toString().contains(planId), out.toString()),
                                 () -> assertTrue(out.toString().contains("3 of 3 at once"), out.toString())
             );
         }
 
         @Test
-        @DisplayName("a plain run over an unknown running count with a launchable plan launches it without raising scope")
+        @DisplayName("a plain run over an unknown running count with a launchable plan launches it without a question")
         void plainRunUnknownCount() throws Exception {
             var server = serve(epic("\"scope\":3", "none"));
 
@@ -653,47 +668,47 @@ class EpicCommandTest {
             var bodies = posted(server);
             assertAll(
                                 () -> assertEquals(0, code, err.toString()),
-                                () -> assertEquals(List.of("{\"raise_scope\":false}"), bodies),
+                                () -> assertEquals(List.of("{\"over_scope\":false}"), bodies),
                                 () -> assertTrue(out.toString().contains(planId), out.toString()),
                                 () -> assertTrue(out.toString().contains("? of 3 at once"), out.toString())
             );
         }
 
         @Test
-        @DisplayName("--raise-scope answers yes on a full scope and the started line names the raised scope")
-        void raiseOnFullScope() throws Exception {
+        @DisplayName("--over-scope answers yes on a full scope and the started line names the scope as it was")
+        void overScopeOnFullScope() throws Exception {
             var server = serve(epic("\"scope\":3,\"running\":3", "scope"));
 
-            int code = execute("epic", "next", epicId, "--raise-scope");
+            int code = execute("epic", "next", epicId, "--over-scope");
             assertAll(
                                 () -> assertEquals(0, code, err.toString()),
-                                () -> assertEquals(List.of("{\"raise_scope\":true}"), posted(server)),
+                                () -> assertEquals(List.of("{\"over_scope\":true}"), posted(server)),
                                 () -> assertTrue(out.toString().contains(planId), out.toString()),
-                                () -> assertTrue(out.toString().contains("4 of 4 at once"), out.toString())
+                                () -> assertTrue(out.toString().contains("4 of 3 at once"), out.toString())
             );
         }
 
         @Test
-        @DisplayName("--raise-scope on an unknown count names ? of the raised scope, never running plus one")
-        void raiseOnUnknownCount() throws Exception {
+        @DisplayName("--over-scope on an unknown count names ? of the scope, never running plus one")
+        void overScopeOnUnknownCount() throws Exception {
             var server = serve(epic("\"scope\":3", "scope"));
 
-            int code = execute("epic", "next", epicId, "--raise-scope");
+            int code = execute("epic", "next", epicId, "--over-scope");
             var output = out.toString();
             assertAll(
                                 () -> assertEquals(0, code, err.toString()),
-                                () -> assertEquals(List.of("{\"raise_scope\":true}"), posted(server)),
-                                () -> assertTrue(output.contains("? of 4 at once"), output),
-                                () -> assertFalse(output.contains("4 of 4 at once"), output)
+                                () -> assertEquals(List.of("{\"over_scope\":true}"), posted(server)),
+                                () -> assertTrue(output.contains("? of 3 at once"), output),
+                                () -> assertFalse(output.contains("4 of 3 at once"), output)
             );
         }
 
         @Test
-        @DisplayName("--no-raise answers no on a full scope, sends nothing, and prints the leave line")
-        void noRaiseOnFullScope() throws Exception {
+        @DisplayName("--no-over-scope answers no on a full scope, sends nothing, and prints the leave line")
+        void noOverScopeOnFullScope() throws Exception {
             var server = serve(epic("\"scope\":3,\"running\":3", "scope"));
 
-            int code = execute("epic", "next", epicId, "--no-raise");
+            int code = execute("epic", "next", epicId, "--no-over-scope");
             assertAll(
                                 () -> assertEquals(0, code, err.toString()),
                                 () -> assertTrue(out.toString().contains(
@@ -727,15 +742,15 @@ class EpicCommandTest {
         }
 
         @Test
-        @DisplayName("--raise-scope with --no-raise is a usage error and sends nothing")
+        @DisplayName("--over-scope with --no-over-scope is a usage error and sends nothing")
         void bothFlagsRejected() throws Exception {
             var server = serve(epic("\"scope\":3,\"running\":3", "scope"));
 
-            int code = execute("epic", "next", epicId, "--raise-scope", "--no-raise");
+            int code = execute("epic", "next", epicId, "--over-scope", "--no-over-scope");
             assertAll(
                                 () -> assertEquals(2, code, err.toString()),
                                 () -> assertTrue(err.toString().contains(
-                                                                        "--raise-scope and --no-raise are mutually exclusive."),
+                                                                        "--over-scope and --no-over-scope are mutually exclusive."),
                                                     err.toString()),
                                 () -> assertTrue(server.requests().isEmpty(), server.requests().toString())
             );
@@ -748,12 +763,12 @@ class EpicCommandTest {
             var spec = new CommandLine(new EpicCommand.NextCommand(context)).getCommandSpec();
             assertAll(
                                 () -> assertEquals(
-                                                    "When the scope is full, answer yes: raise it by one and start the next plan",
-                                                    String.join(" ", spec.findOption("--raise-scope").description())),
-                                () -> assertEquals("When the scope is full, answer no: leave it and start no plan",
-                                                    String.join(" ", spec.findOption("--no-raise").description())),
+                                                    "When the scope is full, answer yes: start the next plan over it; the scope stays as it is",
+                                                    String.join(" ", spec.findOption("--over-scope").description())),
+                                () -> assertEquals("When the scope is full, answer no: start no plan",
+                                                    String.join(" ", spec.findOption("--no-over-scope").description())),
                                 () -> assertEquals(
-                                                    "Ask nothing: without --raise-scope or --no-raise, a full scope stops here",
+                                                    "Ask nothing: without --over-scope or --no-over-scope, a full scope stops here",
                                                     String.join(" ", spec.findOption("--no-input").description()))
             );
         }
@@ -781,42 +796,6 @@ class EpicCommandTest {
             assertAll(checks);
             assertEquals(Set.copyOf(declared), Set.copyOf(EpicCommand.NextCommand.optionKeys()));
         }
-    }
-
-    @Test
-    @DisplayName("epic auto updates auto mode")
-    void epicAuto() throws Exception {
-        fixture.start((request, response) -> {
-            if ("/api/v1/epics/ep-001/auto".equals(request.target()) && "POST".equals(request.method())) {
-                response.json(200, "{\"ok\":true}");
-            } else {
-                response.send(404, null, "");
-            }
-        });
-
-        int code = execute("epic", "auto", "ep-001", "on");
-        var output = TestText.plain(out.toString());
-        assertAll(
-                            () -> assertEquals(0, code),
-                            () -> assertTrue(output.contains("✓ Automatic for ep-001: on"), output)
-        );
-    }
-
-    @Test
-    @DisplayName("epic auto updates common files")
-    void epicAutoCommonFiles() throws Exception {
-        fixture.start((request, response) -> {
-            if ("/api/v1/epics/ep-001/auto".equals(request.target()) && "POST".equals(request.method())) {
-                response.json(200, "{\"ok\":true}");
-            } else {
-                response.send(404, null, "");
-            }
-        });
-
-        int code = execute("epic", "auto", "ep-001", "--common-files", "5");
-        assertEquals(0, code);
-        assertTrue(TestText.plain(out.toString()).contains("✓ Common files allowed for ep-001: 5"),
-                            out.toString());
     }
 
     @Test
@@ -851,22 +830,6 @@ class EpicCommandTest {
     }
 
     @Test
-    @DisplayName("epic archive archives ended epic")
-    void epicArchive() throws Exception {
-        fixture.start((request, response) -> {
-            if ("/api/v1/epics/ep-001/archive".equals(request.target()) && "POST".equals(request.method())) {
-                response.send(200, null, "");
-            } else {
-                response.send(404, null, "");
-            }
-        });
-
-        int code = execute("epic", "archive", "ep-001");
-        assertEquals(0, code);
-        assertTrue(TestText.plain(out.toString()).contains("✓ ep-001 archived"), out.toString());
-    }
-
-    @Test
     @DisplayName("epic chat communicates with epic")
     void epicChat() throws Exception {
         var answered = new AtomicBoolean();
@@ -888,7 +851,10 @@ class EpicCommandTest {
                                 "at":"2026-10-16T10:01:00Z"}]}
                             """;
         fixture.start((request, response) -> {
-            if ("/api/v1/epics/ep-001/chat/turns".equals(request.target())) {
+            if ("/api/v1/epics/ep-001/actions".equals(request.target())) {
+                response.json(200, "{\"subject_id\":\"ep-001\",\"subject_kind\":\"epic\",\"state\":\"running\","
+                                    + "\"actions\":[{\"action\":\"chat\",\"available\":true}]}");
+            } else if ("/api/v1/epics/ep-001/chat/turns".equals(request.target())) {
                 answered.set(true);
                 response.json(202, "{\"turn_id\":\"T-1\"}");
             } else if ("/api/v1/epics/ep-001/chat".equals(request.target())) {
@@ -912,25 +878,6 @@ class EpicCommandTest {
         assertEquals(0, code, err.toString());
         assertTrue(answered.get(), "the message was not sent as a chat turn");
         assertTrue(out.toString().contains("the epic runs two plans"), out.toString());
-    }
-
-    @Test
-    @DisplayName("epic cancel cancels epic")
-    void epicCancel() throws Exception {
-        fixture.start((request, response) -> {
-            if ("/api/v1/epics/ep-001/cancel".equals(request.target()) && "POST".equals(request.method())) {
-                response.json(200, "{\"ok\":true}");
-            } else {
-                response.send(404, null, "");
-            }
-        });
-
-        int code = execute("epic", "cancel", "ep-001", "--reason", "Scope cancelled");
-        var output = TestText.plain(out.toString());
-        assertAll(
-                            () -> assertEquals(0, code),
-                            () -> assertTrue(output.contains("✓ ep-001 cancelled"), output)
-        );
     }
 
     @Nested
@@ -967,43 +914,17 @@ class EpicCommandTest {
         }
 
         @Test
-        @DisplayName("--close-pr with --keep-pr is a usage error and sends nothing")
+        @DisplayName("--close-pr is no option of an epic: its plans keep their own pull requests")
         void pullRequestFlagsRejected() throws Exception {
             var server = serveCancel();
 
-            int code = execute("epic", "cancel", epicId, "--reason", reason, "--close-pr", "--keep-pr");
+            int code = execute("epic", "cancel", epicId, "--reason", reason, "--close-pr");
             assertAll(
                                 () -> assertEquals(2, code, err.toString()),
                                 () -> assertTrue(err.toString().contains(
-                                                                        "--close-pr and --keep-pr are mutually exclusive."),
+                                                                        "--close-pr is not an option for epic cancel."),
                                                     err.toString()),
                                 () -> assertTrue(server.requests().isEmpty(), server.requests().toString())
-            );
-        }
-
-        @Test
-        @DisplayName("--with-plans alone cancels the epic's plans as well")
-        void withPlansAlone() throws Exception {
-            var server = serveCancel();
-
-            int code = execute("epic", "cancel", epicId, "--reason", reason, "--with-plans");
-            var body = server.requests().getFirst().bodyText();
-            assertAll(
-                                () -> assertEquals(0, code, err.toString()),
-                                () -> assertTrue(body.contains("\"with_plans\":true"), body)
-            );
-        }
-
-        @Test
-        @DisplayName("--without-plans alone leaves the epic's plans running")
-        void withoutPlansAlone() throws Exception {
-            var server = serveCancel();
-
-            int code = execute("epic", "cancel", epicId, "--reason", reason, "--without-plans");
-            var body = server.requests().getFirst().bodyText();
-            assertAll(
-                                () -> assertEquals(0, code, err.toString()),
-                                () -> assertTrue(body.contains("\"with_plans\":false"), body)
             );
         }
     }

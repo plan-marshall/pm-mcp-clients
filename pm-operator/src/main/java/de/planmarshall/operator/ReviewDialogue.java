@@ -15,8 +15,8 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.control.DraftedPlan;
@@ -31,7 +31,7 @@ import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.resource.ApiErrorCode;
 import de.planmarshall.operator.actions.WorkActionsClient;
 import de.planmarshall.operator.dialogue.ChoicePrompt;
-import de.planmarshall.operator.dialogue.PromptWrap;
+import de.planmarshall.operator.dialogue.PromptKeys;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.Style;
 
@@ -53,13 +53,11 @@ final class ReviewDialogue {
     static final String REGISTER_WATCHES = "watches";
     private static final String REGISTER_FIELD = "register";
     private static final String REASON_FIELD = "reason";
-    private static final String KEY_HELP = "?";
-    private static final String KEY_ENTER = "Enter";
-    private static final String GAP = "   ";
-    private static final String TAIL = GAP + KEY_HELP + GAP + Glyphs.CHEVRON + " ";
+    private static final String EPIC = "epic";
+    private static final String FIRST = "1";
+    private static final String SECOND = "2";
 
     private final OperatorContext context;
-    private final PrintWriter out;
     private final StartPrompt prompt;
     /** The item this dialogue had the drafted plan made for, or {@code null} where it drafted none. */
     private @Nullable String draftedFor;
@@ -69,21 +67,19 @@ final class ReviewDialogue {
     private final String epicId;
     private final String register;
 
-    private ReviewDialogue(OperatorContext context, PrintWriter out, String epicId, String register,
-                        boolean noInput) {
+    private ReviewDialogue(OperatorContext context, StartPrompt prompt, String epicId, String register) {
         this.context = context;
-        this.out = out;
         this.epicId = epicId;
         this.register = register;
-        this.prompt = new StartPrompt(context, out, context.clientEnvironment().locale(), noInput);
+        this.prompt = prompt;
         this.client = new WorkActionsClient(context);
     }
 
     /**
-     * Runs one register's review.
+     * Runs one register's review with one output, as the console does.
      *
      * @param context  the operator context
-     * @param out      the verb's output
+     * @param out      the output
      * @param epicId   the epic
      * @param register {@code findings} or {@code watches}
      * @param noInput  whether the verb may ask nothing
@@ -92,19 +88,31 @@ final class ReviewDialogue {
      */
     static int run(OperatorContext context, PrintWriter out, String epicId, String register,
                         boolean noInput) throws IOException {
-        var dialogue = new ReviewDialogue(context, out, epicId,
-                            REGISTER_WATCHES.equals(register) ? REGISTER_WATCHES : REGISTER_FINDINGS, noInput);
+        return run(context, new StartPrompt(context, out, context.clientEnvironment().locale(), noInput), epicId, register);
+    }
+
+    /**
+     * Runs one register's review.
+     *
+     * @param context  the operator context
+     * @param prompt   the verb's prompt
+     * @param epicId   the epic
+     * @param register {@code findings} or {@code watches}
+     * @return the exit code
+     * @throws IOException on transport failure
+     */
+    static int run(OperatorContext context, StartPrompt prompt, String epicId, String register) throws IOException {
+        var dialogue = new ReviewDialogue(context, prompt, epicId,
+                            REGISTER_WATCHES.equals(register) ? REGISTER_WATCHES : REGISTER_FINDINGS);
         try {
+            prompt.fitPages();
             return dialogue.execute();
         } catch (StartPrompt.MissingInputException _) {
-            out.println(MessageCatalogue.format(dialogue.prompt.locale(), "operator.actions.review.stopped", Map.of()));
-            out.flush();
+            prompt.line("operator.actions.review.stopped", Map.of());
             return StartDialogue.EXIT_MISSING_INPUT;
-        } catch (StartPrompt.InterruptException interrupt) {
-            return interrupt.leaveWith(out, MessageCatalogue.format(dialogue.prompt.locale(),
-                                "operator.actions.review.left", Map.of("epic", OutputSafety.stripControlSequences(epicId))));
-        } catch (StartPrompt.StartLeftException _) {
-            return 0;
+        } catch (StartPrompt.StartLeftException left) {
+            return left.leaveWith(prompt.out(), MessageCatalogue.format(prompt.locale(),
+                                "operator.actions.review.left", Map.of(EPIC, OutputSafety.stripControlSequences(epicId))));
         }
     }
 
@@ -113,7 +121,7 @@ final class ReviewDialogue {
         ReviewResource review = client.review(epicId, register);
         while (review != null) {
             var open = review.openItems();
-            review = open.isEmpty() ? finish() : askItem(review, open.getFirst());
+            review = open.isEmpty() ? finishDecided(review) : askItem(review, open.getFirst());
         }
         return 0;
     }
@@ -121,49 +129,29 @@ final class ReviewDialogue {
     /**
      * Shows an item and does what the operator decides about it.
      *
-     * @return the review to go on with, or {@code null} where the operator leaves it
+     * @return the review to go on with, or {@code null} where it is finished
      */
     private @Nullable ReviewResource askItem(ReviewResource review, ReviewItemResource item) throws IOException {
         show(review, item);
-        var decision = askDecision(review, item);
-        if (decision == null) {
-            return null;
-        }
-        return switch (decision) {
-            case KEEP -> keep(item);
+        return switch (askDecision(review, item)) {
+            case KEEP -> keep(review, item);
             case DROP -> drop(item);
             case PROMOTE -> promote(review, item);
+            case GIVE_UP_DRAFT -> giveUpDraft(item);
             case EDIT -> edit(review, item);
-            case CHAT -> {
-                WorkChatDialogue.run(context, out, "epic", epicId, false, !prompt.asks());
-                yield client.review(epicId, register);
-            }
+            case CHAT -> chat(review, item);
             case REMAINING -> acceptRemaining(review);
-            case FINISH -> finish();
+            case FINISH -> finish(review);
         };
     }
 
     private enum Decision {
-        KEEP, DROP, PROMOTE, EDIT, CHAT, REMAINING, FINISH
+        KEEP, DROP, PROMOTE, GIVE_UP_DRAFT, EDIT, CHAT, REMAINING, FINISH
     }
 
     private void show(ReviewResource review, ReviewItemResource item) {
-        var style = prompt.style();
-        prompt.raw(Style.Role.PLACE, MessageCatalogue.format(prompt.locale(), "control.review.title",
-                            Map.of("epic", OutputSafety.stripControlSequences(epicId),
-                                                REGISTER_FIELD, register)));
-        prompt.raw(Style.Role.MUTED, MessageCatalogue.format(prompt.locale(), "operator.actions.review.progress",
-                            Map.of("done", review.decided(), "total", review.total())));
-        // The statement stands in its own field below: the item line names the item and its
-        // disposition, in the catalogue's word.
-        var disposition = dispositionWord(item.disposition().value());
-        var itemLine = MessageCatalogue.format(prompt.locale(), "operator.actions.review.item",
-                            Map.of("item", OutputSafety.stripControlSequences(item.itemId()),
-                                                "state", disposition));
-        // The colour follows the wire value; the word shown is the catalogue's.
-        var role = OperatorStyle.stateRole(item.disposition().value());
-        prompt.raw(OperatorStyle.highlight(itemLine, disposition, role, style,
-                            itemLine.lastIndexOf(disposition)));
+        showHead(review);
+        showItemLine(item);
         field("control.review.statement", text(item));
         if (!item.rules().isEmpty()) {
             field("control.review.rules", String.join("; ", cleanAll(item.rules())));
@@ -175,8 +163,32 @@ final class ReviewDialogue {
         }
         var draft = review.draftedPlan();
         if (draft != null) {
+            if (!item.itemId().equals(draftedFor)) {
+                // The draft carries no item, so one this dialogue did not draft is named as waiting.
+                prompt.line(Style.Role.ATTENTION, "operator.actions.review.draft_waiting",
+                                    Map.of("plan", OutputSafety.stripControlSequences(draft.planId()), "back", backKey()));
+            }
             showDraft(draft);
         }
+    }
+
+    private void showHead(ReviewResource review) {
+        prompt.raw(Style.Role.PLACE, MessageCatalogue.format(prompt.locale(), "control.review.title",
+                            Map.of(EPIC, OutputSafety.stripControlSequences(epicId), REGISTER_FIELD, register)));
+        prompt.raw(Style.Role.MUTED, MessageCatalogue.format(prompt.locale(), "operator.actions.review.progress",
+                            Map.of("done", review.decided(), "total", review.total())));
+    }
+
+    /**
+     * Prints the item's id with its disposition in the catalogue's word. The statement stands in its own
+     * line below; the colour follows the wire value.
+     */
+    private void showItemLine(ReviewItemResource item) {
+        var disposition = dispositionWord(item.disposition().value());
+        var itemLine = MessageCatalogue.format(prompt.locale(), "operator.actions.review.item",
+                            Map.of("item", OutputSafety.stripControlSequences(item.itemId()), "state", disposition));
+        prompt.raw(OperatorStyle.highlight(itemLine, disposition, OperatorStyle.stateRole(item.disposition().value()),
+                            prompt.style(), itemLine.lastIndexOf(disposition)));
     }
 
     private void showDraft(DraftedPlan draft) {
@@ -206,49 +218,46 @@ final class ReviewDialogue {
     }
 
     /**
-     * Asks the decision by its key. Only the keys the prompt draws are taken: the leave key leaves,
-     * {@code ?} explains, {@code Enter} alone decides nothing, and any other input is answered with
-     * one line and the same prompt ({@code 03-dialogues.adoc#keys}). The prompt wraps between its
-     * keys where the terminal is narrower than the row.
+     * Asks the decision by its key; {@code Enter} alone decides nothing. Promote is offered only while no
+     * drafted plan waits, or for the item this dialogue drafted it for: a draft does not say which item it
+     * belongs to, and the wrong one would be promoted. Such a draft can be given up instead, which stages
+     * nothing and lets an item be promoted anew.
      */
-    private @Nullable Decision askDecision(ReviewResource review, ReviewItemResource item) {
-        var offered = new LinkedHashMap<String, Decision>();
-        var options = new StringBuilder();
-        offer(offered, options, key("keep"), Decision.KEEP, act("keep", item, ReviewProposal.Kind.KEEP));
-        offer(offered, options, key("drop"), Decision.DROP, act("drop", item, ReviewProposal.Kind.DROP));
-        offer(offered, options, key("promote"), Decision.PROMOTE,
-                            act("promote", item, ReviewProposal.Kind.PROMOTE));
-        offer(offered, options, editKey(), Decision.EDIT, text("operator.actions.review.act.edit"));
-        offer(offered, options, key("chat"), Decision.CHAT, text("operator.actions.review.act.chat"));
+    private Decision askDecision(ReviewResource review, ReviewItemResource item) {
+        var decisions = new LinkedHashMap<String, Decision>();
+        var keys = PromptKeys.of(prompt.locale());
+        offer(decisions, keys, key("keep"), Decision.KEEP, act("keep", item, ReviewProposal.Kind.KEEP));
+        offer(decisions, keys, key("drop"), Decision.DROP, act("drop", item, ReviewProposal.Kind.DROP));
+        if (review.draftedPlan() == null || item.itemId().equals(draftedFor)) {
+            offer(decisions, keys, key("promote"), Decision.PROMOTE,
+                                act("promote", item, ReviewProposal.Kind.PROMOTE));
+        } else {
+            offer(decisions, keys, backKey(), Decision.GIVE_UP_DRAFT, text("operator.actions.review.act.give_up_draft"));
+        }
+        offer(decisions, keys, editKey(), Decision.EDIT, text("operator.actions.review.act.edit"));
+        offer(decisions, keys, key("chat"), Decision.CHAT, text("operator.actions.review.act.chat"));
         var proposed = proposed(review.openItems()).size();
         if (proposed > 0) {
-            offer(offered, options, key("accept_remaining"), Decision.REMAINING,
+            offer(decisions, keys, key("accept_remaining"), Decision.REMAINING,
                                 MessageCatalogue.format(prompt.locale(), "operator.actions.review.act.accept_remaining",
                                                     Map.of(COUNT_PARAM, proposed)));
         }
-        offer(offered, options, key("finish"), Decision.FINISH, text("operator.actions.review.finish"));
-        options.append(leaveKey()).append(") ").append(text("operator.dialogue.leave")).append(TAIL);
-        var keys = String.join(", ", offered.keySet()) + ", " + KEY_HELP + ", " + leaveKey();
-        var rendered = wrapped(options.toString());
-        while (true) {
-            var answer = prompt.askInline(rendered, STATE_ID,
-                                MessageCatalogue.format(prompt.locale(), "control.review.title",
-                                                    Map.of("epic", epicId, REGISTER_FIELD, register)), epicId);
-            if (ChoicePrompt.isLeave(prompt.locale(), answer)) {
-                return null;
-            }
-            var decision = decisionOf(offered, answer);
-            if (decision != null) {
-                return decision;
-            }
-            if (answer.isEmpty()) {
-                prompt.line(Style.Role.ATTENTION, "operator.dialogue.enter_no_default", Map.of());
-            } else if (KEY_HELP.equals(answer)) {
-                prompt.line("operator.actions.review.explain", Map.of("leave", leaveKey()));
-            } else {
-                notOffered(answer, keys);
-            }
-        }
+        offer(decisions, keys, key("finish"), Decision.FINISH, text("operator.actions.review.finish"));
+        var title = MessageCatalogue.format(prompt.locale(), "control.review.title",
+                            Map.of(EPIC, epicId, REGISTER_FIELD, register));
+        var answer = ask(keys, title, MessageCatalogue.format(prompt.locale(), "operator.actions.review.explain",
+                            Map.of("leave", ChoicePrompt.leaveKey(prompt.locale()))));
+        return Objects.requireNonNull(decisions.get(answer), "an offered key decides");
+    }
+
+    private static void offer(Map<String, Decision> decisions, PromptKeys keys, String key, Decision decision,
+                        String label) {
+        decisions.put(key, decision);
+        keys.key(key, label);
+    }
+
+    private String ask(PromptKeys keys, String need, String explanation) {
+        return prompt.askKeys(keys, STATE_ID, need, epicId, explanation);
     }
 
     /**
@@ -265,20 +274,6 @@ final class ReviewDialogue {
         return text("operator.actions.review.act." + name) + (marked ? " " + Glyphs.ARROW_LEFT : "");
     }
 
-    private static @Nullable Decision decisionOf(Map<String, Decision> offered, String answer) {
-        for (var entry : offered.entrySet()) {
-            if (entry.getKey().equalsIgnoreCase(answer)) {
-                return entry.getValue();
-            }
-        }
-        return null;
-    }
-
-    /** Wraps a prompt between its keys at the terminal's width; a run that asks nothing opens no terminal. */
-    private String wrapped(String row) {
-        return prompt.asks() ? PromptWrap.betweenKeys(row, prompt.reader().getTerminal().getColumns()) : row;
-    }
-
     private String editKey() {
         return MessageCatalogue.format(prompt.locale(), "operator.key.edit", Map.of());
     }
@@ -291,8 +286,7 @@ final class ReviewDialogue {
     private ReviewResource promote(ReviewResource review, ReviewItemResource item) throws IOException {
         try {
             var current = review;
-            var waiting = current.draftedPlan();
-            if (waiting == null) {
+            if (current.draftedPlan() == null) {
                 working(text("control.review.drafting"));
                 current = act(item, ReviewItemAction.PROMOTE, Map.of());
                 draftedFor = item.itemId();
@@ -300,11 +294,6 @@ final class ReviewDialogue {
                 if (current.draftedPlan() == null) {
                     prompt.line(Style.Role.ATTENTION, "operator.actions.review.no_draft", Map.of());
                 }
-            } else if (!item.itemId().equals(draftedFor)) {
-                // The draft carries no item, so one this dialogue did not draft is named as waiting.
-                prompt.line(Style.Role.ATTENTION, "operator.actions.review.draft_waiting",
-                                    Map.of("plan", OutputSafety.stripControlSequences(waiting.planId())));
-                showDraft(waiting);
             }
             return confirmPlan(current, item);
         } catch (OperatorRefusedException refused) {
@@ -312,34 +301,36 @@ final class ReviewDialogue {
         }
     }
 
+    /** Gives up a draft that waited before this dialogue: nothing is staged, and what the runtime refuses is said. */
+    private ReviewResource giveUpDraft(ReviewItemResource item) throws IOException {
+        try {
+            return act(item, ReviewItemAction.BACK, Map.of());
+        } catch (OperatorRefusedException refused) {
+            return failed(refused);
+        }
+    }
+
     private ReviewResource confirmPlan(ReviewResource drafted, ReviewItemResource item) throws IOException {
         var current = drafted;
-        var back = MessageCatalogue.format(prompt.locale(), "operator.key.back", Map.of());
-        var question = text("operator.actions.review.stage_prompt") + GAP + editKey() + ") "
-                            + text("operator.actions.review.act.edit") + GAP + back + ") "
-                            + text("operator.actions.review.act.back") + TAIL;
+        var back = backKey();
+        var keys = PromptKeys.of(prompt.locale()).asking(text("operator.actions.review.stage_prompt"))
+                            .key(editKey(), text("operator.actions.review.act.edit"))
+                            .key(back, text("operator.actions.review.act.back"));
         while (true) {
             var draft = current.draftedPlan();
             if (draft == null) {
                 return current;
             }
-            var answer = prompt.askInline(wrapped(question), STATE_ID, text("control.review.stage"), epicId);
-            leaveIf(answer);
-            if (answer.isEmpty()) {
+            var answer = ask(keys, text("control.review.stage"), text("operator.actions.review.explain_stage"));
+            if (PromptKeys.BY_ENTER.equals(answer)) {
                 return stage(item, draft.planId());
             }
-            if (back.equalsIgnoreCase(answer)) {
+            if (back.equals(answer)) {
                 var returned = act(item, ReviewItemAction.BACK, Map.of());
                 draftedFor = null;
                 return returned;
             }
-            if (editKey().equalsIgnoreCase(answer)) {
-                current = redraft(current, item);
-            } else if (KEY_HELP.equals(answer)) {
-                prompt.line("operator.actions.review.explain_stage", Map.of());
-            } else {
-                notOffered(answer, KEY_ENTER + ", " + editKey() + ", " + back + ", " + KEY_HELP + ", " + leaveKey());
-            }
+            current = redraft(current, item);
         }
     }
 
@@ -433,10 +424,9 @@ final class ReviewDialogue {
     private ReviewResource readBack(ReviewResource proposed, ReviewItemResource item, Wording again)
                         throws IOException {
         var current = proposed;
-        var keys = new ReadBackKeys(key("instruct_again"), key("discard"));
-        var question = wrapped(text("operator.actions.review.accept_prompt") + " [Enter]" + GAP + keys.instructAgain() + ") "
-                            + text("operator.actions.review.act.instruct_again") + GAP + keys.discard() + ") "
-                            + text("operator.actions.review.act.discard") + TAIL);
+        var keys = PromptKeys.of(prompt.locale()).asking(text("operator.actions.review.accept_prompt"))
+                            .key(key("instruct_again"), text("operator.actions.review.act.instruct_again"))
+                            .key(key("discard"), text("operator.actions.review.act.discard"));
         ReviewReadBackResource shown = null;
         while (true) {
             var readBack = current.readBack();
@@ -447,18 +437,13 @@ final class ReviewDialogue {
                 showChange(readBack.before(), readBack.after());
                 shown = readBack;
             }
-            var answer = prompt.askInline(question, STATE_ID, text("control.review.accept"), epicId);
-            leaveIf(answer);
-            var step = readBackAnswer(current, answer, keys, item, again);
+            var answer = ask(keys, text("control.review.accept"), text("operator.actions.review.explain_read_back"));
+            var step = readBackAnswer(current, answer, item, again);
             if (step.done()) {
                 return step.review();
             }
             current = step.review();
         }
-    }
-
-    /** The keys of the read-back beside {@code Enter}. */
-    private record ReadBackKeys(String instructAgain, String discard) {
     }
 
     /** The review after one answer to the read-back, and whether the read-back is decided with it. */
@@ -469,28 +454,19 @@ final class ReviewDialogue {
      * Takes one answer to the read-back. A refused act is said, and the review is read again: a
      * read-back that still stands there is asked again.
      */
-    private ReadBackStep readBackAnswer(ReviewResource current, String answer, ReadBackKeys keys,
-                        ReviewItemResource item, Wording again) throws IOException {
+    private ReadBackStep readBackAnswer(ReviewResource current, String answer, ReviewItemResource item,
+                        Wording again) throws IOException {
         try {
-            if (answer.isEmpty()) {
+            if (PromptKeys.BY_ENTER.equals(answer)) {
                 return new ReadBackStep(act(item, ReviewItemAction.ACCEPT, Map.of()), true);
             }
-            if (keys.discard().equalsIgnoreCase(answer)) {
+            if (key("discard").equals(answer)) {
                 return new ReadBackStep(act(item, ReviewItemAction.DISCARD, Map.of()), true);
             }
-            if (keys.instructAgain().equalsIgnoreCase(answer)) {
-                return new ReadBackStep(instruct(current, item, again), false);
-            }
+            return new ReadBackStep(instruct(current, item, again), false);
         } catch (OperatorRefusedException refused) {
             return new ReadBackStep(failed(refused), false);
         }
-        if (KEY_HELP.equals(answer)) {
-            prompt.line("operator.actions.review.explain_read_back", Map.of());
-        } else {
-            notOffered(answer, KEY_ENTER + ", " + keys.instructAgain() + ", " + keys.discard() + ", " + KEY_HELP
-                                + ", " + leaveKey());
-        }
-        return new ReadBackStep(current, false);
     }
 
     private void showChange(@Nullable String before, @Nullable String after) {
@@ -517,9 +493,7 @@ final class ReviewDialogue {
     private String askWords(ReviewResource review, String key) {
         String words;
         do {
-            // The leave key leaves here as at every prompt: nothing is sent (03-dialogues.adoc#keys).
-            words = prompt.askInline("  " + text(key) + StartPrompt.SUFFIX, STATE_ID, text(key), epicId);
-            leaveIf(words);
+            words = prompt.askField(text(key), STATE_ID, text(key), epicId, null);
         } while (words.isBlank() && review.instructionOpener() == null);
         return words;
     }
@@ -535,57 +509,68 @@ final class ReviewDialogue {
                             OutputSafety.stripControlSequences(refused.message(prompt.locale()))));
     }
 
-    private static void offer(Map<String, Decision> offered, StringBuilder options, String key, Decision decision,
-                        String label) {
-        offered.put(key, decision);
-        options.append(key).append(") ").append(label).append("   ");
-    }
-
-    private void notOffered(String answer, String offered) {
-        prompt.line(Style.Role.ATTENTION, "operator.dialogue.not_offered",
-                            Map.of("input", OutputSafety.stripControlSequences(answer), "offered", offered));
-    }
-
-    private String leaveKey() {
-        return prompt.locale().toLowerCase(Locale.ROOT).startsWith("de") ? "v" : "q";
-    }
-
-    /** Leaves the review where it is: nothing more is sent. */
-    private void leaveIf(String answer) {
-        if (ChoicePrompt.isLeave(prompt.locale(), answer)) {
-            throw new StartPrompt.StartLeftException();
-        }
-    }
-
-    private ReviewResource keep(ReviewItemResource item) throws IOException {
+    private ReviewResource keep(ReviewResource review, ReviewItemResource item) throws IOException {
         var other = REGISTER_FINDINGS.equals(register) ? REGISTER_WATCHES : REGISTER_FINDINGS;
-        var stay = !"2".equals(askOneOfTwo("", registerLabel(register), registerLabel(other),
-                            "control.review.keep_finding"));
-        var disposition = stay ? keptValue() : movedValue();
+        var place = askOneOfTwo(MessageCatalogue.format(prompt.locale(), "operator.actions.review.keep_as",
+                                                Map.of("item", OutputSafety.stripControlSequences(item.itemId()))),
+                            registerLabel(register), registerLabel(other), "operator.actions.review.explain_keep");
+        if (backKey().equals(place)) {
+            return review;
+        }
+        var disposition = FIRST.equals(place) ? keptValue() : movedValue();
         var payload = new LinkedHashMap<String, Object>();
         payload.put("as", disposition == ReviewDisposition.KEPT ? "finding" : "watch");
-        if (!stay && disposition == ReviewDisposition.WATCH) {
+        if (SECOND.equals(place) && disposition == ReviewDisposition.WATCH) {
             // A watch is written with what makes it be checked again, so a new one names it.
-            var onAdvance = "2".equals(askOneOfTwo(text("control.review.trigger") + GAP,
-                                text("control.review.trigger_landing"), text("control.review.trigger_base"),
-                                "control.review.trigger"));
-            var trigger = onAdvance ? WatchTrigger.BASE_ADVANCED : WatchTrigger.LANDING;
+            var checked = askOneOfTwo(text("control.review.trigger"), text("control.review.trigger_landing"),
+                                text("control.review.trigger_base"), "operator.actions.review.explain_trigger");
+            if (backKey().equals(checked)) {
+                return review;
+            }
+            var trigger = SECOND.equals(checked) ? WatchTrigger.BASE_ADVANCED : WatchTrigger.LANDING;
             payload.put("trigger", Map.of("kind", trigger.wireValue()));
         }
         var updated = decide(item, disposition, ReviewItemAction.KEEP, payload);
         return updated != null ? updated : client.review(epicId, register);
     }
 
-    /** Asks which of two is meant; {@code Enter} takes the first, and the leave key leaves. */
-    private String askOneOfTwo(String lead, String first, String second, String need) {
-        while (true) {
-            var answer = prompt.askRaw(lead + "1) " + first + "  2) " + second, STATE_ID, text(need), epicId);
-            leaveIf(answer);
-            if (answer.isEmpty() || "1".equals(answer) || "2".equals(answer)) {
-                return answer;
-            }
-            notOffered(answer, "1-2, " + leaveKey());
+    /**
+     * Asks which of two is meant; {@code Enter} takes the first.
+     *
+     * @return {@code 1}, {@code 2}, or the key that goes back
+     */
+    private String askOneOfTwo(String lead, String first, String second, String explanation) {
+        return ask(PromptKeys.of(prompt.locale()).lead(lead).onEnter(FIRST, first).key(SECOND, second)
+                            .key(backKey(), text("operator.actions.review.act.back")), lead, text(explanation));
+    }
+
+    private String backKey() {
+        return text("operator.key.back");
+    }
+
+    /** Asks what the chat is about, this item first, and opens it. */
+    private ReviewResource chat(ReviewResource review, ReviewItemResource item) throws IOException {
+        var scope = askOneOfTwo(text("operator.actions.review.chat_about"), text("operator.actions.review.chat_item"),
+                            text("operator.actions.review.chat_register"), "operator.actions.review.explain_chat");
+        if (backKey().equals(scope)) {
+            return review;
         }
+        var subject = epicId + "/" + register;
+        if (FIRST.equals(scope)) {
+            WorkChatDialogue.run(context, prompt, "epic-item", subject + "/" + item.itemId(), null, false);
+        } else {
+            WorkChatDialogue.run(context, prompt, "epic-register", subject, null, false);
+        }
+        return client.review(epicId, register);
+    }
+
+    /** Asks for a consent, which only the language's own yes gives. */
+    private boolean consents(String question, String explanation) {
+        prompt.raw(Style.Role.PLACE, question);
+        var yes = text("operator.key.yes");
+        var keys = PromptKeys.of(prompt.locale()).key(yes, text("operator.dialogue.yes"))
+                            .key(text("operator.key.no"), text("operator.dialogue.no"));
+        return yes.equals(ask(keys, question, explanation));
     }
 
     /**
@@ -637,8 +622,7 @@ final class ReviewDialogue {
 
     /** Asks why an item is dropped; {@code Enter} takes the reason a refused act was given before. */
     private String askReason(String question, String before) {
-        var reason = prompt.askRaw(question, STATE_ID, text("control.review.drop"), epicId);
-        leaveIf(reason);
+        var reason = prompt.askField(question, STATE_ID, text("control.review.drop"), epicId, null);
         return reason.isBlank() ? before : reason;
     }
 
@@ -658,12 +642,8 @@ final class ReviewDialogue {
             sayStillOpen(proposed.size(), open.size() - proposed.size());
             return review;
         }
-        var answer = prompt.askRaw(MessageCatalogue.format(prompt.locale(),
-                            "control.review.accept_remaining_confirm",
-                            Map.of(COUNT_PARAM, decided)) + "   " + text("operator.actions.yes_no"), STATE_ID,
-                            MessageCatalogue.format(prompt.locale(), "control.review.accept_remaining",
-                                                Map.of(COUNT_PARAM, decided)), epicId);
-        if (!Answers.isYes(answer)) {
+        if (!consents(MessageCatalogue.format(prompt.locale(), "control.review.accept_remaining_confirm",
+                            Map.of(COUNT_PARAM, decided)), text("operator.actions.review.explain_remaining"))) {
             return review;
         }
         try {
@@ -715,17 +695,35 @@ final class ReviewDialogue {
     }
 
     /**
-     * Asks whether to write the decisions to the ledger, and writes them. A refusal is printed and
-     * leaves the review open.
-     *
-     * @return the review as the runtime holds it after a refusal, or {@code null} where it is finished
-     *         or the operator says no
+     * Shows a register whose every item is decided, each with its decision, and asks to finish it: nobody
+     * closes what they have not seen.
      */
-    private @Nullable ReviewResource finish() throws IOException {
-        var answer = prompt.askRaw(MessageCatalogue.format(prompt.locale(), "control.review.finish", Map.of())
-                            + "   " + text("operator.actions.yes_no"), STATE_ID,
-                            MessageCatalogue.format(prompt.locale(), "control.review.finish", Map.of()), epicId);
-        if (!Answers.isYes(answer)) {
+    private @Nullable ReviewResource finishDecided(ReviewResource review) throws IOException {
+        showHead(review);
+        for (var item : review.items()) {
+            showItemLine(item);
+            prompt.raw("      " + text(item));
+        }
+        return finish(review);
+    }
+
+    /**
+     * Asks whether to write the decisions to the ledger, saying how many items stay open, and writes them.
+     * A refusal is printed and leaves the review open.
+     *
+     * @return the review to go on with after a no or a refusal, or {@code null} where it is finished or
+     *         nothing is left to decide
+     */
+    private @Nullable ReviewResource finish(ReviewResource review) throws IOException {
+        var open = review.openItems().size();
+        prompt.raw(Style.Role.MUTED, text("operator.actions.review.finish_explain"));
+        if (!consents(MessageCatalogue.format(prompt.locale(), "operator.actions.review.finish_ask", Map.of("open", open)),
+                            text("operator.actions.review.finish_explain"))) {
+            if (open > 0) {
+                return review;
+            }
+            prompt.line("operator.actions.review.not_finished", Map.of(REGISTER_FIELD, register, EPIC,
+                                OutputSafety.stripControlSequences(epicId)));
             return null;
         }
         ReviewResource finished;
@@ -735,7 +733,7 @@ final class ReviewDialogue {
             return failed(refused);
         }
         prompt.line(Style.Role.DONE, "operator.actions.review.finished",
-                            Map.of("epic", OutputSafety.stripControlSequences(epicId),
+                            Map.of(EPIC, OutputSafety.stripControlSequences(epicId),
                                                 "done", finished.decided(), "total", finished.total()));
         return null;
     }

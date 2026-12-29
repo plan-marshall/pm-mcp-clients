@@ -147,6 +147,7 @@ All setup runs through one dialogue that prints what it is served: raw keys, joi
 
 ### Settle first
 
+- Since PLAN-UI3-14 every prompt goes through `ChoicePrompt` and `StartPrompt`, with one end for every dialogue: `q` or the end of the input 3, Ctrl+C 130. Build no second form.
 - The client writes the sentences, never the served summary (CR2-029, CR2-030).
 - Causes per stage of a check, two consents apart and an accept beside a reject are not served by a real runtime: built against the mock, listed in the landing as an ask.
 - **`--no-input` passes a state the server is working on** and stops at the first choice without an answer (CC-040); the test that says otherwise follows.

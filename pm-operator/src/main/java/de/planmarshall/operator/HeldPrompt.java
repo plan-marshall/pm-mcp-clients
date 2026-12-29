@@ -11,6 +11,7 @@ package de.planmarshall.operator;
 
 import java.io.IOError;
 import java.io.IOException;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CountDownLatch;
@@ -19,6 +20,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import org.jline.reader.EndOfFileException;
 import org.jline.reader.LineReader;
@@ -26,8 +28,13 @@ import org.jline.reader.UserInterruptException;
 import org.jline.terminal.Terminal;
 import org.jspecify.annotations.Nullable;
 
+import de.planmarshall.api.decision.DecisionAnsweredEvent;
+import de.planmarshall.api.decision.DecisionClosedEvent;
 import de.planmarshall.api.http.HttpExchange;
+import de.planmarshall.api.http.SseEvent;
+import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.operator.actions.WorkActionsClient;
+import de.planmarshall.operator.dialogue.PromptKeys;
 
 /**
  * The prompt of a decision whose answers its chat holds
@@ -44,11 +51,16 @@ final class HeldPrompt {
     /** The events that write a reply on; none of them ends it. */
     private static final Set<String> WRITING = Set.of("chat.turn.delta", "chat.turn.progress");
 
+    /** The events that end a decision. */
+    private static final Set<String> CLOSING = Set.of(DecisionAnsweredEvent.EVENT_NAME, DecisionClosedEvent.EVENT_NAME);
+
     private enum Signal {
         /** The chat or a decision changed, or the stream was opened again: the hold is read again. */
         CHANGED,
         /** The line was entered, or its reading ended. */
-        INPUT
+        INPUT,
+        /** A check beside the prompt found that what it waits for has ended. */
+        RELEASED
     }
 
     /** What ended a prompt no line was entered at. */
@@ -71,6 +83,14 @@ final class HeldPrompt {
     private final LineReader reader;
     private final String prompt;
     private final BooleanSupplier released;
+    /** Which events ask for the state again. */
+    private Predicate<SseEvent> relevant = HeldPrompt::changesHold;
+    /** Whether the state is read too where no stream opened, so that the prompt ends without one. */
+    private boolean readsWithoutStream = true;
+    /** Whether {@link #released} is asked on a thread of its own: it sends a request, and its values are safe to share. */
+    private boolean checksAside;
+    /** The check that is asked beside the prompt, or none. */
+    private final AtomicReference<@Nullable Thread> checking = new AtomicReference<>();
     private final BlockingQueue<Signal> signals = new LinkedBlockingQueue<>();
     /** Whether a change waits to be read, so that a run of events is read once. */
     private final AtomicBoolean changePending = new AtomicBoolean();
@@ -112,6 +132,47 @@ final class HeldPrompt {
         return new HeldPrompt(source, reader, prompt, prefill, released).ask();
     }
 
+    /**
+     * The row a prompt is typed in.
+     *
+     * @param reader  reads the line
+     * @param prompt  the prompt as it is drawn
+     * @param prefill what stands behind the prompt already, or empty
+     */
+    record Row(LineReader reader, String prompt, String prefill) {
+    }
+
+    /**
+     * Asks once while a decision is open: only its end releases the prompt. A stream that does not open
+     * reads nothing, since the prompt is not waiting for one.
+     *
+     * @param address the decision's address, {@code <scope_id>/<question_id>}, which its events name
+     * @param closing receives the payload of the event that ended it
+     * @return the line, or the end of the decision
+     */
+    static Outcome askWhileOpen(WorkActionsClient client, String kind, String address, Row row,
+                        AtomicReference<@Nullable Map<String, Object>> closing, BooleanSupplier released) {
+        Supplier<@Nullable HttpExchange> source = () -> open(client, kind, address);
+        var asked = new HeldPrompt(source, row.reader(), row.prompt(), row.prefill(), released);
+        asked.readsWithoutStream = false;
+        asked.checksAside = true;
+        asked.relevant = event -> {
+            var payload = ChatStreamFollower.payload(event);
+            if (!CLOSING.contains(ChatStreamFollower.eventName(event)) || payload == null
+                                || !address.equals(JsonTree.string(payload, "address"))) {
+                return false;
+            }
+            closing.compareAndSet(null, payload);
+            return true;
+        };
+        return asked.ask();
+    }
+
+    private static boolean changesHold(SseEvent event) {
+        var name = ChatStreamFollower.eventName(event);
+        return name != null && (name.startsWith("chat.") || name.startsWith("decision.")) && !WRITING.contains(name);
+    }
+
     private static @Nullable HttpExchange open(WorkActionsClient client, String kind, String subjectId) {
         try {
             var opened = client.openEvents(kind, subjectId);
@@ -138,6 +199,11 @@ final class HeldPrompt {
             closeFollowed();
             // A request for the events the runtime has not answered yet ends with its thread.
             watcher.interrupt();
+            var check = checking.getAndSet(null);
+            if (check != null) {
+                // So does a check the runtime has not answered.
+                check.interrupt();
+            }
             ChatStreamFollower.joinInputThread(terminal, input, previousInt);
         }
         var entered = line;
@@ -157,7 +223,10 @@ final class HeldPrompt {
         try {
             while (signals.take() == Signal.CHANGED) {
                 changePending.set(false);
-                if (released.getAsBoolean()) {
+                if (checksAside) {
+                    // A request the runtime does not answer must not keep the line from being read.
+                    startCheck();
+                } else if (released.getAsBoolean()) {
                     return;
                 }
             }
@@ -174,14 +243,34 @@ final class HeldPrompt {
         try {
             do {
                 var events = source.get();
-                // What happened while no stream was followed is told by none.
-                changed();
+                if (events != null || readsWithoutStream) {
+                    // What happened while no stream was followed is told by none.
+                    changed();
+                }
                 if (events != null) {
                     follow(events);
                 }
             } while (!over.await(REOPEN_MILLIS, TimeUnit.MILLISECONDS));
         } catch (InterruptedException _) {
             Thread.currentThread().interrupt();
+        }
+    }
+
+    /** Starts the check unless one is still asked: a stream opened again and again starts no second one. */
+    private void startCheck() {
+        var check = Thread.ofPlatform().daemon(true).name("held-prompt-check").unstarted(this::checkAside);
+        if (checking.compareAndSet(null, check)) {
+            check.start();
+        }
+    }
+
+    private void checkAside() {
+        try {
+            if (!finished.get() && released.getAsBoolean()) {
+                signals.add(Signal.RELEASED);
+            }
+        } finally {
+            checking.compareAndSet(Thread.currentThread(), null);
         }
     }
 
@@ -202,9 +291,7 @@ final class HeldPrompt {
         try {
             var stream = events.events();
             for (var event = stream.next(); event != null; event = stream.next()) {
-                var name = ChatStreamFollower.eventName(event);
-                if (name != null && (name.startsWith("chat.") || name.startsWith("decision."))
-                                    && !WRITING.contains(name)) {
+                if (relevant.test(event)) {
                     changed();
                 }
             }
@@ -238,7 +325,7 @@ final class HeldPrompt {
     /** The interrupt has two senders, the operator and the end of the hold, as at the chat's writing prompt. */
     private void readLine() {
         try {
-            line = reader.readLine(prompt, null, (Character) null, halfTyped.get());
+            line = reader.readLine(PromptKeys.drawn(prompt), null, (Character) null, halfTyped.get());
         } catch (UserInterruptException e) {
             if (!finished.get() || givenUp.get()) {
                 end = End.INTERRUPTED;

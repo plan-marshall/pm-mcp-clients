@@ -27,6 +27,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -357,6 +358,23 @@ class OverviewActionsMenuTest {
         assertEquals(MessageCatalogue.format("en", "operator.actions.none", Map.of("name", plan)), lastLine());
     }
 
+    @Test
+    @DisplayName("a on a plan whose only action this client does not know opens no menu either")
+    void onlyUnknownActions() throws Exception {
+        var unknown = Generators.letterStrings(9, 14).next().toLowerCase(Locale.ROOT);
+        bodyOf.put("/api/v1/plans/" + plan + "/process", process(plan, "running")
+                            .replace("\"state\":\"done\"", "\"state\":\"running\""));
+        bodyOf.put("/api/v1/plans/" + plan + "/actions", "{\"subject_id\":\"" + plan
+                            + "\",\"subject_kind\":\"plan\",\"state\":\"running\",\"actions\":[{\"action\":\"" + unknown
+                            + "\",\"available\":true}]}");
+        open(OverviewFullScreenApp.InitialSelection.plan(plan));
+
+        assertTrue(keys.handle(TuiKeyAction.ACTIONS));
+
+        assertNull(app.buildScreen().menu());
+        assertEquals(MessageCatalogue.format("en", "operator.actions.none", Map.of("name", plan)), lastLine());
+    }
+
     @Nested
     @DisplayName("a on a plan that waits for a decision")
     class Decide {
@@ -406,6 +424,21 @@ class OverviewActionsMenuTest {
             run(entry);
 
             assertEquals(entry.label(), lastLine());
+            assertEquals(List.of(), callsContaining("POST"));
+        }
+
+        @Test
+        @DisplayName("giving up a removal asks first: with no answer nothing is sent")
+        void givingUpAsksFirst() throws Exception {
+            bodyOf.put("/api/v1/projects/" + project, "{\"project_id\":\"" + project + "\",\"display_name\":\""
+                                + project + "\",\"plans\":[],\"epics\":[],\"alongside_landings\":[{\"kind\":\"removal\","
+                                + "\"unit\":\"" + UNIT + "\",\"state\":\"failed\",\"hold_kind\":\"landing_failed\"}]}");
+            open(OverviewFullScreenApp.InitialSelection.DEFAULT);
+            assertTrue(app.openProject(context.runtime(false), project, false, null));
+            app.stack().select("landing:" + UNIT);
+
+            run(entryFor(openMenu(), "give_up_removal"));
+
             assertEquals(List.of(), callsContaining("POST"));
         }
 

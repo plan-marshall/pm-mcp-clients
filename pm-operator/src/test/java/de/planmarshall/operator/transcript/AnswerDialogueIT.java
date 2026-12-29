@@ -148,7 +148,7 @@ class AnswerDialogueIT {
             DialogueHarness.type(session, "zzz\nq\n");
             assertTrue(session.awaitExit(DialogueHarness.TIMEOUT), session.rawOutput());
 
-            assertTrue(session.screenText().contains("Type y, d or l."), session.screenText());
+            assertTrue(session.screenText().contains("zzz is not offered here: y, d, l, ?, q"), session.screenText());
             assertTrue(DialogueHarness.times(session.rawOutput(), WAIVER_PROMPT) >= 2, session.screenText());
             assertTrue(session.screenText().contains("Nothing was sent."), session.screenText());
             harness.assertNoAct();

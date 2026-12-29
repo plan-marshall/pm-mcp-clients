@@ -89,7 +89,7 @@ describe('EpicSettingsDialog component', () => {
     expect(within(scopeRow).queryByRole('checkbox')).toBeNull();
     expect(within(scopeRow).queryByRole('combobox')).toBeNull();
     expect(within(scopeRow).queryByRole('button')).toBeNull();
-    expect(screen.getByTestId('epic-settings-scope-ways')).toHaveTextContent('Next plan');
+    expect(screen.getByTestId('epic-settings-scope-ways')).toHaveTextContent('a plan started over it leaves it as it is');
     expect(screen.getByTestId('epic-settings-scope-ways')).toHaveTextContent("project's settings");
   });
 

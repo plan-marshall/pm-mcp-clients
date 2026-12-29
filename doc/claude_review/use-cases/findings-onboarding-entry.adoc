@@ -56,8 +56,7 @@ image::{shots}/uc-onboarding-mode.jpg[The onboarding mode screen with the full n
 * Seen: the next screen stays in English.
 * Cause: the header toggle keeps the locale of the browser (`setLocale` in `lib/i18n/index.ts`). The recorded
   interface language does not set it.
-* Expected: the outcome of UC-ONB-3 is the language of plan-marshall. The web app follows it unless the operator
-  changes the language of this browser on purpose.
+* Expected: `language.record` sets the interface language of `pm-operator` and the runtime's own texts, while `pm-web-app` keeps each browser's own chosen language (never overridden by `language.record`).
 
 [#UC-F-04]
 === UC-F-04: Harness rows lack the monogram and show an empty token line

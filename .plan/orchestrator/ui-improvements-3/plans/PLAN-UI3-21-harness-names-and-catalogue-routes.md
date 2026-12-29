@@ -28,6 +28,7 @@ The command is registered as `client` and has to be `harness`; `doc/plans/harnes
    - What: One revision for each file, `PUT` and `DELETE` of a record with its members, `enabled` as a member; terminal and mock in the same change (K-1, `#catalogue-bodies`).
    - Findings:
      - CR2-214 (minor): Catalogue members are not set under their record in English
+   - From the document review of 2026-12-29 (#1041, `machine-settings.adoc`): the clients leave the provisional `GET`/`PUT /api/v1/machine/settings` for `GET /api/v1/machine` and `/api/v1/config/machine/{key}`: `ConfigCommand.java`, `client.ts`, the mock and their tests in one change. Look first whether PLAN-UI3-10 has done it.
    - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
    - Persona: plan-marshall:persona-implementer
    - Done when: each finding above has a test that fails before its repair and passes after it, or one line in the landing that says why none can or that the finding is not true; the documents of the design say what the client shows (evidence order: `test-first`).
@@ -135,6 +136,8 @@ The unit test beside each named part belongs to it. New files are named in the d
 - OBSERVED: `pm-api/src/test/java/de/planmarshall/api/resource/ErrorTextsTest.java`
 - OBSERVED: `pm-api/src/main/resources/messages/error.en.properties`
 - OBSERVED: `pm-api/src/main/resources/messages/error.de.properties`
+- HYPOTHESIS: `pm-mock-runtime/src/main/java/de/planmarshall/mock/runtime/MockRuntimeEngine.java`
+- HYPOTHESIS: `pm-web-e2e/tests/entry.spec.js`
 
 ## Dependencies and Sequencing
 

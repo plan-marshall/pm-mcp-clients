@@ -97,6 +97,8 @@ class InterruptDialogueIT {
             awaitPrompt(session, "Reason");
 
             DialogueHarness.type(session, reason + "\n");
+            awaitPrompt(session, "2) leave it open");
+            DialogueHarness.type(session, "2\n");
             awaitPrompt(session, "y) yes");
 
             DialogueHarness.type(session, INTERRUPT);

@@ -108,6 +108,7 @@ The prompt a person lives in: Tab lists what fits here with its title, the histo
 
 ### Settle first
 
+- Since PLAN-UI3-14 every prompt goes through `ChoicePrompt` and `StartPrompt`, with one end for every dialogue: `q` or the end of the input 3, Ctrl+C 130. Build no second form.
 - Tab on a terminal without cursor control prints one line (CR2-316): a sentence in `04-console.adoc`.
 - In the help box only the keys that close it act (CR2-401); it lists the acts of the state (CR2-355).
 - **History keeps `answer <id>` only:** options, positions and own words behind the id are dropped (CC-024); the design follows the specification.

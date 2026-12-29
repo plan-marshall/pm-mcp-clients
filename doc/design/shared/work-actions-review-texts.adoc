@@ -83,4 +83,16 @@ source of these texts, and this design does not repeat them.
 |`control.hold.give_up_landing.explain`
 |The setup's changes stay uncommitted in the checkout.
 |Die Änderungen des Setups bleiben ohne Commit im Checkout.
+
+|`control.epic.start_over_scope`
+|{running, select, unknown {Start it anyway} other {Start it anyway ({running} of {scope} at once)}}
+|{running, select, unknown {Starte ihn trotzdem} other {Starte ihn trotzdem ({running} von {scope} gleichzeitig)}}
+
+|`control.epic.next.option.over_scope`
+|When the scope is full, answer yes: start the next plan over it; the scope stays as it is
+|Ist der Umfang voll, antworte ja: starte den nächsten Plan trotzdem; der Umfang bleibt, wie er ist
+
+|`control.epic.next.option.no_over_scope`
+|When the scope is full, answer no: start no plan
+|Ist der Umfang voll, antworte nein: starte keinen Plan
 |===

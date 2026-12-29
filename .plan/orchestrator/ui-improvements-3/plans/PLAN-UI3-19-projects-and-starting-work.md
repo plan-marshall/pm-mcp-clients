@@ -100,6 +100,7 @@ The state of a project is one thing on every screen, a start shows what the plan
 
 ### Settle first
 
+- Since PLAN-UI3-14 every prompt goes through `ChoicePrompt` and `StartPrompt`, with one end for every dialogue: `q` or the end of the input 3, Ctrl+C 130. Build no second form.
 - `project.adding.abandon` differs from the design (from the document review, open at `2319826aa`): it follows it, and the web app's use of the key too.
 - `project <id>` stands in line 42 of `01-commands.adoc` and has no verb in line 187: it stays, as the read of one project (CR2-022).
 - The follow-up of an entry (CR2-199) needs a design and a member nobody serves: named in the landing, not built.

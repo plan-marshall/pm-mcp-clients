@@ -17,6 +17,7 @@ import java.util.Objects;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import lombok.experimental.UtilityClass;
+import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.decision.DecisionEnvelope;
 import de.planmarshall.api.decision.DecisionOption;
@@ -48,8 +49,9 @@ class DecisionText {
      *
      * @param label   the row up to its support: the key, the label and its marks
      * @param support what stands beside it, empty where nothing does
+     * @param detail  what the option trades or what follows from it, below both; empty where neither is said
      */
-    record OptionRow(String label, String support) {
+    record OptionRow(String label, String support, String detail) {
     }
 
     /**
@@ -97,6 +99,19 @@ class DecisionText {
                             ? MessageCatalogue.format(locale, "decision.part.depends_on", Map.of(
                             "n", Integer.parseInt(matcher.group(1)), "answer", matcher.group(2)))
                             : clean;
+    }
+
+    /**
+     * @param wire what the later part depends on as the runtime words it, or {@code null}
+     * @param part the number of an earlier part
+     * @return whether the later part rests on that one; a dependency of another form can rest on any
+     */
+    static boolean dependsOn(@Nullable String wire, int part) {
+        if (wire == null || wire.isBlank()) {
+            return false;
+        }
+        var matcher = DEPENDENCY.matcher(TerminalSanitizer.sanitizeLine(wire).strip());
+        return !matcher.matches() || Integer.parseInt(matcher.group(1)) == part;
     }
 
     /**
@@ -189,10 +204,21 @@ class DecisionText {
                 rows.add(option.label() + " ".repeat(column - TuiLayout.displayWidth(option.label())) + option.support());
             } else {
                 rows.add(option.label());
-                rows.add(BELOW_LABEL + option.support());
+                addWrapped(rows, option.support(), columns);
             }
+            addWrapped(rows, option.detail(), columns);
         }
         return rows;
+    }
+
+    /** Adds the text below a label, on as many rows as the terminal's width asks for. */
+    private static void addWrapped(List<String> rows, String text, int columns) {
+        var from = 0;
+        while (from < text.length()) {
+            var to = rowEnd(text, from, Math.max(1, columns - BELOW_LABEL.length()));
+            rows.add(BELOW_LABEL + text.substring(from, to).stripTrailing());
+            from = to;
+        }
     }
 
     private static String labelled(String locale, String key, String label) {

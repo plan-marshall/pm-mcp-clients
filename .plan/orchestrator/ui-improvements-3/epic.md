@@ -45,7 +45,7 @@ The input of the epic is planned. Every point below was looked up in the staged 
 | Wire forms that are answered | I-1: 11; K-1: 21; N-1, A-1 and T-1: 4, shown by 7, 8, 16 and 17 | history.md:52-62 |
 | Document review: the verb `harness` | 21 | history.md:64-71 |
 | Document review: missing and different texts | with their screens in 7, 8, 9, 11, 12, 14, 19 and 22; `overview.needs.bundle_drift` with the design of the harness bundles, `kit.*` and `common.consent.kind.scan_toolchains` with `kit` | the same |
-| Document review: the planning role in an epic's review | no plan: waits for the engine's kind `review-proposals` | the same |
+| Document review: the planning role in an epic's review | no plan yet; the engine has `review-proposals` now, see the Watch | the same |
 | Document review: five missing designs, and the timeline | no plan: see the Watch | the same |
 | Left by PLAN-27 | 16, 18, 20, 22 | history.md:73-82 |
 | Left by PLAN-39 | 4, 9, 14, 22; its four questions to the contract's owner are not filed, see the Watch | history.md:84-92 |
@@ -130,7 +130,7 @@ On the operator's word ("yes"). Nine read-only sub-agents located 776 findings i
 
 ## Queue annotations
 
-- PLAN-UI3-1, -2, -5 and -6 have shipped: `landings/`. Their annotations and the note on the message of PLAN-UI3-2 are in `history.md:200-207`.
+- PLAN-UI3-1, -2, -5, -6 and -14 have shipped: `landings/`. Their annotations and the note on the message of PLAN-UI3-2 are in `history.md:200-207`.
 - PLAN-UI3-3 (parked, 2026-12-27, on the operator's word) — WS-03, five deliverables, about 60 files, in `cuioss/cui-workflow`: what this epic repairs and designs anew is carried over to the copied controls and the viewer. It waits for the web plans of this epic, is then completed from their landings and handed to the orchestrator there. It depends on PLAN-UI3-5 to -13, on -23 and on -24.
 - PLAN-UI3-9 and -11 start after PLAN-3 of `ui-improvements-2` has landed, which changes the same views. The machine check knows no dependency on another epic, so it does not stop them.
 
@@ -156,6 +156,15 @@ On the operator's word ("yes"). Nine read-only sub-agents located 776 findings i
 
 - 2026-12-29 — The operator, in the session of `ui-improvements-2`: what is open there becomes "a residual plan" or goes to "the existing plans in the next epic"; PLAN-3 removes `ChatPanel`. Here: one new plan, PLAN-UI3-24, the rest in staged plans; PLAN-UI3-9 gives up WC-220.
 - 2026-12-29 — The operator: "analyze, cleanup, condense, land and emit": PLAN-UI3-5 landed.
+- 2026-12-29 — The operator: "analyze, cleanup, condense, handle-open, land and emit": PLAN-UI3-14 landed.
+- 2026-12-29 — Decided by the orchestrator (`handle-open`, threshold 69), each read again in the sources:
+  - `StartScriptTest` (95): closed. The cause was the background process that still ran when the temporary folder was deleted; #915 waits for its end. The run was of 2026-12-21.
+  - ADR 003 (80): closed without an edit. The documentation tracks all three questions (`open-questions.adoc#relay-socket-under-sandbox`, `roadmap.adoc:926`); that the ADR calls them open is true.
+  - An id that equals a subcommand (80): ids stay free, `find` prints `project -- <id>`. PLAN-UI3-15.
+  - The epic's _Plans at once_ in the web app (88): the note is wrong and the design has an editable field, so it is built. PLAN-UI3-7.
+  - The streams (85): a defect of the clients and the mock, not a question. A plan of its own, on the operator's word to stage it.
+  - "Limit stays" and the rest of an epic's routes (85): nothing is asked of core; the daemon owes the routes.
+  - The offered `/ui-design` run for the timeline (75): not started. It stays in the Watch on work without a plan.
 
 ## Open Defects
 
@@ -165,17 +174,21 @@ On the operator's word ("yes"). Nine read-only sub-agents located 776 findings i
 
 > ↪ Archived to history.md § "Settled entries moved 2026-12-29, after the landing of PLAN-UI3-5" — PLAN-40 has landed in all three parts
 
-- The runtime must follow "Limit stays" (`over_scope` instead of `raise_scope`) and serve the title of an epic, a key for the reason of a refused act, the acts of an epic's hold, the subject of a chat's reference and the probe of a harness's version. Trigger: the landing of PLAN-UI3-14; the request to core needs the operator's word.
-  [keep: owed_outside — the runtime is core's]
+- What the daemon must still serve of an epic: `next` with `over_scope`, the title, the acts of an epic's hold. All three are specified and the engine has the first, so nothing is asked of core (read at `origin/main` of core and the documentation, 2026-12-29). Beside them the version probe of a harness (specified, planned by the daemon). Trigger: the daemon serves the epic's routes.
+  [keep: owed_outside — the daemon is not here]
 
 - What the agreed work still has no plan for: the timeline, the decisions of a plan, the harness bundles, the escalation of a role, `kit`, the export of the log of decisions, plan E, the web app's catalogue settings. Trigger: a design accepted, or a contract answered.
+  Read on 2026-12-29: the timeline has a drawing and its route, its place in the web app is open; the review of an epic's proposals (`review-proposals`) has its wire form now and can be planned against the mock; the decisions of a plan, the harness bundles, the escalation of a role and the web app's catalogue settings have no design; the bodies of `kit` and a route for the export of the log are still specified nowhere. No trace of a `/ui-design` run for the timeline was found.
   [keep: open_item — each becomes a plan on the operator's word]
 
 - `PM-2`, the web app on the shared viewer of `cui-workflow`, is staged nowhere in this repository. Its message arrived on 2026-12-28 (#1022, `inbox/archive/`, sender `workflow-implementation`) and keeps the order: the web plans, PLAN-UI3-3, then `PM-2`. It needs the operator's approval of a new dependency (`de.cuioss:cui-workflow-ui`, classifier `packages`, today a snapshot). Their PLAN-UI-4 and PLAN-UI-5 wait for it. Trigger: PLAN-UI3-3 is handed over; then `PM-2` is put to the operator.
   [keep: open_item — needs the operator's word]
 
-- Ten questions to the contract's owner are not filed. Of PLAN-39: the item of a drafted plan, `commit_refused`, the chat of a turn, the kind of a scope; PLAN-UI3-4, -9 and -14 keep the affected act off until the first is answered. Of PLAN-40: the stream a client follows for decisions and reports (both clients follow the runtime's stream only, the catalogue has them on scoped streams); how a client learns that an item of a drain ended; the members the designs show and the catalogue lacks; the wire keys `pm-api` chose itself; the mapping of a tool call inside a message (PLAN-UI3-21). Of PLAN-3: how the state of a project's setup names the question it waits on (PLAN-UI3-11). Trigger: the operator's word to file them.
-  [keep: owed_outside — the answers are the contract owner's; found unfiled 2026-12-28, six more 2026-12-29]
+- **Both clients follow the wrong streams** (major, read on 2026-12-29). The event catalogue sends decisions, reports, progress, tokens and states on the streams of a plan, an epic, an entry or the reports only; both clients listen for them on `/api/v1/events` (web: 12 kinds of event, among them all of a decision; terminal: up to 11). Against a real daemon no decision and no report would be announced and no open page would follow its plan. The mock hides it: it sends every event on the runtime-wide stream (`MockRuntimeEngine.broadcastEvent`). Two members `pm-api` has in a form of its own belong with it: the dependency of a decision's part (a text, CC-123) and the title of an epic. No staged plan has it. Decided: this is client work and no question; it needs a plan of its own. Trigger: the operator's word to stage it.
+  [keep: open_item — the staging needs the operator's word]
+
+- Questions to the contract's owner, not filed. Of the ten two are answered: the streams (the Watch above) and the kind of a scope (it is in every envelope and route). Open: the item of a drafted plan; `commit_refused` as a member of the entry; the chat of a turn; how a client learns that an item of a drain ended; the members the designs show and the catalogue lacks (cause of a hold, subject of a report, answering device); the wire keys `pm-api` chose itself; the mapping of a tool call inside a message (PLAN-UI3-21); how a project's setup names its question (PLAN-UI3-11). New from PLAN-UI3-14: the body for an answer with several options; whether a role may propose a revision now; the tracker's address after a lesson's release; a position in `chat.turn.delta`; the subject of a reference to a task or file; a key for the reason why an act is not offered. PLAN-UI3-4 and -9 keep the affected act off until the first is answered. Trigger: the operator's word to file them.
+  [keep: owed_outside — the answers are the contract owner's; read again at `origin/main` 2026-12-29]
 
 - Asks to the real runtime from PLAN-UI3-5, not filed: `revoked_at` as an instant, the label of the revoking device, no replay of `stream.closed` after a reconnect. Trigger: the next request to the daemon.
   [keep: owed_outside — the runtime is not here]
@@ -186,10 +199,6 @@ On the operator's word ("yes"). Nine read-only sub-agents located 776 findings i
 - Checks only a person can do, at the end of the web and the terminal plans (the operator, 2026-12-15): VD-V-10 and the tasks T1 to T5 with a person who has not seen the app; CLI-VD-V-07, CLI-UX-V-07, CLI-CC-V-07 and CLI-CC-V-03; UX-V-08 and CC-V-04; one look at the rail, the palette, the plan tree and the designer at 1440, 1024 and 390 px in both languages and themes, with the speed of the designer's editor in a long text. Trigger: PLAN-UI3-13 and PLAN-UI3-22 have landed.
   [keep: open_item — needs a person]
 
-- `StartScriptTest` failed once in CI on 2026-12-24 (run 50788048752) without a cause. Trigger: it fails again; read the log before repeating the run.
-  [keep: open_item — no cause known]
-
-- ADR 003 still lists three questions as open that the documentation has taken over. A pointer in the ADR is the operator's call.
-  [keep: open_item — needs the operator's word]
+> ↪ Archived to history.md § "Settled entries moved 2026-12-29, after the landing of PLAN-UI3-14" — `StartScriptTest` and ADR 003, decided on 2026-12-29
 
 <!-- condensed: history.md -->
