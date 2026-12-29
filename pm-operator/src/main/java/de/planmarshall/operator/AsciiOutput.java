@@ -195,6 +195,48 @@ public class AsciiOutput {
     }
 
     /**
+     * @param out  the writer a verb prints on
+     * @param text a text of a printed line
+     * @return the cells the text takes as this writer writes it
+     */
+    public static int cells(PrintWriter out, String text) {
+        Objects.requireNonNull(out, OUT);
+        return PrintedLines.cells(text);
+    }
+
+    /**
+     * @param out     the writer a verb prints on
+     * @param text    the text of a cell
+     * @param columns the cells of the column
+     * @return the text, followed by the blanks that fill its column as this writer writes it
+     */
+    public static String pad(PrintWriter out, String text, int columns) {
+        return text + " ".repeat(Math.max(0, columns - cells(out, text)));
+    }
+
+    /**
+     * @param out     the writer a verb prints on
+     * @param text    the text of a cell
+     * @param columns the cells of the column
+     * @return the text, behind the blanks that fill its column as this writer writes it
+     */
+    public static String padLeft(PrintWriter out, String text, int columns) {
+        return " ".repeat(Math.max(0, columns - cells(out, text))) + text;
+    }
+
+    /**
+     * Prints a row of two columns, whose further rows stand below the second column.
+     *
+     * @param out  the writer a verb prints on
+     * @param line the row
+     * @param hang the cells the second column starts at
+     */
+    public static void printHanging(PrintWriter out, String line, int hang) {
+        Objects.requireNonNull(out, OUT);
+        out.println(line);
+    }
+
+    /**
      * A writer that holds each line until its end, renders it through the ASCII table where the
      * locale asks for it and breaks it between its words. A text without a line end — a prompt —
      * goes on when the writer is flushed, as it is.

@@ -194,4 +194,60 @@ class PrintedOutputWrapTest {
                             () -> assertEquals(document + "\n", json.toString()),
                             () -> assertEquals(document + "\n", verbatim.toString()));
     }
+
+    @Test
+    @DisplayName("a row of two columns continues below its second column (the help of the console, a confirmation block)")
+    void hangingRowContinuesBelowItsColumn() {
+        var buffer = new StringWriter();
+        var out = AsciiOutput.of(new PrintWriter(buffer), UTF8_40);
+
+        AsciiOutput.printHanging(out, "  What ends      the plans of the project and the epics that still run", 17);
+        out.flush();
+
+        assertEquals(List.of("  What ends      the plans of the",
+                            " ".repeat(17) + "project and the epics",
+                            " ".repeat(17) + "that still run"), rows(buffer));
+    }
+
+    @Test
+    @DisplayName("with LANG=C a column is padded and a hanging row is broken as they are written; a piped row stays whole")
+    void hangingRowIsMeasuredAsWritten() {
+        var plain = new StringWriter();
+        var piped = new StringWriter();
+        var plainOut = AsciiOutput.of(new PrintWriter(plain, true), Map.of("LANG", "C", "COLUMNS", "40"));
+        var pipedOut = AsciiOutput.of(new PrintWriter(piped, true), Map.of("LANG", "en_US.UTF-8"));
+        var value = "entfernt die Pl\u00e4ne und l\u00e4sst die \u00fcbrigen stehen";
+
+        AsciiOutput.printHanging(plainOut, "  " + AsciiOutput.pad(plainOut, "l\u00f6schen", 15) + value, 17);
+        AsciiOutput.printHanging(pipedOut, "  " + AsciiOutput.pad(pipedOut, "l\u00f6schen", 15) + value, 17);
+
+        assertAll(
+                            () -> assertEquals(List.of("  loeschen       entfernt die Plaene und",
+                                                " ".repeat(17) + "laesst die uebrigen",
+                                                " ".repeat(17) + "stehen"), rows(plain)),
+                            () -> assertEquals("  l\u00f6schen        " + value + "\n", piped.toString()),
+                            () -> assertEquals(8, AsciiOutput.cells(plainOut, "b\u00fcro \u25c7")),
+                            () -> assertEquals(6, AsciiOutput.cells(pipedOut, "b\u00fcro \u25c7")),
+                            () -> assertEquals("    b\u00fcro", AsciiOutput.padLeft(plainOut, "b\u00fcro", 9)));
+    }
+
+    @Test
+    @DisplayName("CR2-126: a line end reaches a sanitizing writer as a line end, with and without LANG=C")
+    void lineEndsSurviveTheSanitizingWriter() {
+        var plain = new StringWriter();
+        var utf8 = new StringWriter();
+        var first = Generators.letterStrings(3, 9).next();
+        var second = Generators.letterStrings(3, 9).next();
+
+        for (var target : List.of(AsciiOutput.of(new SanitizingPrintWriter(new PrintWriter(plain)), Map.of("LANG", "C")),
+                            AsciiOutput.of(new SanitizingPrintWriter(new PrintWriter(utf8)), Map.of("LANG", "en_US.UTF-8")))) {
+            target.println(first);
+            target.println(second);
+            target.flush();
+        }
+
+        assertAll(
+                            () -> assertEquals(first + "\n" + second + "\n", plain.toString()),
+                            () -> assertEquals(first + "\n" + second + "\n", utf8.toString()));
+    }
 }

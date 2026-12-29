@@ -296,6 +296,16 @@ public final class TuiKeyRegistry {
      * @return the group lines, without a box; empty when the level binds nothing
      */
     public static List<String> helpGroups(TuiLevel.Kind kind, String locale) {
+        return helpGroups(kind, locale, false);
+    }
+
+    /**
+     * @param kind   the kind of the level
+     * @param locale the interface locale
+     * @param ascii  whether the lines are written in the ASCII table
+     * @return the group lines, without a box; empty when the level binds nothing
+     */
+    public static List<String> helpGroups(TuiLevel.Kind kind, String locale, boolean ascii) {
         var cells = new LinkedHashMap<HelpGroup, List<String>>();
         for (var group : HelpGroup.values()) {
             var entries = groupCells(kind, group, locale);

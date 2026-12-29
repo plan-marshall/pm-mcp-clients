@@ -739,7 +739,7 @@ class TuiLayoutTest {
             var header = ascii.render(withCounts(18, 3, 2, true), 120, 8).getFirst();
             var text = header.toString();
             int needs = text.indexOf("!18");
-            int runs = text.indexOf("|3");
+            int runs = text.indexOf(">>3");
             var cells = AnsiScreen.parse(header.toAnsi(), 119, 1).cellStyles().getFirst();
 
             assertAll(

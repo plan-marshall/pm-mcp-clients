@@ -25,7 +25,10 @@ import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
@@ -337,6 +340,23 @@ class AcceptEditCommandTest {
         }
 
         @Test
+        @DisplayName("CR2-170: entry <entry_id> reads the record of the pending entry in the workspace store")
+        void entryForm() throws Exception {
+            var entry = Generators.letterStrings(4, 12).next().toLowerCase(Locale.ROOT);
+            var server = fixture.start(digestAndAccept(
+                                "/api/v1/projects/" + project + "/stores/digest?path=pending%2F" + entry + "%2Fentry.json",
+                                "/api/v1/projects/" + project + "/stores/accept-edit",
+                                mismatching("pending/" + entry + "/entry.json"), 200, accepted()));
+
+            assertEquals(0, executeInteractive("y\n", "accept-edit", "entry", entry, "--project", project),
+                                err.toString());
+            assertAll(
+                                () -> assertEquals(1, posts(server)),
+                                () -> assertTrue(out.toString().contains("Store: pending/" + entry + "/entry.json"),
+                                                    out.toString()));
+        }
+
+        @Test
         @DisplayName("a missing store is reported")
         void missingStore() throws Exception {
             fixture.start(digestAndAccept("/api/v1/projects/" + project + "/stores/digest?path=grants.jsonl",
@@ -344,6 +364,74 @@ class AcceptEditCommandTest {
 
             assertEquals(1, execute("accept-edit", "workspace", "grants.jsonl", "--project", project));
             assertTrue(err.toString().contains("Store not found: grants.jsonl"), err.toString());
+        }
+    }
+
+    @Nested
+    @DisplayName("the comparison of recorded and current")
+    class Comparison {
+
+        private int executeIn(String locale, String lang, String... args) {
+            var environment = new HashMap<>(fixture.environment());
+            environment.put("COLUMNS", "80");
+            environment.put("LANG", lang);
+            environment.remove("LC_ALL");
+            environment.remove("LC_CTYPE");
+            var context = new OperatorContext(environment, tempDir, true,
+                                new ClientEnvironment(locale, false, List.of(), Map.of()), null, null);
+            return PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), args);
+        }
+
+        @Test
+        @DisplayName("CR2-166: recorded and current stand below each other, for the size and for the SHA-256")
+        void twoLabelledLinesEach() throws Exception {
+            enrolmentRuntime(200, accepted());
+
+            assertEquals(3, executeIn("en", "en_US.UTF-8", "accept-edit", "enrolment", project, "--no-input"),
+                                err.toString());
+
+            var lines = out.toString().lines().toList();
+            int size = lines.indexOf("Size:");
+            int sha = lines.indexOf("SHA-256:");
+            assertAll(
+                                () -> assertTrue(size > 0 && sha == size + 3, out.toString()),
+                                () -> assertEquals("  Recorded 1,248 bytes", lines.get(size + 1)),
+                                () -> assertEquals("  Current  1,512 bytes", lines.get(size + 2)),
+                                () -> assertEquals("  Recorded " + RECORDED_SHA, lines.get(sha + 1)),
+                                () -> assertEquals("  Current  " + CURRENT_SHA, lines.get(sha + 2)),
+                                () -> assertTrue(lines.stream().allMatch(line -> line.length() <= 80), out.toString()));
+        }
+
+        @Test
+        @DisplayName("CR2-167: the sizes are written in the interface language, and both digests stay whole at 80")
+        void germanSizes() throws Exception {
+            enrolmentRuntime(200, accepted());
+
+            assertEquals(3, executeIn("de", "de_DE.UTF-8", "accept-edit", "enrolment", project, "--no-input"),
+                                err.toString());
+
+            var lines = out.toString().lines().toList();
+            assertAll(
+                                () -> assertTrue(lines.contains("  Aufgezeichnet 1.248 Bytes"), out.toString()),
+                                () -> assertTrue(lines.contains("  Aktuell       1.512 Bytes"), out.toString()),
+                                () -> assertTrue(lines.contains("  Aufgezeichnet " + RECORDED_SHA), out.toString()),
+                                () -> assertTrue(lines.contains("  Aktuell       " + CURRENT_SHA), out.toString()),
+                                () -> assertFalse(out.toString().contains("1,248"), out.toString()));
+        }
+
+        @Test
+        @DisplayName("CR2-264: with LANG=C the label column is measured as it is written (Groesse, no shifted value)")
+        void plainLabelsKeepTheColumn() throws Exception {
+            enrolmentRuntime(200, accepted());
+
+            assertEquals(3, executeIn("de", "C", "accept-edit", "enrolment", project, "--no-input"),
+                                err.toString());
+
+            var lines = out.toString().lines().toList();
+            assertAll(
+                                () -> assertTrue(lines.contains("Groesse:"), out.toString()),
+                                () -> assertTrue(lines.contains("  Aufgezeichnet " + RECORDED_SHA), out.toString()),
+                                () -> assertTrue(lines.contains("  Aktuell       " + CURRENT_SHA), out.toString()));
         }
     }
 

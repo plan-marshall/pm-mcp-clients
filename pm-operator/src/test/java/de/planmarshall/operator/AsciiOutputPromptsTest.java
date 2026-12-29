@@ -193,7 +193,7 @@ class AsciiOutputPromptsTest {
         var text = new String(bytes, StandardCharsets.UTF_8);
         assertAll(
                             () -> assertAllAscii(bytes, "StartPrompt.above"),
-                            () -> assertTrue(text.contains("| working +"), text));
+                            () -> assertTrue(text.contains(">> working +"), text));
     }
 
     @Test
@@ -491,7 +491,7 @@ class AsciiOutputPromptsTest {
             assertAll(
                                 () -> assertAllAscii(bytes, "ChatStreamFollower"),
                                 () -> assertTrue(raw.contains("> "), raw),
-                                () -> assertTrue(raw.contains("buero | ok"), raw));
+                                () -> assertTrue(raw.contains("buero >> ok"), raw));
         }
     }
 
