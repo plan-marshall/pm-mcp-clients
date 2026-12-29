@@ -1,7 +1,7 @@
 {
   "kind": "orchestrator",
   "title": "UI improvements, second iteration: the held chat places and the carried open issues",
-  "phase": "orchestrating",
+  "phase": "closed",
   "workstreams": [
     "WS-01-chat-held-places",
     "WS-02-carried-open-issues",

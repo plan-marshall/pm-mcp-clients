@@ -147,6 +147,7 @@ Plan C of the design review: a person sees at once what a plan does, how long, a
 
 ### Settle first
 
+- Changes by commit: a commit that is none of the plan's is refused with `target_not_found`, no longer `not_found` (documentation #304); so a client notices that a rebase replaced the chosen commit.
 - Texts the design has and the catalogue lacks (from the document review, open at `2319826aa`): `control.hold.awaits*`, `control.hold.before`, `control.hold.overdue.changed`, `control.hold.rebaseline.*`, `control.hold.give_up_landing.explain`. Each is added with the part of the hold that shows it; one that no screen of this plan shows is named in the landing. Compare `control.hold.act.*` one by one; most exist.
 - The designer's link is the last of the acts (`plan-view.adoc:59`, `components.adoc:361`); `process-designer.adoc:51` follows.
 - Left-out steps can be selected and show their reason; `plan-view-interaction.adoc:100` follows line 107.

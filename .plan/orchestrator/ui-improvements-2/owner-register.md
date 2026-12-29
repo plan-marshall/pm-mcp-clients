@@ -1,5 +1,7 @@
 # Owner register
 
+> **Closed with the epic on 2026-12-29.** Every row is answered, or what is left of it is carried by `ui-improvements-3`. Kept as the record of what was asked.
+
 > Facts this epic waits for from an owner outside this repository. One row per fact; the row goes when the owner answers. The history of each is in the source named.
 
 | Fact owed | Owner | Source | Asked |

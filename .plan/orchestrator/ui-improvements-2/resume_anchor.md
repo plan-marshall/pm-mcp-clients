@@ -1,1 +1,1 @@
-2026-12-29: PLAN-3, the last plan, is RUNNING (the operator's word). #1034, the last part of PLAN-UI3-5 of ui-improvements-3, was still open at that moment; the spec tells the lane to wait for it before it builds on the shared files. The register and the watches are handed to ui-improvements-3 (message ui-improvements-2-orchestrator-003). NEXT: at PLAN-3's landing message analyse it, send what is left to ui-improvements-3, then close and archive this epic.
+epic closed — see history.md
