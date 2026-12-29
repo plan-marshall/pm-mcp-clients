@@ -31,6 +31,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -44,6 +45,7 @@ import de.planmarshall.api.entry.ListenerChangedEvent;
 import de.planmarshall.api.entry.ListenerKind;
 import de.planmarshall.api.entry.ListenerResource;
 import de.planmarshall.api.entry.ListenerState;
+import de.planmarshall.api.entry.PairingRequest;
 import de.planmarshall.api.entry.PairingResource;
 import de.planmarshall.api.entry.PairingVerb;
 import de.planmarshall.api.entry.RuntimeEntryResource;
@@ -275,6 +277,48 @@ class EntryScenarioTest {
 
             assertEquals(List.of("open"), pairedBy(runtime));
         }
+    }
+
+    @Test
+    @DisplayName("replaces the open code when a request asks with another verb, and the first code is refused")
+    void shouldReplaceTheCodeOfAnotherVerb() throws Exception {
+        try (var runtime = webRuntime(StandardScenarios.ENTRY_FRESH_CODE, runtimeToken, deviceSecret)) {
+            var pairUrl = "http://127.0.0.1:" + runtime.webPort() + "/api/v1/pair";
+            var first = issueCode(runtime, PairingVerb.OPEN);
+
+            var second = issueCode(runtime, PairingVerb.PAIR);
+
+            assertNotEquals(first, second, "a request with another verb gets a new code");
+            var refused = post(pairUrl, codeBody(first));
+            assertEquals(400, refused.statusCode());
+            assertEquals("pairing_invalid",
+                    JsonTree.string(JsonTree.asObject(JsonTree.parse(refused.body())), "error"));
+            assertEquals(200, post(pairUrl, codeBody(second)).statusCode());
+            assertEquals(List.of("pair"), pairedBy(runtime));
+        }
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @EnumSource(PairingVerb.class)
+    @DisplayName("gives the open code again when a request asks with the verb it was issued for")
+    void shouldReuseTheCodeOfTheSameVerb(PairingVerb verb) throws Exception {
+        try (var runtime = MockRuntime.start(StandardScenarios.ENTRY_FRESH_CODE)) {
+            var first = issueCode(runtime, verb);
+
+            var second = issueCode(runtime, verb);
+
+            assertEquals(first, second);
+        }
+    }
+
+    private static String issueCode(MockRuntime runtime, PairingVerb verb) throws Exception {
+        var issued = issue(runtime, new PairingRequest(verb, null).toJson());
+        assertEquals(201, issued.status());
+        return PairingResource.fromJson(new String(issued.body(), StandardCharsets.UTF_8)).code().display();
+    }
+
+    private static String codeBody(String code) {
+        return JsonTree.write(Map.of("code", code));
     }
 
     private void pairWith(MockRuntime runtime, String verb) throws Exception {

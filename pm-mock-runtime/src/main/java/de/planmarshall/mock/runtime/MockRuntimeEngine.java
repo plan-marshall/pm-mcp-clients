@@ -977,6 +977,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private volatile @Nullable String currentPairingCode;
     /** The verb the open code was issued for; a scenario's own code stands for one of {@code web pair}. */
     private PairingVerb currentPairingVerb = PairedDeviceResource.DEFAULT_PAIRED_BY;
+    /** Whether a request asked for the open code and so named its verb; a code of the scenario has none yet. */
+    private boolean pairingVerbAsked;
     private long pairingCounter;
     private volatile boolean closed;
 
@@ -1793,6 +1795,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         this.fixtureStateId.set(scenario.start());
         this.currentPairingCode = scenario.pairingCode();
         this.currentPairingVerb = PairedDeviceResource.DEFAULT_PAIRED_BY;
+        this.pairingVerbAsked = false;
         this.pairingCounter = 0;
         offeredOperatorLinks.clear();
         operatorActs.clear();
@@ -1833,6 +1836,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         catalogueRoutes.clear();
         this.currentPairingCode = currentScenario.get().pairingCode();
         this.currentPairingVerb = PairedDeviceResource.DEFAULT_PAIRED_BY;
+        this.pairingVerbAsked = false;
         this.pairingCounter = 0;
         this.fixtureStateId.set(currentScenario.get().start());
         seedStateFixtures();
@@ -3722,6 +3726,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         currentPairingCode = null;
         var verb = currentPairingVerb;
         currentPairingVerb = PairedDeviceResource.DEFAULT_PAIRED_BY;
+        pairingVerbAsked = false;
         var label = "Mock Browser";
         synchronized (devicesLock) {
             boolean found = false;
@@ -3755,7 +3760,13 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             return;
         }
         synchronized (this) {
+            // A code is issued for one verb. A request with another verb gets a new code, and the
+            // code of the earlier request is no longer redeemable.
+            if (pairingVerbAsked && currentPairingVerb != issue.verb() && currentPairingCode != null) {
+                currentPairingCode = nextPairingCode();
+            }
             currentPairingVerb = issue.verb();
+            pairingVerbAsked = true;
             handleCreatePairing(response);
         }
     }
