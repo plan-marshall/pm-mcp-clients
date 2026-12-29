@@ -69,8 +69,11 @@ Every place of the web app where the operator talks to a role shows the same `Ch
 - OBSERVED: `EpicDecompositionView.svelte` has no chat and uses no page template — read at its imports
   - verdict: corroborated | checked_at: 3e072b75971fba4c97268ee58287f26bb4141289 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: imports read: no Chat, no page template
 - HYPOTHESIS: the epic's id is known in `StartView.svelte` whenever a draft is shown (`createdId`, `:1176`) — confirm at `loadDecomposition` (verify-at-outline)
+  - verdict: corroborated | checked_at: f1ad6ba00b69950a9c394d8181c81a914aa269e7 | by: ui-improvements-2/analyze | rescoped: n/a | evidence: StartView.svelte:1272-1300 reads the draft by createdId and drops an answer for another epic
 - HYPOTHESIS: an accepted proposal of a review or a draft changes the item or the draft in the mock — confirm at `ChatRegistry.java` (verify-at-outline)
+  - verdict: contradicted | checked_at: f1ad6ba00b69950a9c394d8181c81a914aa269e7 | by: ui-improvements-2/analyze | rescoped: no | evidence: true for the draft, false for a review item until #1040 changed the mock (MockRuntimeEngine.java:1210-1224)
 - HYPOTHESIS: the pull request stays at about 45 files — confirm by counting at the setup (verify-at-outline)
+  - verdict: contradicted | checked_at: f1ad6ba00b69950a9c394d8181c81a914aa269e7 | by: ui-improvements-2/analyze | rescoped: no | evidence: 51 files, one pull request, below the limit of 90
 
 ## Expected Surface
 
