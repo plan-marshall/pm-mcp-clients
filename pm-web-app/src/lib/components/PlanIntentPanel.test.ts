@@ -280,7 +280,8 @@ describe('PlanIntentPanel', () => {
     expect(screen.getByTestId('choice-question-DC-001')).toHaveTextContent('answers Q-007');
     expect(screen.getByTestId('choice-question-DC-001').querySelector('a')).toHaveAttribute(
       'href',
-      '/decisions?decision=Q-007',
+      // The decision's own address, across scopes: the plan is the scope the panel knows.
+      '/decisions/fix-relay%2FQ-007',
     );
     expect(screen.getByTestId('choice-adr-DC-001')).toHaveTextContent('follows ADR-0001');
     expect(screen.getByTestId('choice-adr-DC-005')).toHaveTextContent('contradicts ADR-0002');

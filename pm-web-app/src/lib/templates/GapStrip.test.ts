@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/svelte';
+import { render, screen, fireEvent, within } from '@testing-library/svelte';
 import path from 'node:path';
 import GapStripFixture from '../../test/fixtures/GapStripFixture.svelte';
 import { ruleOf, styleOf } from '../../test/templateStyle';
@@ -75,9 +75,18 @@ describe('the gap strip', () => {
     expect(names).toHaveTextContent('Lens list');
     expect(names).toHaveTextContent('Project column');
 
-    await fireEvent.click(screen.getByRole('button', { name: 'Project column' }));
+    // A step says its kind as its mark does: the kind's word is hidden, never dropped.
+    await fireEvent.click(within(names).getByRole('button', { name: 'project, Project column' }));
 
     expect(peeks).toEqual([1]);
+  });
+
+  it('takes the height of a control from its token, at every width', () => {
+    const style = styleOf(SOURCE);
+
+    expect(style).toContain('min-block-size: var(--control-height)');
+    expect(style).toContain('inline-size: var(--control-height)');
+    expect(style).not.toMatch(/\b(34|44)px/);
   });
 
   it('stands the popover over the columns, so the narrow strip never clips the names', async () => {
@@ -157,7 +166,7 @@ describe('the gap strip', () => {
     const namesButton = screen.getByRole('button', { name: 'Names' });
     await fireEvent.click(namesButton);
     const popover = screen.getByRole('group', { name: 'Names' });
-    const step = screen.getByRole('button', { name: 'Lens list' });
+    const step = within(popover).getByRole('button', { name: 'report, Lens list' });
 
     await fireEvent.focusOut(popover, { relatedTarget: step });
     expect(screen.getByRole('group', { name: 'Names' })).toBeInTheDocument();

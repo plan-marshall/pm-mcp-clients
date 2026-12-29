@@ -29,6 +29,8 @@ export const CLIENT_ERROR_CODES = [
   'server_failed',
   // A decision whose scope this version does not know: there is no address to send an answer to.
   'decision_scope_unknown',
+  // A successful answer whose record does not fit the contract this client was built for.
+  'invalid_response',
 ] as const;
 
 /** One code of the client's own closed set. */
@@ -43,14 +45,18 @@ export type ClientErrorCode = (typeof CLIENT_ERROR_CODES)[number];
 export class ClientError extends Error {
   /** The code of the client's own closed set. */
   readonly code: ClientErrorCode;
+  /** The member of the record an unreadable answer broke, as `Type.field`; for a developer only. */
+  readonly member?: string;
 
   /**
    * @param code the code of the client's own closed set
+   * @param member the member of the record the failure was found in, where it names one
    */
-  constructor(code: ClientErrorCode) {
+  constructor(code: ClientErrorCode, member?: string) {
     super(code);
     this.name = 'ClientError';
     this.code = code;
+    this.member = member;
   }
 }
 
@@ -60,6 +66,33 @@ export class ClientError extends Error {
  */
 export function isClientError(value: unknown): value is ClientError {
   return value instanceof ClientError;
+}
+
+/**
+ * The failure of a pairing this browser cannot keep, because it hands out no storage or its storage
+ * takes nothing. It is no refusal of the runtime and no lost connection: the page says that site
+ * data is the cause, never that the code is used up.
+ */
+export class StorageUnavailableError extends Error {
+  /** Whether the runtime had redeemed the code before the storage failed: it is used up then. */
+  readonly codeSpent: boolean;
+
+  /**
+   * @param codeSpent whether the code was redeemed before the storage failed
+   */
+  constructor(codeSpent: boolean) {
+    super('storage_unavailable');
+    this.name = 'StorageUnavailableError';
+    this.codeSpent = codeSpent;
+  }
+}
+
+/**
+ * @param value the failure a caller caught
+ * @returns whether this browser could not keep the pairing it asked for
+ */
+export function isStorageUnavailable(value: unknown): value is StorageUnavailableError {
+  return value instanceof StorageUnavailableError;
 }
 
 /**

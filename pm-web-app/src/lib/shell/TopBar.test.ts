@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import fs from 'node:fs';
 import path from 'node:path';
 import { render, screen, fireEvent } from '@testing-library/svelte';
 import TopBar from './TopBar.svelte';
@@ -201,6 +202,22 @@ describe('TopBar component (PLAN-144 D2)', () => {
     expect(screen.getByText('Relay Hardening')).toBeInTheDocument();
   });
 
+  it('names the project of a scoped lens by its name where a record of it is loaded (WC-056)', () => {
+    runtimeStore.update((s) => ({
+      ...s,
+      currentRoute: 'overview',
+      lensProject: 'pm-mcp-clients',
+      // The plan the operator came from: its process names the project.
+      currentProcessTree: mockPlan,
+    }));
+
+    render(TopBar);
+
+    const current = document.querySelector('.breadcrumb__item:last-child .breadcrumb__current');
+    expect(current).toHaveTextContent('Relay Transport');
+    expect(current).not.toHaveTextContent('pm-mcp-clients');
+  });
+
   it('pushes the unfilled lens address when the lens segment is clicked', async () => {
     const openLensListSpy = vi.spyOn(runtime, 'openLensList').mockImplementation(() => {});
 
@@ -297,8 +314,12 @@ describe('TopBar component (PLAN-144 D2)', () => {
   });
 
   it('draws the machine chip with the visually hidden label and an adjacent connection description', () => {
-    const style = stylesheetOf(path.resolve(__dirname, 'TopBar.svelte'));
-    const srOnly = ruleOf(style, '.sr-only');
+    // The one `.sr-only` is the base sheet's: the bar keeps no copy of it.
+    expect(stylesheetOf(path.resolve(__dirname, 'TopBar.svelte'))).not.toContain('.sr-only');
+    const srOnly = blockOf(
+      fs.readFileSync(path.resolve(__dirname, '../../styles/base.css'), 'utf-8'),
+      '.sr-only',
+    );
     expect(srOnly).toContain('position: absolute');
     expect(srOnly).toContain('width: 1px');
     expect(srOnly).toContain('height: 1px');

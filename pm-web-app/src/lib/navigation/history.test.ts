@@ -99,6 +99,16 @@ describe('the push and replace rule', () => {
     );
   });
 
+  it('pushes between an epic and its plan, in both directions', () => {
+    // A plan is the child of its epic (lens › project › epic › plan › task): Back from the plan
+    // returns to the epic, and from an epic reached from its plan to the plan.
+    const epic: Address = { route: 'epic', epicId: 'relay-hardening' };
+    expect(intentFor(epic, PLAN)).toBe('push');
+    expect(intentFor(PLAN, epic)).toBe('push');
+    // Two epics stay siblings of one column.
+    expect(intentFor(epic, { route: 'epic', epicId: 'next' })).toBe('replace');
+  });
+
   it('pushes every change of lens', () => {
     expect(intentFor(PLAN, { route: 'decisions' })).toBe('push');
     expect(intentFor({ route: 'decisions' }, { route: 'reports' })).toBe('push');
@@ -110,7 +120,7 @@ describe('the push and replace rule', () => {
     expect(intentFor(PLAN, opened)).toBe('push');
   });
 
-  it('replaces a sibling in the same column, and a j or k move', () => {
+  it('replaces a sibling in the same column', () => {
     expect(intentFor(PLAN, { ...PLAN, planId: 'fix-landing' })).toBe('replace');
     expect(intentFor(OVERVIEW, { ...OVERVIEW, project: 'other' })).toBe('replace');
     expect(intentFor({ route: 'decisions' }, { route: 'decisions' })).toBe('replace');
@@ -131,8 +141,9 @@ describe('the push and replace rule', () => {
   it('orders the objects of a lens by level', () => {
     expect(levelOf({ route: null, lens: 'waits' })).toBe(0);
     expect(levelOf(OVERVIEW)).toBe(1);
-    expect(levelOf(PLAN)).toBe(2);
-    expect(levelOf({ route: 'task', planId: 'p', taskId: 't' })).toBe(3);
+    expect(levelOf({ route: 'epic', epicId: 'e' })).toBe(2);
+    expect(levelOf(PLAN)).toBe(3);
+    expect(levelOf({ route: 'task', planId: 'p', taskId: 't' })).toBe(4);
     expect(lensOf(PLAN)).toBe('running');
     expect(lensOf({ route: 'project', projectId: 'p' })).toBe('projects');
     expect(lensOf({ route: 'decision', decisionId: 'Q-1' })).toBe('decisions');

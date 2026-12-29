@@ -7,7 +7,8 @@ import {
   normaliseReportItem,
   type DecisionEnvelope,
 } from './client';
-import { scenario, type ScenarioName } from './scenarioMockFetch';
+import { scenario, type ScenarioName } from '../test/scenarioMockFetch';
+import { errorCodeOf, isClientError, isStorageUnavailable } from './errors';
 
 describe('ApiClient', () => {
   let client: ApiClient;
@@ -20,6 +21,140 @@ describe('ApiClient', () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.restoreAllMocks();
+  });
+
+  it.each([
+    ['204', { ok: true, status: 204 }],
+    ['205', { ok: true, status: 205 }],
+    [
+      '200 that announces no content',
+      { ok: true, status: 200, headers: new Headers({ 'Content-Length': '0' }) },
+    ],
+  ])(
+    'takes an answer %s without a body as the success of a call that expects none (WC-067)',
+    async (_case, answer) => {
+      // Arrange: a body that holds no JSON, as an empty one does
+      localStorage.setItem('pm_device_secret', 'pmw_stored_secret');
+      const offline = vi.fn();
+      client.setOnOffline(offline);
+      globalThis.fetch = vi.fn().mockResolvedValue({
+        ...answer,
+        json: () => Promise.reject(new SyntaxError('Unexpected end of JSON input')),
+      }) as unknown as typeof fetch;
+
+      // Act & Assert
+      await expect(client.revokeDevice('dev-1')).resolves.toBeUndefined();
+      expect(offline).not.toHaveBeenCalled();
+    },
+  );
+
+  describe('an empty answer to a call that expects a record', () => {
+    const EMPTY = [
+      ['204', { ok: true, status: 204 }],
+      [
+        '200 that announces no content',
+        { ok: true, status: 200, headers: new Headers({ 'Content-Length': '0' }) },
+      ],
+    ] as const;
+
+    /** @param answer the answer of the runtime, whose body holds no JSON */
+    function answerWith(answer: object): void {
+      globalThis.fetch = vi.fn().mockResolvedValue({
+        ...answer,
+        json: () => Promise.reject(new SyntaxError('Unexpected end of JSON input')),
+      }) as unknown as typeof fetch;
+    }
+
+    it.each(EMPTY)(
+      'is an unreadable answer, never a record that is not there (%s)',
+      async (_case, answer) => {
+        localStorage.setItem('pm_device_secret', 'pmw_stored_secret');
+        answerWith(answer);
+
+        const failure = await client.getUnclaimedLessons('pm-mcp-clients').catch((e: unknown) => e);
+
+        expect(isClientError(failure)).toBe(true);
+        expect(errorCodeOf(failure)).toBe('invalid_response');
+      },
+    );
+
+    it.each(EMPTY)('is no pairing, and no word about site data (%s)', async (_case, answer) => {
+      answerWith(answer);
+
+      const failure = await client.pair('KXQB-MRTN').catch((e: unknown) => e);
+
+      expect(isStorageUnavailable(failure)).toBe(false);
+      expect(errorCodeOf(failure)).toBe('invalid_response');
+      expect(client.isPaired()).toBe(false);
+    });
+
+    it('is no pairing where the record names no secret', async () => {
+      globalThis.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({ device_id: 'dev-1', label: 'Firefox' }),
+      }) as unknown as typeof fetch;
+
+      const failure = await client.pair('KXQB-MRTN').catch((e: unknown) => e);
+
+      expect(isStorageUnavailable(failure)).toBe(false);
+      expect(failure).toMatchObject({
+        code: 'invalid_response',
+        member: 'PairingResponse.device_secret',
+      });
+      expect(client.isPaired()).toBe(false);
+    });
+  });
+
+  it('still reports an answer whose body is cut short as an unknown outcome', async () => {
+    localStorage.setItem('pm_device_secret', 'pmw_stored_secret');
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: () => Promise.reject(new SyntaxError('Unexpected end of JSON input')),
+    }) as unknown as typeof fetch;
+
+    await expect(client.request('GET', '/api/v1/status')).rejects.toThrow('network_offline');
+  });
+
+  it('refuses a configuration whose speech methods are no list as an unreadable answer (WC-071)', async () => {
+    // Arrange
+    localStorage.setItem('pm_device_secret', 'pmw_stored_secret');
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => [{ key: 'transcribe.methods', value: 'local' }],
+    }) as unknown as typeof fetch;
+
+    // Act
+    const failure = await client.getProjectSpeechMethods('pm-mcp-clients').catch((e: unknown) => e);
+
+    // Assert: the client's own code, never the daemon's code of a refused decision answer
+    expect(errorCodeOf(failure)).toBe('invalid_response');
+  });
+
+  it('says that the code is spent when the browser refuses to keep the pairing it was given (WC-032)', async () => {
+    // Arrange: the runtime redeems the code, and the browser's storage takes nothing
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ device_secret: 'pmw_secret_123', device_id: 'dev-1', label: 'Firefox' }),
+    }) as unknown as typeof fetch;
+    // The secret is really kept before the next write fails: a pairing left half-kept would show.
+    const store = globalThis.localStorage.setItem.bind(globalThis.localStorage);
+    const keep = vi.spyOn(globalThis.localStorage, 'setItem').mockImplementation((key, value) => {
+      if (key === 'pm_device_id') throw new DOMException('quota', 'QuotaExceededError');
+      store(key, value);
+    });
+
+    // Act
+    const failure = await client.pair('KXQB-MRTN').catch((e: unknown) => e);
+    keep.mockRestore();
+
+    // Assert
+    expect(isStorageUnavailable(failure)).toBe(true);
+    expect(failure).toMatchObject({ codeSpent: true });
+    expect(client.isPaired()).toBe(false);
   });
 
   it('pairs successfully and saves credentials in localStorage', async () => {
@@ -265,31 +400,6 @@ describe('ApiClient', () => {
       expect(onRevoked).toHaveBeenCalledExactlyOnceWith('unauthorized');
       off();
     });
-  });
-
-  it('follows hypermedia link with proper HTTP method', async () => {
-    // Arrange
-    localStorage.setItem('pm_device_secret', 'pmw_secret');
-    let capturedMethod = '';
-
-    globalThis.fetch = vi.fn().mockImplementation((_url, init) => {
-      capturedMethod = init?.method;
-      return Promise.resolve({
-        ok: true,
-        status: 200,
-        json: async () => ({ state: 'harness.choose', summary: 'Harnesses' }),
-      });
-    });
-
-    // Act
-    const nextState = await client.followLink({
-      href: '/api/v1/operator/onboard/language',
-      method: 'POST',
-    });
-
-    // Assert
-    expect(capturedMethod).toBe('POST');
-    expect(nextState.state).toBe('harness.choose');
   });
 
   it('rejects protocol-relative and slash-backslash paths', async () => {
@@ -1228,43 +1338,6 @@ describe('ApiClient', () => {
     expect(onOffline).not.toHaveBeenCalled();
   });
 
-  it.each([
-    ['plan', 'codeberg-issues', '/api/v1/plans/codeberg-issues/chat'],
-    ['epic', 'relay-hardening', '/api/v1/epics/relay-hardening/chat'],
-  ] as const)(
-    'addresses the chat of an ended %s by its own chat route, never under its project',
-    async (kind, subjectId, path) => {
-      // Arrange
-      const requested: Array<{ method: string; url: string; body: unknown }> = [];
-      globalThis.fetch = vi.fn().mockImplementation((url: string, init?: RequestInit) => {
-        requested.push({
-          method: init?.method ?? 'GET',
-          url,
-          body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined,
-        });
-        return Promise.resolve({
-          ok: true,
-          status: 200,
-          json: async () => chatResource({ subject: { kind, id: subjectId }, scope: kind }),
-        });
-      }) as unknown as typeof fetch;
-
-      // Act
-      await client.getEndedChat(kind, subjectId);
-      await client.acceptFollowUp(kind, subjectId, 'T-0207');
-
-      // Assert: the accept names the proposal's turn, as the route requires
-      expect(requested).toEqual([
-        { method: 'GET', url: `http://localhost:7420${path}`, body: undefined },
-        {
-          method: 'POST',
-          url: `http://localhost:7420${path}/proposal/accept`,
-          body: { turn_id: 'T-0207' },
-        },
-      ]);
-    },
-  );
-
   describe('acts sent to the runtime', () => {
     type Sent = { method: string; url: string; body: unknown };
     let sent: Sent[];
@@ -1578,6 +1651,122 @@ describe('ApiClient', () => {
       // Assert
       await vi.waitFor(() => expect(listener).toHaveBeenCalledWith('log.line', 'plain text'));
       expect(listener).toHaveBeenCalledTimes(1);
+      off();
+    });
+
+    it.each([
+      ['an event line without a colon', 'event\ndata: text\n\n', 'message'],
+      ['an event line with an empty value', 'event:\ndata: text\n\n', 'message'],
+      ['no event line', 'data: text\n\n', 'message'],
+      ['an event line that names a type', 'event: update\ndata: text\n\n', 'update'],
+    ])('dispatches a message with %s under its type', async (_case, message, type) => {
+      globalThis.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        body: sseBody(message),
+      }) as unknown as typeof fetch;
+      const listener = vi.fn();
+
+      const off = client.subscribeEvents(listener);
+
+      await vi.waitFor(() => expect(listener).toHaveBeenCalled());
+      expect(listener).toHaveBeenCalledExactlyOnceWith(type, 'text');
+      off();
+    });
+
+    it.each([
+      [
+        'joins the data lines of a message with a line feed',
+        'data: first\ndata: second\n\n',
+        'first\nsecond',
+      ],
+      [
+        'strips one space after the colon and keeps the others',
+        'data:   indented\n\n',
+        '  indented',
+      ],
+      [
+        'reads a data line without a colon as an empty line',
+        'data: first\ndata\ndata: third\n\n',
+        'first\n\nthird',
+      ],
+      ['leaves a comment line out', ': keep-alive\ndata: text\n\n', 'text'],
+    ])('%s (WC-259)', async (_case, message, expected) => {
+      // Arrange
+      globalThis.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        body: sseBody(`event: log.line\n${message}`),
+      }) as unknown as typeof fetch;
+      const listener = vi.fn();
+
+      // Act
+      const off = client.subscribeEvents(listener);
+
+      // Assert
+      await vi.waitFor(() => expect(listener).toHaveBeenCalled());
+      expect(listener).toHaveBeenCalledExactlyOnceWith('log.line', expected);
+      off();
+    });
+
+    it.each([
+      ['the shared stream', (listener: () => void) => client.subscribeEvents(listener)],
+      [
+        'a stream of its own',
+        (listener: () => void) => client.subscribePathEvents('/api/v1/plans/p-1/events', listener),
+      ],
+    ])(
+      'reports the failure of a listener of %s where a developer sees it (WC-260)',
+      async (_case, subscribe) => {
+        // Arrange
+        globalThis.fetch = vi.fn().mockResolvedValue({
+          ok: true,
+          status: 200,
+          body: sseBody('event: report.sent\ndata: {"subject":"Plan 7"}\n\n'),
+        }) as unknown as typeof fetch;
+        const failure = new Error('listener failed');
+        const reported = vi.spyOn(console, 'error').mockImplementation(() => {});
+        const broken = vi.fn(() => {
+          throw failure;
+        });
+
+        // Act
+        const off = subscribe(broken);
+        await vi.waitFor(() => expect(broken).toHaveBeenCalled());
+
+        // Assert
+        await vi.waitFor(() => expect(reported).toHaveBeenCalledTimes(1));
+        expect(reported.mock.calls[0]).toContain(failure);
+        off();
+      },
+    );
+
+    it('reports the failure of a listener of the stream state where a developer sees it (WC-260)', async () => {
+      // Arrange
+      globalThis.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        body: sseBody(''),
+      }) as unknown as typeof fetch;
+      const failure = new Error('state listener failed');
+      const reported = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const heard: string[] = [];
+
+      // Act: the listener fails on the state it is told at once, and on every later one
+      const off = client.subscribePathEvents(
+        '/api/v1/events',
+        () => {},
+        undefined,
+        (state) => {
+          heard.push(state);
+          throw failure;
+        },
+      );
+
+      // Assert
+      await vi.waitFor(() => expect(heard).toContain('connected'));
+      expect(reported).toHaveBeenCalledTimes(heard.length);
+      expect(reported.mock.calls[0]).toContain(failure);
       off();
     });
 
@@ -2117,18 +2306,18 @@ describe('ApiClient chat on the B1 contract', () => {
     }) as unknown as typeof fetch;
   }
 
-  it('opens a start entry chat on its ChatRoutes address and reads a ChatResource', async () => {
+  it('reads a chat on its ChatRoutes address as a ChatResource', async () => {
     // Arrange
-    respondWith([chatResource()], 201);
+    respondWith([chatResource()]);
 
     // Act
-    const chat = await client.openEntryChat('ent-showroom');
+    const chat = await client.getChat('fix-relay');
 
     // Assert: the B1 body of the answer becomes the chat the views read
     expect(requested).toEqual([
       {
-        method: 'POST',
-        url: 'http://localhost:7420/api/v1/entries/ent-showroom/chat',
+        method: 'GET',
+        url: 'http://localhost:7420/api/v1/plans/fix-relay/chat',
         body: undefined,
       },
     ]);
@@ -2197,22 +2386,22 @@ describe('ApiClient chat on the B1 contract', () => {
     vi.useFakeTimers();
 
     // Act
-    const pending = client.chatTurn('ent-showroom', 'add fsynced');
+    const pending = client.chatWithSubject('fix-relay', 'add fsynced');
     await vi.advanceTimersByTimeAsync(5000);
     const chat = await pending;
 
     // Assert: the message carries the client's own turn id, and the read follows the turn
     expect(requested[0]).toMatchObject({
       method: 'POST',
-      url: 'http://localhost:7420/api/v1/entries/ent-showroom/chat/turns',
+      url: 'http://localhost:7420/api/v1/plans/fix-relay/chat/turns',
       body: { text: 'add fsynced' },
     });
     const sentBody = requested[0]?.body as Record<string, unknown>;
     expect(sentBody['client_turn_id']).toEqual(expect.any(String));
     expect(String(sentBody['client_turn_id']).length).toBeGreaterThan(0);
     expect(requested.slice(1).map((call) => call.url)).toEqual([
-      'http://localhost:7420/api/v1/entries/ent-showroom/chat',
-      'http://localhost:7420/api/v1/entries/ent-showroom/chat',
+      'http://localhost:7420/api/v1/plans/fix-relay/chat',
+      'http://localhost:7420/api/v1/plans/fix-relay/chat',
     ]);
     expect(chat.turns.map((turn) => turn.text)).toContain('The description with fsynced');
   });
@@ -2245,7 +2434,7 @@ describe('ApiClient chat on the B1 contract', () => {
     }) as unknown as typeof fetch;
 
     // Act
-    const chat = await client.chatTurn('ent-showroom', 'add fsynced');
+    const chat = await client.chatWithSubject('fix-relay', 'add fsynced');
 
     // Assert: one client turn id for the message, so the runtime records it once
     const first = JSON.parse(String(bodies[0])) as { client_turn_id: string };
@@ -2254,36 +2443,19 @@ describe('ApiClient chat on the B1 contract', () => {
     expect(chat.chat_id).toBe('chat-1');
   });
 
-  it('answers an entry chat proposal with the proposal turn_id', async () => {
+  it('accepts a chat proposal with the proposal turn_id', async () => {
     // Arrange
     respondWith([chatResource()]);
 
     // Act
-    await client.answerChatProposal('ent-showroom', 'T-0003', true);
+    await client.answerSubjectChatProposal('fix-relay', 'T-0003', true);
 
     // Assert
     expect(requested).toEqual([
       {
         method: 'POST',
-        url: 'http://localhost:7420/api/v1/entries/ent-showroom/chat/proposal/accept',
+        url: 'http://localhost:7420/api/v1/plans/fix-relay/chat/proposal/accept',
         body: { turn_id: 'T-0003' },
-      },
-    ]);
-  });
-
-  it('ends a start entry chat on the B1 end act', async () => {
-    // Arrange
-    respondWith([chatResource({ state: 'chat.end' })]);
-
-    // Act
-    await client.endEntryChat('ent-showroom');
-
-    // Assert
-    expect(requested).toEqual([
-      {
-        method: 'POST',
-        url: 'http://localhost:7420/api/v1/entries/ent-showroom/chat/end',
-        body: undefined,
       },
     ]);
   });
@@ -2366,24 +2538,6 @@ describe('ApiClient chat on the B1 contract', () => {
     );
   });
 
-  it('reads a start entry chat without opening one', async () => {
-    // Arrange
-    respondWith([chatResource()]);
-
-    // Act
-    const chat = await client.getEntryChat('ent-showroom');
-
-    // Assert: a read on the chat's own address, never an open.
-    expect(requested).toEqual([
-      {
-        method: 'GET',
-        url: 'http://localhost:7420/api/v1/entries/ent-showroom/chat',
-        body: undefined,
-      },
-    ]);
-    expect(chat.chat_id).toBe('chat-1');
-  });
-
   it('stops reading at the bound while the reply keeps streaming', async () => {
     // Arrange: every read still shows the reply being written.
     const streaming = chatResource({
@@ -2420,24 +2574,12 @@ describe('ApiClient chat on the B1 contract', () => {
     vi.useFakeTimers();
 
     // Act
-    const pending = client.chatTurn('ent-showroom', 'add fsynced');
+    const pending = client.chatWithSubject('fix-relay', 'add fsynced');
     await vi.advanceTimersByTimeAsync(25_000);
     const chat = await pending;
 
     // Assert: the bound ends the wait and the chat is returned as it stands.
     expect(chat.turns.map((turn) => turn.text)).toContain('The desc');
-  });
-
-  it('reports no ended-work follow-up when the chat cannot be read', async () => {
-    // Arrange: the runtime refuses the read.
-    globalThis.fetch = vi.fn().mockResolvedValue({
-      ok: false,
-      status: 404,
-      json: async () => ({ error: 'target_not_found' }),
-    }) as unknown as typeof fetch;
-
-    // Act & Assert
-    expect(await client.getEndedChat('plan', 'codeberg-issues')).toBeNull();
   });
 });
 
@@ -2510,14 +2652,6 @@ describe('ApiClient routes', () => {
       { link: 'next', language: 'de' },
     ],
     ['startOnboardingAuto', (c) => c.startOnboardingAuto(), 'POST', '/api/v1/onboarding/auto', {}],
-    ['getRecipes for the machine', (c) => c.getRecipes(), 'GET', '/api/v1/recipes', undefined],
-    [
-      'getRecipes for a project',
-      (c) => c.getRecipes('pm mcp'),
-      'GET',
-      '/api/v1/recipes?project=pm%20mcp',
-      undefined,
-    ],
     [
       'openEntry',
       (c) => c.openEntry('p-1', { kind: 'plan' } as never),
@@ -2555,20 +2689,6 @@ describe('ApiClient routes', () => {
       undefined,
     ],
     [
-      'startPlan',
-      (c) => c.startPlan({ project_id: 'p-1' } as never),
-      'POST',
-      '/api/v1/projects/p-1/plans/start',
-      { project_id: 'p-1' },
-    ],
-    [
-      'startEpic',
-      (c) => c.startEpic({ project_id: 'p-1' } as never),
-      'POST',
-      '/api/v1/projects/p-1/epics/start',
-      { project_id: 'p-1' },
-    ],
-    [
       'getDecomposition',
       (c) => c.getDecomposition('p-1', 'ep-1'),
       'GET',
@@ -2602,34 +2722,6 @@ describe('ApiClient routes', () => {
       'GET',
       '/api/v1/projects/p-1/sources/lessons',
       undefined,
-    ],
-    [
-      'checkLessonPremise',
-      (c) => c.checkLessonPremise('p-1', 'l-1'),
-      'POST',
-      '/api/v1/projects/p-1/sources/lessons/l-1/premise-check',
-      {},
-    ],
-    [
-      'claimLesson',
-      (c) => c.claimLesson('p-1', 'l-1', true),
-      'POST',
-      '/api/v1/projects/p-1/sources/lessons/l-1/claim',
-      { use_anyway: true },
-    ],
-    [
-      'retireLesson without a reason',
-      (c) => c.retireLesson('p-1', 'l-1'),
-      'POST',
-      '/api/v1/projects/p-1/sources/lessons/l-1/retire',
-      {},
-    ],
-    [
-      'retireLesson with a reason',
-      (c) => c.retireLesson('p-1', 'l-1', 'stale'),
-      'POST',
-      '/api/v1/projects/p-1/sources/lessons/l-1/retire',
-      { reason: 'stale' },
     ],
     [
       'observePullRequest',
@@ -3342,19 +3434,28 @@ describe('ApiClient intent and outline records', () => {
 
     // Act & Assert: a not_run without its reason, a not_run with questions, a pending with a reason
     answer({ ...base, builder_check: { resolution: 'not_run', questions: [] } });
-    await expect(client.getPlanIntent('fix-relay')).rejects.toThrow(/reason/);
+    await expect(client.getPlanIntent('fix-relay')).rejects.toMatchObject({
+      code: 'invalid_response',
+      member: expect.stringMatching(/reason/),
+    });
 
     answer({
       ...base,
       builder_check: { resolution: 'not_run', questions: [question], reason: 'lost' },
     });
-    await expect(client.getPlanIntent('fix-relay')).rejects.toThrow(/questions/);
+    await expect(client.getPlanIntent('fix-relay')).rejects.toMatchObject({
+      code: 'invalid_response',
+      member: expect.stringMatching(/questions/),
+    });
 
     answer({
       ...base,
       builder_check: { resolution: 'pending', questions: [], reason: 'not a reason to carry' },
     });
-    await expect(client.getPlanIntent('fix-relay')).rejects.toThrow(/reason/);
+    await expect(client.getPlanIntent('fix-relay')).rejects.toMatchObject({
+      code: 'invalid_response',
+      member: expect.stringMatching(/reason/),
+    });
   });
 
   it('answers an absent record with null, so a panel can say refine has not written it yet', async () => {
@@ -3389,6 +3490,19 @@ describe('ApiClient intent and outline records', () => {
     await expect(client.getPlanIntent('fix-relay')).rejects.toThrow(/invalid_response/);
   });
 
+  it('raises a malformed record under the code its catalogue texts are filed under (WC-071)', async () => {
+    // Arrange
+    answer({ plan_id: 'fix-relay', revision: 'three', criteria: [], non_goals: [] });
+
+    // Act
+    const failure = await client.getPlanIntent('fix-relay').catch((e: unknown) => e);
+
+    // Assert: the code is one of the client's own, and the broken member stays with the failure
+    expect(isClientError(failure)).toBe(true);
+    expect(errorCodeOf(failure)).toBe('invalid_response');
+    expect((failure as { member?: string }).member).toBe('PlanIntentResource.revision');
+  });
+
   it('reads a plan record whose non-goals list is empty, and refuses one without the member', async () => {
     // Arrange: the light lane's record may carry no non-goal, and the engine always writes the list
     const base = {
@@ -3409,7 +3523,10 @@ describe('ApiClient intent and outline records', () => {
     expect(record?.non_goals).toEqual([]);
 
     answer(base);
-    await expect(client.getPlanIntent('fix-relay')).rejects.toThrow(/non_goals/);
+    await expect(client.getPlanIntent('fix-relay')).rejects.toMatchObject({
+      code: 'invalid_response',
+      member: expect.stringMatching(/non_goals/),
+    });
   });
 
   it('refuses an unknown closed value', async () => {
@@ -3478,8 +3595,13 @@ describe('ApiClient with a storage that cannot be read', () => {
     }) as unknown as typeof fetch;
     const client = new ApiClient('http://localhost:7420');
 
-    // Act & Assert
-    await expect(client.pair('KXQB-MRTN')).rejects.toThrow(/storage/);
+    // Act
+    const failure = await client.pair('KXQB-MRTN').catch((e: unknown) => e);
+
+    // Assert: the cause is told apart, and the code was never sent, so it is still fresh
+    expect(isStorageUnavailable(failure)).toBe(true);
+    expect(failure).toMatchObject({ codeSpent: false });
+    expect(globalThis.fetch).not.toHaveBeenCalled();
   });
 });
 

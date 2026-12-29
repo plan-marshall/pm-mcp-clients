@@ -32,8 +32,8 @@ The runtime counts every second of a plan once, in one of eight groups (`split[]
 _wartet auf dich_
 |waited for you +
 _wartete auf dich_
-|The plan could not go on until you answered a question, or resolved a hold because its files had been changed from outside. +
-_Der Plan kam erst weiter, als du eine Frage beantwortet oder ein Hemmnis gelöst hattest, weil seine Dateien von außen geändert waren._
+|The plan could not go on until you answered a question or resolved a blocking hold (outside file changes, unmet preconditions, dirty baseline, protected paths, or a stall). +
+_Der Plan kam erst weiter, als du eine Frage beantwortet oder ein blockierendes Hemmnis gelöst hattest._
 |`--color-time-operator` +
 `#b86e00 / #cc8720`
 
@@ -137,7 +137,7 @@ _Der Plan wartete auf etwas, das niemand aufgezeichnet hat. Der Teil hat seine e
 * *The colour is never alone*: in the web app each line of the list starts with a swatch of its colour and its icon, in the terminal with its sign. A bar carries no text and is hidden from a screen reader, because the list beside it says the same.
 * *A thin bar* stands where no list has room: beside a round, a phase, or a plan of an epic, and in the head of a plan. Its length is the time, and all bars of one list share one scale. Its largest part is part of the row's accessible name (`common.time.most`), so that nobody needs the colours to know it, and all its parts open as a list one step deeper.
 * *The ground of a bar* is `--color-bg-surface`, in the gaps between its parts and `1px` around it, on every page: against it each colour keeps at least 3:1 in both themes, which it does not against the ground of the page (link:../web-app/theme-readability.adoc#token-contract[Web App, Theme Readability, The Design Token Contract]).
-* *Which reason belongs to which part*: `operator_wait` and `integrity_hold` to `operator`; `paused` and `asleep` to the parts of their names; `model_job` to `models`; `build` to `build`; `ci`, `merge_queue`, `review_bot_window` and `provider_rate_limit` to `external`; `merge_mutex` and `prerequisite` to `other_work`; `git` and `server_retry` to `runtime`, with every second in which nothing waited. The runtime does this (`group`); a client never maps a reason itself.
+* *Which reason belongs to which part*: `operator_wait`, `integrity_hold`, `condition_hold`, and `stalled` to `operator`; `paused` and `asleep` to the parts of their names; `model_job` to `models`; `build` to `build`; `ci`, `merge_queue`, `review_bot_window` and `provider_rate_limit` to `external`; `merge_mutex` and `prerequisite` to `other_work`; `git` and `server_retry` to `runtime`, with every second in which nothing waited. The runtime does this (`group`); a client never maps a reason itself.
 * *What was not measured* is drawn hollow, with an outline and no fill, in the terminal as `░` (plain `.`): it is time, but no statement about what filled it.
 * *The terminal* colours the sign alone: `!` in the role `attention`, `≡` and `▶` in the role `running`, every other sign in the default foreground (link:../terminal-client/03-dialogues.adoc#terminal[The Terminal Itself]).
 * *Blocked* is said of the first part only: it is the time in which nothing could go on without the operator.
@@ -230,7 +230,7 @@ A more exact word is used where the place knows the case:
 |waits for a free model slot
 |wartet auf einen freien Modell-Slot
 
-|A task whose harness has used up its allowance, on the plan’s own page and in the row of a list
+|A task whose harness has used up its allowance, on the plan’s own page
 |waits for the usage limit of Claude Code, until 18:00
 |wartet auf das Nutzungslimit von Claude Code, bis 18:00
 

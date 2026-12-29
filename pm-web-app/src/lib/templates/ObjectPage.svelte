@@ -124,8 +124,8 @@
       remembered = lastControl;
       const active = document.activeElement as HTMLElement | null;
       // The person may already be typing in the docked chat: the resize never moves that focus.
-      if (active?.closest('[data-testid="side-column"]') === null || active === null) {
-        frame?.querySelector<HTMLElement>('[data-testid="side-column"] button')?.focus();
+      if (active?.closest('[data-side-column]') === null || active === null) {
+        frame?.querySelector<HTMLElement>('[data-side-column] button')?.focus();
       }
     } else if (!shown && (wasShown || wasTaken)) {
       // The chat is gone — hidden while docked, or after taking the space: the focus returns.
@@ -195,7 +195,7 @@
           <div class="object-page__eyebrow">
             <span class="object-page__kind" data-testid="object-page-kind"><slot name="kind" /></span>
           </div>
-          <h2 class="object-page__title" data-testid="object-page-title"><slot name="title" /></h2>
+          <h2 class="object-page__title" data-testid="object-page-title" data-object-title><slot name="title" /></h2>
           <span class="object-page__state-word" data-testid="object-page-state"
             ><slot name="state" /></span
           >
@@ -217,7 +217,7 @@
           <div class="object-page__eyebrow">
             <span class="object-page__kind" data-testid="object-page-kind"><slot name="kind" /></span>
           </div>
-          <h1 class="object-page__title" data-testid="object-page-title"><slot name="title" /></h1>
+          <h1 class="object-page__title" data-testid="object-page-title" data-object-title><slot name="title" /></h1>
           <div class="object-page__state">
             <span class="object-page__id" data-testid="object-page-id"><slot name="id" /></span>
             <span class="object-page__state-sentence" data-testid="object-page-state"

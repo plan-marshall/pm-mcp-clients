@@ -231,10 +231,10 @@ What lies above what is stated once, as tokens of `tokens.css`, and no component
 
 |Modals
 |`--layer-dialog` (`100`)
-|`Dialog`, `ConfirmDialog`, the command palette; a `Dialog` and a `ConfirmDialog` are native `<dialog>` elements opened with `showModal()` and lie in the browser's top layer, above every layer of this table, so the token holds only for the command palette, a modal drawn by hand
+|`Dialog`, `ConfirmDialog`, the find panel; a `Dialog` and a `ConfirmDialog` are native `<dialog>` elements opened with `showModal()` and lie in the browser's top layer, above every layer of this table, so the token holds only for the find panel, a modal drawn by hand
 |===
 
-The plan settings and the git-source intake are the design `Dialog`. The command palette is the one modal built by hand rather than on `Dialog`, and it stands on `--layer-dialog`. `SideColumn` on a phone stands on the menu layer (`--layer-menu`, above the bottom bar, below a toast and a dialog) and needs no modal of its own.
+The plan settings and the git-source intake are the design `Dialog`. The find panel is the one modal built by hand rather than on `Dialog`, and it stands on `--layer-dialog`. `SideColumn` on a phone stands on the menu layer (`--layer-menu`, above the bottom bar, below a toast and a dialog) and needs no modal of its own.
 
 [#link]
 === Link
@@ -558,8 +558,8 @@ The rule uses only the tokens link:theme-readability.adoc[Theme Readability] dec
 |Horizontal sequence
 |A sequence laid out horizontally (`StepBar`, the onboarding step line, `Breadcrumb`) closes every element with a 1px rule in `--color-border` under it on one baseline; the breadcrumb is the exception that keeps its `/` separator between segments. Active, selected and hover states keep the rule, and a horizontal scroll never removes it.
 
-|Chat transcript and palette
-|Each turn and each palette result is a flat-list element with a 1px rule in `--color-border` under it, including the last (`ChatTranscript` / `ChatTurn`, `CommandPalette`); the hover and selected ground sits above the rule and never erases it.
+|Chat transcript and find panel
+|Each turn and each match of the find panel is a flat-list element with a 1px rule in `--color-border` under it, including the last (`ChatTranscript` / `ChatTurn`, `CommandPalette`); the hover and selected ground sits above the rule and never erases it.
 
 |Tree and outline
 |The nodes of the `FlowRail`, the rows of the `OutlineTree`, the process designer's units and palette, and the rows of tasks and steps in `NodeNarrative` follow the flat-list rule.
@@ -587,6 +587,6 @@ Draw it from the tokens of `tokens.css` only, and add a picture under `doc/resou
 
 Write the test beside it, with the state, the accessible name and the keyboard the component owes.
 
-Add it to the development page `/dev/components`, in both themes, so a label that reads badly shows up there first.
+Add it to the development page `/dev/components`, in both themes, so a label that reads badly shows up there first. The page shows catalogue copy in both languages, so the texts of its fixtures are keys of the product's catalogue (`dev.*`, `web.dev.*`) and travel with it, although the page itself is built only in development; no view of the product reads them.
 
 List it with its props and its source file.

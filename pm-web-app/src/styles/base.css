@@ -101,6 +101,17 @@ a:focus-visible {
   box-shadow: var(--focus-ring);
 }
 
+/*
+ * A heading the app moves the focus to itself (after something was opened, `navigation.adoc#keys`)
+ * is where the reading goes on, not something to act on: it shows no ring. Every control keeps its
+ * visible ring, above. The outline is transparent and never removed, so it replaces the browser's
+ * own ring here and is drawn only where the system forces its colours.
+ */
+:is(h1, h2, h3, h4, h5, h6)[tabindex='-1']:focus-visible {
+  outline: 2px solid transparent;
+  box-shadow: none;
+}
+
 code,
 pre,
 kbd {

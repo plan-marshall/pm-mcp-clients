@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, untrack } from 'svelte';
+  import { onDestroy, onMount, untrack } from 'svelte';
   import { cancelOpenedHeadingWait, focusOpenedHeading } from '../navigation/openedHeading';
   import { runtimeStore } from '../stores/runtime';
   import { get } from 'svelte/store';
@@ -23,7 +23,7 @@
     searchIndexStore,
     setSearchText,
   } from '../stores/searchIndex';
-  import type { FindKind, FindMatch } from '../stores/searchIndex';
+  import type { FindGroup, FindKind, FindMatch } from '../stores/searchIndex';
   import {
     openCompletionReport,
     openEndedPlanView,
@@ -32,6 +32,7 @@
     openProjectInExplorer,
     pushRoute,
   } from '../stores/runtime';
+  import { isConfirmingEnter } from '../utils/ime';
   import { stripControlSequences } from '../utils/outputSafety';
   import { uniqueId } from '../utils/uniqueId';
   import Button from '../components/Button.svelte';
@@ -80,8 +81,25 @@
   /** The panel's own element: the box the focus stays in. */
   let panel = $state<HTMLElement | undefined>(undefined);
 
-  /** The row the keyboard acts on, anchored to its kind and id, never to its position. */
-  let selectedKey = $state<string | null>(null);
+  /**
+   * The row the operator moved to, anchored to its kind and id, never to its position, with the
+   * query it was chosen in: it stands for that query's answers only, so a read of the same text
+   * keeps it and another search starts at its first match (`needs-and-find.adoc`).
+   */
+  let chosen = $state<{ key: string; query: string } | null>(null);
+
+  /** @param key the row the operator moved to, or `null` for none */
+  function choose(key: string | null): void {
+    chosen = key === null ? null : { key, query: $searchIndexStore.text };
+  }
+
+  // A choice ends with its query: typing another text and then the first one again is a new
+  // search, which starts at its first match, not at the row chosen before.
+  onDestroy(
+    searchIndexStore.subscribe((index) => {
+      if (chosen !== null && chosen.query !== index.text) chosen = null;
+    }),
+  );
 
   /** The one-line answer for an Enter on an empty field. */
   let notice = $state('');
@@ -203,12 +221,32 @@
    */
   const optionIds = $derived(new Map(rows.map((row, index) => [row.key, optionId(index)])));
 
+  /**
+   * The row the keyboard acts on: the one the operator moved to while the answer carries it, and
+   * the first row otherwise, so Enter always has somewhere to go.
+   */
+  const selectedKey = $derived(
+    chosen !== null && chosen.query === $searchIndexStore.text && optionIds.has(chosen.key)
+      ? chosen.key
+      : (rows[0]?.key ?? null),
+  );
+
   /** The id of the row the field's active descendant names, or `undefined` for no row. */
   const selectedOptionId = $derived(selectedKey === null ? undefined : optionIds.get(selectedKey));
 
   /** @param index a group's position @returns the id of the heading that names it */
   function groupTitleId(index: number): string {
     return `${groupTitlePrefix}-${index}`;
+  }
+
+  /**
+   * @param group a group of matches
+   * @returns what identifies it in the answer: its kind, or that it is the ended one, with its
+   *   first match, since the served order may head one kind twice
+   */
+  function groupKey(group: FindGroup): string {
+    const first = group.matches[0];
+    return `${group.kind ?? 'ended'}:${first ? matchKey(first) : ''}`;
   }
 
   // The selection moves through the list, so the row it now names is brought into view. A document
@@ -218,15 +256,6 @@
     const option = id ? document.getElementById(id) : null;
     if (option && typeof option.scrollIntoView === 'function') {
       option.scrollIntoView({ block: 'nearest' });
-    }
-  });
-
-  // A selection whose row the new answer no longer carries falls back to the first row, so Enter
-  // always has somewhere to go.
-  $effect(() => {
-    const keys = rows.map((row) => row.key);
-    if (selectedKey === null || !keys.includes(selectedKey)) {
-      selectedKey = keys[0] ?? null;
     }
   });
 
@@ -245,7 +274,7 @@
     const current = rows.findIndex((row) => row.key === selectedKey);
     const from = current === -1 ? (direction === 1 ? -1 : 0) : current;
     const next = (from + direction + rows.length) % rows.length;
-    selectedKey = rows[next]?.key ?? null;
+    choose(rows[next]?.key ?? null);
   }
 
   /**
@@ -300,11 +329,17 @@
     resetSearchIndex();
     text = '';
     notice = '';
+    // The next opening starts at its first row, also at the empty field, which is the same query.
+    chosen = null;
     closeCommandPalette();
   }
 
-  /** Sends the text again after a failed read. */
+  /**
+   * Sends the text again after a failed read. The button leaves with the failure it belonged to,
+   * so the focus goes to the field first and never falls to the page.
+   */
   function retry(): void {
+    field?.focus();
     setSearchText(text);
   }
 
@@ -333,6 +368,10 @@
     // A button in the panel (Close, Retry) keeps its own Enter: only the field's Enter opens the
     // selection.
     if (event.key === 'Enter' && (event.target as HTMLElement | null)?.tagName !== 'BUTTON') {
+      // The Enter that confirms an input-method composition is the input method's, not the panel's.
+      if (!isConfirmingEnter(event)) {
+        return;
+      }
       event.preventDefault();
       if ($searchIndexStore.text.length === 0) {
         // An empty field is a hint, not a search: the name stays where it is.
@@ -361,6 +400,52 @@
     const index = current ? items.indexOf(current) : -1;
     const next = index === -1 ? 0 : (index + direction + items.length) % items.length;
     items[next]?.focus();
+  }
+
+  /**
+   * Keeps Tab in the panel also when the focus stands outside it: the panel's own handler sees only
+   * the keys pressed inside, and a focus that reached the page behind would let Tab walk it.
+   *
+   * @param event a key press anywhere in the window
+   */
+  function keepTabInPanel(event: KeyboardEvent): void {
+    if (event.key !== 'Tab' || !panel || event.defaultPrevented) {
+      return;
+    }
+    if (event.target instanceof Node && panel.contains(event.target)) {
+      return;
+    }
+    event.preventDefault();
+    if (field) {
+      field.focus();
+    } else {
+      cycleFocus(1);
+    }
+  }
+
+  /** Whether the pointer press under way began on the backdrop itself. */
+  let pressedOutside = false;
+
+  /**
+   * @param event a pointer press on the backdrop or inside the panel
+   */
+  function notePress(event: MouseEvent): void {
+    pressedOutside = event.target === event.currentTarget;
+  }
+
+  /**
+   * A click outside the panel closes it (`needs-and-find.adoc#search`), and the focus returns to
+   * the control that opened it. A press that began inside the panel and ended outside it (a text
+   * selection drawn past the field) is no click outside.
+   *
+   * @param event a click on the backdrop or inside the panel
+   */
+  function closeOnClickOutside(event: MouseEvent): void {
+    const outside = pressedOutside && event.target === event.currentTarget;
+    pressedOutside = false;
+    if (outside) {
+      close();
+    }
   }
 
   /**
@@ -472,8 +557,17 @@
   });
 </script>
 
+<svelte:window onkeydown={keepTabInPanel} />
+
 {#if $commandPaletteOpen}
-  <div class="command-palette-backdrop" data-testid="command-palette">
+  <!-- The backdrop is no control: the keyboard closes the panel with Escape and its Close button. -->
+  <!-- svelte-ignore a11y_no_static_element_interactions a11y_click_events_have_key_events -->
+  <div
+    class="command-palette-backdrop"
+    data-testid="command-palette"
+    onmousedown={notePress}
+    onclick={closeOnClickOutside}
+  >
     <div
       class="command-palette"
       role="dialog"
@@ -522,7 +616,7 @@
         role="listbox"
         aria-label={$t('overview.find.title')}
       >
-        {#each groups as group, index (index)}
+        {#each groups as group, index (groupKey(group))}
           <div class="command-palette__group" role="group" aria-labelledby={groupTitleId(index)}>
             <h3 class="command-palette__group-title" id={groupTitleId(index)} role="presentation">
               {group.kind === null ? $t('overview.find.ended') : $t(`common.kind.${group.kind}`)}
@@ -540,7 +634,7 @@
                   data-testid="command-palette-match"
                   data-kind={match.kind}
                   onclick={() => openRow({ key: matchKey(match), kind: match.kind, match })}
-                  onmouseenter={() => (selectedKey = matchKey(match))}
+                  onmouseenter={() => choose(matchKey(match))}
                 >
                   <!-- Projects mix in the matches, so the mark says first whose a match is. A
                        project or an epic is named by its own mark in place of the kind icon; the
@@ -595,7 +689,7 @@
             aria-selected={isSelected(act.key)}
             data-testid="command-palette-act"
             onclick={() => openRow(act)}
-            onmouseenter={() => (selectedKey = act.key)}
+            onmouseenter={() => choose(act.key)}
           >
             <span class="command-palette__act-label">{act.label}</span>
           </div>
@@ -603,11 +697,15 @@
       </div>
 
       <div class="command-palette__status" data-testid="command-palette-status">
-        {#if $searchIndexStore.text.length > 0 && $searchIndexStore.status === 'done' && matches.length === 0}
-          <p class="command-palette__empty" data-testid="command-palette-empty">
-            {$t('overview.find.empty', { text: $searchIndexStore.text })}
-          </p>
-        {/if}
+        <!-- The focus stays in the field while the operator types, so the answer "nothing" is a
+             status message: the region stands before the text does (WCAG 4.1.3). -->
+        <div role="status" data-testid="command-palette-empty-status">
+          {#if $searchIndexStore.text.length > 0 && $searchIndexStore.status === 'done' && matches.length === 0}
+            <p class="command-palette__empty" data-testid="command-palette-empty">
+              {$t('overview.find.empty', { text: $searchIndexStore.text })}
+            </p>
+          {/if}
+        </div>
 
         {#if $searchIndexStore.status === 'failed'}
           <p class="command-palette__failed">
@@ -689,12 +787,12 @@
 
   :global(.command-palette__field) {
     inline-size: 100%;
-    min-block-size: 40px;
+    min-block-size: var(--control-height);
     padding: var(--space-2) var(--space-3);
     font-size: var(--text-base);
     color: var(--color-text-primary);
-    background-color: var(--color-bg-subtle);
-    border: 1px solid var(--color-border-strong);
+    background-color: var(--control-bg);
+    border: 1px solid var(--control-border);
     border-radius: var(--radius-md);
   }
 
@@ -781,7 +879,7 @@
   .command-palette__group-title {
     margin: 0;
     font-size: var(--text-sm);
-    font-weight: 600;
+    font-weight: var(--weight-semibold);
     color: var(--color-text-muted);
   }
 
@@ -837,7 +935,7 @@
 
   .command-palette__match-title {
     min-inline-size: 0;
-    font-weight: 500;
+    font-weight: var(--weight-medium);
     overflow-wrap: anywhere;
   }
 
@@ -897,18 +995,6 @@
     color: var(--color-text-primary);
     font-family: var(--font-mono);
     font-size: var(--text-xs);
-  }
-
-  .sr-only {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-    border: 0;
   }
 
   @media (max-width: 767px) {

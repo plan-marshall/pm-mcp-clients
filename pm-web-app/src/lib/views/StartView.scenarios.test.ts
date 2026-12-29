@@ -14,7 +14,7 @@ import {
   representation,
   source,
   sources,
-} from './startFixtures';
+} from '../test/startFixtures';
 import { allowDictation } from '../test/voice';
 
 /**

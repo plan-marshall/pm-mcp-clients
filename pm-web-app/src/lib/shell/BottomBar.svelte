@@ -35,19 +35,20 @@
   /** The destination whose count More carries: the sheet holds it, the bar does not. */
   const REPORTS = ALL_NAV_ITEMS.find((item) => item.id === 'reports') as ShellNavItem;
 
-  /** Whether the sheet of the remaining destinations is open. */
-  let sheetOpen = $state(false);
-
   /** The shown route, so a change of page closes the sheet (a Back would leave it over it). */
   const currentRoute = $derived($runtimeStore.currentRoute);
 
   /** Whether the page carries the bar; the sheet closes with it and does not come back with it. */
   const leadsOn = $derived(pageLeadsOn($runtimeStore));
 
-  $effect(() => {
+  /**
+   * Whether the sheet of the remaining destinations is open. It is closed again by every change of
+   * the route and of the bar itself: the value follows both, and More and Close write it between.
+   */
+  let sheetOpen = $derived.by(() => {
     void currentRoute;
     void leadsOn;
-    sheetOpen = false;
+    return false;
   });
 
   // The sheet is the phone's; a window that grows past the breakpoint shows the rail instead, so
@@ -78,7 +79,12 @@
 </script>
 
 {#if leadsOn}
-  <nav class="bottom-bar" data-testid="bottom-bar" aria-label={$t('web.frame.bottom.label')}>
+  <nav
+    class="bottom-bar"
+    data-testid="bottom-bar"
+    data-shell-region
+    aria-label={$t('web.frame.bottom.label')}
+  >
     {#each BOTTOM_ITEMS as item (item.id)}
       <NavLink
         href={navItemHref(item)}
@@ -162,7 +168,7 @@
 
   .bottom-sheet__title {
     font-size: var(--text-xs);
-    font-weight: 600;
+    font-weight: var(--weight-semibold);
     color: var(--color-text-muted);
   }
 
@@ -240,7 +246,7 @@
 
     .bottom-bar :global(.bottom-bar__item--active) {
       color: var(--color-brand);
-      font-weight: 600;
+      font-weight: var(--weight-semibold);
     }
 
     .bottom-bar__label {

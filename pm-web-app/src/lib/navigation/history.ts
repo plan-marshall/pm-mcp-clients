@@ -8,8 +8,8 @@
  *
  * - a change of depth (a child opened, Up, a breadcrumb segment) and a change of lens push;
  * - opening an object in place pushes, so the history's back closes it;
- * - a sibling in the same column, a `j`/`k` move, a tab, a node, a mode or a scope, and the
- *   opening or hiding of a side column replace;
+ * - a sibling in the same column, a tab, a node, a mode or a scope, and the opening or hiding of
+ *   a side column replace;
  * - every selection the app makes on its own (the fallback after a deletion, filling a bare lens,
  *   the next decision) replaces, even when it changes the depth.
  *
@@ -136,7 +136,11 @@ export function currentAddress(): Address | null {
  * The level an address names, as the chain of columns orders it.
  *
  * A deeper level pushes when it opens and when it is left through Up; two addresses of one level
- * are siblings, and selecting between them replaces.
+ * are siblings, and selecting between them replaces. A plan is the child of its epic
+ * (`lens list › project › epic › plan › task`), so it stands one level below it. A plan without an
+ * epic has the same address form and reads here as that level too, although it stands in the
+ * project's column beside the epics: the address cannot tell the two, so the column that lists them
+ * side by side names the replace itself when one of its rows is chosen (`pushRoute`, `how`).
  *
  * @param address the address
  * @returns the depth of its object
@@ -146,8 +150,9 @@ export function levelOf(address: Address): number {
     case null:
       return 0;
     case 'task':
-      return 3;
+      return 4;
     case 'plan':
+      return 3;
     case 'epic':
     case 'project':
     case 'decision':

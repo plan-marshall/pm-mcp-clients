@@ -25,7 +25,6 @@ import {
 import { forgetProjectMethods, readProjectMethodsAgain } from './projectSpeech';
 import {
   matchPath,
-  SETTINGS_TABS,
   type Address,
   type AppRoute,
   type DesignerLevel,
@@ -54,7 +53,12 @@ import {
 import { currentLocale, t, translate } from '../i18n';
 import { askedAtFirstCall, type FirstCall } from '../firstCall';
 import { focusOpenedHeading } from '../navigation/openedHeading';
-import { actFailureReason, errorCodeOf, runtimeWasMissed } from '../api/errors';
+import {
+  actFailureReason,
+  errorCodeOf,
+  isStorageUnavailable,
+  runtimeWasMissed,
+} from '../api/errors';
 import { isLoopbackSession } from '../utils/loopback';
 import { changesIdentityMark, refreshesProjectView, PROJECT_REFRESH_EVENTS } from './refreshEvents';
 import { handleNeedsOperatorChanged, loadAttention, resetAttention } from './attention';
@@ -150,9 +154,16 @@ export interface RuntimeState {
   completedSteps: number;
   unreadReportsCount: number;
   quietReportNotice?: string | null;
+  /**
+   * Counts the arrivals the notice above was written for: a report with the subject of the one
+   * before, or without one, still changes what the frame's live region holds, so it is announced.
+   */
+  quietReportSeq?: number;
   selectedReportDetailPlanId?: string | null;
   openDecisionsCount: number;
   quietDecisionNotice?: string | null;
+  /** Counts the arrivals the notice above was written for, as `quietReportSeq` does for a report. */
+  quietDecisionSeq?: number;
   /** What the column engine announces after a window shift, in the frame's polite live region. */
   quietNavigationNotice?: string | null;
   /**
@@ -165,6 +176,27 @@ export interface RuntimeState {
    * runtime was not reached, so that the code may still be good.
    */
   refusedCode?: string;
+  /**
+   * Whether the pairing with the code of the address failed because this browser keeps no site
+   * data, while `pairingFailed` stands: the page then says that, never that the code is used up.
+   */
+  pairingNoSiteData?: boolean;
+  /**
+   * Whether the runtime had redeemed the code of the address before the browser failed to keep the
+   * pairing, while `pairingNoSiteData` stands: that code is used up, and the page asks for a fresh one.
+   */
+  pairingCodeSpent?: boolean;
+  /**
+   * Whether the answer to the code of the address held no pairing record the client can read, while
+   * `pairingFailed` stands: the page says that, and nothing of the code, which the answer did not
+   * speak of.
+   */
+  pairingUnreadable?: boolean;
+  /**
+   * How many codes of the address did not pair: every refusal counts on, so the page tells a second
+   * one from the first while `pairingFailed` stands, and puts the focus into the code field again.
+   */
+  pairingRefusals?: number;
   /** The one line above the page that says what is gone; the next navigation takes it away. */
   goneNotice?: string | null;
   projectEventNotice?: string | null;
@@ -627,7 +659,7 @@ function dropCodeFragment(): void {
       window.location.pathname,
     );
   }
-  runtimeStore.update((s) => ({ ...s, pairingFailed: false }));
+  runtimeStore.update((s) => ({ ...s, ...NO_PAIRING_FAILURE }));
 }
 
 /** The redemption under way, with the fragment that carries its code. */
@@ -676,7 +708,7 @@ async function redeemCodeOfAddress(): Promise<boolean> {
   }
   if (probe === 'offline') {
     // The runtime is unreachable: keep the fragment so a later visit can retry.
-    runtimeStore.update((s) => ({ ...s, isOffline: true, pairingFailed: false }));
+    runtimeStore.update((s) => ({ ...s, isOffline: true, ...NO_PAIRING_FAILURE }));
     return false;
   }
 
@@ -686,15 +718,36 @@ async function redeemCodeOfAddress(): Promise<boolean> {
     return true;
   } catch (err: unknown) {
     // Keep the fragment: a premature rewrite loses the code and makes the refusal look like a
-    // plain redirect to /pair. The pairing page shows why the code did not pair.
+    // plain redirect to /pair. The pairing page shows why the code did not pair. Only a code the
+    // runtime redeemed before the browser failed to keep the pairing goes: it is used up, and a
+    // reload must not offer it again.
+    const noSiteData = isStorageUnavailable(err);
+    if (noSiteData && err.codeSpent) dropCodeFragment();
+    // An answer the client cannot read says nothing of the code, as little as no answer does.
+    const unreadable = errorCodeOf(err) === 'invalid_response';
     runtimeStore.update((s) => ({
       ...s,
       pairingFailed: true,
-      refusedCode: runtimeWasMissed(err) ? undefined : extracted,
+      pairingRefusals: (s.pairingRefusals ?? 0) + 1,
+      pairingNoSiteData: noSiteData,
+      pairingCodeSpent: noSiteData && err.codeSpent,
+      pairingUnreadable: unreadable,
+      refusedCode: unreadable || runtimeWasMissed(err) ? undefined : extracted,
     }));
     return false;
   }
 }
+
+/**
+ * The state without a failed pairing: the failure and what it said of its cause go together, so no
+ * later refusal reads the cause of an earlier one.
+ */
+export const NO_PAIRING_FAILURE = {
+  pairingFailed: false,
+  pairingNoSiteData: false,
+  pairingCodeSpent: false,
+  pairingUnreadable: false,
+} as const;
 
 /** @param written the code as the address carries it @returns the code; as written where it is no valid encoding */
 function decodedCode(written: string): string {
@@ -1487,6 +1540,7 @@ async function announceReport(data: unknown): Promise<void> {
   runtimeStore.update((s) => ({
     ...s,
     quietReportNotice: report?.subject || translate(get(currentLocale), 'report.arrival.quiet'),
+    quietReportSeq: (s.quietReportSeq ?? 0) + 1,
   }));
 }
 
@@ -1829,7 +1883,11 @@ async function announceDecision(data: unknown): Promise<void> {
   if (arrival < noticedDecisionArrival) return;
   noticedDecisionArrival = arrival;
   const notice = opened?.title || translate(get(currentLocale), 'decision.arrival.quiet');
-  runtimeStore.update((s) => ({ ...s, quietDecisionNotice: notice }));
+  runtimeStore.update((s) => ({
+    ...s,
+    quietDecisionNotice: notice,
+    quietDecisionSeq: (s.quietDecisionSeq ?? 0) + 1,
+  }));
 }
 
 /**
@@ -2295,7 +2353,7 @@ export async function pairBrowser(code: string): Promise<void> {
     isRevoked: false,
     revokedReason: '',
     revokedInfo: null,
-    pairingFailed: false,
+    ...NO_PAIRING_FAILURE,
     firstCall,
     pairedNote: false,
     statusOwed,
@@ -2428,7 +2486,8 @@ function applyRoute(route: AppRoute, params: RouteParams): void {
     currentRoute: route,
     goneNotice: null,
     // A tab belongs to the object it was chosen on: a route reached by a push starts without one,
-    // so a project never inherits the tab a settings page was left at.
+    // so a project never inherits the tab a settings page was left at, and the settings open on
+    // their first tab whatever tab a plan was left at.
     objectTab: null,
     // An object opened in place belongs to the address it was opened from: a push to another
     // route never carries it, so the next view cannot show the previous caller's decision.
@@ -2453,9 +2512,9 @@ function applyRoute(route: AppRoute, params: RouteParams): void {
     ...(route === 'epic' || route === 'decomposition'
       ? { selectedEpicId: params.epicId ?? s.selectedEpicId ?? null }
       : {}),
-    // The reports route carries the plan whose completion report it shows, if any; a plain
-    // visit to the list clears it so the query does not outlive the detail.
-    ...(route === 'reports' ? { selectedReportDetailPlanId: params.reportPlanId ?? null } : {}),
+    // A visit to the reports list clears the plan whose completion report was shown, so it does
+    // not outlive the detail.
+    ...(route === 'reports' ? { selectedReportDetailPlanId: null } : {}),
     // The decisions route focuses the decision a match opened, if one was named.
     ...(route === 'decisions' || route === 'decision'
       ? { selectedDecisionId: params.decisionId ?? null }
@@ -2465,7 +2524,7 @@ function applyRoute(route: AppRoute, params: RouteParams): void {
     ...(route === 'reports' ? { selectedReportId: null } : {}),
     // The explorer focuses the project a caller named; a plain visit starts from the list.
     ...(route === 'projects' || route === 'project'
-      ? { selectedProjectId: params.projectId ?? params.explorerProjectId ?? null }
+      ? { selectedProjectId: params.projectId ?? null }
       : {}),
     // The designer carries the project, unit and level it was opened for; a plain visit clears them.
     ...(route === 'designer'
@@ -2475,18 +2534,7 @@ function applyRoute(route: AppRoute, params: RouteParams): void {
           designerLevel: params.level ?? null,
         }
       : {}),
-    // A settings tab belongs to the settings view. A tab of a plan that is still in the store is
-    // not one, so opening the settings starts on its first tab instead of carrying it there.
-    ...(route === 'settings' && !isSettingsTab(s.objectTab) ? { objectTab: null } : {}),
   }));
-}
-
-/**
- * @param tab a tab id, or nothing
- * @returns whether it names a tab of the settings view
- */
-function isSettingsTab(tab: string | null | undefined): boolean {
-  return typeof tab === 'string' && (SETTINGS_TABS as ReadonlyArray<string>).includes(tab);
 }
 
 /**
@@ -2522,15 +2570,18 @@ export function addressOfState(state: RuntimeState): Address {
  * Moves to a route and writes the address it names.
  *
  * The writer decides whether the change pushes or replaces: a change of depth or of lens pushes, a
- * sibling in the same column replaces.
+ * sibling in the same column replaces. The addresses do not tell every sibling: a project's column
+ * lists its epics beside the plans of no epic, and a plan reads there like the child of the epic
+ * beside it. A caller that knows says so with `how`.
  *
  * @param route the route to show
  * @param params the identifiers it names, e.g. a plan's id
+ * @param how the intent of a caller that knows it; left out, the two addresses decide
  */
-export function pushRoute(route: AppRoute, params: RouteParams = {}): void {
+export function pushRoute(route: AppRoute, params: RouteParams = {}, how?: WriteIntent): void {
   applyRoute(route, params);
   const next = addressOfState(get(runtimeStore));
-  const intent = intentFor(currentAddress(), next);
+  const intent = how ?? intentFor(currentAddress(), next);
   // A change of depth or of lens replaces what the content shows: the focus goes to its heading
   // instead of falling to the page (`navigation.adoc#keys`). A sibling keeps the focus on its row,
   // unless the row left the page with what the change replaced (an epic's row that opens a plan).
@@ -2648,7 +2699,7 @@ export function adoptRouteFromLocation(): AppRoute | null {
           }
         : { designerProjectId: null, designerUnitId: null, designerLevel: null }),
       // The onboarding keeps the step the address names, so a later store update cannot drop it.
-      onboardingStep: match.route === 'onboarding' ? requestedOnboardingStepFromUrl() : null,
+      onboardingStep: address?.onboardingStep ?? null,
       selectedOnboardingId:
         match.route === 'project-onboarding'
           ? (match.onboardingId ?? s.selectedOnboardingId ?? null)
@@ -3034,7 +3085,15 @@ export async function withdrawConsent(
   }
 }
 
-export function openPlanView(planId: string, taskId?: string | null): void {
+/**
+ * Opens a plan, or a task of it.
+ *
+ * @param planId the plan
+ * @param taskId the task to open in it, if one
+ * @param how `replace` from a row that stands beside the open object in one column; left out, the
+ *   addresses decide (`pushRoute`)
+ */
+export function openPlanView(planId: string, taskId?: string | null, how?: WriteIntent): void {
   runtimeStore.update((s) => ({
     ...s,
     selectedPlanEnded: null,
@@ -3046,10 +3105,10 @@ export function openPlanView(planId: string, taskId?: string | null): void {
   writeRememberedPlace({ ...readRememberedPlace(), planId, epicId: null });
   // A task is a level of its own and takes the path; a plan without a task keeps the plan path.
   if (taskId) {
-    pushRoute('task', { planId, taskId });
+    pushRoute('task', { planId, taskId }, how);
     return;
   }
-  pushRoute('plan', { planId });
+  pushRoute('plan', { planId }, how);
 }
 
 /**
@@ -3098,9 +3157,16 @@ export function openEndedPlanView(info: EndedPlanInfo): void {
   pushRoute('plan', { planId: info.plan_id });
 }
 
-export function openEpicView(epicId: string): void {
+/**
+ * Opens an epic.
+ *
+ * @param epicId the epic
+ * @param how `replace` from a row that stands beside the open object in one column; left out, the
+ *   addresses decide (`pushRoute`)
+ */
+export function openEpicView(epicId: string, how?: WriteIntent): void {
   writeRememberedPlace({ ...readRememberedPlace(), epicId, planId: null });
-  pushRoute('epic', { epicId });
+  pushRoute('epic', { epicId }, how);
 }
 
 /**
@@ -3355,14 +3421,11 @@ export function openOnboardingStep(step: number): void {
 }
 
 /**
- * @returns the step the address bar names, or `null` when it names none
+ * @returns the step the address bar names as the address scheme reads it (`parseAddress`), or
+ *   `null` when it names none
  */
 function requestedOnboardingStepFromUrl(): number | null {
-  const requested = Number.parseInt(
-    new URLSearchParams(window.location.search).get('step') ?? '',
-    10,
-  );
-  return Number.isInteger(requested) ? requested : null;
+  return currentAddress()?.onboardingStep ?? null;
 }
 
 /**

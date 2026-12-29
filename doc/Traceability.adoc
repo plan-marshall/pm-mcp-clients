@@ -237,6 +237,15 @@ Implementation: none in this repository
 
 Verified by: none in this repository
 
+[#PM-SKILL-6]
+=== PM-SKILL-6: Kits of Skills and MCP Servers
+
+link:../../plan-marshall-documentation/doc/Requirements.adoc#PM-SKILL-6[PM-SKILL-6]
+
+Implementation: none in this repository (`pm-operator kit` and `pm-web-app` views pending)
+
+Verified by: none in this repository
+
 == link:../../plan-marshall-documentation/doc/requirements/04-tools.adoc[Tools]
 
 [#PM-TOOL-5]
@@ -524,6 +533,15 @@ Implementation: link:../pm-operator/src/main/java/de/planmarshall/operator/[`pm-
 Verified by: link:../pm-operator/src/test/java/de/planmarshall/operator/[the tests of `pm-operator`]
 
 == link:../../plan-marshall-documentation/doc/requirements/12-testing.adoc[Testing]
+
+[#PM-TEST-3]
+=== PM-TEST-3: State-Machine Invariant, Property & McpAssured Protocol Verification
+
+link:../../plan-marshall-documentation/doc/Requirements.adoc#PM-TEST-3[PM-TEST-3]
+
+Implementation: link:../pm-mock-runtime/src/main/java/de/planmarshall/mock/[`pm-mock-runtime`] (scenario test harness for client `*IT` verification)
+
+Verified by: link:../pm-relay/src/test/java/de/planmarshall/relay/[the `*IT` tests of `pm-relay`], link:../pm-operator/src/test/java/de/planmarshall/operator/[the `*IT` tests of `pm-operator`]
 
 [#PM-TEST-5]
 === PM-TEST-5: Security Boundary & Confinement Adversarial Testing
