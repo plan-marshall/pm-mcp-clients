@@ -24,7 +24,7 @@ What the cleanup offers, what its commands do, and what deleting leaves is link:
   cleanup --remind                          [op]  ask again after the reminder's days
   cleanup --ignore                          [op]  keep everything the job lists for good
   cleanup --kept                            [op]  the items kept for good
-  cleanup --release <item>... | --all [--yes]
+  cleanup --release <item>... | --release --all [--yes]
                                             [op]  give kept items back to the cleanup
   config cleanup [--project <project_id>|.] [--plans|--epics|--logs <days>|never]
                  [--reports|--unenrolled <days>|never] [--remind <days>]
