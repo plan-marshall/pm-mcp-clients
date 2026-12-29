@@ -56,11 +56,13 @@ public final class CompletionCommand implements Callable<Integer> {
         }
         var root = PmOperator.rootCommandLine(context, out, err);
         var bashScript = AutoComplete.bash("pm-operator", root);
+        // A script is printed as it is: a line broken at the terminal's width is another script.
+        var script = AsciiOutput.verbatim(out);
         if ("zsh".equals(normalized)) {
-            out.print(MessageCatalogue.format(locale, "operator.completion.zsh.preamble", Map.of()));
+            script.print(MessageCatalogue.format(locale, "operator.completion.zsh.preamble", Map.of()));
         }
-        out.print(bashScript);
-        out.flush();
+        script.print(bashScript);
+        script.flush();
         return 0;
     }
 }

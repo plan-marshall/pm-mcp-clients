@@ -12,42 +12,86 @@ package de.planmarshall.operator;
 import java.io.PrintWriter;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.IntSupplier;
 import lombok.experimental.UtilityClass;
 
 import de.planmarshall.operator.tui.Glyphs;
 
 /**
- * The one place the printed paths and the dialogues pass through when the operator's locale is not
- * UTF-8: the writer renders every glyph through {@link Glyphs#ascii(String)}, so no byte above
- * {@code 0x7F} reaches the stream.
+ * The one writer of printed lines: every line a verb, a dialogue or the console prints passes
+ * through it ({@code doc/design/terminal-client/03-dialogues.adoc#terminal}).
  *
- * <p>A machine-readable run ({@code --json}) is the one exception: its document and its error
- * stream are never converted, because their escapes carry meaning, and a caller that hands over an
- * already-converting writer gets it unwrapped (see {@link #of(PrintWriter, Map, boolean)} and
- * {@link #unwrap(PrintWriter)}).
+ * <ul>
+ * <li>Where the operator's locale is not UTF-8 it renders every glyph through
+ *     {@link Glyphs#ascii(String)}, so no byte above {@code 0x7F} reaches the stream.</li>
+ * <li>It then breaks each complete line between its words at the terminal's width
+ *     ({@link PrintedLines}): the ASCII signs are longer than the glyphs they replace, so the line is
+ *     measured as it is written.</li>
+ * </ul>
  *
- * <p>An escape sequence is never converted — the SGR codes of {@link de.planmarshall.operator.tui.Style}
- * are ASCII — so a coloured glyph keeps its role and a converted one stays inside it. The
- * full-screen path keeps its own conversion in {@code TuiLayout.text()}: this writer is the printed
- * and console one.
+ * <p>Left alone are a machine-readable run ({@code --json}), whose document and error stream are
+ * neither converted nor wrapped because their escapes and their lines carry meaning (see
+ * {@link #of(PrintWriter, Map, boolean)} and {@link #unwrap(PrintWriter)}); a block printed as it is
+ * ({@link #verbatim(PrintWriter)}: a QR code, a script), which is converted and never wrapped; and a
+ * prompt, which has no line end and reaches the terminal when it is flushed.
+ *
+ * <p>An escape sequence is never converted and takes no cell — the SGR codes of
+ * {@link de.planmarshall.operator.tui.Style} are ASCII — so a coloured glyph keeps its role and a
+ * converted one stays inside it. The full-screen path keeps its own conversion in
+ * {@code TuiLayout.text()}: this writer is the printed and console one.
  */
 @UtilityClass
 public class AsciiOutput {
 
     private static final String ENVIRONMENT = "environment";
+    private static final String OUT = "out";
+
+    /** The variable a shell or a caller names the terminal's width in. */
+    static final String COLUMNS = "COLUMNS";
 
     /**
      * @param out         the writer the verb prints on
-     * @param environment the process environment, whose locale decides
-     * @return the same writer when the locale is UTF-8, else one that renders the ASCII table
+     * @param environment the process environment, whose locale decides the conversion and whose
+     *                    {@code COLUMNS} names the width; without it the width is 80
+     * @return the writer of printed lines; {@code out} itself when it already is one
      */
     public static PrintWriter of(PrintWriter out, Map<String, String> environment) {
-        Objects.requireNonNull(out, "out");
         Objects.requireNonNull(environment, ENVIRONMENT);
-        if (out instanceof AsciiPrintWriter) {
+        var fixed = columns(environment);
+        return of(out, environment, () -> fixed);
+    }
+
+    /**
+     * @param out         the writer the verb prints on
+     * @param environment the process environment, whose locale decides the conversion
+     * @param columns     the terminal's width in cells, asked for every line; a value below one means
+     *                    80
+     * @return the writer of printed lines; {@code out} itself when it already is one
+     */
+    public static PrintWriter of(PrintWriter out, Map<String, String> environment, IntSupplier columns) {
+        Objects.requireNonNull(out, OUT);
+        Objects.requireNonNull(environment, ENVIRONMENT);
+        Objects.requireNonNull(columns, "columns");
+        if (out instanceof PrintedWriter) {
             return out;
         }
-        return Glyphs.asciiMode(environment) ? new AsciiPrintWriter(out) : out;
+        return new PrintedWriter(out, Glyphs.asciiMode(environment), columns, true);
+    }
+
+    /**
+     * @param environment the process environment
+     * @return the width {@code COLUMNS} names, or {@code 0} when it names none
+     */
+    static int columns(Map<String, String> environment) {
+        var named = Objects.requireNonNull(environment, ENVIRONMENT).get(COLUMNS);
+        if (named == null || named.isBlank()) {
+            return 0;
+        }
+        try {
+            return Math.max(0, Integer.parseInt(named.strip()));
+        } catch (NumberFormatException _) {
+            return 0;
+        }
     }
 
     /**
@@ -79,35 +123,45 @@ public class AsciiOutput {
      * @param out         the writer the verb prints on
      * @param environment the process environment, whose locale decides
      * @param machineReadable whether the run prints a machine-readable document ({@code --json}),
-     *                    which is never glyph-substituted: its escapes carry meaning
-     * @return the writer to print on, unwrapped when it already converts and the run is
-     *         machine-readable
+     *                    which is never glyph-substituted and never wrapped: its escapes and its
+     *                    lines carry meaning
+     * @return the writer to print on, unwrapped when the run is machine-readable
      */
     public static PrintWriter of(PrintWriter out, Map<String, String> environment, boolean machineReadable) {
-        Objects.requireNonNull(out, "out");
+        Objects.requireNonNull(out, OUT);
         Objects.requireNonNull(environment, ENVIRONMENT);
         return machineReadable ? unwrap(out) : of(out, environment);
     }
 
     /**
-     * Removes one {@link AsciiOutput} layer, so a machine-readable run reaches the terminal's own
-     * writer even where a caller handed over an already-converting one (the console hands its
+     * Removes the writer of printed lines, so a machine-readable run reaches the terminal's own
+     * writer even where a caller handed over a converting and wrapping one (the console hands its
      * writer to every verb it runs).
      *
      * @param out the writer, possibly one this class produced
-     * @return the writer beneath the conversion, or {@code out} itself
+     * @return the writer beneath, or {@code out} itself
      */
     public static PrintWriter unwrap(PrintWriter out) {
-        Objects.requireNonNull(out, "out");
-        return out instanceof AsciiPrintWriter converting ? converting.delegate : out;
+        Objects.requireNonNull(out, OUT);
+        if (out instanceof PrintedWriter printed) {
+            printed.flushPending();
+            return printed.delegate;
+        }
+        return out;
     }
 
     /**
      * @param out the writer a verb prints on
-     * @return a writer for a block that is printed as it is, never wrapped: a QR code, a script
+     * @return a writer for a block that is printed as it is: converted like every printed text and
+     *         never wrapped, because a break would destroy it (a QR code, a script, a document)
      */
     public static PrintWriter verbatim(PrintWriter out) {
-        return Objects.requireNonNull(out, "out");
+        Objects.requireNonNull(out, OUT);
+        if (out instanceof PrintedWriter printed && printed.wraps) {
+            printed.flushPending();
+            return new PrintedWriter(printed.delegate, printed.ascii, printed.columns, false);
+        }
+        return out;
     }
 
     /**
@@ -115,40 +169,137 @@ public class AsciiOutput {
      * @return {@code true} when text written through it is converted to the ASCII table
      */
     public static boolean isConverting(PrintWriter out) {
-        Objects.requireNonNull(out, "out");
+        Objects.requireNonNull(out, OUT);
         PrintWriter current = out;
         while (current != null) {
-            if (current instanceof AsciiPrintWriter) {
-                return true;
+            if (current instanceof PrintedWriter printed) {
+                return printed.ascii;
             }
             current = current instanceof SanitizingPrintWriter sanitizing ? sanitizing.delegate() : null;
         }
         return false;
     }
 
-    /** A writer that renders every text it writes through the ASCII table. */
-    private static final class AsciiPrintWriter extends PrintWriter {
+    /**
+     * @param out a writer, possibly one this class produced
+     * @return the cells a line printed through it may take
+     */
+    public static int columns(PrintWriter out) {
+        Objects.requireNonNull(out, OUT);
+        if (out instanceof PrintedWriter printed) {
+            var columns = printed.columns.getAsInt();
+            return columns < 1 ? PrintedLines.DEFAULT_COLUMNS : columns;
+        }
+        return PrintedLines.DEFAULT_COLUMNS;
+    }
+
+    /**
+     * A writer that holds each line until its end, renders it through the ASCII table where the
+     * locale asks for it and breaks it between its words. A text without a line end — a prompt —
+     * goes on when the writer is flushed, as it is.
+     */
+    private static final class PrintedWriter extends PrintWriter {
 
         private final PrintWriter delegate;
+        private final boolean ascii;
+        private final IntSupplier columns;
+        private final boolean wraps;
+        private final StringBuilder line = new StringBuilder();
 
-        private AsciiPrintWriter(PrintWriter delegate) {
-            super(delegate, true);
+        private PrintedWriter(PrintWriter delegate, boolean ascii, IntSupplier columns, boolean wraps) {
+            super(delegate, false);
             this.delegate = delegate;
+            this.ascii = ascii;
+            this.columns = columns;
+            this.wraps = wraps;
         }
 
         @Override
         public void write(int character) {
-            delegate.write(Glyphs.ascii(String.valueOf((char) character)));
+            synchronized (lock) {
+                accept((char) character);
+            }
         }
 
         @Override
         public void write(char[] buffer, int offset, int length) {
-            delegate.write(Glyphs.ascii(new String(buffer, offset, length)));
+            synchronized (lock) {
+                for (int index = offset; index < offset + length; index++) {
+                    accept(buffer[index]);
+                }
+            }
         }
 
         @Override
         public void write(String text, int offset, int length) {
-            delegate.write(Glyphs.ascii(text.substring(offset, offset + length)));
+            synchronized (lock) {
+                for (int index = offset; index < offset + length; index++) {
+                    accept(text.charAt(index));
+                }
+            }
+        }
+
+        @Override
+        public void println() {
+            synchronized (lock) {
+                accept('\n');
+            }
+        }
+
+        @Override
+        public void flush() {
+            synchronized (lock) {
+                flushPending();
+                delegate.flush();
+            }
+        }
+
+        @Override
+        public void close() {
+            synchronized (lock) {
+                flushPending();
+                delegate.close();
+            }
+        }
+
+        @Override
+        public boolean checkError() {
+            synchronized (lock) {
+                flushPending();
+                return delegate.checkError();
+            }
+        }
+
+        private void accept(char character) {
+            if (character != '\n') {
+                line.append(character);
+                return;
+            }
+            var carriageReturn = !line.isEmpty() && line.charAt(line.length() - 1) == '\r';
+            if (carriageReturn) {
+                line.setLength(line.length() - 1);
+            }
+            var text = rendered();
+            line.setLength(0);
+            if (wraps) {
+                for (var row : PrintedLines.wrap(text, columns.getAsInt())) {
+                    delegate.println(row);
+                }
+            } else {
+                delegate.println(text);
+            }
+        }
+
+        /** Hands a text without a line end on as it is: a prompt, or the start of a line to come. */
+        private void flushPending() {
+            if (!line.isEmpty()) {
+                delegate.print(rendered());
+                line.setLength(0);
+            }
+        }
+
+        private String rendered() {
+            return ascii ? Glyphs.ascii(line.toString()) : line.toString();
         }
     }
 }

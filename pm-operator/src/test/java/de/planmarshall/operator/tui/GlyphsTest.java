@@ -162,13 +162,13 @@ class GlyphsTest {
     }
 
     @Test
-    @DisplayName("the plain signs for done, plan, running and paused stand for one thing each (CR2-101, CR2-393)")
+    @DisplayName("the plain signs for done, a closed branch, a plan, running and paused stand for one thing each (CR2-101, CR2-393, CR2-394)")
     void plainSignsAreDistinct() {
-        var signs = List.of(Glyphs.ascii(Glyphs.CHECK), Glyphs.ascii(Glyphs.PLAN), Glyphs.ascii(Glyphs.RUNNING),
-                            Glyphs.ascii(Glyphs.PAUSED));
+        var signs = List.of(Glyphs.ascii(Glyphs.CHECK), Glyphs.ascii(Glyphs.COLLAPSED), Glyphs.ascii(Glyphs.PLAN),
+                            Glyphs.ascii(Glyphs.RUNNING), Glyphs.ascii(Glyphs.PAUSED));
 
         assertAll(
-                            () -> assertEquals(List.of("+", ">", ">>", "||"), signs),
+                            () -> assertEquals(List.of("+", ">", "[]", ">>", "||"), signs),
                             () -> assertFalse(Glyphs.ascii(Glyphs.PAUSED).contains(Glyphs.ascii(Glyphs.RUNNING)),
                                                 "running is a part of paused"),
                             () -> assertFalse(Glyphs.ascii(Glyphs.RUNNING).contains("|"), "running is a stroke of paused")

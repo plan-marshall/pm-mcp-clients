@@ -26,6 +26,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import org.jline.terminal.Terminal;
 import org.jline.terminal.TerminalBuilder;
@@ -73,6 +74,7 @@ public final class OperatorContext {
     private final OperatorStateDirectory stateDirectory;
     private final DirectFileAccess directFiles;
     private final TerminalProvider terminalProvider;
+    private final AtomicInteger measuredColumns = new AtomicInteger();
     private final BrowserOpener browserOpener;
     private final Clock clock;
     private final Path workingDirectory;
@@ -192,7 +194,39 @@ public final class OperatorContext {
     static OperatorContext system() {
         var console = System.console();
         var interactive = console != null && console.isTerminal();
-        return new OperatorContext(System.getenv(), Path.of(System.getProperty("user.home")), interactive);
+        var context = new OperatorContext(System.getenv(), Path.of(System.getProperty("user.home")), interactive);
+        if (interactive) {
+            context.measureTerminal();
+        }
+        return context;
+    }
+
+    /**
+     * Reads the width of the process's terminal once, before any verb opens it: a second system
+     * terminal beside an open one falls back to a dumb one, which reports no width.
+     */
+    private void measureTerminal() {
+        try (var terminal = terminalProvider.createTerminal()) {
+            measuredColumns.set(Math.max(0, terminal.getColumns()));
+        } catch (IOException _) {
+            // No width is known: the printed lines are wrapped to COLUMNS or to 80.
+        }
+    }
+
+    /**
+     * The width printed lines are wrapped to ({@code 03-dialogues.adoc#terminal}): that of the
+     * terminal lent to this context, else the one measured at the start of the process, else what
+     * {@code COLUMNS} names.
+     *
+     * @return the width in cells, or {@code 0} when none is known, which the writer reads as 80
+     */
+    public int printedColumns() {
+        var scoped = scopedTerminal();
+        if (scoped != null && scoped.getColumns() > 0) {
+            return scoped.getColumns();
+        }
+        var measured = measuredColumns.get();
+        return measured > 0 ? measured : AsciiOutput.columns(environment);
     }
 
     /** @return the process environment */

@@ -214,7 +214,8 @@ public final class PmConsole {
         context.setConsoleActive(true);
         var terminal = context.createTerminal();
         var out = AsciiOutput.of(new PrintWriter(terminal.writer(), true),
-                            context.clientEnvironment().buildEnvironment());
+                            context.clientEnvironment().buildEnvironment(),
+                            () -> terminal.getColumns() > 0 ? terminal.getColumns() : context.printedColumns());
 
         var historyFile = context.stateDirectory().historyFile();
         try {
