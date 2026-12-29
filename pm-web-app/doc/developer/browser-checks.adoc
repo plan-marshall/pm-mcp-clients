@@ -1,0 +1,61 @@
+= Browser Checks with an Automated Browser
+:toc: left
+:toclevels: 2
+:nofooter:
+
+link:../../README.md[pm-web-app] » Browser Checks
+
+This page holds what an automated browser check of the web app needs: how to start the mock and the app, how to pair the
+browser, and what persists between runs. link:../../README.md[The module's README] is the source of truth for the
+development setup. Which port a plan may use is stated in link:../../../AGENTS.md[`AGENTS.md`], _Ports_.
+
+The Playwright MCP server is configured for OpenCode in `opencode.json`, pinned to a package version.
+
+== Ports and Startup
+
+* App: `http://localhost:<app-port>` (default `5173`); mock runtime: `http://127.0.0.1:<mock-web-port>` (default
+  `7420`). Vite proxies `/api` and `/mock` to the mock.
+* Start the mock first, then the app; `pm-web-app/start.sh` does not start the mock:
++
+[source,bash]
+----
+./pm-mock-runtime/start.sh --scenario <scenario> --web-port <mock-web-port>   # stop with ./pm-mock-runtime/stop.sh
+PM_MOCK_WEB_PORT=<mock-web-port> ./pm-web-app/start.sh -p <app-port>          # stop with ./pm-web-app/stop.sh
+----
++
+Use the mock's `start.sh`, not a bare `mvn exec:java`: the bare run keeps the base in a temporary directory and deletes
+it on shutdown, which takes the stored device secret with it, so a browser that paired once is refused with 401 on the
+next start.
+* `start.sh` of the app accepts `-p`/`--port` (and `-m`/`--mock-port`) and records the effective port in
+  `pm-web-app/target/pm-web-app.port`. Read that file instead of assuming `5173` when another port was used.
+* `start.sh` prints `Local:`, `Network:` and `Paired:` coordinates, the last with a code that works right now.
+
+== Pairing Code
+
+* A code is *single-use*. Take the current one from the `Paired:` line, or ask the mock:
+  `POST http://127.0.0.1:<mock-web-port>/mock/pairing` returns the open code, or issues the next one when the previous
+  was consumed. Running `start.sh` again while a code is open prints the same code.
+* Open `<app>/pair#code=<CODE>`. Do not rewrite a URL that still carries the code fragment; it is redeemed on load.
+* `/mock` is restricted to clients on this machine. Never read or issue a code through the `Network:` URL.
+
+== Persistence
+
+* The browser keeps its pairing in `localStorage` under `pm_device_secret`.
+* `pm-mock-runtime/start.sh` keeps the paired device secret in one machine-wide file at
+  `~/.plan-marshall-mcp/mock-web-device-secret` (mode `0600`; `PM_MOCK_DEVICE_SECRET_FILE` overrides the path) and
+  passes it as `--device-secret`. A pairing therefore survives `mvn clean`, a mock restart and a switch to another
+  worktree.
+* Deleting `pm-mock-runtime/target/machine` (or the printed `Base`) resets the scenario, *not* the device secret.
+* Reset the pairing only by stopping the mock and deleting the secret file, then pair again with a fresh code.
+
+== Rules for the MCP Browser
+
+* `opencode.json` passes `--isolated`, so the browser profile lives in memory and `localStorage` is empty on every
+  launch: *pair again per session* with a fresh code, and never assume a previous session is still paired. This also
+  keeps a stored secret from masking a broken pairing flow.
+* Without `--isolated` the server uses a persistent profile under
+  `~/Library/Caches/ms-playwright-mcp/mcp-{channel}-{workspace-hash}`. Use that only for a long manual session where
+  pairing once is intended, never for a pairing-flow check; `--isolated` and `--user-data-dir` are mutually exclusive.
+* `--output-dir .plan/temp/playwright-mcp` catches automatically named screenshots, snapshots and traces. Explicit
+  `filename` arguments resolve against the workspace root instead, so omit the filename or pass a path under
+  `.plan/temp/`. `.playwright-mcp/` is gitignored as a backstop when the flag is absent.

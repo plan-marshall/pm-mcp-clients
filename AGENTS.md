@@ -1,100 +1,168 @@
 # AGENTS.md
 
-Guidance for AI coding agents working in this repository.
+Guidance for coding agents working in this repository.
 
-`CLAUDE.md` is the repository's agent guide: build commands, dependency rules, code standards, publishing, work
-packages and git workflow. OpenCode V2 does not load it automatically — **read it before starting work** and follow
-it. This file holds only what is specific to OpenCode and not covered there.
+## Project
 
-Merging: a run of `/plan-marshall`, of the runbook lane or of `/land-spec` merges its own pull request once the process's gates hold;
-it does not ask the user for a further word (`CLAUDE.md`, Git Workflow).
+`pm-mcp-clients` holds the client contract of plan-marshall-mcp (PM-MCP) and everything that runs outside the daemon:
+`pm-api`, the job launcher `pm-exec`, the relay `pm-relay` (binary `pm-mcp`), the operator CLI `pm-operator`, and the
+web app with its tests. The daemon and the engine are in `plan-marshall/plan-marshall-mcp` and
+`plan-marshall/pm-mcp-core`. The only listing of the repositories, the modules, their responsibilities and allowed
+dependencies is the Module Structure Specification (`doc/specification/module-structure.adoc` in
+`plan-marshall/plan-marshall-documentation`); name modules from there and never repeat the listing here.
+
+Read `../plan-marshall-documentation/doc/developer/project-setup.adoc` before starting work. It is the reference for the
+repositories and their checkouts, building, work packages, and the way of a change from a branch to `main`; this file
+holds only what is specific to this repository.
+
+## Specifications and Documentation
+
+- The specifications of the client modules, their implementation watch and the traceability live here, beside the code
+  (`doc/Specification.adoc` with `doc/specification/`, `doc/ImplementationWatch.adoc` with `doc/implementation-watch/`,
+  `doc/Traceability.adoc`; ADR `doc/adr/001-specifications-of-the-clients.adoc`), and so does the design of the two
+  clients in `doc/design/` (index `doc/design/README.adoc`), which states how a client shows what the specification
+  requires and links it instead of restating it. Developer documentation is in `<module>/doc/developer/`.
+- Requirements, use cases, roadmap, concept and user documentation and the specifications of `pm-mcp-parent` live in
+  the documentation repository; those of the engine beside its code in `pm-mcp-core`, those of the daemon in the
+  documentation repository until they move to `plan-marshall-mcp`.
+- Every concrete implementation follows the project skill `traced-implementation`, which lives in the documentation
+  repository with `doc-review`; the skills of the same names here only point to them.
+
+## Build
+
+Build and test through Maven and JUnit with the wrapper `./mvnw`; never run `javac` directly or write ad-hoc verifier
+classes.
+
+- Compile: `./mvnw compile`; full verify: `./mvnw verify`
+- Quality gate: `./mvnw verify -Ppre-commit` (rewrites files: licence headers, OpenRewrite recipes, import order;
+  review every resulting diff and commit it, then run the full verify again)
+- One module: `./mvnw verify -pl <module> -am` (most of the whole tree's time goes into `pm-operator`). The full verify
+  and the quality gate stay mandatory before a pull request.
+- Coverage: `./mvnw verify -Pcoverage` (minimum 80% instruction and branch coverage per module)
+- Integration tests: `./mvnw verify -Pintegration-tests`
+- Native binaries and their integration tests: `./mvnw verify -Pnative,integration-tests` with `GRAALVM_HOME` and
+  `JAVA_HOME` set to a GraalVM 25 installation. The workflow `native-image.yml` adds
+  `-Dpm.it.native.required=true`, under which a missing binary or installation, or `-Dpm.it.jvm=true`, fails instead
+  of falling back to the JVM.
+- Playwright suite: `./mvnw verify -Pe2e -pl pm-web-e2e -am`; run it when `pm-web-app` or `pm-web-e2e` changed. The
+  default build runs only lint, the ports guard and the setup checks of `pm-web-e2e`. The theme-readability audit is
+  not part of the run: it runs on pushes to `main` and locally with `npm run test:theme` in `pm-web-e2e`.
+  - The run stops with "run `npm ci` in `pm-web-app`" when the installed lock metadata does not match
+    `pm-web-app/package-lock.json`; run that command (the setup never installs).
+  - It rebuilds a stale mock itself, but reuses a mock already answering on the default port: stop your own mock to
+    get the rebuild, and never stop one you did not start.
+- The compiler runs with `failOnWarning`: fix deprecations and warnings, don't suppress them.
+- The registry token is the server `plan-marshall` of `~/.m2/settings.xml`.
 
 ## Ports
 
-Each plan uses the block its spec names in Standing Constraints:
-- Mock web port: `20000 + 10 × NN`
-- App port: `20000 + 10 × NN + 1`
-where `NN` is the plan number (for example, PLAN-76 uses mock web port `20760` and app port `20761`). The rest of the block (`20000 + 10 × NN + 2` to `20000 + 10 × NN + 9`) is reserved.
-
-Without a block the defaults apply: `7420` (mock web port) and `5173` (app port), which is the operator's own loop.
-
-Environment variables:
-- `PM_MOCK_WEB_PORT`: sets the mock runtime loopback web port.
-- `PM_WEB_PORT`: sets the web app port.
+Each plan uses the block its spec names in Standing Constraints: mock web port `20000 + 10 × NN`, app port
+`20000 + 10 × NN + 1`, where `NN` is the plan number (PLAN-76 uses `20760` and `20761`); the rest of the block is
+reserved. Without a block the defaults apply: `7420` (mock web port) and `5173` (app port), which is the operator's own
+loop. `PM_MOCK_WEB_PORT` sets the mock's web port and `PM_WEB_PORT` the app port.
 
 An assigned port that is in use is a blocker, never a reason to take another port or kill foreign processes.
 
-A `-Pe2e` run (`CLAUDE.md`, Build) rebuilds a stale mock itself and stops when the installed lock metadata is out of
-step with `pm-web-app/package-lock.json` (it compares the two lockfiles, it never installs): run `npm ci` in
-`pm-web-app` when it says so, and never take another port for it. A mock you started yourself on the default port is
-reused, not rebuilt — stop it before relying on the rebuild; an assigned `PM_MOCK_WEB_PORT` whose port is taken stops
-the run.
+## Browser Checks
 
-## Audits and design work
+Before driving the running web app with an automated browser, read `pm-web-app/doc/developer/browser-checks.adoc`
+(startup of mock and app, pairing codes, persistence).
 
-Two project skills look at the clients without changing them; each call starts a worktree of `origin/main` and, where
-it starts an app, takes a free port pair of `29900` to `29990`, never a plan's block and never the defaults:
+## Audits and Design Work
 
-- `/ui-audit <web|cli> <visual|code> [normal|full]` (`.claude/skills/ui-audit/SKILL.md`) finds defects: `visual` looks
-  at what a person sees and reads no source, `code` reads the source and starts no app. A call names one client and one
-  kind; both kinds are two calls.
-- `/ui-design <optimize|add|rethink> <web|cli|both> <subject>` (`.claude/skills/ui-design/SKILL.md`) makes boards of
-  alternatives for the operator and changes nothing of `doc/design/` before the operator has decided.
+The project skills `/ui-audit` (finds defects) and `/ui-design` (boards of alternatives for the operator) under
+`.claude/skills/` look at the clients without changing them. An app they start takes a free port pair of `29900` to
+`29990`, never a plan's block and never the defaults. Their reports, pictures and boards stay under `.plan/temp/` and
+are never committed; `/ui-design` changes nothing of `doc/design/` before the operator has decided.
 
-Their reports, pictures and boards stay under `.plan/temp/ui-audit/` and `.plan/temp/ui-design/` and are never
-committed.
+## Dependencies and Versions
 
-## Browser checks (Playwright MCP)
+- Never add a dependency or a plugin without asking the user first. A sanitizer counts as one.
+- The parent `de.planmarshall:pm-mcp-parent` supplies the Java release, the managed third-party versions, the plugin
+  management, the quality-gate recipes and the deployment target.
+- Pre-1.0: no deprecation cycles, no backward-compatibility shims.
 
-Playwright MCP is configured in `opencode.json`, pinned to a package version. `pm-web-app/README.md` is the source of
-truth for the development setup; this section holds only what an automated browser check needs.
+## Dependency Rules (enforced by the build)
 
-### Ports and startup
+The enforcer executions of the root POM fail the build for a violation; `BuildGuardsIT` of `pm-api` proves each of
+them with a fixture project below `src/guard-controls`:
 
-- App: `http://localhost:<app-port>` (default `5173`); mock runtime: `http://127.0.0.1:<mock-web-port>` (default `7420`). Vite proxies `/api` and `/mock` to the mock.
-- Start the mock first, then the app; `pm-web-app/start.sh` does not start the mock:
-  ```bash
-  ./pm-mock-runtime/start.sh --scenario <scenario> --web-port <mock-web-port>   # stop with ./pm-mock-runtime/stop.sh
-  PM_MOCK_WEB_PORT=<mock-web-port> ./pm-web-app/start.sh -p <app-port>          # stop with ./pm-web-app/stop.sh
-  ```
-  Use the mock's `start.sh`, not a bare `mvn exec:java`: the bare run keeps the base in a temporary directory and
-  deletes it on shutdown, which takes the stored device secret with it, so a browser that paired once is refused
-  with 401 on the next start.
-- `start.sh` accepts `-p`/`--port` (and `-m`/`--mock-port`) and records the effective port in `pm-web-app/target/pm-web-app.port`. Read that
-  file instead of assuming `5173` when a non-default port was used.
-- `start.sh` prints `Local:`, `Network:` and `Paired:` coordinates, the last with a code that works right now.
+- No module depends on a module of the product other than `pm-api`, and none on Quarkus. `pm-relay` and `pm-operator`
+  depend on `pm-api` only and never on each other.
+- `pm-exec` depends on no other module of the product.
+- `pm-api` depends on the streaming API of `jackson-core` only, never on `jackson-databind`.
+- The coordinates of the product come from the organisation registry: `.mvn/settings.xml` lists it before Maven
+  Central, and the group id filter of `.mvn/rrf` (switched on in `.mvn/maven.config`) lets it be asked for
+  `de.planmarshall` only.
+- No module carries model-facing content: nothing below `workflows/`, `roles/`, `bundles/` or `skills/` in a JAR. Test
+  fixtures are written for the test, never copied from the content of the product.
 
-### Pairing code
+## Code Standards
 
-- A code is **single-use**. Take the current one from the `Paired:` line, or ask the mock:
-  `POST http://127.0.0.1:<mock-web-port>/mock/pairing` returns the open code, or issues the next one when the previous was
-  consumed. Re-running `start.sh` while a code is open prints the same code.
-- Open `<app>/pair#code=<CODE>`. Do not rewrite a URL that still carries the code fragment; it is redeemed on load.
-- `/mock` is restricted to clients on this machine. Never read or issue a code through the `Network:` URL.
+- Java 25, Lombok (`@UtilityClass`, `@Value`, `@Builder`), prefer records, `var` for obvious types, final fields,
+  package-private over public where possible. No Quarkus, no CDI.
+- Every package has a `package-info.java` with Javadoc; every public type is documented. `@NullMarked`
+  (`org.jspecify.annotations`) sits on every package of a module that declares JSpecify.
+- Never catch or throw generic `Exception`/`RuntimeException` in production code.
+- No `System.out`/`System.err` except where a CLI writes its own output.
+- Logging uses `CuiLogger`; INFO and above logs through `LogRecord` constants of one DSL-style `LogMessages` class per
+  module that logs, never one holder for the repository. `LogAsserts` covers every `LogRecord`.
+- JUnit 5 only (`@DisplayName`, `@Nested`, AAA, `@ParameterizedTest` for 3+ variants). Forbidden: Mockito, PowerMock,
+  Hamcrest.
+- Input test data comes from `Generators` (`de.cuioss.test:cui-test-generator`), and every test class that takes input
+  data carries `@EnableGeneratorController`; a hand-written literal is not input. The expected value of a contract
+  (catalogue text, wire name, golden capture) stays literal, because it is the expectation, not input.
+- Behaviour of the packaged binaries belongs in `*IT` tests. The CLI modules run against the mock runtime
+  `pm-mock-runtime` with its scenarios; the binaries against the real daemon are covered by `pm-e2e` in
+  `plan-marshall-mcp`.
+- `pm-exec`'s Linux-only class `LinuxCalls` is excluded from JaCoCo on macOS only (profile `macos-coverage`); on Linux
+  it counts in full.
 
-### Persistence
+## Web Standards
 
-- The browser keeps its pairing in `localStorage` under `pm_device_secret`.
-- `pm-mock-runtime/start.sh` keeps the paired device secret in one machine-wide file at
-  `~/.plan-marshall-mcp/mock-web-device-secret` (mode `0600`; `PM_MOCK_DEVICE_SECRET_FILE` overrides the path) and
-  passes it as `--device-secret`. A pairing therefore survives `mvn clean`, a mock restart and a switch to another
-  worktree.
-- Deleting `pm-mock-runtime/target/machine` (or the printed `Base`) resets the scenario, **not** the device secret.
-- Reset the pairing only by stopping the mock and deleting the secret file — then pair again with a fresh code.
+The web modules (`pm-web-app`, `pm-web-e2e`) follow the `pm-dev-frontend` and `pm-dev-frontend-cui` standards. The hard
+rules:
 
-### Rules for the MCP browser
+- ES modules only (`"type": "module"`, `import`/`export`), no CommonJS in new code.
+- A flat ESLint config (`eslint.config.js`) only, no `.eslintrc.*` files.
+- No `innerHTML`, `outerHTML`, `insertAdjacentHTML` or `{@html}` with untrusted or model-written text. Render text
+  through a text-treating sink (a text node, `{expression}` or `textContent`).
+- No arbitrary timer wait in a test: no `waitForTimeout` and no `setTimeout` that only passes time. Wait on the
+  condition the code produces (an awaited event, a `waitFor` or fake timers).
+- `svelte/store` stays the state model of `pm-web-app`; no migration to rune classes, also where
+  `svelte-core-bestpractices` recommends one. Costly deep reactivity is fixed with `$state.raw` and store slices.
+- The npm scripts `lint`, `format`, `test`, `test:ci-strict` and `quality` stay in every web `package.json`. `quality`
+  is the module's local full check.
+- The Svelte and SvelteKit layout under `src/` is this project's own structure and stands in for the standard project
+  types of `pm-dev-frontend-cui:cui-javascript-project`.
 
-- `opencode.json` passes `--isolated`, so the browser profile lives in memory and `localStorage` is empty on every
-  launch: **pair again per session** with a fresh code, and never assume a previous session is still paired. This
-  also keeps a stored secret from masking a broken pairing flow.
-- Without `--isolated` the server uses a persistent profile under
-  `~/Library/Caches/ms-playwright-mcp/mcp-{channel}-{workspace-hash}`. Use that only for a long manual session where
-  pairing once is intended, never for a pairing-flow check; `--isolated` and `--user-data-dir` are mutually exclusive.
-- `--output-dir .plan/temp/playwright-mcp` catches automatically named screenshots, snapshots and traces. Explicit
-  `filename` arguments resolve against the workspace root instead, so omit the filename or pass a path under
-  `.plan/temp/`. `.playwright-mcp/` is gitignored as a backstop when the flag is absent.
+## Publishing Only to the Organisation's Registry
 
-## Tool Usage
+The product is proprietary. Artifacts go to the GitHub Packages registry of the organisation `plan-marshall`
+(`https://maven.pkg.github.com/plan-marshall/pm-mcp-clients`) and nowhere else, never to Maven Central or another
+registry. The modules are deployed as `SNAPSHOT` versions on every merge to `main` and are never released. The
+deployment target, its pin and the build check that guards it come from the parent POM; `pm.repository` in the root
+POM names this repository. No workflow receives a Sonatype or GPG credential. Never weaken any of this, and never add a
+deployment target, without the user's explicit decision.
 
-- Read, change and create files with the Read, Edit and Write tools, not with shell commands such as `cat` or `echo`.
-- Search with the Glob and Grep tools where the session has them, otherwise with `find`, `grep` and `ls` through Bash.
+## Work Packages
+
+Work is planned as work packages in `doc/plans/` (index `doc/plans/README.adoc`); Project Setup (_Planning the Work_)
+alone says how.
+
+## Git Workflow
+
+Project Setup (_From a Branch to `main`_) holds the way from a branch to `main`. The hard rules:
+
+- `main` is protected by rulesets and the merge queue; nobody pushes to `main`.
+- A run of `/plan-marshall`, of the runbook lane or of `/land-spec` (`.claude/skills/land-spec/SKILL.md`, which the user
+  starts with the spec path to implement one staged orchestrator spec) merges its own pull request once the process's
+  gates hold (the reviews handled, the build and Sonar green); it needs no further word of the user. Outside those runs,
+  do not merge without the user's word.
+- Commits end with `Co-Authored-By: plan-marshall <noreply@cuioss.de>`.
+
+CI: reusable workflows of `cuioss/cuioss-organization`, pinned by full SHA with a version comment (`.github/project.yml`).
+
+## Temporary Files
+
+Use `.plan/temp/` for all temporary and generated files.

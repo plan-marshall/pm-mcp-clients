@@ -147,6 +147,8 @@ The TypeScript project covers `src`, `test`, and `vite.config.ts`. `eslint.confi
 
 ## Developer Documentation
 
+* [Browser checks with an automated browser](doc/developer/browser-checks.adoc): startup, pairing and persistence for
+  a check of the running app against the mock.
 * [Modern Web Guidance for the web app](doc/developer/modern-web-guidance.adoc): the use and the safe install of Google's
   web-platform skill pack in a session of the web app, with what was found when it was read.
 
