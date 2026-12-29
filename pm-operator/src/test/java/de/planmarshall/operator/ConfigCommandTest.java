@@ -1404,7 +1404,7 @@ class ConfigCommandTest {
 
         assertAll(
                             () -> assertEquals(0, code, out.toString()),
-                            () -> assertTrue(out.toString().contains("Archived plans   after 90 days"), out.toString()),
+                            () -> assertTrue(out.toString().contains("Archived plans       after 90 days"), out.toString()),
                             () -> assertTrue(out.toString().contains("project pm"), out.toString()));
     }
 
