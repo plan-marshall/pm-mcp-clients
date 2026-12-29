@@ -99,7 +99,7 @@ class StartDialogueProjectTest {
 
         assertAll(
                             () -> assertEquals(StartDialogue.EXIT_MISSING_INPUT, outcome.code(), outcome.rendered()),
-                            () -> assertTrue(outcome.rendered().contains("start.project needs Which project?"),
+                            () -> assertTrue(outcome.rendered().contains("Needs a choice: --project <project_id>"),
                                                 outcome.rendered()),
                             () -> assertEquals(List.of(), opened, "no entry is opened under a made-up project"));
     }

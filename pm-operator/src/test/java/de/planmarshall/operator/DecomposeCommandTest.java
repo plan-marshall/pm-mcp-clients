@@ -22,6 +22,7 @@ import java.io.StringWriter;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import de.planmarshall.api.decomposition.EpicDecomposition;
@@ -68,6 +69,36 @@ class DecomposeCommandTest {
                              "expected_surface":["pm-relay/src/cursor"],"dependencies":[],"status":"staged"}]}],
                          "findings":[]}
                         """;
+
+    @Test
+    @DisplayName("equal plans of a cut are rows with numbers of their own, each in its workstream, as the dialogue offers them")
+    void equalPlansAreNumberedApart() throws Exception {
+        var planId = "p-" + Generators.letterStrings(6, 10).next().toLowerCase(Locale.ROOT);
+        var epic = "e-" + Generators.letterStrings(6, 10).next().toLowerCase(Locale.ROOT);
+        var firstName = "A" + Generators.letterStrings(4, 8).next();
+        var secondName = "B" + Generators.letterStrings(4, 8).next();
+        var plan = "{\"plan_id\":\"" + planId + "\",\"title\":\"" + planId + "\","
+                            + "\"expected_surface\":[],\"dependencies\":[],\"status\":\"staged\"}";
+        var cut = EpicDecomposition.fromJson("{\"epic_id\":\"" + epic + "\",\"status\":\"check\",\"revision\":3,"
+                            + "\"workstreams\":[{\"id\":\"WS-1\",\"name\":\"" + firstName + "\",\"order\":1,"
+                            + "\"staged_plans\":[" + plan + "," + plan + "]},"
+                            + "{\"id\":\"WS-2\",\"name\":\"" + secondName + "\",\"order\":2,"
+                            + "\"staged_plans\":[" + plan + "]}],\"findings\":[]}");
+        var printed = new StringWriter();
+
+        DecompositionSupport.printCut(new PrintWriter(printed, true), "en", cut);
+
+        var rows = printed.toString().lines().filter(line -> line.contains(planId)).toList();
+        var offered = DecompositionSupport.openRows(cut);
+        assertAll(
+                            () -> assertEquals(3, rows.size(), printed.toString()),
+                            () -> assertTrue(rows.get(0).contains("1)"), printed.toString()),
+                            () -> assertTrue(rows.get(1).contains("2)"), printed.toString()),
+                            () -> assertTrue(rows.get(2).contains("3)"), printed.toString()),
+                            // The row that is chosen names its own workstream, not the first one that holds an equal plan.
+                            () -> assertEquals(List.of(firstName, firstName, secondName),
+                                                offered.stream().map(row -> row.workstream().name()).toList()));
+    }
 
     @TempDir
     Path tempDir;
@@ -129,11 +160,11 @@ class DecomposeCommandTest {
             }
         });
 
-        var code = execute("epic", "decompose", "ep-001");
+        var code = execute("epic", "decompose", "ep-001", "--no-input");
         var output = out.toString();
         assertAll(
                             () -> assertEquals(0, code),
-                            () -> assertTrue(output.contains("relay-hardening · decomposition"), output),
+                            () -> assertTrue(output.contains("Decomposition · relay-hardening"), output),
                             () -> assertTrue(output.contains("WS-1")),
                             () -> assertTrue(output.contains("relay-auth-v2")),
                             () -> assertTrue(output.contains("1 check fails"), output)
@@ -154,7 +185,7 @@ class DecomposeCommandTest {
             }
         });
 
-        var code = execute("epic", "decompose", "ep-001");
+        var code = execute("epic", "decompose", "ep-001", "--no-input");
 
         assertAll(
                             () -> assertEquals(0, code, err.toString()),
@@ -173,7 +204,7 @@ class DecomposeCommandTest {
             response.json(200, CUT_PASSING);
         });
 
-        var code = execute("epic", "decompose", "ep-001", "--project", project);
+        var code = execute("epic", "decompose", "ep-001", "--project", project, "--no-input");
 
         assertAll(
                             () -> assertEquals(0, code, err.toString()),
@@ -210,7 +241,7 @@ class DecomposeCommandTest {
     void epicReadFailed() throws Exception {
         fixture.start((request, response) -> response.json(500, "{\"epic_id\":\"ep-001\"}"));
 
-        var code = execute("epic", "decompose", "ep-001");
+        var code = execute("epic", "decompose", "ep-001", "--no-input");
 
         assertAll(
                             () -> assertEquals(1, code),
@@ -224,7 +255,7 @@ class DecomposeCommandTest {
     void epicWithoutProject() throws Exception {
         fixture.start((request, response) -> response.json(200, "{\"epic_id\":\"ep-001\"}"));
 
-        var code = execute("epic", "decompose", "ep-001");
+        var code = execute("epic", "decompose", "ep-001", "--no-input");
 
         assertAll(
                             () -> assertEquals(1, code),
@@ -241,11 +272,11 @@ class DecomposeCommandTest {
             }
         });
 
-        var code = executeInGerman("epic", "decompose", "ep-001");
+        var code = executeInGerman("epic", "decompose", "ep-001", "--no-input");
 
         assertAll(
                             () -> assertEquals(0, code),
-                            () -> assertTrue(out.toString().contains("relay-hardening · Zerlegung"), out.toString()),
+                            () -> assertTrue(out.toString().contains("Zerlegung · relay-hardening"), out.toString()),
                             () -> assertTrue(out.toString().contains("jede Prüfung besteht"), out.toString())
         );
     }
@@ -268,11 +299,12 @@ class DecomposeCommandTest {
             }
         });
 
-        var code = execute("epic", "decompose", "ep-001", "--instruction", "split the token work off");
+        var code = execute("epic", "decompose", "ep-001", "--instruction", "split the token work off", "--no-input");
         assertEquals(0, code);
         assertEquals(1, bodies.size(), bodies.toString());
         assertTrue(bodies.getFirst().contains("split the token work off"));
         assertTrue(bodies.getFirst().contains("\"rewrite\""));
+        assertEquals(1, out.toString().split("Reconnect", -1).length - 1, "the tree is printed once: " + out);
     }
 
     @Test
@@ -292,7 +324,7 @@ class DecomposeCommandTest {
             }
         });
 
-        var code = execute("epic", "decompose", "ep-001");
+        var code = execute("epic", "decompose", "ep-001", "--no-input");
 
         var output = out.toString();
         assertAll(
@@ -344,7 +376,7 @@ class DecomposeCommandTest {
             response.json(200, CUT_PASSING);
         });
 
-        var code = execute("epic", "review", "ep-001");
+        var code = execute("epic", "review", "ep-001", "--no-input");
 
         assertAll(
                             () -> assertEquals(0, code),
@@ -592,10 +624,10 @@ class DecomposeCommandTest {
             }
         });
 
-        var decompose = execute("epic", "decompose", "ep-001");
+        var decompose = execute("epic", "decompose", "ep-001", "--no-input");
         var decomposeError = err.toString();
         err.getBuffer().setLength(0);
-        var review = execute("epic", "review", "ep-001");
+        var review = execute("epic", "review", "ep-001", "--no-input");
 
         assertAll(
                             () -> assertEquals(1, decompose),

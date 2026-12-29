@@ -64,24 +64,24 @@ class ChatDialogueIT {
         var question = "Question-" + Generators.letterStrings(5, 8).next();
         try (var harness = DialogueHarness.start(StandardScenarios.RUNNING_WORK);
              var session = harness.open("plan", "chat", PLAN_UNSEEDED)) {
-            assertTrue(session.awaitText("you  ›", DialogueHarness.TIMEOUT),
+            assertTrue(session.awaitText("you   ›", DialogueHarness.TIMEOUT),
                                 session.rawOutput());
 
             DialogueHarness.type(session, question + "\nsecond line\n\n");
             assertTrue(session.awaitText("replan answers", DialogueHarness.TIMEOUT), session.rawOutput());
-            awaitAfter(session, "replan answers", "you  ›");
+            awaitAfter(session, "replan answers", "you   ›");
             var chatBeforeNew = harness.send(HttpRequest.get("/api/v1/plans/" + PLAN_UNSEEDED + "/chat"));
 
             DialogueHarness.type(session, "new\n");
             assertTrue(session.awaitText("Start a new chat?", DialogueHarness.TIMEOUT), session.rawOutput());
             DialogueHarness.type(session, "n\n");
-            awaitAfter(session, "Start a new chat?", "you  ›");
+            awaitAfter(session, "Start a new chat?", "you   ›");
             DialogueHarness.type(session, "new\n");
-            awaitLatestAfter(session, "you  ›", "Start a new chat?");
+            awaitLatestAfter(session, "you   ›", "Start a new chat?");
             DialogueHarness.type(session, "y\n");
             assertTrue(session.awaitText("The earlier chat is kept with " + PLAN_UNSEEDED + ".",
                                 DialogueHarness.TIMEOUT), session.rawOutput());
-            awaitAfter(session, "The earlier chat is kept with " + PLAN_UNSEEDED + ".", "you  ›");
+            awaitAfter(session, "The earlier chat is kept with " + PLAN_UNSEEDED + ".", "you   ›");
             DialogueHarness.type(session, "q\n");
             assertTrue(session.awaitExit(DialogueHarness.TIMEOUT), session.rawOutput());
 
@@ -118,7 +118,7 @@ class ChatDialogueIT {
             env.put("XDG_STATE_HOME", runtime.base().resolve("xdg-state").toString());
             try (var session = PtySession.start(binary.with("plan", "chat", PLAN_UNSEEDED), env,
                                      Path.of("").toAbsolutePath(), 120, 30)) {
-                assertTrue(session.awaitText("you  ›", DialogueHarness.TIMEOUT),
+                assertTrue(session.awaitText("you   ›", DialogueHarness.TIMEOUT),
                                     session.rawOutput());
 
                 session.send(question + "\n\n");
@@ -126,7 +126,7 @@ class ChatDialogueIT {
                 session.send("s\n");
                 assertTrue(session.awaitText("Stopped; the reply so far is kept.", DialogueHarness.TIMEOUT),
                                     session.rawOutput());
-                awaitAfter(session, "Stopped; the reply so far is kept.", "you  ›");
+                awaitAfter(session, "Stopped; the reply so far is kept.", "you   ›");
                 session.send("q\n");
                 assertTrue(session.awaitExit(DialogueHarness.TIMEOUT), session.rawOutput());
 
@@ -163,7 +163,7 @@ class ChatDialogueIT {
             try (var second = harness.open("plan", "chat", PLAN_SEEDED)) {
                 assertTrue(second.awaitText("Accept?", DialogueHarness.TIMEOUT), second.rawOutput());
                 DialogueHarness.type(second, "r\n");
-                assertTrue(second.awaitText("you  ›", DialogueHarness.TIMEOUT), second.rawOutput());
+                assertTrue(second.awaitText("you   ›", DialogueHarness.TIMEOUT), second.rawOutput());
                 DialogueHarness.type(second, "q\n");
                 assertTrue(second.awaitExit(DialogueHarness.TIMEOUT), second.rawOutput());
                 assertAll(
@@ -181,7 +181,7 @@ class ChatDialogueIT {
              var session = harness.open("plan", "chat", PLAN_SEEDED)) {
             assertTrue(session.awaitText("Accept?", DialogueHarness.TIMEOUT), session.rawOutput());
             DialogueHarness.type(session, "\n");
-            awaitAfter(session, "accepted: applies after the current task", "you  ›");
+            awaitAfter(session, "accepted: applies after the current task", "you   ›");
             DialogueHarness.type(session, "q\n");
             assertTrue(session.awaitExit(DialogueHarness.TIMEOUT), session.rawOutput());
 
@@ -211,7 +211,7 @@ class ChatDialogueIT {
                                 DialogueHarness.TIMEOUT), session.rawOutput());
             assertTrue(session.awaitText("r) reject", DialogueHarness.TIMEOUT), session.rawOutput());
             DialogueHarness.type(session, "r\n");
-            assertTrue(session.awaitText("you  ›", DialogueHarness.TIMEOUT), session.rawOutput());
+            assertTrue(session.awaitText("you   ›", DialogueHarness.TIMEOUT), session.rawOutput());
             DialogueHarness.type(session, "q\n");
             assertTrue(session.awaitExit(DialogueHarness.TIMEOUT), session.rawOutput());
 
@@ -228,7 +228,7 @@ class ChatDialogueIT {
         var prompt = "FollowUp-" + Generators.letterStrings(4, 7).next();
         try (var harness = DialogueHarness.start(StandardScenarios.RUNNING_WORK);
              var session = harness.open("plan", "chat", PLAN_ENDED)) {
-            assertTrue(session.awaitText("you  ›", DialogueHarness.TIMEOUT),
+            assertTrue(session.awaitText("you   ›", DialogueHarness.TIMEOUT),
                                 session.rawOutput());
             DialogueHarness.type(session, prompt + "\n\n");
             assertTrue(session.awaitText("Start a plan with it?", DialogueHarness.TIMEOUT), session.rawOutput());
@@ -258,11 +258,11 @@ class ChatDialogueIT {
         assertStartChat("en_US.UTF-8", entry, "h) Chat",
                             "Chat \u00b7 a new plan in pm-mcp-clients \u00b7 with refine \u00b7 the request",
                             "Proposed addition to the description", "Accept?", "description stored",
-                            "you  \u203a", "Left the chat; it stays with a new plan in pm-mcp-clients.", "q");
+                            "you   \u203a", "Left the chat; it stays with a new plan in pm-mcp-clients.", "q");
         assertStartChat("de_DE.UTF-8", entry, "t) Chat",
                             "Chat \u00b7 ein neuer Plan in pm-mcp-clients \u00b7 mit refine \u00b7 die Anfrage",
                             "Vorgeschlagene Erg\u00e4nzung der Beschreibung", "Annehmen?",
-                            "Beschreibung gespeichert", "du  \u203a",
+                            "Beschreibung gespeichert", "du   \u203a",
                             "Chat verlassen; er bleibt bei einem neuen Plan in pm-mcp-clients.", "v");
     }
 
@@ -272,7 +272,7 @@ class ChatDialogueIT {
         try (var harness = DialogueHarness.start(StandardScenarios.PROJECTS_AND_START).goTo("start.chat");
              var session = harness.openWithLocale(lang, "plan", "add", "--project", "pm-mcp-clients",
                                  "--entry", entry)) {
-            awaitAfter(session, sourcesMarker, "?  \u203a");
+            awaitAfter(session, sourcesMarker, "?   \u203a");
             DialogueHarness.type(session, sourcesMarker.charAt(0) + "\n");
             assertTrue(session.awaitText(acceptPrompt, DialogueHarness.TIMEOUT), session.rawOutput());
             DialogueHarness.type(session, "\n");
@@ -284,7 +284,7 @@ class ChatDialogueIT {
 
             var screen = session.screenText();
             assertAll(
-                                () -> assertEquals(0, session.exitCode(), session.rawOutput()),
+                                () -> assertEquals(3, session.exitCode(), session.rawOutput()),
                                 () -> assertTrue(screen.contains(expectedHead), screen),
                                 () -> assertTrue(screen.contains(expectedProposal), screen),
                                 () -> assertTrue(screen.contains(expectedStored), screen),

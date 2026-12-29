@@ -177,7 +177,7 @@ class AsciiOutputPromptsTest {
         assertAll(
                             () -> assertEquals(input, answer),
                             () -> assertAllAscii(bytes, "StartPrompt.askInlineRaw"),
-                            () -> assertTrue(text.contains(label + "  > "), text));
+                            () -> assertTrue(text.contains(label + "   > "), text));
     }
 
     @Test
@@ -507,7 +507,7 @@ class AsciiOutputPromptsTest {
 
             var raw = virtual.rawOutput();
             assertAllAscii(raw.getBytes(StandardCharsets.UTF_8), "FindCommand.readField");
-            assertTrue(raw.contains("Query  > "), raw);
+            assertTrue(raw.contains("Query   > "), raw);
         }
     }
 
@@ -519,7 +519,7 @@ class AsciiOutputPromptsTest {
             var reader = LineReaderBuilder.builder().terminal(virtual.terminal()).build();
             var enteredFuture = CompletableFuture.supplyAsync(
                                 () -> FindCommand.readField(reader, env, "Query" + StartPrompt.SUFFIX));
-            assertTrue(virtual.awaitOutput("Query  > ", 1, 5_000L));
+            assertTrue(virtual.awaitOutput("Query   > ", 1, 5_000L));
             virtual.type("a\u00e4\r");
 
             var entered = enteredFuture.get(5L, TimeUnit.SECONDS);
@@ -528,7 +528,7 @@ class AsciiOutputPromptsTest {
             assertAllAscii(raw.getBytes(StandardCharsets.UTF_8), "FindCommand.readField echo");
             assertAll(
                                 () -> assertEquals("a\u00e4", entered),
-                                () -> assertTrue(raw.contains("Query  > aae"), raw));
+                                () -> assertTrue(raw.contains("Query   > aae"), raw));
         }
     }
 
@@ -540,7 +540,7 @@ class AsciiOutputPromptsTest {
             var reader = LineReaderBuilder.builder().terminal(virtual.terminal()).build();
             var enteredFuture = CompletableFuture.supplyAsync(
                                 () -> FindCommand.readField(reader, env, "Query" + StartPrompt.SUFFIX));
-            assertTrue(virtual.awaitOutput("Query  > ", 1, 5_000L));
+            assertTrue(virtual.awaitOutput("Query   > ", 1, 5_000L));
             virtual.type("a\u754c");
             assertTrue(virtual.awaitOutput("a?", 1, 5_000L));
             virtual.type("\b\r");

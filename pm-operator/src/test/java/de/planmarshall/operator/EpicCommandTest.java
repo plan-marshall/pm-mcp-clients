@@ -843,7 +843,7 @@ class EpicCommandTest {
         int code = execute("epic", "decompose", "ep-001");
         var output = out.toString();
         assertAll(
-                            () -> assertEquals(0, code),
+                            () -> assertEquals(3, code),
                             () -> assertTrue(output.contains("decomposition")),
                             () -> assertTrue(output.contains("Reconnect")),
                             () -> assertTrue(output.contains("relay-cursor-order"))

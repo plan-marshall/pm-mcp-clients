@@ -11,6 +11,7 @@ package de.planmarshall.operator;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.cuioss.test.generator.Generators;
@@ -110,7 +111,7 @@ class UnseenAnswerTest {
         assertAll(
                             () -> assertEquals(1, requests.stream().filter(target -> target.endsWith("/create")).count(),
                                                 requests.toString()),
-                            () -> assertEquals(0, code.get(), term.rawOutput()));
+                            () -> assertEquals(3, code.get(), term.rawOutput()));
     }
 
     @Test
@@ -119,6 +120,7 @@ class UnseenAnswerTest {
         var project = lowerLetters();
         var epic = lowerLetters();
         var out = new StringWriter();
+        term.alsoWriteTo(out);
         fixture.start((request, response) -> {
             requests.add(request.target());
             if (request.target().endsWith("/instruct")) {
@@ -131,7 +133,9 @@ class UnseenAnswerTest {
         term.typeOnceShown(out::toString, "[3/3]", "r\n" + lowerLetters() + "\n");
         term.typeOnceShown(() -> typedAhead.get() ? afterFirstCut(out.toString()) : "", "[3/3]", "q\n");
 
-        new EpicDecompositionDialogue(new StartApi(context), prompt, project, epic, null).run();
+        var dialogue = new EpicDecompositionDialogue(context, prompt, project, epic,
+                            EpicDecompositionDialogue.Place.START);
+        assertThrows(StartPrompt.StartLeftException.class, () -> dialogue.run((String) null));
 
         assertAll(
                             () -> assertTrue(typedAhead.get(), out.toString()),

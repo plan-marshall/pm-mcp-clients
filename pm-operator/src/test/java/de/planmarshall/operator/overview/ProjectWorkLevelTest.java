@@ -65,7 +65,7 @@ class ProjectWorkLevelTest {
         assertAll(
                             () -> assertTrue(en.contains(
                                                 "Revision from the chat queued \u00b7 applies after TASK-4"), en),
-                            () -> assertTrue(en.contains("h) chat"), en),
+                            () -> assertTrue(en.contains("a actions"), en),
                             () -> assertTrue(de.contains(
                                                 "Revision aus dem Chat vorgemerkt \u00b7 gilt nach TASK-4"), de),
                             () -> assertTrue(none == null || !none.contains("Revision from the chat"), String.valueOf(none)));
@@ -81,7 +81,7 @@ class ProjectWorkLevelTest {
                             new MessageText("chat.applies.after_task", Map.of("task_id", "TASK-4"))));
         assertAll(
                             () -> assertTrue(details.contains("from the chat of " + questionId), details),
-                            () -> assertFalse(details.contains("h) chat"), details));
+                            () -> assertFalse(details.contains("a actions"), details));
     }
 
     @Test
@@ -95,7 +95,7 @@ class ProjectWorkLevelTest {
                             () -> assertTrue(details.contains(
                                                 "Revision from the chat queued \u00b7 applies when " + planId
                                                                     + " starts again"), details),
-                            () -> assertTrue(details.contains("h) chat"), details));
+                            () -> assertTrue(details.contains("a actions"), details));
     }
 
     @Test

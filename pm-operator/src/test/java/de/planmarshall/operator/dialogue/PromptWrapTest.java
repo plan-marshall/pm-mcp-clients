@@ -94,6 +94,28 @@ class PromptWrapTest {
     }
 
     @Test
+    @DisplayName("a sentence breaks between its words, every row behind the indent of the first")
+    void sentenceBreaksBetweenWords() {
+        var first = letters(10);
+        var second = letters(10);
+        var third = letters(10);
+
+        var wrapped = PromptWrap.betweenWords("  " + first + " " + second + " " + third, 24);
+
+        assertEquals("  " + first + " " + second + NL + "  " + third, wrapped);
+    }
+
+    @Test
+    @DisplayName("a row that fits keeps its columns, and a word wider than the terminal stays whole")
+    void sentenceKeepsColumnsAndWideWords() {
+        var column = letters(6) + "    " + letters(6);
+        var wide = letters(30);
+
+        assertEquals(column + NL + wide + NL + "k",
+                            PromptWrap.betweenWords(column + "\n" + wide + " k", 20));
+    }
+
+    @Test
     @DisplayName("the width is measured in terminal cells: a label of wide characters wraps although its code points fit")
     void wideCharactersCountTheirCells() {
         var prompt = "\u754c".repeat(30) + "? [Enter]   l) later   ?   \u203a ";

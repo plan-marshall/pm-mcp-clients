@@ -12,6 +12,7 @@ package de.planmarshall.operator.dialogue;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import lombok.experimental.UtilityClass;
 
 import de.planmarshall.operator.tui.TuiLayout;
@@ -34,6 +35,9 @@ public class PromptWrap {
 
     /** The separator as the pattern a prompt is split at. */
     private static final Pattern BETWEEN = Pattern.compile(SEPARATOR, Pattern.LITERAL);
+
+    /** A word and the blanks behind it, which stay as they are inside a row. */
+    private static final Pattern WORD = Pattern.compile("(\\S+)(\\s*)");
 
     /** The cells kept free behind the mark, so that a short answer stays on the mark's row. */
     private static final int INPUT_CELLS = 4;
@@ -67,6 +71,44 @@ public class PromptWrap {
         var columns = width < 1 ? DEFAULT_WIDTH : width;
         var rows = betweenKeys(prompt, Math.max(1, columns - cells(indent)));
         return indent + rows.replace(System.lineSeparator(), System.lineSeparator() + indent);
+    }
+
+    /**
+     * Breaks printed text between its words, so that the terminal never breaks it inside one. Every
+     * further row stands behind the indent of its line; a line that fits keeps its columns, and a word
+     * wider than the terminal stays whole.
+     *
+     * @param text  the text, of one or more lines
+     * @param width the terminal's width in cells; a value below one means {@link #DEFAULT_WIDTH}
+     * @return the text with a line break in place of a blank wherever a row would pass the width
+     */
+    public static String betweenWords(String text, int width) {
+        var columns = width < 1 ? DEFAULT_WIDTH : width;
+        return text.lines().map(line -> wordRows(line, columns))
+                            .collect(Collectors.joining(System.lineSeparator()));
+    }
+
+    private static String wordRows(String line, int columns) {
+        if (cells(line) <= columns) {
+            return line;
+        }
+        var body = line.stripLeading();
+        var indent = line.substring(0, line.length() - body.length());
+        var rows = new ArrayList<String>();
+        var row = new StringBuilder(indent);
+        var gap = "";
+        for (var matcher = WORD.matcher(body); matcher.find(); ) {
+            var word = matcher.group(1);
+            if (row.length() > indent.length() && cells(row + gap + word) > columns) {
+                rows.add(row.toString());
+                row.setLength(indent.length());
+                gap = "";
+            }
+            row.append(gap).append(word);
+            gap = matcher.group(2);
+        }
+        rows.add(row.toString());
+        return String.join(System.lineSeparator(), rows);
     }
 
     private static List<String> rows(List<String> segments, int columns) {

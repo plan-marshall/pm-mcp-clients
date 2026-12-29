@@ -119,7 +119,7 @@ class ConfigAspectValuesTest {
             }
         });
 
-        int code = execute("1\nq\n", true, "config", verb);
+        int code = execute("\n\n", true, "config", verb);
 
         var text = out.toString();
         assertAll(
@@ -187,7 +187,7 @@ class ConfigAspectValuesTest {
             }
         });
 
-        int code = execute("1\n", true, "config", "plan-defaults", "--landing", "main");
+        int code = execute("\n", true, "config", "plan-defaults", "--landing", "main");
 
         var text = out.toString();
         assertAll(

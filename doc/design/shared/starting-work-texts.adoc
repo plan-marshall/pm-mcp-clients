@@ -27,6 +27,22 @@ source of these texts, and this design does not repeat them.
 |`start.decomposition.claims`
 |From the sources
 |Aus den Quellen
+
+|`start.decomposition.not_committed`
+|The draft was not committed: it changed, or a check fails again. It is shown as it stands now.
+|Der Entwurf wurde nicht festgeschrieben: Er hat sich geändert, oder eine Prüfung schlägt wieder fehl. Hier steht er, wie er jetzt ist.
+
+|`start.decomposition.explain`
+|A number opens a plan of the draft. Nothing is committed before you agree, and only a draft whose every check passes can be agreed.
+|Eine Zahl öffnet einen Plan des Entwurfs. Festgeschrieben wird erst, wenn du zustimmst, und nur ein Entwurf, dessen Prüfungen alle bestehen.
+
+|`start.decomposition.agree_failing`
+|Agree ({checks})?
+|Zustimmen ({checks})?
+
+|`start.decomposition.agree_ask`
+|Agree?
+|Zustimmen?
 |===
 
 [#identity-mark]

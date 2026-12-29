@@ -25,17 +25,62 @@ The texts of the steps, sources, and states are those of link:../shared/starting
 |Local changes of {project} against {branch}
 |Lokale Änderungen von {project} gegenüber {branch}
 
-|`start.local_changes.question`
-|Add the local changes? [Enter]   {key}) not now   ?
-|Füge die lokalen Änderungen hinzu? [Enter]   {key}) nicht jetzt   ?
-
 |`start.local_changes.explain`
 |The changes are captured when the plan starts, and the plan starts from them. Nothing is recorded before you add them.
 |Die Änderungen werden erfasst, wenn der Plan startet, und der Plan beginnt mit ihnen. Bevor du sie hinzufügst, wird nichts festgehalten.
 
-|`start.started.next`
-|{follow}) Follow it   {back}) back to the project   ?
-|{follow}) Verfolge den Fortschritt   {back}) zurück zum Projekt   ?
+|`start.stdin_unreadable`
+|The standard input could not be read: {reason}
+|Die Standardeingabe ließ sich nicht lesen: {reason}
+
+|`start.state_unknown`
+|The runtime reports a step of the start this version does not know: {state}
+|Die Laufzeit meldet einen Schritt des Starts, den diese Version nicht kennt: {state}
+
+|`start.sources.add_one`
+|take one
+|nimm eine
+
+|`start.recipe.run_named`
+|Run {recipe}
+|Führe {recipe} aus
+
+|`start.recipe.go_on`
+|Go on
+|Weiter
+
+|`start.recipe.explain`
+|A number asks for the value of its line; 2=value sets it in one line. Enter goes on, {back} chooses another recipe.
+|Eine Zahl fragt nach dem Wert ihrer Zeile; 2=Wert setzt ihn in einer Zeile. Enter macht weiter, {back} wählt ein anderes Rezept.
+
+|`start.recipe.choose`
+|take one
+|nimm eines
+
+|`start.recipe.change`
+|change a value
+|ändere einen Wert
+
+|`start.ready.explain`
+|Enter creates the {kind, select, plan {plan} other {epic}} from these sources and starts it. {edit} changes its title and its id first.
+|Enter legt {kind, select, plan {den Plan} other {das Epic}} aus diesen Quellen an und startet {kind, select, plan {ihn} other {es}}. {edit} ändert vorher Titel und Id.
+
+|`start.ready.edit`
+|edit
+|bearbeite
+
+|`start.entry.kept`
+|The entry is kept; go on with {command}
+|Der Eintrag bleibt erhalten; weiter geht es mit {command}
+
+|`start.documents.mode.copy_short`
+|Copy them
+|Kopiere sie
+
+|`start.adopt.one`
+|adopt one
+|übernimm eines
+
 |===
 
 [#starting-keys]
@@ -54,6 +99,10 @@ The mnemonics of starting work, one letter per link relation, in the catalogue l
 |`operator.start.key.documents`
 |f
 |d
+
+|`operator.start.key.draft_again`
+|r
+|r
 
 |`operator.start.key.issue`
 |i
@@ -99,7 +148,15 @@ The mnemonics of starting work, one letter per link relation, in the catalogue l
 |a
 |n
 
+|`operator.start.key.abandon`
+|x
+|x
+
 |`operator.start.key.try_again`
 |t
 |w
+
+|`operator.start.key.start_new`
+|n
+|n
 |===

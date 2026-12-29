@@ -44,7 +44,7 @@ class DecisionChatIT {
             assertTrue(session.awaitText("Chat \u00b7 fix-relay \u00b7 with replan \u00b7 decision Q-007",
                                 DialogueHarness.TIMEOUT), session.rawOutput());
             // A key typed before the read-back is complete is held and answers nothing.
-            assertTrue(session.awaitText("r) reject   ?", DialogueHarness.TIMEOUT), session.rawOutput());
+            assertTrue(session.awaitText("r) reject   q) leave   ?", DialogueHarness.TIMEOUT), session.rawOutput());
             DialogueHarness.type(session, "q\n");
             assertTrue(session.awaitText("Answer once the proposal is accepted or rejected.",
                                 DialogueHarness.TIMEOUT), session.rawOutput());
@@ -58,7 +58,7 @@ class DecisionChatIT {
             assertTrue(session.awaitText("Chat \u00b7 fix-relay \u00b7 mit replan \u00b7 Entscheidung Q-007",
                                 DialogueHarness.TIMEOUT), session.rawOutput());
             // A key typed before the read-back is complete is held and answers nothing.
-            assertTrue(session.awaitText("l) lehne ab   ?", DialogueHarness.TIMEOUT), session.rawOutput());
+            assertTrue(session.awaitText("l) lehne ab   v) verlassen   ?", DialogueHarness.TIMEOUT), session.rawOutput());
             DialogueHarness.type(session, "v\n");
             assertTrue(session.awaitText("Antworte, sobald der Vorschlag angenommen oder abgelehnt ist.",
                                 DialogueHarness.TIMEOUT), session.rawOutput());
@@ -76,7 +76,7 @@ class DecisionChatIT {
             DialogueHarness.type(session, "h\n");
             assertTrue(session.awaitText("Proposed change", DialogueHarness.TIMEOUT), session.rawOutput());
             // A key typed before the read-back is complete is held and answers nothing.
-            assertTrue(session.awaitText("r) reject   ?", DialogueHarness.TIMEOUT), session.rawOutput());
+            assertTrue(session.awaitText("r) reject   q) leave   ?", DialogueHarness.TIMEOUT), session.rawOutput());
             DialogueHarness.type(session, "q\n");
             assertTrue(session.awaitText("Answer once the proposal is accepted or rejected.",
                                 DialogueHarness.TIMEOUT), session.rawOutput());

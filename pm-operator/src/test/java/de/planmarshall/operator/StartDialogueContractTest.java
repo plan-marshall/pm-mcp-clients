@@ -101,7 +101,7 @@ class StartDialogueContractTest {
         var outcome = run((request, response) -> response.json(200, sources.toJson()),
                             typed + "\nq\n", "plan", "add", "--project", project(), "--entry", ENTRY);
         assertAll(
-                            () -> assertEquals(0, outcome.code(), outcome.rendered()),
+                            () -> assertEquals(3, outcome.code(), outcome.rendered()),
                             () -> assertTrue(outcome.rendered().contains(typed + " is not offered here: " + offered),
                                                 outcome.rendered()),
                             () -> assertTrue(outcome.rendered().contains("Left the start"), outcome.rendered()));
@@ -122,7 +122,7 @@ class StartDialogueContractTest {
             }
         }, "c\nq\n", "plan", "add", "--project", project(), "--entry", ENTRY);
         assertAll(
-                            () -> assertEquals(0, outcome.code(), outcome.rendered()),
+                            () -> assertEquals(3, outcome.code(), outcome.rendered()),
                             () -> assertTrue(outcome.rendered().contains("This act is not possible now"), outcome.rendered()),
                             () -> assertTrue(outcome.rendered().contains("Left the start"), outcome.rendered()));
     }
@@ -143,7 +143,7 @@ class StartDialogueContractTest {
             }
         }, "1\nq\n", "recipe", "run", "--project", project, "--entry", ENTRY);
         assertAll(
-                            () -> assertEquals(0, outcome.code(), outcome.rendered()),
+                            () -> assertEquals(3, outcome.code(), outcome.rendered()),
                             () -> assertTrue(outcome.rendered().contains("No recipe is offered in " + project),
                                                 outcome.rendered()),
                             () -> assertFalse(machineAsked.get(), "the machine's recipes must not be asked"),
@@ -173,17 +173,17 @@ class StartDialogueContractTest {
 
     @ParameterizedTest(name = "in {0}")
     @CsvSource(delimiter = '|', textBlock = """
-                        en_US.UTF-8 | the id %s was taken meanwhile; %s-2 is free | has started
-                        de_DE.UTF-8 | die Id %s wurde inzwischen vergeben; %s-2 ist frei | ist gestartet
+                        en_US.UTF-8 | e | the id %s was taken meanwhile; %s-2 is free | has started
+                        de_DE.UTF-8 | i | die Id %s wurde inzwischen vergeben; %s-2 ist frei | ist gestartet
                         """)
     @DisplayName("a plan whose edited id is taken is told as refused at the ready step, and starts under the free id")
-    void takenIdReturnsToTheReadyStep(String lang, String cause, String started) throws Exception {
+    void takenIdReturnsToTheReadyStep(String lang, String edit, String cause, String started) throws Exception {
         var proposed = lowerLetters();
         var edited = lowerLetters();
         var creations = new ArrayList<Map<String, Object>>();
 
         var outcome = run(lang, refusingOnce(EntryKind.PLAN, proposed, edited, creations),
-                            "e\n\n" + edited + "\n\n\n", "plan", "add", "--project", project(), "--entry", ENTRY);
+                            edit + "\n\n" + edited + "\n\n\n", "plan", "add", "--project", project(), "--entry", ENTRY);
 
         var rendered = outcome.rendered();
         var said = "✗  " + cause.replace("%s", edited);
@@ -342,6 +342,27 @@ class StartDialogueContractTest {
                             () -> assertEquals(1, outcome.code(), outcome.rendered()),
                             () -> assertTrue(outcome.rendered().contains(NOT_UNDERSTOOD), outcome.rendered()),
                             () -> assertFalse(outcome.rendered().contains("has started"), outcome.rendered()));
+    }
+
+    @Test
+    @DisplayName("an adoption the runtime refuses ends a run that may not ask with 1, not with a missing choice")
+    void refusedAdoptionUnderNoInput() throws Exception {
+        var epic = lowerLetters();
+        var offered = new EntryResource(ENTRY, EntryKind.EPIC, "project", StartState.EPIC_ADOPT, null, null, List.of(),
+                            List.of(SourceKindOffer.available(SourceKind.DESCRIPTION)), false, false,
+                            "start.chat.waits", null, List.of(new AdoptableEpic(epic, lowerLetters())), null);
+
+        var outcome = run((request, response) -> {
+            if (request.target().startsWith(ENTRY_TARGET + "/links/")) {
+                response.json(409, "{\"error\":\"conflict\"}");
+            } else {
+                response.json(200, state(offered, null, List.of()).toJson());
+            }
+        }, null, "epic", "add", "--project", project(), "--entry", ENTRY, "--adopt", epic, "--no-input");
+
+        assertAll(
+                            () -> assertEquals(1, outcome.code(), outcome.rendered()),
+                            () -> assertFalse(outcome.rendered().contains("Needs a choice"), outcome.rendered()));
     }
 
     @ParameterizedTest(name = "{0}")

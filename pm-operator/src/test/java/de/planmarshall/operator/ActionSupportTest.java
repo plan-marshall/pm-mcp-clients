@@ -48,7 +48,7 @@ import picocli.CommandLine.Model.CommandSpec;
 class ActionSupportTest {
 
     /** The end of a read-back's keys: an Enter typed before they stand there accepts nothing. */
-    private static final String READ_BACK_KEYS = "r) reject   ?";
+    private static final String READ_BACK_KEYS = "r) reject   q) leave   ?";
 
     private RuntimeFixture fixture;
     private StringWriter out;
@@ -110,7 +110,10 @@ class ActionSupportTest {
         var project = "proj-" + Generators.letterStrings(4, 6).next().toLowerCase();
         runtime((request, response) -> {
             var path = request.target();
-            if ("/api/v1/plans/p-1/chat".equals(path)
+            if ("/api/v1/plans/p-1/actions".equals(path)) {
+                response.json(200, "{\"subject_id\":\"p-1\",\"subject_kind\":\"plan\",\"state\":\"archived\","
+                                    + "\"actions\":[{\"action\":\"chat\",\"available\":true}]}");
+            } else if ("/api/v1/plans/p-1/chat".equals(path)
                                 && ("POST".equals(request.method()) || "GET".equals(request.method()))) {
                 response.json(200, """
                                     {"id":"c-1","subject":{"kind":"plan","id":"p-1"},
@@ -142,7 +145,7 @@ class ActionSupportTest {
             }
         });
 
-        var virtual = VirtualScreenTerminal.create(80, 24);
+        var virtual = VirtualScreenTerminal.create(80, 24).alsoWriteTo(out);
         var env = new HashMap<>(fixture.environment());
         env.put("LANG", "en_US.UTF-8");
         var activeContext = new OperatorContext(env, fixture.base().getParent(), true,
@@ -153,8 +156,13 @@ class ActionSupportTest {
         var code = ActionSupport.chat(activeContext, spec, "plan", "p-1", false);
         assertEquals(0, code, "the chat leaves back with 0");
         assertTrue(accepted.get(), "the follow-up proposal was not accepted on the runtime");
-        assertTrue(out.toString().contains("A new plan is being started in " + project + " with this description; go on with its sources."),
+        assertTrue(unwrapped(out.toString()).contains("A new plan is being started in " + project + " with this description; go on with its sources."),
                             out.toString());
+    }
+
+    /** The printed text with the breaks between its words taken back, so a sentence matches at any width. */
+    private static String unwrapped(String text) {
+        return text.replaceAll("\\u001B\\[[0-9;]*m", "").replaceAll("\\R\\s*", " ");
     }
 
     @Test
@@ -208,7 +216,7 @@ class ActionSupportTest {
             }
         });
 
-        var virtual = VirtualScreenTerminal.create(80, 24);
+        var virtual = VirtualScreenTerminal.create(80, 24).alsoWriteTo(out);
         var env = new HashMap<>(fixture.environment());
         env.put("LANG", "en_US.UTF-8");
         var activeContext = new OperatorContext(env, fixture.base().getParent(), true,
@@ -218,7 +226,7 @@ class ActionSupportTest {
         var code = OperatorActions.chatAboutEnded(activeContext, new PrintWriter(out, true), "plan", "p-1");
         assertEquals(0, code, "the ended work chat leaves back with 0");
         assertTrue(accepted.get(), "the follow-up proposal was not accepted on the runtime");
-        assertTrue(out.toString().contains("A new plan is being started in " + project + " with this description; go on with its sources."),
+        assertTrue(unwrapped(out.toString()).contains("A new plan is being started in " + project + " with this description; go on with its sources."),
                             out.toString());
     }
 

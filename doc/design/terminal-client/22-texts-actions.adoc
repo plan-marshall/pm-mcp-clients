@@ -51,8 +51,8 @@ the area `operator`:
 |{plan} wartet auf eine Entscheidung, die die Laufzeit nicht geliefert hat: seine übrigen Aktionen gelten
 
 |`operator.actions.chat_leave`
-|an empty line leaves it
-|eine leere Zeile verlässt ihn
+|an empty first line leaves it
+|eine leere erste Zeile verlässt ihn
 
 |`operator.actions.chat.you`
 |you
@@ -61,14 +61,6 @@ the area `operator`:
 |`operator.actions.chat.this_item`
 |this item
 |dieser Eintrag
-
-|`operator.actions.accept_reject`
-|[Enter]   {key}) reject   ?
-|[Enter]   {key}) lehne ab   ?
-
-|`operator.actions.accept_reject_held`
-|{yes}) yes   {key}) reject   ?
-|{yes}) ja   {key}) lehne ab   ?
 
 |`operator.actions.chat.accept`
 |Accept?
@@ -137,6 +129,10 @@ the area `operator`:
 |`operator.actions.chat.answers`
 |{role} answers
 |{role} antwortet
+
+|`operator.actions.chat.answer_first`
+|Answer the proposal first: {accept, select, enter {Enter accepts, } yes {{yes} accepts, } other {}}{key} rejects, {leave} leaves the chat.
+|Beantworte zuerst den Vorschlag: {accept, select, enter {Enter nimmt an, } yes {{yes} nimmt an, } other {}}{key} lehnt ab, {leave} verlässt den Chat.
 
 |`operator.actions.chat.applied`
 |✓ {subject} changed; the plan's version becomes {version}
@@ -306,6 +302,10 @@ the area `operator`:
 |This is the beginning of the chat.
 |Hier beginnt der Chat.
 
+|`operator.actions.chat.no_changes`
+|No other changes.
+|Keine weiteren Änderungen.
+
 |`operator.actions.chat.changes_command`
 |changes
 |änderungen
@@ -326,9 +326,9 @@ the area `operator`:
 |open
 |offen
 
-|`operator.actions.chat.label`
-|chat
-|Chat
+|`operator.actions.chat.sending`
+|Sending to {role}; the reply follows here.
+|Geht an {role}; die Antwort folgt hier.
 
 |`operator.actions.chat.act.pause`
 |Pause
@@ -373,6 +373,18 @@ the area `operator`:
 |`operator.actions.chat.act.answer`
 |Answer
 |Antworte
+
+|`operator.actions.chat.explain_proposal`
+|Nothing changes before you accept. Rejecting drops the proposal, and the chat goes on.
+|Bevor du annimmst, ändert sich nichts. Lehnst du ab, entfällt der Vorschlag, und der Chat geht weiter.
+
+|`operator.actions.chat.explain_new`
+|The earlier chat stays with its subject; the role starts the new one without it.
+|Der frühere Chat bleibt erhalten; die Rolle beginnt den neuen ohne ihn.
+
+|`operator.actions.chat.empty_sends`
+|(an empty line sends)
+|(eine leere Zeile sendet)
 |===
 
 Where a text's `{running}` parameter is unknown, the terminal renders `?` rather than a count:

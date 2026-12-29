@@ -87,7 +87,7 @@ class ChatReadBackTypeAheadTest {
     @BeforeEach
     void open() throws Exception {
         fixture = RuntimeFixture.create();
-        term = VirtualScreenTerminal.create(160, 40);
+        term = VirtualScreenTerminal.create(160, 40).alsoWriteTo(printed);
     }
 
     @AfterEach

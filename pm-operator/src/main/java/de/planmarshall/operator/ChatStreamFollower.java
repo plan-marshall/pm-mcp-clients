@@ -12,9 +12,10 @@ package de.planmarshall.operator;
 import java.io.IOError;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -274,17 +275,11 @@ final class ChatStreamFollower implements AutoCloseable {
     }
 
     /**
-     * Takes the chat's end that arrived while no reply was followed, clearing it.
-     *
-     * @return the end, or {@code null}
-     */
-    /**
      * Takes the end of one chat that arrived while no reply was followed, clearing it.
      *
      * @param chatId the chat whose end is taken
      * @return the end, or {@code null}
      */
-    @SuppressWarnings("java:S8491")
     @Nullable
     ChatEndedEvent takePendingEnded(String chatId) {
         // One end per chat, taken once: the map holds what arrived while no reply was followed.
@@ -357,25 +352,212 @@ final class ChatStreamFollower implements AutoCloseable {
 
     Outcome followReply(LineReader reader, String chatId, String operatorTurnId, String fallbackRole,
                         Set<String> printedTurnIds) {
+        return following(new FollowSession(reader, writingPrompt(), stopKey(), chatId, operatorTurnId,
+                            new ReplyRenderState(reader, fallbackRole, printedTurnIds)));
+    }
+
+    /**
+     * What the stream held of the reply that was being written when the chat was read, against the text
+     * the chat showed.
+     *
+     * @param past       what the stream brought beyond that text, to be shown after it
+     * @param awaited    the end of that text the stream had not brought yet, which is skipped when it comes
+     * @param sinceStart whether the awaited text is counted from a start of the reply in the stream: a
+     *                   piece that then differs from it belongs to a reply begun again after the chat was read
+     */
+    record OpenReply(String past, String awaited, boolean sinceStart) {
+
+        /** Nothing held and nothing awaited. */
+        static final OpenReply NONE = new OpenReply("", "", false);
+
+        /**
+         * Holds the queued pieces of a reply against the text the chat showed of it.
+         *
+         * <p>With the start of the reply in the queue the pieces are the reply from its beginning, so the
+         * comparison is exact: the one is the beginning of the other, or the start began the reply again
+         * after the chat was read. A start that no piece follows yet can be either; the text is then awaited
+         * from that start, and the first piece that differs from it shows that the reply was begun again.
+         * Without it the stream was opened in the middle of the reply and names no
+         * position, so the pieces are placed where they fit the text: inside it where it holds them, else
+         * at the longest overlap of its end with their beginning. A piece that only repeats the end of the
+         * text (a second empty line, say) is then taken as held; the finished reply closes that gap as far
+         * as whole lines go.
+         *
+         * @param snapshot the reply's text as the chat showed it
+         * @param queued   the pieces the stream brought before the chat was read, joined in their order
+         * @param anchored whether the start of the reply was in the queue before them
+         * @return what to show and what to skip, or {@code null} where the pieces are those of a reply
+         *         begun again after the chat was read
+         */
+        static @Nullable OpenReply of(String snapshot, String queued, boolean anchored) {
+            if (queued.startsWith(snapshot)) {
+                return new OpenReply(queued.substring(snapshot.length()), "", false);
+            }
+            if (anchored) {
+                return snapshot.startsWith(queued) ? new OpenReply("", snapshot.substring(queued.length()), true) : null;
+            }
+            var inside = queued.isEmpty() ? -1 : snapshot.lastIndexOf(queued);
+            if (inside >= 0) {
+                return new OpenReply("", snapshot.substring(inside + queued.length()), false);
+            }
+            var overlap = Math.min(snapshot.length(), queued.length());
+            while (overlap > 0 && !snapshot.endsWith(queued.substring(0, overlap))) {
+                overlap--;
+            }
+            return new OpenReply(queued.substring(overlap), "", false);
+        }
+    }
+
+    /**
+     * Settles what arrived of replies before the chat was read. The stream is opened before the chat is
+     * read, so what waits in the queue then is older than the chat or newer than it by a few pieces, and
+     * the chat as it was read is what the dialogue shows. The pieces of every finished reply are dropped:
+     * the transcript holds them. The pieces of the reply that is still being written are held against its
+     * text ({@link OpenReply#of}) and leave the queue with the start they follow, so that no piece is shown
+     * twice and none is lost. Where they do not agree with the text, the reply was begun again after the
+     * chat was read: that start and its pieces stay in the queue, and following them says so.
+     *
+     * <p>The stream and the chat are read over two connections, so a piece older than the chat can still
+     * arrive after this. The end of the text the stream has not brought is therefore remembered and skipped
+     * when it comes; only where the stream was opened in the middle of the reply and brought nothing before
+     * the chat was read is there nothing to hold such a piece against.
+     *
+     * @param chatId  the chat
+     * @param writing the reply the chat shows as still being written, or {@code null} where it shows none
+     * @return what the stream held of that reply; {@link OpenReply#NONE} where there is none
+     */
+    OpenReply settleQueuedPieces(String chatId, @Nullable ChatTurn writing) {
+        var items = List.copyOf(queue);
+        var lastStart = -1;
+        var queued = new StringBuilder();
+        for (int i = 0; writing != null && i < items.size(); i++) {
+            var item = items.get(i);
+            if (EVENT_STARTED.equals(item.eventName()) && startsReply(item.payload(), chatId, writing.turnId())) {
+                lastStart = i;
+                queued.setLength(0);
+            } else if (EVENT_DELTA.equals(item.eventName())) {
+                queued.append(Objects.requireNonNullElse(pieceOf(item.payload(), chatId, writing.turnId()), ""));
+            }
+        }
+        var settled = writing == null ? OpenReply.NONE
+                            : OpenReply.of(writing.text(), queued.toString(), lastStart >= 0);
+        // A reply begun again keeps its start and what follows it; everything else of the reply is settled.
+        takeSettled(items, settled == null ? lastStart : items.size(), chatId, writing);
+        return Objects.requireNonNullElse(settled, OpenReply.NONE);
+    }
+
+    /**
+     * Takes from the queue what the chat as it was read stands for: the pieces of every other reply, and
+     * of the reply that is being written its starts and pieces before {@code keptFrom}. The items are
+     * taken as the ones they are, so that an equal piece further back stays.
+     */
+    private void takeSettled(List<StreamItem> items, int keptFrom, String chatId, @Nullable ChatTurn writing) {
+        Set<StreamItem> taken = Collections.newSetFromMap(new IdentityHashMap<>());
+        for (int i = 0; i < items.size(); i++) {
+            var item = items.get(i);
+            var ofWriting = writing != null && (startsReply(item.payload(), chatId, writing.turnId())
+                                || pieceOf(item.payload(), chatId, writing.turnId()) != null);
+            if (EVENT_DELTA.equals(item.eventName()) && !ofWriting
+                                || ofWriting && i < keptFrom && isStartOrPiece(item)) {
+                taken.add(item);
+            }
+        }
+        queue.removeIf(taken::contains);
+    }
+
+    private static boolean isStartOrPiece(StreamItem item) {
+        return EVENT_STARTED.equals(item.eventName()) || EVENT_DELTA.equals(item.eventName());
+    }
+
+    /** Whether a queued event is the start of one reply of one chat. */
+    private static boolean startsReply(@Nullable Map<String, Object> payload, String chatId, String turnId) {
+        if (payload == null) {
+            return false;
+        }
+        try {
+            var started = ChatTurnStartedEvent.fromMap(stripEnvelope(payload));
+            return chatId.equals(started.chatId()) && turnId.equals(started.turnId());
+        } catch (IOException _) {
+            return false;
+        }
+    }
+
+    /** The text of a queued piece of one reply of one chat, or {@code null} for anything else. */
+    private static @Nullable String pieceOf(@Nullable Map<String, Object> payload, String chatId, String turnId) {
+        if (payload == null) {
+            return null;
+        }
+        try {
+            var delta = ChatTurnDeltaEvent.fromMap(stripEnvelope(payload));
+            return chatId.equals(delta.chatId()) && turnId.equals(delta.turnId()) ? delta.text() : null;
+        } catch (IOException _) {
+            return null;
+        }
+    }
+
+    /**
+     * Follows a reply the role began before the chat was opened: its text so far is printed as every
+     * reply's, line by line, and what the stream adds goes on from there.
+     *
+     * @param reader         the line editor
+     * @param chatId         the chat
+     * @param writing        the reply as it stands
+     * @param settled        what the stream held of the reply when the chat was read
+     * @param printedTurnIds the turns printed so far
+     * @return how the reply ended
+     */
+    Outcome followOpenReply(LineReader reader, String chatId, ChatTurn writing, OpenReply settled,
+                        Set<String> printedTurnIds) {
+        var state = new ReplyRenderState(reader, writing.author(), printedTurnIds);
+        var session = new FollowSession(reader, writingPrompt(), stopKey(), chatId, "", state);
+        session.beginReplyTurn(writing.turnId());
+        state.open = true;
+        state.beginReply(writing.author(), writing.untrusted());
+        if (!writing.text().isEmpty()) {
+            state.appendDelta(writing.text());
+        }
+        if (!settled.past().isEmpty()) {
+            state.appendDelta(settled.past());
+        }
+        state.awaited = settled.awaited();
+        state.awaitedSinceStart = settled.sinceStart();
+        if (settled.sinceStart()) {
+            // What the queue held since that start agreed with the text: a reply begun again begins with it too.
+            state.matchedSinceStart.append(writing.text(), 0, writing.text().length() - settled.awaited().length());
+        }
+        var outcome = following(session);
+        if (!state.completed) {
+            // The chat showed this text and the transcript left it to the follower: it is not lost with the stream.
+            state.printTail();
+        }
+        return outcome;
+    }
+
+    /** @return how many events of the stream wait to be followed or settled */
+    int waiting() {
+        return queue.size();
+    }
+
+    private Outcome following(FollowSession session) {
         following = true;
         try {
-            return followReplyReply(reader, chatId, operatorTurnId, fallbackRole, printedTurnIds);
+            return followUntilDone(session);
         } finally {
             following = false;
         }
     }
 
-    private Outcome followReplyReply(LineReader reader, String chatId, String operatorTurnId,
-                        String fallbackRole, Set<String> printedTurnIds) {
-        var stopKey = MessageCatalogue.format(locale, "operator.actions.key.stop", Map.of());
-        var leaveKey = leaveKey(locale);
-        var writingPrompt = AsciiOutput.text(client.context(),
-                            MessageCatalogue.format(locale, "operator.actions.chat.writing",
-                                                Map.of("stop", stopKey, "leave", leaveKey)) + StartPrompt.SUFFIX);
-        var session = new FollowSession(reader, writingPrompt, stopKey, chatId, operatorTurnId,
-                            new ReplyRenderState(reader, fallbackRole, printedTurnIds));
+    private String stopKey() {
+        return MessageCatalogue.format(locale, "operator.actions.key.stop", Map.of());
+    }
 
-        var terminal = reader.getTerminal();
+    private String writingPrompt() {
+        return AsciiOutput.text(client.context(), MessageCatalogue.format(locale, "operator.actions.chat.writing",
+                            Map.of("stop", stopKey(), "leave", ChoicePrompt.leaveKey(locale))) + StartPrompt.SUFFIX);
+    }
+
+    private Outcome followUntilDone(FollowSession session) {
+        var terminal = session.reader.getTerminal();
         var previousInt = terminal.handle(Terminal.Signal.INT, Terminal.SignalHandler.SIG_IGN);
         var inputThread = Thread.ofPlatform().daemon(true).name("chat-writing-input")
                             .start(() -> readWritingInput(session));
@@ -631,7 +813,7 @@ final class ChatStreamFollower implements AutoCloseable {
         if (!chatId.equals(delta.chatId()) || (replyTurnId != null && !replyTurnId.equals(delta.turnId()))) {
             return;
         }
-        state.appendDelta(delta.text());
+        state.appendStreamed(delta.text());
     }
 
     private void onCompleted(Map<String, Object> payload, FollowSession session) {
@@ -746,6 +928,15 @@ final class ChatStreamFollower implements AutoCloseable {
 
     /**
      * @param event an event of the stream
+     * @return what it carries without its envelope, or {@code null} for data that is no object
+     */
+    static @Nullable Map<String, Object> payload(SseEvent event) {
+        var parsed = parseMap(event.data());
+        return parsed == null ? null : stripEnvelope(parsed);
+    }
+
+    /**
+     * @param event an event of the stream
      * @return its name, or {@code null} for an event that names none
      */
     static @Nullable String eventName(SseEvent event) {
@@ -800,17 +991,13 @@ final class ChatStreamFollower implements AutoCloseable {
         return map.get(key) instanceof String text ? text : null;
     }
 
+    /** Takes off what the envelope adds to the data line; an {@code id} there is the payload's own. */
     private static Map<String, Object> stripEnvelope(Map<String, Object> raw) {
         var stripped = new LinkedHashMap<String, Object>(raw);
         stripped.remove(EventEnvelope.FIELD_EVENT);
-        stripped.remove(EventEnvelope.FIELD_ID);
         stripped.remove(EventEnvelope.FIELD_AT);
         stripped.remove(EventEnvelope.FIELD_SCOPE);
         return stripped;
-    }
-
-    private static String leaveKey(String locale) {
-        return locale.toLowerCase(Locale.ROOT).startsWith("de") ? "v" : "q";
     }
 
     static void closeQuietly(HttpExchange target) {
@@ -915,6 +1102,15 @@ final class ChatStreamFollower implements AutoCloseable {
         private boolean sawDelta;
         private boolean firstLinePrinted;
         private boolean completed;
+        /** Whether the reply was begun before the chat was opened, so a piece of it can be missing here. */
+        private boolean open;
+        private int printedLines;
+        /** The end of the text the chat showed that the stream has not brought yet. */
+        private String awaited = "";
+        /** Whether a piece that differs from the awaited text is one of a reply begun again. */
+        private boolean awaitedSinceStart;
+        /** What the stream brought of the awaited text since that start; a reply begun again begins with it. */
+        private final StringBuilder matchedSinceStart = new StringBuilder();
         private @Nullable ChatEndedEvent endedEvent;
         private List<TurnRef> completedRefs = List.of();
 
@@ -938,6 +1134,40 @@ final class ChatStreamFollower implements AutoCloseable {
             this.sawDelta = false;
             this.firstLinePrinted = false;
             this.headerPrinted = false;
+            this.open = false;
+            this.printedLines = 0;
+            this.awaited = "";
+            this.awaitedSinceStart = false;
+            this.matchedSinceStart.setLength(0);
+        }
+
+        /** A piece the stream brings: what the chat showed already is passed over, the rest is appended. */
+        private void appendStreamed(String piece) {
+            if (!awaited.isEmpty() && awaited.startsWith(piece)) {
+                awaited = awaited.substring(piece.length());
+                matchedSinceStart.append(piece);
+                return;
+            }
+            if (piece.startsWith(awaited)) {
+                // A piece that goes past the awaited end is appended from there.
+                var rest = piece.substring(awaited.length());
+                awaited = "";
+                appendDelta(rest);
+            } else if (awaitedSinceStart) {
+                // The start in the stream began the reply again: what the chat showed is taken back.
+                // The pieces that agreed with it until now are the beginning of the new text.
+                var again = matchedSinceStart + piece;
+                var author = role;
+                var untrustedFlag = untrusted;
+                resetForReplacement();
+                printAbove("  " + MessageCatalogue.format(locale, "operator.actions.chat.restarted", Map.of()));
+                beginReply(author, untrustedFlag);
+                appendDelta(again);
+            } else {
+                // Without a start to count from, a piece that differs only ends the wait.
+                awaited = "";
+                appendDelta(piece);
+            }
         }
 
         private void ensureHeader() {
@@ -961,17 +1191,22 @@ final class ChatStreamFollower implements AutoCloseable {
             }
         }
 
+        /** Prints the begun line of a reply that ends here without its completion. */
+        private void printTail() {
+            if (!pendingLine.isEmpty()) {
+                var tail = pendingLine.toString();
+                pendingLine.setLength(0);
+                printReplyLine(tail, untrusted);
+            }
+        }
+
         private void completeReply(ChatTurnCompletedEvent event, String activeLocale) {
             printedTurnIds.add(event.turnId());
             completedRefs = event.refs();
             this.untrusted = this.untrusted || event.untrusted();
             boolean isUntrusted = this.untrusted;
-            if (!sawDelta && !event.text().isBlank()) {
-                ensureHeader();
-                var lines = event.text().split("\\R", -1);
-                for (int i = 0; i < lines.length; i++) {
-                    printReplyLine(lines[i], isUntrusted && i == lines.length - 1);
-                }
+            if ((open || !sawDelta) && !event.text().isBlank()) {
+                printRest(event.text(), isUntrusted);
             } else if (sawDelta) {
                 if (!pendingLine.isEmpty()) {
                     var tail = pendingLine.toString();
@@ -991,6 +1226,15 @@ final class ChatStreamFollower implements AutoCloseable {
             completed = true;
         }
 
+        /** Prints the lines of the whole reply that are not printed yet. */
+        private void printRest(String text, boolean isUntrusted) {
+            ensureHeader();
+            var lines = text.split("\\R", -1);
+            for (int i = printedLines; i < lines.length; i++) {
+                printReplyLine(lines[i], isUntrusted && i == lines.length - 1);
+            }
+        }
+
         private void printFailureReason(MessageText reason, String activeLocale) {
             var rendered = ChatMessageKeys.render(reason);
             var args = new LinkedHashMap<String, Object>(rendered.args());
@@ -1008,6 +1252,7 @@ final class ChatStreamFollower implements AutoCloseable {
                                 ? "  " + " ".repeat(safeRole.length()) + "  "
                                 : "  " + safeRole + "  " + openQuote;
             firstLinePrinted = true;
+            printedLines++;
             var suffix = closingQuote && untrusted ? "\"" + untrustedTag(locale) : "";
             printAbove(prefix + safeLine + suffix);
         }
