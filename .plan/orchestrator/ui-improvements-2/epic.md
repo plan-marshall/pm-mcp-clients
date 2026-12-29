@@ -36,24 +36,13 @@ or handed to its owner with a recorded reason.
 
 - PLAN-41, PLAN-42 and PLAN-43 have landed; what follows from them is planned in `ui-improvements-3`. (history.md § "Queue annotations closed (relocated 2026-12-27, after PLAN-43)")
 - PLAN-40 has landed (#1024, #1027, #1031; `landings/PLAN-40.md`): no blocker, six majors, all input of `ui-improvements-3`. (history.md § "Closed with PLAN-40 (relocated 2026-12-29)")
-- PLAN-3 (was PLAN-193; renumbered 2026-12-13) — transferred 2026-12-12 from `ui-improvements`, parked per deliverable and unparked only on the operator's word. D1 (no chat subject
-  for the setup run), D2 (no wire address for the draft and review chats) and D3's entry result (the accepted follow-up returns no entry) wait
-  for answers from core and the daemon; D4 waits for the operator's design decision (the overview row-menu chat and the compact plan chat).
-  D3's client half is PLAN-260 of the earlier epic (running at the transfer): re-ground D3 against its merge before unparking it. The three
-  questions are core's inbox item `ui-improvements-orchestrator-001` (landed in core 2026-12-12, #874); the daemon's owner
-  (`plan-marshall-mcp`, with `plan-marshall-documentation`) has not been written to yet. **Dependency admission:** the spec's `Depends on:`
-  names PLAN-135, 136, 137, 192 and 194, all shipped in the old epic and archived there; this epic's queue has no such rows, so
-  `corpus dependencies` reads `indeterminate` (a declared dependency with no row fails closed). Rewrite the declaration to "none, all landed in
-  `ui-improvements`" when the first deliverable is unparked; it is not a block today because the plan is parked.
-- PLAN-3 (the `analyze` of 2026-12-15) — the three questions C-1, C-2 and C-3 are answered in the specifications, so D1, D2 and D3 are unblocked by contract and D4 waits only on D2; still parked, unparked per deliverable on the operator's word. See Open Defects G7.
+- **PLAN-3 is the last plan.** Unparked and rewritten on 2026-12-29 at `3e072b759`: the review, the decomposition and ended work get the shared `Chat`, and `ChatPanel` goes. It is emitted when the last part of PLAN-UI3-5 of `ui-improvements-3` is on `main` (seven files in common), and lands before PLAN-UI3-9 and PLAN-UI3-11. The chat in a project's setup was taken out and handed over. The notes from the time it was parked are in this file and in the spec at commit `3e072b759`.
 
-- **Every plan of this epic but the parked PLAN-3 has shipped** (PLAN-1, 2, 4 to 43); each has its record `landings/PLAN-NN.md` and its pair in the archive. (history.md:2064-2144)
+- **Every plan of this epic but PLAN-3 has shipped** (PLAN-1, 2, 4 to 43); each has its record `landings/PLAN-NN.md` and its pair in the archive. (history.md:2064-2144)
 - PLAN-39 shipped 2026-12-27 as #980, #996, #997 and #998, no blocker, four majors: input of `ui-improvements-3`, one minor in PLAN-40. (history.md:2073-2073)
 - PLAN-41 (#988) and PLAN-42 (#994): the two reviews, 389 and 403 findings; the corrections a planner needs are in their records. (history.md:2069-2069) (history.md:2070-2070)
 - PLAN-27 shipped 2026-12-26 as #968 and #979; its major, the overview that can start a stopped runtime, is still in the code and is input of `ui-improvements-3`. (history.md:2076-2076)
-- Still owed to parked PLAN-3: its claim 1 is contradicted, and the operator sees that before the unparking; (history.md:2080-2080) read PLAN-16's merged `WorkControlPanel.svelte` again before a deliverable is unparked; (history.md:2118-2118) it keeps Deliverables 1, 2 and 4, the third was carved out and shipped. (history.md:2129-2129)
-- PLAN-3 (cleanup 2026-12-29, read at `f96d5aa07`): #1030 has merged, so the route builders and the mock addresses for the chats of the decomposition, of a register and of one item exist (`ChatRoutes.java:65-84`). Only the web half of Deliverable 2 is left; Deliverable 2 and claim 1 are rewritten at the unparking. Deliverable 4 removes `ChatPanel` and its client methods (the operator, 2026-12-28); `WorkControlPanel.svelte` and `EpicView.svelte` still draw it.
-- Not staged: the client plan for DR-4 (arcs, transitions, the edges of the plan view), which waits for core's answer to REQ-1. (history.md:2111-2111)
+- The client plan for DR-4 (arcs, transitions, the edges of the plan view) is handed to `ui-improvements-3`: core answered the first part of REQ-1 on 2026-12-20. (history.md:2111-2111)
 - Older mentions of PLAN-28 Deliverables 7 and 8 mean PLAN-32 Deliverables 6 and 7. (history.md:2130-2130)
 
 ## Decisions
@@ -386,8 +375,11 @@ or handed to its owner with a recorded reason.
 - 2026-12-27 — `analyze` of PLAN-43 (#995): seven of seven deliverables, no blocker, five majors, `landings/PLAN-43.md`. All its follow-ups go to `ui-improvements-3`; the open points are REQ-10, filed the same day on the operator's word (core #1309, documentation #297).
 - 2026-12-28 — the operator: "PLAN-3 removes ChatPanel". The second chat pipeline (`ChatPanel` and its polling client methods) goes with PLAN-3 Deliverable 4; PLAN-UI3-9 of `ui-improvements-3` gives up WC-220. Consequence: `ChatPanel` stays until PLAN-3 is unparked, which this decision does not do. Alternative: PLAN-UI3-9 removes it, and PLAN-3 loses Deliverable 4.
 - 2026-12-29 — the operator: "analyze, cleanup, condense, land and emit". **Analyze:** PLAN-40 reconciled as shipped by three read-only leaves, one per pull request; every major re-read by the orchestrator. No blocker, six majors, two of them new with the plan. **Leftovers:** nothing is staged here; the findings went to `ui-improvements-3` as a message with a proposed plan for each, and the questions to the contract's owner wait for the operator's word. **Emit:** nothing, because only the parked PLAN-3 is left.
+- 2026-12-29 — the operator: "yes, unpark PLAN-3 with that scope and land", and "Are there any more open issue within this epic? If so, create a residual plan for it or add it to the exisiting plans int the next epic using their inbox: I want to close this orchestrator after last plan". **PLAN-3** is staged with four deliverables (the review, the decomposition, ended work, the end of `ChatPanel`), runner `/land-spec`; the chat in a project's setup is out, because the state of the setup run names no question. Decided by the orchestrator: the review's chat is a column inside the review's dialog, because the design puts it beside the review and the review is a dialog. **The register** was gone through entry by entry; what is left went to `ui-improvements-3` as message `ui-improvements-2-orchestrator-003`. Corrected on the way: R-1 of REQ-8 is built (PLAN-39), and the first part of REQ-1 is answered by core's ADR 051 since 2026-12-20, so the drawing of the transitions in the designer is proposed there as a plan of its own. **Emit:** not yet, PLAN-UI3-5 still runs. **Close:** after PLAN-3's landing.
 
 ## Open Defects
+
+> **Closed as a register on 2026-12-29: no entry below is open in this epic any more.** Each was gone through at `3e072b759` and is done, closed with a reason, or handed to `ui-improvements-3` (its inbox, message `ui-improvements-2-orchestrator-003`, which says what became of it). What PLAN-3's landing leaves goes there too. The texts stay as they were, their "open" included; closing the epic freezes them into `history.md`.
 
 > **Carried from `ui-improvements`, 2026-12-12.** The source is the Open Defects and Watches of that epic as they stood at its close, in
 > full at `.plan/orchestrator/ui-improvements/history.md` (the section "Close 2026-12-12"); the numbers below are that epic's Open Defect
@@ -543,6 +535,11 @@ that blocks emission on a corroborated HOLD), the build-server hang in the `pm-m
 **Settled, digested.** 32 entries are closed, shipped or carried by a plan; the pointer of each, with its reason, stands in generation 4, and its full text at the heading the pointer names. (history.md:2473-2678) One thing in them was never recorded as done: `UX-V-08` was to be looked at again after PLAN-2. One lesson stays: the spec of a contract plan names the lines of the state catalogue and of the route table, because a run against the mock cannot show the difference.
 
 ## Watches
+
+- PLAN-3 waits for the last part of PLAN-UI3-5 of `ui-improvements-3`. Trigger: it is on `main`; then PLAN-3 is emitted.
+  [keep: open_item — the order between two epics]
+
+> The watches below were handed to `ui-improvements-3` on 2026-12-29 with the register above.
 
 - `StartScriptTest` failed once more in CI on 2026-12-24 (run 50788048752, a directory below `pm-operator/target` that is not empty); PLAN-38's lane and the leaf found no cause by reading. Trigger: it fails again; then its log is read before the run is repeated.
   [keep: open_item — one failure without a cause]
