@@ -1266,7 +1266,7 @@ public final class OverviewFullScreenApp {
 
     /**
      * The writer a dialogue prints on: the console's own writer when it has one, else the process'
-     * standard output. This is the CLI writing its own output, which {@code CLAUDE.md} permits; the
+     * standard output. This is the CLI writing its own output, which {@code AGENTS.md} permits; the
      * suppression is the operator's selection (PLAN-186).
      *
      * @return the dialogue's output writer
