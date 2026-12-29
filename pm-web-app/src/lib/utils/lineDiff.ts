@@ -33,9 +33,8 @@ type Operation =
 /**
  * The longest common subsequence of two line arrays, as edit operations.
  *
- * A difference larger than the safety bound falls back to comparing the texts position by
- * position: the designer's units are small, and the bound keeps a pasted file from allocating an
- * unbounded table.
+ * It allocates a table of `(left + 1) × (right + 1)` cells and has no bound of its own: the caller
+ * keeps a difference that is too large away from it (`diffLines`).
  *
  * @param left the lines before
  * @param right the lines after
@@ -131,7 +130,9 @@ function positionalDiff(left: string[], right: string[]): LineDiff {
  * Compares two texts line by line.
  *
  * Removed and added lines that stand next to each other become one `change` row, so the
- * side-by-side view keeps the replaced line opposite its replacement.
+ * side-by-side view keeps the replaced line opposite its replacement. Two texts whose line counts
+ * multiply to more than four million are compared position by position instead: the designer's
+ * units are small, and the bound keeps a pasted file from allocating an unbounded table.
  *
  * @param before the text as it is
  * @param after the text as the draft has it

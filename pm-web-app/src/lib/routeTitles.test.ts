@@ -103,10 +103,8 @@ describe('the names a route title carries', () => {
       key: 'start.plan.title',
       args: { project: 'pm-mcp-clients' },
     });
-    expect(ROUTE_TITLES.entry(SELECTED)).toEqual({
-      key: 'start.plan.title',
-      args: { project: 'pm-mcp-clients' },
-    });
+    // `/entry` is no start: a browser without a pairing reaches the pairing page there (WC-079).
+    expect(ROUTE_TITLES.entry(SELECTED)).toEqual({ key: 'web.pair.page.title' });
     expect(ROUTE_TITLES['project-onboarding'](SELECTED)).toEqual({
       key: 'project.onboarding.title',
       args: { project: 'Acme Project' },
@@ -115,10 +113,6 @@ describe('the names a route title carries', () => {
 
   it('says whether the start is a plan or an epic', () => {
     expect(ROUTE_TITLES.start(EPIC_START)).toEqual({
-      key: 'start.epic.title',
-      args: { project: 'pm-mcp-clients' },
-    });
-    expect(ROUTE_TITLES.entry(EPIC_START)).toEqual({
       key: 'start.epic.title',
       args: { project: 'pm-mcp-clients' },
     });

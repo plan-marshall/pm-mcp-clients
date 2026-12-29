@@ -340,12 +340,13 @@ describe('CompletionReportView component', () => {
     checkNoSkippedLevels();
   });
 
-  it('draws the report title’s focus ring on keyboard focus only', () => {
+  it('draws no focus ring of its own on the report title, which the app focuses itself', () => {
+    // The base sheet's rule for a focused heading stands (`styles/focus.test.ts`); a rule of the
+    // component would outweigh it.
     const sheet = stylesheetOf(path.resolve(__dirname, 'CompletionReportView.svelte'));
-    const ring = ruleOf(sheet, '.report-title:focus-visible');
-    expect(ring).toContain('outline: 2px solid transparent');
-    expect(ring).toContain('box-shadow: var(--focus-ring)');
-    expect(sheet).not.toMatch(/\.report-title:focus\s*\{[^}]*--focus-ring/);
+    // Also not with a qualifier between the class and the state, as `[tabindex="-1"]`.
+    expect(sheet).not.toMatch(/\.report-title[^\s{,]*:focus-visible/);
+    expect(sheet).not.toMatch(/\.report-title[^\s{,]*:focus[^{]*\{[^}]*(--focus-ring|box-shadow)/);
   });
 
   it('moves focus to the report title when the report opens (D3)', async () => {

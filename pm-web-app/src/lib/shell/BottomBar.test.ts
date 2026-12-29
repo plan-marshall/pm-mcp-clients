@@ -128,6 +128,22 @@ describe('BottomBar component', () => {
     },
   );
 
+  it('closes the More sheet when the page changes, and More opens it again', async () => {
+    openRoute('overview');
+    const { getByTestId, queryByRole } = renderBar();
+    await fireEvent.click(getByTestId('bottom-more'));
+    expect(queryByRole('dialog')).toBeInTheDocument();
+
+    runtimeStore.update((state) => ({ ...state, currentRoute: 'reports' }));
+    await tick();
+
+    expect(getByTestId('bottom-more')).toHaveAttribute('aria-expanded', 'false');
+    expect(queryByRole('dialog')).toBeNull();
+
+    await fireEvent.click(getByTestId('bottom-more'));
+    expect(queryByRole('dialog')).toBeInTheDocument();
+  });
+
   it('keeps the More sheet closed after a break of the runtime', async () => {
     openRoute('overview');
     const { getByTestId, queryByRole } = renderBar();

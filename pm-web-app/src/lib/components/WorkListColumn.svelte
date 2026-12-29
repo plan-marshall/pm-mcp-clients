@@ -17,8 +17,7 @@
     type ActiveEpicSummary,
     type IdentityMarkRecord,
   } from '../api/client';
-  import { runtimeStore, openPlanView, openEpicView, addressOfState } from '../stores/runtime';
-  import { writeAddress } from '../navigation/history';
+  import { runtimeStore, openPlanView, openEpicView } from '../stores/runtime';
   import UpLink from './UpLink.svelte';
   import { upOf, buildChain } from '../navigation/chain';
 
@@ -276,12 +275,18 @@
     const anchor = target?.closest('a');
     if (anchor !== null && !anchor.classList.contains('row-link__title')) return;
     event.preventDefault();
+    // While a plan or an epic is the open object, every row of this column stands beside it, also
+    // a plan of no epic beside an epic, which the address cannot tell from that epic's child: the
+    // column says that it is a sibling, so the address is replaced and the focus stays on the row
+    // (`navigation.adoc#url`). While a task is open the column stands above the open object: a row
+    // then changes the depth, and the addresses decide, so Back returns to the task.
+    const route = $runtimeStore.currentRoute;
+    const how = route === 'plan' || route === 'epic' ? 'replace' : undefined;
     if (item.kind === 'plan') {
-      openPlanView(item.id);
+      openPlanView(item.id, null, how);
     } else {
-      openEpicView(item.id);
+      openEpicView(item.id, how);
     }
-    writeAddress(addressOfState(get(runtimeStore)), 'replace');
   }
 </script>
 

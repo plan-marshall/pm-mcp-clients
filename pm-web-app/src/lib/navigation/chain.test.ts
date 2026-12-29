@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { buildChain, upOf, type ChainFacts } from './chain';
+import { buildChain, chainFactsOf, upOf, type ChainFacts } from './chain';
 import type { ProcessTree, EpicResource } from '../api/client';
 import { currentLocale, messagesStore } from '../i18n';
 import { loadMessages } from '../../test/catalogue-fixture';
@@ -369,6 +369,84 @@ describe('the navigation chain (PLAN-144 D2)', () => {
 
     expect(buildChain('plan', { planId: 'fix-relay' }).at(-1)?.id).toBe(true);
     expect(buildChain('task', { taskId: 'TASK-1' }).at(-1)?.id).toBe(true);
+  });
+
+  describe('the facts every chain of the app is built from', () => {
+    it('hands on the epic’s resource only for the epic that is selected (WC-057)', () => {
+      // Another epic was selected and its read has not landed: the resource is the one left behind.
+      const facts = chainFactsOf({
+        currentRoute: 'epic',
+        selectedEpicId: 'storage-v2',
+        currentEpicResource: { ...mockEpicResource, project_id: 'left-behind' },
+        currentEpicTitle: { epicId: 'relay-hardening', title: 'Relay Hardening' },
+      });
+
+      const chain = buildChain('epic', facts);
+
+      expect(facts.epic).toBeNull();
+      expect(chain.map((segment) => segment.title)).toEqual(['Running work', 'storage-v2']);
+      expect(upOf(chain, 'epic')?.address).toEqual({ route: 'overview' });
+    });
+
+    it('hands on the resource and the title of the epic that is selected', () => {
+      const facts = chainFactsOf({
+        currentRoute: 'epic',
+        selectedEpicId: 'relay-hardening',
+        currentEpicResource: mockEpicResource,
+        currentEpicTitle: { epicId: 'relay-hardening', title: 'Relay Hardening' },
+      });
+
+      expect(facts.epic).toBe(mockEpicResource);
+      expect(upOf(buildChain('epic', facts), 'epic')?.address).toEqual({
+        route: 'overview',
+        project: 'pm-mcp-clients',
+      });
+    });
+
+    it('never titles the plan on screen with the process of the plan the view left', () => {
+      const facts = chainFactsOf({
+        currentRoute: 'plan',
+        selectedPlanId: 'storage-v2',
+        currentProcessTree: mockProcessTree,
+      });
+
+      const plan = buildChain('plan', facts).at(-1);
+
+      expect(plan?.title).toBe('storage-v2');
+      expect(plan?.id).toBe(true);
+    });
+
+    it('names the project of a scoped lens by the name a loaded record of that project carries (WC-056)', () => {
+      const named = chainFactsOf({
+        currentRoute: 'overview',
+        lensProject: 'pm-mcp-clients',
+        currentProcessTree: mockProcessTree,
+      });
+      const unknown = chainFactsOf({
+        currentRoute: 'overview',
+        lensProject: 'another-project',
+        currentProcessTree: mockProcessTree,
+        currentProjectTitle: 'The project of the Projects lens',
+      });
+
+      expect(buildChain('overview', named)[1]).toMatchObject({ title: 'Relay Transport' });
+      expect(buildChain('overview', named)[1].id).toBeUndefined();
+      // No record of that project is loaded: its id stands, marked as one.
+      expect(buildChain('overview', unknown)[1]).toMatchObject({
+        title: 'another-project',
+        id: true,
+      });
+    });
+
+    it('keeps the name the Projects lens read for its own page', () => {
+      const facts = chainFactsOf({
+        currentRoute: 'project',
+        selectedProjectId: 'pm-mcp-clients',
+        currentProjectTitle: 'Relay Transport',
+      });
+
+      expect(buildChain('project', facts).at(-1)?.title).toBe('Relay Transport');
+    });
   });
 
   it('returns no Up for the unfilled lens list', () => {

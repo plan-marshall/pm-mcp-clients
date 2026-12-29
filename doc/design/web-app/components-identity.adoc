@@ -55,7 +55,7 @@ A view never decides between a mark and a kind icon itself: `SubjectMark` (`pm-w
 |The breadcrumb
 |The mark of the project's and of the epic's step, decorative, in place of the step's kind icon.
 
-|What waits and Find (the command palette): rows of items of several projects
+|What waits and Find (the find panel): rows of items of several projects
 |For a project or an epic, its mark in place of the kind icon. For every other kind, the project's mark alone and then the kind icon of the item; the letters are the mark's accessible name there, because the project's name does not follow.
 
 |Decisions, Reports and Cleanup: the head of a project's group

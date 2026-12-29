@@ -143,6 +143,8 @@ describe('AppShell', () => {
       });
       expect(screen.getByTestId('bottom-bar')).toHaveAttribute('inert');
       expect(screen.getByTestId('nav-rail')).toHaveAttribute('inert');
+      // The skip link leads to the content the chat covers: it is out of reach with the frame.
+      expect(screen.getByTestId('skip-link')).toHaveAttribute('inert');
       column.unmount();
     } finally {
       window.matchMedia = original;
@@ -288,6 +290,14 @@ describe('AppShell', () => {
 
     it('keeps room at the edges for a control the keyboard scrolls into view (WR2-270)', () => {
       expect(ruleOf(wide, '.app-body')).toMatch(/scroll-padding-block:\s*var\(--space-4\)/);
+    });
+
+    it('lets go of the window on paper, so a page longer than the window prints whole', () => {
+      const print = blockOf(stylesheet, '@media print');
+
+      expect(ruleOf(print, '.app-shell')).toMatch(/block-size:\s*auto/);
+      expect(ruleOf(print, '.app-shell')).toMatch(/overflow:\s*visible/);
+      expect(ruleOf(print, '.app-body')).toMatch(/overflow:\s*visible/);
     });
 
     it('keeps the frame bound on a phone, the view above the bottom bar', () => {

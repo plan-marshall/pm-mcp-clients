@@ -372,6 +372,94 @@ describe('shortcut registry', () => {
     });
   });
 
+  describe('a character typed with Option or AltGr', () => {
+    function bindBracket(handler: () => void): void {
+      registerShortcut({
+        id: 'triage.column_prev.bracket',
+        scope: 'lens',
+        keys: '[',
+        labelKey: 'shortcuts.action.column_prev',
+        handler,
+      });
+    }
+
+    /** @param platform what the browser names as its platform */
+    function onPlatform(platform: string): void {
+      vi.spyOn(navigator, 'platform', 'get').mockReturnValue(platform);
+    }
+
+    it('fires a bracket typed with Option on a German Mac', () => {
+      onPlatform('MacIntel');
+      const handler = vi.fn();
+      bindBracket(handler);
+
+      dispatchKey(document.body, { key: '[', code: 'Digit5', altKey: true });
+
+      expect(handler).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ['as Windows reports it, Ctrl with Alt', { ctrlKey: true, altKey: true }],
+      ['named by the browser', { modifierAltGraph: true }],
+      [
+        'named by the browser beside Ctrl with Alt',
+        { ctrlKey: true, altKey: true, modifierAltGraph: true },
+      ],
+    ])('fires a bracket typed with AltGr, %s', (_case, modifiers) => {
+      onPlatform('Win32');
+      const handler = vi.fn();
+      bindBracket(handler);
+
+      dispatchKey(document.body, { key: '[', code: 'Digit8', ...modifiers });
+
+      expect(handler).toHaveBeenCalledTimes(1);
+    });
+
+    it.each(['Win32', 'Linux x86_64'])(
+      'leaves a bracket with the plain Alt key alone on %s, where Alt is no third level',
+      (platform) => {
+        onPlatform(platform);
+        const handler = vi.fn();
+        bindBracket(handler);
+
+        const event = dispatchKey(document.body, { key: '[', code: 'BracketLeft', altKey: true });
+
+        expect(handler).not.toHaveBeenCalled();
+        expect(event.defaultPrevented).toBe(false);
+      },
+    );
+
+    it('leaves a bracket with Control and Option alone on a Mac, where that is no third level', () => {
+      onPlatform('MacIntel');
+      const handler = vi.fn();
+      bindBracket(handler);
+
+      dispatchKey(document.body, { key: '[', code: 'Digit5', ctrlKey: true, altKey: true });
+
+      expect(handler).not.toHaveBeenCalled();
+    });
+
+    it('keeps a letter and a digit to their bare key, and a bracket with the command key out', () => {
+      const letter = vi.fn();
+      const bracket = vi.fn();
+      registerShortcut({
+        id: 'lens.create',
+        scope: 'lens',
+        keys: 'c',
+        labelKey: 'shortcut.create',
+        handler: letter,
+      });
+      bindBracket(bracket);
+
+      dispatchKey(document.body, { key: 'c', code: 'KeyC', altKey: true });
+      dispatchKey(document.body, { key: '[', code: 'Digit5', altKey: true, metaKey: true });
+      dispatchKey(document.body, { key: '[', code: 'BracketLeft', ctrlKey: true });
+
+      expect(letter).not.toHaveBeenCalled();
+      expect(bracket).not.toHaveBeenCalled();
+    });
+  });
+
   describe('platform hints and aria-keyshortcuts', () => {
     it('formats hints with macOS symbols on Mac and Ctrl/Alt elsewhere', () => {
       expect(formatShortcutHint('Mod+K', true)).toBe('⌘K');
@@ -552,6 +640,60 @@ describe('shortcut registry', () => {
       dispatchKey(document.body, { key: '3', code: 'Digit3' });
       expect(goProjects).toHaveBeenCalledTimes(1);
       expect(pickOption).not.toHaveBeenCalled();
+    });
+
+    it('ends a pending g when another scope takes the next key', () => {
+      const goProjects = vi.fn();
+      const openHelp = vi.fn();
+      registerShortcut({
+        id: 'nav.lens.3',
+        scope: 'global',
+        keys: 'g 3',
+        labelKey: 'project.explorer.title',
+        handler: goProjects,
+      });
+      registerShortcut({
+        id: 'lens.column_next',
+        scope: 'lens',
+        keys: ']',
+        labelKey: 'shortcuts.action.column_next',
+        handler: openHelp,
+      });
+
+      dispatchKey(document.body, { key: 'g', code: 'KeyG' });
+      dispatchKey(document.body, { key: ']', code: 'BracketRight' });
+      // The lens took the key between; the digit is a key of its own again.
+      dispatchKey(document.body, { key: '3', code: 'Digit3' });
+
+      expect(openHelp).toHaveBeenCalledTimes(1);
+      expect(goProjects).not.toHaveBeenCalled();
+    });
+
+    it('ends a pending g when a key of the same scope is taken between (WC-257)', () => {
+      const goProjects = vi.fn();
+      const openHelp = vi.fn();
+      registerShortcut({
+        id: 'nav.lens.3',
+        scope: 'global',
+        keys: 'g 3',
+        labelKey: 'project.explorer.title',
+        handler: goProjects,
+      });
+      registerShortcut({
+        id: 'global.help',
+        scope: 'global',
+        keys: '?',
+        labelKey: 'shortcut.help',
+        handler: openHelp,
+      });
+
+      dispatchKey(document.body, { key: 'g', code: 'KeyG' });
+      dispatchKey(document.body, { key: '?', code: 'Slash', shiftKey: true });
+      // The help took the key between; the digit is a key of its own again.
+      dispatchKey(document.body, { key: '3', code: 'Digit3' });
+
+      expect(openHelp).toHaveBeenCalledTimes(1);
+      expect(goProjects).not.toHaveBeenCalled();
     });
 
     it('allows Escape from inside text fields', () => {

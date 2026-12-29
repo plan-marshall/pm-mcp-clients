@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { t, currentLocale } from '../i18n';
   import Button from '../components/Button.svelte';
   import Spinner from '../components/Spinner.svelte';
@@ -12,11 +12,12 @@
   import { focusOpenedHeading } from '../navigation/openedHeading';
   import {
     navigateTo,
+    NO_PAIRING_FAILURE,
     pairBrowser,
     runtimeStore,
     type RevokedInfo,
   } from '../stores/runtime';
-  import { runtimeWasMissed } from '../api/errors';
+  import { errorCodeOf, isStorageUnavailable, runtimeWasMissed } from '../api/errors';
 
   /**
    * The pairing page (`entry.adoc`, The Pairing Page): the way in for a browser without a pairing,
@@ -36,6 +37,18 @@
     { where: 'web.pair.page.other_computer', command: 'pm-operator web pair' },
   ];
 
+  /** The sentence of a browser that cannot keep its pairing: storage is the cause, not the code. */
+  const NO_SITE_DATA = 'web.pair.page.no_site_data';
+
+  /** The sentence of a code that does not work: it works once, and a fresh one is needed. */
+  const CODE_USED_UP = 'web.pair.page.invalid';
+
+  /** The sentence of an answer that held no pairing record: it says nothing of the code. */
+  const UNREADABLE_ANSWER = 'common.error.invalid_response.title';
+
+  /** The id of the code field, which takes the focus after a refusal. */
+  const CODE_FIELD_ID = 'pairing-code';
+
   let codeInput = $state('');
   let isCodeValid = $state(false);
   let isPairing = $state(false);
@@ -45,14 +58,39 @@
   let pairingFrame: HTMLElement | null = $state(null);
 
   const code = $derived(plainCode(codeInput));
+  /** Whether the code of the address did not pair; the page then stands with its refusal. */
+  const addressRefused = $derived($runtimeStore.pairingFailed === true);
+  /** Which refusal of a code of the address stands: the store counts them. */
+  const addressRefusals = $derived($runtimeStore.pairingRefusals ?? 0);
+  /**
+   * Why the code of the address did not pair: no site data, an answer the client cannot read, a
+   * refused code, or no answer.
+   */
+  const addressRefusalText = $derived.by(() => {
+    if ($runtimeStore.pairingNoSiteData) {
+      return noSiteDataText($runtimeStore.pairingCodeSpent === true);
+    }
+    if ($runtimeStore.pairingUnreadable) {
+      return $t(UNREADABLE_ANSWER);
+    }
+    return $t($runtimeStore.refusedCode ? CODE_USED_UP : 'web.pair.page.offline');
+  });
+
+  /**
+   * The sentence of a browser that could not keep its pairing.
+   *
+   * @param codeSpent whether the runtime had redeemed the code: "try again" then needs a fresh one,
+   *   and the page says so after it
+   * @returns the sentence, followed by the one about a fresh code where the code is used up
+   */
+  function noSiteDataText(codeSpent: boolean): string {
+    return codeSpent ? `${$t(NO_SITE_DATA)} ${$t(CODE_USED_UP)}` : $t(NO_SITE_DATA);
+  }
   /** What the page says of the code: a refusal stays until another complete code is typed. */
   const refused = $derived(
     // Every submission forgets what the address brought, so what the store reports is the newer.
     $runtimeStore.pairingFailed
-      ? {
-          code: plainCode($runtimeStore.refusedCode ?? ''),
-          text: $t($runtimeStore.refusedCode ? 'web.pair.page.invalid' : 'web.pair.page.offline'),
-        }
+      ? { code: plainCode($runtimeStore.refusedCode ?? ''), text: addressRefusalText }
       : refusal,
   );
   const codeError = $derived(refused?.text ?? null);
@@ -68,7 +106,7 @@
   /** Takes the refusal off the page, whoever met it: this form or the code of the address. */
   function forgetRefusal(): void {
     refusal = null;
-    runtimeStore.update((s) => ({ ...s, pairingFailed: false }));
+    runtimeStore.update((s) => ({ ...s, ...NO_PAIRING_FAILURE }));
   }
 
   /** @param completed the complete code the person typed; the refused one stays refused */
@@ -95,6 +133,24 @@
     return $t('web.revoked.reason.unknown');
   }
 
+  /**
+   * Puts the focus into the code field: after a refusal the person goes on there, and the form
+   * that held the focus before was taken away while the code was redeemed.
+   */
+  async function focusCodeField(): Promise<void> {
+    await tick();
+    document.getElementById(CODE_FIELD_ID)?.focus();
+  }
+
+  // A code the address brought and that did not pair: the refusal stands at the field, and the
+  // focus with it, on the page that opens with it and on the open page a new address reaches.
+  // Every refusal is one of its own: a second code of the address, refused while the first refusal
+  // stands, takes the focus again, and no other change of the store does.
+  $effect(() => {
+    void addressRefusals;
+    if (addressRefused) void focusCodeField();
+  });
+
   /** Whether the stylesheet shows the hero, so a hidden one is not loaded eagerly. */
   function updateHeroVisibility(): void {
     const width = pairingFrame?.clientWidth || window.innerWidth;
@@ -119,14 +175,20 @@
    * @returns the catalogue text for the failure
    */
   function pairingErrorText(err: unknown): string {
-    const message = err instanceof Error ? err.message : '';
+    if (isStorageUnavailable(err)) {
+      return noSiteDataText(err.codeSpent);
+    }
     if (runtimeWasMissed(err)) {
       return $t('web.pair.page.offline');
     }
-    if (message === 'unauthorized') {
+    if (errorCodeOf(err) === 'unauthorized') {
       return $t('web.revoked.reason.unknown');
     }
-    return $t('web.pair.page.invalid');
+    if (errorCodeOf(err) === 'invalid_response') {
+      // An answer that held no pairing record says nothing about the code.
+      return $t(UNREADABLE_ANSWER);
+    }
+    return $t(CODE_USED_UP);
   }
 
   /** @param event the submission of the form, which stays on this page */
@@ -134,6 +196,7 @@
     event.preventDefault();
     if (!isCodeValid || isPairing) return;
     const submitted = code;
+    let wasRefused = false;
     isPairing = true;
     forgetRefusal();
 
@@ -148,9 +211,13 @@
       }
     } catch (err: unknown) {
       refusal = { code: submitted, text: pairingErrorText(err) };
+      // A code the runtime redeemed before the browser failed to keep the pairing is used up.
+      if (isStorageUnavailable(err) && err.codeSpent) codeInput = '';
+      wasRefused = true;
     } finally {
       isPairing = false;
     }
+    if (wasRefused) void focusCodeField();
   }
 </script>
 
@@ -193,7 +260,7 @@
         <form class="pair-card__form" onsubmit={submitPairing}>
           <div class="form-group">
             <CodeField
-              id="pairing-code"
+              id={CODE_FIELD_ID}
               label={$t('web.pair.page.code')}
               bind:value={codeInput}
               bind:complete={isCodeValid}
@@ -290,7 +357,7 @@
 
   .pair-card__wordmark {
     font-size: var(--text-2xl);
-    font-weight: 600;
+    font-weight: var(--weight-semibold);
     letter-spacing: -0.01em;
     color: var(--color-text-primary);
   }
@@ -335,7 +402,7 @@
 
   .pair-card__help-title {
     font-size: var(--text-sm);
-    font-weight: 600;
+    font-weight: var(--weight-semibold);
     margin-bottom: var(--space-3);
     color: var(--color-text-secondary);
   }

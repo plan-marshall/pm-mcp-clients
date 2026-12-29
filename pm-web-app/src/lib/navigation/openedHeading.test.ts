@@ -61,7 +61,7 @@ describe('the focus after something was opened (WR2-265)', () => {
   it('prefers the heading of the object over the first heading of the page', async () => {
     add(main, 'h1', 'Plans');
     const title = add(main, 'h1', 'Fix Relay Transport');
-    title.dataset.testid = 'object-page-title';
+    title.dataset.objectTitle = '';
 
     await focusOpenedHeading();
 
@@ -70,9 +70,9 @@ describe('the focus after something was opened (WR2-265)', () => {
 
   it('takes the title of the object, not the title of the compact level that stands before it', async () => {
     const plan = add(main, 'h2', 'Plan');
-    plan.dataset.testid = 'object-page-title';
+    plan.dataset.objectTitle = '';
     const task = add(main, 'h1', 'TASK-003');
-    task.dataset.testid = 'object-page-title';
+    task.dataset.objectTitle = '';
 
     await focusOpenedHeading();
 
@@ -200,7 +200,7 @@ describe('the focus after something was opened (WR2-265)', () => {
   it('follows a change of depth the app writes: opening a plan from a list', async () => {
     pushRoute('overview');
     const heading = add(main, 'h1', 'Fix Relay Transport');
-    heading.dataset.testid = 'object-page-title';
+    heading.dataset.objectTitle = '';
 
     openPlanView('fix-relay');
 
@@ -241,7 +241,7 @@ describe('the focus after something was opened (WR2-265)', () => {
     first.remove();
     expect(document.activeElement).toBe(document.body);
     const heading = add(main, 'h1', 'Other plan');
-    heading.dataset.testid = 'object-page-title';
+    heading.dataset.objectTitle = '';
 
     await waitFor(() => expect(document.activeElement).toBe(heading));
   });

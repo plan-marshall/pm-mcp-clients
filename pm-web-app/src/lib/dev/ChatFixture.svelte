@@ -145,10 +145,13 @@
     return { subj, turns, chat, proposal };
   }
 
+  /** The fixture in the language shown: every text of it comes from the catalogue. */
+  const fixture = $derived(buildFixture($t));
+  const subject = $derived(fixture.subj);
+  const fixtureChat = $derived(fixture.chat);
+  const fixtureProposal = $derived(fixture.proposal);
+
   const initialFixture = buildFixture(get(t));
-  let subject = $state(initialFixture.subj);
-  let fixtureChat = $state(initialFixture.chat);
-  let fixtureProposal = $state(initialFixture.proposal);
 
   const inner = writable<ChatStoreState>({
     target: initialFixture.subj,
@@ -170,11 +173,9 @@
     hiddenReplies: 0,
   });
 
+  // The chat reads a store, which is not the component's state: it is told of the new language.
   $effect(() => {
-    const next = buildFixture($t);
-    subject = next.subj;
-    fixtureChat = next.chat;
-    fixtureProposal = next.proposal;
+    const next = fixture;
     inner.update((s) => ({
       ...s,
       target: next.subj,

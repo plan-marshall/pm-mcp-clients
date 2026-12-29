@@ -25,6 +25,22 @@
    * reload, a bookmark, or a change of route renders the same view, and the address bar follows
    * the store rather than the other way round.
    */
+
+  /** The start the store asked for last by its project and kind, without an entry. */
+  let askedStart = '';
+
+  /**
+   * What makes a start another one: the project and the kind it was asked for. An entry is opened
+   * and followed by the view itself, and the view writes the entry it opened and the project its
+   * entry names into the store; neither is a new start, so the key stands still while an entry is
+   * addressed. One opened entry is one instance and one read.
+   */
+  const startKey = $derived.by(() => {
+    if (!$runtimeStore.startEntryId) {
+      askedStart = `${$runtimeStore.startProjectId ?? ''}|${$runtimeStore.startKind ?? 'plan'}`;
+    }
+    return askedStart;
+  });
 </script>
 
 {#if $runtimeStore.currentRoute === 'revoked'}
@@ -32,7 +48,7 @@
 {:else if $runtimeStore.isListenerClosed && $runtimeStore.currentRoute === 'listener-off'}
   <ListenerOffView />
 {:else if $runtimeStore.currentRoute === 'start'}
-  {#key `${$runtimeStore.startProjectId ?? ''}|${$runtimeStore.startKind ?? 'plan'}`}
+  {#key startKey}
     <StartView
       projectId={$runtimeStore.startProjectId ?? null}
       entryId={$runtimeStore.startEntryId ?? null}

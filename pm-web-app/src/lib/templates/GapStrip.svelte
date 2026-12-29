@@ -190,7 +190,7 @@
             <Button
               look="bare"
               class="gap-strip__step"
-              aria-label={entry.level.title}
+              aria-label={`${$t(KIND_WORD_KEYS[entry.level.kind])}, ${entry.level.title}`}
               onclick={() => peek(entry.index)}
             >
               <KindMark kind={entry.level.kind} wordHidden />
@@ -227,7 +227,7 @@
     display: flex;
     align-items: center;
     gap: var(--space-2);
-    min-block-size: 34px;
+    min-block-size: var(--control-height);
     padding: var(--space-1) var(--space-2);
     border: 1px solid transparent;
     border-radius: var(--radius-md);
@@ -253,7 +253,7 @@
   /* Marks only: the name is out of sight, and the mark stays the whole control. */
   :global(.gap-strip__mark):not(.gap-strip__mark--names) {
     justify-content: center;
-    inline-size: 34px;
+    inline-size: var(--control-height);
     padding: var(--space-1);
   }
 
@@ -283,13 +283,5 @@
 
   .gap-strip--end {
     align-items: center;
-  }
-
-  @media (max-width: 767px) {
-    :global(.gap-strip__mark),
-    :global(.gap-strip__step) {
-      min-block-size: 44px;
-      min-inline-size: 44px;
-    }
   }
 </style>

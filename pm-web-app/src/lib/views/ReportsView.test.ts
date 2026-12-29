@@ -17,7 +17,7 @@ import {
   type ReportsPage,
   normaliseReportItem,
 } from '../api/client';
-import { scenario } from '../api/scenarioMockFetch';
+import { scenario } from '../test/scenarioMockFetch';
 import { IDENTITY_MARK_EVENTS } from '../stores/refreshEvents';
 
 /** @returns the reports the mock runtime answers in its scenario `fully-onboarded` */

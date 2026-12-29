@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import SourceList from './SourceList.svelte';
 import { ruleOf, stylesheetOf } from '../test/stylesheet';
-import { source } from '../views/startFixtures';
+import { source } from '../test/startFixtures';
 
 /**
  * `SourceList` (components.adoc § Lists and rows): every source is a flat row with a 1px rule

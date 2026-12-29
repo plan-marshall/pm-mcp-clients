@@ -90,7 +90,7 @@
     if (taken) {
       const active = document.activeElement as HTMLElement | null;
       rememberedFocus = active !== null && frame?.contains(active) ? active : null;
-      frame?.querySelector<HTMLElement>('[data-testid="side-column"] button')?.focus();
+      frame?.querySelector<HTMLElement>('[data-side-column] button')?.focus();
     } else if (rememberedFocus !== null && rememberedFocus.isConnected) {
       // The focus returns only while it is still the wizard's: a person who moved to the shell
       // keeps it there.

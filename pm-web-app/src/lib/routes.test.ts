@@ -150,6 +150,50 @@ describe('the routes of the app', () => {
     expect(matchPath('/onboarding')).toEqual({ route: 'onboarding' });
   });
 
+  it('reads the onboarding step it writes, so the address has one spelling both ways (WC-078)', () => {
+    expect(parseAddress('/onboarding?step=3')).toEqual({ route: 'onboarding', onboardingStep: 3 });
+    expect(canonicalAddress('/onboarding?step=3')).toBe('/onboarding?step=3');
+    expect(formatAddress({ route: 'onboarding', onboardingStep: 3 })).toBe('/onboarding?step=3');
+    // A step is a whole number from one on, and no other route has one.
+    expect(canonicalAddress('/onboarding?step=0')).toBe('/onboarding');
+    expect(canonicalAddress('/onboarding?step=2.5')).toBe('/onboarding');
+    expect(canonicalAddress('/onboarding?step=two')).toBe('/onboarding');
+    expect(canonicalAddress('/overview?step=3')).toBe('/overview');
+  });
+
+  it.each([
+    ['more digits than a whole number holds exactly', '1000000000000000000000'],
+    ['the first number that is no safe one', '9007199254740992'],
+    ['so many digits that the number is infinite', '9'.repeat(309)],
+  ])('reads a step of %s as none, so the address it writes is one it reads', (_case, step) => {
+    expect(parseAddress(`/onboarding?step=${step}`)?.onboardingStep).toBeUndefined();
+    expect(canonicalAddress(`/onboarding?step=${step}`)).toBe('/onboarding');
+  });
+
+  it('keeps a step that is a whole number', () => {
+    expect(parseAddress('/onboarding?step=3')?.onboardingStep).toBe(3);
+    expect(canonicalAddress('/onboarding?step=3')).toBe('/onboarding?step=3');
+    expect(canonicalAddress('/onboarding?step=9007199254740991')).toBe(
+      '/onboarding?step=9007199254740991',
+    );
+  });
+
+  it('writes none of the old addresses of the moved views (WC-080)', () => {
+    // The plan of a report and the explorer's project are no part of an address any longer: the
+    // lists have one address each, whatever else the parameters hold.
+    const selection = { planId: 'fix-relay', projectId: 'pm-mcp-clients' };
+    expect(pathForRoute('reports', selection)).toBe('/reports');
+    expect(pathForRoute('projects', selection)).toBe('/projects');
+    expect(pathForRoute('decisions', { decisionId: 'Q-007' })).toBe('/decisions');
+  });
+
+  it('titles the entry as the page a browser without a pairing reaches (WC-079)', () => {
+    expect(ROUTE_TITLES.entry({})).toEqual({ key: 'web.pair.page.title' });
+    expect(ROUTE_TITLES.entry({ startProjectId: 'pm-mcp-clients' })).toEqual({
+      key: 'web.pair.page.title',
+    });
+  });
+
   it('gives one decision its own path', () => {
     expect(pathForRoute('decisions')).toBe('/decisions');
     expect(pathForRoute('decision', { decisionId: 'Q-007' })).toBe('/decisions/Q-007');

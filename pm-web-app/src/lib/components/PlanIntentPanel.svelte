@@ -6,6 +6,7 @@
     type PlanIntentRecord,
     type OutlineDeliverableRecord,
   } from '../api/client';
+  import { formatAddress } from '../routes';
   import { stripControlSequences } from '../utils/outputSafety';
   import Button from './Button.svelte';
   import Link from './Link.svelte';
@@ -48,7 +49,8 @@
     record,
     deliverables = [],
     deliverableHref = () => '',
-    questionHref = (questionId: string) => `/decisions?decision=${encodeURIComponent(questionId)}`,
+    questionHref = (questionId: string) =>
+      formatAddress({ route: 'decision', decisionId: `${planId}/${questionId}` }) ?? '',
     idPrefix = '',
   }: Props = $props();
 
@@ -389,7 +391,7 @@
   .intent-panel__title {
     margin: var(--space-3) 0 0;
     font-size: var(--text-sm);
-    font-weight: 600;
+    font-weight: var(--weight-semibold);
   }
 
   .intent-criteria,
@@ -454,7 +456,7 @@
   .intent-choice-group__title {
     margin: 0;
     font-size: var(--text-xs);
-    font-weight: 600;
+    font-weight: var(--weight-semibold);
     color: var(--color-text-secondary);
   }
 

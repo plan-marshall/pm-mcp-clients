@@ -4,6 +4,7 @@ import type { AppRoute, Address, TitleState } from '../routes';
 import type { IdentityMarkRecord, ProcessTree, EpicResource } from '../api/client';
 import type { Kind } from '../components/KindMark.svelte';
 import { pathOf } from '../shell/nav';
+import type { RuntimeState } from '../stores/runtime';
 
 /**
  * One segment of the navigation chain: kind, title and address.
@@ -48,6 +49,87 @@ export interface ChainFacts {
 }
 
 type Translator = (key: string, args?: Record<string, string | number>) => string;
+
+/** What the store holds that a chain is built from. */
+export type ChainState = Partial<
+  Pick<
+    RuntimeState,
+    | 'currentRoute'
+    | 'currentProcessTree'
+    | 'currentEpicResource'
+    | 'currentEpicTitle'
+    | 'selectedPlanId'
+    | 'selectedEpicId'
+    | 'selectedTaskId'
+    | 'selectedProjectId'
+    | 'lensProject'
+    | 'currentProjectTitle'
+    | 'currentProjectMark'
+    | 'selectedDecisionId'
+    | 'currentDecisionTitle'
+    | 'selectedReportId'
+    | 'currentReportTitle'
+    | 'currentOnboardingProjectName'
+  >
+> &
+  TitleState;
+
+/**
+ * The display name of a project, from a loaded record that names that project: the process of a
+ * plan or the resource of an epic. Each record is asked only for the project it names.
+ *
+ * @param state the store's state
+ * @param projectId the project
+ * @returns its name, or `undefined` when no loaded record of it carries one
+ */
+function loadedProjectName(state: ChainState, projectId: string | null): string | undefined {
+  if (!projectId) return undefined;
+  const ofPlan = state.currentProcessTree?.project;
+  if (ofPlan?.project_id === projectId && ofPlan.display_name) {
+    return ofPlan.display_name;
+  }
+  const epic = state.currentEpicResource;
+  // By contract the resource's `display_name` is its project's.
+  return epic?.project_id === projectId && epic.display_name ? epic.display_name : undefined;
+}
+
+/**
+ * The facts of the chain as the store holds them, each record handed on only for the object that
+ * is selected: between the selection of another plan or epic and the arrival of its read, the
+ * record of the one left behind names nothing. The breadcrumb and Up are built from these same
+ * facts, so they never disagree.
+ *
+ * @param state the store's state
+ * @returns the facts `buildChain` reads
+ */
+export function chainFactsOf(state: ChainState): ChainFacts {
+  const tree = state.currentProcessTree;
+  const resource = state.currentEpicResource;
+  const title = state.currentEpicTitle;
+  const projectId = state.selectedProjectId || state.lensProject || null;
+  return {
+    plan: tree && tree.plan_id === state.selectedPlanId ? tree : null,
+    epic: resource && resource.epic_id === state.selectedEpicId ? resource : null,
+    epicTitle: title && title.epicId === state.selectedEpicId ? title.title : undefined,
+    planId: state.selectedPlanId,
+    epicId: state.selectedEpicId,
+    taskId: state.selectedTaskId,
+    projectId,
+    // The Projects lens reads the name of its own page; a scoped lens takes the name from a
+    // loaded record of that project, since the name the Projects lens read last may be another's.
+    projectDisplayName:
+      state.currentRoute === 'project'
+        ? state.currentProjectTitle
+        : loadedProjectName(state, projectId),
+    projectMark: state.currentProjectMark,
+    decisionId: state.selectedDecisionId,
+    decisionTitle: state.currentDecisionTitle,
+    reportId: state.selectedReportId,
+    reportTitle: state.currentReportTitle,
+    onboardingProjectName: state.currentOnboardingProjectName,
+    titleState: { ...state, onboardingProjectName: state.currentOnboardingProjectName },
+  };
+}
 
 /**
  * The mark of a project of the chain. Each record is asked only for the project it names, so a

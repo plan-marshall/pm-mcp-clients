@@ -85,9 +85,8 @@
     // Only a side column that takes the screen is a chat to dismiss: the address's `?chat=open`
     // alone leaves routes that host none reachable (`navigation.adoc#side-columns`).
     const inert = phone && $sideColumnStore.taken > 0;
-    for (const region of root.querySelectorAll(
-      '[data-testid="skip-link"], .nav-rail, [data-testid="top-bar"], [data-testid="bottom-bar"]',
-    )) {
+    // The regions carry the shell's own mark, never a name a test chose.
+    for (const region of root.querySelectorAll('[data-shell-region]')) {
       region.toggleAttribute('inert', inert);
     }
   });
@@ -107,6 +106,7 @@
       look="bare"
       class="skip-link"
       testid="skip-link"
+      data-shell-region
       label={$t('shortcuts.skip_to_main')}
       onactivate={skipToMain}
     />
@@ -157,7 +157,7 @@
     background-color: var(--color-bg-surface);
     color: var(--color-text-primary);
     font-size: var(--text-sm);
-    font-weight: 600;
+    font-weight: var(--weight-semibold);
     text-decoration: none;
     clip-path: inset(50%);
     overflow: hidden;
@@ -194,6 +194,26 @@
     overflow-y: auto;
     /* A control the keyboard scrolls into view stops clear of the edge, its focus ring included. */
     scroll-padding-block: var(--space-4);
+  }
+
+  /*
+   * On paper the frame lets go of the window: it is as long as its content and nothing scrolls, so
+   * a page longer than the window prints whole and not only the part that was in view.
+   */
+  @media print {
+    .app-shell {
+      block-size: auto;
+      overflow: visible;
+    }
+
+    .app-shell__main {
+      min-block-size: auto;
+    }
+
+    .app-body {
+      min-block-size: auto;
+      overflow: visible;
+    }
   }
 
   @media (max-width: 767px) {

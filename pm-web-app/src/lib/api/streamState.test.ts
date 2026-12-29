@@ -411,6 +411,184 @@ describe('the event stream state', () => {
     unsubscribe();
   });
 
+  it.each([403, 404, 410])(
+    'ends an entry stream the runtime refuses with %i, and tells the one that opened it (WC-070)',
+    async (status) => {
+      const fetchMock = vi.fn().mockResolvedValue({ ok: false, status });
+      globalThis.fetch = fetchMock as never;
+      const ended = vi.fn();
+      const unsubscribe = client.subscribeEntryEvents('ent-gone', () => {}, { onEnd: ended });
+
+      await vi.advanceTimersByTimeAsync(10 * 60_000);
+
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(ended).toHaveBeenCalledOnce();
+      unsubscribe();
+    },
+  );
+
+  it.each([400, 409, 422])(
+    'asks again for an entry stream answered with %i, which says nothing of the entry being gone',
+    async (status) => {
+      const fetchMock = vi.fn().mockResolvedValue({ ok: false, status });
+      globalThis.fetch = fetchMock as never;
+      const ended = vi.fn();
+      const unsubscribe = client.subscribeEntryEvents('ent-1', () => {}, { onEnd: ended });
+
+      await vi.advanceTimersByTimeAsync(4_000);
+
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+      expect(ended).not.toHaveBeenCalled();
+      unsubscribe();
+    },
+  );
+
+  it('says nothing of an end when the refusal arrives after the subscriber left', async () => {
+    // Arrange: the answer is there, and what the client makes of it has not run yet
+    const answer = Promise.withResolvers<{ ok: boolean; status: number }>();
+    globalThis.fetch = vi.fn().mockReturnValue(answer.promise) as never;
+    const ended = vi.fn();
+    const unsubscribe = client.subscribeEntryEvents('ent-gone', () => {}, { onEnd: ended });
+    await vi.advanceTimersByTimeAsync(0);
+
+    // Act
+    answer.resolve({ ok: false, status: 404 });
+    unsubscribe();
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    // Assert
+    expect(ended).not.toHaveBeenCalled();
+  });
+
+  it('tells the end of a refused entry stream once, whatever wakes the browser afterwards', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: false, status: 404 });
+    globalThis.fetch = fetchMock as never;
+    const ended = vi.fn();
+    const unsubscribe = client.subscribeEntryEvents('ent-gone', () => {}, { onEnd: ended });
+    await vi.advanceTimersByTimeAsync(0);
+
+    window.dispatchEvent(new Event('focus'));
+    window.dispatchEvent(new Event('online'));
+    await vi.advanceTimersByTimeAsync(60_000);
+    unsubscribe();
+
+    expect(ended).toHaveBeenCalledOnce();
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
+  it('says nothing of an end to the one that ended an entry stream itself', async () => {
+    globalThis.fetch = vi.fn().mockResolvedValue({ ok: true, status: 200, body: hangingBody() });
+    const ended = vi.fn();
+    const unsubscribe = client.subscribeEntryEvents('ent-1', () => {}, { onEnd: ended });
+    await vi.advanceTimersByTimeAsync(0);
+
+    unsubscribe();
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    expect(ended).not.toHaveBeenCalled();
+  });
+
+  it.each([403, 404, 410])(
+    'asks for a shared stream refused with %i slowly at once, and says that it is offline (WC-070)',
+    async (status) => {
+      const fetchMock = vi.fn().mockResolvedValue({ ok: false, status });
+      globalThis.fetch = fetchMock as never;
+      const unsubscribe = client.subscribeEvents(() => {});
+
+      await vi.advanceTimersByTimeAsync(0);
+      expect(states.at(-1)).toBe('offline');
+      // The quick attempts of a dropped stream, two seconds apart, are not made.
+      await vi.advanceTimersByTimeAsync(29_999);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+
+      unsubscribe();
+    },
+  );
+
+  it('takes a shared stream answered with 409 as a drop: the quick attempts are made', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: false, status: 409 });
+    globalThis.fetch = fetchMock as never;
+    const unsubscribe = client.subscribeEvents(() => {});
+
+    await vi.advanceTimersByTimeAsync(4_000);
+
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(states.at(-1)).not.toBe('offline');
+    unsubscribe();
+  });
+
+  it('retries an answer of a failed server like a dropped stream', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: false, status: 503 });
+    globalThis.fetch = fetchMock as never;
+    const unsubscribe = client.subscribeEntryEvents('ent-1', () => {});
+
+    await vi.advanceTimersByTimeAsync(4_000);
+
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    unsubscribe();
+  });
+
+  it('opens a new shared stream for the next subscriber after the stream ended with its pairing (WC-069)', async () => {
+    // Arrange: one subscriber outlives the end of the pairing
+    const fetchMock = vi.fn().mockResolvedValue({ ok: false, status: 401 });
+    globalThis.fetch = fetchMock as never;
+    const outlives = client.subscribeEvents(() => {});
+    await vi.advanceTimersByTimeAsync(0);
+    expect(localStorage.getItem('pm_device_secret')).toBeNull();
+    expect(states.at(-1)).toBe('offline');
+
+    // Act: the browser is paired again and the next subscriber arrives
+    localStorage.setItem('pm_device_secret', 'pmw_secret_of_the_next_pairing');
+    fetchMock.mockResolvedValue({ ok: true, status: 200, body: hangingBody() });
+    const next = client.subscribeEvents(() => {});
+    await vi.advanceTimersByTimeAsync(0);
+
+    // Assert
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(states.at(-1)).toBe('connected');
+    outlives();
+    next();
+  });
+
+  it('opens the shared stream on Try again after it ended with its pairing (WC-069)', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: false, status: 401 });
+    globalThis.fetch = fetchMock as never;
+    const outlives = client.subscribeEvents(() => {});
+    await vi.advanceTimersByTimeAsync(0);
+
+    localStorage.setItem('pm_device_secret', 'pmw_secret_of_the_next_pairing');
+    fetchMock.mockResolvedValue({ ok: true, status: 200, body: hangingBody() });
+    void client.retryEventStream();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(states.at(-1)).toBe('connected');
+    outlives();
+  });
+
+  it('opens the shared stream for the next subscriber of a browser that was not paired at the first (WC-069)', async () => {
+    // Arrange: a subscriber of a browser without a pairing, for which nothing is asked
+    localStorage.removeItem('pm_device_secret');
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 200, body: hangingBody() });
+    globalThis.fetch = fetchMock as never;
+    const early = client.subscribeEvents(() => {});
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    // Act
+    localStorage.setItem('pm_device_secret', 'pmw_secret_of_the_test_browser');
+    const next = client.subscribeEvents(() => {});
+    await vi.advanceTimersByTimeAsync(0);
+
+    // Assert
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(states.at(-1)).toBe('connected');
+    early();
+    next();
+  });
+
   it('ends a connect attempt that never answers and counts it as a failure', async () => {
     // A socket that is accepted and never answers must not pin the stream in `connecting`.
     globalThis.fetch = vi.fn(

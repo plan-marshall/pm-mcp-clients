@@ -105,6 +105,10 @@
   let completedReads = 0;
   /** Whether the operator asked for the read again, whose own failure is announced in turn. */
   let retried = false;
+  /** Whether the entry's stream was asked for again after a refusal; once per opened entry. */
+  let streamReopened = false;
+  /** Whether the entry's stream was refused twice: the page then has no live connection. */
+  let streamLost = false;
   let actionError = '';
 
   let projectRemote: RemoteInfo | null = null;
@@ -572,6 +576,9 @@
     loading = true;
     loadError = null;
     gateTimedOut = false;
+    // Another entry, or the same one opened again on the person's word: its stream starts anew.
+    streamReopened = false;
+    streamLost = false;
     try {
       if (requestedEntryId) {
         const resource = await apiClient.getEntry(requestedEntryId);
@@ -653,14 +660,63 @@
     unsubscribeEntry?.();
     // The chat's turns and proposals reach the chat's own store, never this stream: the entry is
     // read again only for what the entry itself holds (`chat.adoc#placement`).
-    unsubscribeEntry = apiClient.subscribeEntryEvents(id, (event) => {
-      if (refreshesEntry(event)) {
-        void refresh();
-      }
-    });
+    unsubscribeEntry = apiClient.subscribeEntryEvents(
+      id,
+      (event) => {
+        if (refreshesEntry(event)) {
+          void refresh();
+        }
+      },
+      { onEnd: () => void entryStreamEnded(id) },
+    );
   }
 
-  async function refresh(): Promise<void> {
+  /**
+   * The runtime refused the entry's stream and it ended itself: the entry is read once more, and the
+   * page shows what that read answers. An entry that still stands and is not started gets its
+   * stream asked for one more time; an entry whose work is started needs none. When that second
+   * stream is refused too, nothing is asked by itself any more, so a runtime that refuses the
+   * stream and still serves the entry is not asked in a loop: the page says that it has no live
+   * connection, and the notice's act asks again.
+   *
+   * @param id the entry whose stream ended
+   */
+  async function entryStreamEnded(id: string): Promise<void> {
+    unsubscribeEntry = null;
+    if (streamReopened) {
+      streamLost = true;
+      return;
+    }
+    const generation = entryGeneration;
+    await refresh(true);
+    const stands =
+      !destroyed &&
+      generation === entryGeneration &&
+      loadError === null &&
+      entry?.entry_id === id &&
+      committedWork(state) === null;
+    if (stands) {
+      streamReopened = true;
+      subscribeEntry(id);
+    }
+  }
+
+  /** Asks for the entry's stream again on the person's word, with one more try of its own. */
+  function retryEntryStream(): void {
+    const id = entry?.entry_id;
+    if (!id) return;
+    streamLost = false;
+    streamReopened = false;
+    subscribeEntry(id);
+  }
+
+  /**
+   * Reads the entry again and shows it.
+   *
+   * @param showsFailure whether a read that fails takes the page's error block; left out, a failed
+   *   read leaves the shown representation as it is
+   */
+  async function refresh(showsFailure = false): Promise<void> {
     const target = entry?.entry_id;
     if (!target) return;
     const generation = entryGeneration;
@@ -679,8 +735,13 @@
       }
       appliedEntryRead = read;
       apply(resource);
-    } catch {
-      // A refresh that fails leaves the shown representation as it is.
+    } catch (e) {
+      // A read that fails after a newer read or act was applied says nothing of what is shown: it
+      // is as stale as an answer of it would be.
+      const stale = destroyed || generation !== entryGeneration || read < appliedEntryRead;
+      if (showsFailure && !stale) {
+        loadError = errorCodeOf(e);
+      }
     }
   }
 
@@ -1297,6 +1358,15 @@
   data-testid="start-view"
   bind:this={pageRoot}
 >
+  {#if streamLost && step !== 'error'}
+    <ErrorState
+      code="stream_offline"
+      actionLabel={$t('web.stream.retry')}
+      onAct={retryEntryStream}
+      compact
+      titleLevel={2}
+    />
+  {/if}
   <WizardPage
     sideOpen={chatDocked}
     onHideSide={hideStartChat}
@@ -2070,7 +2140,7 @@
 
   .start-view__trail-step--active {
     color: var(--color-brand);
-    font-weight: 600;
+    font-weight: var(--weight-semibold);
   }
 
   .start-view__trail-step--done {
@@ -2079,7 +2149,7 @@
 
   .start-view__mark--active {
     color: var(--color-brand);
-    font-weight: 600;
+    font-weight: var(--weight-semibold);
   }
 
   .start-view__mark--done {
@@ -2190,7 +2260,7 @@
   }
 
   .start-view__recipe-name {
-    font-weight: 600;
+    font-weight: var(--weight-semibold);
   }
 
   .start-view__recipe-description,
@@ -2201,7 +2271,7 @@
 
   .start-view__gate {
     margin: 0;
-    font-weight: 600;
+    font-weight: var(--weight-semibold);
   }
 
   .start-view__started {

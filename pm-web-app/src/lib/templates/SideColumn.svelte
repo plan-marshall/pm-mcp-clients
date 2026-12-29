@@ -37,6 +37,7 @@
   class="side-column"
   class:side-column--taken={takesSpace}
   data-testid="side-column"
+  data-side-column
   style:--side-width={`${width}px`}
 >
   <header class="side-column__head">
