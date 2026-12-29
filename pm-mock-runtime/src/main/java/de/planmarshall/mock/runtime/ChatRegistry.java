@@ -2596,7 +2596,7 @@ final class ChatRegistry {
      *               client that reads the resource on the event that tells of the change finds it
      */
     private record Outcome(int status, Map<String, Object> body, List<ChatEvent> events, @Nullable Runnable then,
-            @Nullable Runnable first) {
+    @Nullable Runnable first) {
 
         Outcome(int status, Map<String, Object> body, List<ChatEvent> events, @Nullable Runnable then) {
             this(status, body, events, then, null);
