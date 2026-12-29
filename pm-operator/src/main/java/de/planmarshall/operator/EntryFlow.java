@@ -363,7 +363,7 @@ public final class EntryFlow {
             out.println(MessageCatalogue.format(locale, "operator.entry.unonboarded.title", Map.of()));
             out.println();
             out.println(MessageCatalogue.format(locale, "operator.entry.unonboarded.intro",
-                    Map.of("total", OnboardingAspect.FIRST_RUN_STEPS)));
+                                Map.of("total", OnboardingAspect.FIRST_RUN_STEPS)));
             out.println();
             // One row for every step of the count, also for the one whose aspect is not served yet.
             for (int step = 1; step <= OnboardingAspect.FIRST_RUN_STEPS; step++) {

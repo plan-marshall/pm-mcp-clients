@@ -63,14 +63,14 @@ class OnboardingRecordsTest {
 
         @ParameterizedTest
         @CsvSource({
-            "1,onboard.step.language",
-            "2,onboard.step.ecosystems",
-            "3,onboard.step.harnesses",
-            "4,onboard.step.models",
-            "5,onboard.step.roles",
-            "6,onboard.step.credentials",
-            "7,onboard.step.providers",
-            "8,onboard.step.plans"
+                "1,onboard.step.language",
+                "2,onboard.step.ecosystems",
+                "3,onboard.step.harnesses",
+                "4,onboard.step.models",
+                "5,onboard.step.roles",
+                "6,onboard.step.credentials",
+                "7,onboard.step.providers",
+                "8,onboard.step.plans"
         })
         @DisplayName("names every step of the first run by the design's number, the ecosystems among them")
         void shouldNameEveryStepOfTheFirstRun(int step, String key) {
