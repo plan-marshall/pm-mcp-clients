@@ -58,7 +58,9 @@ final class HeldPrompt {
         /** The chat or a decision changed, or the stream was opened again: the hold is read again. */
         CHANGED,
         /** The line was entered, or its reading ended. */
-        INPUT
+        INPUT,
+        /** A check beside the prompt found that what it waits for has ended. */
+        RELEASED
     }
 
     /** What ended a prompt no line was entered at. */
@@ -85,6 +87,8 @@ final class HeldPrompt {
     private Predicate<SseEvent> relevant = HeldPrompt::changesHold;
     /** Whether the state is read too where no stream opened, so that the prompt ends without one. */
     private boolean readsWithoutStream = true;
+    /** Whether {@link #released} is asked on a thread of its own: it sends a request, and its values are safe to share. */
+    private boolean checksAside;
     private final BlockingQueue<Signal> signals = new LinkedBlockingQueue<>();
     /** Whether a change waits to be read, so that a run of events is read once. */
     private final AtomicBoolean changePending = new AtomicBoolean();
@@ -149,6 +153,7 @@ final class HeldPrompt {
         Supplier<@Nullable HttpExchange> source = () -> open(client, kind, address);
         var asked = new HeldPrompt(source, row.reader(), row.prompt(), row.prefill(), released);
         asked.readsWithoutStream = false;
+        asked.checksAside = true;
         asked.relevant = event -> {
             var payload = ChatStreamFollower.payload(event);
             if (!CLOSING.contains(ChatStreamFollower.eventName(event)) || payload == null
@@ -211,7 +216,10 @@ final class HeldPrompt {
         try {
             while (signals.take() == Signal.CHANGED) {
                 changePending.set(false);
-                if (released.getAsBoolean()) {
+                if (checksAside) {
+                    // A request the runtime does not answer must not keep the line from being read.
+                    Thread.ofPlatform().daemon(true).name("held-prompt-check").start(this::checkAside);
+                } else if (released.getAsBoolean()) {
                     return;
                 }
             }
@@ -238,6 +246,12 @@ final class HeldPrompt {
             } while (!over.await(REOPEN_MILLIS, TimeUnit.MILLISECONDS));
         } catch (InterruptedException _) {
             Thread.currentThread().interrupt();
+        }
+    }
+
+    private void checkAside() {
+        if (!finished.get() && released.getAsBoolean()) {
+            signals.add(Signal.RELEASED);
         }
     }
 

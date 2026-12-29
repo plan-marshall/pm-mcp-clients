@@ -22,6 +22,7 @@ import java.io.StringWriter;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.atomic.AtomicReference;
 
 import de.planmarshall.api.testsupport.FakeRuntimeServer;
@@ -57,6 +58,8 @@ class ActVerbsTest {
     private final String epic = "epic-" + Generators.letterStrings(4, 9).next().toLowerCase();
     private final String reason = Generators.letterStrings(8, 24).next();
     private final int pullNumber = Generators.integers(100, 999).next();
+    private final String title = "t-" + Generators.letterStrings(4, 8).next();
+    private final String project = "pr-" + Generators.letterStrings(4, 8).next().toLowerCase(Locale.ROOT);
 
     private RuntimeFixture fixture;
     private VirtualScreenTerminal virtual;
@@ -125,10 +128,10 @@ class ActVerbsTest {
 
     private String process(boolean pullRequest) {
         return """
-                            {"plan_id":"%s","title":"A plan","project":{"project_id":"pr","display_name":"pr"},
+                            {"plan_id":"%s","title":"%s","project":{"project_id":"%s","display_name":"%s"},
                              "current_phase":"execute","phase_state":"running","needs_operator":false,
                              "instance_version":3,"nodes":[],"current_position_path":[],"duration_seconds":60%s}
-                            """.formatted(plan, pullRequest ? ",\"pull_request_number\":" + pullNumber : "");
+                            """.formatted(plan, title, project, project, pullRequest ? ",\"pull_request_number\":" + pullNumber : "");
     }
 
     /** A plan the runtime knows, with the acts of its state and its holds. */
@@ -169,12 +172,12 @@ class ActVerbsTest {
 
     private String epicBody(boolean auto, int running, String... rows) {
         return """
-                            {"epic_id":"%s","project_id":"pr","display_name":"pr","state":"running","auto_start":%s,
+                            {"epic_id":"%s","project_id":"%s","display_name":"%s","state":"running","auto_start":%s,
                              "overlap_max_files":0,"scope":3,"running":%d,
                              "workstreams":[{"id":"WS-1","name":"W","open":true,"rows":[%s]}],
                              "sources":[],"landings":0,"findings":{"new":0,"open":0,"kept":0},
                              "watches":{"new":0,"open":0,"kept":0},"events":[]}
-                            """.formatted(epic, auto, running, String.join(",", rows));
+                            """.formatted(epic, project, project, auto, running, String.join(",", rows));
     }
 
     /** An epic whose resource reads differently once an act was posted. */

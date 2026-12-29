@@ -637,7 +637,7 @@ class ControlScenarioTest {
                 var refused = put(runtime, "/api/v1/epics/relay-hardening/settings",
                         JsonTree.write(Map.of("parallelization_scope", 0)));
                 var fraction = put(runtime, "/api/v1/epics/relay-hardening/settings",
-                        JsonTree.write(Map.of("parallelization_scope", scope + 1.5)));
+                        "{\"parallelization_scope\":" + scope + ".0000000000000001}");
 
                 assertEquals(200, stored.status(), stored.bodyText());
                 assertEquals(400, refused.status(), refused.bodyText());

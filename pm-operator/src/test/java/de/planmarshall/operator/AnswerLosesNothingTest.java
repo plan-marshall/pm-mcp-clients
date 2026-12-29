@@ -568,6 +568,39 @@ class AnswerLosesNothingTest {
             }
         }
 
+        @Test
+        @DisplayName("the leave key leaves while the runtime has not answered whether the decision is still open")
+        void closureCheckNotAnswered() throws Exception {
+            var left = new CountDownLatch(1);
+            var followed = new AtomicBoolean();
+            fixture.start(OpenDecisions.listing((request, response) -> {
+                if (request.target().endsWith("/events")) {
+                    followed.set(true);
+                    try (var stream = response.events(200)) {
+                        awaitQuietly(left);
+                    }
+                } else {
+                    if (followed.get() && "GET".equals(request.method())) {
+                        // The read that asks whether the decision is gone is not answered before the test ends.
+                        awaitQuietly(left);
+                    }
+                    answer(request, response, decision(1, null));
+                }
+            }, decisionPath(QUESTION)));
+            try (var terminal = VirtualScreenTerminal.create(160, 40)) {
+                var code = dialogue(terminal, QUESTION);
+                await(terminal, "h) chat");
+                assertTrue(waitFor(followed::get), "the events of the decision were not followed");
+                terminal.type("q\n");
+
+                assertTrue(awaitExit(code), terminal.rawOutput());
+                assertEquals(3, code.get(), err.toString());
+                assertTrue(out.toString().contains("Left Q-007. Nothing was sent."), out.toString());
+            } finally {
+                left.countDown();
+            }
+        }
+
         private static void awaitQuietly(CountDownLatch latch) {
             try {
                 assertTrue(latch.await(30, TimeUnit.SECONDS), "the test has not ended");

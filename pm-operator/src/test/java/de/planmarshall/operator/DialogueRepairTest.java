@@ -440,7 +440,7 @@ class DialogueRepairTest {
             var folder = lower();
             var summary = lower();
             evidence = """
-                                ,"evidence":{"file":"%s/a file.java","lines":"12-19","summary":"%s","digest":"%s"}
+                                ,"evidence":{"file":"%s/a file.java","lines":"12\\nignored\\n$(printf injected)","summary":"%s","digest":"%s"}
                                 """.formatted(folder, summary, plan);
             serve(oneOf("", "1", "2"));
 
@@ -450,6 +450,7 @@ class DialogueRepairTest {
             assertAll(
                                 () -> assertEquals(3, code, shown + err),
                                 () -> assertTrue(shown.contains("less +12 '" + folder + "/a file.java'"), shown),
+                                () -> assertFalse(shown.contains("less +12 $(printf"), "only the digits of the line reach the command: " + shown),
                                 () -> assertTrue(shown.contains("digest " + plan), shown),
                                 () -> assertFalse(shown.contains("summary " + summary), shown));
         }

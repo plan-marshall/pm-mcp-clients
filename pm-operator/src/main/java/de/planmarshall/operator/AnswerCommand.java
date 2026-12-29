@@ -1607,7 +1607,7 @@ public final class AnswerCommand implements Callable<Integer> {
         var file = getEvidenceString(evidence, EVIDENCE_FILE);
         if (file != null) {
             var lines = getEvidenceString(evidence, EVIDENCE_LINES);
-            var first = lines == null ? "" : lines.replaceFirst("\\D.*", "");
+            var first = lines == null ? "" : lines.replaceFirst("(?s)\\D.*", "");
             out.println("  " + MessageCatalogue.format(locale, "operator.decision.evidence_open",
                                 Map.of("command", "less " + (first.isEmpty() ? "" : "+" + first + " ") + OutputSafety.shellArgument(file))));
         }
@@ -1974,9 +1974,9 @@ public final class AnswerCommand implements Callable<Integer> {
     private PartOutcome takeGiven(DialogueSession session, DecisionEnvelope envelope, DecisionPart part, Given direct)
                         throws IOException {
         var repeat = new PartOutcome(PartSignal.REPEAT, null, note, 0);
-        var given = direct.option();
-        if (given != null) {
-            return new PartOutcome(PartSignal.ANSWER, PartAnswer.option(ownKey(part, given)), note, 0);
+        var chosen = direct.option();
+        if (chosen != null) {
+            return new PartOutcome(PartSignal.ANSWER, PartAnswer.option(ownKey(part, chosen)), note, 0);
         }
         if (direct.words() == null) {
             var withdrawn = withdraw(session, envelope, note);

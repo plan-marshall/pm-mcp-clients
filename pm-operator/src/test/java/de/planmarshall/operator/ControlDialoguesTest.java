@@ -812,8 +812,8 @@ class ControlDialoguesTest {
             if ("/api/v1/epics/e/holds".equals(request.target())) {
                 response.json(200, """
                                     [{"hold_id":"H-7","subject_id":"e","subject_kind":"epic","kind":"overdue",
-                                      "cause":"the checks do not end","attempts":0,"acts":["%s"]}]
-                                    """.formatted(act));
+                                      "cause":"%s","attempts":0,"acts":["%s"]}]
+                                    """.formatted("c-" + Generators.letterStrings(4, 8).next(), act));
             } else if ("/api/v1/epics/e/holds/H-7/resolve".equals(request.target())) {
                 response.json(200, new HoldResolutionResult("H-7", true, null, "e").toJson());
             } else {

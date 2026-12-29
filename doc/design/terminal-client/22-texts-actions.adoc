@@ -266,6 +266,14 @@ the area `operator`:
 |{epic} runs up to {count, plural, one {# plan} other {# plans}} at once
 |{epic} führt bis zu {count, plural, one {# Plan} other {# Pläne}} gleichzeitig aus
 
+|`operator.actions.result.at_once_already`
+|{epic} already runs up to {count, plural, one {# plan} other {# plans}} at once
+|{epic} führt schon bis zu {count, plural, one {# Plan} other {# Pläne}} gleichzeitig aus
+
+|`operator.actions.result.common_files_already`
+|{epic} already allows {count, plural, one {# common file} other {# common files}}
+|{epic} erlaubt schon {count, plural, one {# gemeinsame Datei} other {# gemeinsame Dateien}}
+
 |`operator.actions.result.unread`
 |The act was sent, but {epic} could not be read afterwards; its view shows what changed.
 |Die Handlung ist gesendet, aber {epic} ließ sich danach nicht lesen; seine Ansicht zeigt, was sich geändert hat.

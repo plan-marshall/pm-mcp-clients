@@ -6927,14 +6927,14 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             throws IOException {
         var path = request.path();
         if ("GET".equals(request.method()) && path.endsWith(SEGMENT_HOLDS)) {
-            handleListHolds(response, controlSubjectId(path, prefix, SEGMENT_HOLDS));
+            handleListHolds(response, controlSubjectId(path, prefix, SEGMENT_HOLDS), PATH_EPICS_PREFIX.equals(prefix));
             return true;
         }
         if (METHOD_POST.equals(request.method()) && path.contains(SEGMENT_HOLDS_PATH) && path.endsWith("/resolve")) {
             var sub = path.substring(prefix.length());
             var marker = sub.indexOf(SEGMENT_HOLDS_PATH);
             var holdId = sub.substring(marker + SEGMENT_HOLDS_PATH.length(), sub.length() - "/resolve".length());
-            handleResolveHold(request, response, sub.substring(0, marker), holdId);
+            handleResolveHold(request, response, sub.substring(0, marker), holdId, PATH_EPICS_PREFIX.equals(prefix));
             return true;
         }
         return false;
@@ -6943,7 +6943,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     /** Stores how many of the epic's plans run at once; the other settings of an epic are its own acts. */
     private void handleUpdateEpicSettings(MockHttpRequest request, MockHttpResponse response, String epicId)
             throws IOException {
-        var scope = wholeNumber(JsonTree.number(readBodyMap(request), "parallelization_scope"));
+        var scope = wholeNumber(readBodyMap(request));
         synchronized (controlLock) {
             if (!controlEpics.containsKey(epicId)) {
                 response.json(404, Map.of(KEY_ERROR, ERR_SCOPE_NOT_FOUND, KEY_MESSAGE, epicNotFound(epicId)));
@@ -6959,14 +6959,13 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         }
     }
 
-    /** The value as a whole number an {@code int} holds, or {@code null}: a fraction is not cut off, a large one not wrapped. */
-    private static @Nullable Integer wholeNumber(@Nullable Number number) {
-        if (number == null) {
+    /** The scope as a whole number an {@code int} holds, read from the number as it was written, or {@code null}: a fraction is not cut off, a large one not wrapped. */
+    private static @Nullable Integer wholeNumber(Map<String, Object> body) {
+        try {
+            return (int) JsonTree.integralNumber(body, "parallelization_scope", Integer.MIN_VALUE, Integer.MAX_VALUE);
+        } catch (IOException _) {
             return null;
         }
-        var exact = number.doubleValue();
-        return exact == Math.rint(exact) && exact >= Integer.MIN_VALUE && exact <= Integer.MAX_VALUE
-                ? Integer.valueOf((int) exact) : null;
     }
 
     /** Answers a plan's settings; false for any other path. */
@@ -7495,11 +7494,16 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         }
     }
 
-    private void handleListHolds(MockHttpResponse response, String planId) throws IOException {
+    /** Whether the hold is one of the route's subject: an epic's route serves an epic's holds only, a plan's none of an epic. */
+    private static boolean ofRoute(HoldRecord hold, boolean epicRoute) {
+        return epicRoute == PlanStartResult.KIND_EPIC.equals(hold.subjectKind());
+    }
+
+    private void handleListHolds(MockHttpResponse response, String planId, boolean epicRoute) throws IOException {
         var list = new ArrayList<Map<String, Object>>();
         synchronized (controlLock) {
             for (var hold : controlHolds.values()) {
-                if (hold.subjectId().equals(planId)) {
+                if (hold.subjectId().equals(planId) && ofRoute(hold, epicRoute)) {
                     list.add(hold.toMap());
                 }
             }
@@ -7507,8 +7511,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         response.json(200, list);
     }
 
-    private void handleResolveHold(MockHttpRequest request, MockHttpResponse response, String planId, String holdId)
-            throws IOException {
+    private void handleResolveHold(MockHttpRequest request, MockHttpResponse response, String planId, String holdId,
+            boolean epicRoute) throws IOException {
         var resolution = HoldResolutionRequest.fromMap(readBodyMap(request));
         // The events are published after the control lock is released: the chat registry takes its own
         // lock and calls back into these facts, so the two must never be held in the other order.
@@ -7516,7 +7520,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         HoldResolutionResult result;
         synchronized (controlLock) {
             var hold = controlHolds.get(holdKey(planId, holdId));
-            if (hold == null) {
+            if (hold == null || !ofRoute(hold, epicRoute)) {
                 response.json(404, Map.of(KEY_ERROR, ERR_TARGET_NOT_FOUND, KEY_MESSAGE, "Hold not found: " + holdId));
                 return;
             }
@@ -7526,11 +7530,17 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 return;
             }
             var act = resolution.act();
-            if ("cancel_epic".equals(act) && controlEpicStates.containsKey(planId)) {
+            if ("cancel_epic".equals(act) && epicRoute && controlEpicStates.containsKey(planId)) {
                 // The hold is an epic's: its ending act ends the epic, never a plan of the same id.
                 clearHoldsOf(planId).forEach(cleared -> published.add(
                         () -> broadcastEvent(HoldChangedEvent.EVENT_CLEARED, cleared)));
                 controlEpicStates.put(planId, STATE_ENDED);
+                var given = resolution.reason();
+                var ended = CatalogueEvents.withOwn(
+                        CatalogueEvents.members(KEY_KIND, PlanStartResult.KIND_EPIC, KEY_ID, planId,
+                                "terminal_reason", STATUS_CANCELLED, KEY_REASON, given == null ? "Ended by operator" : given),
+                        Map.of());
+                published.add(() -> broadcastEvent(EventName.SCOPE_ENDED.wire(), ended));
                 result = new HoldResolutionResult(holdId, true, null, planId);
             } else if (isEndingHoldAct(act)) {
                 result = endPlanByHold(planId, holdId, act, resolution.reason(), published);

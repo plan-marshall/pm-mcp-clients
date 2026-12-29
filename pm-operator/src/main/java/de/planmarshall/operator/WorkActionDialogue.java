@@ -283,6 +283,11 @@ final class WorkActionDialogue {
         context.gate().verify();
         var dialogue = new WorkActionDialogue(context, prompt, EPIC, epicId, Answers.count(count));
         var before = dialogue.client.epic(epicId);
+        if (before.scope() == count) {
+            // A value the epic has already is said and not sent (19-actions.adoc#epic-auto).
+            prompt.line(Style.Role.MUTED, "operator.actions.result.at_once_already", Map.of(EPIC, clean(epicId), COUNT, count));
+            return 0;
+        }
         dialogue.client.atOnce(epicId, count);
         dialogue.changed(before, dialogue.text("operator.actions.result.at_once", Map.of(EPIC, clean(epicId), COUNT, count)));
         return 0;
@@ -459,7 +464,12 @@ final class WorkActionDialogue {
     }
 
     private int nothingSent() {
-        prompt.line(Style.Role.MUTED, "common.consent.nothing_done", Map.of());
+        if (prompt.leavesQuietly()) {
+            // The hold's dialogue sent an act before it handed this end over: that one was done.
+            prompt.line(Style.Role.MUTED, "operator.actions.hold.left_held", Map.of(PLAN, clean(id)));
+        } else {
+            prompt.line(Style.Role.MUTED, "common.consent.nothing_done", Map.of());
+        }
         return 0;
     }
 
@@ -499,9 +509,8 @@ final class WorkActionDialogue {
         payload.put(WITH_PLANS, withPlans);
         client.perform(EPIC, id, ACTION_CANCEL, payload);
         done("operator.actions.epic.cancel.done", Map.of(EPIC, clean(id)));
-        if (!live.isEmpty()) {
-            plansAfterCancel(withPlans, live.stream().map(WorkRow::planId).toList());
-        }
+        // Read again also where no plan was listed: one staged meanwhile is named with what became of it.
+        plansAfterCancel(withPlans, live.stream().map(WorkRow::planId).toList());
         return 0;
     }
 
@@ -726,6 +735,10 @@ final class WorkActionDialogue {
         var before = epic != null ? epic : client.epic(id);
         var given = answers.count();
         var count = given != null ? given : askCommonFiles(before);
+        if (before.overlapMaxFiles() == count) {
+            prompt.line(Style.Role.MUTED, "operator.actions.result.common_files_already", Map.of(EPIC, clean(id), COUNT, count));
+            return 0;
+        }
         client.perform(kind, id, ACTION_COMMON_FILES, Map.of(COUNT, count));
         var after = client.epicAfterAct(id);
         if (after == null) {
