@@ -25,6 +25,8 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.Callable;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.config.AspectOwnedKeys;
@@ -2094,7 +2096,8 @@ public final class ConfigCommand implements Callable<Integer> {
             if ((chosen == null || chosen.isBlank()) && noInput) {
                 // Nothing may be asked: the option that answers the choice is named (03-dialogues.adoc#no-input).
                 out.println(MessageCatalogue.format(locale, "operator.common.needs_choice",
-                                    Map.of("option", "--mode copy|move|ask")));
+                                    Map.of("option", "--mode " + Stream.of(DocumentsMode.values())
+                                                        .map(DocumentsMode::wireValue).collect(Collectors.joining("|")))));
                 out.flush();
                 return StartPrompt.EXIT_NOT_FINISHED;
             }

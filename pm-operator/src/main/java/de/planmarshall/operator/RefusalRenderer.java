@@ -151,7 +151,8 @@ public final class RefusalRenderer {
         var message = exception.serverMessage();
         var rawCode = exception.rawCode();
         var coded = rawCode != null && CODE_SHAPED.matcher(rawCode).matches();
-        var title = message != null && !message.isBlank() && !message.equals(rawCode)
+        // A code is printed in the cause, so a message that only repeats it adds nothing to the title.
+        var title = message != null && !message.isBlank() && !(coded && message.equals(rawCode))
                             ? MessageCatalogue.format(locale, PREFIX, Map.of()) + message
                             : MessageCatalogue.format(locale, UNKNOWN + OperatorRefusedException.PART_TITLE, Map.of());
         var cause = coded

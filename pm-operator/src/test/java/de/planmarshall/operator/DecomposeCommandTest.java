@@ -632,8 +632,8 @@ class DecomposeCommandTest {
         assertAll(
                             () -> assertEquals(1, decompose),
                             () -> assertEquals(1, review),
-                            () -> assertTrue(decomposeError.contains("The runtime refused: internal"), decomposeError),
-                            () -> assertTrue(err.toString().contains("The runtime refused: internal"), err.toString())
+                            () -> assertTrue(decomposeError.contains("Its code is internal (status 500)"), decomposeError),
+                            () -> assertTrue(err.toString().contains("Its code is internal (status 500)"), err.toString())
         );
     }
 

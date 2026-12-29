@@ -528,7 +528,8 @@ class WebDevicesCommandTest {
     }
 
     /** The title line of the rendered refusal the fixture's {@code {"error":"refused"}} body reads as. */
-    private static final String REFUSED_LINE = "✗ The runtime refused: refused";
+    private static final String REFUSED_LINE = "✗ The runtime refused the request\n"
+                        + "Its code is refused (status 400); this client does not know it.";
 
     @Test
     @DisplayName("typing ? at revoke prompt shows help and re-prompts before leaving on b")

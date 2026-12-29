@@ -660,7 +660,7 @@ class ConfigCommandTest {
 
         assertAll(
                             () -> assertEquals(PmOperator.EXIT_FAILURE, code, out.toString()),
-                            () -> assertTrue(err.toString().contains("✗ The runtime refused: refused"),
+                            () -> assertTrue(err.toString().contains("Its code is refused (status 500); this client does not know it."),
                                                 err.toString()),
                             () -> assertFalse(err.toString().contains("HTTP"), err.toString()),
                             () -> assertFalse(out.toString().contains("The runtime refused"), out.toString()),

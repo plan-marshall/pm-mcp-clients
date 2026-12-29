@@ -450,7 +450,7 @@ class ReportsCommandTest {
         });
 
         int code = execute("reports", "read", presentId, missingId);
-        var refused = missingId + " is no report of this machine; reports lists the unread ones.";
+        var refused = missingId + " is no report of this machine; pm-operator reports lists the unread ones.";
         assertEquals(1, code, "a refused id makes the verb exit 1");
         assertTrue(err.toString().contains(refused), err.toString());
         assertFalse(out.toString().contains(refused), out.toString());
@@ -482,7 +482,7 @@ class ReportsCommandTest {
 
         int code = executeWithLocale("de", "reports", "read", id);
 
-        var refused = id + " ist kein Bericht dieser Maschine; reports listet die ungelesenen.";
+        var refused = id + " ist kein Bericht dieser Maschine; pm-operator reports listet die ungelesenen.";
         assertAll(
                             () -> assertEquals(1, code, err.toString()),
                             () -> assertTrue(err.toString().contains(refused), err.toString()),
@@ -913,7 +913,7 @@ class ReportsCommandTest {
 
         int code = execute("reports", "open", missingId);
         assertEquals(1, code);
-        var line = missingId + " is no report of this machine; reports lists the unread ones.";
+        var line = missingId + " is no report of this machine; pm-operator reports lists the unread ones.";
         assertTrue(err.toString().contains(line), err.toString());
         assertFalse(out.toString().contains(line), out.toString());
     }

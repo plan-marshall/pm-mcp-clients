@@ -144,6 +144,8 @@ class CatalogueReferenceTest {
             keys.add("onboard.settings.documents." + mode.wireValue());
             keys.add("onboard.settings.documents." + mode.wireValue() + "_text");
         }
+        // RefusalRenderer.local composes the fix line of a refusal from the refusal's own key
+        keys.add("operator.credentials.not_present.fix");
         return keys;
     }
 

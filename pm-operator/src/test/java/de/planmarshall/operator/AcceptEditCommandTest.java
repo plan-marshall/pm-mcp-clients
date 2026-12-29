@@ -363,7 +363,7 @@ class AcceptEditCommandTest {
                                 "/api/v1/projects/" + project + "/stores/accept-edit", null, 200, accepted()));
 
             assertEquals(1, execute("accept-edit", "workspace", "grants.jsonl", "--project", project));
-            assertTrue(err.toString().contains("Store not found: grants.jsonl"), err.toString());
+            assertTrue(err.toString().contains("No store at grants.jsonl"), err.toString());
         }
     }
 

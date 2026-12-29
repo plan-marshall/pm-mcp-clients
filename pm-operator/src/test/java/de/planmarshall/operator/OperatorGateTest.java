@@ -138,7 +138,7 @@ class OperatorGateTest {
 
             var ex = assertThrows(OperatorSecurityException.class, gate::verify);
 
-            assertEquals("Operatorische Aktionen werden hier abgelehnt: Dieses Terminal gehört zu einem"
+            assertEquals("Hier werden keine Bedienhandlungen angenommen: Dieses Terminal gehört zu einem"
                                 + " Coding-Agenten (CLAUDECODE ist gesetzt). Führe pm-operator in einem eigenen"
                                 + " Terminal aus.", ex.getMessage());
         }
@@ -295,7 +295,8 @@ class OperatorGateTest {
 
             assertAll(
                                 () -> assertEquals(0, code),
-                                () -> assertEquals("runtime   not running", out.toString().strip())
+                                () -> assertEquals("runtime   not running\nThe runtime is not running. pm-operator runtime start"
+                                                    + " starts it.", out.toString().strip())
             );
         }
     }

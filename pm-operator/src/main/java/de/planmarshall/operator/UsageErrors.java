@@ -12,6 +12,7 @@ package de.planmarshall.operator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.message.MessageCatalogue;
@@ -40,6 +41,13 @@ final class UsageErrors {
     /** How the parser's own sentence for a value of the wrong type begins. */
     private static final String INVALID_VALUE = "Invalid value for";
 
+    /**
+     * How the parser words a value its own converters refuse. A converter of a verb words its refusal
+     * itself (the least depth, the form of a time), and that sentence is kept.
+     */
+    private static final Pattern PARSER_WORDED = Pattern.compile(
+                        "' is not an? |cannot convert '|expected one of \\[");
+
     private UsageErrors() {
     }
 
@@ -60,7 +68,8 @@ final class UsageErrors {
         var argument = error.getArgSpec();
         var value = error.getValue();
         var message = error.getMessage();
-        if (argument != null && value != null && message != null && message.startsWith(INVALID_VALUE)) {
+        if (argument != null && value != null && message != null && message.startsWith(INVALID_VALUE)
+                            && PARSER_WORDED.matcher(message).find()) {
             return format(context, "invalid_value", command,
                                 Map.of("value", TerminalSanitizer.sanitizeLine(value).strip(), OPTION, label(argument)));
         }

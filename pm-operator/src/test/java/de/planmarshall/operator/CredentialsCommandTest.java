@@ -302,8 +302,8 @@ class CredentialsCommandTest {
         var code = run(context(""), "credentials", "rotate", "github", "--yes");
         assertAll(
                             () -> assertEquals(PmOperator.EXIT_FAILURE, code),
-                            () -> assertTrue(err.toString().contains(
-                                                "No entry github exists; credentials set enters a new token."), err.toString()),
+                            () -> assertTrue(TestText.plain(err.toString()).contains("✗ No entry called github\n"
+                                                + "→ pm-operator credentials set github enters a new token."), err.toString()),
                             () -> assertFalse(out.toString().contains("No entry github exists"), out.toString()));
     }
 
@@ -343,8 +343,8 @@ class CredentialsCommandTest {
         var code = run(context(""), "credentials", "status", "github");
         assertAll(
                             () -> assertEquals(PmOperator.EXIT_FAILURE, code),
-                            () -> assertTrue(err.toString().contains(
-                                                "No entry github exists; credentials set enters a new token."), err.toString()),
+                            () -> assertTrue(TestText.plain(err.toString()).contains("✗ No entry called github\n"
+                                                + "→ pm-operator credentials set github enters a new token."), err.toString()),
                             () -> assertFalse(out.toString().contains("No entry github exists"), out.toString()));
     }
 

@@ -334,7 +334,9 @@ class OperatorDialogueAndCommandRolesTest {
         assertAll(
                             () -> assertTrue(coloured.contains("\u001b[1mReports · 3 unread\u001b[0m"),
                                                 "expected PLACE (1m) on the title: " + coloured),
-                            () -> assertFalse(COLOUR_SGR.matcher(coloured).find(),
+                            () -> assertTrue(coloured.contains("\u001b[31m✗\u001b[0m R-999 is no report"),
+                                                "expected DANGER on the mark of the refused id: " + coloured),
+                            () -> assertFalse(COLOUR_SGR.matcher(coloured.replace("\u001b[31m✗\u001b[0m", "✗")).find(),
                                                 "report words without a leading glyph stay default: " + coloured),
                             () -> assertFalse(coloured.contains("\u001b[2m"), "no text is faint: " + coloured),
                             () -> assertTrue(TestText.plain(coloured).contains("ended: merged"),

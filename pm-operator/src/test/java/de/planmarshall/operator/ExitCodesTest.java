@@ -255,6 +255,14 @@ class ExitCodesTest {
                         "recipe", "its sub-verbs need a recipe corpus this checkout does not install",
                         "roles", "its sub-verbs read the role set this machine does not install");
 
+    /**
+     * The verbs that have no refusal, each with the reason: nothing of a state can stop them, so
+     * what stops them is a wrong line, which is their usage case.
+     */
+    private static final Map<String, String> NO_REFUSAL = Map.of(
+                        "completion", "it prints a script and asks neither the runtime nor the machine: a shell"
+                                            + " without a script is a wrong value and ends with 2");
+
     private static Map<String, VerbCases> registry() {
         var all = List.of(
                             new Cases("status")
@@ -366,12 +374,6 @@ class ExitCodesTest {
                             new Cases("completion")
                                                 .usage("bash", UNKNOWN_OPTION_TOKEN)
                                                 .success(ExitCodesTest::noRuntime, "bash")
-                                                .refusal(ExitCodesTest::noRuntime, test -> RefusalRenderer.linesOf(
-                                                                                        test.locale(), new OperatorRefusedException(
-                                                                                                            MessageCatalogue.format(test.locale(),
-                                                                                                                                "operator.completion.usage.unsupported",
-                                                                                                                                Map.of("shell", "fish")))),
-                                                                    "fish")
         );
         var registry = new LinkedHashMap<String, VerbCases>();
         for (var cases : all) {
@@ -408,7 +410,7 @@ class ExitCodesTest {
     }
 
     static Stream<Arguments> refusalRows() {
-        return rows(VerbCases::refusal);
+        return rows(VerbCases::refusal).filter(row -> !NO_REFUSAL.containsKey((String) row.get()[1]));
     }
 
     static Stream<Arguments> usageRows() {
@@ -702,7 +704,8 @@ class ExitCodesTest {
         assertAll(REGISTRY.entrySet().stream().map(entry -> (Executable) () -> {
             var cases = entry.getValue();
             assertFalse(cases.success().isEmpty(), entry.getKey() + " has no success case");
-            assertFalse(cases.refusal().isEmpty(), entry.getKey() + " has no refusal case");
+            assertEquals(NO_REFUSAL.containsKey(entry.getKey()), cases.refusal().isEmpty(),
+                                entry.getKey() + " has no refusal case, or has one and is named as having none");
             assertFalse(cases.usage().isEmpty(), entry.getKey() + " has no usage case");
         }));
     }
@@ -866,7 +869,7 @@ class ExitCodesTest {
             assertEquals(4, code, streams());
             var expected = String.join("\n",
                                 "\u2717 " + MessageCatalogue.format(locale(), "operator.gate.agent.title",
-                                                    Map.of("act", "stop")),
+                                                    Map.of("act", "runtime stop")),
                                 MessageCatalogue.format(locale(), "operator.gate.agent.cause", Map.of("marker", marker)),
                                 "\u2192 " + MessageCatalogue.format(locale(), "operator.gate.agent.fix", Map.of()));
             assertEquals(expected, TestText.plain(err.toString()).strip(), streams());
@@ -894,7 +897,7 @@ class ExitCodesTest {
             assertEquals(4, code, streams());
             var expected = String.join("\n",
                                 "\u2717 " + MessageCatalogue.format(locale(), "operator.gate.terminal.title",
-                                                    Map.of("act", "stop")),
+                                                    Map.of("act", "runtime stop")),
                                 MessageCatalogue.format(locale(), "operator.gate.terminal.cause", Map.of()),
                                 "\u2192 " + MessageCatalogue.format(locale(), "operator.gate.terminal.fix", Map.of()));
             assertEquals(expected, TestText.plain(err.toString()).strip(), streams());

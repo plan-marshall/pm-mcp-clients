@@ -353,7 +353,7 @@ class ProjectCommandTest {
         int code = execute("project", "nonexistent");
         assertAll(
                             () -> assertEquals(1, code),
-                            () -> assertTrue(err.toString().contains("Project nonexistent not found."), err.toString()),
+                            () -> assertTrue(TestText.plain(err.toString()).contains("✗ No project called nonexistent"), err.toString()),
                             () -> assertFalse(out.toString().contains("not found"), out.toString())
         );
     }
@@ -394,7 +394,7 @@ class ProjectCommandTest {
         int code = executeGerman("project", projectId);
         assertAll(
                             () -> assertEquals(1, code),
-                            () -> assertTrue(err.toString().contains("Projekt " + projectId + " nicht gefunden."),
+                            () -> assertTrue(TestText.plain(err.toString()).contains("✗ Kein Projekt namens " + projectId),
                                                 err.toString()),
                             () -> assertFalse(out.toString().contains("nicht gefunden"), out.toString())
         );
@@ -1142,7 +1142,7 @@ class ProjectCommandTest {
 
         assertAll(
                             () -> assertEquals(1, code),
-                            () -> assertTrue(err.toString().contains(project + " not found."), err.toString()));
+                            () -> assertTrue(TestText.plain(err.toString()).contains("✗ No project called " + project), err.toString()));
     }
 
     @Test
