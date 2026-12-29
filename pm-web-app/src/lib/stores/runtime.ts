@@ -1140,6 +1140,15 @@ function openWithoutSecret(): void {
   else openUnpaired();
 }
 
+/** Listens once for a code that arrives in the address of the open app. */
+function listenToHash(): void {
+  if (hashListenerRegistered) return;
+  window.addEventListener('hashchange', () => {
+    void checkUrlHashForCode();
+  });
+  hashListenerRegistered = true;
+}
+
 /**
  * Starts the runtime: the pairing probe, the status read, the route and the shared stream.
  *
@@ -1150,13 +1159,7 @@ export async function initRuntime(keepLive = false): Promise<void> {
   // fragment is a write of this load, and it must not make the load look app-created.
   const fromOutside = openedFromOutside();
   const stopsAtStart = recoveryStops;
-  if (!hashListenerRegistered) {
-    window.addEventListener('hashchange', () => {
-      void checkUrlHashForCode();
-    });
-    hashListenerRegistered = true;
-  }
-
+  listenToHash();
   listenToClient();
 
   const hasCodeInHash = await checkUrlHashForCode();

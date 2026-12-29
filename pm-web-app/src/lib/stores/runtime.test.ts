@@ -846,7 +846,7 @@ describe('the remembered place at the start', () => {
     await opened;
     expect(get(runtimeStore).currentRoute).toBe('projects');
     expect(window.location.pathname).toBe('/projects');
-    expect(window.history.length).toBe(entries);
+    expect(window.history).toHaveLength(entries);
   });
 
   it('keeps the project a person selected in Running work while the projects were being read', async () => {
@@ -1091,7 +1091,7 @@ describe('leaving an object that is gone', () => {
     expect(window.location.pathname + window.location.search).toBe(
       '/overview?project=pm-mcp-clients',
     );
-    expect(window.history.length).toBe(entries);
+    expect(window.history).toHaveLength(entries);
     expect(get(runtimeStore)).toMatchObject({
       currentRoute: 'overview',
       lensProject: 'pm-mcp-clients',
