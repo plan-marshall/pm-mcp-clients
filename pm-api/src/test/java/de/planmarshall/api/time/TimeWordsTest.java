@@ -264,8 +264,8 @@ class TimeWordsTest {
                         StandardCharsets.UTF_8)));
 
                 assertAll(
-                        () -> assertEquals(Set.copyOf(JsonTree.asArray(table.get("hold_reasons"))),
-                                StateSentence.HOLD_REASONS),
+                        () -> assertEquals(
+                                StateSentence.HOLD_REASONS, Set.copyOf(JsonTree.asArray(table.get("hold_reasons")))),
                         () -> assertEquals(JsonTree.asArray(table.get("groups")),
                                 Arrays.stream(TimeGroup.values()).map(TimeGroup::wire).toList()));
             }
