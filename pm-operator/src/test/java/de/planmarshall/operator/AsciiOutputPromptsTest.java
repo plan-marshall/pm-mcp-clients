@@ -771,17 +771,17 @@ class AsciiOutputPromptsTest {
         var context = new OperatorContext(env, tempDir, true,
                             new ClientEnvironment("de_DE.UTF-8", false, List.of(), env),
                             () -> new DumbTerminal(
-                                                new ByteArrayInputStream("x\nb\n".getBytes(StandardCharsets.UTF_8)),
-                                                termOut),
+                                                new ByteArrayInputStream("?\nz\n".getBytes(StandardCharsets.UTF_8)), termOut),
                             null);
 
         PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err),
                             "web", "devices", "revoke", "dev-1");
 
         var bytes = termOut.toByteArray();
-        var text = new String(bytes, StandardCharsets.UTF_8);
+        var text = out.toString();
         assertAll(
-                            () -> assertAllAscii(bytes, "WebCommand revoke help"),
+                            () -> assertAllAscii(bytes, "WebCommand revoke prompt"),
+                            () -> assertAllAscii(text.getBytes(StandardCharsets.UTF_8), "WebCommand revoke help"),
                             () -> assertTrue(text.contains("bestaetigt"),
                                                 "the German revoke help reached the terminal, converted: " + text));
     }

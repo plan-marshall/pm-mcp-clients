@@ -115,17 +115,13 @@ public final class SweepCommand implements Callable<Integer> {
     private String applyArguments() {
         var parts = new ArrayList<String>();
         if (project != null && !project.isBlank() && !".".equals(project)) {
-            parts.add(shellQuote(OutputSafety.stripControlSequences(project)));
+            parts.add(OutputSafety.shellQuote(OutputSafety.stripControlSequences(project)));
         }
         if (machine) {
             parts.add("--machine");
         }
         parts.add("--apply");
         return String.join(" ", parts);
-    }
-
-    private static String shellQuote(String value) {
-        return "'" + value.replace("'", "'\\''") + "'";
     }
 
     private int applySweep(PrintWriter out, String locale, String query) throws IOException {

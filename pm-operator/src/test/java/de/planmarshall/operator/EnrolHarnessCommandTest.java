@@ -171,10 +171,10 @@ class EnrolHarnessCommandTest {
         executable("claude", "2.4.1", 0);
         var server = fixture.start((request, response) -> response.send(404, null, ""));
 
-        assertEquals(1, execute("n\n", "enrol-harness", "claude"));
+        assertEquals(0, execute("n\n", "enrol-harness", "claude"));
 
-        assertTrue(err.toString().contains("The harness was not enrolled"), err.toString());
-        assertFalse(out.toString().contains("The harness was not enrolled"), out.toString());
+        assertTrue(out.toString().contains("The harness was not enrolled"), out.toString());
+        assertEquals("", err.toString());
         assertNotNull(server.awaitRequest(Duration.ofSeconds(1)), "the recorded values are read");
         assertEquals(1, server.requests().size(), "no enrolment request may be sent");
     }

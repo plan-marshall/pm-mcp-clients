@@ -14,7 +14,9 @@ plan-marshall is running. This machine is not set up yet.
     6  Providers    the git hosts, CI and analysis services this machine uses
     7  Plans        how plans run unless a project says otherwise
 
-Where do you want to set it up?   w) in the web app [Enter]   h) here, in the te rminal   ?   › q
+Where do you want to set it up?   w) in the web app [Enter]
+h) here, in the terminal   q) leave   ?   › q
+Left the machine setup. Nothing was sent. Enter continues the setup.
 pm-mcpd unknown running · web paired · 7 unread reports
 ! 0 need you   ▶ 0 run   ‖ 0 paused
 pm › config
@@ -34,7 +36,8 @@ Settings · How this machine is set up
   11) Documents             Ask each time
   12) Paired devices        3 devices · network listener on
   13) Cleanup               30 days, reminder 3 days
-Open: 1-13   q) leave   ?   › q
+1-13) open   q) leave   ?   › q
+Left the settings. Nothing was sent.
 pm › web devices
 Paired devices · The browsers that can act on this machine
     1) Firefox on mbp-oliver   dev-1   paired 12 May from loopback   last used 1 d ago
@@ -50,5 +53,6 @@ The consents you said not to ask again
          Mon 09:12 · Firefox
 
 A withdrawn consent is asked again the next time its action runs.
-Withdraw: 1-2   q) leave   ?   › q
+1-2) withdraw   q) leave   ?   › q
+Left the consents. Nothing was sent.
 pm › exit

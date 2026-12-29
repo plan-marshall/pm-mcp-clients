@@ -846,8 +846,8 @@ class ProjectCommandTest {
                             () -> assertTrue(output.contains("3 plans, each ended as released and archived; 1 epic"), output),
                             () -> assertTrue(output.contains("What stays"), output),
                             () -> assertTrue(output.contains("Afterwards"), output),
-                            () -> assertTrue(output.contains("Type y or n."), output),
-                            () -> assertTrue(output.contains("Reason"), output)
+                            () -> assertTrue(output.contains(" is not offered here: y, n, q, ?"), output),
+                            () -> assertTrue(output.contains("Reason   Skip? [Enter]"), output)
         );
     }
 
@@ -909,7 +909,7 @@ class ProjectCommandTest {
         int code = executeWithInput("", "project", "unenrol", "my-app");
 
         assertAll(
-                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertEquals(3, code, err.toString()),
                             () -> assertTrue(server.requests().stream()
                                                                     .noneMatch(r -> r.target().endsWith("/unenrol")),
                                                 "nothing is sent"));
@@ -929,7 +929,7 @@ class ProjectCommandTest {
         int code = executeWithInput("", "project", "release", "my-app");
 
         assertAll(
-                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertEquals(3, code, err.toString()),
                             () -> assertTrue(server.requests().stream()
                                                                     .noneMatch(r -> r.target().endsWith("/release")),
                                                 "nothing is sent"));

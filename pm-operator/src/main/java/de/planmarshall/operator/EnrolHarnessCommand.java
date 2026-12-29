@@ -16,15 +16,14 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.Callable;
-import org.jline.reader.EndOfFileException;
 import org.jline.reader.LineReaderBuilder;
-import org.jline.reader.UserInterruptException;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.resource.HarnessEnrolmentResource;
+import de.planmarshall.operator.dialogue.ChoicePrompt;
 import de.planmarshall.operator.tui.Glyphs;
 
 import picocli.CommandLine.Command;
@@ -120,9 +119,9 @@ public final class EnrolHarnessCommand implements Callable<Integer> {
                 return 3;
             }
             if (!confirm(out, locale)) {
-                err.println(MessageCatalogue.get(locale, "enrolment.harness.declined"));
-                err.flush();
-                return 1;
+                out.println(MessageCatalogue.get(locale, "enrolment.harness.declined"));
+                out.flush();
+                return 0;
             }
         }
 
@@ -245,21 +244,10 @@ public final class EnrolHarnessCommand implements Callable<Integer> {
     private boolean confirm(PrintWriter out, String locale) throws IOException {
         try (var lease = context.openTerminal()) {
             var reader = LineReaderBuilder.builder().terminal(lease.terminal()).build();
-            String line;
-            try {
-                line = reader.readLine(AsciiOutput.text(context,
-                                    MessageCatalogue.get(locale, "enrolment.harness.confirm") + " " + Glyphs.CHEVRON + " "));
-            } catch (UserInterruptException _) {
-                // The interrupt is the exit-code table's 130, not a declined confirmation.
-                throw StartPrompt.InterruptException.announcedAt(out, locale, "operator.dialogue.label.enrol_harness");
-            } catch (EndOfFileException _) {
-                return false;
-            }
-            if (line == null) {
-                return false;
-            }
-            var answer = line.trim().toLowerCase(Locale.ROOT);
-            return answer.startsWith("y") || answer.startsWith("j");
+            return new ChoicePrompt(reader, out, locale, "enrol-harness")
+                                .title(MessageCatalogue.get(locale, "enrolment.harness.confirm"))
+                                .leaveLabel(MessageCatalogue.get(locale, "operator.dialogue.label.enrol_harness"))
+                                .askConsent();
         }
     }
 

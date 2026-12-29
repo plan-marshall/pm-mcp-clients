@@ -19,9 +19,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.Callable;
-import org.jline.reader.EndOfFileException;
 import org.jline.reader.LineReaderBuilder;
-import org.jline.reader.UserInterruptException;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.http.HttpRequest;
@@ -351,15 +349,10 @@ public final class RolesCommand implements Callable<Integer> {
                     out.flush();
                     return 3;
                 }
-                var consent = confirm(out, locale);
-                if (consent == Consent.LEFT) {
-                    // leaving the confirmation is no answer: nothing was run and nothing is declined
-                    return 3;
-                }
-                if (consent == Consent.NO) {
-                    err.println(text(locale, "operator.roles.qualify.declined"));
-                    err.flush();
-                    return 1;
+                if (!confirm(out, locale)) {
+                    out.println(text(locale, "operator.roles.qualify.declined"));
+                    out.flush();
+                    return 0;
                 }
             }
 
@@ -395,53 +388,21 @@ public final class RolesCommand implements Callable<Integer> {
             throw new OperatorRefusedException("roles qualify " + safeRole, response);
         }
 
-        /** The answers of the qualification's confirmation: yes, an explicit no, or leaving it unanswered. */
-        private enum Consent {YES, NO, LEFT}
-
         /**
-         * Asks the confirmation as every consent is asked ({@code 03-dialogues.adoc#keys}):
-         * {@code y}/{@code n} in the interface language ({@code j}/{@code n} in German), an empty or
-         * an unoffered answer named and asked again, and {@code q} ({@code v}) or the end of the
-         * input leaving with nothing sent. {@code Ctrl+C} ends the run as an interrupt (exit code
-         * {@code 130}).
+         * Asks the confirmation as every consent is asked ({@code 03-dialogues.adoc#keys}); leaving it
+         * is no answer, so nothing is run and nothing is declined.
          *
          * @param out    the verb's writer
          * @param locale the interface locale
-         * @return the answer: yes, an explicit no, or the confirmation left unanswered
+         * @return whether the qualification may run
          */
-        private Consent confirm(PrintWriter out, String locale) throws IOException {
-            var yesKey = locale.toLowerCase(Locale.ROOT).startsWith("de") ? "j" : "y";
-            var prompt = AsciiOutput.text(context, text(locale, "operator.roles.qualify.confirm") + "  "
-                                + text(locale, "operator.dialogue.consent.prompt_yn") + "   " + ChoicePrompt.leaveKey(locale) + ") "
-                                + text(locale, "operator.dialogue.leave") + "   " + Glyphs.CHEVRON + " ");
+        private boolean confirm(PrintWriter out, String locale) throws IOException {
             try (var lease = context.openTerminal()) {
                 var reader = LineReaderBuilder.builder().terminal(lease.terminal()).build();
-                while (true) {
-                    String line;
-                    try {
-                        line = reader.readLine(prompt);
-                    } catch (UserInterruptException _) {
-                        // The interrupt is the exit-code table's 130, not a declined confirmation.
-                        throw StartPrompt.InterruptException.announcedAt(out, locale, "operator.dialogue.label.qualify");
-                    } catch (EndOfFileException _) {
-                        return Consent.LEFT;
-                    }
-                    var answer = line.trim();
-                    if (yesKey.equalsIgnoreCase(answer)) {
-                        return Consent.YES;
-                    }
-                    if ("n".equalsIgnoreCase(answer)) {
-                        return Consent.NO;
-                    }
-                    if (ChoicePrompt.isLeave(locale, answer)) {
-                        return Consent.LEFT;
-                    }
-                    out.println(MessageCatalogue.format(locale, answer.isEmpty()
-                                                            ? "operator.dialogue.consent.type_yn" : "operator.dialogue.not_offered",
-                                        Map.of("input", OutputSafety.stripControlSequences(answer),
-                                                            "offered", yesKey + ", n, " + ("j".equals(yesKey) ? "v" : "q"))));
-                    out.flush();
-                }
+                return new ChoicePrompt(reader, out, locale, VERB_QUALIFY)
+                                    .title(text(locale, "operator.roles.qualify.confirm"))
+                                    .leaveLabel(text(locale, "operator.dialogue.label.qualify"))
+                                    .askConsent();
             }
         }
 

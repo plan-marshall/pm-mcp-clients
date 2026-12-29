@@ -479,13 +479,12 @@ class WebDevicesCommandTest {
         var terminalOut = new ByteArrayOutputStream();
         var context = createContext("", terminalOut);
         var writer = new StringWriter();
-        var cmd = new CommandLine(new WebCommand.DevicesCommand(context));
-        cmd.setOut(new PrintWriter(writer));
 
-        int code = cmd.execute("revoke", deviceId);
+        int code = PmOperator.execute(context, new PrintWriter(writer), new PrintWriter(writer), "web", "devices",
+                            "revoke", deviceId);
 
         assertAll(
-                            () -> assertEquals(0, code, "leaving the prompt is the dialogue rule's 0"),
+                            () -> assertEquals(3, code, "an ended input leaves the prompt"),
                             () -> assertEquals(0, deletes.get(), "an unread prompt never confirms the DELETE"),
                             () -> assertTrue(terminalOut.toString(StandardCharsets.UTF_8).contains("Revoke?"),
                                                 "revoke prompt must be reached")
@@ -516,13 +515,12 @@ class WebDevicesCommandTest {
         var terminalOut = new ByteArrayOutputStream();
         var context = createFailingReadContext(terminalOut);
         var writer = new StringWriter();
-        var cmd = new CommandLine(new WebCommand.DevicesCommand(context));
-        cmd.setOut(new PrintWriter(writer));
 
-        int code = cmd.execute("revoke", deviceId);
+        int code = PmOperator.execute(context, new PrintWriter(writer), new PrintWriter(writer), "web", "devices",
+                            "revoke", deviceId);
 
         assertAll(
-                            () -> assertEquals(0, code, "a read that failed leaves as b does: " + writer),
+                            () -> assertEquals(3, code, "a read that failed leaves the prompt: " + writer),
                             () -> assertEquals(0, deletes.get(), "an unread prompt never confirms the DELETE"),
                             () -> assertTrue(terminalOut.toString(StandardCharsets.UTF_8).contains("Revoke?"),
                                                 "revoke prompt must be reached")
@@ -563,12 +561,12 @@ class WebDevicesCommandTest {
         assertAll(
                             () -> assertEquals(0, code),
                             () -> assertTrue(p1 >= 0 && p2 > p1, "prompt must appear twice (initial and re-prompt after help)"),
-                            () -> assertTrue(termText.contains("Enter confirms the revocation. b or back leaves without changes."), termText)
+                            () -> assertTrue(writer.toString().contains("Enter confirms the revocation. b goes back without changes."), writer.toString())
         );
     }
 
     @Test
-    @DisplayName("typing unexpected string at revoke prompt shows help and re-prompts before leaving on b")
+    @DisplayName("an input the revoke prompt does not offer is answered with its keys, and b goes back")
     void unexpectedStringAtRevokePromptShowsHelp() throws Exception {
         PmOperatorTest.writeLiveRecord(fixture);
         var deviceId = Generators.letterStrings(4, 8).next();
@@ -598,7 +596,7 @@ class WebDevicesCommandTest {
         assertAll(
                             () -> assertEquals(0, code),
                             () -> assertTrue(p3 >= 0 && p4 > p3, "prompt must appear twice (initial and re-prompt after help)"),
-                            () -> assertTrue(termText.contains("Enter confirms the revocation. b or back leaves without changes."), termText)
+                            () -> assertTrue(writer.toString().contains("no is not offered here: Enter, b, q, ?"), writer.toString())
         );
     }
 

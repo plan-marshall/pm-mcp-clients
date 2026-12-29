@@ -13,7 +13,6 @@ import java.io.IOException;
 import java.io.PrintWriter;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.Callable;
@@ -36,6 +35,7 @@ import de.planmarshall.api.overview.FindMatch;
 import de.planmarshall.api.overview.FindPage;
 import de.planmarshall.api.overview.WorkLocation;
 import de.planmarshall.operator.dialogue.ChoicePrompt;
+import de.planmarshall.operator.dialogue.PromptKeys;
 import de.planmarshall.operator.overview.OverviewFormatting;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.Style;
@@ -57,8 +57,7 @@ import picocli.CommandLine.Spec;
  *
  * <p>The verb is a read: it opens no act, so it runs without the operator checks. In a terminal the
  * matches are a choice, and selecting one opens it where it belongs — the plan view, the epic view,
- * the decision, or the report; a project match lists its project, filtered, because no verb opens
- * one project, and the explorer is that project's one view. {@code --print} prints and exits.
+ * the decision, the report, or the project. {@code --print} prints and exits.
  */
 @Command(name = "find", description = "Goes to work by name: part of an id or a title, or a pull request number.")
 @OperatorVerb
@@ -79,14 +78,8 @@ public final class FindCommand implements Callable<Integer> {
     /** The sub-verb of {@link #OPEN_REPORT} that opens one report. */
     static final String OPEN_REPORT_VERB = "open";
 
-    /** The verb that opens a project match; no verb opens one project, so the explorer filters. */
-    static final String OPEN_PROJECT = "projects";
-
-    /** The option of {@link #OPEN_PROJECT} that opens the one project in the explorer. */
-    static final String OPEN_PROJECT_FILTER = "--filter";
-
-    /** The word that leaves the choice without opening a match. */
-    static final String LEAVE = "q";
+    /** The verb that opens a project match. */
+    static final String OPEN_PROJECT = "project";
 
     /** The key that leaves the console's find field with nothing sent. */
     private static final int ESCAPE = 27;
@@ -374,7 +367,7 @@ public final class FindCommand implements Callable<Integer> {
             case EPIC -> List.of(OPEN_EPIC, id);
             case DECISION -> List.of(OPEN_DECISION, decisionAddress(match));
             case REPORT -> List.of(OPEN_REPORT, OPEN_REPORT_VERB, id);
-            case PROJECT -> List.of(OPEN_PROJECT, OPEN_PROJECT_FILTER, id);
+            case PROJECT -> List.of(OPEN_PROJECT, id);
         };
     }
 
@@ -400,57 +393,46 @@ public final class FindCommand implements Callable<Integer> {
     private int choose(FindPage page, String locale, PrintWriter out) throws IOException {
         var matches = page.matches();
         var style = OperatorStyle.of(context);
+        var keys = PromptKeys.of(locale).numbers(matches.size(),
+                            MessageCatalogue.format(locale, "operator.find.pick", Map.of()));
         try (var lease = context.openTerminal()) {
             var reader = LineReaderBuilder.builder().terminal(lease.terminal()).build();
             while (true) {
-                out.print(style.paint(Style.Role.PLACE,
-                                    MessageCatalogue.format(locale, "operator.find.choice",
-                                                        Map.of("count", matches.size()))) + StartPrompt.SUFFIX);
-                out.flush();
-                var line = readChoice(reader);
+                var line = readChoice(reader, AsciiOutput.text(context, keys.line(lease.terminal().getColumns())));
                 if (line == null || ChoicePrompt.isLeave(locale, line)) {
-                    // The operator left the choice before its done state (01-commands.adoc#exit-codes).
-                    return StartPrompt.EXIT_NOT_FINISHED;
+                    return left(new StartPrompt.StartLeftException(), out, locale);
                 }
-                var selected = numberOf(line, matches.size());
+                var selected = keys.match(line);
                 if (selected != null) {
-                    return open(matches.get(selected - 1), out, lease.terminal());
+                    return open(matches.get(Integer.parseInt(selected) - 1), out, lease.terminal());
                 }
-                out.println(style.paint(Style.Role.ATTENTION,
-                                    MessageCatalogue.format(locale, "operator.dialogue.not_offered",
-                                                        Map.of("input", TerminalSanitizer.sanitizeLine(line),
-                                                                            "offered", offered(matches.size(), locale)))));
+                out.println(style.paint(Style.Role.ATTENTION, notChosen(keys, locale, line)));
                 out.flush();
             }
         } catch (UserInterruptException _) {
-            return StartPrompt.EXIT_INTERRUPTED;
+            return left(new StartPrompt.InterruptException(), out, locale);
         }
     }
 
-    private static String offered(int count, String locale) {
-        return "1-" + count + ", " + leaveKey(locale);
+    private static int left(StartPrompt.StartLeftException left, PrintWriter out, String locale) {
+        return left.leave(out, locale, MessageCatalogue.format(locale, "operator.dialogue.label.find", Map.of()));
     }
 
-    /**
-     * @param locale the interface locale
-     * @return the key that leaves the choice, as the catalogue text names it
-     */
-    static String leaveKey(String locale) {
-        return locale.toLowerCase(Locale.ROOT).startsWith("de") ? "v" : LEAVE;
-    }
-
-    private static @Nullable Integer numberOf(String line, int count) {
-        try {
-            var number = Integer.parseInt(line);
-            return number >= 1 && number <= count ? number : null;
-        } catch (NumberFormatException _) {
-            return null;
+    /** What a line that opens nothing is answered with: the explanation, or the keys the choice takes. */
+    private static String notChosen(PromptKeys keys, String locale, String line) {
+        if ("?".equals(line)) {
+            return MessageCatalogue.format(locale, "operator.find.explain", Map.of());
         }
+        if (line.isEmpty()) {
+            return MessageCatalogue.format(locale, "operator.dialogue.enter_no_default", Map.of());
+        }
+        return MessageCatalogue.format(locale, "operator.dialogue.not_offered",
+                            Map.of("input", TerminalSanitizer.sanitizeLine(line), "offered", keys.offered()));
     }
 
-    private static @Nullable String readChoice(LineReader reader) {
+    private static @Nullable String readChoice(LineReader reader, String prompt) {
         try {
-            return reader.readLine("").strip();
+            return reader.readLine(PromptKeys.drawn(prompt)).strip();
         } catch (EndOfFileException _) {
             return null;
         }

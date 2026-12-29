@@ -274,7 +274,7 @@ class ExitCodesTest {
                                                 .refusal(ExitCodesTest::recordUnidentifiableRuntime,
                                                                     ExitCodesTest::drainNotIdentifiable),
                             new Cases("config")
-                                                .success(ExitCodesTest::serveReadsAndLeave)
+                                                .success(ExitCodesTest::serveReads, "show")
                                                 .refusal()
                                                 .refusal("show"),
                             new Cases("catalogue")
@@ -308,7 +308,7 @@ class ExitCodesTest {
                                                 .refusal("watches", ID)
                                                 .refusal("settings", ID),
                             new Cases("epic")
-                                                .success(ExitCodesTest::serveReads, "findings", ID)
+                                                .success(ExitCodesTest::serveReadsAndDecline, "findings", ID)
                                                 .refusal(ID)
                                                 .refusal("findings", ID)
                                                 .refusal("watches", ID),
@@ -486,7 +486,8 @@ class ExitCodesTest {
             } else if ("/api/v1/reports".equals(target)) {
                 response.json(200, "{\"unread_count\":0,\"items\":[]}");
             } else if ("/api/v1/config".equals(target)) {
-                response.json(200, "[]");
+                response.json(200, "[{\"key\":\"web.port\",\"value\":" + Generators.integers(1024, 65_535).next()
+                                    + ",\"origin\":\"machine\",\"revision\":" + Generators.integers(1, 99).next() + "}]");
             } else if (decision.equals(target) && get) {
                 response.json(200, test.decision());
             } else if (target.startsWith(decision + "/")) {
@@ -511,9 +512,9 @@ class ExitCodesTest {
         }, decision));
     }
 
-    /** Serves the reads, and the operator types {@code q} at the first prompt the verb draws. */
-    private static void serveReadsAndLeave(ExitCodesTest test) throws IOException {
-        test.terminalInput = "q\n".getBytes(StandardCharsets.UTF_8);
+    /** Serves the reads, and the operator types {@code n} at the first prompt the verb draws. */
+    private static void serveReadsAndDecline(ExitCodesTest test) throws IOException {
+        test.terminalInput = "n\n".getBytes(StandardCharsets.UTF_8);
         serveReads(test);
     }
 

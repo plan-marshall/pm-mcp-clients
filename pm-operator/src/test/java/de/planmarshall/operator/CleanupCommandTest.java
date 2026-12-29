@@ -52,6 +52,7 @@ import de.planmarshall.api.system.CleanupResidue;
 import de.planmarshall.api.system.CleanupSummary;
 import de.planmarshall.api.testsupport.RuntimeFixture;
 import de.planmarshall.operator.dialogue.ChoicePrompt;
+import de.planmarshall.operator.tui.VirtualScreenTerminal;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -61,7 +62,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import picocli.CommandLine;
@@ -812,7 +812,7 @@ class CleanupCommandTest {
         var command = new CleanupCommand(new OperatorContext(fixture.environment(), tempDir, true),
                             (state, leave, writer) -> new ChoicePrompt(new BufferedReader(new StringReader(answer)),
                                                 writer, "en", state).leaveLabel(leave),
-                            (question, state, writer) -> null);
+                            (question, explanation, state, writer) -> null);
         var commandLine = new CommandLine(command);
         commandLine.setOut(new PrintWriter(out));
         commandLine.setErr(new PrintWriter(err));
@@ -1210,7 +1210,7 @@ class CleanupCommandTest {
                             (state, leave, writer) -> new ChoicePrompt(
                                                 new BufferedReader(new StringReader(answers.peek() == null ? "q\n" : answers.poll())),
                                                 new PrintWriter(out), "en", state).leaveLabel(leave),
-                            (question, state, writer) -> freeText.poll());
+                            (question, explanation, state, writer) -> freeText.poll());
         PmOperatorTest.writeLiveRecord(fixture);
         fixture.start((request, response) -> response.json(200, JsonTree.write(job.toMap())));
 
@@ -1234,7 +1234,7 @@ class CleanupCommandTest {
                             (state, leave, writer) -> new ChoicePrompt(
                                                 new BufferedReader(new StringReader(answers.peek() == null ? "q\n" : answers.poll())),
                                                 new PrintWriter(out), "en", state).leaveLabel(leave),
-                            (question, state, writer) -> "");
+                            (question, explanation, state, writer) -> "");
         PmOperatorTest.writeLiveRecord(fixture);
         fixture.start((request, response) -> {
             if ("/api/v1/system/cleanup/cln-0007/delete".equals(request.target())) {
@@ -1269,7 +1269,7 @@ class CleanupCommandTest {
                             (state, leave, writer) -> new ChoicePrompt(
                                                 new BufferedReader(new StringReader(answers.peek() == null ? "q\n" : answers.poll())),
                                                 writer, locale, state).leaveLabel(leave),
-                            (q, state, writer) -> "");
+                            (q, explanation, state, writer) -> "");
         PmOperatorTest.writeLiveRecord(fixture);
         fixture.start((request, response) -> response.json(200, JsonTree.write(job.toMap())));
 
@@ -1298,7 +1298,7 @@ class CleanupCommandTest {
                             (state, leave, writer) -> new ChoicePrompt(
                                                 new BufferedReader(new StringReader(answers.peek() == null ? "q\n" : answers.poll())),
                                                 new PrintWriter(out), "en", state).leaveLabel(leave),
-                            (question, state, writer) -> "");
+                            (question, explanation, state, writer) -> "");
         PmOperatorTest.writeLiveRecord(fixture);
         fixture.start((request, response) -> {
             if (request.target().endsWith("/delete")) {
@@ -1336,11 +1336,34 @@ class CleanupCommandTest {
                                 && !target.contains("plan:")), targets.toString());
         }
 
-        @ParameterizedTest(name = "o answered ''{0}'' opens nothing")
-        @NullAndEmptySource
-        @ValueSource(strings = "q")
-        @DisplayName("o left at once, answered empty, or at the end of input opens nothing and says nothing")
-        void openLeftOpensNothing(@Nullable String answer) throws Exception {
+        @ParameterizedTest(name = "{0} and then q")
+        @ValueSource(strings = {"x", "o"})
+        @DisplayName("CR2-137: leaving at a prompt that takes a number names the cleanup and exits 3")
+        void leftAtTheNumber(String key) throws Exception {
+            var job = JsonTree.write(sampleJob().toMap());
+            PmOperatorTest.writeLiveRecord(fixture);
+            var server = fixture.start((request, response) -> response.json(200, job));
+            try (var screen = VirtualScreenTerminal.create(160, 40)) {
+                screen.type(key + "\nq\n");
+                screen.endOfInput();
+                var context = new OperatorContext(fixture.environment(), tempDir, true,
+                                    ClientEnvironment.capture(fixture.environment()), screen::terminal, null);
+                context.setConsoleActive(true);
+
+                int code = PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), "cleanup");
+
+                assertAll(
+                                    () -> assertEquals(3, code, out.toString() + err),
+                                    () -> assertTrue(out.toString().contains("Left the cleanup. Nothing was sent."), out.toString()),
+                                    () -> assertTrue(server.requests().stream().noneMatch(request -> "POST".equals(request.method())),
+                                                        server.requests().toString())
+                );
+            }
+        }
+
+        @Test
+        @DisplayName("o answered empty opens nothing and says nothing")
+        void openAnsweredEmptyOpensNothing() throws Exception {
             var items = List.of(new CleanupItemEntry("fix-relay", "plan", "fix-relay", "merged", "12 Sep", 1L, 0, 0, null));
             var requests = new AtomicInteger();
             PmOperatorTest.writeLiveRecord(fixture);
@@ -1349,7 +1372,7 @@ class CleanupCommandTest {
                 response.send(404, null, "");
             });
 
-            commandAnswering(answer).openItem(new PrintWriter(out), new PrintWriter(err), items);
+            commandAnswering("").openItem(new PrintWriter(out), new PrintWriter(err), items);
 
             assertAll(
                                 () -> assertEquals(0, requests.get()),
@@ -1379,7 +1402,7 @@ class CleanupCommandTest {
                                 (state, leave, writer) -> new ChoicePrompt(
                                                     new BufferedReader(new StringReader(answers.peek() == null ? "q\n" : answers.poll())),
                                                     new PrintWriter(out), "en", state).leaveLabel(leave),
-                                (question, state, writer) -> null);
+                                (question, explanation, state, writer) -> "");
             PmOperatorTest.writeLiveRecord(fixture);
             fixture.start((request, response) -> {
                 if (request.target().endsWith("/delete")) {
@@ -1408,7 +1431,7 @@ class CleanupCommandTest {
                                 (state, leave, writer) -> new ChoicePrompt(
                                                     new BufferedReader(new StringReader(key + "\n")),
                                                     new PrintWriter(out), "en", state).leaveLabel(leave),
-                                (question, state, writer) -> null);
+                                (question, explanation, state, writer) -> null);
             PmOperatorTest.writeLiveRecord(fixture);
             fixture.start((request, response) -> {
                 if ("POST".equals(request.method())) {
@@ -1513,7 +1536,7 @@ class CleanupCommandTest {
             var command = new CleanupCommand(new OperatorContext(fixture.environment(), tempDir, true),
                                 (state, leave, writer) -> new ChoicePrompt(new BufferedReader(new StringReader(answer + "\n")),
                                                     writer, "en", state).leaveLabel(leave),
-                                (question, state, writer) -> null);
+                                (question, explanation, state, writer) -> null);
             var commandLine = new CommandLine(command);
             commandLine.setOut(new PrintWriter(out));
             commandLine.setErr(new PrintWriter(err));
@@ -1598,7 +1621,7 @@ class CleanupCommandTest {
                                 (state, leave, writer) -> new ChoicePrompt(
                                                     new BufferedReader(new StringReader(answers.peek() == null ? "q\n" : answers.poll())),
                                                     new PrintWriter(out), "en", state).leaveLabel(leave),
-                                (question, state, writer) -> answer);
+                                (question, explanation, state, writer) -> answer);
 
             assertThrows(StartPrompt.StartLeftException.class,
                                 () -> command.decide(new PrintWriter(out), new PrintWriter(err), job));
@@ -1617,7 +1640,7 @@ class CleanupCommandTest {
                                 (state, leave, writer) -> new ChoicePrompt(
                                                     new BufferedReader(new StringReader(answers.peek() == null ? "q\n" : answers.poll())),
                                                     new PrintWriter(out), "en", state).leaveLabel(leave),
-                                (question, state, writer) -> freeText.poll());
+                                (question, explanation, state, writer) -> freeText.poll());
 
             assertThrows(StartPrompt.StartLeftException.class,
                                 () -> command.decide(new PrintWriter(out), new PrintWriter(err), job));
@@ -1648,7 +1671,7 @@ class CleanupCommandTest {
             var command = new CleanupCommand(context,
                                 (state, leave, writer) -> new ChoicePrompt(new BufferedReader(new StringReader("q\n")),
                                                     writer, "en", state).leaveLabel(leave),
-                                (question, state, writer) -> null);
+                                (question, explanation, state, writer) -> null);
             var commandLine = new CommandLine(command);
             commandLine.setOut(new PrintWriter(out));
             commandLine.setErr(new PrintWriter(err));
@@ -1668,7 +1691,7 @@ class CleanupCommandTest {
                                 new OperatorContext(fixture.environment(), tempDir, true),
                                 (state, leave, writer) -> new ChoicePrompt(
                                                     new BufferedReader(new StringReader("q\n")), new PrintWriter(out), "en", state),
-                                (question, state, writer) -> answer);
+                                (question, explanation, state, writer) -> answer);
         }
     }
 
@@ -1688,7 +1711,7 @@ class CleanupCommandTest {
                             new OperatorContext(fixture.environment(), tempDir, true),
                             (state, leave, writer) -> new ChoicePrompt(
                                                 new BufferedReader(new StringReader("q\n")), new PrintWriter(out), "en", state),
-                            (question, state, writer) -> "1");
+                            (question, explanation, state, writer) -> "1");
 
         command.openItem(new PrintWriter(out), new PrintWriter(err), items);
 
@@ -1719,7 +1742,7 @@ class CleanupCommandTest {
                             (state, leave, writer) -> new ChoicePrompt(new BufferedReader(
                                                                     new StringReader(answers.peek() == null ? "q\n" : answers.poll())),
                                                 new PrintWriter(out), "en", state).leaveLabel(leave),
-                            (question, state, writer) -> freeText.poll());
+                            (question, explanation, state, writer) -> freeText.poll());
     }
 
     @Test
@@ -2027,7 +2050,7 @@ class CleanupCommandTest {
         var command = new CleanupCommand(new OperatorContext(fixture.environment(), tempDir, false),
                             (state, leave, writer) -> new ChoicePrompt(new BufferedReader(new StringReader("q\n")),
                                                 new PrintWriter(out), "en", state),
-                            (question, state, writer) -> freeText.poll());
+                            (question, explanation, state, writer) -> freeText.poll());
 
         command.openItem(new PrintWriter(out), new PrintWriter(err), items);
         command.openItem(new PrintWriter(out), new PrintWriter(err), items);

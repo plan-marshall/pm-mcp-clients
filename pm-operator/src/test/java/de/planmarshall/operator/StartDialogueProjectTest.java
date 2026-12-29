@@ -126,7 +126,7 @@ class StartDialogueProjectTest {
         var outcome = run("q\n", "epic", "add", "--title", "An epic");
 
         assertAll(
-                            () -> assertEquals(0, outcome.code(), outcome.rendered()),
+                            () -> assertEquals(3, outcome.code(), outcome.rendered()),
                             () -> assertEquals(List.of(), opened));
     }
 

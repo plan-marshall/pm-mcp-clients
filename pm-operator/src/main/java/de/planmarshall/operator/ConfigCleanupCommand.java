@@ -28,7 +28,7 @@ import de.planmarshall.api.onboarding.MachineSettingsRecord;
 import de.planmarshall.api.onboarding.MachineSettingsUpdateRequest;
 import de.planmarshall.api.onboarding.MachineSettingsUpdateResult;
 import de.planmarshall.api.system.CleanupDurations;
-import de.planmarshall.operator.dialogue.ChoicePrompt;
+import de.planmarshall.operator.dialogue.PromptKeys;
 
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Model.CommandSpec;
@@ -48,6 +48,8 @@ final class ConfigCleanupCommand implements Callable<Integer> {
     static final int NEVER = -1;
 
     private static final String VALUE = "value";
+    private static final String RECORDED_KEY = "operator.cleanup.recorded";
+    private static final String DURATIONS_EXPLAIN_KEY = "operator.cleanup.durations.explain";
     private static final int RECORD_KEPT = -1;
 
     private static final String KIND_PLANS = "plans";
@@ -269,7 +271,7 @@ final class ConfigCleanupCommand implements Callable<Integer> {
                                 VALUE, rendered(locale, Objects.requireNonNullElse(durations.get(kind),
                                 CleanupDurations.DEFAULT_DAYS)))));
         }
-        out.println(MessageCatalogue.format(locale, "operator.cleanup.durations.explain", Map.of()));
+        out.println(MessageCatalogue.format(locale, DURATIONS_EXPLAIN_KEY, Map.of()));
     }
 
     private int edit(PrintWriter out, String locale, MachineSettingsRecord settings,
@@ -277,24 +279,42 @@ final class ConfigCleanupCommand implements Callable<Integer> {
         var prompt = new StartPrompt(context, out, locale, false);
         var kinds = project == null ? MACHINE_KINDS : PROJECT_KINDS;
         var changes = new LinkedHashMap<>(pending);
-        while (true) {
-            printRows(out, locale, durations);
-            out.flush();
-            var promptKey = project == null ? "operator.cleanup.durations.keep" : "operator.cleanup.durations.keep_project";
-            var answer = prompt.askRaw(MessageCatalogue.format(locale, promptKey,
-                                Map.of("range", "1-" + kinds.size())), DURATIONS_STATE, "durations", null);
-            if (ChoicePrompt.isLeave(locale, answer)) {
-                // q leaves the dialogue with nothing sent, whatever was changed on screen.
-                return 0;
+        var drop = MessageCatalogue.format(locale, "operator.actions.key.drop", Map.of());
+        try {
+            while (true) {
+                printRows(out, locale, durations);
+                out.flush();
+                var answer = prompt.askKeys(editorKeys(locale, kinds.size(), drop, changes.isEmpty()), DURATIONS_STATE,
+                                    "durations", null,
+                                    MessageCatalogue.format(locale, DURATIONS_EXPLAIN_KEY, Map.of()));
+                if (PromptKeys.BY_ENTER.equals(answer)) {
+                    // The rows above are the ones recorded: Enter is the confirmation of what they show.
+                    return changes.isEmpty() ? 0 : recordDurations(out, locale, settings, changes);
+                }
+                if (drop.equals(answer)) {
+                    return deleteProjectDurations(out, locale);
+                }
+                var kind = kinds.get(Integer.parseInt(answer) - 1);
+                var days = askDays(prompt, locale, kind);
+                if (days != null) {
+                    durations.put(kind, days);
+                    changes.put(kind, days);
+                }
             }
-            if (answer.isBlank() || "k".equalsIgnoreCase(answer)) {
-                return changes.isEmpty() ? 0 : write(out, locale, settings, durations, changes);
-            }
-            if (project != null && "d".equalsIgnoreCase(answer.trim())) {
-                return deleteProjectDurations(out, locale);
-            }
-            changeOne(prompt, out, locale, kinds, answer, durations, changes);
+        } catch (StartPrompt.StartLeftException left) {
+            // Leaving sends nothing, whatever was changed on screen.
+            return left.leave(out, locale, MessageCatalogue.format(locale, "operator.dialogue.label.durations", Map.of()));
         }
+    }
+
+    private PromptKeys editorKeys(String locale, int kinds, String drop, boolean unchanged) {
+        var keys = PromptKeys.of(locale).enter(MessageCatalogue.format(locale, unchanged
+                            ? "operator.cleanup.durations.keep_all" : "operator.cleanup.durations.record", Map.of()))
+                            .numbers(kinds, MessageCatalogue.format(locale, "operator.cleanup.durations.pick", Map.of()));
+        if (project != null) {
+            keys.key(drop, MessageCatalogue.format(locale, "operator.cleanup.durations.drop_project", Map.of()));
+        }
+        return keys;
     }
 
     private int deleteProjectDurations(PrintWriter out, String locale) throws IOException {
@@ -306,6 +326,8 @@ final class ConfigCleanupCommand implements Callable<Integer> {
             return PmOperator.EXIT_FAILURE;
         }
         var values = ConfigCommand.parseValues(response.bodyText());
+        // Whether an override of this run was removed: a conflict left after it does not say nothing was sent.
+        var removed = false;
         for (var value : values) {
             var kind = kindOfKey(value.key());
             if (value.origin() == ConfigOrigin.PROJECT && kind != null && PROJECT_KINDS.contains(kind)) {
@@ -315,47 +337,17 @@ final class ConfigCleanupCommand implements Callable<Integer> {
                                     OperatorUrlUtil.appendScope(ConfigCommand.CONFIG_PATH, project, null),
                                     OperatorUrlUtil.appendScope(write, project, null), value.key(), "",
                                     "operator.config.unset_failed");
-                var outcome = ConfigCommand.writeWithRevision(context, change, true, null, noInput);
+                var outcome = ConfigCommand.writeWithRevision(context, change, true, null, noInput, removed);
                 if (outcome == ConfigCommand.WriteOutcome.FAILED) {
                     return PmOperator.EXIT_FAILURE;
                 }
                 if (outcome == ConfigCommand.WriteOutcome.NEEDS_INPUT) {
                     return ConfigAspectRun.EXIT_MISSING_INPUT;
                 }
+                removed |= outcome == ConfigCommand.WriteOutcome.APPLIED;
             }
         }
         return 0;
-    }
-
-    /**
-     * Applies one answer of the editor: {@code ?} explains, a number or a kind name asks its days,
-     * and an answer naming neither says what is offered.
-     *
-     * @param prompt    the dialogue's prompt
-     * @param out       the verb's writer
-     * @param locale    the interface locale
-     * @param kinds     the kinds the editor offers
-     * @param answer    the operator's line
-     * @param durations the durations being edited
-     * @param changes   the changes taken so far
-     */
-    private void changeOne(StartPrompt prompt, PrintWriter out, String locale, List<String> kinds,
-                        String answer, Map<String, Integer> durations, Map<String, Integer> changes) {
-        if ("?".equals(answer)) {
-            out.println(MessageCatalogue.format(locale, "operator.cleanup.durations.explain", Map.of()));
-            return;
-        }
-        var chosen = kindOf(kinds, answer);
-        if (chosen == null) {
-            out.println(MessageCatalogue.format(locale, "operator.dialogue.not_offered",
-                                Map.of("input", answer, "offered", "1-" + kinds.size())));
-            return;
-        }
-        var days = askDays(prompt, locale, chosen);
-        if (days != null) {
-            durations.put(chosen, days);
-            changes.put(chosen, days);
-        }
     }
 
     private @Nullable Integer askDays(StartPrompt prompt, String locale, String kind) {
@@ -363,8 +355,10 @@ final class ConfigCleanupCommand implements Callable<Integer> {
         var askKey = KIND_REMIND.equals(kind) ? "operator.cleanup.ask_days.remind" : "operator.cleanup.ask_days";
         var minKey = KIND_REMIND.equals(kind) ? "operator.cleanup.durations.minimum.remind" : "operator.cleanup.durations.minimum";
         while (true) {
-            var answer = prompt.askRaw(MessageCatalogue.format(locale, askKey,
-                                Map.of("min", minimumOf(kind))), DURATIONS_STATE, kind, null);
+            var answer = prompt.askField(MessageCatalogue.format(locale, askKey, Map.of("min", minimumOf(kind))),
+                                DURATIONS_STATE, kind, null,
+                                MessageCatalogue.format(locale, DURATIONS_EXPLAIN_KEY, Map.of()),
+                                MessageCatalogue.format(locale, "operator.dialogue.enter_keep", Map.of()));
             if (answer.isBlank()) {
                 return null;
             }
@@ -386,12 +380,13 @@ final class ConfigCleanupCommand implements Callable<Integer> {
                 out.flush();
                 return 3;
             }
-            var prompt = new StartPrompt(context, out, locale, false);
-            if (!prompt.askRaw(MessageCatalogue.format(locale, "operator.cleanup.durations.confirm", Map.of()),
-                                DURATIONS_STATE, "confirmation", null).isBlank()) {
-                return edit(out, locale, settings, durations, changes);
-            }
+            return edit(out, locale, settings, durations, changes);
         }
+        return recordDurations(out, locale, settings, changes);
+    }
+
+    private int recordDurations(PrintWriter out, String locale, MachineSettingsRecord settings, Map<String, Integer> changes)
+                        throws IOException {
         if (project == null) {
             var recorded = recordMachine(out, locale, settings, changes);
             if (recorded == RECORD_KEPT) {
@@ -400,7 +395,7 @@ final class ConfigCleanupCommand implements Callable<Integer> {
             if (recorded != 0) {
                 return recorded;
             }
-            out.println(MessageCatalogue.format(locale, "operator.cleanup.recorded",
+            out.println(MessageCatalogue.format(locale, RECORDED_KEY,
                                 Map.of("what", whatOf(locale, changes))));
             out.flush();
             return 0;
@@ -499,7 +494,18 @@ final class ConfigCleanupCommand implements Callable<Integer> {
                                 OperatorUrlUtil.appendScope(ConfigCommand.CONFIG_PATH, project, null),
                                 OperatorUrlUtil.appendScope(write, project, null), key, "",
                                 "operator.config.set_failed");
-            var outcome = ConfigCommand.writeWithRevision(context, change, false, entry.getValue(), noInput);
+            ConfigCommand.WriteOutcome outcome;
+            try {
+                outcome = ConfigCommand.writeWithRevision(context, change, false, entry.getValue(), noInput,
+                                    !applied.isEmpty());
+            } catch (StartPrompt.StartLeftException left) {
+                // What was recorded before the conflict that was left stays recorded, and is said.
+                if (!applied.isEmpty()) {
+                    out.println(MessageCatalogue.format(locale, RECORDED_KEY, Map.of("what", whatOf(locale, applied))));
+                    out.flush();
+                }
+                throw left;
+            }
             if (outcome == ConfigCommand.WriteOutcome.FAILED) {
                 return PmOperator.EXIT_FAILURE;
             }
@@ -513,8 +519,7 @@ final class ConfigCleanupCommand implements Callable<Integer> {
             }
         }
         if (!applied.isEmpty()) {
-            out.println(MessageCatalogue.format(locale, "operator.cleanup.recorded",
-                                Map.of("what", whatOf(locale, applied))));
+            out.println(MessageCatalogue.format(locale, RECORDED_KEY, Map.of("what", whatOf(locale, applied))));
         }
         if (!kept.isEmpty()) {
             // The runtime kept its own value, never the one this run tried to write.
@@ -522,16 +527,6 @@ final class ConfigCleanupCommand implements Callable<Integer> {
         }
         out.flush();
         return 0;
-    }
-
-    private static @Nullable String kindOf(List<String> kinds, String answer) {
-        var trimmed = answer.trim();
-        try {
-            var index = Integer.parseInt(trimmed);
-            return index >= 1 && index <= kinds.size() ? kinds.get(index - 1) : null;
-        } catch (NumberFormatException _) {
-            return kinds.contains(trimmed) ? trimmed : null;
-        }
     }
 
     private String whatOf(String locale, Map<String, Integer> changes) {

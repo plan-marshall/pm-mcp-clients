@@ -132,7 +132,7 @@ The onboarding is a dialogue of the console, with the frame, the step line, cons
 pm › project add
 [1/10] Checkout · Which checkout is the project?
   Path of the checkout   [/home/oliver/git/pm-mcp-clients] ← the working directory
-Use this checkout? [Enter]   e) edit the path   ?   › ⏎
+Use this checkout? [Enter]   e) edit the path   q) leave   ?   › ⏎
 
 [1/10] Checkout · Look at the checkout /home/oliver/git/pm-mcp-clients?
   reads       its git configuration, build wrappers, host tools, language
@@ -141,7 +141,7 @@ Use this checkout? [Enter]   e) edit the path   ?   › ⏎
               of your PATH, never one inside the checkout
   never       changes nothing, runs no script of the checkout without asking,
               uses no network
-y) yes   r) yes, and don't ask again   n) not now   ?   › y
+y) yes   r) yes, and don't ask again   n) not now   q) leave   ?   › y
     ✓  remote plan-marshall/pm-mcp-clients, base branch main
     ✓  build wrapper mvnw (Maven 3.9.11)
     ✓  host tools git 2.47, gh 2.71
@@ -155,14 +155,14 @@ y) yes   r) yes, and don't ask again   n) not now   ?   › y
   why         the wrapper names no version in its properties
   this        is the same trust as enrolling the project: its wrapper runs
               in every build of its plans
-y) yes   p) yes, for this project   n) no, leave its version unknown   ?   › p
+y) yes   p) yes, for this project   n) no, leave its version unknown   q) leave   ?   › p
     ✓  build wrapper gradlew (Gradle 9.1)
 
 [2/10] Identity · How should the project be named?
   Id     [pm-mcp-clients] ← from the remote
   Name   [plan-marshall/pm-mcp-clients] ← from the remote
   Pilot  this version of PM-MCP runs plans only in pilot projects   1) yes ←   2) no
-Use these? [Enter]   e) edit a line   ?   › ⏎
+Use these? [Enter]   e) edit a line   q) leave   ?   › ⏎
 
 [3/10] Enrolment · Enrol pm-mcp-clients with these settings?
   1) root             /home/oliver/git/pm-mcp-clients                     detected
@@ -171,7 +171,7 @@ Use these? [Enter]   e) edit a line   ?   › ⏎
   4) build env        12 variables                                        from your login
   5) budgets, paths   the defaults                                        default
   6) containers       off: the jobs run without Docker
-Enrol pm-mcp-clients? [Enter]   change: 1-6   ?n explains a line   ?   › ⏎
+Enrol pm-mcp-clients? [Enter]   change: 1-6   ?n explains a line   q) leave   ?   › ⏎
     ✓  pm-mcp-clients enrolled
     ✓  first run: .marshall/config/ created; the project takes the machine's or the default workflow units
     ✓  the operator file and the role set are valid
@@ -186,11 +186,11 @@ Enrol pm-mcp-clients? [Enter]   change: 1-6   ?n explains a line   ?   › ⏎
   7) Commit identity       Oliver Wolff <…>                         ← from machine
   8) Kit                   4 skills                                 default
   9) Cleanup               30 days                                  ← from machine
-Use the machine's values? [Enter]   change: 1-9   ?   › 4
+Use the machine's values? [Enter]   change: 1-9   q) leave   ?   › 4
   Method, asking · project pm-mcp-clients
     Method   1) Test first ← from machine   2) Tests after
   …
-Save 1 own value? [Enter]   change: 1-9   ?   › ⏎
+Save 1 own value? [Enter]   change: 1-9   q) leave   ?   › ⏎
     ✓  github: variant gh valid, credential acting
     ✓  sonarcloud: variant REST valid, credential acting
 
@@ -198,16 +198,16 @@ Save 1 own value? [Enter]   change: 1-9   ?   › ⏎
   1) Base branch      main                                  team · detected
   2) Branch prefix    feature/                              team · default
   3) Lanes            light, deep                           team · default
-Use these? [Enter]   change: 1-3   ?   › ⏎
+Use these? [Enter]   change: 1-3   q) leave   ?   › ⏎
 
 [6/10] Architecture · What pm-mcp-clients is made of
   Domains     java (pom.xml), documentation (doc/**/*.adoc)
   Modules     9 modules found by Maven
                 pm-api · jar        pm-operator · jar     pm-relay · jar
                 pm-exec · jar       pm-mock-runtime · jar …
-Use this architecture? [Enter]   e) edit the domains   ?   › ⏎
+Use this architecture? [Enter]   e) edit the domains   q) leave   ?   › ⏎
   Build map   9 modules, 412 files attributed, 0 unattributed
-Confirm the build map? [Enter]   e) edit a route   ?   › ⏎
+Confirm the build map? [Enter]   e) edit a route   q) leave   ?   › ⏎
 
 [7/10] Landing · How the work of pm-mcp-clients lands
   1) CI provider      GitHub Actions                        team · detected
@@ -215,9 +215,9 @@ Confirm the build map? [Enter]   e) edit a route   ?   › ⏎
   3) Review bots      none                                  team · default
   4) Finalize steps   automatic-review                      team · default
   5) Landing          Branch and Pull Request               team · from machine
-Use these? [Enter]   change: 1-5   ?   › ⏎
+Use these? [Enter]   change: 1-5   q) leave   ?   › ⏎
     !  main has no enforced merge queue and could have one
-  l) check again   s) skip   ?   › s
+  l) check again   s) skip   q) leave   ?   › s
 
 [8/10] Roles · Qualify the roles for pm-mcp-clients?
   runs        one qualification task per role on its assigned model: 12 tasks
@@ -225,7 +225,7 @@ Use these? [Enter]   change: 1-5   ?   › ⏎
   tokens      about 210 k tokens (from 3 earlier runs)
   if not      the roles stay unqualified and their tasks take their
               conservative fallback; a later run of the setup offers it again
-y) yes   r) yes, and don't ask again   n) not now   ?   › y
+y) yes   r) yes, and don't ask again   n) not now   q) leave   ?   › y
 [8/10] Roles · Qualifying the roles: 4 of 12 done
     ✓  implement       Claude Code · sonnet-5.5
     ▶  qgate           OpenCode · qwen-coder          running 0:22
@@ -239,7 +239,7 @@ y) yes   r) yes, and don't ask again   n) not now   ?   › y
   tokens      about 160 k tokens (from 2 earlier runs)
   if not      the project is ready without descriptions; a later run of
               its setup offers them again
-y) yes   r) yes, and don't ask again   n) not now   ?   › y
+y) yes   r) yes, and don't ask again   n) not now   q) leave   ?   › y
 [9/10] Descriptions · Describing the modules: 1 of 9 done
     ✓  pm-api              enrich · Claude Code sonnet-5.5
     ▶  pm-operator         running 0:41
@@ -250,7 +250,7 @@ y) yes   r) yes, and don't ask again   n) not now   ?   › y
   14 files in .marshall/
     .marshall/project.json   .marshall/domains.json   .marshall/build-map.json
     .marshall/project-architecture/   9 files
-Commit the files? [Enter]   n) no, leave them in the checkout   ?   › ⏎
+Commit the files? [Enter]   n) no, leave them in the checkout   q) leave   ?   › ⏎
     ✓  committed: 3f2a91c "chore: plan-marshall project configuration"   pushed to origin
 
 ✓ pm-mcp-clients is ready
@@ -316,8 +316,8 @@ Release plan-marshall?
                  .marshall/ with the epics' ledgers, as they are
   Afterwards     no plan runs in plan-marshall; it stays listed as released
                  and can be enrolled again with its values
-  Reason         › the gates move to the new repository
-Release the project? y) yes   n) no, keep it   ?   › y
+Reason   Skip? [Enter]   q) leave   ?   › the gates move to the new repository
+Release the project? y) yes   n) no, keep it   q) leave   ?   › y
     ▶  waiting for git.land-removal to land   0:41
     ✓  doc/gates.adoc removed from git
     ✓  fix-sonar-gate released and archived
@@ -348,7 +348,7 @@ Unenrol legacy-portal?
                  its archived work on this machine until the cleanup offers it
   Afterwards     it is onboarded again from the start (project add), and
                  finds its archived work again while it is kept
-Unenrol the project? y) yes   n) no, keep it   ?   › y
+Unenrol the project? y) yes   n) no, keep it   q) leave   ?   › y
 ✓ legacy-portal unenrolled
 pm ›
 ----

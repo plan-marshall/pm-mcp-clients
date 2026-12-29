@@ -41,7 +41,7 @@ class AcceptEditDialogueIT {
 
     private static final String PROJECT = "pm-mcp-clients";
     private static final String PROJECT_PATH = "/api/v1/projects/" + PROJECT;
-    private static final String CONFIRM = "Confirm edit acceptance? [y/N]";
+    private static final String CONFIRM = "Accept the edit?";
 
     @Test
     @DisplayName("from the enrolment_tampered refusal through the named command to the project served again")
@@ -71,21 +71,25 @@ class AcceptEditDialogueIT {
     @Test
     @DisplayName("q first: the confirmation is not given, nothing is sent and the project stays refused")
     void qFirstSendsNothing() throws Exception {
-        assertNotConfirmed("q\n");
+        assertNotConfirmed("q\n", 3, "Left the acceptance of the edit. Nothing was sent.");
     }
 
     @Test
-    @DisplayName("an unknown input is no confirmation: nothing is sent and the project stays refused")
+    @DisplayName("an unknown input is no confirmation: it is asked again, and n sends nothing")
     void unknownInputSendsNothing() throws Exception {
         var unknown = "x" + Generators.letterStrings(3, 8).next();
-        assertNotConfirmed(unknown + "\n");
+        assertNotConfirmed(unknown + "\nn\n", 0, unknown + " is not offered here: y, n, q");
     }
 
     /**
-     * The confirmation is a {@code [y/N]} question: only a typed yes confirms, so any other input
-     * leaves without an act, the act log stays empty and the project is still refused.
+     * Only a typed yes confirms: whatever else ends the question leaves the act log empty and the
+     * project refused.
+     *
+     * @param input the keys typed at the question
+     * @param exit  the exit code the verb ends with
+     * @param said  the line that says what became of the input
      */
-    private static void assertNotConfirmed(String input) throws Exception {
+    private static void assertNotConfirmed(String input, int exit, String said) throws Exception {
         try (var harness = DialogueHarness.start(StandardScenarios.PROJECTS_AND_START).goTo("enrol.enrolment-tampered");
              var session = harness.open("accept-edit", "enrolment", PROJECT)) {
             assertTrue(session.awaitText(CONFIRM, DialogueHarness.TIMEOUT), session.rawOutput());
@@ -93,8 +97,8 @@ class AcceptEditDialogueIT {
             DialogueHarness.type(session, input);
             assertTrue(session.awaitExit(DialogueHarness.TIMEOUT), session.rawOutput());
 
-            assertEquals(1, session.exitCode(), session.rawOutput());
-            assertTrue(session.screenText().contains("nothing was sent"), session.screenText());
+            assertEquals(exit, session.exitCode(), session.rawOutput());
+            assertTrue(session.screenText().contains(said), session.screenText());
             assertTrue(harness.acts().isEmpty(), String.valueOf(harness.acts()));
             assertEquals("enrolment_tampered", refusal(harness).get("error"));
         }
@@ -110,7 +114,7 @@ class AcceptEditDialogueIT {
             DialogueHarness.type(session, "n\n");
             assertTrue(session.awaitExit(DialogueHarness.TIMEOUT), session.rawOutput());
 
-            assertEquals(1, session.exitCode(), session.rawOutput());
+            assertEquals(0, session.exitCode(), session.rawOutput());
             assertTrue(session.screenText().contains("nothing was sent"), session.screenText());
             harness.assertNoAct();
             assertEquals("enrolment_tampered", refusal(harness).get("error"));

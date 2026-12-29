@@ -106,16 +106,14 @@ class CatalogueCommandTest {
     @Test
     @DisplayName("an unconfirmed host-deciding set writes nothing")
     void unconfirmedHostDecidingWritesNothing() {
-        int refused = executeWithInput("n\n", "catalogue", "domains", "set", "java", "implementation", "gradle");
+        int declined = executeWithInput("n\n", "catalogue", "domains", "set", "java", "implementation", "gradle");
         var prompt = out.toString();
         out.getBuffer().setLength(0);
         execute("catalogue", "domains", "show");
 
         assertAll(
-                            () -> assertEquals(1, refused, prompt + err.toString()),
-                            () -> assertTrue(prompt.contains("implementation"), prompt),
-                            () -> assertTrue(prompt.contains("gradle"), prompt),
-                            () -> assertTrue(err.toString().contains("Nothing was written"), err.toString()),
+                            () -> assertEquals(0, declined, prompt + err.toString()),
+                            () -> assertTrue(prompt.contains("Nothing was written"), prompt),
                             () -> assertTrue(out.toString().contains("implementation  maven  shipped"), out.toString()));
     }
 

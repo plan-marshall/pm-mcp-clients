@@ -14,7 +14,9 @@ plan-marshall läuft. Diese Maschine ist noch nicht eingerichtet.
     6  Provider     die Git-Hosts, CI- und Analysedienste, die diese Maschine nutzt
     7  Pläne        wie Pläne laufen, solange ein Projekt nichts anderes sagt
 
-Wo möchtest du sie einrichten?   w) in der Web-App [Enter]   h) hier, im Termina l   ?   › q
+Wo möchtest du sie einrichten?   w) in der Web-App [Enter]
+h) hier, im Terminal   v) verlassen   ?   › q
+Verlassen: Die Einrichtung der Maschine. Es wurde nichts gesendet. Enter setzt die Einrichtung fort.
 pm-mcpd unbekannt läuft · Web gekoppelt · 7 ungelesene Berichte
 ! 0 brauchen dich   ▶ 0 laufen   ‖ 0 pausiert
 pm › config
@@ -34,7 +36,8 @@ Einstellungen · Wie diese Maschine eingerichtet ist
   11) Dokumente               Jedes Mal fragen
   12) Gekoppelte Geräte       3 Geräte · Netzwerk-Listener an
   13) Aufräumen               30 Tage, Erinnerung 3 Tage
-Öffne: 1-13   v) verlasse   ?   › q
+1-13) öffne   v) verlassen   ?   › q
+Verlassen: Die Einstellungen. Es wurde nichts gesendet.
 pm › web devices
 Gekoppelte Geräte · Die Browser, die auf dieser Maschine handeln können
     1) Firefox on mbp-oliver   dev-1   gekoppelt 12. Mai von lokaler Verbindung   zuletzt benutzt vor 4 Monaten
@@ -50,5 +53,6 @@ Die Zustimmungen, die du dir gemerkt hast
          12. Okt., 09:12 · Firefox
 
 Eine zurückgenommene Zustimmung wird beim nächsten Lauf ihrer Aktion wieder erfragt.
-Nimm zurück: 1-2   v) verlasse   ?   › q
+1-2) nimm zurück   v) verlassen   ?   › q
+Verlassen: Die Zustimmungen. Es wurde nichts gesendet.
 pm › exit

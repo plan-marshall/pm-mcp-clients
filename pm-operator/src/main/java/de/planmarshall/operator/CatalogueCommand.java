@@ -14,13 +14,10 @@ import java.io.PrintWriter;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.Callable;
-import org.jline.reader.EndOfFileException;
-import org.jline.reader.LineReaderBuilder;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.http.HttpRequest;
@@ -28,6 +25,7 @@ import de.planmarshall.api.http.HttpResponse;
 import de.planmarshall.api.json.JsonNumber;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
+import de.planmarshall.operator.dialogue.PromptKeys;
 
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Model.CommandSpec;
@@ -251,9 +249,9 @@ public final class CatalogueCommand implements Callable<Integer> {
         var parsed = parseValue(value);
         var shown = display(parsed);
         if (memberView != null && memberView.hostDeciding() && !yes && !confirm(out, locale, key, member, shown)) {
-            err.println(MessageCatalogue.format(locale, "operator.catalogue.not_confirmed", Map.of()));
-            err.flush();
-            return 1;
+            out.println(MessageCatalogue.format(locale, "operator.catalogue.not_confirmed", Map.of()));
+            out.flush();
+            return 0;
         }
         var body = new LinkedHashMap<String, Object>();
         body.put(KEY_VALUE, parsed);
@@ -319,26 +317,17 @@ public final class CatalogueCommand implements Callable<Integer> {
 
     private boolean confirm(PrintWriter out, String locale, String key, String member, String value)
                         throws IOException {
-        var prompt = MessageCatalogue.format(locale, "operator.catalogue.confirm", Map.of(
-                            KEY_CATALOGUE, catalogue, KEY_KEY, key, KEY_MEMBER, member, KEY_VALUE, value));
-        out.print(AsciiOutput.text(context, prompt));
-        out.flush();
-        if (!context.isInteractiveTerminal()) {
-            return false;
-        }
         try (var lease = context.openTerminal()) {
-            var reader = LineReaderBuilder.builder().terminal(lease.terminal()).build();
-            String line;
-            try {
-                line = reader.readLine("");
-            } catch (EndOfFileException _) {
-                return false;
-            }
-            if (line == null) {
-                return false;
-            }
-            var answer = line.trim().toLowerCase(Locale.ROOT);
-            return "y".equals(answer) || "yes".equals(answer) || "j".equals(answer) || "ja".equals(answer);
+            var question = MessageCatalogue.format(locale, "operator.catalogue.confirm", Map.of(
+                                KEY_CATALOGUE, catalogue, KEY_KEY, key, KEY_MEMBER, member, KEY_VALUE, value));
+            var yesKey = MessageCatalogue.format(locale, "operator.key.yes", Map.of());
+            var keys = PromptKeys.of(locale).lead(question)
+                                .key(yesKey, MessageCatalogue.format(locale, "operator.dialogue.yes", Map.of()))
+                                .onEnter(MessageCatalogue.format(locale, "operator.key.no", Map.of()),
+                                                    MessageCatalogue.format(locale, "operator.dialogue.no", Map.of()));
+            return yesKey.equals(StartPrompt.on(context, out, lease.terminal(), locale).askOnce(keys,
+                                "operator.dialogue.label.act",
+                                MessageCatalogue.format(locale, "operator.dialogue.no_explanation", Map.of())));
         }
     }
 
