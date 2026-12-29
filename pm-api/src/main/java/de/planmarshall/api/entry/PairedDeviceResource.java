@@ -31,7 +31,7 @@ import de.planmarshall.api.json.JsonTree;
  * @param label      the label recorded for the device
  * @param createdAt  when the device was paired
  * @param lastUsedAt when the device was last used
- * @param pairedBy   the verb that issued the pairing code ({@code pair}, {@code open}, or {@code entry})
+ * @param pairedBy   the verb that issued the pairing code
  * @param pairedFrom the listener the redemption arrived on ({@code loopback} or {@code lan})
  */
 public record PairedDeviceResource(
@@ -39,12 +39,12 @@ public record PairedDeviceResource(
         String label,
         Instant createdAt,
         Instant lastUsedAt,
-        String pairedBy,
+        PairingVerb pairedBy,
         String pairedFrom
 ) {
 
     /** The default {@code paired_by} when the record names none. */
-    public static final String DEFAULT_PAIRED_BY = "pair";
+    public static final PairingVerb DEFAULT_PAIRED_BY = PairingVerb.PAIR;
 
     /** The default {@code paired_from} when the record names none. */
     public static final String DEFAULT_PAIRED_FROM = "loopback";
@@ -61,7 +61,7 @@ public record PairedDeviceResource(
         Objects.requireNonNull(label, FIELD_LABEL);
         Objects.requireNonNull(createdAt, FIELD_CREATED_AT);
         Objects.requireNonNull(lastUsedAt, FIELD_LAST_USED_AT);
-        pairedBy = normalizePairedBy(pairedBy);
+        Objects.requireNonNull(pairedBy, FIELD_PAIRED_BY);
         pairedFrom = normalizePairedFrom(pairedFrom);
     }
 
@@ -76,7 +76,7 @@ public record PairedDeviceResource(
         map.put(FIELD_LABEL, label);
         map.put(FIELD_CREATED_AT, createdAt.toString());
         map.put(FIELD_LAST_USED_AT, lastUsedAt.toString());
-        map.put(FIELD_PAIRED_BY, pairedBy);
+        map.put(FIELD_PAIRED_BY, pairedBy.wireValue());
         map.put(FIELD_PAIRED_FROM, pairedFrom);
         return map;
     }
@@ -103,7 +103,7 @@ public record PairedDeviceResource(
      *
      * @param map the input map
      * @return the paired device
-     * @throws IOException on a missing required field or malformed instant
+     * @throws IOException on a missing required field, a malformed instant or an unknown {@code paired_by}
      */
     public static PairedDeviceResource fromMap(Map<String, Object> map) throws IOException {
         Objects.requireNonNull(map, "map");
@@ -117,12 +117,20 @@ public record PairedDeviceResource(
                 label,
                 instantOf(map, FIELD_CREATED_AT),
                 instantOf(map, FIELD_LAST_USED_AT),
-                normalizePairedBy(JsonTree.string(map, FIELD_PAIRED_BY)),
+                pairedByOf(map),
                 normalizePairedFrom(JsonTree.string(map, FIELD_PAIRED_FROM)));
     }
 
-    private static String normalizePairedBy(@Nullable String pairedBy) {
-        return pairedBy != null && !pairedBy.isBlank() ? pairedBy : DEFAULT_PAIRED_BY;
+    private static PairingVerb pairedByOf(Map<String, Object> map) throws IOException {
+        var text = JsonTree.string(map, FIELD_PAIRED_BY);
+        if (text == null || text.isBlank()) {
+            return DEFAULT_PAIRED_BY;
+        }
+        var verb = PairingVerb.fromWireOrNull(text);
+        if (verb == null) {
+            throw new JsonFormatException("Unknown " + FIELD_PAIRED_BY + " in PairedDeviceResource: " + text);
+        }
+        return verb;
     }
 
     private static String normalizePairedFrom(@Nullable String pairedFrom) {
