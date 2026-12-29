@@ -748,8 +748,12 @@ describe('StartView', () => {
       findings: [],
     };
 
-    /** Opens the adopt step and adopts the epic, so the started step offers its decomposition. */
-    async function adoptEpic(): Promise<void> {
+    /**
+     * Opens the adopt step and adopts the epic, so the started step offers its decomposition.
+     *
+     * @param committed members the committed entry carries beyond its own
+     */
+    async function adoptEpic(committed: Record<string, unknown> = {}): Promise<void> {
       arrangeOpen(
         representation({
           entry: entry({
@@ -766,6 +770,7 @@ describe('StartView', () => {
             state: 'start-epic.committed',
             title: 'Relay hardening',
             plan_id: 'relay-hardening',
+            ...committed,
           }),
         }),
       );
@@ -888,7 +893,9 @@ describe('StartView', () => {
         resetChatStores();
         window.history.replaceState({}, '', '/start');
         runtimeStore.set(makeRuntimeState({ currentRoute: 'start', chatOpen: false }));
-        await adoptEpic();
+        // The entry still offers its own chat: the draft's chat must win over it, not stand in for
+        // a chat that is not there.
+        await adoptEpic({ chat_available: true, chat_disabled_reason: null });
         vi.spyOn(apiClient, 'subscribePathEvents').mockReturnValue(() => {});
         const request = vi
           .spyOn(apiClient, 'request')
