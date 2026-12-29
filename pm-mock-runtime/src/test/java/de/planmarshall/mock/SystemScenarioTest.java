@@ -194,6 +194,30 @@ class SystemScenarioTest {
     }
 
     @Test
+    @DisplayName("serves the step of an upgrade in the status while it runs, and no step of its own in the answer")
+    void shouldServeTheStepOfAnUpgradeInTheStatus() throws Exception {
+        try (var runtime = MockRuntime.start(StandardScenarios.SYSTEM)) {
+            var client = new UnixSocketHttpClient(runtime.socketPath());
+            var auth = "Bearer " + runtime.token();
+            var target = "1.%d.0".formatted(Generators.integers(0, 99).next());
+
+            var accepted = client.send(HttpRequest.post("/api/v1/operator/runtime/upgrade")
+                    .withHeader("Authorization", auth).withBody(JsonTree.write(Map.of("version", target))));
+            var upgrading = JsonTree.asObject(JsonTree.parse(client.send(HttpRequest.get("/api/v1/status")
+                    .withHeader("Authorization", auth)).bodyText()));
+            client.send(HttpRequest.delete("/api/v1/operator/runtime/upgrade").withHeader("Authorization", auth));
+            var withdrawn = JsonTree.asObject(JsonTree.parse(client.send(HttpRequest.get("/api/v1/status")
+                    .withHeader("Authorization", auth)).bodyText()));
+
+            assertEquals(200, accepted.status());
+            assertFalse(accepted.bodyText().contains("preparing"), accepted.bodyText());
+            assertEquals("fetching", upgrading.get("upgrade_step"));
+            assertEquals(true, upgrading.get("upgrade_withdrawable"));
+            assertFalse(withdrawn.containsKey("upgrade_step"), "a withdrawn upgrade has no step");
+        }
+    }
+
+    @Test
     @DisplayName("withdraws an operator's drain on the operator path and refuses a drain of a signal and a stop too late")
     void shouldAnswerTheWithdrawalOnTheOperatorPath() throws Exception {
         try (var runtime = MockRuntime.start(StandardScenarios.SYSTEM)) {

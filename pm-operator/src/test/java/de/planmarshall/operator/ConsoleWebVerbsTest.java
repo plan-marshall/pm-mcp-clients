@@ -353,6 +353,25 @@ class ConsoleWebVerbsTest {
             );
         }
 
+        @Test
+        @DisplayName("web shows the way in as the entry did, the open code, and the commands as a list")
+        void webShowsTheWaysIn() throws Exception {
+            var output = console("web pair\nweb\nexit\n");
+
+            var ways = output.substring(output.lastIndexOf("Web app: "));
+            assertAll(
+                                () -> assertTrue(Pattern.compile("\u2713 Web app: http://127\\.0\\.0\\.1:7420   \\(paired: \\w+\\)")
+                                                    .matcher(output).find(), output),
+                                () -> assertTrue(ways.contains("    Code "), "the open code is named: " + ways),
+                                () -> assertTrue(ways.contains("valid until 10:22"), ways),
+                                () -> assertTrue(ways.contains("  web open            open the web app in the browser"), ways),
+                                () -> assertTrue(ways.contains("  web pair            issue a pairing code and print its QR code"),
+                                                    ways),
+                                () -> assertTrue(ways.contains("  web qr              the QR code of the open code again"), ways),
+                                () -> assertFalse(ways.contains("The ways into the web app:"), ways)
+            );
+        }
+
         private static @Nullable String labelOf(FakeRuntimeServer.Request request) throws IOException {
             var body = JsonTree.asObject(JsonTree.parse(request.bodyText()));
             return body == null ? null : JsonTree.string(body, "label");

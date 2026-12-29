@@ -672,6 +672,29 @@ class EntryScenarioTest {
         }
     }
 
+    @Test
+    @DisplayName("closes web access through the web object, and opens it again")
+    void shouldCloseWebAccessThroughWebConfig() throws Exception {
+        try (var runtime = MockRuntime.start(StandardScenarios.ENTRY)) {
+            var client = new UnixSocketHttpClient(runtime.socketPath());
+            var auth = "Bearer " + runtime.token();
+
+            var closed = JsonTree.asObject(JsonTree.parse(client.send(HttpRequest.json("PUT", "/api/v1/web",
+                    "{\"enabled\":false,\"lan\":false,\"port\":7420}").withHeader("Authorization", auth)).body()));
+            var status = JsonTree.asObject(JsonTree.parse(client.send(HttpRequest.get("/api/v1/status")
+                    .withHeader("Authorization", auth)).body()));
+            var opened = JsonTree.asObject(JsonTree.parse(client.send(HttpRequest.json("PUT", "/api/v1/web",
+                    "{\"enabled\":true,\"lan\":false,\"port\":7420}").withHeader("Authorization", auth)).body()));
+
+            assertEquals(false, closed.get("enabled"));
+            assertEquals(false, closed.get("open"));
+            assertEquals(false, closed.get("lan"));
+            assertEquals(false, JsonTree.object(status, "web").get("enabled"), "the status follows");
+            assertEquals(true, opened.get("enabled"));
+            assertEquals(true, opened.get("open"));
+        }
+    }
+
     private static List<String> entryCases() {
         return StandardScenarios.ENTRY_CASES;
     }

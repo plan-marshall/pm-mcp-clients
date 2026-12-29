@@ -134,6 +134,25 @@ public final class QrCodeRenderer {
         }
     }
 
+    /**
+     * The rows of a code without the lines beside it.
+     *
+     * @param rows    the rows, each as wide as the code
+     * @param columns the cells a row takes
+     */
+    record Drawing(List<String> rows, int columns) {
+    }
+
+    /**
+     * @param text  the URL or text to encode
+     * @param ascii whether the code is drawn in ASCII
+     * @return the rows of the code
+     */
+    static Drawing draw(String text, boolean ascii) {
+        var rows = render(text, null, ascii).lines().map(row -> row.substring(2)).toList();
+        return new Drawing(rows, rows.getFirst().length());
+    }
+
     private static char moduleCharacter(QrCode qr, int x, int y, int size) {
         boolean top = isModuleDark(qr, x, y, size);
         boolean bottom = isModuleDark(qr, x, y + 1, size);

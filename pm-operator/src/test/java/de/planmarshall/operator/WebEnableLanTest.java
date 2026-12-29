@@ -337,6 +337,30 @@ class WebEnableLanTest {
         }
 
         @Test
+        @DisplayName("a refused read of the listener's state is shown as that refusal, not as a missing address")
+        void aRefusedReadOfTheListenerIsShownAsThatRefusal() throws Exception {
+            var reason = Generators.letterStrings(8, 20).next();
+            server = fixture.start((request, response) -> {
+                if ("PUT".equals(request.method())) {
+                    response.json(200, "{\"enabled\":true,\"lan\":true,\"port\":7420,\"open\":true}");
+                } else {
+                    response.json(403, "{\"error\":\"forbidden\",\"message\":\"%s\"}".formatted(reason));
+                }
+            });
+
+            var result = run("", "web", "enable", "--lan", "--yes");
+
+            assertAll(
+                                () -> assertEquals(0, result.code(), "the listener is open: " + result.err()),
+                                () -> assertFalse(requests().contains(ISSUE), "no code without an address to show it with"),
+                                () -> assertTrue(result.err().contains("The network listener is open, but no pairing code was"
+                                                    + " issued"), result.err()),
+                                () -> assertTrue(result.err().contains(reason), result.err()),
+                                () -> assertFalse(result.err().contains("did not report the address"), result.err())
+            );
+        }
+
+        @Test
         @DisplayName("a listener whose certificate fingerprint the runtime does not report gets no code")
         void anOpenListenerWithoutAFingerprintIssuesNoCode() throws Exception {
             server = fixture.start((request, response) -> {
