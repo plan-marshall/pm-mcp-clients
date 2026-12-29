@@ -4,13 +4,13 @@
 
 ## START HERE
 
-**Resume anchor**: 2026-12-30. The inbox is empty. RUNNING, all four slots taken: PLAN-UI3-4, PLAN-UI3-10, PLAN-UI3-11 (shares 6 files with -10 and 5 with -4, the later one merges main; its plan_marshall_plan_id is to be set once its worktree exists), PLAN-UI3-15. PLAN-3 of ui-improvements-2 has landed (1040) and that epic is archived. NEXT: at the next landing message analyse it and run next. PLAN-UI3-9 waits for its dependencies; PLAN-UI3-12 for PLAN-UI3-10; PLAN-UI3-25 for PLAN-UI3-4, -10 and -15. AFTER THE NEXT RESYNC two messages appear in the inbox, both already staged, archive them only: agent-supply-chain-ingestion-2026-12-29-001 (1045) and doc-review-2026-12-29-001 (1047). At the landing of PLAN-UI3-4 look whether part 2 built the unmeasured wait; if not, PLAN-UI3-8 takes it. OPERATOR DECISIONS, open, one per turn: add the tenth point to documentation 311 (text in message ui-improvements-2-orchestrator-009, archived), merge documentation 311 and core 1349 (REQ-11, REQ-12), then remove their two worktrees; edit PLAN-UI3-25 deliverable 7 (three own defects against the contract, plus commit_refused read from the facts) and PLAN-UI3-9 (review-proposals as one more deliverable); cleanup of the worktrees and tags ui3-14-*. The /ui-design run for the timeline is the operator's to start. The session of ui-improvements-2 lands the shared ledger: start no second land before it is through.
+**Resume anchor**: 2026-12-30. The inbox is empty. RUNNING, all four slots taken: PLAN-UI3-4, PLAN-UI3-10, PLAN-UI3-11 (shares 6 files with -10 and 5 with -4, the later one merges main), PLAN-UI3-15. PLAN-3 of ui-improvements-2 has landed (1040) and that epic is archived. NEXT: at the next landing message analyse it and run next. PLAN-UI3-9 waits for its dependencies; PLAN-UI3-12 for PLAN-UI3-10; PLAN-UI3-25 for PLAN-UI3-4, -10 and -15. At the landing of PLAN-UI3-4 look whether part 2 built the unmeasured wait; if not, PLAN-UI3-8 takes it. OPERATOR DECISIONS, open, one per turn: add the tenth point to documentation 311 (text in message ui-improvements-2-orchestrator-009, archived), merge documentation 311 and core 1349 (REQ-11, REQ-12), then remove their two worktrees; edit PLAN-UI3-25 deliverable 7 (three own defects against the contract, plus commit_refused read from the facts) and PLAN-UI3-9 (review-proposals as one more deliverable); cleanup of the worktrees and tags ui3-14-*. The /ui-design run for the timeline is the operator's to start. The shared ledger landed as 1051; later commits are local.
 **Phase**: orchestrating
 **Archived**: 6 rows in queue/archive/, 6 files in plans/archive/ and 2 charters in workstreams/archive/
 **Running**:
 - PLAN-UI3-4 (WS-04) — plan=rb-ui3-4-time-records-and-words
 - PLAN-UI3-10 (WS-05) — plan=rb-ui3-10-machine-setup-and-settings
-- PLAN-UI3-11 (WS-05)
+- PLAN-UI3-11 (WS-05) — plan=rb-ui3-11-projects-starting-work-and-decomposition
 - PLAN-UI3-15 (WS-06) — plan=rb-ui3-15-printed-output-and-refusals
 **Parked**:
 - PLAN-UI3-3 (WS-03)
