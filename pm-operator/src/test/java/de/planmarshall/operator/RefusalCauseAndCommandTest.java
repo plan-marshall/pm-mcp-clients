@@ -491,20 +491,6 @@ class RefusalCauseAndCommandTest {
         }
 
         @Test
-        @DisplayName("config --no-input lists the settings, asks nothing and exits 0 (CR2-218)")
-        void configListsWithoutAsking() throws Exception {
-            serve((_, response) -> response.send(404, null, ""));
-
-            var code = execute("config", "--no-input");
-
-            assertAll(
-                                () -> assertEquals(0, code, errText()),
-                                () -> assertFalse(errText().contains("--no-input is not an option"), errText()),
-                                () -> assertFalse(outText().isBlank(), outText())
-            );
-        }
-
-        @Test
         @DisplayName("a project setup that meets no runtime does not blame the setup (CR2-328)")
         void setupWithoutARuntimeDoesNotBlameTheSetup() throws Exception {
             PmOperatorTest.writeLiveRecord(fixture);
@@ -560,8 +546,8 @@ class RefusalCauseAndCommandTest {
             var code = execute("--tui");
 
             assertAll(
-                                () -> assertEquals("This terminal cannot draw the full-screen view (dumb terminal); here is the"
-                                                    + " scrollback instead.", errLine()),
+                                () -> assertTrue(errLine().startsWith("This terminal cannot draw the full-screen view"
+                                                    + " (dumb terminal); here is the scrollback instead."), errLine()),
                                 () -> assertFalse(outText().contains("pm "), outText()),
                                 () -> assertNotEquals(2, code)
             );

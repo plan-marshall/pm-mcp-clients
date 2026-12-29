@@ -148,10 +148,8 @@ class RefusalRendererTest {
     void localRefusalIsNoUnknownCode() {
         var ex = new OperatorRefusedException(Generators.letterStrings(5, 12).next() + " unreachable");
         var lines = RefusalRenderer.linesOf("en", ex);
-        assertEquals(3, lines.size());
+        assertEquals(1, lines.size());
         assertFalse(lines.get(0).contains("The runtime refused"), lines.get(0));
-        assertFalse(lines.get(1).contains("code this client does not know"), lines.get(1));
-        assertFalse(lines.get(2).contains("Update the client"), lines.get(2));
     }
 
     @Test
@@ -226,8 +224,8 @@ class RefusalRendererTest {
 
         assertEquals(List.of(
                             "✗ The runtime refused: " + sentence,
-                            "The refusal carries a code this client does not know.",
-                            "→ Update the client and try again; if the refusal stays, look at the details."), lines);
+                            "The answer has the status 500 and names no code.",
+                            "→ pm-operator --version and pm-operator status show both versions; update the older one."), lines);
     }
 
     @Test
