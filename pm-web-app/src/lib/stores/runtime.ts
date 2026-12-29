@@ -3563,22 +3563,40 @@ type AspectRun = 'opened' | 'working' | 'closed';
  */
 async function runAspectAgain(aspect: string): Promise<AspectRun> {
   let state = await loadOnboardingState({ opening: true });
-  for (let taken = 0; state; taken += 1) {
-    const onboarded = get(runtimeStore).isOnboarded;
-    if (onboarded && isReconfigureOf(state.state, aspect)) return 'opened';
-    const own = reconfigureLinkOf(state, aspect);
-    const link = own ?? wayToSettingsOf(state);
-    if (link === null) return isAtWork(state) ? 'working' : 'closed';
-    if (taken === MOST_SETUP_LINKS) return 'closed';
-    const step = await takeSetupLink(link);
-    // The aspect's own link, taken by the runtime, is judged by the state it answered and never
-    // sent again; a refused one goes on from the state the runtime moved to meanwhile.
-    if (own !== null && step.answered) {
-      return isLaterRunState(onboarded, step.state?.state) ? 'opened' : 'closed';
-    }
-    state = step.state;
+  let taken = 0;
+  while (state) {
+    const next = await nextTowardsAspect(state, aspect, taken < MOST_SETUP_LINKS);
+    if (typeof next === 'string') return next;
+    state = next;
+    taken += 1;
   }
   return 'closed';
+}
+
+/**
+ * One move of {@link runAspectAgain}.
+ *
+ * @param state the state the runtime stands in
+ * @param aspect the aspect
+ * @param mayTake whether one more link may be taken
+ * @returns how the `Change` ended, or the state to go on from (`null` when the link changed nothing)
+ */
+async function nextTowardsAspect(
+  state: OnboardingState,
+  aspect: string,
+  mayTake: boolean,
+): Promise<AspectRun | OnboardingState | null> {
+  const onboarded = get(runtimeStore).isOnboarded;
+  if (onboarded && isReconfigureOf(state.state, aspect)) return 'opened';
+  const own = reconfigureLinkOf(state, aspect);
+  const link = own ?? wayToSettingsOf(state);
+  if (link === null) return isAtWork(state) ? 'working' : 'closed';
+  if (!mayTake) return 'closed';
+  const step = await takeSetupLink(link);
+  // The aspect's own link, taken by the runtime, is judged by the state it answered and never
+  // sent again; a refused one goes on from the state the runtime moved to meanwhile.
+  if (own === null || !step.answered) return step.state;
+  return isLaterRunState(onboarded, step.state?.state) ? 'opened' : 'closed';
 }
 
 /** The `Change` under way, so that a second one neither sends a link twice nor crosses the first. */
@@ -3628,13 +3646,14 @@ async function openAspectFrom(aspect: string, startedOn: AppRoute): Promise<bool
   // refusal on the way to a step that did open is no longer true of what the page shows, and one
   // of a `Change` the person left belongs to no page.
   runtimeStore.update((s) => (s.onboardingRefusal ? { ...s, onboardingRefusal: null } : s));
-  if (get(runtimeStore).currentRoute !== startedOn) return opened;
-  runtimeStore.update((s) => ({
-    ...s,
-    onboardingUnopened: opened ? null : aspect,
-    onboardingUnopenedWorking: run === 'working',
-  }));
-  pushRoute('onboarding');
-  writeAddress({ route: 'onboarding' }, intentFor(currentAddress(), { route: 'onboarding' }));
+  if (get(runtimeStore).currentRoute === startedOn) {
+    runtimeStore.update((s) => ({
+      ...s,
+      onboardingUnopened: opened ? null : aspect,
+      onboardingUnopenedWorking: run === 'working',
+    }));
+    pushRoute('onboarding');
+    writeAddress({ route: 'onboarding' }, intentFor(currentAddress(), { route: 'onboarding' }));
+  }
   return opened;
 }
