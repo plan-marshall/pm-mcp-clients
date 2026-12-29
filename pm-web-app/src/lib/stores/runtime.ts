@@ -1682,8 +1682,9 @@ let noticedDecisionArrival = 0;
  * The notification's burst begins with the arrival, whatever the read takes: one that is not read
  * by its end, or cannot be, is announced by what the event names and without its subject. A decision
  * that ended before the read answered is not announced. The arrivals are counted before their reads:
- * the notice names the decision that arrived last among those that were read, whichever read
- * answers last.
+ * the notice is one, and it follows the decision that arrived last, whichever read answers last. An
+ * earlier decision whose read answers after that writes no notice, also where the later one named
+ * no subject or has ended since.
  *
  * @param data the payload of `decision.opened`
  */

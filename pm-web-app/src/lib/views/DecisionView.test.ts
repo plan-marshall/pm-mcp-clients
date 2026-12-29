@@ -987,6 +987,29 @@ describe('DecisionView component', () => {
       );
     });
 
+    it('offers no second answer after a revision that arrives while the first is on its way', async () => {
+      // Arrange: an answer is on its way when the decision is revised, which drops what was chosen.
+      const emit = captureEvents();
+      const response = Promise.withResolvers<{ status: string }>();
+      const answer = vi.spyOn(apiClient, 'answerDecision').mockReturnValue(response.promise);
+      await renderOpen();
+      await fireEvent.click(screen.getByDisplayValue('rebase'));
+      await fireEvent.click(screen.getByRole('button', { name: 'Decide' }));
+      await emit('decision.changed', served({ ...mockDecision, revision: 2 }));
+      await screen.findByTestId('decision-revised-dec-101');
+
+      // Act: the option is chosen again, and the decision is decided again.
+      await fireEvent.click(screen.getByDisplayValue('rebase'));
+      const decide = screen.getByRole('button', { name: 'Decide' });
+      const withheld = decide.matches(':disabled') || decide.getAttribute('aria-disabled') === 'true';
+      await fireEvent.click(decide);
+
+      // Assert: the act is not offered while the first answer has no response, and is not sent.
+      expect(withheld).toBe(true);
+      expect(answer).toHaveBeenCalledTimes(1);
+      await act(() => response.resolve({ status: 'answered' }));
+    });
+
     it('decides on Enter when an option is chosen', async () => {
       const detail = await renderOpen();
       await fireEvent.click(within(detail).getByDisplayValue('rebase'));

@@ -163,6 +163,24 @@
   const answering = new Map<string, { requestId: string; held: Array<[string, unknown]> }>();
 
   /**
+   * The decisions an answer of this client is on its way for, as the template reads them: a revision
+   * that arrives meanwhile drops what was chosen and submitted, and the act stays withheld all the
+   * same until the response is there.
+   */
+  let answeringKeys = $state<Record<string, boolean>>({});
+
+  /**
+   * Notes an answer that is sent now.
+   *
+   * @param key the key of the decision
+   * @param requestId the request that carries the answer
+   */
+  function beginAnswer(key: string, requestId: string): void {
+    answering.set(key, { requestId, held: [] });
+    answeringKeys[key] = true;
+  }
+
+  /**
    * The answers the runtime accepted from this client whose `decision.answered` has not been handled
    * yet, by decision, each with the words that name the chosen answer. A reload can drop the decision
    * before its event arrives; the kept words name the answer until the event, the close, or that
@@ -957,6 +975,7 @@
     const settled = answering.get(key);
     if (settled?.requestId !== requestId) return;
     answering.delete(key);
+    delete answeringKeys[key];
     for (const [event, data] of settled.held) handleEvent(event, data);
   }
 
@@ -1408,6 +1427,7 @@
    */
   function isSubmittingDecision(dec: DecisionEnvelope): boolean {
     return (
+      Boolean(answeringKeys[decisionKeyOf(dec)]) ||
       Boolean(isSubmitting[decisionKeyOf(dec)]) ||
       dec.parts.some((part, index) => Boolean(isSubmitting[keyOf(dec, part, index)]))
     );
@@ -1504,7 +1524,7 @@
     // One answer at a time: a second one would take the events the first one's response waits for.
     if (!reason || answering.has(key)) return;
     const requestId = newRequestId();
-    answering.set(key, { requestId, held: [] });
+    beginAnswer(key, requestId);
     isSubmitting[key] = true;
     try {
       await apiClient.answerDecision(dec, { action, reason, request_id: requestId });
@@ -1570,7 +1590,7 @@
     // One answer at a time: a second one would take the events the first one's response waits for.
     if (answering.has(decisionKeyOf(dec))) return;
     const requestId = newRequestId();
-    answering.set(decisionKeyOf(dec), { requestId, held: [] });
+    beginAnswer(decisionKeyOf(dec), requestId);
     isSubmitting[key] = true;
     // The answer that is sent is the one named later, whatever the operator picks meanwhile.
     const answerText =
@@ -1601,7 +1621,7 @@
     if (!allPartsAnswered(dec) || answering.has(decisionKeyOf(dec))) return;
     const submittingKey = dec.parts[0] ? keyOf(dec, dec.parts[0], 0) : decisionKeyOf(dec);
     const requestId = newRequestId();
-    answering.set(decisionKeyOf(dec), { requestId, held: [] });
+    beginAnswer(decisionKeyOf(dec), requestId);
     isSubmitting[submittingKey] = true;
     // The answer that is sent is the one named later, whatever the operator picks meanwhile.
     const answerText = ownAnswerText(dec);
@@ -2377,7 +2397,7 @@
     </Button>
     <Button
       variant="secondary"
-      disabled={!waiverReasons[decisionKeyOf(dec)]?.trim() || isSubmitting[decisionKeyOf(dec)]}
+      disabled={!waiverReasons[decisionKeyOf(dec)]?.trim() || isSubmittingDecision(dec)}
       onclick={() => handleWaiver(dec, 'decline')}
       data-advisory={$t('decision.waiver.decline.title')}
     >
@@ -2385,7 +2405,7 @@
     </Button>
     <Button
       variant="secondary"
-      disabled={!waiverReasons[decisionKeyOf(dec)]?.trim() || isSubmitting[decisionKeyOf(dec)]}
+      disabled={!waiverReasons[decisionKeyOf(dec)]?.trim() || isSubmittingDecision(dec)}
       onclick={() => handleWaiver(dec, 'waive')}
       data-advisory={$t('decision.waiver.waive.title')}
     >
