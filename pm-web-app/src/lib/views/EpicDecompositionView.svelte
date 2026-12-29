@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, onDestroy } from 'svelte';
+  import { onMount, onDestroy, untrack } from 'svelte';
   import { t } from '../i18n';
   import Button from '../components/Button.svelte';
   import Dialog from '../components/Dialog.svelte';
@@ -12,7 +12,11 @@
   import Skeleton from '../components/Skeleton.svelte';
   import Chat from '../components/Chat.svelte';
   import WizardPage from '../templates/WizardPage.svelte';
+  import { watchApplied } from '../chat/appliedWatch';
   import { returnFocusAfterChat } from '../chat/focus';
+  import { chatStoreFor, releaseChatStore } from '../chat/registry';
+  import type { ChatStore } from '../chat/store';
+  import type { ChatTarget } from '../chat/types';
   import { replacesCut } from '../display/cutFreshness';
   import { errorCodeOf, missingObjectCodeOf } from '../api/errors';
   import {
@@ -82,6 +86,48 @@
   /** The act that opened the chat, which takes the focus back when the chat is hidden. */
   let chatOpener: HTMLElement | null = null;
 
+  /**
+   * The store of the draft's chat. The page holds it from the chat's first open, not the `Chat`
+   * component (`chat.adoc#placement`): a hidden chat keeps its stream, and a proposal that is
+   * applied while it is hidden is still told to the page, which reads the draft and its checks.
+   */
+  let chatStore = $state.raw<ChatStore | null>(null);
+  let chatStoreTarget: ChatTarget | null = null;
+  let endChatWatch: (() => void) | null = null;
+
+  /** Holds, connects and watches the store of this epic's draft chat. */
+  function holdChatStore(): void {
+    if (chatStore !== null || !epicId) return;
+    const target: ChatTarget = { kind: 'decomposition', id: epicId };
+    const store = chatStoreFor(target);
+    chatStoreTarget = target;
+    chatStore = store;
+    endChatWatch = watchApplied(store, () => void load(false));
+    void store.connect({ turnId: $runtimeStore.chatTurn });
+  }
+
+  /** Releases the store of the draft's chat, with its stream and its watch. */
+  function releaseChat(): void {
+    endChatWatch?.();
+    endChatWatch = null;
+    if (chatStore !== null && chatStoreTarget !== null) {
+      releaseChatStore(chatStoreTarget, chatStore);
+    }
+    chatStore = null;
+    chatStoreTarget = null;
+  }
+
+  $effect(() => {
+    if (chatShown) untrack(holdChatStore);
+  });
+  $effect(() => {
+    chatStore?.setVisible(chatShown);
+  });
+  // A committed cut is no draft: its chat goes, also when it was hidden.
+  $effect(() => {
+    if (cutCommitted) untrack(releaseChat);
+  });
+
   /** Opens the chat about the draft, replacing the address. */
   function openChat(event: Event): void {
     chatOpener = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
@@ -137,6 +183,7 @@
    * the new epic's id.
    */
   function resetForSwitch(): void {
+    releaseChat();
     cut = null;
     committed = null;
     readBack = null;
@@ -158,6 +205,7 @@
 
   onDestroy(() => {
     destroyed = true;
+    releaseChat();
     // A read still in flight belongs to the view that is going away: advancing the generation makes
     // its continuation return before it writes a title, then the tab's name is dropped.
     loadGeneration += 1;
@@ -218,8 +266,9 @@
         }
       }
       const nextCut = await apiClient.getDecomposition(projectId, targetId);
-      if (generation !== loadGeneration) return;
-      // An older cut than the one shown is dropped, whichever answer arrived first.
+      // The cut of the epic that is shown is ordered by its revision, not by which read started
+      // last: an earlier read can bring the newer cut. An answer for another epic is dropped.
+      if (targetId !== epicId || destroyed) return;
       if (!replacesCut(cut, nextCut)) return;
       cut = nextCut;
       // A committed cut has no chat: an address that still names one stops naming it.
@@ -363,7 +412,8 @@
 
   async function acceptReadBack(): Promise<void> {
     if (!readBack) return;
-    cut = readBack.after;
+    // A cut read meanwhile may be newer than the one the read-back was made from.
+    if (replacesCut(cut, readBack.after)) cut = readBack.after;
     readBack = null;
     // An edit can resolve a check: re-run the server's checks so the commit gate follows the
     // changed plan instead of the findings of the cut before the edit. The epic this check serves
@@ -475,18 +525,17 @@
 {/snippet}
 
 {#snippet draftChat()}
-  <Chat
-    subject={{ kind: 'decomposition', id: epicId, title: $t('decomposition.title', { epic: epicId }) }}
-    scope="draft"
-    project={projectId || null}
-    turnId={$runtimeStore.chatTurn}
-    hideAct={false}
-    onapplied={() => {
-      // An accept answered after the page was left changes nothing here.
-      if (!destroyed) void load(false);
-    }}
-    onhide={hideChat}
-  />
+  {#if chatStore}
+    <Chat
+      subject={{ kind: 'decomposition', id: epicId, title: $t('decomposition.title', { epic: epicId }) }}
+      scope="draft"
+      project={projectId || null}
+      store={chatStore}
+      turnId={$runtimeStore.chatTurn}
+      hideAct={false}
+      onhide={hideChat}
+    />
+  {/if}
 {/snippet}
 
 <WizardPage side={draftChat} sideOpen={chatShown} onHideSide={hideChat}>

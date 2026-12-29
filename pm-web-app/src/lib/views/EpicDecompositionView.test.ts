@@ -1403,10 +1403,6 @@ describe('EpicDecompositionView', () => {
         if (!String(address).endsWith('/proposal/accept')) {
           return Promise.resolve(draftChat('open')) as never;
         }
-        if (answerAccept !== null) {
-          // The second accept, of the chat that was shown again, is answered at once.
-          return Promise.resolve(draftChat('applied')) as never;
-        }
         return new Promise((resolve) => {
           answerAccept = () => {
             accepted = true;
@@ -1424,63 +1420,21 @@ describe('EpicDecompositionView', () => {
       await vi.waitFor(() => expect(screen.queryByTestId('side-column')).toBeNull());
       await fireEvent.click(screen.getByTestId('decomposition-chat'));
       const again = await screen.findByTestId('side-column');
-      const acceptAgain = await within(again).findByRole('button', { name: 'Accept' });
+      await within(again).findByTestId('chat');
       const readsBefore = read.mock.calls.length;
-
-      // The hidden chat's accept is answered: the view is told and reads the draft.
-      answerAccept!();
-      await vi.waitFor(() =>
-        expect(screen.getByTestId('decomposition-checks')).toHaveTextContent('1 check fails'),
-      );
-      // The chat that is shown learns of the same applied proposal: it tells nothing again.
-      const accepts = () =>
-        request.mock.calls.filter(([, address]) => String(address).endsWith('/proposal/accept'));
-      await fireEvent.click(acceptAgain);
-      await vi.waitFor(() => expect(accepts()).toHaveLength(2));
-      await within(again).findByTestId('proposal-folded');
-
-      expect(read).toHaveBeenCalledTimes(readsBefore + 1);
-    });
-
-    it('reads the changed draft once when the chat shown again finds the proposal applied before the answer', async () => {
-      let applied = false;
-      let answerAccept: (() => void) | null = null;
-      const read = vi
-        .spyOn(apiClient, 'getDecomposition')
-        .mockImplementation(async () => (applied ? cut() : cut({ findings: [] })));
-      localStorage.clear();
-      window.history.replaceState({}, '', '/epics/relay-hardening/decomposition');
-      vi.spyOn(apiClient, 'subscribePathEvents').mockReturnValue(() => {});
-      const request = vi.spyOn(apiClient, 'request').mockImplementation((_method, address) => {
-        if (!String(address).endsWith('/proposal/accept')) {
-          return Promise.resolve(draftChat(applied ? 'applied' : 'open')) as never;
-        }
-        // The runtime applies the proposal at once; only its answer is late.
-        applied = true;
-        return new Promise((resolve) => {
-          answerAccept = () => resolve(draftChat('applied'));
-        }) as never;
-      });
-      render(EpicDecompositionView);
-      await screen.findByTestId('decomposition-title');
-      await fireEvent.click(screen.getByTestId('decomposition-chat'));
-      const column = await screen.findByTestId('side-column');
-      await fireEvent.click(await within(column).findByRole('button', { name: 'Accept' }));
-      await vi.waitFor(() => expect(answerAccept).not.toBeNull());
-      await fireEvent.click(within(column).getByRole('button', { name: 'Hide the chat' }));
-      await vi.waitFor(() => expect(screen.queryByTestId('side-column')).toBeNull());
-      const chatReads = request.mock.calls.length;
-      await fireEvent.click(screen.getByTestId('decomposition-chat'));
-      const again = await screen.findByTestId('side-column');
-      await vi.waitFor(() => expect(request.mock.calls.length).toBeGreaterThan(chatReads));
-      await within(again).findByTestId('proposal-folded');
-      const readsBefore = read.mock.calls.length;
+      // The page holds the chat's store: the chat that is shown again is the same chat, read once.
+      expect(
+        request.mock.calls.filter(
+          ([method, address]) => method === 'GET' && address === DRAFT_CHAT,
+        ),
+      ).toHaveLength(1);
 
       answerAccept!();
 
       await vi.waitFor(() =>
         expect(screen.getByTestId('decomposition-checks')).toHaveTextContent('1 check fails'),
       );
+      await within(again).findByTestId('proposal-folded');
       expect(read).toHaveBeenCalledTimes(readsBefore + 1);
     });
 

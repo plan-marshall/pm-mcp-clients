@@ -1266,8 +1266,14 @@
   async function loadDecomposition(): Promise<void> {
     showDecomposition = true;
     decompositionError = '';
+    // The epic and the entry the read is for: an answer that returns to another one is dropped.
+    const forEpic = createdId;
+    const forEntry = entry?.entry_id ?? null;
+    const current = (): boolean =>
+      !destroyed && createdId === forEpic && (entry?.entry_id ?? null) === forEntry;
     try {
-      const read = await apiClient.getDecomposition(currentProject, createdId);
+      const read = await apiClient.getDecomposition(currentProject, forEpic);
+      if (!current()) return;
       // An older cut than the one shown is dropped, whichever answer arrived first.
       if (!replacesCut(decomposition, read)) return;
       if (
@@ -1281,6 +1287,7 @@
       }
       decomposition = read;
     } catch (e) {
+      if (!current()) return;
       decompositionError = messageOf(e);
     }
   }

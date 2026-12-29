@@ -1,6 +1,10 @@
 <script lang="ts">
-  import { tick } from 'svelte';
+  import { onDestroy, tick, untrack } from 'svelte';
   import { t } from '../i18n';
+  import { watchApplied } from '../chat/appliedWatch';
+  import { chatStoreFor, releaseChatStore } from '../chat/registry';
+  import { subjectKeyFor } from '../chat/routes';
+  import type { ChatStore } from '../chat/store';
   import type { ChatTarget } from '../chat/types';
   import { MEASURE_FALLBACK, windowFor } from '../templates/columnWindow';
   import SideColumn from '../templates/SideColumn.svelte';
@@ -173,6 +177,62 @@
   /** The items a proposal accepted in a chat of this review changed, marked until it is closed. */
   let changedInChat = $state.raw<ReadonlySet<string>>(new Set());
 
+  /** A chat the open review holds: its subject, its store and the end of the watch on it. */
+  interface HeldChat {
+    target: ChatTarget;
+    store: ChatStore;
+    endWatch: () => void;
+  }
+  /**
+   * The chats the open review holds, one per item or register it chatted about. The review holds
+   * the stores, not the `Chat` component (`chat.adoc#placement`): an accept that is answered after
+   * the chat was hidden, or after another item was shown, still reaches the item it was for.
+   */
+  const heldChats = new Map<string, HeldChat>();
+  /** The store of the chat that is shown. */
+  let chatStore = $state.raw<ChatStore | null>(null);
+
+  /**
+   * @param target the item or the register the chat is about
+   * @returns the store the review holds for it, connected and watched from its first use
+   */
+  function holdChat(target: ChatTarget): ChatStore {
+    const key = subjectKeyFor(target);
+    const held = heldChats.get(key);
+    if (held !== undefined) {
+      return held.store;
+    }
+    const store = chatStoreFor(target);
+    const endWatch = watchApplied(store, (kind) => chatApplied(kind, target));
+    heldChats.set(key, { target, store, endWatch });
+    void store.connect();
+    return store;
+  }
+
+  /** Releases every chat the review held, with its stream and its watch. */
+  function releaseChats(): void {
+    for (const held of heldChats.values()) {
+      held.endWatch();
+      releaseChatStore(held.target, held.store);
+    }
+    heldChats.clear();
+    chatStore = null;
+  }
+
+  $effect(() => {
+    if (!chatShown) {
+      chatStore = null;
+      return;
+    }
+    // The subject without its title: the title is the column's, not the chat's address.
+    const target: ChatTarget = selected
+      ? { kind: 'item', id: selected.item_id, epicId, register }
+      : { kind: 'register', id: epicId, register };
+    chatStore = untrack(() => holdChat(target));
+  });
+
+  onDestroy(releaseChats);
+
   // The review opens on its first open item: a review is read by working through what is still
   // open, so the panel never opens on a decided item, or on nothing at all. A selection the person
   // made stays theirs — only an empty one, or one the review no longer carries, is replaced.
@@ -186,6 +246,7 @@
       chatShown = false;
       chatOpener = null;
       changedInChat = new Set();
+      untrack(releaseChats);
       return;
     }
     const items = review?.items ?? [];
@@ -324,17 +385,10 @@
    * proposal about the item marks it: another kind changed something else.
    *
    * @param kind the kind of the applied proposal
-   * @param about the subject of the chat that applied it, which another item may have replaced
+   * @param about the subject of the chat that applied it, which may not be the one shown
    */
   function chatApplied(kind: string, about: ChatTarget): void {
-    // An accept answered after the review closed, or for another review, marks nothing here.
-    if (
-      open &&
-      kind === 'item' &&
-      about.kind === 'item' &&
-      about.epicId === epicId &&
-      about.register === register
-    ) {
+    if (kind === 'item' && about.kind === 'item') {
       changedInChat = new Set([...changedInChat, about.id]);
     }
     onChatApplied();
@@ -757,14 +811,16 @@
       onHide={() => void hideChat()}
     >
       {#snippet side()}
-        <Chat
-          subject={chatTarget}
-          scope={chatTarget.kind === 'item' ? 'item' : 'register'}
-          project={project ?? null}
-          hideAct={false}
-          onapplied={chatApplied}
-          onhide={() => void hideChat()}
-        />
+        {#if chatStore}
+          <Chat
+            subject={chatTarget}
+            scope={chatTarget.kind === 'item' ? 'item' : 'register'}
+            project={project ?? null}
+            store={chatStore}
+            hideAct={false}
+            onhide={() => void hideChat()}
+          />
+        {/if}
       {/snippet}
     </SideColumn>
   {/if}

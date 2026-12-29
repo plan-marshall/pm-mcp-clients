@@ -1,7 +1,5 @@
 <script lang="ts">
   import { onDestroy, onMount, untrack } from 'svelte';
-  import { get } from 'svelte/store';
-  import { acceptOnItsWay, firstTelling, forgetTelling, foundApplied } from '../chat/applied';
   import { readPlanSnapshot } from '../chat/client';
   import { subjectKeyFor } from '../chat/routes';
   import { translateChatMessage } from '../chat/messages';
@@ -38,12 +36,6 @@
     proposalRejectLabel?: string | null;
     /** Told once when the chat's follow-up proposal is applied, so the view refreshes what it lists. */
     onfollowupopened?: () => void;
-    /**
-     * Told once when a proposal of the chat is applied to its subject (a draft, an item of a
-     * register), so the view reads what the chat changed; it is handed the proposal's kind and the
-     * subject the chat was about. A follow-up is `onfollowupopened`'s.
-     */
-    onapplied?: (kind: string, about: ChatTarget) => void;
     onhide?: () => void;
     onnew?: () => void;
     /** The project of the subject, which a dictation into the composer names. */
@@ -66,7 +58,6 @@
     proposalAcceptLabel = null,
     proposalRejectLabel = null,
     onfollowupopened,
-    onapplied,
     onhide,
     onnew,
     project = null,
@@ -132,8 +123,9 @@
       return;
     }
     subscribedStore = store;
-    // A store swap is another subject: its first snapshot seeds the guard again.
-    appliedSeeded = false;
+    // A store swap is another subject: the follow-up guard belongs to the chat, not the component.
+    followUpSeeded = false;
+    toldFollowUp = '';
     let chatId: string | null = null;
     return store.subscribe((value) => {
       const nextId = value.chat?.id ?? null;
@@ -168,8 +160,10 @@
   /** The last proposal turn announced, seeded from the first snapshot so an open one is silent. */
   let announcedProposalId: string | null = null;
   let proposalSeeded = false;
-  /** Whether the chat's first snapshot was seen, so a proposal applied before it is not told. */
-  let appliedSeeded = false;
+  /** The follow-up proposal whose start opening the view was told about, so it is told once. */
+  let toldFollowUp = '';
+  /** Whether the chat's first snapshot seeded the follow-up guard, so an old start is not told again. */
+  let followUpSeeded = false;
 
   /**
    * Writes an announcement into the polite region. A live region announces only a change, so the same
@@ -607,82 +601,26 @@
     focusComposer();
   });
 
-  /**
-   * Tells the view once that a proposal was applied: a follow-up opened the start of a new plan,
-   * any other one changed the chat's subject.
-   *
-   * @param chat the chat as the store holds it
-   */
-  function tellApplied(chat: ChatStoreState['chat']): void {
-    const proposal = chat?.proposal;
-    if (!chat || proposal?.state !== 'applied') {
-      return;
-    }
-    if (!firstTelling(chat.id, proposal.turn_id)) {
-      return;
-    }
-    if (proposal.kind === 'follow_up') {
-      onfollowupopened?.();
-    } else {
-      onapplied?.(proposal.kind, subject);
-    }
-  }
-
-  /**
-   * Accepts the proposal and tells the view what the accept applied, also when the chat was hidden
-   * while the request was on its way: the view outlives the hidden chat, and what it shows changed.
-   *
-   * @param proposalTurnId the proposal's turn
-   */
-  async function acceptProposal(proposalTurnId: string): Promise<void> {
-    const store = activeStore;
-    const about = subject;
-    const applied = onapplied;
-    const followUpOpened = onfollowupopened;
-    const chatId = get(store).chat?.id;
-    const answered = chatId ? acceptOnItsWay(chatId, proposalTurnId) : () => {};
-    try {
-      await store.acceptProposal(proposalTurnId);
-    } finally {
-      answered();
-    }
-    if (store === activeStore) {
-      tellApplied(get(store).chat);
-      return;
-    }
-    // The chat is another subject's by now: the view is told about the subject the accept was
-    // for, unless the event of the applied proposal told it already.
-    const chat = get(store).chat;
-    const proposal = chat?.proposal;
-    if (!chat || proposal?.state !== 'applied' || !firstTelling(chat.id, proposal.turn_id)) {
-      return;
-    }
-    if (proposal.kind === 'follow_up') {
-      followUpOpened?.();
-    } else {
-      applied?.(proposal.kind, about);
-    }
-  }
-
   $effect(() => {
-    // The view that mounts the chat reads its subject again, once per applied proposal. The first
-    // snapshot of a chat seeds the guard, so a proposal already applied when the chat opens is not
-    // told again.
+    // Accepting a follow-up opens the start of a new plan: the view that mounts the chat refreshes
+    // what it lists, once per applied proposal. The first snapshot of a chat seeds the guard, so a
+    // follow-up already applied when the chat opens is not told again. Any other applied proposal
+    // changed the chat's subject, which the page that holds the store watches (`watchApplied`).
     const chat = chatState.chat;
     if (!chat) return;
-    if (!appliedSeeded) {
-      appliedSeeded = true;
-      const proposal = chat.proposal;
-      if (proposal?.state === 'applied') {
-        foundApplied(chat.id, proposal.turn_id);
-      } else if (proposal) {
-        // A chat that opens with the proposal not applied: nobody was told of it, so its
-        // application is news.
-        forgetTelling(chat.id, proposal.turn_id);
-      }
+    const proposal = chat.proposal;
+    const applied = proposal?.kind === 'follow_up' && proposal.state === 'applied';
+    const identity = applied ? `${chat.id}:${proposal.turn_id}` : '';
+    if (!followUpSeeded) {
+      followUpSeeded = true;
+      toldFollowUp = identity;
       return;
     }
-    tellApplied(chat);
+    if (!applied || toldFollowUp === identity) {
+      return;
+    }
+    toldFollowUp = identity;
+    onfollowupopened?.();
   });
 
   onDestroy(() => {
@@ -819,7 +757,7 @@
           focusComposer();
         }}
         onlostretry={retryLostReply}
-        onacceptproposal={(proposalTurnId) => void acceptProposal(proposalTurnId)}
+        onacceptproposal={(proposalTurnId) => void activeStore.acceptProposal(proposalTurnId)}
         onrejectproposal={(proposalTurnId) => void activeStore.rejectProposal(proposalTurnId)}
         acceptLabel={proposalAcceptLabel}
         rejectLabel={proposalRejectLabel}
