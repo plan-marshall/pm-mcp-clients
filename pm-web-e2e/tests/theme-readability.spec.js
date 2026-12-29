@@ -1185,11 +1185,18 @@ test.describe('Theme Readability and Contrast Audit Matrix', () => {
         declaration,
         'the application declares its interface locales as `export const LOCALES = [...]`',
       ).not.toBeNull();
-      // Every element counts: one that is no plain string stays as it is written and fails the comparison.
-      const declared = declaration[1]
+      // Every element counts, and each is a quoted name: a constant named `en` that holds another
+      // language would read as the language `en` once its quotes were assumed.
+      const elements = declaration[1]
         .split(',')
-        .map((element) => element.trim().replace(/^(['"`])(.*)\1$/, '$2'))
+        .map((element) => element.trim())
         .filter((element) => element !== '');
+      const quoted = /^(['"])([A-Za-z-]+)\1$/;
+      expect(
+        elements.filter((element) => !quoted.test(element)),
+        'every element of `LOCALES` is a quoted name of a language',
+      ).toEqual([]);
+      const declared = elements.map((element) => element.replace(quoted, '$2'));
       expect(GUARD_LOCALES.slice().sort()).toEqual(declared.sort());
     });
 
