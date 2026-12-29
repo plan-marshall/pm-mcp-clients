@@ -1390,6 +1390,58 @@ describe('EpicDecompositionView', () => {
       expect(read).toHaveBeenCalledTimes(readsBefore + 1);
     });
 
+    it('reads the changed draft once when the chat was hidden and shown again before the answer', async () => {
+      let accepted = false;
+      let answerAccept: (() => void) | null = null;
+      const read = vi
+        .spyOn(apiClient, 'getDecomposition')
+        .mockImplementation(async () => (accepted ? cut() : cut({ findings: [] })));
+      localStorage.clear();
+      window.history.replaceState({}, '', '/epics/relay-hardening/decomposition');
+      vi.spyOn(apiClient, 'subscribePathEvents').mockReturnValue(() => {});
+      const request = vi.spyOn(apiClient, 'request').mockImplementation((_method, address) => {
+        if (!String(address).endsWith('/proposal/accept')) {
+          return Promise.resolve(draftChat('open')) as never;
+        }
+        if (answerAccept !== null) {
+          // The second accept, of the chat that was shown again, is answered at once.
+          return Promise.resolve(draftChat('applied')) as never;
+        }
+        return new Promise((resolve) => {
+          answerAccept = () => {
+            accepted = true;
+            resolve(draftChat('applied'));
+          };
+        }) as never;
+      });
+      render(EpicDecompositionView);
+      await screen.findByTestId('decomposition-title');
+      await fireEvent.click(screen.getByTestId('decomposition-chat'));
+      const column = await screen.findByTestId('side-column');
+      await fireEvent.click(await within(column).findByRole('button', { name: 'Accept' }));
+      await vi.waitFor(() => expect(answerAccept).not.toBeNull());
+      await fireEvent.click(within(column).getByRole('button', { name: 'Hide the chat' }));
+      await vi.waitFor(() => expect(screen.queryByTestId('side-column')).toBeNull());
+      await fireEvent.click(screen.getByTestId('decomposition-chat'));
+      const again = await screen.findByTestId('side-column');
+      const acceptAgain = await within(again).findByRole('button', { name: 'Accept' });
+      const readsBefore = read.mock.calls.length;
+
+      // The hidden chat's accept is answered: the view is told and reads the draft.
+      answerAccept!();
+      await vi.waitFor(() =>
+        expect(screen.getByTestId('decomposition-checks')).toHaveTextContent('1 check fails'),
+      );
+      // The chat that is shown learns of the same applied proposal: it tells nothing again.
+      const accepts = () =>
+        request.mock.calls.filter(([, address]) => String(address).endsWith('/proposal/accept'));
+      await fireEvent.click(acceptAgain);
+      await vi.waitFor(() => expect(accepts()).toHaveLength(2));
+      await within(again).findByTestId('proposal-folded');
+
+      expect(read).toHaveBeenCalledTimes(readsBefore + 1);
+    });
+
     it('offers no chat for a cut that was committed before it was read, and drops chat=open', async () => {
       vi.spyOn(apiClient, 'getDecomposition').mockResolvedValue(
         cut({ status: 'commit', findings: [] }),

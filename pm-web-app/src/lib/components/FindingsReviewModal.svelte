@@ -327,7 +327,14 @@
    * @param about the subject of the chat that applied it, which another item may have replaced
    */
   function chatApplied(kind: string, about: ChatTarget): void {
-    if (kind === 'item' && about.kind === 'item') {
+    // An accept answered after the review closed, or for another review, marks nothing here.
+    if (
+      open &&
+      kind === 'item' &&
+      about.kind === 'item' &&
+      about.epicId === epicId &&
+      about.register === register
+    ) {
       changedInChat = new Set([...changedInChat, about.id]);
     }
     onChatApplied();

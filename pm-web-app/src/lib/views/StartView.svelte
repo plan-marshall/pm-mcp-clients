@@ -326,6 +326,8 @@
     chatStoreKey === subjectKeyFor({ kind: 'decomposition', id: createdId })
   ) {
     dropChatStore();
+    // The chat that was open was the draft's: the address stops naming it.
+    if (chatOpen) setChatOpen(false);
   }
   $: if (mounted) chatStore?.setVisible(chatDocked);
 
@@ -1339,7 +1341,7 @@
       // A committed draft has no chat: its store and its stream go, and the address stops naming
       // a chat.
       dropChatStore();
-      if (chatOpen) setChatOpen(false);
+      if (!destroyed && chatOpen) setChatOpen(false);
     } catch (e) {
       decompositionError = messageOf(e);
     } finally {

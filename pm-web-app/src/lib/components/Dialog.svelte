@@ -231,7 +231,8 @@
           return false;
         }
         const focused = document.activeElement instanceof Element ? document.activeElement : null;
-        return !focused?.closest('[role="menu"]');
+        // A menu, and a part that has a list of its own open, take Escape first.
+        return !focused?.closest('[role="menu"], [data-keeps-escape]');
       },
       handler: (event) => {
         event.stopPropagation();

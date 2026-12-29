@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onDestroy, onMount, untrack } from 'svelte';
   import { get } from 'svelte/store';
+  import { firstTelling, forgetTelling } from '../chat/applied';
   import { readPlanSnapshot } from '../chat/client';
   import { subjectKeyFor } from '../chat/routes';
   import { translateChatMessage } from '../chat/messages';
@@ -131,9 +132,8 @@
       return;
     }
     subscribedStore = store;
-    // A store swap is another subject: the follow-up guard belongs to the chat, not the component.
+    // A store swap is another subject: its first snapshot seeds the guard again.
     appliedSeeded = false;
-    toldApplied = '';
     let chatId: string | null = null;
     return store.subscribe((value) => {
       const nextId = value.chat?.id ?? null;
@@ -168,9 +168,7 @@
   /** The last proposal turn announced, seeded from the first snapshot so an open one is silent. */
   let announcedProposalId: string | null = null;
   let proposalSeeded = false;
-  /** The applied proposal the view was told about, so it is told once. */
-  let toldApplied = '';
-  /** Whether the chat's first snapshot seeded that guard, so an old proposal is not told again. */
+  /** Whether the chat's first snapshot was seen, so a proposal applied before it is not told. */
   let appliedSeeded = false;
 
   /**
@@ -620,11 +618,9 @@
     if (!chat || proposal?.state !== 'applied') {
       return;
     }
-    const identity = `${chat.id}:${proposal.turn_id}`;
-    if (toldApplied === identity) {
+    if (!firstTelling(chat.id, proposal.turn_id)) {
       return;
     }
-    toldApplied = identity;
     if (proposal.kind === 'follow_up') {
       onfollowupopened?.();
     } else {
@@ -649,9 +645,10 @@
       return;
     }
     // The chat is another subject's by now: the view is told about the subject the accept was
-    // for, and the guard of the chat that is shown stays as it is.
-    const proposal = get(store).chat?.proposal;
-    if (proposal?.state !== 'applied') {
+    // for, unless the event of the applied proposal told it already.
+    const answered = get(store).chat;
+    const proposal = answered?.proposal;
+    if (!answered || proposal?.state !== 'applied' || !firstTelling(answered.id, proposal.turn_id)) {
       return;
     }
     if (proposal.kind === 'follow_up') {
@@ -670,7 +667,13 @@
     if (!appliedSeeded) {
       appliedSeeded = true;
       const proposal = chat.proposal;
-      toldApplied = proposal?.state === 'applied' ? `${chat.id}:${proposal.turn_id}` : '';
+      if (proposal?.state === 'applied') {
+        firstTelling(chat.id, proposal.turn_id);
+      } else if (proposal) {
+        // A chat that opens with the proposal not applied: nobody was told of it, so its
+        // application is news.
+        forgetTelling(chat.id, proposal.turn_id);
+      }
       return;
     }
     tellApplied(chat);
@@ -690,6 +693,7 @@
   data-testid="chat"
   aria-label={$t('control.chat.title', { subject: subjectTitle, role: roleName || 'planner' })}
   tabindex="-1"
+  data-keeps-escape={refMenuOpen ? '' : undefined}
   onkeydown={handleChatKeydown}
 >
   <header class="chat__head">

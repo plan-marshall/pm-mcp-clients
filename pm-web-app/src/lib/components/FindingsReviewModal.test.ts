@@ -906,6 +906,31 @@ describe('FindingsReviewModal component', () => {
       await waitFor(() => expect(document.activeElement).toBe(opener));
     });
 
+    it('closes the reference list on Escape first, and keeps the chat', async () => {
+      answerChats();
+      const onClose = vi.fn();
+      render(FindingsReviewModal, {
+        props: { epicId: 'relay-hardening', register: 'findings', review, open: true, onClose },
+      });
+      await fireEvent.click(screen.getByTestId('review-chat'));
+      const column = await screen.findByTestId('side-column');
+      const field = await within(column).findByRole('textbox');
+      field.focus();
+      await fireEvent.input(field, { target: { value: 'Compare #' } });
+      expect(within(column).getByRole('listbox')).toBeInTheDocument();
+
+      await fireEvent.keyDown(field, { key: 'Escape' });
+
+      await waitFor(() => expect(within(column).queryByRole('listbox')).toBeNull());
+      expect(screen.getByTestId('side-column')).toBeInTheDocument();
+      expect(onClose).not.toHaveBeenCalled();
+
+      // With no list open, Escape hides the chat as before.
+      await fireEvent.keyDown(field, { key: 'Escape' });
+      await waitFor(() => expect(screen.queryByTestId('side-column')).not.toBeInTheDocument());
+      expect(onClose).not.toHaveBeenCalled();
+    });
+
     it('closes the review on Escape outside the chat, the chat with it', async () => {
       answerChats();
       const onClose = vi.fn();

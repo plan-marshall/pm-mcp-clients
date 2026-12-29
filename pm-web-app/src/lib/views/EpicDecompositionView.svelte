@@ -360,6 +360,8 @@
 
   async function acceptReadBack(): Promise<void> {
     if (!readBack) return;
+    // A cut an act installs is newer than any read still on its way: that read is dropped.
+    loadGeneration += 1;
     cut = readBack.after;
     readBack = null;
     // An edit can resolve a check: re-run the server's checks so the commit gate follows the
@@ -372,6 +374,7 @@
     try {
       const checked = await apiClient.checkDecomposition(projectId, targetId);
       if (generation !== actionGeneration) return;
+      loadGeneration += 1;
       cut = checked;
     } catch (err: unknown) {
       if (generation === actionGeneration) errorMessage = errorCodeOf(err);
@@ -395,13 +398,14 @@
     try {
       const checked = await apiClient.checkDecomposition(projectId, targetId);
       if (generation !== actionGeneration) return;
+      loadGeneration += 1;
       cut = checked;
       if (everyCheckPasses(checked)) {
         const committedCut = await apiClient.commitDecomposition(projectId, targetId);
         if (generation !== actionGeneration) return;
         committed = committedCut;
         // A committed draft has no chat: the address stops naming one.
-        if ($runtimeStore.chatOpen) setChatOpen(false);
+        if (!destroyed && $runtimeStore.chatOpen) setChatOpen(false);
       }
     } catch (err: unknown) {
       if (generation === actionGeneration) errorMessage = errorCodeOf(err);
