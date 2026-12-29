@@ -153,7 +153,7 @@ The unit test beside each named part belongs to it. New files are named in the d
 
 ## Dependencies and Sequencing
 
-- Depends on: PLAN-UI3-2, PLAN-UI3-5, PLAN-UI3-7, PLAN-UI3-8, PLAN-UI3-9, PLAN-UI3-10, PLAN-UI3-11, PLAN-UI3-12, PLAN-UI3-24
+- Depends on: PLAN-UI3-2, PLAN-UI3-5, PLAN-UI3-7, PLAN-UI3-8, PLAN-UI3-9, PLAN-UI3-10, PLAN-UI3-11, PLAN-UI3-12, PLAN-UI3-24, PLAN-UI3-25
 - It runs last among the web plans that change what a person sees; PLAN-UI3-23 follows with the syntax: words and pictures touch every view. It then hands PLAN-UI3-3 the list of changed originals.
 
 ## Hand-Off Command
