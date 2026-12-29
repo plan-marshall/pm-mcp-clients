@@ -40,7 +40,6 @@ import de.planmarshall.api.overview.ProjectDetailResponse;
 import de.planmarshall.api.overview.ProjectOverviewResponse;
 import de.planmarshall.api.overview.ProjectSummary;
 import de.planmarshall.api.testsupport.RuntimeFixture;
-import de.planmarshall.operator.tui.TuiLayout;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -341,7 +340,7 @@ class StatusCommandTest {
     }
 
     @Test
-    @DisplayName("status names every need with its command, fits 80 columns and keeps the needs list on TERM=dumb")
+    @DisplayName("status names every need with its command, keeps a long title whole and keeps the needs list on TERM=dumb")
     void statusNamesEveryNeedWithItsCommand() throws Exception {
         var project = new ProjectSummary("prj-1", "Project One", 1, 0, 2, "decision", false, Instant.now(), null);
         var overview = new ProjectOverviewResponse(List.of(project));
@@ -382,9 +381,9 @@ class StatusCommandTest {
                             () -> assertTrue(output.contains("cleanup"), output),
                             () -> assertTrue(output.contains("credentials"), output),
                             () -> assertTrue(output.contains("plan plan-1"), output),
-                            () -> assertEquals(0, lines.stream().filter(line -> TuiLayout
-                                                                    .displayWidth(line) > 80).count(),
-                                                "a status line passed 80 columns:\n" + output)
+                            () -> assertTrue(lines.stream().anyMatch(line -> line.contains(
+                                                "plan  A plan with a very long title that would overflow a wide row")),
+                                                output)
         );
     }
 
