@@ -1,7 +1,7 @@
 # REQ-12: Contract points for core
 
 epic: ui-improvements-3
-status: DRAFT 2026-12-29, not filed. Filing needs the operator's word.
+status: FILED 2026-12-29 on the operator's word ("yes"), pm-mcp-core #1349, open, not merged: `ui-improvements-3-orchestrator-001` with the same five numbers. The filed text is the authority; this is its index.
 goes to: the inbox of `pm-mcp-core-closure` in pm-mcp-core, by pull request (as REQ-7 before it).
 read at: core `6a96ec270`, documentation `cfcf636`, clients `6906df1db`. By reading only; nothing was run.
 
