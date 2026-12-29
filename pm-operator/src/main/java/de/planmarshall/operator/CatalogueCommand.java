@@ -248,12 +248,10 @@ public final class CatalogueCommand implements Callable<Integer> {
                             .orElse(null);
         var parsed = parseValue(value);
         var shown = display(parsed);
-        if (memberView != null && memberView.hostDeciding() && !yes) {
-            if (!confirm(out, locale, key, member, shown)) {
-                out.println(MessageCatalogue.format(locale, "operator.catalogue.not_confirmed", Map.of()));
-                out.flush();
-                return 0;
-            }
+        if (memberView != null && memberView.hostDeciding() && !yes && !confirm(out, locale, key, member, shown)) {
+            out.println(MessageCatalogue.format(locale, "operator.catalogue.not_confirmed", Map.of()));
+            out.flush();
+            return 0;
         }
         var body = new LinkedHashMap<String, Object>();
         body.put(KEY_VALUE, parsed);

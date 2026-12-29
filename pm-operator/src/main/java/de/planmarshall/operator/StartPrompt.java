@@ -363,7 +363,11 @@ public final class StartPrompt {
         var named = MessageCatalogue.format(locale, label, Map.of());
         try {
             return askKeys(keys, named, named, null, explanation);
-        } catch (InterruptException _) {
+        } catch (InterruptException interrupt) {
+            if (done) {
+                interrupt.leaveWith(out, MessageCatalogue.format(locale, "operator.dialogue.left_done", Map.of(STATE, named)));
+                throw new InterruptException(true);
+            }
             throw InterruptException.announcedAt(out, locale, label);
         } catch (StartLeftException left) {
             if (done) {

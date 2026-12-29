@@ -119,6 +119,9 @@ class NumberedNeedsTest {
             assertEquals("answer Q-007", fx.console.resolveNumberedArgument("answer Q-007",
                                                     new PrintWriter(fx.rendered, true), fx.terminal),
                                 "an id is always accepted");
+            var words = "answer --words " + Generators.integers(100, 999).next() + " fix-relay/Q-007";
+            assertEquals(words, fx.console.resolveNumberedArgument(words, new PrintWriter(fx.rendered, true),
+                                fx.terminal), "the value of --words is no line of the list");
         }
     }
 

@@ -94,7 +94,7 @@ public final class PmConsole {
     private static final String STALE_UNREADABLE = "operator.needs.stale.unreadable";
     private static final String REPORT_READ_EVENT = "report.read";
     private static final long RESYNC_RETRY_MILLIS = 500L;
-    private static final Set<String> ANSWER_VALUE_OPTIONS = Set.of("--note", "--reason", "--action", "--plan");
+    private static final Set<String> ANSWER_VALUE_OPTIONS = Set.of("--words", "--note", "--reason", "--action", "--plan");
     private static final Set<String> PLAN_VALUE_OPTIONS = Set.of("--depth", "--task", "--activity", "--file");
     private static final Set<String> RESOLVE_VALUE_OPTIONS = Set.of("--act", "--reason");
 

@@ -295,9 +295,15 @@ class DialogueRepairTest {
         var bytes = Generators.integers(1, 99_999);
         var stored = new StoreDigestComparison("pending/" + entry + "/entry.json", bytes.next(), "a" + lower(), bytes.next(),
                             "b" + lower(), null);
-        var server = fixture.start((request, response) -> response.json(200, "GET".equals(request.method())
-                            ? JsonTree.write(stored.toMap())
-                            : "{\"status\":\"accepted\",\"new_sha256\":\"" + stored.currentSha256() + "\"}"));
+        var server = fixture.start((request, response) -> {
+            if ("GET".equals(request.method())) {
+                response.json(200, JsonTree.write(stored.toMap()));
+            } else if (request.target().endsWith("/projects/pr/stores/accept-edit")) {
+                response.json(200, "{\"status\":\"accepted\",\"new_sha256\":\"" + stored.currentSha256() + "\"}");
+            } else {
+                response.send(404, null, "");
+            }
+        });
 
         var code = run("y\n", "accept-edit", "entry", entry, "--project", "pr");
 
@@ -305,6 +311,14 @@ class DialogueRepairTest {
                             () -> assertEquals(0, code, text() + err),
                             () -> assertTrue(server.requests().getFirst().target().replace("%2F", "/")
                                                                     .endsWith("/projects/pr/stores/digest?path=pending/" + entry + "/entry.json"),
-                                                server.requests().getFirst().target()));
+                                                server.requests().getFirst().target()),
+                            () -> assertEquals(1, bodies(server, "POST", "/projects/pr/stores/accept-edit").size(),
+                                                server.requests().toString()),
+                            () -> assertTrue(bodies(server, "POST", "/projects/pr/stores/accept-edit").getFirst()
+                                                                    .contains("pending/" + entry + "/entry.json"),
+                                                server.requests().toString()),
+                            () -> assertTrue(bodies(server, "POST", "/projects/pr/stores/accept-edit").getFirst()
+                                                                    .contains(stored.currentSha256()),
+                                                server.requests().toString()));
     }
 }

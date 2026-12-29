@@ -326,6 +326,8 @@ final class ConfigCleanupCommand implements Callable<Integer> {
             return PmOperator.EXIT_FAILURE;
         }
         var values = ConfigCommand.parseValues(response.bodyText());
+        // Whether an override of this run was removed: a conflict left after it does not say nothing was sent.
+        var removed = false;
         for (var value : values) {
             var kind = kindOfKey(value.key());
             if (value.origin() == ConfigOrigin.PROJECT && kind != null && PROJECT_KINDS.contains(kind)) {
@@ -335,13 +337,14 @@ final class ConfigCleanupCommand implements Callable<Integer> {
                                     OperatorUrlUtil.appendScope(ConfigCommand.CONFIG_PATH, project, null),
                                     OperatorUrlUtil.appendScope(write, project, null), value.key(), "",
                                     "operator.config.unset_failed");
-                var outcome = ConfigCommand.writeWithRevision(context, change, true, null, noInput);
+                var outcome = ConfigCommand.writeWithRevision(context, change, true, null, noInput, removed);
                 if (outcome == ConfigCommand.WriteOutcome.FAILED) {
                     return PmOperator.EXIT_FAILURE;
                 }
                 if (outcome == ConfigCommand.WriteOutcome.NEEDS_INPUT) {
                     return ConfigAspectRun.EXIT_MISSING_INPUT;
                 }
+                removed |= outcome == ConfigCommand.WriteOutcome.APPLIED;
             }
         }
         return 0;
