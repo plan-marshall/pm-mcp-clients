@@ -52,7 +52,7 @@ import {
 } from '../navigation/rememberedPlace';
 import { currentLocale, t, translate } from '../i18n';
 import { askedAtFirstCall, type FirstCall } from '../firstCall';
-import { DONE_STEP, MACHINE_STEP_COUNT, UNSERVED_STEPS } from '../machineSteps';
+import { MACHINE_STEP_COUNT, UNSERVED_STEPS, stepOfState } from '../machineSteps';
 import { focusOpenedHeading } from '../navigation/openedHeading';
 import {
   actFailureReason,
@@ -231,8 +231,11 @@ export interface RuntimeState {
   designerUnitId?: string | null;
   /** The level the designer opens the unit at, carried in `/designer?level=…`. */
   designerLevel?: DesignerLevel | null;
-  /** The onboarding step another screen opened the onboarding at, 1-based. */
-  onboardingStep?: number | null;
+  /**
+   * The aspect a `Change` of the settings asked to run again and that could not be opened, or
+   * `null`: the onboarding's route says so and offers to try again.
+   */
+  onboardingUnopened?: string | null;
   /** How an ended plan ended, when a view opened it from Ended Work. */
   selectedPlanEnded?: EndedPlanInfo | null;
   /** The cleanup items the operator unchecked, kept while a preview or another view is open. */
@@ -349,7 +352,7 @@ const initialState: RuntimeState = {
   designerProjectId: null,
   designerUnitId: null,
   designerLevel: null,
-  onboardingStep: null,
+  onboardingUnopened: null,
   selectedPlanEnded: null,
   cleanupUncheckedIds: {},
   cleanupSelectionJobId: null,
@@ -382,40 +385,13 @@ const initialState: RuntimeState = {
 export const runtimeStore = writable<RuntimeState>(initialState);
 
 /**
- * The step each family of states belongs to, by the start of the state's id. A later run's state
- * (`<aspect>.reconfigure`) is of its aspect's family, the provider checks (`github.*`, `sonar.*`)
- * are of the providers, and the summary, the completed setup and the settings frame stand after
- * the last step.
- */
-const STEP_OF_FAMILY: ReadonlyArray<readonly [prefix: string, step: number]> = [
-  ['language.', 1],
-  ['ecosystems.', 2],
-  ['harness.', 3],
-  ['models.', 4],
-  ['catalogue.', 4],
-  ['roles.', 5],
-  ['store.', 6],
-  ['providers.', 7],
-  ['github.', 7],
-  ['sonar.', 7],
-  ['defaults.', 8],
-  ['plans.', 8],
-  ['onboard.summary', DONE_STEP],
-  ['onboard.completed', DONE_STEP],
-  ['settings.', DONE_STEP],
-];
-
-/**
- * The step of the bar a state belongs to, from the state's id alone.
+ * The step of the bar a state belongs to, from the state's id alone (`machineSteps.stepOfState`).
  *
  * @param stateId the state the runtime reports
- * @returns the step, 1-based; `DONE_STEP` once every step is taken; `0` for a state of no step —
- *   the mode screen, the automatic run, which goes through all of them, and a state of another
- *   frame — so the bar marks none (`onboarding.adoc`, Frame)
+ * @returns the step, 1-based; `DONE_STEP` once every step is taken; `0` for a state of no step
  */
 export function deriveStepFromState(stateId?: string): number {
-  if (!stateId) return 0;
-  return STEP_OF_FAMILY.find(([prefix]) => stateId.startsWith(prefix))?.[1] ?? 0;
+  return stepOfState(stateId);
 }
 
 let hashListenerRegistered = false;
@@ -2483,12 +2459,6 @@ export function routeParamsOf(state: RuntimeState): RouteParams {
     taskId: state.selectedTaskId ?? undefined,
     decisionId: state.selectedDecisionId ?? undefined,
     reportId: state.selectedReportId ?? undefined,
-    // The onboarding step is part of the address while the onboarding is the shown route. The view
-    // consumes the store's copy once, but the address keeps it so a reload opens the same aspect.
-    onboardingStep:
-      state.currentRoute === 'onboarding'
-        ? (requestedOnboardingStepFromUrl() ?? state.onboardingStep ?? undefined)
-        : undefined,
     // A project's onboarding run keeps its own id in the address, so a reload lands on the same run
     // instead of the bare route that asks for a checkout. A run opened by its project has no run id
     // of its own, so the project it was opened for is the id the address carries (PLAN-182 L3-7).
@@ -2727,8 +2697,6 @@ export function adoptRouteFromLocation(): AppRoute | null {
             designerLevel: address?.level ?? null,
           }
         : { designerProjectId: null, designerUnitId: null, designerLevel: null }),
-      // The onboarding keeps the step the address names, so a later store update cannot drop it.
-      onboardingStep: address?.onboardingStep ?? null,
       selectedOnboardingId:
         match.route === 'project-onboarding'
           ? (match.onboardingId ?? s.selectedOnboardingId ?? null)
@@ -3503,40 +3471,92 @@ export function openProjectOnboarding(
   );
 }
 
+/** The id of the link that leads from another state of the machine to the settings' own. */
+const SETTINGS_LINK = 'settings';
+
 /**
- * Opens the machine onboarding at one aspect, so a `Change` on the machine settings lands on the
- * step that records it rather than on the first step.
- *
- * @param step the aspect's step, 1-based
+ * The name the settings' link carries for an aspect, where it differs from the name the settings
+ * record gives the aspect (`aspects[].aspect`): the record names the family of the states
+ * (`harness`, `catalogue`, `store`, `defaults`), the link the step.
  */
-export function openOnboardingStep(step: number): void {
-  runtimeStore.update((s) => ({ ...s, onboardingStep: step }));
+const RECONFIGURE_NAME_OF: Readonly<Record<string, string>> = {
+  harness: 'harnesses',
+  catalogue: 'models',
+  store: 'credentials',
+  defaults: 'plan-defaults',
+};
+
+/**
+ * @param state a state of the machine's setup
+ * @param aspect the aspect, as the settings record or the link names it
+ * @returns the id of the link the state offers to run the aspect again, or `null`
+ */
+function reconfigureLinkOf(state: OnboardingState, aspect: string): string | null {
+  const offered = state.links ?? {};
+  const names = Object.hasOwn(RECONFIGURE_NAME_OF, aspect)
+    ? [aspect, RECONFIGURE_NAME_OF[aspect]]
+    : [aspect];
+  const id = names
+    .map((name) => `reconfigure:${name}`)
+    .find((link) => Object.hasOwn(offered, link));
+  return id ?? null;
+}
+
+/**
+ * Takes one link of the machine's setup for {@link openMachineAspect}.
+ *
+ * @param link the link's id
+ * @returns the state the runtime answered, or `null` when the step changed nothing
+ */
+async function takeSetupLink(link: string): Promise<OnboardingState | null> {
+  const before = get(runtimeStore).onboarding?.state;
+  await stepOnboarding(link, {});
+  const after = get(runtimeStore).onboarding;
+  return after && after.state !== before ? after : null;
+}
+
+/**
+ * Sends the link that runs an aspect again, going to the settings' own state first where the
+ * runtime stands elsewhere (the terminal's rule, `AspectRunSource`).
+ *
+ * @param aspect the aspect
+ * @returns whether the runtime answered with the aspect's later run
+ */
+async function runAspectAgain(aspect: string): Promise<boolean> {
+  let state = await loadOnboardingState({ opening: true });
+  if (
+    state &&
+    reconfigureLinkOf(state, aspect) === null &&
+    Object.hasOwn(state.links ?? {}, SETTINGS_LINK)
+  ) {
+    state = await takeSetupLink(SETTINGS_LINK);
+  }
+  const link = state ? reconfigureLinkOf(state, aspect) : null;
+  return link !== null && (await takeSetupLink(link)) !== null;
+}
+
+/**
+ * Runs one aspect of the machine's setup again, for a `Change` of the machine settings: the link
+ * `reconfigure:<aspect>` the settings offer is sent, and the onboarding's route shows the state the
+ * runtime answers (`machine-settings.adoc`, The Aspects). The address names no step: the later run
+ * is the runtime's state, so a reload shows it again.
+ *
+ * Where the step cannot be opened — no state offers the link, the runtime refuses it or cannot be
+ * read — the onboarding's route says so and offers to try again (`onboardingUnopened`).
+ *
+ * @param aspect the aspect, as the settings record names it (`aspects[].aspect`) or as the link
+ *   does (`reconfigure:<aspect>`)
+ * @returns whether the aspect's later run opened
+ */
+export async function openMachineAspect(aspect: string): Promise<boolean> {
+  const opened = await runAspectAgain(aspect);
+  runtimeStore.update((s) => ({
+    ...s,
+    onboardingUnopened: opened ? null : aspect,
+    // The page says that the step did not open; the refusal's own line would say it twice.
+    onboardingRefusal: opened ? s.onboardingRefusal : null,
+  }));
   pushRoute('onboarding');
-  // The step travels in the address bar too, so a reload opens the same aspect.
-  writeAddress(
-    { route: 'onboarding', onboardingStep: step },
-    intentFor(currentAddress(), { route: 'onboarding', onboardingStep: step }),
-  );
-}
-
-/**
- * @returns the step the address bar names as the address scheme reads it (`parseAddress`), or
- *   `null` when it names none
- */
-function requestedOnboardingStepFromUrl(): number | null {
-  return currentAddress()?.onboardingStep ?? null;
-}
-
-/**
- * The step the address bar or the store asked the onboarding to open at.
- *
- * @param maxStep the last step the screen offers
- * @returns the requested step, or `null` when none was asked for
- */
-export function requestedOnboardingStep(maxStep: number): number | null {
-  const fromStore = get(runtimeStore).onboardingStep;
-  const fromUrl = requestedOnboardingStepFromUrl();
-  const requested = fromUrl ?? fromStore;
-  if (typeof requested !== 'number' || !Number.isInteger(requested)) return null;
-  return requested >= 1 && requested <= maxStep ? requested : null;
+  writeAddress({ route: 'onboarding' }, intentFor(currentAddress(), { route: 'onboarding' }));
+  return opened;
 }

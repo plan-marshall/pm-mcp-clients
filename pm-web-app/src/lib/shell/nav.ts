@@ -6,6 +6,7 @@
  */
 
 import type { Kind } from '../components/KindMark.svelte';
+import { isLaterRun, stepNameKeyOf } from '../machineSteps';
 import { ROUTE_TITLES, type AppRoute, type TitleState } from '../routes';
 
 /** The three groups of the rail, in the order the design draws them. */
@@ -219,6 +220,19 @@ function titleCrumb(route: AppRoute, state: TitleState): PathCrumb {
 }
 
 /**
+ * The trail of a later run from the machine settings: the settings, which it leads back to, and
+ * the aspect that runs again (`machine-settings.adoc`, The Aspects).
+ *
+ * @param state the store's names
+ * @returns the segments; the settings alone where the state belongs to no step
+ */
+function laterRunPath(state: TitleState): PathCrumb[] {
+  const aspect = stepNameKeyOf(state.onboarding?.state);
+  const settings = titleCrumb('onboarding', state);
+  return aspect === null ? [settings] : [{ ...settings, route: 'settings' }, { key: aspect }];
+}
+
+/**
  * The trail of a route: where it stands, the way back to its parent, and the page itself.
  *
  * The entries of _Work_ and _Records_ are lenses, so a trail there starts with the lens and never
@@ -234,6 +248,9 @@ export function pathOf(route: AppRoute, state: TitleState): PathCrumb[] {
   // The page says that it does not exist; the trail says what the address is.
   if (route === 'nowhere') {
     return [{ key: 'web.nowhere.page.trail' }];
+  }
+  if (route === 'onboarding' && isLaterRun(state.isOnboarded, state.onboarding?.state)) {
+    return laterRunPath(state);
   }
   const group = navGroupOf(route);
   if (!group) {

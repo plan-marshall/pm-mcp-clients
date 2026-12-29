@@ -85,6 +85,17 @@ export interface OnboardingScreenContext {
   onAuto: () => void;
   /** Reads the state again from a state the app cannot draw. */
   onBack: () => void;
+  /**
+   * Set where a later run from the settings cannot be shown: the step did not open, or the runtime
+   * stands in a state no screen of the setup draws. The fallback then says that the step cannot be
+   * opened and offers these two ways, where it otherwise names the terminal.
+   */
+  unopened?: {
+    /** Asks for the step again. */
+    onRetry: () => void;
+    /** Leaves for the settings the Change came from. */
+    onSettings: () => void;
+  };
   /** The catalogue key suffix of a step's name. */
   stepKey: (step: number) => string;
   /** A non-empty string field of the state. */

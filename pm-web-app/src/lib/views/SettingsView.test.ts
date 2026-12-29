@@ -1064,10 +1064,20 @@ describe('the machine settings panels of the one settings view', () => {
       expect(screen.getByTestId('change-aspect-language')).toBeInTheDocument();
     });
 
+    vi.spyOn(apiClient, 'isPaired').mockReturnValue(true);
+    vi.spyOn(apiClient, 'getOnboardingState').mockResolvedValue({
+      state: 'settings.choose',
+      links: { 'reconfigure:language': { href: '/api/v1/onboarding/settings/reconfigure/language' } },
+    } as never);
+    const step = vi
+      .spyOn(apiClient, 'stepOnboarding')
+      .mockResolvedValue({ state: 'language.reconfigure', links: {} } as never);
+
     await fireEvent.click(screen.getByTestId('change-aspect-language'));
 
-    const state = get(runtimeStore);
-    expect(state.currentRoute).toBe('onboarding');
-    expect(state.onboardingStep).toBe(1);
+    // The link the settings offer for the aspect is sent; the onboarding shows what it answers.
+    await waitFor(() => expect(step).toHaveBeenCalledWith('reconfigure:language', {}));
+    await waitFor(() => expect(get(runtimeStore).currentRoute).toBe('onboarding'));
+    expect(get(runtimeStore).onboarding?.state).toBe('language.reconfigure');
   });
 });

@@ -39,7 +39,7 @@
     updateMachineSetting,
     withdrawConsent,
     storeCredential,
-    openOnboardingStep,
+    openMachineAspect,
     endPairing,
   } from '../stores/runtime';
   import { SETTINGS_TABS, designerLevelOfWireLevel, type SettingsTab } from '../routes';
@@ -1238,7 +1238,7 @@
                 </span>
                 <Button
                   variant="ghost"
-                  on:click={() => openOnboardingStep(aspect.step)}
+                  on:click={() => void openMachineAspect(aspect.aspect)}
                   aria-label={`${$t('web.settings.aspects.change')} ${stepName(aspect.aspect)}`}
                   data-testid={`change-aspect-${aspect.aspect}`}
                 >

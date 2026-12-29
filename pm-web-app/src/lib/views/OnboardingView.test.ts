@@ -297,38 +297,108 @@ describe('OnboardingView component', () => {
     expect(screen.queryAllByText('This machine is ready')).toHaveLength(1);
   });
 
-  it('opens at the step another screen asked for', async () => {
-    runtimeStore.set(
-      makeRuntimeState({
-        isInitialized: true,
-        isPaired: true,
-        isOnboarded: true,
-        deviceLabel: 'Test Browser',
-        machineName: 'mbp-oliver',
-        currentRoute: 'onboarding',
-        currentState: {
-          state: 'onboard.completed',
-          summary: 'Machine setup is complete',
-        },
-        onboarding: {
-          state: 'onboard.completed',
-          completed_steps: 8,
-          step_summaries: { '3': 'Claude Code 2.4.1 (default)' },
-        },
-        onboardingStep: 3,
-        isRevoked: false,
-        revokedReason: '',
-        isOffline: false,
-        isListenerClosed: false,
-        completedSteps: 8,
-        activeStep: 9,
-      }),
-    );
+  describe('a later run from the settings', () => {
+    /**
+     * @param state the state the runtime reports
+     * @param more what else the store holds
+     */
+    function arrangeLaterRun(state: OnboardingState, more: Record<string, unknown> = {}): void {
+      vi.spyOn(apiClient, 'isPaired').mockReturnValue(true);
+      vi.spyOn(apiClient, 'getOnboardingState').mockResolvedValue(state);
+      runtimeStore.set(
+        makeRuntimeState({
+          isInitialized: true,
+          isPaired: true,
+          isOnboarded: true,
+          currentRoute: 'onboarding',
+          currentState: state,
+          onboarding: state,
+          completedSteps: 8,
+          ...more,
+        }),
+      );
+    }
 
-    render(OnboardingView);
+    it('shows that aspect alone in the step bar (WR2-207)', async () => {
+      arrangeLaterRun({
+        state: 'language.reconfigure',
+        interface: 'en',
+        model: 'same',
+        links: { back: { href: '/back' }, set: { href: '/set' } },
+      } as unknown as OnboardingState);
 
-    await waitFor(() => {
-      expect(screen.getByTestId('step-summary')).toHaveTextContent('Claude Code 2.4.1 (default)');
+      render(OnboardingView);
+
+      const items = within(screen.getByRole('navigation')).getAllByRole('listitem');
+      expect(items).toHaveLength(1);
+      expect(items[0]).toHaveTextContent('Language');
+      expect(items[0]).toHaveAttribute('aria-current', 'step');
+      // Nothing of the first run stands beside it: no other step, no Done, no step to open.
+      expect(screen.queryByText('Done')).toBeNull();
+      expect(within(screen.getByRole('navigation')).queryByRole('button')).toBeNull();
+    });
+
+    it('says that the step could not be opened, and tries again (WR2-220)', async () => {
+      arrangeLaterRun({ state: 'settings.choose', links: {} } as unknown as OnboardingState, {
+        onboardingUnopened: 'language',
+      });
+      const read = vi.mocked(apiClient.getOnboardingState);
+      const step = vi.spyOn(apiClient, 'stepOnboarding').mockResolvedValue({
+        state: 'language.reconfigure',
+        interface: 'en',
+        model: 'same',
+        links: { back: { href: '/back' }, set: { href: '/set' } },
+      } as unknown as OnboardingState);
+
+      render(OnboardingView);
+
+      const card = await screen.findByTestId('missing-screen');
+      expect(within(card).getByRole('heading', { level: 1 })).toHaveTextContent(
+        'This step cannot be opened right now',
+      );
+      // Not the terminal's sentence: the step is one of the web app's own.
+      expect(card).not.toHaveTextContent('pm-operator');
+      // The settings' own state does not send the page back while it says so.
+      expect(get(runtimeStore).currentRoute).toBe('onboarding');
+
+      read.mockResolvedValue({
+        state: 'settings.choose',
+        links: { 'reconfigure:language': { href: '/reconfigure/language' } },
+      } as unknown as OnboardingState);
+      await fireEvent.click(within(card).getByRole('button', { name: 'Try again' }));
+
+      await waitFor(() => expect(step).toHaveBeenCalledWith('reconfigure:language', {}));
+      await waitFor(() => expect(screen.getByTestId('language-screen')).toBeInTheDocument());
+      expect(screen.queryByTestId('missing-screen')).toBeNull();
+    });
+
+    it('says the same for a state the runtime stands in and no screen draws (WR2-220)', async () => {
+      arrangeLaterRun({ state: 'running_work.active', links: {} } as unknown as OnboardingState);
+      const read = vi.mocked(apiClient.getOnboardingState);
+
+      render(OnboardingView);
+
+      const card = await screen.findByTestId('missing-screen');
+      expect(card).toHaveTextContent('This step cannot be opened right now');
+      expect(card).not.toHaveTextContent('pm-operator');
+      expect(document.body.textContent).not.toContain('running_work.active');
+      const before = read.mock.calls.length;
+      await fireEvent.click(within(card).getByRole('button', { name: 'Try again' }));
+      await waitFor(() => expect(read.mock.calls.length).toBeGreaterThan(before));
+
+      // The way back leads to the settings the Change came from.
+      await fireEvent.click(within(card).getByRole('button', { name: 'Back to the settings' }));
+      expect(get(runtimeStore).currentRoute).toBe('settings');
+    });
+
+    it('keeps the terminal’s sentence for a state the terminal answers (WR2-220)', async () => {
+      arrangeLaterRun({ state: 'entry.lan-open', links: {} } as unknown as OnboardingState);
+
+      render(OnboardingView);
+
+      const card = await screen.findByTestId('missing-screen');
+      expect(card).toHaveTextContent('This screen is not available in the web app');
+      expect(card).toHaveTextContent('pm-operator');
     });
   });
 

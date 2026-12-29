@@ -1691,12 +1691,11 @@ describe('OnboardingView against the mock runtime states', () => {
       expect(document.querySelector('[role="alert"]')).toBeNull();
     });
 
-    it('opens the requested step of a Change even with a stale settings state', async () => {
+    it('opens the later run the runtime stands in even with a stale settings state', async () => {
       arrange(
         onboardingState({ state: 'settings.choose', summary: 'Machine settings', links: {} }),
       );
-      // A Change keeps the settings frame's state in the store while it opens its own step.
-      runtimeStore.update((s) => ({ ...s, onboardingStep: 2 }));
+      // The store still holds the settings frame's state while the later run is read.
       vi.spyOn(apiClient, 'getOnboardingState').mockResolvedValue(
         scenarioState('harness.reconfigure'),
       );

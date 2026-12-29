@@ -100,4 +100,15 @@ describe('StepBar', () => {
     expect(marked).toHaveLength(1);
     expect(marked[0]).toHaveTextContent('Done');
   });
+
+  it('shows one step alone for a later run of it (WR2-207)', () => {
+    render(StepBar, { props: { activeStep: 6, completedSteps: [1, 3, 4, 5, 6, 7, 8], only: 6 } });
+
+    const items = screen.getAllByRole('listitem');
+    expect(items).toHaveLength(1);
+    expect(items[0]).toHaveTextContent('Credentials');
+    expect(items[0]).toHaveAttribute('aria-current', 'step');
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.queryByText('Done')).toBeNull();
+  });
 });

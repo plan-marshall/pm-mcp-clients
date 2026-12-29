@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { onMount, tick } from 'svelte';
+  import { onDestroy, onMount, tick } from 'svelte';
   import { hasMessage, humanizeKey, t } from '../i18n';
   import Button from '../components/Button.svelte';
   import StepBar from '../components/StepBar.svelte';
-  import { MACHINE_STEP_COUNT, MACHINE_STEP_KEYS } from '../machineSteps';
+  import { MACHINE_STEP_COUNT, MACHINE_STEP_KEYS, isLaterRun } from '../machineSteps';
   import WizardFooter from '../templates/WizardFooter.svelte';
   import WizardPage from '../templates/WizardPage.svelte';
   import ProjectOnboardingView from './ProjectOnboardingView.svelte';
@@ -22,7 +22,8 @@
     startOnboardingAuto,
     completedStepNumbers,
     deriveStepFromState,
-    requestedOnboardingStep,
+    navigateTo,
+    openMachineAspect,
     replaceAddress,
   } from '../stores/runtime';
 
@@ -48,18 +49,13 @@
     const state = await loadOnboardingState({ opening: true });
     // A Back or Retry that answered first owns the screen: this older mount read must not hide it.
     if (seq === readSeq) loadFailed = state === null && $runtimeStore.isPaired;
-    // A `Change` on the machine settings names the aspect's step; a reload repeats it from the
-    // address bar, so both open the onboarding at the same aspect.
-    const requested = requestedOnboardingStep(MACHINE_STEP_COUNT);
-    if (requested !== null) {
-      selectedStep = requested;
-      // The step is consumed once, so a later visit opens the onboarding where it stands.
-      runtimeStore.update((s) => ({ ...s, onboardingStep: null }));
-    }
     // The mount read has answered: a settings state from here on is a fresh return, not the stale
-    // one the store still held while a Change opened its requested step.
+    // one the store still held while a Change opened its later run.
     stateSettled = true;
   });
+
+  // The word that a step did not open belongs to this visit of the page.
+  onDestroy(() => runtimeStore.update((s) => ({ ...s, onboardingUnopened: null })));
 
   $: isProjectOnboarding = $runtimeStore.currentRoute === 'project-onboarding';
 
@@ -74,6 +70,25 @@
 
   // The one screen of the current state; `null` draws the fallback.
   $: screen = screenFor(stateId);
+
+  /**
+   * A later run from the machine settings: the machine is set up, and the page shows one aspect run
+   * again (`machine-settings.adoc`, The Aspects). The bar then shows that aspect alone.
+   */
+  $: laterRun = isLaterRun($runtimeStore.isOnboarded, stateId);
+  $: laterRunStep =
+    laterRun && activeStep >= 1 && activeStep <= MACHINE_STEP_COUNT ? activeStep : null;
+
+  /** The aspect a Change asked for and that did not open, or `null`. */
+  $: unopenedAspect = $runtimeStore.onboardingUnopened ?? null;
+
+  /**
+   * Whether the later run cannot be shown: its step did not open, or the runtime stands in a state
+   * no screen of the setup draws. A state the terminal answers keeps the terminal's sentence.
+   */
+  $: cannotOpen =
+    unopenedAspect !== null ||
+    (laterRun && !stateId.startsWith('entry.') && screenNameFor(stateId) === 'missing');
 
   $: offeredLinks = getLinks(currentState);
 
@@ -132,7 +147,7 @@
   let stateSettled = false;
 
   /** Whether the state belongs to the settings frame, whose own view draws it. */
-  $: isSettingsState = stateId.startsWith('settings.');
+  $: isSettingsState = stateId.startsWith('settings.') && unopenedAspect === null;
 
   // A state of the settings frame belongs to the settings view: the onboarding answered a Change
   // (its `set`) or its `back`, so the app returns to the settings rather than drawing a fallback with
@@ -160,6 +175,21 @@
     isSubmitting = true;
     try {
       await stepOnboarding(id, body);
+    } finally {
+      isSubmitting = false;
+    }
+  }
+
+  /** Asks again for the step that did not open, or reads the state again where none was asked. */
+  async function retryLaterRun(): Promise<void> {
+    if (unopenedAspect === null) {
+      await readAgain();
+      return;
+    }
+    if (isSubmitting) return;
+    isSubmitting = true;
+    try {
+      await openMachineAspect(unopenedAspect);
     } finally {
       isSubmitting = false;
     }
@@ -349,6 +379,9 @@
     onLink: (id: string, body: Record<string, unknown> = {}) => void handleLinkClick(id, body),
     onAuto: () => void handleAuto(),
     onBack: goBack,
+    unopened: cannotOpen
+      ? { onRetry: () => void retryLaterRun(), onSettings: () => navigateTo('settings') }
+      : undefined,
     stepKey,
     field: stringField,
     arrayField,
@@ -361,13 +394,17 @@
 </script>
 
 {#snippet stepBar()}
-  <StepBar
-    {activeStep}
-    completedSteps={doneSteps}
-    {selectedStep}
-    summaries={stepSummaries}
-    onSelectStep={selectStep}
-  />
+  <!-- A later run shows its own aspect alone; where it has none to show, the bar is not drawn. -->
+  {#if !laterRun || laterRunStep !== null}
+    <StepBar
+      {activeStep}
+      completedSteps={doneSteps}
+      {selectedStep}
+      summaries={stepSummaries}
+      onSelectStep={selectStep}
+      only={laterRunStep}
+    />
+  {/if}
 {/snippet}
 
 {#if isProjectOnboarding}
@@ -405,7 +442,7 @@
                 <p>{$t('web.onboard.state_moved')}</p>
               {/if}
             </div>
-            <ScreenHost {screen} {view} />
+            <ScreenHost screen={cannotOpen ? null : screen} {view} />
           {/if}
         </WizardPage>
       {/if}

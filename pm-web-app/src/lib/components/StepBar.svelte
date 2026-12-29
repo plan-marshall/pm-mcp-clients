@@ -22,6 +22,11 @@
     summaries?: Record<string, string>;
     /** Opens a done step to read; `0` closes the open one. */
     onSelectStep?: (step: number) => void;
+    /**
+     * The one step a later run from the settings shows: the bar then holds that step alone, with
+     * nothing to open and no *Done* (`machine-settings.adoc`, The Aspects). `null` for the first run.
+     */
+    only?: number | null;
   }
 
   let {
@@ -30,19 +35,23 @@
     selectedStep = null,
     summaries = {},
     onSelectStep = () => {},
+    only = null,
   }: Props = $props();
 
   /** The steps of the first run; one nothing serves is shown and never opened. */
-  const steps = MACHINE_STEP_KEYS.map((key, index) => ({
+  const allSteps = MACHINE_STEP_KEYS.map((key, index) => ({
     num: index + 1,
     key: `onboard.step.${key}`,
     opens: !UNSERVED_STEPS.has(index + 1),
   }));
 
+  /** The steps the bar shows: all of the first run, or the one of a later run. */
+  const steps = $derived(only === null ? allSteps : allSteps.filter((step) => step.num === only));
+
   /** The steps the run has passed, by number: recorded as done, or before the active one. */
   const doneSteps = $derived(
     new Set(
-      steps
+      allSteps
         .filter((step) => completedSteps.includes(step.num) || activeStep > step.num)
         .map((step) => step.num),
     ),
@@ -72,7 +81,7 @@
         ]}
         aria-current={activeStep === step.num ? 'step' : undefined}
       >
-        {#if done && step.opens}
+        {#if done && step.opens && only === null}
           <button
             type="button"
             class="step-bar__button"
@@ -89,24 +98,29 @@
         {:else}
           <span class="step-bar__static">
             <span class="step-bar__indicator" aria-hidden="true"
-              >{#if done}<Icon name="state.check" size={16} />{:else}{step.num}{/if}</span
+              >{#if done && only === null}<Icon
+                  name="state.check"
+                  size={16}
+                />{:else}{step.num}{/if}</span
             >
             <span class="step-bar__label">{$t(step.key)}</span>
           </span>
         {/if}
       </li>
     {/each}
-    <li
-      class={['step-bar__item', { 'step-bar__item--active': allDone }]}
-      aria-current={allDone ? 'step' : undefined}
-    >
-      <span class="step-bar__static">
-        <span class="step-bar__indicator" aria-hidden="true">
-          <Icon name={allDone ? 'state.check' : 'state.dot'} size={16} />
+    {#if only === null}
+      <li
+        class={['step-bar__item', { 'step-bar__item--active': allDone }]}
+        aria-current={allDone ? 'step' : undefined}
+      >
+        <span class="step-bar__static">
+          <span class="step-bar__indicator" aria-hidden="true">
+            <Icon name={allDone ? 'state.check' : 'state.dot'} size={16} />
+          </span>
+          <span class="step-bar__label">{$t('onboard.step.done')}</span>
         </span>
-        <span class="step-bar__label">{$t('onboard.step.done')}</span>
-      </span>
-    </li>
+      </li>
+    {/if}
   </ol>
 
   {#if selectedStep && summaries[String(selectedStep)]}

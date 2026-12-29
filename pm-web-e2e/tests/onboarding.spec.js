@@ -468,8 +468,11 @@ test.describe('The one settings view', () => {
 
     await page.getByTestId('change-aspect-language').click();
 
-    await expect(page).toHaveURL(/\/onboarding\?step=1$/);
+    // The address names no step: the later run is the runtime's state, so a reload shows it again.
+    await expect(page).toHaveURL(/\/onboarding$/);
     await expect(page.getByTestId('onboarding-view')).toBeVisible();
+    // The bar of a later run holds that aspect alone, or the page says that the step did not open.
+    await expect(page.getByRole('button', { name: 'Begin with step 1' })).toHaveCount(0);
   });
 
   test('returns from the settings to the route it was opened from', async ({ page, request }) => {

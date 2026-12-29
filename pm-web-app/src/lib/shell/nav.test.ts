@@ -146,3 +146,26 @@ describe('the rail this browser remembers', () => {
     expect(readRailCollapsed()).toBe(false);
   });
 });
+
+describe('the trail of a later run from the settings (WR2-207)', () => {
+  it('names the settings, which it leads back to, and the aspect', () => {
+    expect(
+      pathOf('onboarding', { isOnboarded: true, onboarding: { state: 'store.reconfigure' } }),
+    ).toEqual([
+      { key: 'web.settings.page.title', route: 'settings' },
+      { key: 'onboard.step.credentials' },
+    ]);
+  });
+
+  it('names the settings alone where the state belongs to no step', () => {
+    expect(
+      pathOf('onboarding', { isOnboarded: true, onboarding: { state: 'running_work.active' } }),
+    ).toEqual([{ key: 'web.settings.page.title' }]);
+  });
+
+  it('keeps the first run’s own title', () => {
+    expect(pathOf('onboarding', { onboarding: { state: 'store.choose' } })).toEqual([
+      { key: 'onboard.entry.title' },
+    ]);
+  });
+});

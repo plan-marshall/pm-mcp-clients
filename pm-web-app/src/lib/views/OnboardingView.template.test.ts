@@ -50,6 +50,8 @@ function renderAt(state: OnboardingState | null): void {
     makeRuntimeState({
       isInitialized: true,
       isPaired: true,
+      // The first run: a machine that is set up shows one aspect alone, or no bar at all.
+      isOnboarded: false,
       currentRoute: 'onboarding',
       currentState: state,
       onboarding: state,
