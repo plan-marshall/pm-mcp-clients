@@ -1,0 +1,1 @@
+{"type":"tool_use","timestamp":1798423477030,"sessionID":"<scrubbed>","part":{"partID":"<scrubbed>","sessionID":"<scrubbed>","messageID":"<scrubbed>","type":"tool","id":"call_5cca8a54cfb242248ebcb5ff","tool":"shell","state":{"status":"completed","input":{"command":"echo recorded-line"},"output":"recorded-line\n","title":"shell"}}}

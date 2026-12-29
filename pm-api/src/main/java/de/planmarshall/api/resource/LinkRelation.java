@@ -15,19 +15,42 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * The closed set of link relations a daemon resource of {@code /api/v1} carries in its {@code links}
- * member: each relation names the target resource a {@link ResourceLink} reaches. The wire value is
- * the lower-case form written into JSON.
+ * member: each relation names the target resource a {@link ResourceLink} reaches, and never an act
+ * (stopping the runtime is an act of the operator, no relation). The list is that of the hypermedia
+ * format (Representation and Link Forms, Resources). The wire value is the lower-case form written
+ * into JSON.
  */
 public enum LinkRelation {
 
     /** The resource itself; a client follows it to re-read the resource it holds. */
     SELF("self"),
 
+    /** The project the resource belongs to. */
+    PROJECT("project"),
+
+    /** The epic the resource belongs to. */
+    EPIC("epic"),
+
+    /** The plan the resource belongs to. */
+    PLAN("plan"),
+
+    /** The process of a plan. */
+    PROCESS("process"),
+
+    /** The activity of a task. */
+    ACTIVITY("activity"),
+
+    /** The detail of an item a list names. */
+    DETAIL("detail"),
+
+    /** The next page of a list. */
+    NEXT("next"),
+
+    /** The previous page of a list. */
+    PREV("prev"),
+
     /** The runtime status ({@code GET /api/v1/status}). */
     STATUS("status"),
-
-    /** Stopping the runtime ({@code POST /api/v1/operator/runtime/stop}). */
-    STOP("stop"),
 
     /** The web access of the runtime, its listeners and its paired devices. */
     WEB("web"),

@@ -31,10 +31,11 @@ import de.planmarshall.operator.tui.TuiLayout;
  * and in the scrollback ({@code plan <id> --activity <task>}; PM-WORK-7, UC-PLN-1).
  *
  * <p>An entry is the journal's own ({@link ActivityEntry}). A {@code tool_result} is no line of its
- * own: its size and its failure stand on the line of the call it answers, the earliest call of the
- * same attempt that has no result yet, and a call without a result is drawn without them. A
- * {@code turn} draws nothing, its tokens are in the head. A kind the client does not know draws its
- * time and a neutral word, never the word of what the model wrote.
+ * own: its size and its failure stand on the line of the call it answers, found by the harness's
+ * {@code call_id} or, where the entries carry none, by their order, and a call without a result is
+ * drawn without them. The id is compared and never drawn. A {@code turn} draws nothing, its tokens
+ * are in the head. A kind the client does not know draws its time and a neutral word, never the
+ * word of what the model wrote.
  *
  * <p>Every text, target, path, destination and id of an entry is untrusted: it is stripped of
  * control sequences before it becomes part of a line.
@@ -78,23 +79,24 @@ public final class ActivityLines {
     }
 
     /**
-     * Assigns each result to the call it answers: within an attempt the results arrive in the order
-     * of their calls, so a result belongs to the earliest call of its attempt that has none yet. A
-     * result with no such call is assigned to nothing.
+     * Assigns each result to the call it answers, within its attempt: a result with a
+     * {@code call_id} belongs to the call with the same one, and a result without one to the
+     * earliest call without one that has no result yet. A result with no such call is assigned to
+     * nothing.
      *
      * @param entries the entries of the task's activity, oldest first
      * @return the result of each call that has one, by the call's index
      */
     private static Map<Integer, ActivityEntry.Result> resultsByCall(List<ActivityEntry> entries) {
-        var openCalls = new HashMap<Integer, ArrayDeque<Integer>>();
+        var openCalls = new HashMap<CallKey, ArrayDeque<Integer>>();
         var results = new HashMap<Integer, ActivityEntry.Result>();
         for (int index = 0; index < entries.size(); index++) {
             var entry = entries.get(index);
             var kind = entry.knownKind();
             if (kind == ActivityEntryKind.TOOL_CALL) {
-                openCalls.computeIfAbsent(entry.attempt(), _ -> new ArrayDeque<>()).add(index);
+                openCalls.computeIfAbsent(CallKey.of(entry), _ -> new ArrayDeque<>()).add(index);
             } else if (kind == ActivityEntryKind.TOOL_RESULT) {
-                var open = openCalls.get(entry.attempt());
+                var open = openCalls.get(CallKey.of(entry));
                 var result = entry.result();
                 if (open != null && !open.isEmpty() && result != null) {
                     results.put(open.poll(), result);
@@ -102,6 +104,19 @@ public final class ActivityLines {
             }
         }
         return results;
+    }
+
+    /**
+     * What a call and its result have in common while they are paired.
+     *
+     * @param attempt the attempt of both
+     * @param callId  the harness's id of the call, or {@code null} where the entry carries none
+     */
+    private record CallKey(int attempt, @Nullable String callId) {
+
+        private static CallKey of(ActivityEntry entry) {
+            return new CallKey(entry.attempt(), entry.callId());
+        }
     }
 
     private static String line(String locale, Clock clock, ActivityEntry entry,

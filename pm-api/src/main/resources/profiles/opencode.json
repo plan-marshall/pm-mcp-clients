@@ -65,8 +65,9 @@
       "kinds": {
         "text": { "match": [ "text" ], "text": "/part/text" },
         "tool_call": { "match": [ "tool" ], "tool": "/part/tool",
-          "target": [ "/part/state/input/filePath", "/part/state/input/command" ] },
-        "tool_result": { "match": [ "tool_result" ], "size": "/part/state/output/size", "is_error": null },
+          "target": [ "/part/state/input/filePath", "/part/state/input/command" ], "call_id": "/part/id" },
+        "tool_result": { "match": [ "tool_result" ], "size": "/part/state/output/size", "is_error": null,
+          "call_id": "/part/id" },
         "file_changed": { "match": [ "file" ], "path": "/part/state/input/filePath" },
         "turn": { "match": [ "step_finish" ], "stop_reason": null }
       }

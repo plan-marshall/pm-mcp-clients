@@ -19,6 +19,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.jline.terminal.Terminal;
 import org.jspecify.annotations.Nullable;
 
+import de.planmarshall.api.entry.PairingVerb;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.TerminalCapability;
@@ -72,13 +73,15 @@ final class ConsoleWebVerbs {
 
     /**
      * Issues a new code, which the console holds from then on; the code before it no longer works.
+     * The console shows it for the next device and opens no browser with it, so its verb is
+     * {@code pair}, also where it replaces a redeemed one.
      *
      * @param label the label of the device, or {@code null} when the operator named none
      * @return the issued code
      * @throws IOException on transport failure, or when the runtime issues no code
      */
     EntryFlow.PairingCode issue(@Nullable String label) throws IOException {
-        var pairing = new EntryFlow(context).issuePairingCode(context.runtime(true), webPort, label);
+        var pairing = new EntryFlow(context).issuePairingCode(context.runtime(true), webPort, PairingVerb.PAIR, label);
         open.set(pairing);
         return pairing;
     }

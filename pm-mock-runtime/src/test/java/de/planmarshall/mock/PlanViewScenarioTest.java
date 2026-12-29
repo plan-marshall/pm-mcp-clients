@@ -42,6 +42,8 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
@@ -318,6 +320,23 @@ class PlanViewScenarioTest {
                         () -> assertEquals(ActivityEntryKind.TOOL_RESULT, result.knownKind()),
                         () -> assertEquals(call.attempt(), result.attempt()),
                         () -> assertEquals(new ActivityEntry.Result(4096L, true), result.result()));
+            }
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @ValueSource(strings = {StandardScenarios.RUNNING_WORK, StandardScenarios.FULLY_ONBOARDED})
+        @DisplayName("serves two overlapping calls whose results arrive in the other order, and a pair without an id")
+        void overlappingCallsCarryTheirIds(String scenario) throws Exception {
+            try (var runtime = MockRuntime.start(scenario)) {
+                var entries = TaskActivity.fromJson(
+                        get(runtime, "/api/v1/plans/session-log/tasks/TASK-003/activity").bodyText()).entries();
+
+                var tools = entries.stream().filter(entry -> entry.tool() != null || entry.result() != null)
+                        .map(ActivityEntry::toMap).map(entry -> entry.get("kind") + " " + entry.get("call_id")).toList();
+
+                assertEquals(List.of("tool_call null", "tool_result null",
+                        "tool_call toolu_mock_test", "tool_call toolu_mock_read",
+                        "tool_result toolu_mock_read", "tool_result toolu_mock_test"), tools);
             }
         }
 
@@ -626,6 +645,27 @@ class PlanViewScenarioTest {
         }
 
         @Test
+        @DisplayName("refuse a call id on another kind and one that is no text of 1 to 128 characters")
+        void refuseAnUnusableCallId() {
+            var callId = Generators.letterStrings(3, 8).next();
+            var text = head(1, "text");
+            text.put("text", callId);
+            text.put("call_id", callId);
+            var call = head(2, "tool_call");
+            call.put("tool", Map.of("name", callId, "target", callId));
+            call.put("call_id", callId.repeat(50));
+            var valid = head(3, "tool_call");
+            valid.put("tool", Map.of("name", callId, "target", callId));
+            valid.put("call_id", callId);
+
+            var found = violations("ids", List.of(text, call, valid));
+
+            assertEquals(List.of(
+                    "ids[0]: member call_id is no text of 1 to 128 characters on a tool call or a tool result",
+                    "ids[1]: member call_id is no text of 1 to 128 characters on a tool call or a tool result"), found);
+        }
+
+        @Test
         @DisplayName("accept an integer head and a target that is null")
         void acceptAnIntegerHeadAndANullTarget() {
             var call = head(Generators.integers(1, 1_000).next(), "tool_call");
@@ -660,7 +700,7 @@ class PlanViewScenarioTest {
 
     /** The members the journal's closed schema allows in an entry. */
     private static final Set<String> MEMBERS = Set.of("format_version", "seq", "attempt", "source", "kind", "at",
-            "text", "truncated", "tool", "result", "path", "stop_reason", "usage", "link", "question_id", "signal",
+            "text", "truncated", "tool", "result", "call_id", "path", "stop_reason", "usage", "link", "question_id", "signal",
             "egress", "launch_model", "served_model", "end", "unmapped_lines");
 
     private static final List<String> REQUIRED = List.of("format_version", "seq", "attempt", "source", "kind", "at");
@@ -746,6 +786,8 @@ class PlanViewScenarioTest {
             check(found, SOURCES.contains(entry.source()), at + ": source " + entry.source() + " is unknown");
             check(found, KINDS.contains(entry.kind()), at + ": kind " + entry.kind() + " is outside the closed list");
             check(found, isInstant(entry.at()), at + ": at is no instant");
+            check(found, raw.get("call_id") == null || raw.get("call_id").equals(entry.toMap().get("call_id")),
+                    at + ": member call_id is no text of 1 to 128 characters on a tool call or a tool result");
             check(found, carriesItsMember(entry), at + ": the member of kind " + entry.kind() + " is missing");
             lastSeq = Math.max(lastSeq, entry.seq());
         }

@@ -411,13 +411,12 @@ class WebEnableLanTest {
     @DisplayName("a browser of this machine")
     class ABrowserOfThisMachine {
 
-        @ParameterizedTest(name = "paired_by: {0}")
-        @ValueSource(strings = {"pair", "entry"})
-        @DisplayName("is not a device another verb paired through the loopback listener, as over an SSH forward")
-        void aDevicePairedByAnotherVerbIsNoBrowserOfThisMachine(String pairedBy) throws Exception {
+        @Test
+        @DisplayName("is not a device web pair or the SSH entry paired through the loopback listener, as over an SSH forward")
+        void aDeviceWebPairPairedIsNoBrowserOfThisMachine() throws Exception {
             var label = Generators.letterStrings(5, 12).next();
-            devices("[{\"device_id\":\"" + deviceId() + "\",\"label\":\"%s\",\"paired_from\":\"loopback\",\"paired_by\":\"%s\"}]"
-                                .formatted(label, pairedBy));
+            devices("[{\"device_id\":\"" + deviceId() + "\",\"label\":\"%s\",\"paired_from\":\"loopback\",\"paired_by\":\"pair\"}]"
+                                .formatted(label));
             var context = new OperatorContext(fixture.environment(), fixture.base().getParent(), true);
 
             assertNull(new EntryFlow(context).findPairedBrowser(context.runtime(true)));

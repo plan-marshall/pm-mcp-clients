@@ -1970,6 +1970,58 @@
             "format_version": 1,
             "seq": 4,
             "attempt": 1,
+            "source": "harness",
+            "kind": "tool_call",
+            "at": "2026-10-16T12:20:20Z",
+            "call_id": "toolu_mock_test",
+            "tool": {
+              "name": "bash",
+              "target": "./mvnw -pl pm-core test"
+            }
+          },
+          {
+            "format_version": 1,
+            "seq": 5,
+            "attempt": 1,
+            "source": "harness",
+            "kind": "tool_call",
+            "at": "2026-10-16T12:20:21Z",
+            "call_id": "toolu_mock_read",
+            "tool": {
+              "name": "read",
+              "target": "pm-mcp-core/src/main/java/\u2026/SessionLog.java"
+            }
+          },
+          {
+            "format_version": 1,
+            "seq": 6,
+            "attempt": 1,
+            "source": "harness",
+            "kind": "tool_result",
+            "at": "2026-10-16T12:20:22Z",
+            "call_id": "toolu_mock_read",
+            "result": {
+              "bytes": 3072,
+              "failed": false
+            }
+          },
+          {
+            "format_version": 1,
+            "seq": 7,
+            "attempt": 1,
+            "source": "harness",
+            "kind": "tool_result",
+            "at": "2026-10-16T12:20:40Z",
+            "call_id": "toolu_mock_test",
+            "result": {
+              "bytes": 6144,
+              "failed": false
+            }
+          },
+          {
+            "format_version": 1,
+            "seq": 8,
+            "attempt": 1,
             "source": "runtime",
             "kind": "file_changed",
             "at": "2026-10-16T12:20:42Z",
@@ -1977,7 +2029,7 @@
           },
           {
             "format_version": 1,
-            "seq": 5,
+            "seq": 9,
             "attempt": 1,
             "source": "server",
             "kind": "link",
@@ -1989,7 +2041,7 @@
           },
           {
             "format_version": 1,
-            "seq": 6,
+            "seq": 10,
             "attempt": 1,
             "source": "server",
             "kind": "question",

@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
+import de.planmarshall.api.entry.PairingVerb;
 import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
@@ -201,7 +202,8 @@ final class LanListenerOpening {
         try {
             // The issue tells a console the code with the address of this machine. The network link is
             // shown here only, with the fingerprint to check it by: a console repeats neither.
-            var pairing = new EntryFlow(context).issuePairingCode(context.runtime(true), port).at(listener.url());
+            var pairing = new EntryFlow(context).issuePairingCode(context.runtime(true), port, PairingVerb.PAIR)
+                                .at(listener.url());
             out.println();
             out.print(ConsoleWebVerbs.qrCode(context, pairing));
             printFingerprint(out, fingerprint);
