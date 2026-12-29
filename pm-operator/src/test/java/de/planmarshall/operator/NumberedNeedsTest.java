@@ -28,6 +28,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.time.LocalTime;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.jline.terminal.Terminal;
@@ -128,6 +129,47 @@ class NumberedNeedsTest {
                               {"kind":"decision","link":"/api/v1/projects/%s/workspace/decisions/%s","project":{"id":"%s","title":"%s"},"blocks":"setup"},
                               {"kind":"held","link":"/api/v1/epics/%s","epic":{"id":"%s","title":"%s"},"blocks":"epic"}]}
                             """.formatted(project, question, project, project, epic, epic, epic);
+    }
+
+    @Test
+    @DisplayName("a refused number names its command on one line, without a control sequence of a served id")
+    void refusalIsOneCleanLine() throws Exception {
+        var project = Generators.letterStrings(5, 9).next();
+        var forged = Generators.letterStrings(6, 10).next().toUpperCase(Locale.ROOT);
+        var runtime = RuntimeFixture.create();
+        PmOperatorTest.writeLiveRecord(runtime);
+        // The id decodes to a line feed, a forged line and a sequence that clears the screen.
+        var link = "/api/v1/projects/" + project + "/workspace/decisions/Q-1%0A" + forged + "%1B%5B2J";
+        runtime.start((request, response) -> {
+            if ("/api/v1/machine/needs-operator".equals(request.target())) {
+                response.json(200, """
+                                    {"page":1,"total_pages":1,"has_newer":false,"has_older":false,"total":1,"items":[
+                                      {"kind":"decision","link":"%s","project":{"id":"%s","title":"%s"},"blocks":"setup"}]}
+                                    """.formatted(link, project, project));
+            } else {
+                response.send(404, null, "");
+            }
+        });
+        try (runtime) {
+            var rendered = new ByteArrayOutputStream();
+            var terminal = new DumbTerminal("xterm", "xterm-256color", new ByteArrayInputStream(new byte[0]),
+                                rendered, StandardCharsets.UTF_8);
+            var context = new OperatorContext(runtime.environment(), tempDir, true,
+                                ClientEnvironment.capture(runtime.environment()), () -> terminal, null);
+            context.needsListSession().remember(List.of(new NeedsOperatorItem(NeedsOperatorKind.DECISION, link,
+                                                    new WorkLocation(project, project, null), null, null, null, "setup")),
+                                LocalTime.of(14, 3), 1, false);
+
+            var resolved = new PmConsole(context).resolveNumberedArgument("plan 1", new PrintWriter(rendered, true),
+                                terminal);
+
+            var text = rendered.toString(StandardCharsets.UTF_8);
+            assertAll(
+                                () -> assertNull(resolved, "a decision's id is no plan"),
+                                () -> assertTrue(text.contains("Line 1 asks for something else."), text),
+                                () -> assertTrue(text.lines().noneMatch(line -> line.strip().startsWith(forged)), text),
+                                () -> assertFalse(text.contains("\u001b[2J"), text));
+        }
     }
 
     @ParameterizedTest(name = "{0}")
