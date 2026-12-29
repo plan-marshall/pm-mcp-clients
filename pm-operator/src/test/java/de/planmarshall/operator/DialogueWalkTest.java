@@ -12,6 +12,7 @@ package de.planmarshall.operator;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.PrintWriter;
@@ -24,10 +25,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.LockSupport;
 import java.util.stream.Stream;
-
 import org.jspecify.annotations.Nullable;
 
-import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.mock.MockRuntime;
 import de.planmarshall.mock.MockRuntimeConfig;
 import de.planmarshall.mock.StandardScenarios;
@@ -258,7 +257,7 @@ class DialogueWalkTest {
     @DisplayName("CR2-138: a decision answered elsewhere closes its open prompt and says where, and nothing is sent")
     void answeredElsewhereClosesThePrompt() throws Exception {
         var walk = Walk.of("answered elsewhere", DECISIONS, 0, "answer", "Q-007").then("other: 1-3",
-DialogueWalkTest::broadcastWhileAsked);
+                            DialogueWalkTest::broadcastWhileAsked);
 
         var outcome = run(StandardScenarios.RUNNING_WORK, walk);
 
@@ -356,7 +355,7 @@ DialogueWalkTest::broadcastWhileAsked);
             var writer = new PrintWriter(out, true);
             var code = PmOperator.execute(context, writer, writer, walk.command().toArray(String[]::new));
             var text = TestText.plain(out.toString());
-            assertEquals(null, missed.get(), text);
+            assertNull(missed.get(), text);
             return new Outcome(code, text, runtime.requests());
         }
     }

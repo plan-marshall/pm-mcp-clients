@@ -28,8 +28,8 @@ import java.util.Map;
 import org.jline.terminal.impl.DumbTerminal;
 import org.jspecify.annotations.Nullable;
 
-import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.http.HttpResponse;
+import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.testsupport.RuntimeFixture;
 
 import org.junit.jupiter.api.AfterEach;

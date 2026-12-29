@@ -802,19 +802,19 @@ class ControlDialoguesTest {
                             () -> assertTrue(text.contains("The runs of the head are cancelled on the provider"), text),
                             () -> assertTrue(text.contains("Cancel the CI run"), text),
                             () -> assertEquals(sent, server.requests().stream()
-                                                .filter(request -> request.target().equals("/api/v1/epics/e/holds/H-7/resolve"))
+                                                .filter(request -> "/api/v1/epics/e/holds/H-7/resolve".equals(request.target()))
                                                 .count(), text));
     }
 
     /** Serves an epic held by one hold that offers the given act. */
     private FakeRuntimeServer serveEpicHold(String act) throws IOException {
         return fixture.start((request, response) -> {
-            if (request.target().equals("/api/v1/epics/e/holds")) {
+            if ("/api/v1/epics/e/holds".equals(request.target())) {
                 response.json(200, """
                                     [{"hold_id":"H-7","subject_id":"e","subject_kind":"epic","kind":"overdue",
                                       "cause":"the checks do not end","attempts":0,"acts":["%s"]}]
                                     """.formatted(act));
-            } else if (request.target().equals("/api/v1/epics/e/holds/H-7/resolve")) {
+            } else if ("/api/v1/epics/e/holds/H-7/resolve".equals(request.target())) {
                 response.json(200, new HoldResolutionResult("H-7", true, null, "e").toJson());
             } else {
                 response.send(404, null, "");
@@ -2435,8 +2435,8 @@ class ControlDialoguesTest {
                                 out.toString());
 
             assertTrue(server.requests().stream()
-                                .anyMatch(request -> request.target().equals("/api/v1/epics/e/holds/H-7/resolve")
-                                                    && request.bodyText().contains("\"act\":\"retry\"")),
+                                                    .anyMatch(request -> "/api/v1/epics/e/holds/H-7/resolve".equals(request.target())
+                                                                        && request.bodyText().contains("\"act\":\"retry\"")),
                                 server.requests().toString());
         }
 
@@ -2450,8 +2450,8 @@ class ControlDialoguesTest {
                                 out.toString());
 
             assertTrue(server.requests().stream()
-                                .anyMatch(request -> request.target().equals("/api/v1/epics/e/holds/H-7/resolve")
-                                                    && request.bodyText().contains("\"act\":\"end_plan\"")),
+                                                    .anyMatch(request -> "/api/v1/epics/e/holds/H-7/resolve".equals(request.target())
+                                                                        && request.bodyText().contains("\"act\":\"end_plan\"")),
                                 server.requests().toString());
             assertEquals(List.of(), performed(server));
         }

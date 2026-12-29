@@ -325,8 +325,8 @@ class ActionSupportTest {
     void printWorkList() {
         var pw = new PrintWriter(out);
         ActionSupport.printWorkList(pw, "Epics", List.of(
-                            new ActionSupport.WorkRow("epic-1", List.of("execute", "running"), "running", "Refactor Auth"),
-                            new ActionSupport.WorkRow("a-longer-epic", List.of("plan", "paused"), "paused", "")),
+                                                new ActionSupport.WorkRow("epic-1", List.of("execute", "running"), "running", "Refactor Auth"),
+                                                new ActionSupport.WorkRow("a-longer-epic", List.of("plan", "paused"), "paused", "")),
                             new Style(false, false));
         pw.flush();
 
