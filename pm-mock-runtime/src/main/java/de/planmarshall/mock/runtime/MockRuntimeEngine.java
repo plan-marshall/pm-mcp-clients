@@ -3783,11 +3783,15 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     }
 
     /**
-     * Generates a fresh, deterministic pairing code, never equal to the code that is open.
+     * Generates a fresh, deterministic pairing code, never equal to the code that is open, however that
+     * one is written.
      *
      * @return the generated code, normalized without the dash
      */
     private String nextPairingCode() {
+        // A scenario may write its code with the dash: the two are compared as a redemption compares them.
+        var open = currentPairingCode;
+        var openNormalized = open == null ? null : PairingCode.normalize(open);
         String generated;
         do {
             pairingCounter++;
@@ -3798,7 +3802,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 value = value / PairingCode.ALPHABET.length() + 7;
             }
             generated = new String(characters);
-        } while (generated.equals(currentPairingCode));
+        } while (generated.equals(openNormalized));
         return generated;
     }
 

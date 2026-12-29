@@ -56,11 +56,16 @@ import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.http.UnixSocketHttpClient;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.mock.runtime.MockTiming;
+import de.planmarshall.mock.scenario.Scenario;
+import de.planmarshall.mock.scenario.ScenarioRegistry;
 
 @DisplayName("EntryScenario")
 @EnabledOnOs({OS.MAC, OS.LINUX})
 @EnableGeneratorController
 class EntryScenarioTest {
+
+    /** The code the mock generates first, written as a scenario writes a code: with the dash. */
+    private static final String FIRST_GENERATED_CODE = "CKKK-KKKK";
 
     private String deviceSecret;
     private String runtimeToken;
@@ -321,6 +326,23 @@ class EntryScenarioTest {
                     JsonTree.string(JsonTree.asObject(JsonTree.parse(refused.body())), "error"));
             assertEquals(200, post(pairUrl, codeBody(second)).statusCode());
             assertEquals(List.of("pair"), pairedBy(runtime));
+        }
+    }
+
+    @Test
+    @DisplayName("replaces a scenario's code that is written with its dash by another code")
+    void shouldReplaceACodeWrittenWithItsDash() throws Exception {
+        var base = new ScenarioRegistry().resolve(StandardScenarios.ENTRY_FRESH_CODE);
+        var scenario = new Scenario(base.formatVersion(), base.name(), base.description(), base.start(),
+                FIRST_GENERATED_CODE, base.routes(), base.states());
+        try (var runtime = MockRuntime.start(MockRuntimeConfig.builder()
+                .initialScenario(scenario).timing(MockTiming.ORDERED).build())) {
+            var first = issueCode(runtime, PairingVerb.OPEN);
+
+            var second = issueCode(runtime, PairingVerb.PAIR);
+
+            assertEquals(FIRST_GENERATED_CODE, first);
+            assertNotEquals(first, second, "the new code is another one, however the open one is written");
         }
     }
 
