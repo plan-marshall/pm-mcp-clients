@@ -16,6 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 import de.planmarshall.api.process.NodeState;
@@ -33,10 +34,10 @@ class GlyphsTest {
     @Test
     @DisplayName("each documented glyph has its ASCII fallback")
     void documentedFallbacks() {
-        assertEquals("+", Glyphs.ascii("\u25b8"));
+        assertEquals(">", Glyphs.ascii("\u25b8"));
         assertEquals("v", Glyphs.ascii("\u25be"));
         assertEquals("<>", Glyphs.ascii("\u25c7"));
-        assertEquals("|", Glyphs.ascii("\u25b6"));
+        assertEquals(">>", Glyphs.ascii("\u25b6"));
         assertEquals("o", Glyphs.ascii("\u25cb"));
         assertEquals("+", Glyphs.ascii("\u2713"));
         assertEquals("x", Glyphs.ascii("\u2717"));
@@ -45,7 +46,7 @@ class GlyphsTest {
         assertEquals(">=", Glyphs.ascii("\u2265"));
         assertEquals("-", Glyphs.ascii("\u00b7"));
         assertEquals("...", Glyphs.ascii("\u2026"));
-        assertEquals("\\->", Glyphs.ascii("\u21b3"));
+        assertEquals("->", Glyphs.ascii("\u21b3"));
         assertEquals("*", Glyphs.ascii("\u25cf"));
         assertEquals(">", Glyphs.ascii("\u203a"));
         assertEquals("<-", Glyphs.ascii("\u2190"));
@@ -127,7 +128,7 @@ class GlyphsTest {
                             () -> assertEquals("\u2013", utf8.get(NodeState.NOT_TAKEN)),
                             () -> assertEquals("\u00b7", utf8.get(NodeState.NOT_IN_PLAN)),
                             () -> assertEquals("+", ascii.get(NodeState.DONE)),
-                            () -> assertEquals("|", ascii.get(NodeState.RUNNING)),
+                            () -> assertEquals(">>", ascii.get(NodeState.RUNNING)),
                             () -> assertEquals("!", ascii.get(NodeState.WAITING_FOR_OPERATOR)),
                             () -> assertEquals("x", ascii.get(NodeState.FAILED)),
                             () -> assertEquals("o", ascii.get(NodeState.PLANNED)),
@@ -144,6 +145,44 @@ class GlyphsTest {
         assertAll(
                             () -> assertEquals(" - ", Glyphs.ascii(Glyphs.SEP)),
                             () -> assertEquals(".", Glyphs.stateGlyph(NodeState.NOT_IN_PLAN, true))
+        );
+    }
+
+    @Test
+    @DisplayName("the marks around a name and the sign of a repeated run have a plain form (CR2-045)")
+    void quotationMarksAndTimesHaveAFallback() {
+        assertAll(
+                            () -> assertEquals("Nothing matches \"nothing-here\".",
+                                                Glyphs.ascii("Nothing matches \u201cnothing-here\u201d.")),
+                            () -> assertEquals("\"Plan\"", Glyphs.ascii("\u201ePlan\u201c")),
+                            () -> assertEquals("'it'", Glyphs.ascii("\u2018it\u2019")),
+                            () -> assertEquals("x2", Glyphs.ascii("\u00d72")),
+                            () -> assertEquals("= @ & # .", Glyphs.ascii("\u2261 \u2197 \u00bb \u2588 \u2591"))
+        );
+    }
+
+    @Test
+    @DisplayName("the plain signs for done, plan, running and paused stand for one thing each (CR2-101, CR2-393)")
+    void plainSignsAreDistinct() {
+        var signs = List.of(Glyphs.ascii(Glyphs.CHECK), Glyphs.ascii(Glyphs.PLAN), Glyphs.ascii(Glyphs.RUNNING),
+                            Glyphs.ascii(Glyphs.PAUSED));
+
+        assertAll(
+                            () -> assertEquals(List.of("+", ">", ">>", "||"), signs),
+                            () -> assertFalse(Glyphs.ascii(Glyphs.PAUSED).contains(Glyphs.ascii(Glyphs.RUNNING)),
+                                                "running is a part of paused"),
+                            () -> assertFalse(Glyphs.ascii(Glyphs.RUNNING).contains("|"), "running is a stroke of paused")
+        );
+    }
+
+    @Test
+    @DisplayName("the arrow keys are named by words, the scroll marks stay signs (CR2-347)")
+    void arrowKeysAreWords() {
+        assertAll(
+                            () -> assertEquals("Up/Down move   Enter open",
+                                                Glyphs.ascii("\u2191\u2193 move   Enter open")),
+                            () -> assertEquals("^ 3 more", Glyphs.ascii("\u2191 3 more")),
+                            () -> assertEquals("v 3 more", Glyphs.ascii("\u2193 3 more"))
         );
     }
 }

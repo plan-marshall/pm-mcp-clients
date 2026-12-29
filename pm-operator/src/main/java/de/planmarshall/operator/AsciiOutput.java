@@ -103,6 +103,14 @@ public class AsciiOutput {
     }
 
     /**
+     * @param out the writer a verb prints on
+     * @return a writer for a block that is printed as it is, never wrapped: a QR code, a script
+     */
+    public static PrintWriter verbatim(PrintWriter out) {
+        return Objects.requireNonNull(out, "out");
+    }
+
+    /**
      * @param out a writer, possibly wrapped in {@link AsciiOutput} and the sanitizing writer
      * @return {@code true} when text written through it is converted to the ASCII table
      */
