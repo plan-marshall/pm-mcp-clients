@@ -169,7 +169,7 @@ export function subscribeTargetEvents(
   onEvent: (event: string, data: unknown) => void,
   signal?: AbortSignal,
   onState?: (state: EventStreamState) => void,
-  onRetry?: (retry: () => void) => void,
+  onRetry?: (retry: () => Promise<void>) => void,
 ): () => void {
   return apiClient.subscribePathEvents(
     chatRoutesFor(target).streamPath,

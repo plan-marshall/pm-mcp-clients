@@ -163,6 +163,49 @@ describe('displayError', () => {
     expect(displayError('hyperdrive_broken').title).toBe('Die Runtime hat die Anfrage abgelehnt');
   });
 
+  it('fills the values a text names', () => {
+    useCatalogue('en');
+    expect(
+      displayError('enrolment_tampered').fix,
+      'a surface that knows no project shows no raw placeholder',
+    ).not.toContain('{');
+    expect(
+      displayError('enrolment_tampered', undefined, { project_id: 'pm-mcp-clients' }).fix,
+    ).toBe('Review the change, then accept it: pm-operator accept-edit enrolment pm-mcp-clients.');
+  });
+
+  it.each(['internal_error', 'internal_fault', 'server_failed'])(
+    'says for a failure of the server (%s) that plan-marshall could not answer, not that it refused',
+    (code) => {
+      useCatalogue('en');
+      expect(displayError(code)).toEqual({
+        title: 'plan-marshall could not answer',
+        cause: 'The runtime failed while it worked on the request; the request itself is not at fault.',
+        fix: 'Try again; if it stays, look at System.',
+      });
+
+      useCatalogue('de');
+      expect(displayError(code)).toEqual({
+        title: 'plan-marshall konnte nicht antworten',
+        cause:
+          'Die Runtime ist bei der Arbeit an der Anfrage gescheitert; an der Anfrage selbst liegt es nicht.',
+        fix: 'Versuche es erneut; bleibt es dabei, sieh unter System nach.',
+      });
+    },
+  );
+
+  it.each([
+    ['plan_not_found', 'There is no such plan', 'Diesen Plan gibt es nicht'],
+    ['epic_not_found', 'There is no such epic', 'Dieses Epic gibt es nicht'],
+    ['project_not_found', 'There is no such project', 'Dieses Projekt gibt es nicht'],
+    ['decision_not_found', 'There is no such decision', 'Diese Entscheidung gibt es nicht'],
+  ])('names what is missing for %s, in one form for every kind', (code, en, de) => {
+    useCatalogue('en');
+    expect(displayError(code).title).toBe(en);
+    useCatalogue('de');
+    expect(displayError(code).title).toBe(de);
+  });
+
   it('carries title, cause and fix for every client code in both languages', () => {
     for (const locale of ['en', 'de'] as const) {
       useCatalogue(locale);

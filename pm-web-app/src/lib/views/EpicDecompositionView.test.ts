@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import path from 'node:path';
 import { render, screen, fireEvent, within } from '@testing-library/svelte';
 import { tick } from 'svelte';
+import { get } from 'svelte/store';
 import EpicDecompositionView from './EpicDecompositionView.svelte';
 import { ruleOf, stylesheetOf } from '../test/stylesheet';
 import { apiClient, type EpicDecomposition, type EpicResource } from '../api/client';
@@ -121,6 +122,20 @@ describe('EpicDecompositionView', () => {
     const error = await screen.findByTestId('decomposition-error');
     expect(error).toHaveTextContent('The machine is not reachable');
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+  });
+
+  it('says that there is no such epic and leads to Running work instead of offering a retry', async () => {
+    vi.spyOn(apiClient, 'getEpicResource').mockRejectedValue(
+      Object.assign(new Error('scope_not_found'), { status: 404 }),
+    );
+
+    render(EpicDecompositionView);
+
+    const error = await screen.findByTestId('decomposition-error');
+    expect(within(error).getByRole('heading')).toHaveTextContent('There is no such epic');
+    expect(within(error).queryByRole('button', { name: 'Try again' })).toBeNull();
+    await fireEvent.click(within(error).getByRole('button', { name: 'Running work' }));
+    expect(get(runtimeStore).currentRoute).toBe('overview');
   });
 
   it('takes the decomposition’s project from the epic, never from the selection', async () => {

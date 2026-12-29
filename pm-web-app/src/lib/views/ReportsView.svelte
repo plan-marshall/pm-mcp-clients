@@ -524,7 +524,7 @@
     if (!isMounted || (requestedReportId && $runtimeStore.selectedReportId !== requestedReportId)) return;
 
     if (requestedReportId && !requestedReport) {
-      stayAtTheList($t('operator.reports.not_found', { id: requestedReportId }));
+      stayAtTheList($t('report.detail.not_found', { id: requestedReportId }));
     } else if (requestedReport) {
       if (requestedReport.subject_deleted) {
         stayAtTheList(

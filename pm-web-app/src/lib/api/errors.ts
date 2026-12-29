@@ -1,4 +1,4 @@
-import { displayError } from '../display';
+import { displayError, SERVER_FAILURE_CODES } from '../display';
 import { hasMessage } from '../i18n';
 
 /**
@@ -21,6 +21,12 @@ export const CLIENT_ERROR_CODES = [
   'project_not_found',
   // The same for a decision id the decisions list does not hold.
   'decision_not_found',
+  // The runtime answers `scope_not_found` for every kind; the view knows which kind it asked for
+  // and names it.
+  'plan_not_found',
+  'epic_not_found',
+  // An answer of a server that failed, without a code the catalogue names.
+  'server_failed',
   // A decision whose scope this version does not know: there is no address to send an answer to.
   'decision_scope_unknown',
 ] as const;
@@ -79,12 +85,50 @@ const ERROR_CODE_PATTERN = /^[a-z][a-z0-9_]*$/;
  * A failure the client raised carries its own code; a daemon refusal carries the runtime's wire code
  * in its message (`httpError` keeps it there), which is what `displayError` resolves. An unreadable
  * failure answers the empty string, so the display layer's unknown fallback is drawn instead of a
- * JavaScript error's text.
+ * JavaScript error's text. An answer with a status of the 500s whose code no text stands for is a
+ * failure of the server, never a refusal: it answers `server_failed`.
  *
  * @param value the failure a caller caught
  * @returns the error code, or the empty string when none can be read
  */
 export function errorCodeOf(value: unknown): string {
+  const code = wireCodeOf(value);
+  const status = (value as { status?: unknown } | null | undefined)?.status;
+  const serverFailed = typeof status === 'number' && status >= 500;
+  const named = namesFix(code) || SERVER_FAILURE_CODES.has(code);
+  return serverFailed && !named ? 'server_failed' : code;
+}
+
+/**
+ * Reads the code of a failed read of one plan or one epic.
+ *
+ * The runtime answers `scope_not_found` whatever kind was asked for; the page that asked names the
+ * kind it did not find.
+ *
+ * @param value the failure a caller caught
+ * @param kind the kind of the object the page asked for
+ * @returns the error code, with the missing object named by its kind
+ */
+export function missingObjectCodeOf(value: unknown, kind: 'plan' | 'epic'): string {
+  const code = errorCodeOf(value);
+  return code === 'scope_not_found' ? `${kind}_not_found` : code;
+}
+
+/**
+ * @param code an error code, or the empty string
+ * @returns whether the catalogue names a sentence for it
+ */
+function namesFix(code: string): boolean {
+  return (
+    code.length > 0 && (hasMessage(`common.error.${code}.fix`) || hasMessage(`error.${code}.fix`))
+  );
+}
+
+/**
+ * @param value the failure a caller caught
+ * @returns the code the failure itself carries, or the empty string when it carries none
+ */
+function wireCodeOf(value: unknown): string {
   if (isClientError(value)) {
     return value.code;
   }
@@ -112,14 +156,8 @@ export function errorCodeOf(value: unknown): string {
  * @returns the sentence to show
  */
 export function actFailureText(value: unknown, fallback: string): string {
-  const code = errorCodeOf(value);
-  if (code.length === 0) {
-    return fallback;
-  }
-  if (!hasMessage(`common.error.${code}.fix`) && !hasMessage(`error.${code}.fix`)) {
-    return fallback;
-  }
-  return displayError(code).fix;
+  const code = wireCodeOf(value);
+  return namesFix(code) ? displayError(code).fix : fallback;
 }
 
 /**

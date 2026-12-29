@@ -2727,7 +2727,7 @@
   <div class="decisions-in-place" data-testid="decision-not-found">
     <ErrorState
       code="decision_not_found"
-      actionLabel={$t('common.action.back')}
+      actionLabel={$t('web.frame.nav.decisions')}
       onAct={closeDetail}
       titleLevel={2}
     />

@@ -929,6 +929,7 @@
       lensProject: projectId,
       selectedProjectId: projectId,
       lensMode: null,
+      goneNotice: null,
     }));
     writeAddress(
       {
@@ -982,7 +983,12 @@
     // shows, which the address may not name yet (a first-project fallback, a remembered place).
     const project = selectedProjectId ?? get(runtimeStore).lensProject;
     lastStoreGroup = mode === 'epic' ? 'epic' : null;
-    runtimeStore.update((s) => ({ ...s, lensGroup: mode === 'epic' ? 'epic' : null, lensProject: project }));
+    runtimeStore.update((s) => ({
+      ...s,
+      lensGroup: mode === 'epic' ? 'epic' : null,
+      lensProject: project,
+      goneNotice: null,
+    }));
     writeAddress(
       {
         route: 'overview',
@@ -1001,7 +1007,7 @@
     // Ended Work, and a click on Running work (a push of an address without it) leaves it.
     const project = selectedProjectId ?? undefined;
     lastStoreEnded = true;
-    runtimeStore.update((s) => ({ ...s, lensMode: 'ended' }));
+    runtimeStore.update((s) => ({ ...s, lensMode: 'ended', goneNotice: null }));
     writeAddress(
       {
         route: 'overview',

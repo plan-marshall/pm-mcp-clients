@@ -49,7 +49,8 @@ export type AppRoute =
   | 'designer'
   | 'start'
   | 'revoked'
-  | 'listener-off';
+  | 'listener-off'
+  | 'nowhere';
 
 /** The levels the designer route may open a unit at (`compiled` is the wire's `default`). */
 export const DESIGNER_LEVELS = ['project', 'machine', 'compiled'] as const;
@@ -365,6 +366,8 @@ export const ROUTE_TITLES: Record<AppRoute, (state: TitleState) => RouteTitle> =
   start: startTitle,
   revoked: () => plainTitle('web.revoked.page.title'),
   'listener-off': () => plainTitle('web.entry.lan_off.title'),
+  // An address that is none of the app's: the page has a title and no path, so the bar keeps it.
+  nowhere: () => plainTitle('web.nowhere.page.title'),
 };
 
 /** Path of every route that has a fixed path of its own. */

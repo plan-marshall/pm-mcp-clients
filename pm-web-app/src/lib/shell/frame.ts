@@ -7,6 +7,7 @@ export type FrameState = Pick<
   | 'isRevoked'
   | 'isOnboarded'
   | 'isOffline'
+  | 'isStopped'
   | 'statusOwed'
   | 'isListenerClosed'
   | 'currentRoute'
@@ -19,14 +20,16 @@ function showsListenerOff(state: FrameState): boolean {
 }
 
 /**
- * Whether the page of the unreachable runtime covers the open view: it is not reachable, or it was
+ * Whether a page of the runtime covers the open view: it is stopped, it is not reachable, or it was
  * never read, so that nothing is known of the machine yet.
  *
  * @param state the store's fields the answer depends on
  * @returns whether the open view waits behind that page
  */
-export function runtimeCovers(state: Pick<FrameState, 'isOffline' | 'statusOwed'>): boolean {
-  return state.isOffline || state.statusOwed === true;
+export function runtimeCovers(
+  state: Pick<FrameState, 'isStopped' | 'isOffline' | 'statusOwed'>,
+): boolean {
+  return state.isStopped || state.isOffline || state.statusOwed === true;
 }
 
 /**
@@ -34,8 +37,8 @@ export function runtimeCovers(state: Pick<FrameState, 'isOffline' | 'statusOwed'
  *
  * A page that leads nowhere yet has no rail, no bottom bar, no trail and no search (`entry.adoc`,
  * Pages without the Rail): the pairing page with or without a reason, the first call, the network
- * listener turned off, a runtime that is not reachable, and the onboarding. The rail, the bars and
- * the shortcuts of the rail ask this one question, so they never disagree.
+ * listener turned off, a runtime that is stopped or not reachable, and the onboarding. The rail,
+ * the bars and the shortcuts of the rail ask this one question, so they never disagree.
  *
  * @param state the store's fields the answer depends on
  * @returns whether the frame offers its destinations

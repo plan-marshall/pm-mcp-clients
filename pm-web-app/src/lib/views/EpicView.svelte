@@ -3,7 +3,7 @@
   import { t, currentLocale } from '../i18n';
   import ErrorState from '../components/ErrorState.svelte';
   import Skeleton from '../components/Skeleton.svelte';
-  import { errorCodeOf, actFailureText } from '../api/errors';
+  import { errorCodeOf, missingObjectCodeOf, actFailureText } from '../api/errors';
   import FilterInput from '../components/FilterInput.svelte';
   import Button from '../components/Button.svelte';
   import ExternalLink from '../components/ExternalLink.svelte';
@@ -39,6 +39,8 @@
   } from '../api/client';
   import {
     runtimeStore,
+    leaveGoneObject,
+    openLensList,
     openPlanView,
     openEpicDecomposition,
     selectObjectTab,
@@ -472,6 +474,8 @@
     // A read still in flight belongs to the view that is going away: advancing the generation makes
     // its continuation return before it writes a title or a resource into the store.
     epicLoadGeneration++;
+    // An act that ends later asks for the epic once more: that read is not begun at all.
+    destroyed = true;
     runtimeStore.update((s) => ({ ...s, currentEpicResource: null, currentEpicTitle: null }));
     if (unsubscribeEvents) {
       unsubscribeEvents();
@@ -509,9 +513,18 @@
     };
   });
 
+  /** @param read a finished read of the epic @returns whether the machine no longer has the epic */
+  function isGone(read: PromiseSettledResult<unknown>): boolean {
+    return (
+      read.status === 'rejected' && missingObjectCodeOf(read.reason, 'epic') === 'epic_not_found'
+    );
+  }
+
   let epicLoadGeneration = 0;
+  /** Whether the view is gone: nothing is read for it then, so no late answer leaves a page. */
+  let destroyed = false;
   async function loadEpic(initial = false) {
-    if (!epicId) return;
+    if (!epicId || destroyed) return;
     const currentId = epicId;
     const gen = ++epicLoadGeneration;
     if (initial) isLoading = true;
@@ -526,6 +539,19 @@
     ]);
     if (gen !== epicLoadGeneration) return;
     resourceLoading = false;
+    if (isGone(process) && isGone(epicResource) && shownEpicProcess) {
+      // An epic that is gone while its page shows it leaves the page to its project.
+      const projectId = shownResource?.project_id ?? shownEpicProcess.project ?? null;
+      leaveGoneObject(
+        {
+          kind: 'epic',
+          id: currentId,
+          name: stripControlSequences(shownEpicProcess.title ?? currentId),
+        },
+        projectId,
+      );
+      return;
+    }
     // The marks come from the record that answered: the process where it did, else the resource.
     if (process.status === 'fulfilled') marksFrom = 'process';
     else if (epicResource.status === 'fulfilled') marksFrom = 'resource';
@@ -555,7 +581,7 @@
       }
     }
     if (!epic) {
-      errorCode = errorCodeOf(process.status === 'rejected' ? process.reason : '');
+      errorCode = missingObjectCodeOf(process.status === 'rejected' ? process.reason : '', 'epic');
     }
     // The work list column follows the project of the epic it loaded; holding it here is what keeps
     // the column mounted while a switch inside the project loads.
@@ -1030,9 +1056,12 @@
     <div class="epic-view__error" data-testid="epic-error">
       <ErrorState
         code={errorCode}
-        actionLabel={$t('common.action.retry')}
+        params={{ project_id: listProjectId || '…' }}
+        actionLabel={errorCode === 'epic_not_found'
+          ? $t('overview.running.title')
+          : $t('common.action.retry')}
         busy={resourceLoading}
-        onAct={() => loadEpic(false)}
+        onAct={() => (errorCode === 'epic_not_found' ? openLensList() : void loadEpic(false))}
         titleLevel={2}
         announce={epic !== null}
       />

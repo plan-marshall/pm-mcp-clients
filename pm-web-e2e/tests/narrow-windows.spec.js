@@ -152,6 +152,8 @@ test.describe('Narrow windows: running work, a plan and an epic on the column en
     await page.setViewportSize({ width: 768, height: 900 });
     await page.goto('/overview?project=pm-mcp-clients');
     await expect(page.locator('.overview')).toBeVisible();
+    // The list stands alone until the project of the address was read.
+    await expect(page.getByTestId('triage-detail')).toBeVisible();
 
     const window_ = await readColumns(page);
     expect(window_.columns).toHaveLength(1);

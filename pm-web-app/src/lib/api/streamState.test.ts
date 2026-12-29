@@ -77,13 +77,296 @@ describe('the event stream state', () => {
     expect(states.at(-1)).toBe('offline');
 
     globalThis.fetch = vi.fn().mockResolvedValue({ ok: true, status: 200, body: hangingBody() });
-    client.retryEventStream();
+    void client.retryEventStream();
     await vi.advanceTimersByTimeAsync(0);
 
     expect(states.at(-1)).toBe('connected');
 
     unsubscribe();
   });
+
+  describe('the attempt Try again starts', () => {
+    /** Lets the stream give up, then answers the next attempts as the test says. */
+    async function giveUp(): Promise<() => void> {
+      globalThis.fetch = vi.fn().mockRejectedValue(new Error('the machine is away'));
+      const unsubscribe = client.subscribeEvents(() => {});
+      await vi.advanceTimersByTimeAsync(9 * 2000);
+      expect(states.at(-1)).toBe('offline');
+      return unsubscribe;
+    }
+
+    /** @param attempt the promise of an attempt @returns a reader of whether it has settled */
+    function watch(attempt: Promise<void>): () => boolean {
+      let settled = false;
+      void Promise.resolve(attempt).then(() => (settled = true));
+      return () => settled;
+    }
+
+    it.each([
+      ['is connected', { ok: true, status: 200, body: hangingBody() }, 'connected'],
+      ['has failed', new Error('the machine is away'), 'offline'],
+    ] as const)('is over once the stream %s, not before', async (_end, answer, state) => {
+      const unsubscribe = await giveUp();
+      let respond: () => void = () => {};
+      globalThis.fetch = vi.fn().mockImplementation(
+        () =>
+          new Promise((resolve, reject) => {
+            respond = () => (answer instanceof Error ? reject(answer) : resolve(answer));
+          }),
+      ) as never;
+
+      const over = watch(client.retryEventStream());
+      await vi.advanceTimersByTimeAsync(0);
+      expect(over()).toBe(false);
+
+      respond();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(over()).toBe(true);
+      expect(states.at(-1)).toBe(state);
+      unsubscribe();
+    });
+
+    it('is over at the deadline of a connect the machine never answers', async () => {
+      const unsubscribe = await giveUp();
+      globalThis.fetch = vi.fn().mockImplementation(
+        (_url: string, init: { signal: AbortSignal }) =>
+          new Promise((_resolve, reject) => {
+            init.signal.addEventListener('abort', () => reject(new Error('aborted')));
+          }),
+      ) as never;
+
+      const over = watch(client.retryEventStream());
+      await vi.advanceTimersByTimeAsync(9_999);
+      expect(over()).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(over()).toBe(true);
+      unsubscribe();
+    });
+
+    it('is the attempt that runs already, for a second press', async () => {
+      const unsubscribe = await giveUp();
+      let respond: () => void = () => {};
+      const fetchMock = vi.fn().mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            respond = () => resolve({ ok: true, status: 200, body: hangingBody() });
+          }),
+      );
+      globalThis.fetch = fetchMock as never;
+
+      const first = watch(client.retryEventStream());
+      const second = watch(client.retryEventStream());
+      await vi.advanceTimersByTimeAsync(0);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect([first(), second()]).toEqual([false, false]);
+
+      respond();
+      await vi.advanceTimersByTimeAsync(0);
+      expect([first(), second()]).toEqual([true, true]);
+      unsubscribe();
+    });
+
+    it('is over when the stream is ended while it runs', async () => {
+      const unsubscribe = await giveUp();
+      globalThis.fetch = vi.fn().mockImplementation(
+        (_url: string, init: { signal: AbortSignal }) =>
+          new Promise((_resolve, reject) => {
+            init.signal.addEventListener('abort', () => reject(new Error('aborted')));
+          }),
+      ) as never;
+      const over = watch(client.retryEventStream());
+      await vi.advanceTimersByTimeAsync(0);
+
+      unsubscribe();
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(over()).toBe(true);
+    });
+
+    it('is over although the request ignores that the stream was ended', async () => {
+      const unsubscribe = await giveUp();
+      // A request that answers nothing, not even its abort.
+      globalThis.fetch = vi.fn().mockImplementation(() => new Promise(() => {})) as never;
+      const over = watch(client.retryEventStream());
+      await vi.advanceTimersByTimeAsync(0);
+      expect(over()).toBe(false);
+
+      unsubscribe();
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(over()).toBe(true);
+    });
+
+    it('is over at once for a stream of a browser that holds no pairing', async () => {
+      localStorage.removeItem('pm_device_secret');
+      const fetchMock = vi.fn();
+      globalThis.fetch = fetchMock as never;
+      const unsubscribe = client.subscribeEvents(() => {});
+      await vi.advanceTimersByTimeAsync(0);
+
+      const over = watch(client.retryEventStream());
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(over()).toBe(true);
+      expect(fetchMock).not.toHaveBeenCalled();
+      unsubscribe();
+    });
+
+    it('is over for a press the moment the stream says that it is connected', async () => {
+      const unsubscribe = await giveUp();
+      globalThis.fetch = vi
+        .fn()
+        .mockResolvedValue({ ok: true, status: 200, body: hangingBody() }) as never;
+      let over: () => boolean = () => false;
+      client.setOnOnline(() => {
+        over = watch(client.retryEventStream());
+      });
+
+      void client.retryEventStream();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(states.at(-1)).toBe('connected');
+
+      // The stream lives on: the press has nothing to wait for.
+      await vi.advanceTimersByTimeAsync(10 * 60_000);
+      expect(over()).toBe(true);
+      unsubscribe();
+    });
+
+    it.each(['a live stream', 'no stream at all'])('is over at once for %s', async (what) => {
+      globalThis.fetch = vi
+        .fn()
+        .mockResolvedValue({ ok: true, status: 200, body: hangingBody() }) as never;
+      const unsubscribe = what === 'a live stream' ? client.subscribeEvents(() => {}) : () => {};
+      await vi.advanceTimersByTimeAsync(0);
+
+      const over = watch(client.retryEventStream());
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(over()).toBe(true);
+      unsubscribe();
+    });
+  });
+
+  it('goes on trying after it gave up, slowly, and stays offline until it is connected', async () => {
+    const fetchMock = vi.fn().mockRejectedValue(new Error('the machine is away'));
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+    const unsubscribe = client.subscribeEvents(() => {});
+    await vi.advanceTimersByTimeAsync(9 * 2000);
+    expect(states).toEqual(['connecting', 'reconnecting', 'offline']);
+    expect(fetchMock).toHaveBeenCalledTimes(10);
+
+    // Two more attempts, half a minute apart, and no other word than offline.
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(fetchMock).toHaveBeenCalledTimes(12);
+    expect(states).toEqual(['connecting', 'reconnecting', 'offline']);
+
+    fetchMock.mockResolvedValue({ ok: true, status: 200, body: hangingBody() });
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(states).toEqual(['connecting', 'reconnecting', 'offline', 'connected']);
+
+    unsubscribe();
+  });
+
+  it.each([
+    ['reconnecting', 0],
+    ['offline', 9 * 2000],
+  ] as const)(
+    'schedules no further attempt once a subscriber has ended the stream on hearing %s',
+    async (heard, after) => {
+      const fetchMock = vi.fn().mockRejectedValue(new Error('the machine is away'));
+      globalThis.fetch = fetchMock as unknown as typeof fetch;
+      let unsubscribe = (): void => {};
+      unsubscribe = client.subscribePathEvents(
+        '/api/v1/plans/plan-1/events',
+        () => {},
+        undefined,
+        (state) => {
+          if (state === heard) unsubscribe();
+        },
+      );
+
+      await vi.advanceTimersByTimeAsync(after);
+      const attempts = fetchMock.mock.calls.length;
+
+      // The stream is ended: no timer waits for it, and none tries again.
+      expect(vi.getTimerCount()).toBe(0);
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(fetchMock).toHaveBeenCalledTimes(attempts);
+    },
+  );
+
+  it('reads nothing of a stream a subscriber ended on hearing that it is connected', async () => {
+    const getReader = vi.fn();
+    const cancel = vi.fn().mockResolvedValue(undefined);
+    globalThis.fetch = vi
+      .fn()
+      .mockResolvedValue({ ok: true, status: 200, body: { getReader, cancel } }) as never;
+    const online = vi.fn();
+    client.setOnOnline(online);
+    let unsubscribe = (): void => {};
+    unsubscribe = client.subscribePathEvents(
+      '/api/v1/plans/plan-1/events',
+      () => {},
+      undefined,
+      (state) => {
+        if (state === 'connected') unsubscribe();
+      },
+    );
+
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(getReader).not.toHaveBeenCalled();
+    expect(cancel).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount()).toBe(0);
+    // The machine answered all the same: who waits to hear that it is back still hears it.
+    expect(online).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads nothing of a stream whose caller withdrew its signal on hearing that it is connected', async () => {
+    const getReader = vi.fn();
+    const cancel = vi.fn().mockResolvedValue(undefined);
+    globalThis.fetch = vi
+      .fn()
+      .mockResolvedValue({ ok: true, status: 200, body: { getReader, cancel } }) as never;
+    const caller = new AbortController();
+    client.subscribePathEvents(
+      '/api/v1/plans/plan-1/events',
+      () => {},
+      caller.signal,
+      (state) => {
+        if (state === 'connected') caller.abort();
+      },
+    );
+
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(getReader).not.toHaveBeenCalled();
+    expect(cancel).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['focus', 'online'])(
+    'tries at once when the window reports %s after it gave up',
+    async (event) => {
+      const fetchMock = vi.fn().mockRejectedValue(new Error('the machine is away'));
+      globalThis.fetch = fetchMock as unknown as typeof fetch;
+      const unsubscribe = client.subscribeEvents(() => {});
+      await vi.advanceTimersByTimeAsync(9 * 2000);
+      expect(fetchMock).toHaveBeenCalledTimes(10);
+
+      fetchMock.mockResolvedValue({ ok: true, status: 200, body: hangingBody() });
+      window.dispatchEvent(new Event(event));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(fetchMock).toHaveBeenCalledTimes(11);
+      expect(states.at(-1)).toBe('connected');
+
+      // A live stream has nothing to try, and an ended one listens no longer.
+      window.dispatchEvent(new Event(event));
+      unsubscribe();
+      window.dispatchEvent(new Event(event));
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(fetchMock).toHaveBeenCalledTimes(11);
+    },
+  );
 
   it('reaches offline when the machine accepts the stream and ends it again without data', async () => {
     // A proxy or a half-open connection can accept the stream and close it at once. Only data
@@ -153,7 +436,7 @@ describe('the event stream state', () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(states.at(-1)).toBe('connected');
 
-    client.retryEventStream();
+    void client.retryEventStream();
     await vi.advanceTimersByTimeAsync(0);
     expect(states.at(-1)).toBe('connected');
     expect(globalThis.fetch).toHaveBeenCalledTimes(1);

@@ -84,6 +84,7 @@ describe('the shell navigation model', () => {
     expect(navGroupOf('cleanup')?.id).toBe('machine');
     expect(navGroupOf('pair')).toBeUndefined();
     expect(navGroupOf('onboarding')).toBeUndefined();
+    expect(navGroupOf('nowhere')).toBeUndefined();
   });
 
   // WR2-292: the entries of Work and Records are lenses, and a trail inside one starts with it.
@@ -124,6 +125,8 @@ describe('the shell navigation model', () => {
     ]);
 
     expect(pathOf('pair', state)).toEqual([{ key: 'web.pair.page.title' }]);
+    // The page says there is no such page; the trail says what the address is.
+    expect(pathOf('nowhere', state)).toEqual([{ key: 'web.nowhere.page.trail' }]);
   });
 });
 

@@ -16,6 +16,7 @@
   import EpicView from './EpicView.svelte';
   import EpicDecompositionView from './EpicDecompositionView.svelte';
   import StartView from './StartView.svelte';
+  import NowhereView from './NowhereView.svelte';
 
   /**
    * The one dispatcher of the app.
@@ -69,6 +70,8 @@
   <EpicView />
 {:else if $runtimeStore.currentRoute === 'decomposition'}
   <EpicDecompositionView />
+{:else if $runtimeStore.currentRoute === 'nowhere'}
+  <NowhereView />
 {:else}
   <OverviewView />
 {/if}

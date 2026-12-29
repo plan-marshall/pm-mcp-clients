@@ -73,7 +73,22 @@ describe('UnreachableView', () => {
 
       expect(within(view).getByRole('heading', { level: 1 })).toHaveTextContent(title);
       expect(view).toHaveTextContent(fix);
-      expect(view).toHaveAttribute('role', 'alert');
+      // The heading is read with the focus the page takes; the alert adds the way out, and the copy
+      // act stays outside it, so its own `Copied` never repeats the page.
+      expect(within(view).getByRole('alert')).toHaveTextContent(fix);
+      expect(within(view).getByRole('alert').textContent?.trim()).toBe(fix);
+    });
+
+    it('offers the command it names with a visible copy act', () => {
+      currentLocale.set('en');
+      messagesStore.set(loadMessages('en'));
+
+      render(UnreachableView);
+      const view = screen.getByTestId('unreachable-view');
+
+      expect(
+        within(view).getByRole('button', { name: 'Copy pm-operator' }),
+      ).toHaveTextContent('Copy');
     });
   });
 
@@ -161,10 +176,12 @@ describe('UnreachableView', () => {
       expect(retry).not.toHaveBeenCalled();
     });
 
-    it('shows no button to retry with', () => {
+    it('shows no button to retry with: its one act copies the command', () => {
       render(UnreachableView);
 
-      expect(within(screen.getByTestId('unreachable-view')).queryByRole('button')).toBeNull();
+      expect(within(screen.getByTestId('unreachable-view')).getByRole('button')).toHaveTextContent(
+        'Copy',
+      );
     });
   });
 

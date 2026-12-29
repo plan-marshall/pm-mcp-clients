@@ -1871,7 +1871,7 @@ describe('chat store and follow lifecycle', () => {
 
   it('hardens draft isolation, stream-ahead snapshot protection, operator ID reconciliation, retry draft preservation, stale loadOlder rejection, UUID fallback, and archive openNew guard', async () => {
     let emitEvent: (event: string, data: unknown) => void = () => {};
-    const pathRetry = vi.fn();
+    const pathRetry = vi.fn().mockResolvedValue(undefined);
     vi.spyOn(apiClient, 'subscribePathEvents').mockImplementation(
       (_path, onEvent, _sig, _onState, onRetry) => {
         emitEvent = onEvent;
@@ -2050,7 +2050,7 @@ describe('chat store and follow lifecycle', () => {
 
   it('reuses shared /api/v1/events connection and wires retry when subscribePathEvents targets /api/v1/events', () => {
     const states: string[] = [];
-    const retryFns: Array<() => void> = [];
+    const retryFns: Array<() => Promise<void>> = [];
     const subSpy = vi.spyOn(apiClient, 'subscribeEvents').mockReturnValue(() => {});
 
     const unsub = apiClient.subscribePathEvents(
@@ -2058,11 +2058,13 @@ describe('chat store and follow lifecycle', () => {
       () => {},
       undefined,
       (s) => states.push(s),
-      (retry) => retryFns.push(retry),
+      (retry) => {
+        retryFns.push(retry);
+      },
     );
     expect(subSpy).toHaveBeenCalledTimes(1);
     expect(states[0]).toBe('connecting');
-    retryFns[0]?.();
+    void retryFns[0]?.();
     unsub();
   });
 
