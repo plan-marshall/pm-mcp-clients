@@ -1332,7 +1332,7 @@ class QuestionsCommandTest {
         int codeMix = execute("questions");
         assertEquals(0, codeMix);
         var mixOut = out.toString();
-        assertTrue(mixOut.contains("Open Questions · 2 pending"));
+        assertTrue(mixOut.lines().anyMatch("Open questions · 2"::equals));
         assertTrue(mixOut.contains("String item raw"));
         assertTrue(mixOut.contains("Q-009"));
     }

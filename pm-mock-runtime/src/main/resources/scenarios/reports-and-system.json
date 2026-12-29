@@ -247,11 +247,11 @@
               "unmeasured_tasks": 3,
               "is_floor": true,
               "components": {
-                "input_tokens": 310000,
-                "cache_read_tokens": 62000,
-                "cache_write_tokens": 8000,
-                "output_tokens": 29000,
-                "reasoning_tokens": 3000
+                "input": 310000,
+                "cache_read": 62000,
+                "cache_write": 8000,
+                "output": 29000,
+                "reasoning": 3000
               }
             },
             {
@@ -1032,11 +1032,11 @@
                       "unmeasured_tasks": 3,
                       "is_floor": true,
                       "components": {
-                        "input_tokens": 310000,
-                        "cache_read_tokens": 62000,
-                        "cache_write_tokens": 8000,
-                        "output_tokens": 29000,
-                        "reasoning_tokens": 3000
+                        "input": 310000,
+                        "cache_read": 62000,
+                        "cache_write": 8000,
+                        "output": 29000,
+                        "reasoning": 3000
                       }
                     },
                     {
@@ -1646,11 +1646,11 @@
                       "unmeasured_tasks": 3,
                       "is_floor": true,
                       "components": {
-                        "input_tokens": 310000,
-                        "cache_read_tokens": 62000,
-                        "cache_write_tokens": 8000,
-                        "output_tokens": 29000,
-                        "reasoning_tokens": 3000
+                        "input": 310000,
+                        "cache_read": 62000,
+                        "cache_write": 8000,
+                        "output": 29000,
+                        "reasoning": 3000
                       }
                     },
                     {
@@ -2106,11 +2106,11 @@
                       "unmeasured_tasks": 3,
                       "is_floor": true,
                       "components": {
-                        "input_tokens": 310000,
-                        "cache_read_tokens": 62000,
-                        "cache_write_tokens": 8000,
-                        "output_tokens": 29000,
-                        "reasoning_tokens": 3000
+                        "input": 310000,
+                        "cache_read": 62000,
+                        "cache_write": 8000,
+                        "output": 29000,
+                        "reasoning": 3000
                       }
                     },
                     {

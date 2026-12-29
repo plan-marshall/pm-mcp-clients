@@ -230,7 +230,7 @@ class PlanCommandTest {
         @Test
         @DisplayName("the tree says 'waiting' and 'not taken', never a wire name (CR2-090)")
         void treeSaysWords() throws Exception {
-            serve("/api/v1/plans/" + planId + "/tree", tree());
+            serve("/api/v1/plans/" + planId + "/process", tree());
 
             int code = execute("plan", planId, "--print", "--all");
             var output = plain(out.toString());
@@ -246,7 +246,7 @@ class PlanCommandTest {
         @Test
         @DisplayName("the German tree says its states in German (CR2-118)")
         void treeSaysGermanWords() throws Exception {
-            serve("/api/v1/plans/" + planId + "/tree", tree());
+            serve("/api/v1/plans/" + planId + "/process", tree());
 
             int code = executeWithLocale("de", "plan", planId, "--print", "--all");
             var output = plain(out.toString());
@@ -808,10 +808,13 @@ class PlanCommandTest {
         void decisionsByTheirRecord() throws Exception {
             var output = render();
             assertAll(
-                                () -> assertTrue(output.contains("(left to the plan)"), output),
-                                () -> assertTrue(output.contains("Q-2 (a quorum)"), output),
-                                () -> assertTrue(output.contains("Q-3 (withdrawn)"), output),
-                                () -> assertTrue(output.contains("Q-4 (you, web)"), output),
+                                () -> assertTrue(output.lines().anyMatch(line -> "left to the plan".equals(line.strip())),
+                                                    output),
+                                () -> assertTrue(output.contains("Q-2" + System.lineSeparator()), output),
+                                () -> assertTrue(output.lines().anyMatch(line -> "a quorum".equals(line.strip())), output),
+                                () -> assertTrue(output.lines().anyMatch(line -> "withdrawn".equals(line.strip())), output),
+                                () -> assertTrue(output.lines().anyMatch(line -> "you, the web app".equals(line.strip())),
+                                                    output),
                                 () -> assertFalse(output.contains("delegated"), output));
         }
 
@@ -830,7 +833,8 @@ class PlanCommandTest {
 
             assertAll(
                                 () -> assertEquals(0, code, err.toString()),
-                                () -> assertTrue(out.toString().contains("Q-9 (du)"), out.toString()),
+                                () -> assertTrue(out.toString().lines().anyMatch(line -> "du".equals(line.strip())),
+                                                    out.toString()),
                                 () -> assertFalse(out.toString().contains("(you)"), out.toString()));
         }
 

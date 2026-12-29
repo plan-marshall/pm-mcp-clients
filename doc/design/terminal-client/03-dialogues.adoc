@@ -457,6 +457,10 @@ A refused request is printed as a `✗` line with the text of its error code fro
 |`'`
 |the single marks and the apostrophe
 
+|`⏳`
+|`~`
+|what is still running (the qualification of a role)
+
 |`◆`
 |`<>`
 |a decision in a chat's status line
