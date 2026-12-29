@@ -412,27 +412,26 @@ describe('PairingView component', () => {
     it.each([
       [
         'a device',
-        { reason: 'device_revoked', revoked_by: 'iPad (Safari)', revoked_at: TODAY },
+        {
+          reason: 'device_revoked',
+          channel: 'web',
+          device: 'iPad (Safari)',
+          revoked_at: TODAY,
+        },
         'It was revoked from iPad (Safari) today 14:32.',
         'Er wurde heute 14:32 von iPad (Safari) aus entfernt.',
       ],
       [
         'the terminal',
-        { reason: 'device_revoked', revoked_by: 'terminal', revoked_at: EARLIER },
+        { reason: 'device_revoked', channel: 'cli', revoked_at: EARLIER },
         'It was revoked in the terminal 2 Sept, 09:05.',
         'Er wurde 2. Sept., 09:05 im Terminal entfernt.',
       ],
       [
-        'the label an older runtime gives the terminal',
-        { reason: 'device_revoked', revoked_by: 'the terminal client', revoked_at: TODAY },
-        'It was revoked in the terminal today 14:32.',
-        'Er wurde heute 14:32 im Terminal entfernt.',
-      ],
-      [
-        'a device whose label contains terminal',
-        { reason: 'device_revoked', revoked_by: 'Terminal Mac', revoked_at: TODAY },
-        'It was revoked from Terminal Mac today 14:32.',
-        'Er wurde heute 14:32 von Terminal Mac aus entfernt.',
+        'a device whose label is the word for the terminal',
+        { reason: 'device_revoked', channel: 'web', device: 'terminal', revoked_at: TODAY },
+        'It was revoked from terminal today 14:32.',
+        'Er wurde heute 14:32 von terminal aus entfernt.',
       ],
       [
         'the idle time, with the last use',
@@ -447,8 +446,8 @@ describe('PairingView component', () => {
         'Er ist abgelaufen, weil er lange nicht benutzt wurde.',
       ],
       [
-        'nobody the runtime named',
-        { reason: 'device_revoked', revoked_at: TODAY },
+        'a browser the runtime did not name',
+        { reason: 'device_revoked', channel: 'web', revoked_at: TODAY },
         'Its pairing is no longer accepted.',
         'Seine Kopplung wird nicht mehr akzeptiert.',
       ],
@@ -460,7 +459,7 @@ describe('PairingView component', () => {
       ],
       [
         'a moment that is no instant',
-        { reason: 'device_revoked', revoked_by: 'terminal', revoked_at: 'some time' },
+        { reason: 'device_revoked', channel: 'cli', revoked_at: 'some time' },
         'Its pairing is no longer accepted.',
         'Seine Kopplung wird nicht mehr akzeptiert.',
       ],

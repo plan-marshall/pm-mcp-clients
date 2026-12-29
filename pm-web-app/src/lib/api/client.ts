@@ -1,5 +1,5 @@
 import { decisionPathOf, type AddressedDecision } from './decisionAddress';
-import { ClientError, isClientError } from './errors';
+import { ClientError, errorCodeOf, runtimeWasMissed } from './errors';
 import { browserStorage } from '../utils/storage';
 
 export interface PairingResponse {
@@ -37,9 +37,11 @@ export type EventStreamState = (typeof EVENT_STREAM_STATES)[number];
 
 export interface RevokedEventData {
   reason?: string;
-  revoked_by?: string;
+  /** The channel the device was revoked over, `cli` for the terminal. */
+  channel?: string;
+  /** The label of the device it was revoked from, where the event names one. */
+  device?: string;
   revoked_at?: string;
-  details?: string;
   [key: string]: unknown;
 }
 
@@ -556,6 +558,12 @@ export interface ActivityEntry {
   tool: ActivityTool | null;
   /** The result, on a `tool_result` entry. */
   result: ActivityResult | null;
+  /**
+   * The harness's own id of the call, on a `tool_call` and a `tool_result` entry; `null` where the
+   * harness reports none. It pairs a result with its call and is compared only: never shown, never
+   * stored and no key of anything else.
+   */
+  call_id: string | null;
   /** The changed file, on a `file_changed` entry. */
   path: string | null;
   /** Why the turn ended, on a `turn` entry. */
@@ -611,6 +619,18 @@ function wireText(value: unknown): string | null {
  */
 function wireNumber(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
+/** A `call_id` the contract allows: 1 to 128 characters, counted as code points like its schema. */
+const CALL_ID = /^.{1,128}$/su;
+
+/**
+ * @param value the `call_id` member of an entry
+ * @returns the id, or `null` when the member is no string of 1 to 128 characters
+ */
+function readActivityCallId(value: unknown): string | null {
+  const id = wireText(value);
+  return id !== null && CALL_ID.test(id) ? id : null;
 }
 
 /**
@@ -689,6 +709,7 @@ export function readActivityEntry(value: unknown): ActivityEntry | null {
     truncated: source.truncated === true,
     tool: readActivityTool(source.tool),
     result: readActivityResult(source.result),
+    call_id: readActivityCallId(source.call_id),
     path: wireText(source.path),
     stop_reason: wireText(source.stop_reason),
     link: readActivityLink(source.link),
@@ -1598,8 +1619,8 @@ export interface DecisionAnswerPayload {
   channel?: string;
   device?: string;
   /**
-   * The client's own identifier of this answer, which `decision.answered` echoes: the client
-   * attributes the answered event to its own request by it (`decisions.adoc#outcomes`).
+   * The client's own identifier of this answer. No event echoes it: a client knows its own answer
+   * from the response to its request.
    */
   request_id?: string;
 }
@@ -4534,6 +4555,16 @@ export class ApiClient {
   }
 
   /**
+   * Reads one decision at its address: an event of a decision names it and carries nothing of it.
+   *
+   * @param decision the decision as the event names it
+   * @returns the decision; one that is no longer open is refused with the status 404
+   */
+  public async getDecision(decision: AddressedDecision): Promise<DecisionEnvelope> {
+    return this.request<DecisionEnvelope>('GET', this.decisionPath(decision));
+  }
+
+  /**
    * Answers a decision below the scope that asked it, in the revision that was shown: the runtime refuses
    * an answer to another revision as `conflict`.
    *
@@ -4549,6 +4580,7 @@ export class ApiClient {
     const path = this.decisionPath(decision);
     // The mark is taken before the request is sent: the runtime may report the departure while the
     // answer is still in flight, and the list must know that departure is this client's own.
+    const wasMarked = this.answeredDecisions.has(path);
     this.rememberLocalAnswer(path);
     try {
       return await this.request<Record<string, unknown>>('POST', `${path}/answer`, {
@@ -4556,10 +4588,25 @@ export class ApiClient {
         revision,
       });
     } catch (error) {
-      // A failed answer changed nothing, so its mark must not hide another client's resolution.
-      this.answeredDecisions.delete(path);
+      this.forgetRefusedAnswer(path, error, wasMarked);
       throw error;
     }
+  }
+
+  /**
+   * Drops the mark of an answer the runtime refused: it changed nothing, so its mark must not hide
+   * another client's resolution. A lost response refuses nothing: the runtime may have taken the
+   * answer, and the departure it reports then is no other client's as far as this one knows. The
+   * same holds for a repeated answer that comes too late: the first one may be what was taken.
+   *
+   * @param path the decision's path
+   * @param error why the answer failed
+   * @param wasMarked whether an earlier answer to it was still unread, as its response was lost
+   */
+  private forgetRefusedAnswer(path: string, error: unknown, wasMarked: boolean): void {
+    if (runtimeWasMissed(error)) return;
+    if (wasMarked && errorCodeOf(error) === 'already_answered') return;
+    this.answeredDecisions.delete(path);
   }
 
   /**
@@ -4617,11 +4664,12 @@ export class ApiClient {
     const { revision } = decision;
     const path = this.decisionPath(decision);
     // As with an answer, the mark exists before the request: the departure may be reported first.
+    const wasMarked = this.answeredDecisions.has(path);
     this.rememberLocalAnswer(path);
     try {
       return await this.request<Record<string, unknown>>('POST', `${path}/withdraw`, { revision });
     } catch (error) {
-      this.answeredDecisions.delete(path);
+      this.forgetRefusedAnswer(path, error, wasMarked);
       throw error;
     }
   }
@@ -5237,7 +5285,7 @@ export class ApiClient {
     } catch (error) {
       // A send whose answer was lost is retried with the same id: the runtime answers the turn it
       // already recorded instead of recording the message again.
-      if (!isClientError(error) || (error.code !== 'network_offline' && error.code !== 'timeout')) {
+      if (!runtimeWasMissed(error)) {
         throw error;
       }
       return this.request<WireChatTurnAccepted>('POST', `${chatPath}/turns`, body);

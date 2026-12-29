@@ -14,9 +14,9 @@
     navigateTo,
     pairBrowser,
     runtimeStore,
-    runtimeWasMissed,
     type RevokedInfo,
   } from '../stores/runtime';
+  import { runtimeWasMissed } from '../api/errors';
 
   /**
    * The pairing page (`entry.adoc`, The Pairing Page): the way in for a browser without a pairing,
@@ -35,13 +35,6 @@
     { where: 'web.pair.page.this_machine', command: 'pm-operator web open --pair' },
     { where: 'web.pair.page.other_computer', command: 'pm-operator web pair' },
   ];
-
-  /**
-   * The actor labels that name the terminal: the engine's `terminal` and the `the terminal client`
-   * an older runtime sends. A device label is never matched by a substring, so a device called
-   * `Terminal Mac` keeps its own sentence.
-   */
-  const TERMINAL_ACTORS = new Set(['terminal', 'the terminal client']);
 
   let codeInput = $state('');
   let isCodeValid = $state(false);
@@ -86,21 +79,20 @@
   /**
    * The sentence of why the pairing ended, from the facts the runtime reported.
    *
-   * @param info the reason, the actor and the moment; a page that was not open knows none of them
-   * @returns the sentence; the generic one where the reason, its actor or its moment is missing
+   * @param info the reason, the channel and the device it came from, and the moment; a page that was
+   *   not open knows none of them
+   * @returns the sentence; the generic one where the reason, its device or its moment is missing
    */
   function endReasonOf(info: RevokedInfo | null | undefined): string {
     const time = formatTime(info?.revoked_at, 'short', $currentLocale);
     if (info?.reason === 'device_expired') {
       return time ? $t('web.revoked.reason.idle_since', { time }) : $t('web.revoked.reason.idle');
     }
-    const actor = info?.revoked_by?.trim() ?? '';
-    if (info?.reason !== 'device_revoked' || !actor || !time) {
-      return $t('web.revoked.reason.unknown');
+    if (info?.reason === 'device_revoked' && time) {
+      if (info.channel === 'cli') return $t('web.revoked.reason.terminal', { time });
+      if (info.device) return $t('web.revoked.reason.device', { device: info.device, time });
     }
-    return TERMINAL_ACTORS.has(actor.toLowerCase())
-      ? $t('web.revoked.reason.terminal', { time })
-      : $t('web.revoked.reason.device', { device: actor, time });
+    return $t('web.revoked.reason.unknown');
   }
 
   /** Whether the stylesheet shows the hero, so a hidden one is not loaded eagerly. */

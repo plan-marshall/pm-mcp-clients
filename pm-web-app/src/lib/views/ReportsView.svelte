@@ -16,7 +16,6 @@
   import TriagePage, { type Level } from '../templates/TriagePage.svelte';
   import {
     apiClient,
-    normaliseReportItem,
     type IdentityMarkRecord,
     type ReportItem,
     type ReportsPage,
@@ -60,6 +59,8 @@
   let hasShownList = $state(false);
   /** The generation of the newest list read; an answer older than it is dropped. */
   let loadGeneration = 0;
+  /** The generation of the list that is shown: the newest that was read and not overtaken. */
+  let shownGeneration = 0;
   /** Whether the older reports were added to the list, which a read of the marks then covers too. */
   let olderShown = false;
   /** How many list mutations an event made, so a snapshot taken before one is not applied. */
@@ -581,29 +582,16 @@
     }
     if (!isMounted || !handlesReportsViewEvent(event)) return;
     if (event === REPORTS_EVENTS.SENT) {
-      // The runtime announces a report wrapped as `{ report: … }`; a fixture may send it bare.
-      const payload = (data ?? {}) as { report?: ReportItem };
-      const received = payload.report ?? (data as ReportItem);
-      const newReport = received ? normaliseReportItem(received) : received;
-      if (newReport && newReport.id) {
-        if (!items.some((i) => i.id === newReport.id)) {
-          items = [newReport, ...items];
-          unreadCount++;
-          listEpoch++;
-          showArrivalNotice(newReport);
-        }
-      } else {
-        void loadReports();
-      }
+      void addArrivedReport((data as { report_id?: string } | null)?.report_id);
     } else if (event === REPORTS_EVENTS.READ) {
-      const readData = data as { report_id?: string; report_ids?: string[] };
-      const ids = readData?.report_ids || (readData?.report_id ? [readData.report_id] : []);
+      const ids = (data as { report_ids?: string[] } | null)?.report_ids ?? [];
       if (ids.length > 0) {
         // One read counts once, and the ids are taken before the list drops them. A report outside
         // the loaded page still counts: the server's unread count includes it, and a read of an
         // older report on another client must move the unread count too.
         const newlyRead = [...new Set(ids)].filter((id) => !countedReadIds.has(id));
         for (const id of newlyRead) countedReadIds.add(id);
+        for (const id of ids.filter((read) => arriving.has(read))) readWhileArriving.add(id);
         items = items.filter((i) => !ids.includes(i.id) || retainedReadIds[i.id]);
         unreadCount = Math.max(0, unreadCount - newlyRead.length);
         listEpoch++;
@@ -611,6 +599,74 @@
         void loadReports();
       }
     }
+  }
+
+  /** The order the reports arrived in, by their id: a later one has the higher number. */
+  const arrivalOrder = new Map<string, number>();
+  let arrivals = 0;
+  /** The arrivals whose report is being read. */
+  const arriving = new Set<string>();
+  /**
+   * The arrivals a `report.read` named while their report was read. A list that is shown meanwhile
+   * takes the marker of a counted read away, and this one stays until the arrival's read answers.
+   */
+  const readWhileArriving = new Set<string>();
+
+  /**
+   * Puts an arrived report into the list, the newest first, and announces it. The event names the
+   * report and its origin; the report itself is read, and where it cannot be, the list is. It counts
+   * from its arrival, so a read of it that is reported meanwhile takes the count back.
+   *
+   * Whether its row is put in and whether it is announced are two questions: a list that was asked
+   * for after the arrival owns the rows, and an arrival it does not hold is still announced where
+   * that list is a first page with older reports behind it, whose silence proves no read.
+   *
+   * @param reportId the report the event names
+   */
+  async function addArrivedReport(reportId: string | undefined): Promise<void> {
+    if (!reportId) {
+      void loadReports();
+      return;
+    }
+    if (arriving.has(reportId) || items.some((shown) => shown.id === reportId)) return;
+    arriving.add(reportId);
+    arrivalOrder.set(reportId, ++arrivals);
+    unreadCount++;
+    // A list on its way may be older than this report: it is read again instead of being shown.
+    listEpoch++;
+    const generation = loadGeneration;
+    // The row brings its mark, like the rows of a list: a mark that changes meanwhile waits for it.
+    rowReads += 1;
+    try {
+      const report = await apiClient.getReport(reportId).catch(() => null);
+      if (!isMounted) return;
+      if (!report?.id) {
+        void loadReports();
+        return;
+      }
+      if (countedReadIds.has(reportId) || readWhileArriving.has(reportId)) return;
+      // Another read may have brought the row meanwhile. Where none did, a list that was asked for
+      // after the arrival and is shown by now owns the rows: the snapshot of the arrival is not put
+      // among them. Such a list says that the report is unread no more only where it is whole.
+      if (!items.some((shown) => shown.id === reportId)) {
+        const isBehindLaterList = shownGeneration > generation;
+        if (isBehindLaterList && !hasOlder) return;
+        if (!isBehindLaterList) insertArrival(report);
+      }
+      showArrivalNotice(report);
+    } finally {
+      arriving.delete(reportId);
+      readWhileArriving.delete(reportId);
+      rowReads -= 1;
+      readOwedMarks();
+    }
+  }
+
+  /** @param report the arrived report, which stands below those that arrived after it */
+  function insertArrival(report: ReportItem): void {
+    const order = arrivalOrder.get(report.id) ?? 0;
+    const at = items.findIndex((shown) => (arrivalOrder.get(shown.id) ?? 0) < order);
+    items = items.toSpliced(at < 0 ? items.length : at, 0, report);
   }
 
   /**
@@ -664,6 +720,7 @@
         void loadReports();
         return;
       }
+      shownGeneration = generation;
       const served = page.items || [];
       const servedIds = new Set(served.map((fresh) => fresh.id));
       // A row read beside its open detail stays in the list even when a reload no longer serves it:
@@ -813,7 +870,11 @@
       const page: ReportsPage = await apiClient.getReports(true);
       olderShown = true;
       const existingIds = new Set(items.map((i) => i.id));
-      const newItems = (page.items || []).filter((i) => !existingIds.has(i.id));
+      // The page may be older than a read that was counted while it was on its way: a report that
+      // was read meanwhile is not put back among the unread ones.
+      const newItems = (page.items || []).filter(
+        (i) => !existingIds.has(i.id) && !countedReadIds.has(i.id),
+      );
       items = [...items, ...newItems];
       hasOlder = page.has_older;
       olderCount = page.older_count;

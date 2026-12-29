@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import SettingsView from './SettingsView.svelte';
-import { runtimeStore } from '../stores/runtime';
+import { handleRuntimeEvent, runtimeStore } from '../stores/runtime';
 import { makeRuntimeState } from '../test/runtimeState';
 import { apiClient, type MachineSettingsRecord, type SpeechRole } from '../api/client';
 import { currentLocale, messagesStore } from '../i18n';
@@ -117,6 +117,44 @@ describe('the speech role in the machine settings', () => {
     );
     await fireEvent.click(screen.getByRole('tab', { name: 'Setup' }));
 
+    await waitFor(() =>
+      expect(screen.getByTestId('settings-speech-line')).toHaveTextContent(
+        'Dictation · the speech role: local model',
+      ),
+    );
+  });
+
+  it('shows a machine setting another client changed, with its speech role, without a reload', async () => {
+    // Arrange
+    vi.spyOn(apiClient, 'getMachineSettings')
+      .mockResolvedValueOnce(settings)
+      .mockResolvedValue({
+        ...settings,
+        revision: 5,
+        aspects: [{ aspect: 'roles', step: 4, summary: '9 roles assigned', current: '' }],
+      } as unknown as MachineSettingsRecord);
+    vi.spyOn(apiClient, 'getMachineSpeech')
+      .mockResolvedValueOnce(bothInUse)
+      .mockResolvedValue(browserWithdrawn);
+    render(SettingsView);
+    await waitFor(() =>
+      expect(screen.getByTestId('settings-speech-line')).toHaveTextContent('browser, local model'),
+    );
+    expect(screen.getByTestId('aspect-list')).toHaveTextContent('12 roles assigned');
+
+    // Act
+    handleRuntimeEvent('settings.changed', {
+      scope: { kind: 'machine', id: null, project_id: null },
+      level: 'machine',
+      keys: ['roles'],
+      revision: 5,
+      channel: 'cli',
+    });
+
+    // Assert
+    await waitFor(() =>
+      expect(screen.getByTestId('aspect-list')).toHaveTextContent('9 roles assigned'),
+    );
     await waitFor(() =>
       expect(screen.getByTestId('settings-speech-line')).toHaveTextContent(
         'Dictation · the speech role: local model',

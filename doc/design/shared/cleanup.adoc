@@ -216,7 +216,7 @@ What the runtime removes without asking, as figures per step of the sweep, each 
 * *An unenrolled project*: its machine store with its archive; enrolled again from its checkout, it starts with an empty store.
 * *Never touched*: the plan's branch, its pull request, the remote, the checkout, the team's `.marshall/`, the epic's archived ledger, and the audit trail, which keeps the record of the deletion.
 * *The figures of the System view keep their aggregates*: the tokens and calls of the models' windows and the counters of the runtime are not recomputed downward when the plans they came from are deleted (link:system.adoc#models[System, The Models]); only a deleted plan's own figures (its completion report) are gone.
-* *Open elsewhere*: a client showing a plan or an epic that is deleted says `fix-relay was deleted by the cleanup (by the console, 14:12).` and falls back to its project's ended work.
+* *Open elsewhere*: a client showing a plan or an epic that is deleted says `fix-relay no longer exists.` (`web.nav.gone`) and falls back to its project's ended work. It names neither who decided the cleanup nor when: `cleanup.decided` and `cleanup.done` carry neither (link:../../specification/runtime-model/06-event-catalogue.adoc[Event Catalogue]), and no resource of the cleanup names them.
 
 [#several]
 == Several Clients, One Job

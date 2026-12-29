@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { MOCK_RUNTIME_URL } from './helpers/ports.js';
 import { auditViewA11y, formatViolation } from './helpers/a11y.js';
+import { openDecisionOnMock } from './helpers/mockRuntime.js';
 import { pair, switchScenario } from './helpers/pairing.js';
 
 /**
@@ -206,19 +207,28 @@ test.describe('The microphone (PM-WF-24)', () => {
     await expect(composer).toHaveValue('First: . Then the rest.');
     expect(turns).toEqual([]);
 
-    const opened = await request.post(`${MOCK_RUNTIME_URL}/mock/broadcast`, {
-      data: { event: 'decision.opened', data: DECISION },
-    });
+    const opened = await openDecisionOnMock(request, DECISION);
     expect(opened.ok()).toBeTruthy();
     await page.goto(`/decisions/${DECISION.id}`);
     const detail = page.getByTestId('decision-detail');
     await detail.getByRole('button', { name: 'In my own words' }).click();
     const box = detail.locator('.own-words-box');
+    const decisionActs = [];
+    page.on('request', (candidate) => {
+      const { pathname } = new URL(candidate.url());
+      if (candidate.method() === 'POST' && pathname.includes(`/decisions/${DECISION.id}/`)) {
+        decisionActs.push(pathname.split('/').at(-1));
+      }
+    });
     await expectNoA11yFindings(page, 'the microphone of a prose area', '.own-words-box');
     await dictate(box);
     await expect(box.getByRole('textbox')).toHaveValue(DICTATED);
-    await expect(box.getByRole('button', { name: 'Read back' })).toBeEnabled();
-    await expect(detail).not.toContainText('I understood:');
+    // The operator's own act comes last and its answer is awaited: whatever the app had sent by
+    // itself went out before it and stands in the lists.
+    await box.getByRole('button', { name: 'Read back' }).click();
+    await expect(detail).toContainText('I understood:');
+    expect(decisionActs).toEqual(['interpret']);
+    expect(turns).toEqual([]);
   });
 
   test('hands a recording the provider failed on to the local model', async ({ page, request }) => {

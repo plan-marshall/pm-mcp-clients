@@ -1,15 +1,19 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { tick, type ComponentProps } from 'svelte';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { apiClient, type SpeechMethodState } from '../api/client';
 import { currentLocale, messagesStore } from '../i18n';
 import { loadMessages } from '../../test/catalogue-fixture';
+import CommandPalette from '../shell/CommandPalette.svelte';
 import { ensureProjectMethods, forgetProjectMethods } from '../stores/projectSpeech';
 import { runtimeStore } from '../stores/runtime';
+import { closeCommandPalette } from '../stores/searchIndex';
 import { FakeMicrophone } from '../test/voice';
 import type { OpenSource } from '../voice/recorder';
 import { get } from 'svelte/store';
 import VoiceFixture from '../dev/VoiceFixture.svelte';
+import ActMenu from './ActMenu.svelte';
+import ShortcutHelp, { closeShortcutHelp, openShortcutHelp } from './ShortcutHelp.svelte';
 import { registerShortcut } from './shortcuts';
 import VoiceInput from './VoiceInput.svelte';
 import VoiceFields from '../../test/fixtures/VoiceFieldsFixture.svelte';
@@ -99,6 +103,8 @@ describe('VoiceInput (PM-WF-24)', () => {
 
   afterEach(() => {
     cleanup();
+    closeCommandPalette();
+    closeShortcutHelp();
     vi.useRealTimers();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
@@ -247,6 +253,70 @@ describe('VoiceInput (PM-WF-24)', () => {
       expect(onclose).toHaveBeenCalledOnce();
     });
 
+    it('leaves the first Escape to a command palette opened over the recording', async () => {
+      const { transcribe } = answers();
+      render(CommandPalette);
+      const target = document.createElement('textarea');
+      document.body.append(target);
+      onTestFinished(() => target.remove());
+      render(VoiceInput, { target });
+      await fireEvent.click(screen.getByTestId('voice-start'));
+      await screen.findByTestId('voice-time');
+      await fireEvent.keyDown(target, { key: 'k', code: 'KeyK', ctrlKey: true });
+
+      await fireEvent.keyDown(screen.getByRole('combobox'), { key: 'Escape' });
+      expect(screen.queryByTestId('command-palette')).toBeNull();
+      expect(screen.getByTestId('voice-time')).toBeVisible();
+      expect(device.current.isOpen).toBe(true);
+
+      await fireEvent.keyDown(target, { key: 'Escape' });
+      expect(screen.queryByTestId('voice-time')).toBeNull();
+      expect(device.current.isOpen).toBe(false);
+      expect(transcribe).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      [
+        'a menu',
+        'menu',
+        () => {
+          const items = [{ id: 'rename', label: 'Rename' }];
+          const { rerender } = render(ActMenu, { items, label: 'More acts', open: false });
+          return () => rerender({ open: true });
+        },
+      ],
+      [
+        'a dialog',
+        'dialog',
+        () => {
+          render(ShortcutHelp);
+          return async () => openShortcutHelp();
+        },
+      ],
+    ])('leaves the first Escape to %s opened over the recording', async (_what, role, mount) => {
+      const { transcribe } = answers();
+      const open = mount();
+      const target = document.createElement('textarea');
+      document.body.append(target);
+      onTestFinished(() => target.remove());
+      render(VoiceInput, { target });
+      await fireEvent.click(screen.getByTestId('voice-start'));
+      await screen.findByTestId('voice-time');
+      await open();
+      const layer = await screen.findByRole(role);
+      await waitFor(() => expect(layer).toContainElement(document.activeElement as HTMLElement));
+
+      await fireEvent.keyDown(document.activeElement ?? layer, { key: 'Escape' });
+      expect(screen.queryByTestId('voice-time')).toBeVisible();
+      expect(device.current.isOpen).toBe(true);
+      expect(screen.queryByRole(role)).toBeNull();
+
+      await fireEvent.keyDown(target, { key: 'Escape' });
+      expect(screen.queryByTestId('voice-time')).toBeNull();
+      expect(device.current.isOpen).toBe(false);
+      expect(transcribe).not.toHaveBeenCalled();
+    });
+
     it('closes the microphone when the field leaves the page', async () => {
       const view = renderFields();
       await dictate();
@@ -317,8 +387,9 @@ describe('VoiceInput (PM-WF-24)', () => {
       const { rerender } = renderFields();
       await dictateAndStop();
       await rerender({ disabled: true });
+      expect(prose().getByText('Turning it into text…')).toBeVisible();
       waiting[0].resolve('Late.');
-      await waitFor(() => expect(prose().queryByText('Turning into text')).toBeNull());
+      await waitFor(() => expect(prose().queryByText('Turning it into text…')).toBeNull());
       await tick();
       expect(proseField()).toHaveValue('');
 
@@ -390,7 +461,7 @@ describe('VoiceInput (PM-WF-24)', () => {
       [
         'the cause of the error where the reason is no text',
         failure('no.such.key'),
-        'The local speech model or the speech provider failed; nothing of the recording was kept.',
+        'The local speech model or the speech provider failed; the runtime kept nothing of the recording.',
       ],
     ])('names %s', async (_what, error, reason) => {
       const { waiting } = answers();
@@ -398,6 +469,19 @@ describe('VoiceInput (PM-WF-24)', () => {
       await dictateAndStop();
       waiting[0].reject(error);
       await waitFor(() => expect(message()).toBe(`Not turned into text: ${reason}`));
+    });
+
+    it('says in German that the runtime kept nothing, beside the second try with it', async () => {
+      currentLocale.set('de');
+      messagesStore.set(loadMessages('de'));
+      const { waiting } = answers();
+      renderFields();
+      await dictateAndStop();
+      waiting[0].reject(failure());
+      expect(await prose().findByTestId('voice-retry')).toBeVisible();
+      expect(message()).toBe(
+        'Nicht in Text umgewandelt: Das lokale Sprachmodell oder der Sprach-Provider ist gescheitert; die Runtime hat von der Aufnahme nichts behalten.',
+      );
     });
 
     it('drops the recording of a failure when it is discarded', async () => {

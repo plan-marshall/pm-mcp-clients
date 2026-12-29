@@ -47,7 +47,10 @@
   /** The line names at most three, the rest is counted beside them (<<draining>>). */
   let drainNames = $derived(drainItems.slice(0, 3).join(', '));
   let drainMore = $derived(Math.max(0, drainItems.length - 3));
-  let drainCount = $derived(drainItems.length || ($runtimeStore.drainInfo?.count ?? 0));
+  /** How many are left, `undefined` until the status that names them is read. */
+  let drainCount = $derived(drainItems.length || $runtimeStore.drainInfo?.count);
+  /** Who asked for the drain, `undefined` until an event says it. */
+  let drainAskedBy = $derived($runtimeStore.drainInfo?.askedBy);
 
   /** Whether a drain act runs; both acts refuse a second click while it does. */
   let drainingBusy = $state(false);
@@ -109,7 +112,13 @@
     try {
       const status = await apiClient.getStatus(AbortSignal.timeout(STATE_REFRESH_TIMEOUT_MS));
       if (epoch !== lifecycleEpochOf()) return;
-      runtimeStore.update((s) => ({ ...s, ...lifecycleFieldsOf(status) }));
+      const fields = lifecycleFieldsOf(status);
+      // No event came since, so it is the drain the store knows: only an event says who asked for it.
+      runtimeStore.update((s) => ({
+        ...s,
+        ...fields,
+        drainInfo: fields.drainInfo && { ...fields.drainInfo, askedBy: s.drainInfo?.askedBy },
+      }));
     } catch {
       // The outcome stays unknown; the banner keeps saying so until the next event.
     }
@@ -184,7 +193,6 @@
           isDraining: false,
           drainInfo: null,
           isStopped,
-          stoppedInfo: null,
         }));
       }
     } catch (err: unknown) {
@@ -375,17 +383,21 @@
       {#if $runtimeStore.isDraining}
         <div class="draining-banner" role="status" data-testid="draining-banner">
           <span class="draining-text" data-testid="draining-text">
-            {$t('system.stopping.line', {
-              count: drainCount,
-              what:
-                drainItems.length > 0
-                  ? drainNames
-                  : ($runtimeStore.drainInfo?.what ?? $t('system.stopping.running_work')),
-            })}
+            {drainCount === undefined
+              ? $t('system.stopping.refused')
+              : $t('system.stopping.line', {
+                  count: drainCount,
+                  what: drainNames || $t('system.stopping.running_work'),
+                })}
           </span>
           {#if drainMore > 0}
             <span class="draining-more" data-testid="draining-more">
               {$t('system.stopping.more', { count: drainMore })}
+            </span>
+          {/if}
+          {#if drainAskedBy}
+            <span class="draining-asked" data-testid="draining-asked">
+              {$t(`system.stopping.asked.${drainAskedBy}`)}
             </span>
           {/if}
           {#if drainItems.length > 0}
@@ -478,7 +490,9 @@
 <ConfirmDialog
   open={stopNowConfirm}
   testid="stop-now-confirm"
-  title={$t('system.stopping.confirm_now_left', { count: drainCount })}
+  title={drainCount === undefined
+    ? $t('system.stopping.stop_now.title')
+    : $t('system.stopping.confirm_now_left', { count: drainCount })}
   consequences={[$t('system.confirm.now_explain')]}
   actionLabel={$t('system.stopping.stop_now')}
   cancelLabel={$t('system.confirm.keep')}
@@ -545,7 +559,8 @@
     color: var(--color-text-secondary);
   }
 
-  .draining-more {
+  .draining-more,
+  .draining-asked {
     font-weight: 400;
     color: var(--color-text-secondary);
   }

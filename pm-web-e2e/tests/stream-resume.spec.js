@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { openDecisionOnMock } from './helpers/mockRuntime.js';
 import { pair, switchScenario } from './helpers/pairing.js';
 import { MOCK_RUNTIME_URL } from './helpers/ports.js';
 
@@ -68,22 +69,17 @@ test.describe('The event stream resumes after a drop', () => {
 
     // Act: a decision opens on the runtime while the client is still away, and only then does the
     // stream come back — so nothing but the reconnect's own read can show it.
-    const opened = await request.post(`${MOCK_RUNTIME_URL}/mock/broadcast`, {
-      data: {
-        event: 'decision.opened',
-        data: {
-          id: 'Q-203',
-          revision: 1,
-          title: 'A decision during the drop',
-          subject: 'plan fix-relay',
-          scope: 'plan',
-          asking_phase: 'execute',
-          asking_role: 'implement',
-          blocks: 'plan',
-          reversibility: 'reversible',
-          parts: [],
-        },
-      },
+    const opened = await openDecisionOnMock(request, {
+      id: 'Q-203',
+      revision: 1,
+      title: 'A decision during the drop',
+      subject: 'plan fix-relay',
+      scope: 'plan',
+      asking_phase: 'execute',
+      asking_role: 'implement',
+      blocks: 'plan',
+      reversibility: 'reversible',
+      parts: [],
     });
     expect(opened.ok()).toBeTruthy();
     releaseResume();

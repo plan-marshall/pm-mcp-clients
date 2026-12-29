@@ -1,9 +1,10 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { get } from 'svelte/store';
 import {
   apiClient,
+  type DecisionEnvelope,
   type EpicResource,
   type ProcessTree,
   type ProjectOverviewResponse,
@@ -42,7 +43,6 @@ import {
   routeParamsOf,
   runtimeStore,
   RUNTIME_EVENT_NAMES,
-  RUNTIME_EVENT_NAMES_OUTSIDE_CATALOGUE,
   setChatOpen,
   setChatTurn,
   startOnboardingAuto,
@@ -67,11 +67,46 @@ import { formatAddress } from '../routes';
 import { resetOpenedFromOutside } from '../navigation/history';
 import { IDENTITY_MARK_EVENTS, PROJECT_REFRESH_EVENTS } from './refreshEvents';
 import { attentionStore, resetAttention } from './attention';
+import { translate } from '../i18n';
 
 const PAIRED_STATUS: StatusResponse = {
   status: 'ready',
   onboarded: true,
   machine: { name: 'mbp-oliver', onboarded: true },
+};
+
+/**
+ * @param id the id of a decision of the plan `fix-relay`
+ * @param members the members the event carries beside its address
+ * @returns the payload the catalogue gives an event of that decision, with its envelope
+ */
+function decisionEvent(id: string, members: Record<string, unknown> = {}) {
+  return {
+    address: `fix-relay/${id}`,
+    revision: 1,
+    scope: { kind: 'plan', id: 'fix-relay', project_id: 'pm-mcp-clients' },
+    ...members,
+  };
+}
+
+/** A drain the operator asked for, as the catalogue's `runtime.draining` carries it. */
+const DRAINING = {
+  asked_by: 'operator',
+  withdrawable: true,
+  then: 'exit',
+  deadline_at: '2026-10-14T14:12:00Z',
+};
+
+/** The envelope's scope of an event of the machine itself. */
+const MACHINE_SCOPE = { kind: 'machine', id: null, project_id: null };
+
+/** A setting of the machine that another client changed. */
+const MACHINE_SETTING_CHANGED = {
+  scope: MACHINE_SCOPE,
+  level: 'machine',
+  keys: ['documents_mode'],
+  revision: 6,
+  channel: 'cli',
 };
 
 const EMPTY_REPORTS: ReportsPage = {
@@ -248,7 +283,8 @@ describe('the runtime store', () => {
 
     // Assert
     expect(get(runtimeStore).isDraining).toBe(true);
-    expect(get(runtimeStore).drainInfo?.who).toBe('the console');
+    // The status names who asked in words of its own; only the event names a value of the catalogue.
+    expect(get(runtimeStore).drainInfo?.askedBy).toBeUndefined();
     expect(get(runtimeStore).drainInfo?.count).toBe(2);
   });
 
@@ -279,7 +315,6 @@ describe('the runtime store', () => {
     // Assert: lifecycle fields are preserved in the store upon pairing
     expect(get(runtimeStore).isDraining).toBe(true);
     expect(get(runtimeStore).drainInfo).toEqual({
-      who: 'the console',
       count: 2,
       items: undefined,
     });
@@ -305,7 +340,6 @@ describe('the runtime store', () => {
 
     // Assert: count is preserved from drain_remaining_count rather than collapsed to empty list length
     expect(get(runtimeStore).isDraining).toBe(true);
-    expect(get(runtimeStore).drainInfo?.who).toBe('the console');
     expect(get(runtimeStore).drainInfo?.count).toBe(3);
   });
 
@@ -313,7 +347,7 @@ describe('the runtime store', () => {
     // Arrange
     localStorage.setItem('pm_device_secret', 'pmw_valid');
     runtimeStore.set(
-      makeRuntimeState({ isDraining: true, drainInfo: { who: 'the console', count: 2 } }),
+      makeRuntimeState({ isDraining: true, drainInfo: { askedBy: 'operator', count: 2 } }),
     );
     vi.spyOn(apiClient, 'getStatus').mockResolvedValue({
       ...PAIRED_STATUS,
@@ -354,41 +388,118 @@ describe('the runtime store', () => {
 
   it('clears the stopped flag when a drain event arrives', () => {
     // Arrange
+    vi.spyOn(apiClient, 'getStatus').mockRejectedValue(new ClientError('network_offline'));
     runtimeStore.set(makeRuntimeState({ isStopped: true }));
 
     // Act
-    handleRuntimeEvent('runtime.draining', { draining_by: 'the console', remaining_work_count: 2 });
+    handleRuntimeEvent('runtime.draining', DRAINING);
 
     // Assert
-    expect(get(runtimeStore).isStopped).toBe(false);
+    expect(get(runtimeStore)).toMatchObject({ isStopped: false, isDraining: true });
+  });
+
+  it('finds who asked for a drain in the event, and what it waits for in the status', async () => {
+    // Arrange: the event says who asked; only the status resource names what still runs
+    vi.spyOn(apiClient, 'getStatus').mockResolvedValue({
+      ...PAIRED_STATUS,
+      lifecycle_state: 'draining',
+      drain_remaining_count: 2,
+      drain_remaining_items: ['execute task of fix-relay', 'build of fix-relay'],
+    });
+
+    // Act
+    handleRuntimeEvent('runtime.draining', DRAINING);
+
+    // Assert
     expect(get(runtimeStore).isDraining).toBe(true);
-    expect(get(runtimeStore).drainInfo).toEqual({ who: 'the console', count: 2 });
+    expect(get(runtimeStore).drainInfo?.askedBy).toBe('operator');
+    await vi.waitFor(() =>
+      expect(get(runtimeStore).drainInfo).toEqual({
+        askedBy: 'operator',
+        count: 2,
+        items: ['execute task of fix-relay', 'build of fix-relay'],
+      }),
+    );
+  });
+
+  it('reads no other spelling of what the drain event carries', async () => {
+    // Arrange
+    const status = vi
+      .spyOn(apiClient, 'getStatus')
+      .mockRejectedValue(new ClientError('network_offline'));
+
+    // Act: members the catalogue does not have
+    handleRuntimeEvent('runtime.draining', {
+      who: 'the console',
+      draining_by: 'the console',
+      count: 9,
+      remaining_count: 9,
+      remaining_work_count: 9,
+      remaining_items: ['build of fix-relay'],
+      items: ['build of fix-relay'],
+    });
+    await vi.waitFor(() => expect(status).toHaveBeenCalled());
+
+    // Assert
+    expect(get(runtimeStore).isDraining).toBe(true);
+    expect(get(runtimeStore).drainInfo?.askedBy).toBeUndefined();
+    expect(get(runtimeStore).drainInfo?.count).toBeUndefined();
+    expect(get(runtimeStore).drainInfo?.items).toBeUndefined();
+  });
+
+  it('takes no asker of a drain that the catalogue does not have', () => {
+    // Arrange
+    vi.spyOn(apiClient, 'getStatus').mockRejectedValue(new ClientError('network_offline'));
+
+    // Act
+    handleRuntimeEvent('runtime.draining', { ...DRAINING, asked_by: 'somebody' });
+
+    // Assert
+    expect(get(runtimeStore).isDraining).toBe(true);
+    expect(get(runtimeStore).drainInfo?.askedBy).toBeUndefined();
+  });
+
+  it('drops the status a drain event asked for when the drain was withdrawn meanwhile', async () => {
+    // Arrange: the read of the drain answers after the withdrawal
+    let answer: (status: StatusResponse) => void = () => {};
+    vi.spyOn(apiClient, 'getStatus').mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    handleRuntimeEvent('runtime.draining', DRAINING);
+
+    // Act
+    handleRuntimeEvent('runtime.drain_withdrawn', {});
+    answer({ ...PAIRED_STATUS, lifecycle_state: 'draining', drain_remaining_count: 2 });
+    await Promise.resolve();
+    await Promise.resolve();
+
+    // Assert
+    expect(get(runtimeStore)).toMatchObject({ isDraining: false, drainInfo: null });
   });
 
   it('marks the runtime stopped when a stop that exits arrives', () => {
     // Arrange
     runtimeStore.set(
-      makeRuntimeState({ isDraining: true, drainInfo: { who: 'the console', count: 1 } }),
+      makeRuntimeState({ isDraining: true, drainInfo: { askedBy: 'operator', count: 1 } }),
     );
 
     // Act
-    handleRuntimeEvent('runtime.stopping', { lifecycle_state: 'stopped', then: 'exit' });
+    handleRuntimeEvent('runtime.stopping', { then: 'exit' });
 
     // Assert
     expect(get(runtimeStore)).toMatchObject({ isDraining: false, isStopped: true });
   });
 
-  it.each([
-    ['a drain that ended in a restart', { lifecycle_state: 'running', then: 'restart' }],
-    ['a restart now', { lifecycle_state: 'stopping', then: 'restart' }],
-  ])('never shows the stopped page for %s', (_case, payload) => {
+  it('never shows the stopped page for a restart', () => {
     // Arrange
     runtimeStore.set(
-      makeRuntimeState({ isDraining: true, drainInfo: { who: 'the console', count: 1 } }),
+      makeRuntimeState({ isDraining: true, drainInfo: { askedBy: 'operator', count: 1 } }),
     );
 
     // Act
-    handleRuntimeEvent('runtime.stopping', payload);
+    handleRuntimeEvent('runtime.stopping', { then: 'restart' });
 
     // Assert
     expect(get(runtimeStore)).toMatchObject({
@@ -399,37 +510,25 @@ describe('the runtime store', () => {
   });
 
   it.each([
-    ['a drain', 'runtime.draining', { who: 'the console', count: 1 }],
-    ['a restart', 'runtime.stopping', { lifecycle_state: 'stopping', then: 'restart' }],
-  ])('forgets who stopped the runtime once %s shows it running again', (_case, event, payload) => {
+    ['a drain', 'runtime.draining', DRAINING],
+    ['a restart', 'runtime.stopping', { then: 'restart' }],
+  ])('takes the runtime for running again once %s shows it', (_case, event, payload) => {
     // Arrange
-    runtimeStore.set(
-      makeRuntimeState({ isStopped: true, stoppedInfo: { who: 'by the console', time: 'noon' } }),
-    );
+    vi.spyOn(apiClient, 'getStatus').mockRejectedValue(new ClientError('network_offline'));
+    runtimeStore.set(makeRuntimeState({ isStopped: true }));
 
     // Act
     handleRuntimeEvent(event, payload);
 
     // Assert
-    expect(get(runtimeStore)).toMatchObject({ isStopped: false, stoppedInfo: null });
-  });
-
-  it('reads the who and remaining_count draining fields', () => {
-    // Arrange
-    runtimeStore.set(makeRuntimeState({ isStopped: true }));
-
-    // Act
-    handleRuntimeEvent('runtime.draining', { who: 'the console', remaining_count: 2 });
-
-    // Assert
-    expect(get(runtimeStore).drainInfo).toEqual({ who: 'the console', count: 2 });
+    expect(get(runtimeStore).isStopped).toBe(false);
   });
 
   it('clears the drain info when the status is not draining', async () => {
     // Arrange
     localStorage.setItem('pm_device_secret', 'pmw_valid');
     runtimeStore.set(
-      makeRuntimeState({ isDraining: true, drainInfo: { who: 'the console', count: 2 } }),
+      makeRuntimeState({ isDraining: true, drainInfo: { askedBy: 'operator', count: 2 } }),
     );
     vi.spyOn(apiClient, 'getStatus').mockResolvedValue({
       ...PAIRED_STATUS,
@@ -1415,18 +1514,42 @@ describe('the runtime events the store follows', () => {
   });
 
   it.each([
-    ['onboarding.step_completed', 'getOnboardingState'],
-    ['machine.settings_changed', 'getMachineSettings'],
-  ] as const)('reads again what %s changed', async (event, read) => {
+    ['progress.changed', { scope: MACHINE_SCOPE, done: 3, of: 7 }, 'getOnboardingState'],
+    [
+      'state.entered',
+      { scope: MACHINE_SCOPE, node_id: 'onboard', state_id: 'onboard.roles', kind: 'screen' },
+      'getOnboardingState',
+    ],
+    ['settings.changed', MACHINE_SETTING_CHANGED, 'getMachineSettings'],
+  ] as const)('reads again what %s changed on the machine', async (event, payload, read) => {
     // Arrange
     localStorage.setItem('pm_device_secret', 'pmw_valid');
     const reread = vi.spyOn(apiClient, read).mockRejectedValue(new Error('not needed'));
 
     // Act
-    handleRuntimeEvent(event, {});
+    handleRuntimeEvent(event, payload);
 
     // Assert
     await vi.waitFor(() => expect(reread).toHaveBeenCalledTimes(1));
+  });
+
+  it.each([
+    ['progress.changed', { scope: { kind: 'plan', id: 'fix-relay' }, done: 3, of: 7 }],
+    ['state.entered', { scope: { kind: 'plan', id: 'fix-relay' }, node_id: 'execute' }],
+    ['settings.changed', { level: 'project', keys: ['build'], revision: 2, channel: 'web' }],
+    ['settings.changed', { level: 'plan', keys: ['build'], revision: 2, channel: 'web' }],
+  ] as const)('reads nothing of the machine for %s of another scope', (event, payload) => {
+    // Arrange
+    localStorage.setItem('pm_device_secret', 'pmw_valid');
+    const onboarding = vi.spyOn(apiClient, 'getOnboardingState');
+    const settings = vi.spyOn(apiClient, 'getMachineSettings');
+
+    // Act
+    handleRuntimeEvent(event, payload);
+
+    // Assert
+    expect(onboarding).not.toHaveBeenCalled();
+    expect(settings).not.toHaveBeenCalled();
   });
 
   it('reads the speech role again after an onboarding step where the settings hold it', async () => {
@@ -1439,7 +1562,7 @@ describe('the runtime events the store follows', () => {
     vi.spyOn(apiClient, 'getMachineSpeech').mockResolvedValue(after as never);
 
     // Act
-    handleRuntimeEvent('onboarding.step_completed', {});
+    handleRuntimeEvent('progress.changed', { scope: MACHINE_SCOPE, done: 5, of: 7 });
 
     // Assert
     await vi.waitFor(() => expect(get(runtimeStore).machineSpeech).toEqual(after));
@@ -1505,8 +1628,8 @@ describe('the pairing state the store keeps', () => {
     ['a reason', 'unauthorized', { reason: 'unauthorized' }],
     [
       'the revocation record',
-      { reason: 'revoked_by_operator', revoked_by: 'the console' },
-      { reason: 'revoked_by_operator', revoked_by: 'the console' },
+      { reason: 'device_revoked', channel: 'cli' },
+      { reason: 'device_revoked', channel: 'cli' },
     ],
   ] as const)(
     'shows the revoked page when the client reports %s',
@@ -1533,7 +1656,8 @@ describe('the pairing state the store keeps', () => {
   describe('what is known of an ended pairing', () => {
     const RECORD = {
       reason: 'device_revoked',
-      revoked_by: 'iPad (Safari)',
+      channel: 'web',
+      device: 'iPad (Safari)',
       revoked_at: '2026-10-16T14:32:00Z',
     };
 
@@ -1569,7 +1693,7 @@ describe('the pairing state the store keeps', () => {
     });
 
     it('is what the runtime reports, not what the page assumed of its own act, in either order', async () => {
-      const ASSUMED = { ...RECORD, revoked_by: 'Firefox', revoked_at: '2026-10-16T14:33:00Z' };
+      const ASSUMED = { ...RECORD, device: 'Firefox', revoked_at: '2026-10-16T14:33:00Z' };
       const onRevoked = await hookOfStart();
 
       endPairing(ASSUMED, true);
@@ -1845,7 +1969,8 @@ describe('the pairing state the store keeps', () => {
     describe('that the runtime ends before the app opened', () => {
       const FORMER = {
         reason: 'device_revoked',
-        revoked_by: 'iPad (Safari)',
+        channel: 'web',
+        device: 'iPad (Safari)',
         revoked_at: '2026-10-16T14:32:00Z',
       };
 
@@ -1879,7 +2004,7 @@ describe('the pairing state the store keeps', () => {
       });
 
       it('keeps what the runtime told of this end', async () => {
-        const TOLD = { ...FORMER, revoked_by: 'terminal' };
+        const TOLD = { ...FORMER, device: 'Safari on Mac' };
         runtimeStore.update((s) => ({ ...s, revokedInfo: { reason: 'unauthorized' } }));
         vi.mocked(apiClient.getStatus).mockImplementation(async () => {
           apiClient.clearAuth();
@@ -2305,17 +2430,17 @@ describe('the machine settings the store writes', () => {
       expect(get(runtimeStore).machineSpeech).toEqual(role);
     });
 
-    it.each(['machine.settings_changed', 'reset'])(
-      'is read again on %s, also where the settings cannot be read',
-      async (event) => {
-        const none = { methods: [] };
-        runtimeStore.update((s) => ({ ...s, machineSpeech: role }));
-        vi.spyOn(apiClient, 'getMachineSettings').mockRejectedValue(new Error('network_offline'));
-        vi.spyOn(apiClient, 'getMachineSpeech').mockResolvedValue(none);
-        handleRuntimeEvent(event, {});
-        await vi.waitFor(() => expect(get(runtimeStore).machineSpeech).toEqual(none));
-      },
-    );
+    it.each([
+      ['settings.changed', MACHINE_SETTING_CHANGED],
+      ['reset', {}],
+    ])('is read again on %s, also where the settings cannot be read', async (event, payload) => {
+      const none = { methods: [] };
+      runtimeStore.update((s) => ({ ...s, machineSpeech: role }));
+      vi.spyOn(apiClient, 'getMachineSettings').mockRejectedValue(new Error('network_offline'));
+      vi.spyOn(apiClient, 'getMachineSpeech').mockResolvedValue(none);
+      handleRuntimeEvent(event, payload);
+      await vi.waitFor(() => expect(get(runtimeStore).machineSpeech).toEqual(none));
+    });
   });
 
   describe('the speech role over a lost pairing and a lost connection', () => {
@@ -2365,7 +2490,7 @@ describe('the machine settings the store writes', () => {
         .mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
         .mockResolvedValue(none);
       const first = ensureMachineSpeech();
-      handleRuntimeEvent('machine.settings_changed', {});
+      handleRuntimeEvent('settings.changed', MACHINE_SETTING_CHANGED);
       await vi.waitFor(() => expect(get(runtimeStore).machineSpeech).toEqual(none));
       answer(role);
       await first;
@@ -2468,7 +2593,7 @@ describe('the machine settings the store writes', () => {
 
     // Act
     await loadMachineSettings();
-    handleRuntimeEvent('onboarding.step_completed', {});
+    handleRuntimeEvent('progress.changed', { scope: MACHINE_SCOPE, done: 5, of: 7 });
     await vi.waitFor(() => expect(get(runtimeStore).machineSpeech).toEqual(after));
     answerBefore(before);
     await new Promise<void>((resolve) => queueMicrotask(resolve));
@@ -2589,6 +2714,7 @@ describe('the decision announcer', () => {
       openList,
       openDecision: (id) => opened.push(id),
       setTimer: (callback, ms) => setTimeout(callback, ms),
+      clearTimer: (timer) => clearTimeout(timer),
     });
   }
 
@@ -2604,6 +2730,143 @@ describe('the decision announcer', () => {
 
     // Assert: the primed set is silent; only an unannounced decision is announced.
     expect(shown).toEqual([]);
+  });
+
+  it.each([
+    ['holds the decision', async () => [{ id: 'dec-1' }], []],
+    ['does not hold it', async () => [{ id: 'dec-9' }], ['one asks a decision']],
+    [
+      'cannot be read',
+      async () => {
+        throw new ClientError('network_offline');
+      },
+      ['one asks a decision'],
+    ],
+  ])('waits with what a returned stream replays for the list, which %s', async (_case, list, titles) => {
+    const read = Promise.withResolvers<void>();
+    const view = createDecisionAnnouncer({
+      permission: () => 'granted',
+      visible: () => false,
+      openDecisions: async () => {
+        await read.promise;
+        return await list();
+      },
+      notify: (notification) => shown.push(notification),
+      openList,
+      openDecision: (id) => opened.push(id),
+      setTimer: (callback, ms) => setTimeout(callback, ms),
+      clearTimer: (timer) => clearTimeout(timer),
+    });
+    const primed = view.prime();
+
+    view.decisionOpened({ id: 'dec-1', subject: 'plan one' });
+    vi.advanceTimersByTime(DECISION_BURST_MS);
+    expect(shown).toEqual([]);
+    read.resolve();
+    await primed;
+
+    expect(shown.map((notification) => notification.title)).toEqual(titles);
+  });
+
+  it('keeps an arrival of before the prime, whatever its list holds', async () => {
+    const view = announcer('granted', [{ id: 'dec-1' }]);
+    view.decisionOpened({ id: 'dec-1', subject: 'plan one' });
+
+    await view.prime();
+    vi.advanceTimersByTime(DECISION_BURST_MS);
+
+    expect(shown.map((notification) => notification.title)).toEqual(['one asks a decision']);
+  });
+
+  /**
+   * @returns an announcer whose prime still reads, and the act that lets it read a list that holds
+   *   none of the arrivals
+   */
+  function announcerWhilePriming() {
+    const read = Promise.withResolvers<void>();
+    const view = createDecisionAnnouncer({
+      permission: () => 'granted',
+      visible: () => false,
+      openDecisions: async () => {
+        await read.promise;
+        return [];
+      },
+      notify: (notification) => shown.push(notification),
+      openList,
+      openDecision: (id) => opened.push(id),
+      setTimer: (callback, ms) => setTimeout(callback, ms),
+      clearTimer: (timer) => clearTimeout(timer),
+    });
+    const primed = view.prime();
+    return {
+      view,
+      finishPrime: async () => {
+        read.resolve();
+        await primed;
+      },
+    };
+  }
+
+  it('keeps a burst that ended while the prime read apart from the window that opened after it', async () => {
+    // Arrange: the first burst ends at one second, while the prime still reads.
+    const { view, finishPrime } = announcerWhilePriming();
+    view.decisionOpened({ id: 'dec-1', subject: 'plan one' });
+    vi.advanceTimersByTime(DECISION_BURST_MS + 100);
+
+    // Act: the next decision arrives after that second, and the prime ends inside its window.
+    view.decisionOpened({ id: 'dec-2', subject: 'plan two' });
+    vi.advanceTimersByTime(400);
+    await finishPrime();
+
+    // Assert: the burst that had ended shows alone; the later window is still open.
+    expect(shown.map((notification) => notification.title)).toEqual(['one asks a decision']);
+
+    // Act: a third decision arrives within the second of the second one.
+    vi.advanceTimersByTime(500);
+    view.decisionOpened({ id: 'dec-3', subject: 'plan three' });
+    vi.advanceTimersByTime(99);
+    expect(shown).toHaveLength(1);
+    vi.advanceTimersByTime(1);
+
+    // Assert: the two of one second make one notification, at the end of their own window.
+    expect(shown.map((notification) => notification.title)).toEqual([
+      'one asks a decision',
+      '2 decisions wait for you',
+    ]);
+  });
+
+  it('leaves no timer of a delayed burst behind when the pairing ends', async () => {
+    // Arrange: a burst ended while the prime read, and a second window opened before the prime ended.
+    const { view, finishPrime } = announcerWhilePriming();
+    view.decisionOpened({ id: 'dec-1', subject: 'plan one' });
+    vi.advanceTimersByTime(DECISION_BURST_MS + 100);
+    view.decisionOpened({ id: 'dec-2', subject: 'plan two' });
+    vi.advanceTimersByTime(400);
+    await finishPrime();
+
+    // Act: the pairing ends, and the first decision after it arrives.
+    view.pairingEnded();
+    view.decisionOpened({ id: 'dec-3', subject: 'plan three' });
+    vi.advanceTimersByTime(DECISION_BURST_MS - 1);
+
+    // Assert: the window that ended with the pairing cuts nothing off the second of the new one.
+    expect(shown.map((notification) => notification.title)).not.toContain('three asks a decision');
+    vi.advanceTimersByTime(1);
+    expect(shown.map((notification) => notification.title)).toContain('three asks a decision');
+  });
+
+  it('gives the first decision after an ended pairing a whole second of its own', () => {
+    const view = announcer();
+    view.decisionOpened({ id: 'dec-1', subject: 'plan one' });
+    vi.advanceTimersByTime(DECISION_BURST_MS - 100);
+
+    view.pairingEnded();
+    view.decisionOpened({ id: 'dec-2', subject: 'plan two' });
+    vi.advanceTimersByTime(DECISION_BURST_MS - 1);
+    expect(shown).toEqual([]);
+    vi.advanceTimersByTime(1);
+
+    expect(shown.map((notification) => notification.title)).toEqual(['two asks a decision']);
   });
 
   it('announces the first decision the prime did not find', async () => {
@@ -2779,13 +3042,8 @@ describe('the decision announcer', () => {
     expect(get(runtimeStore).currentRoute).toBe('decision');
 
     // Act: the answer arrives, then the closure of the same decision
-    handleRuntimeEvent('decision.answered', {
-      decision: { id: 'dec-1', subject: 'Release waiver' },
-      answer: 'yes',
-    });
-    handleRuntimeEvent('decision.closed', {
-      decision: { id: 'dec-1', subject: 'Release waiver' },
-    });
+    handleRuntimeEvent('decision.answered', decisionEvent('dec-1', { channel: 'web' }));
+    handleRuntimeEvent('decision.closed', decisionEvent('dec-1', { closure: 'answered' }));
 
     // Assert: the view owns the decision, so the address stays and nothing says it is gone
     expect(window.location.pathname).toBe('/decisions/dec-1');
@@ -2794,15 +3052,9 @@ describe('the decision announcer', () => {
     expect(get(runtimeStore).quietNavigationNotice ?? '').not.toContain('no longer exists');
   });
 
-  it('falls back to the ended work for a deleted plan, with the cleanup sentence (D2)', async () => {
-    // Arrange: the cleanup decided who deletes, and the plan is gone from the runtime
+  it('falls back to the ended work for a deleted plan, and says that it is gone (D2)', async () => {
+    // Arrange: the cleanup deleted the plan on screen
     const absent = Object.assign(new Error('target_not_found'), { status: 404 });
-    handleRuntimeEvent('cleanup.decided', {
-      job_id: 'cln-0001',
-      decision: 'delete',
-      who: 'the console',
-      decided_at: '2026-10-14T14:12:00Z',
-    });
     window.history.pushState(null, '', '/plans/pln-1');
     adoptRouteFromLocation();
     runtimeStore.update((s) => ({
@@ -2818,25 +3070,17 @@ describe('the decision announcer', () => {
     // Act
     handleRuntimeEvent('cleanup.done', { job_id: 'cln-0001', deleted: 4 });
 
-    // Assert: the project's ended work, with the cleanup's own sentence
+    // Assert: the project's ended work, and who decided and when stay unsaid: nothing names them
     await vi.waitFor(() => expect(get(runtimeStore).currentRoute).toBe('overview'));
     expect(window.location.pathname).toBe('/overview');
     expect(window.location.search).toBe('?project=pm-mcp-clients&mode=ended');
-    expect(get(runtimeStore).quietNavigationNotice).toContain(
-      'Fix Relay was deleted by the cleanup (by the console,',
-    );
+    expect(get(runtimeStore).quietNavigationNotice).toContain('Fix Relay no longer exists');
   });
 
   it('goes to the unscoped ended work when the deleted plan is not the cached one (D3, L3-3)', async () => {
     // Arrange: plan A is deleted while the cache holds plan B, a project stays selected and the
     // lens still names an earlier project
     const absent = Object.assign(new Error('target_not_found'), { status: 404 });
-    handleRuntimeEvent('cleanup.decided', {
-      job_id: 'cln-0003',
-      decision: 'delete',
-      who: 'the console',
-      decided_at: '2026-10-14T14:12:00Z',
-    });
     window.history.pushState(null, '', '/plans/pln-1');
     adoptRouteFromLocation();
     runtimeStore.update((s) => ({
@@ -2865,12 +3109,6 @@ describe('the decision announcer', () => {
   it('names the deleted plan by its id when the cache holds another plan (D3, L3-6)', async () => {
     // Arrange: the notice for plan A, while the cache still holds plan B
     const absent = Object.assign(new Error('target_not_found'), { status: 404 });
-    handleRuntimeEvent('cleanup.decided', {
-      job_id: 'cln-0004',
-      decision: 'delete',
-      who: 'the console',
-      decided_at: '2026-10-14T14:12:00Z',
-    });
     window.history.pushState(null, '', '/plans/pln-1');
     adoptRouteFromLocation();
     runtimeStore.update((s) => ({
@@ -2891,19 +3129,13 @@ describe('the decision announcer', () => {
     // Assert: the deleted plan's own id, never the cached plan's title
     await vi.waitFor(() => expect(get(runtimeStore).currentRoute).toBe('overview'));
     const notice = get(runtimeStore).quietNavigationNotice ?? '';
-    expect(notice).toContain('pln-1 was deleted by the cleanup');
+    expect(notice).toContain('pln-1 no longer exists');
     expect(notice).not.toContain('Another Plan');
   });
 
   it('names a deleted epic by its title, never by the resource’s display_name', async () => {
     // Arrange: a plan of another project is still cached when the epic is on screen
     const absent = Object.assign(new Error('target_not_found'), { status: 404 });
-    handleRuntimeEvent('cleanup.decided', {
-      job_id: 'cln-0001',
-      decision: 'delete',
-      who: 'the console',
-      decided_at: '2026-10-14T14:12:00Z',
-    });
     window.history.pushState(null, '', '/epics/ep-1');
     adoptRouteFromLocation();
     runtimeStore.update((s) => ({
@@ -2932,19 +3164,13 @@ describe('the decision announcer', () => {
     await vi.waitFor(() => expect(get(runtimeStore).currentRoute).toBe('overview'));
     expect(window.location.search).toBe('?project=pm-mcp-clients&mode=ended');
     const notice = get(runtimeStore).quietNavigationNotice ?? '';
-    expect(notice).toContain('UI Overhaul was deleted by the cleanup');
+    expect(notice).toContain('UI Overhaul no longer exists');
     expect(notice).not.toContain('The Project’s Display Name');
   });
 
   it('names a deleted epic by its id when the title is unknown, never by display_name', async () => {
     // Arrange
     const absent = Object.assign(new Error('target_not_found'), { status: 404 });
-    handleRuntimeEvent('cleanup.decided', {
-      job_id: 'cln-0002',
-      decision: 'delete',
-      who: 'the console',
-      decided_at: '2026-10-14T14:12:00Z',
-    });
     window.history.pushState(null, '', '/epics/ep-9');
     adoptRouteFromLocation();
     runtimeStore.update((s) => ({
@@ -2966,19 +3192,13 @@ describe('the decision announcer', () => {
     // Assert
     await vi.waitFor(() => expect(get(runtimeStore).currentRoute).toBe('overview'));
     const notice = get(runtimeStore).quietNavigationNotice ?? '';
-    expect(notice).toContain('ep-9 was deleted by the cleanup');
+    expect(notice).toContain('ep-9 no longer exists');
     expect(notice).not.toContain('The Project’s Display Name');
   });
 
-  it('falls back to the reports list for a deleted report, with the cleanup sentence (D2)', async () => {
+  it('falls back to the reports list for a deleted report, and says that it is gone (D2)', async () => {
     // Arrange
     const absent = Object.assign(new Error('target_not_found'), { status: 404 });
-    handleRuntimeEvent('cleanup.decided', {
-      job_id: 'cln-0001',
-      decision: 'delete',
-      who: 'the console',
-      decided_at: '2026-10-14T14:12:00Z',
-    });
     window.history.pushState(null, '', '/reports/rep-1');
     adoptRouteFromLocation();
     vi.spyOn(apiClient, 'getReport').mockRejectedValue(absent);
@@ -2989,17 +3209,11 @@ describe('the decision announcer', () => {
     // Assert
     await vi.waitFor(() => expect(get(runtimeStore).currentRoute).toBe('reports'));
     expect(window.location.pathname).toBe('/reports');
-    expect(get(runtimeStore).quietNavigationNotice).toContain('rep-1 was deleted by the cleanup');
+    expect(get(runtimeStore).quietNavigationNotice).toContain('rep-1 no longer exists');
   });
 
-  it('falls back to its plan for a deleted task, with the cleanup sentence (D2)', async () => {
+  it('falls back to its plan for a deleted task, and says that it is gone (D2)', async () => {
     // Arrange
-    handleRuntimeEvent('cleanup.decided', {
-      job_id: 'cln-0001',
-      decision: 'delete',
-      who: 'the console',
-      decided_at: '2026-10-14T14:12:00Z',
-    });
     window.history.pushState(null, '', '/plans/pln-1/tasks/tsk-1');
     adoptRouteFromLocation();
     vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue({
@@ -3013,17 +3227,11 @@ describe('the decision announcer', () => {
     // Assert
     await vi.waitFor(() => expect(get(runtimeStore).currentRoute).toBe('plan'));
     expect(window.location.pathname).toBe('/plans/pln-1');
-    expect(get(runtimeStore).quietNavigationNotice).toContain('tsk-1 was deleted by the cleanup');
+    expect(get(runtimeStore).quietNavigationNotice).toContain('tsk-1 no longer exists');
   });
 
   it('leaves the address alone when the re-probe still finds the object (D2)', async () => {
     // Arrange
-    handleRuntimeEvent('cleanup.decided', {
-      job_id: 'cln-0001',
-      decision: 'delete',
-      who: 'the console',
-      decided_at: '2026-10-14T14:12:00Z',
-    });
     window.history.pushState(null, '', '/reports/rep-2');
     adoptRouteFromLocation();
     const present = vi
@@ -3038,58 +3246,6 @@ describe('the decision announcer', () => {
     // Assert
     expect(get(runtimeStore).currentRoute).toBe('report');
     expect(window.location.pathname).toBe('/reports/rep-2');
-  });
-
-  it('attributes a deletion only to the delete decision of the same job (D2)', async () => {
-    // Arrange: the client saw a deletion decision for one job
-    const absent = Object.assign(new Error('target_not_found'), { status: 404 });
-    handleRuntimeEvent('cleanup.decided', {
-      job_id: 'cln-0001',
-      decision: 'delete',
-      who: 'the console',
-      decided_at: '2026-10-14T14:12:00Z',
-    });
-
-    // Act: another job ends, and a report it deleted is on screen
-    window.history.pushState(null, '', '/reports/rep-9');
-    adoptRouteFromLocation();
-    vi.spyOn(apiClient, 'getReport').mockRejectedValue(absent);
-    handleRuntimeEvent('cleanup.done', { job_id: 'cln-0002' });
-
-    // Assert: no other job's deletion is attributed to that decision
-    await vi.waitFor(() => expect(get(runtimeStore).currentRoute).toBe('reports'));
-    expect(get(runtimeStore).quietNavigationNotice).toContain('rep-9 no longer exists');
-
-    // And a decision that deletes nothing names no cleanup either
-    handleRuntimeEvent('cleanup.decided', {
-      job_id: 'cln-0003',
-      decision: 'remind',
-      who: 'the console',
-      decided_at: '2026-10-15T09:00:00Z',
-    });
-    window.history.pushState(null, '', '/reports/rep-10');
-    adoptRouteFromLocation();
-    runtimeStore.update((s) => ({ ...s, quietNavigationNotice: null }));
-    handleRuntimeEvent('cleanup.done', { job_id: 'cln-0003' });
-
-    await vi.waitFor(() => expect(get(runtimeStore).currentRoute).toBe('reports'));
-    expect(get(runtimeStore).quietNavigationNotice).toContain('rep-10 no longer exists');
-
-    // The mock's own shape spells the decider `by` and carries no time: the generic notice stands
-    handleRuntimeEvent('cleanup.decided', {
-      job_id: 'cln-0004',
-      decision: 'delete',
-      by: 'operator',
-      channel: 'web',
-      device: 'iPad',
-    });
-    window.history.pushState(null, '', '/reports/rep-11');
-    adoptRouteFromLocation();
-    runtimeStore.update((s) => ({ ...s, quietNavigationNotice: null }));
-    handleRuntimeEvent('cleanup.done', { job_id: 'cln-0004' });
-
-    await vi.waitFor(() => expect(get(runtimeStore).currentRoute).toBe('reports'));
-    expect(get(runtimeStore).quietNavigationNotice).toContain('rep-11 no longer exists');
   });
 
   it('opens project onboarding with a dedicated address and restores run on reload', () => {
@@ -3537,17 +3693,20 @@ describe('the shared stream and the counts', () => {
       unread_count: 5,
     });
     const decisions = vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([{}, {}, {}] as never);
+    vi.spyOn(apiClient, 'getReport').mockImplementation(
+      async (id) => ({ id, subject: `subject of ${id}` }) as unknown as ReportItem,
+    );
     runtimeStore.set(makeRuntimeState({ unreadReportsCount: 9, openDecisionsCount: 9 }));
 
     // Act: three arrivals in one burst
-    handleRuntimeEvent('report.sent', { subject: 'a' });
-    handleRuntimeEvent('report.sent', { subject: 'b' });
-    handleRuntimeEvent('report.sent', { subject: 'c' });
+    handleRuntimeEvent('report.sent', { report_id: 'a' });
+    handleRuntimeEvent('report.sent', { report_id: 'b' });
+    handleRuntimeEvent('report.sent', { report_id: 'c' });
 
     // Assert: one read, its value, and the notice still says what arrived
     await vi.waitFor(() => expect(get(runtimeStore).unreadReportsCount).toBe(5));
     expect(reports).toHaveBeenCalledTimes(1);
-    expect(get(runtimeStore).quietReportNotice).toBe('c');
+    await vi.waitFor(() => expect(get(runtimeStore).quietReportNotice).toBe('subject of c'));
 
     // Act: two reads of one report
     handleRuntimeEvent('report.read', {});
@@ -3558,13 +3717,306 @@ describe('the shared stream and the counts', () => {
     expect(get(runtimeStore).unreadReportsCount).toBe(5);
 
     // Act: one decision answered and closed
-    handleRuntimeEvent('decision.answered', { id: 'Q-1' });
-    handleRuntimeEvent('decision.closed', { id: 'Q-1' });
+    handleRuntimeEvent('decision.answered', decisionEvent('Q-1', { channel: 'web' }));
+    handleRuntimeEvent('decision.closed', decisionEvent('Q-1', { closure: 'answered' }));
 
     // Assert: one read, not two decrements
     await vi.waitFor(() => expect(decisions).toHaveBeenCalled());
     expect(decisions).toHaveBeenCalledTimes(1);
     expect(get(runtimeStore).openDecisionsCount).toBe(3);
+  });
+
+  it('announces a report it cannot read without a subject', async () => {
+    vi.spyOn(apiClient, 'getReports').mockResolvedValue(EMPTY_REPORTS);
+    vi.spyOn(apiClient, 'getReport').mockRejectedValue(new Error('network_offline'));
+
+    handleRuntimeEvent('report.sent', { report_id: 'rep-1' });
+
+    await vi.waitFor(() =>
+      expect(get(runtimeStore).quietReportNotice).toBe(translate('en', 'report.arrival.quiet')),
+    );
+  });
+
+  /** Lets the burst an opened decision began end: the app has one announcer, which every test shares. */
+  async function endTheBurst(): Promise<void> {
+    await vi.advanceTimersByTimeAsync(DECISION_BURST_MS);
+  }
+
+  /** Puts the tab in the background of a browser that may notify. @returns the notifications it shows */
+  function inTheBackground(): { title: string; onclick: (() => void) | null }[] {
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+    });
+    const shown: { title: string; onclick: (() => void) | null }[] = [];
+    vi.stubGlobal(
+      'Notification',
+      class {
+        static readonly permission = 'granted';
+        onclick: (() => void) | null = null;
+        constructor(readonly title: string) {
+          shown.push(this);
+        }
+      },
+    );
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    vi.spyOn(window, 'focus').mockImplementation(() => {});
+    return shown;
+  }
+
+  it('reads an opened decision at its address and says what it asks', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([]);
+    const read = vi
+      .spyOn(apiClient, 'getDecision')
+      .mockResolvedValue({ id: 'Q-1', title: 'Select merge strategy' } as DecisionEnvelope);
+
+    handleRuntimeEvent('decision.opened', decisionEvent('Q-1'));
+
+    await vi.waitFor(() =>
+      expect(get(runtimeStore).quietDecisionNotice).toBe('Select merge strategy'),
+    );
+    expect(read).toHaveBeenCalledExactlyOnceWith({
+      id: 'Q-1',
+      scope: 'plan',
+      address: 'fix-relay/Q-1',
+    });
+    await endTheBurst();
+  });
+
+  it('announces a decision it cannot read without its subject', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([]);
+    vi.spyOn(apiClient, 'getDecision').mockRejectedValue(new Error('network_offline'));
+
+    handleRuntimeEvent('decision.opened', decisionEvent('Q-1'));
+
+    await vi.waitFor(() =>
+      expect(get(runtimeStore).quietDecisionNotice).toBe(translate('en', 'decision.arrival.quiet')),
+    );
+    await endTheBurst();
+  });
+
+  it('notifies of a decision it cannot read, and opens it at the address the event names', async () => {
+    const shown = inTheBackground();
+    vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([]);
+    vi.spyOn(apiClient, 'getDecision').mockRejectedValue(new ClientError('network_offline'));
+
+    // Act
+    handleRuntimeEvent('decision.opened', decisionEvent('Q-unread'));
+    await endTheBurst();
+
+    // Assert: the title says no more than the event does
+    expect(shown.map((notification) => notification.title)).toEqual([
+      'A new decision requires attention',
+    ]);
+    shown[0].onclick?.();
+    expect(get(runtimeStore)).toMatchObject({
+      currentRoute: 'decision',
+      selectedDecisionId: 'fix-relay/Q-unread',
+    });
+  });
+
+  it('makes one notification of what arrives within a second, however long the reads take', async () => {
+    const shown = inTheBackground();
+    vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([]);
+    vi.spyOn(apiClient, 'getDecision').mockImplementation(
+      async ({ id }) =>
+        await new Promise((resolve) =>
+          setTimeout(
+            () => resolve({ id, scope: 'plan', address: `fix-relay/${id}` } as DecisionEnvelope),
+            id === 'Q-slow' ? 1_400 : 0,
+          ),
+        ),
+    );
+
+    handleRuntimeEvent('decision.opened', decisionEvent('Q-quick'));
+    await vi.advanceTimersByTimeAsync(100);
+    handleRuntimeEvent('decision.opened', decisionEvent('Q-slow'));
+    await vi.advanceTimersByTimeAsync(3 * DECISION_BURST_MS);
+
+    expect(shown.map((notification) => notification.title)).toEqual([
+      translate('en', 'decision.notify.several', { count: 2 }),
+    ]);
+  });
+
+  it('names the subject in the notification once the decision is read', async () => {
+    const shown = inTheBackground();
+    vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([]);
+    vi.spyOn(apiClient, 'getDecision').mockResolvedValue({
+      id: 'Q-named',
+      scope: 'plan',
+      address: 'fix-relay/Q-named',
+      subject: 'plan fix-relay',
+    } as DecisionEnvelope);
+
+    handleRuntimeEvent('decision.opened', decisionEvent('Q-named'));
+    await endTheBurst();
+
+    expect(shown.map((notification) => notification.title)).toEqual([
+      translate('en', 'decision.notify.title', {
+        subject: 'other',
+        name: 'fix-relay',
+        kind: 'decision',
+      }),
+    ]);
+  });
+
+  /**
+   * Announces decisions whose reads wait.
+   *
+   * @param ids the decisions, in the order they arrive
+   * @returns the act that answers the read of one of them with its envelope
+   */
+  function openedWithSlowReads(...ids: string[]): (id: string, title: string) => Promise<void> {
+    vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([]);
+    const reads = new Map(ids.map((id) => [id, Promise.withResolvers<DecisionEnvelope>()]));
+    vi.spyOn(apiClient, 'getDecision').mockImplementation(({ id }) => reads.get(id)!.promise);
+    for (const id of ids) handleRuntimeEvent('decision.opened', decisionEvent(id));
+    return async (id, title) => {
+      reads.get(id)?.resolve({
+        id,
+        title,
+        scope: 'plan',
+        address: `fix-relay/${id}`,
+        subject: `plan ${id}`,
+      } as DecisionEnvelope);
+      await vi.advanceTimersByTimeAsync(0);
+    };
+  }
+
+  it('keeps the notice of the decision that arrived last, whichever read answers last', async () => {
+    // Arrange: two decisions arrive, the older one first.
+    vi.useFakeTimers();
+    const answer = openedWithSlowReads('Q-older', 'Q-newer');
+
+    // Act: the read of the newer one answers first, the read of the older one after it.
+    await answer('Q-newer', 'Newer B');
+    expect(get(runtimeStore).quietDecisionNotice).toBe('Newer B');
+    await answer('Q-older', 'Older A');
+
+    // Assert: the older answer replaces no newer notice.
+    expect(get(runtimeStore).quietDecisionNotice).toBe('Newer B');
+    await endTheBurst();
+  });
+
+  it('names an overtaken decision by its read in the notification that waits', async () => {
+    // Arrange: the newer of two decisions is read first and closes again.
+    // The app has one announcer, which announces a decision once: these two are this test's own.
+    const shown = inTheBackground();
+    const answer = openedWithSlowReads('Q-overtaken', 'Q-quicker');
+    await answer('Q-quicker', 'Newer B');
+    handleRuntimeEvent('decision.closed', decisionEvent('Q-quicker', { closure: 'withdrawn' }));
+
+    // Act: the read of the older one answers late, inside its burst.
+    await answer('Q-overtaken', 'Older A');
+    await endTheBurst();
+
+    // Assert: the notification names the subject its read brought.
+    expect(shown.map((notification) => notification.title)).toEqual([
+      translate('en', 'decision.notify.title', {
+        subject: 'other',
+        name: 'Q-overtaken',
+        kind: 'decision',
+      }),
+    ]);
+  });
+
+  describe('when the pairing ended', () => {
+    it('says nothing of a report or a decision that was still being read', async () => {
+      const shown = inTheBackground();
+      vi.spyOn(apiClient, 'getReports').mockResolvedValue(EMPTY_REPORTS);
+      vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([]);
+      const report = Promise.withResolvers<ReportItem>();
+      const decision = Promise.withResolvers<DecisionEnvelope>();
+      vi.spyOn(apiClient, 'getReport').mockReturnValue(report.promise);
+      vi.spyOn(apiClient, 'getDecision').mockReturnValue(decision.promise);
+      handleRuntimeEvent('report.sent', { report_id: 'rep-1' });
+      handleRuntimeEvent('decision.opened', decisionEvent('Q-late'));
+
+      endPairing({ reason: 'device_revoked' });
+      report.resolve({ id: 'rep-1', subject: 'a subject' } as ReportItem);
+      decision.resolve({ id: 'Q-late', title: 'a title' } as DecisionEnvelope);
+      await endTheBurst();
+
+      expect(get(runtimeStore).quietReportNotice ?? null).toBeNull();
+      expect(get(runtimeStore).quietDecisionNotice ?? null).toBeNull();
+      expect(shown).toEqual([]);
+    });
+
+    it('says nothing of what a stream still delivers', async () => {
+      const shown = inTheBackground();
+      vi.spyOn(apiClient, 'getReports').mockResolvedValue(EMPTY_REPORTS);
+      vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([]);
+      vi.spyOn(apiClient, 'getReport').mockRejectedValue(new ClientError('unauthorized'));
+      vi.spyOn(apiClient, 'getDecision').mockRejectedValue(new ClientError('unauthorized'));
+      endPairing({ reason: 'device_revoked' });
+
+      handleRuntimeEvent('report.sent', { report_id: 'rep-1' });
+      handleRuntimeEvent('decision.opened', decisionEvent('Q-after'));
+      await endTheBurst();
+
+      expect(get(runtimeStore)).toMatchObject({ quietReportNotice: null, quietDecisionNotice: null });
+      expect(shown).toEqual([]);
+    });
+
+    it('takes back what it said, and the notification that waits', async () => {
+      const shown = inTheBackground();
+      vi.spyOn(apiClient, 'getReports').mockResolvedValue(EMPTY_REPORTS);
+      vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([]);
+      vi.spyOn(apiClient, 'getReport').mockResolvedValue({
+        id: 'rep-1',
+        subject: 'a subject',
+      } as ReportItem);
+      vi.spyOn(apiClient, 'getDecision').mockResolvedValue({
+        id: 'Q-said',
+        title: 'a title',
+        scope: 'plan',
+        address: 'fix-relay/Q-said',
+      } as DecisionEnvelope);
+      handleRuntimeEvent('report.sent', { report_id: 'rep-1' });
+      handleRuntimeEvent('decision.opened', decisionEvent('Q-said'));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(get(runtimeStore)).toMatchObject({
+        quietReportNotice: 'a subject',
+        quietDecisionNotice: 'a title',
+      });
+
+      endPairing({ reason: 'device_revoked' });
+      await endTheBurst();
+
+      expect(get(runtimeStore)).toMatchObject({ quietReportNotice: null, quietDecisionNotice: null });
+      expect(shown).toEqual([]);
+    });
+  });
+
+  it.each([
+    [
+      'closed while it was read',
+      () => handleRuntimeEvent('decision.closed', decisionEvent('Q-1', { closure: 'withdrawn' })),
+      (answer: PromiseWithResolvers<DecisionEnvelope>) =>
+        answer.resolve({ id: 'Q-1', title: 'Select merge strategy' } as DecisionEnvelope),
+    ],
+    [
+      'is no longer open when it is read',
+      () => {},
+      (answer: PromiseWithResolvers<DecisionEnvelope>) =>
+        answer.reject(Object.assign(new Error('scope_not_found'), { status: 404 })),
+    ],
+  ])('announces no decision that %s', async (_case, meanwhile, settle) => {
+    vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([]);
+    const answer = Promise.withResolvers<DecisionEnvelope>();
+    vi.spyOn(apiClient, 'getDecision').mockReturnValue(answer.promise);
+
+    handleRuntimeEvent('decision.opened', decisionEvent('Q-1'));
+    meanwhile();
+    settle(answer);
+    await answer.promise.catch(() => {});
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(get(runtimeStore).quietDecisionNotice ?? null).toBeNull();
   });
 
   it('applies only the newest count read, never an older answer that arrives late', async () => {
@@ -3579,12 +4031,13 @@ describe('the shared stream and the counts', () => {
           }),
       )
       .mockResolvedValueOnce({ ...EMPTY_REPORTS, unread_count: 9 });
+    vi.spyOn(apiClient, 'getReport').mockRejectedValue(new Error('network_offline'));
     runtimeStore.set(makeRuntimeState({ unreadReportsCount: 2 }));
 
     // Act: two bursts, the second while the first read is still in flight
-    handleRuntimeEvent('report.sent', { subject: 'a' });
+    handleRuntimeEvent('report.sent', { report_id: 'a' });
     await Promise.resolve();
-    handleRuntimeEvent('report.sent', { subject: 'b' });
+    handleRuntimeEvent('report.sent', { report_id: 'b' });
     await vi.waitFor(() => expect(get(runtimeStore).unreadReportsCount).toBe(9));
 
     // Assert: the older answer that lands last changes nothing
@@ -3724,36 +4177,15 @@ function catalogueNames(): Set<string> {
 }
 
 describe('the runtime events the store matches', () => {
-  it('names only members of the closed EventName catalogue', () => {
-    // Arrange
-    const catalogue = catalogueNames();
-    const carveOuts = new Set(RUNTIME_EVENT_NAMES_OUTSIDE_CATALOGUE);
-
-    // Assert
-    expect(catalogue.size).toBeGreaterThan(20);
+  it('follows only names of the catalogue, without an exception', () => {
     expect(RUNTIME_EVENT_NAMES.length).toBeGreaterThan(10);
-    for (const event of RUNTIME_EVENT_NAMES) {
-      if (carveOuts.has(event)) continue;
-      expect(catalogue, `the runtime set names ${event}, which EventName does not hold`).toContain(
-        event,
-      );
-    }
-  });
-
-  it('carves out only names the catalogue really lacks, so an addition retires the carve-out', () => {
     const catalogue = catalogueNames();
-
-    expect(RUNTIME_EVENT_NAMES_OUTSIDE_CATALOGUE.length).toBeGreaterThan(0);
-    for (const event of RUNTIME_EVENT_NAMES_OUTSIDE_CATALOGUE) {
-      expect(catalogue, `${event} is in EventName and no longer needs a carve-out`).not.toContain(
-        event,
-      );
-      expect(RUNTIME_EVENT_NAMES).toContain(event);
-    }
+    // A source read that finds no name would let every name pass as unknown, never as known.
+    expect(catalogue).toContain('decision.opened');
+    expect(RUNTIME_EVENT_NAMES.filter((event) => !catalogue.has(event))).toEqual([]);
   });
 
   it('pins the set as a literal inventory, so a dropped member fails', () => {
-    // The names of `handleRuntimeEvent` at `2951b25a`.
     const expected = [
       'stream.closed',
       'listener.changed',
@@ -3765,13 +4197,13 @@ describe('the runtime events the store matches', () => {
       'runtime.draining',
       'runtime.drain_withdrawn',
       'runtime.stopping',
-      'cleanup.decided',
       'cleanup.done',
       'project.changed',
+      'favourites.changed',
       'project.mark_changed',
       'epic.mark_changed',
-      'onboarding.step_completed',
-      'machine.settings_changed',
+      'progress.changed',
+      'state.entered',
       'settings.changed',
       'needs_operator.changed',
       'reset',

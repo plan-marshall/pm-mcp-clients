@@ -103,33 +103,28 @@ export function decisionNamesOf(decision: AddressedDecision): string[] {
 
 /**
  * The decision an event means. Every event of the runtime names the scope it happened in, and one of a
- * decision its address (`06-event-catalogue.adoc`).
+ * decision its address, `<scope id>/<question id>` (`06-event-catalogue.adoc`).
  *
  * @param data the event's data
  * @returns the decision with the scope the event names, or `null` when it names no decision
  */
 export function decisionOfEvent(data: unknown): AddressedDecision | null {
-  const event = (data ?? {}) as {
-    id?: string;
+  const { address, scope } = (data ?? {}) as {
     address?: string;
-    plan_id?: string;
-    scope?: { kind?: string; id?: string | null; project_id?: string | null };
+    scope?: { kind?: string; project_id?: string | null };
   };
-  const address = event.address?.includes('/') ? event.address : undefined;
-  const id = event.id ?? address?.slice(address.lastIndexOf('/') + 1);
-  if (!id) return null;
-  const { kind, id: scopeId, project_id: projectId } = event.scope ?? {};
-  switch (kind) {
+  const id = address?.slice(address.lastIndexOf('/') + 1);
+  if (!address?.includes('/') || !id) return null;
+  switch (scope?.kind) {
     case 'plan':
     case 'epic':
     case 'entry':
-      return { id, scope: kind, address: scopeId ? `${scopeId}/${id}` : address };
-    case 'workspace':
-      return { id, scope: 'setup', address, project: projectId ?? undefined };
     case 'machine':
-      return { id, scope: 'machine', address };
+      return { id, scope: scope.kind, address };
+    case 'workspace':
+      return { id, scope: 'setup', address, project: scope.project_id ?? undefined };
     default:
-      return event.plan_id ? { id, scope: 'plan', plan: event.plan_id } : { id };
+      return { id, address };
   }
 }
 

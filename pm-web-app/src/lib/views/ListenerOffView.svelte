@@ -48,7 +48,7 @@
         <p class="listener-off__reason">
           {$t('web.entry.lan_off.reason', {
             time: formatTime(closedAt, 'short', $currentLocale),
-            command: 'pm-operator web lan',
+            command: 'pm-operator web enable --lan',
           })}
         </p>
       {:else}

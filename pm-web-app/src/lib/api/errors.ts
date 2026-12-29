@@ -57,6 +57,16 @@ export function isClientError(value: unknown): value is ClientError {
 }
 
 /**
+ * @param err the failure of a request
+ * @returns whether the runtime gave no answer, which says nothing about a code, nor whether an answer
+ *   was taken
+ */
+export function runtimeWasMissed(err: unknown): boolean {
+  const message = err instanceof Error ? err.message : '';
+  return message === 'network_offline' || message === 'timeout';
+}
+
+/**
  * The shape of a wire error code: a lower-case identifier with underscores (`scope_not_found`,
  * `timeout`). Anything else — a JavaScript message, an HTTP status, prose from a DOMException — is
  * not a code and is reported as unknown, so no view renders prose as a code.

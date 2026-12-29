@@ -436,7 +436,8 @@
         endPairing(
           {
             reason: 'device_revoked',
-            revoked_by: $runtimeStore.deviceLabel,
+            channel: 'web',
+            device: $runtimeStore.deviceLabel,
             revoked_at: new Date().toISOString(),
           },
           true,
