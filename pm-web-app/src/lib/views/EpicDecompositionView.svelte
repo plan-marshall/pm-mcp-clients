@@ -10,6 +10,8 @@
   import ErrorState from '../components/ErrorState.svelte';
   import EmptyState from '../components/EmptyState.svelte';
   import Skeleton from '../components/Skeleton.svelte';
+  import Chat from '../components/Chat.svelte';
+  import WizardPage from '../templates/WizardPage.svelte';
   import { errorCodeOf, missingObjectCodeOf } from '../api/errors';
   import {
     apiClient,
@@ -19,7 +21,13 @@
     type EpicResource,
     type StagedPlanRecord,
   } from '../api/client';
-  import { runtimeStore, navigateTo, openAddress, openLensList } from '../stores/runtime';
+  import {
+    runtimeStore,
+    navigateTo,
+    openAddress,
+    openLensList,
+    setChatOpen,
+  } from '../stores/runtime';
   import { changedPlan, planOf, type ChangedPlan } from './decompositionDiff';
   import { uniqueId } from '../utils/uniqueId';
 
@@ -55,6 +63,28 @@
   let readBack = $state<{ before: EpicDecomposition; after: EpicDecomposition } | null>(null);
   /** The id of the hint that says the change stays, which the closing act is described by. */
   const closeHintId = uniqueId('read-back-hint');
+
+  /**
+   * The chat about the draft stands in the page's side column while the address says `chat=open`
+   * and a draft is shown that can still change (`chat.adoc#placement`).
+   */
+  let chatShown = $derived(
+    ($runtimeStore.chatOpen ?? false) && cut !== null && loadError === null && committed === null,
+  );
+  /** The act that opened the chat, which takes the focus back when the chat is hidden. */
+  let chatOpener: HTMLElement | null = null;
+
+  /** Opens the chat about the draft, replacing the address. */
+  function openChat(event: Event): void {
+    chatOpener = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
+    setChatOpen(true);
+  }
+
+  /** Hides the chat, replacing the address without `chat`; the focus returns to its act. */
+  function hideChat(): void {
+    setChatOpen(false);
+    if (chatOpener?.isConnected) chatOpener.focus();
+  }
 
   let unsubscribeEvents: (() => void) | null = null;
   let loadedFor = '';
@@ -420,6 +450,19 @@
   <VoiceInput target={field} project={projectId || undefined} subject={instructPlanId ?? ''} />
 {/snippet}
 
+{#snippet draftChat()}
+  <Chat
+    subject={{ kind: 'decomposition', id: epicId, title: $t('decomposition.title', { epic: epicId }) }}
+    scope="draft"
+    project={projectId || null}
+    turnId={$runtimeStore.chatTurn}
+    hideAct={false}
+    onapplied={() => void load(false)}
+    onhide={hideChat}
+  />
+{/snippet}
+
+<WizardPage side={draftChat} sideOpen={chatShown} onHideSide={hideChat}>
 <div class="decomposition" data-testid="epic-decomposition">
   {#if isLoading}
     <div class="decomposition__loading">
@@ -579,6 +622,11 @@
       >
         {$t('decomposition.draft_again')}
       </Button>
+      {#if committed === null}
+        <Button variant="secondary" data-testid="decomposition-chat" onclick={openChat}>
+          {$t('decomposition.chat')}
+        </Button>
+      {/if}
       <span class="checks" data-testid="decomposition-checks">
         {everyCheckPasses(cut)
           ? $t('decomposition.checks_pass')
@@ -610,6 +658,7 @@
     </div>
   {/if}
 </div>
+</WizardPage>
 
 <Dialog
   open={instructOpen}
@@ -647,10 +696,7 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
-    padding: var(--space-4) var(--space-6);
-    background-color: var(--color-bg-app);
     color: var(--color-text-primary);
-    min-height: 100%;
   }
 
   .decomposition__loading,

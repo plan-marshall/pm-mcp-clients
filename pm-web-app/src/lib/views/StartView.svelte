@@ -271,8 +271,19 @@
     }
   }
 
-  /** The chat's subject: the entry the start opened. */
-  $: chatTarget = chatTargetOf(entry?.entry_id);
+  /**
+   * Whether a draft of the decomposition is shown that can still change. The epic exists by then
+   * (`createdId`): the draft was read for it.
+   */
+  $: draftShown =
+    step === 'decomposition' && decomposition !== null && !decompositionCommitted && createdId !== '';
+  /**
+   * The chat's subject: the draft while one is shown, else the entry the start opened; while the
+   * sources are collected the chat is the entry's.
+   */
+  $: chatTarget = draftShown
+    ? ({ kind: 'decomposition', id: createdId } as const)
+    : chatTargetOf(entry?.entry_id);
   /** `chat=open` opens the chat; the wizard owns the act that hides it (`navigation.adoc#side-columns`). */
   $: chatOpen = $runtimeStore.chatOpen ?? false;
   /**
@@ -280,7 +291,9 @@
    * already docked stays docked when a later source is screened (`entry.chat_available`).
    */
   $: chatDocked =
-    chatOpen && chatTarget !== null && (chatKeptDocked || (entry?.chat_available ?? false));
+    chatOpen &&
+    chatTarget !== null &&
+    (draftShown || chatKeptDocked || (entry?.chat_available ?? false));
   // Latch the continuous session as soon as the rule allows it, so an availability change cannot
   // hide a chat that is open; a hide or a new entry ends the latch.
   $: if (chatOpen && !chatKeptDocked && (entry?.chat_available ?? false)) {
@@ -450,7 +463,7 @@
    * @returns the subject's identity, so a new entry is seen as a new session
    */
   function chatTargetIdOf(target: ChatTarget | null): string {
-    return target === null ? '' : target.id;
+    return target === null ? '' : subjectKeyFor(target);
   }
 
   /**
@@ -473,7 +486,7 @@
       chatConnecting = null;
       unsubscribeChat?.();
       unsubscribeChat = null;
-      watchAppliedProposal(chatStore);
+      watchAppliedProposal(chatStore, target.kind === 'decomposition');
     }
     const store = chatStore;
     if (store === null || store === chatConnected) return;
@@ -482,12 +495,14 @@
   }
 
   /**
-   * Reads the entry again once the chat applied a description proposal, and keeps the count of the
-   * replies that arrived while the chat was hidden (`chat.adoc#placement`).
+   * Reads what the chat changed once it applied a proposal — the entry for a description, the draft
+   * with its checks for a change to the decomposition — and keeps the count of the replies that
+   * arrived while the chat was hidden (`chat.adoc#placement`).
    *
-   * @param store the entry's chat store
+   * @param store the chat store the page holds
+   * @param ofDraft whether the chat is about the draft of the decomposition
    */
-  function watchAppliedProposal(store: ChatStore): void {
+  function watchAppliedProposal(store: ChatStore, ofDraft: boolean): void {
     unsubscribeChat?.();
     unsubscribeChat = store.subscribe((value) => {
       chatHiddenReplies = value.hiddenReplies;
@@ -503,7 +518,11 @@
         return;
       }
       appliedProposal = proposal.turn_id;
-      void refresh();
+      if (ofDraft) {
+        void loadDecomposition();
+      } else {
+        void refresh();
+      }
     });
   }
 
@@ -1335,13 +1354,19 @@
   <div class="start-view__chat" data-testid="start-chat">
     {#if chatStore}
       <Chat
-        subject={{
-          kind: 'entry' as const,
-          id: entry?.entry_id ?? '',
-          title: entry?.title || entry?.entry_id || '',
-        }}
+        subject={draftShown
+          ? {
+              kind: 'decomposition' as const,
+              id: createdId,
+              title: createdTitle || createdId,
+            }
+          : {
+              kind: 'entry' as const,
+              id: entry?.entry_id ?? '',
+              title: entry?.title || entry?.entry_id || '',
+            }}
         project={currentProject || null}
-        scope="entry"
+        scope={draftShown ? 'draft' : 'entry'}
         archive={false}
         store={chatStore}
         turnId={$runtimeStore.chatTurn}
