@@ -23,7 +23,7 @@
     harnesses={view.arrayField('harnesses')}
     busy={view.busy}
     onCheck={(chosen, defaultId) => {
-      const target = view.linkBy('choose', 'check') ?? view.links[view.links.length - 1];
+      const target = view.linkBy('choose', 'check') ?? view.links.find((link) => link.isPrimary);
       if (target) view.onLink(target.id, { harnesses: chosen, default: defaultId });
     }}
   >

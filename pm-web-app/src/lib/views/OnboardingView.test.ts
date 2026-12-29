@@ -3,11 +3,12 @@ import { render, screen, waitFor, fireEvent, within } from '@testing-library/sve
 import OnboardingView from './OnboardingView.svelte';
 import { apiClient, type OnboardingState } from '../api/client';
 import { runtimeStore } from '../stores/runtime';
+import { tick } from 'svelte';
 import { get } from 'svelte/store';
 import fs from 'node:fs';
 import path from 'node:path';
 import { makeRuntimeState } from '../test/runtimeState';
-import { blockOf } from '../test/stylesheet';
+import { blockOf, stylesheetOf } from '../test/stylesheet';
 
 describe('OnboardingView component', () => {
   beforeEach(() => {
@@ -297,6 +298,131 @@ describe('OnboardingView component', () => {
     expect(screen.queryAllByText('This machine is ready')).toHaveLength(1);
   });
 
+  it('takes its height from the frame and finds the heading without a test id (WC-277)', () => {
+    const file = path.resolve(__dirname, 'OnboardingView.svelte');
+    // The page stands below the top bar, inside the frame's band: no viewport height of its own.
+    const page = blockOf(stylesheetOf(file), '.onboarding');
+    expect(page).toMatch(/min-block-size:\s*100%/);
+    expect(page).not.toMatch(/\d(d|s|l)?vh\b/);
+    // The production path is not keyed on an attribute that exists for the tests.
+    const script = /<script[^>]*>([\s\S]*?)<\/script>/.exec(fs.readFileSync(file, 'utf-8'))?.[1];
+    expect(script).not.toMatch(/data-testid/);
+  });
+
+  describe('the primary act is the link the runtime preselects (WC-181)', () => {
+    /**
+     * @param state the state's id and facts
+     * @param ids the ids of its links, in the order the runtime reports them
+     * @param preselected the id the runtime marks, or `null` for none
+     * @returns the spy of the step the view takes
+     */
+    function arrangeLinks(
+      state: Record<string, unknown>,
+      ids: string[],
+      preselected: string | null,
+    ) {
+      const reported = {
+        ...state,
+        links: Object.fromEntries(ids.map((id) => [id, { href: `/api/v1/onboarding/${id}` }])),
+        operator: {
+          links: ids.map((id) => ({ id, ...(id === preselected ? { preselected: true } : {}) })),
+        },
+      } as unknown as OnboardingState;
+      vi.spyOn(apiClient, 'isPaired').mockReturnValue(true);
+      vi.spyOn(apiClient, 'getOnboardingState').mockResolvedValue(reported);
+      runtimeStore.update((s) => ({ ...s, currentState: reported, onboarding: reported }));
+      return vi.spyOn(apiClient, 'stepOnboarding').mockResolvedValue(reported);
+    }
+
+    it('draws the preselected link as the primary button, wherever it stands', () => {
+      arrangeLinks({ state: 'harness.confirm' }, ['keep', 'again', 'skip'], 'keep');
+
+      render(OnboardingView);
+
+      const primary = document.querySelectorAll('[data-testid="wizard-page-footer"] .btn--primary');
+      expect(primary).toHaveLength(1);
+      expect(primary[0]).toHaveTextContent('Keep');
+    });
+
+    it('draws no primary button where the runtime preselects none: the last link is not it', () => {
+      arrangeLinks({ state: 'harness.confirm' }, ['keep', 'again', 'skip'], null);
+
+      render(OnboardingView);
+
+      expect(screen.getAllByRole('button').length).toBeGreaterThanOrEqual(3);
+      expect(document.querySelectorAll('.btn--primary')).toHaveLength(0);
+    });
+
+    it.each([
+      ['language.choose', { interface: 'en', model: 'same' }, 'language-record'],
+      [
+        'harness.choose',
+        {
+          harnesses: [
+            {
+              harness_id: 'claude',
+              name: 'Claude Code',
+              found: true,
+              supported: true,
+              worker_eligible: true,
+              default: true,
+            },
+          ],
+        },
+        'harness-check',
+      ],
+      ['providers.select', { providers: [] }, 'providers-record'],
+    ] as [string, Record<string, unknown>, string][])(
+      'sends the preselected link from the act of %s, and nothing where none is marked',
+      async (state, facts, act) => {
+        // The screen's own link names are absent: only the runtime's mark says which link the act is.
+        const step = arrangeLinks({ state, ...facts }, ['proceed', 'other'], 'proceed');
+        const { unmount } = render(OnboardingView);
+        await fireEvent.click(await screen.findByTestId(act));
+        await waitFor(() => expect(step).toHaveBeenCalledTimes(1));
+        expect(step.mock.calls[0][0]).toBe('proceed');
+        unmount();
+
+        const unmarked = arrangeLinks({ state, ...facts }, ['proceed', 'other'], null);
+        unmarked.mockClear();
+        render(OnboardingView);
+        await fireEvent.click(await screen.findByTestId(act));
+        await tick();
+        expect(unmarked).not.toHaveBeenCalled();
+      },
+    );
+
+    it('accepts a consent through the preselected link, never through the last one', async () => {
+      /** @returns the consent's own act */
+      function acceptButton(): HTMLElement {
+        const button = document.querySelector<HTMLElement>('.consent-box__actions .btn--primary');
+        if (!button) throw new Error('the consent draws no act');
+        return button;
+      }
+      const step = arrangeLinks(
+        { state: 'harness.consent', kind: 'scan_harnesses' },
+        ['agree', 'later'],
+        'agree',
+      );
+      const { unmount } = render(OnboardingView);
+      await fireEvent.click(acceptButton());
+      await waitFor(() => expect(step).toHaveBeenCalledTimes(1));
+      expect(step.mock.calls[0][0]).toBe('agree');
+      unmount();
+
+      const unmarked = arrangeLinks(
+        { state: 'harness.consent', kind: 'scan_harnesses' },
+        ['agree', 'later'],
+        null,
+      );
+      unmarked.mockClear();
+      render(OnboardingView);
+      await fireEvent.click(acceptButton());
+      await tick();
+      expect(unmarked).not.toHaveBeenCalled();
+    });
+  });
+
   describe('a later run from the settings', () => {
     /**
      * @param state the state the runtime reports
@@ -452,12 +578,14 @@ describe('OnboardingView component', () => {
       expect(step).toHaveBeenCalledWith('no', { remember: false });
     });
 
-    it('falls back to the last link to accept and the first to decline, under their labels', async () => {
+    it('accepts through the preselected link and declines through the other, under their labels (WC-181)', async () => {
+      // The preselected link stands first: its place in the list says nothing about it.
       const step = arrange({
         state: 'store.check-consent',
         summary: 'Check the store?',
-        links: { later: { href: '/later' }, default: { href: '/default' } },
-      });
+        links: { default: { href: '/default' }, later: { href: '/later' } },
+        operator: { links: [{ id: 'default', preselected: true }, { id: 'later' }] },
+      } as unknown as OnboardingState);
       render(OnboardingView);
 
       await fireEvent.click(await screen.findByRole('button', { name: 'Continue' }));

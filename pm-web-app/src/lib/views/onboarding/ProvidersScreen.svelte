@@ -17,7 +17,7 @@
     providers={view.arrayField('providers')}
     busy={view.busy}
     onRecord={() => {
-      const target = view.linkBy('set', 'record') ?? view.links[view.links.length - 1];
+      const target = view.linkBy('set', 'record') ?? view.links.find((link) => link.isPrimary);
       if (target) view.onLink(target.id);
     }}
   >

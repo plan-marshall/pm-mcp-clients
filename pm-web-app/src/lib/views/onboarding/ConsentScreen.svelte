@@ -12,9 +12,11 @@
 
   /** Takes the accept link; "remember" answers the same step with the remembered flag. */
   function accept(remember: boolean): void {
+    // A state that names its acceptance otherwise is answered by the link the runtime preselects.
+    const preselected = view.links.find((link) => link.isPrimary);
     const target = remember
-      ? (view.linkBy('remember', 'yes_remember', 'yes') ?? view.links[view.links.length - 1])
-      : (view.linkBy('yes', 'remember', 'yes_remember') ?? view.links[view.links.length - 1]);
+      ? (view.linkBy('remember', 'yes_remember', 'yes') ?? preselected)
+      : (view.linkBy('yes', 'remember', 'yes_remember') ?? preselected);
     if (!target) return;
     const remembered = remember || target.id === 'remember' || target.id === 'yes_remember';
     view.onLink(target.id, { remember: remembered, ...answered });

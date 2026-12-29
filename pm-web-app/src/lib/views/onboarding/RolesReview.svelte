@@ -398,16 +398,15 @@
     return `${harness} · ${model}${effort}`;
   }
 
-  /** @returns the link that records the assignment: the state's accept, its set, or its last link */
+  /** @returns the link that records the assignment: the state's accept, its set, or the preselected one */
   function recordLink() {
-    return view.linkBy('accept', 'set') ?? view.links[view.links.length - 1];
+    return view.linkBy('accept', 'set') ?? view.links.find((link) => link.isPrimary);
   }
 
   /** The state's other links, beside the steward act and the record act, as the design draws them. */
   const otherLinks = $derived(
     view.links.filter(
-      (link) =>
-        link.id !== recordLink()?.id && link.id !== 'ask_steward' && link.id !== 'speech',
+      (link) => link.id !== recordLink()?.id && link.id !== 'ask_steward' && link.id !== 'speech',
     ),
   );
 

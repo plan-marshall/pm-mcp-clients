@@ -210,9 +210,9 @@
     view.onLink(target.id, body);
   }
 
-  /** @returns the link that records the choices: the state's accept, its set, or its last link */
+  /** @returns the link that records the choices: the state's accept, its set, or the preselected one */
   function recordLink() {
-    return view.linkBy('accept', 'set') ?? view.links[view.links.length - 1];
+    return view.linkBy('accept', 'set') ?? view.links.find((link) => link.isPrimary);
   }
 
   /** The state's other links, which stand beside the record act as the design draws them. */

@@ -46,7 +46,7 @@
     recommendation={recommendationText}
     busy={view.busy}
     onRecord={(allowed, modified) => {
-      const target = view.linkBy('set', 'record') ?? view.links[view.links.length - 1];
+      const target = view.linkBy('set', 'record') ?? view.links.find((link) => link.isPrimary);
       if (target) view.onLink(target.id, modified ? { models: recordedModels(allowed) } : {});
     }}
   >

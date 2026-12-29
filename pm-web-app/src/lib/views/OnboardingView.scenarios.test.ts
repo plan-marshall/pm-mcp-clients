@@ -84,8 +84,11 @@ function scenarioState(stateId: string): OnboardingState {
     state: representation.state?.state_id ?? stateId,
     ...(representation.facts ?? {}),
     links,
+    // The runtime serves the whole operator envelope beside the flat members: its links carry the
+    // mark of the preselected one.
+    operator: state.representation,
     completed_steps: 0,
-  });
+  } as Partial<OnboardingState>);
 }
 
 /**
@@ -2672,7 +2675,8 @@ describe('store.choose protection lines per option (D9)', () => {
         summary: 'Where should this machine keep its tokens?',
         current: 'keychain',
         links: { os: { href: '/api/v1/onboarding/store/record', next: 'auto.result' } },
-      }),
+        operator: { links: [{ id: 'os', preselected: true }] },
+      } as Partial<OnboardingState>),
     );
     const stepSpy = vi
       .spyOn(apiClient, 'stepOnboarding')

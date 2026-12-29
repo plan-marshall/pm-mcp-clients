@@ -1,3 +1,5 @@
+import path from 'node:path';
+import { blockOf, stylesheetOf } from '../test/stylesheet';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/svelte';
 import StepBar from './StepBar.svelte';
@@ -110,5 +112,27 @@ describe('StepBar', () => {
     expect(items[0]).toHaveAttribute('aria-current', 'step');
     expect(screen.queryByRole('button')).toBeNull();
     expect(screen.queryByText('Done')).toBeNull();
+  });
+
+  it('names a done step by the label it shows, and says what the button does (WC-033)', () => {
+    render(StepBar, { props: { activeStep: 4, completedSteps: [1, 3] } });
+
+    // Who says the visible word reaches the control: the name starts with it.
+    expect(screen.getByTestId('step-button-3')).toHaveAccessibleName('Harnesses: show step 3');
+    expect(screen.getByRole('button', { name: /^Language/ })).toBe(
+      screen.getByTestId('step-button-1'),
+    );
+  });
+
+  it('gives the buttons of the bar the size of a finger on a phone (WC-175)', () => {
+    // jsdom applies no media query: the stylesheet is read.
+    const css = stylesheetOf(path.resolve(__dirname, 'StepBar.svelte'));
+    const phone = blockOf(css, '@media (max-width: 767px)');
+
+    for (const control of ['.step-bar__button', '.step-summary__close']) {
+      const rule = blockOf(phone, control);
+      expect(rule).toMatch(/min-block-size:\s*2\.75rem/);
+      expect(rule).toMatch(/min-inline-size:\s*2\.75rem/);
+    }
   });
 });

@@ -259,9 +259,7 @@ export const INPUT_STATES: Readonly<Record<string, string>> = {
  * @returns whether the working screen draws it
  */
 function isWorkingState(stateId: string): boolean {
-  return (
-    WORKING_STATES.has(stateId) || stateId.endsWith('.probe') || stateId.endsWith('.working')
-  );
+  return WORKING_STATES.has(stateId) || stateId.endsWith('.probe') || stateId.endsWith('.working');
 }
 
 /**
@@ -417,6 +415,24 @@ export const SCREEN_RULES: readonly ScreenRule[] = [
     screen: MissingScreen,
   },
 ];
+
+/**
+ * The link the runtime marks as the one to take by default: the entry of the state's operator
+ * envelope (`operator.links[]`) that carries `preselected`. The order of the links says nothing
+ * about it.
+ *
+ * @param state the state the runtime reports
+ * @returns the id of the preselected link, or `null` where the state marks none
+ */
+export function preselectedLinkId(state: object | null | undefined): string | null {
+  const links = (state as { operator?: { links?: unknown } | null } | null | undefined)?.operator
+    ?.links;
+  if (!Array.isArray(links)) return null;
+  const marked = (links as Array<{ id?: unknown; preselected?: unknown }>).find(
+    (link) => link?.preselected === true && typeof link.id === 'string',
+  );
+  return typeof marked?.id === 'string' ? marked.id : null;
+}
 
 /**
  * The screen that draws a state, or `null` when no screen claims it.

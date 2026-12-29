@@ -10,7 +10,7 @@
 
   /** Records both languages: the model language follows the interface one when it is "same". */
   function record(choice: { interface: string; model: string }): void {
-    const target = view.linkBy('set', 'record') ?? view.links[view.links.length - 1];
+    const target = view.linkBy('set', 'record') ?? view.links.find((link) => link.isPrimary);
     if (!target) return;
     view.onLink(target.id, {
       language_interface: choice.interface,

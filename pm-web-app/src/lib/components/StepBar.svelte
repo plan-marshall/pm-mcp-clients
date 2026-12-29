@@ -86,7 +86,7 @@
             type="button"
             class="step-bar__button"
             aria-pressed={selectedStep === step.num}
-            aria-label={$t('onboard.completed.show_step', { step: step.num })}
+            aria-label={$t('onboard.completed.show_step', { step: step.num, name: $t(step.key) })}
             onclick={() => select(step.num)}
             data-testid={`step-button-${step.num}`}
           >
@@ -268,6 +268,19 @@
 
     .step-bar__label {
       font-size: var(--text-xs);
+    }
+
+    /* A finger needs 2.75rem in both directions; the text and the mark keep their size. */
+    .step-bar__button,
+    .step-summary__close {
+      min-block-size: 2.75rem;
+      min-inline-size: 2.75rem;
+    }
+
+    .step-summary__close {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
     }
   }
 </style>

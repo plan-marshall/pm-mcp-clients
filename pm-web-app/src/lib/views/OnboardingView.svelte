@@ -9,6 +9,7 @@
   import ProjectOnboardingView from './ProjectOnboardingView.svelte';
   import ScreenHost from './onboarding/ScreenHost.svelte';
   import {
+    preselectedLinkId,
     screenFor,
     screenNameFor,
     type OfferedLink,
@@ -39,6 +40,8 @@
   let isSubmitting = false;
   let selectedStep: number | null = null;
   let loadFailed = false;
+  /** The page's own content, where a recovered step's heading is looked for. */
+  let page: HTMLElement | undefined;
   /** The newest state read, so an older answer never replaces a newer screen with the error card. */
   let readSeq = 0;
 
@@ -95,18 +98,19 @@
   /**
    * Reads the links a state offers, keeping the order the runtime reported.
    *
+   * The primary act is the link the runtime marks `preselected` in the state's operator envelope
+   * (`operator.links[]`), wherever it stands; a state that marks none has no primary act.
+   *
    * @param state the state to read
-   * @returns the links, the last one being the primary act
+   * @returns the links
    */
   function getLinks(state: typeof currentState): OfferedLink[] {
     if (!state) return [];
     const rawLinks = onboardingState?.links ?? state.links ?? state._links;
     if (!rawLinks || typeof rawLinks !== 'object') return [];
 
-    return Object.keys(rawLinks).map((id, index, arr) => ({
-      id,
-      isPrimary: index === arr.length - 1,
-    }));
+    const preselected = preselectedLinkId(onboardingState ?? state);
+    return Object.keys(rawLinks).map((id) => ({ id, isPrimary: id === preselected }));
   }
 
   /**
@@ -221,9 +225,7 @@
     loadFailed = state === null && $runtimeStore.isPaired;
     if (loadFailed) return;
     await tick();
-    const heading = document.querySelector<HTMLElement>(
-      '[data-testid="wizard-page-card"] h1, [data-testid="wizard-page-card"] h2',
-    );
+    const heading = page?.querySelector<HTMLElement>('h1, h2');
     if (!heading) return;
     if (!heading.hasAttribute('tabindex')) heading.setAttribute('tabindex', '-1');
     heading.focus();
@@ -353,7 +355,7 @@
     const primary =
       (onlyRemembered ? undefined : offeredLinks.find((l) => l.id === 'yes')) ??
       offeredLinks.find((l) => l.id === 'remember' || l.id === 'yes_remember') ??
-      offeredLinks[offeredLinks.length - 1];
+      offeredLinks.find((l) => l.isPrimary);
     return primary ? linkLabel(primary.id) : $t('common.consent.yes');
   }
 
@@ -414,7 +416,7 @@
   />
 {:else}
   <div class="onboarding" data-testid="onboarding-view">
-    <main class="onboarding__main">
+    <main class="onboarding__main" bind:this={page}>
       {#if isSettingsState && !loadFailed}
         <!-- The settings frame draws this state; the app is on its way there (`machine-settings.adoc:65`). -->
         {@render stepBar()}
@@ -454,7 +456,8 @@
   .onboarding {
     display: flex;
     flex-direction: column;
-    min-height: 100vh;
+    /* The page stands below the top bar: it fills the frame's band, never the window's height. */
+    min-block-size: 100%;
     background-color: var(--color-bg-app);
   }
 
