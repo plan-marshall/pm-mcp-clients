@@ -183,6 +183,7 @@
    * the new epic's id.
    */
   function resetForSwitch(): void {
+    visit += 1;
     releaseChat();
     cut = null;
     committed = null;
@@ -227,12 +228,17 @@
     openAddress({ route: 'overview', project, group: 'epic' });
   }
 
+  /** Counts the visits of an epic: a switch starts a new one, also back to the epic before. */
+  let visit = 0;
+
   async function load(initial = false) {
     if (!epicId) return;
     // The epic this load serves, captured before any await: the route may change while a read
     // runs, and a late answer must never be stored as the new epic's project.
     const targetId = epicId;
     const generation = ++loadGeneration;
+    // The visit of the epic this load serves: a read of an earlier visit of the same epic is dropped.
+    const visited = visit;
     if (initial) isLoading = true;
     loadError = null;
     try {
@@ -268,7 +274,7 @@
       const nextCut = await apiClient.getDecomposition(projectId, targetId);
       // The cut of the epic that is shown is ordered by its revision, not by which read started
       // last: an earlier read can bring the newer cut. An answer for another epic is dropped.
-      if (targetId !== epicId || destroyed) return;
+      if (targetId !== epicId || visited !== visit || destroyed) return;
       if (!replacesCut(cut, nextCut)) return;
       // Two reads of one revision can differ in their checks: there the read that started last counts.
       if (

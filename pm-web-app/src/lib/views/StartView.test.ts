@@ -753,7 +753,7 @@ describe('StartView', () => {
      *
      * @param committed members the committed entry carries beyond its own
      */
-    async function adoptEpic(committed: Record<string, unknown> = {}): Promise<void> {
+    async function adoptEpic(committed: Record<string, unknown> = {}) {
       arrangeOpen(
         representation({
           entry: entry({
@@ -774,9 +774,10 @@ describe('StartView', () => {
           }),
         }),
       );
-      render(StartView, { projectId: PROJECT, kind: 'epic' });
+      const rendered = render(StartView, { projectId: PROJECT, kind: 'epic' });
       await fireEvent.click(await screen.findByTestId('adopt-relay-hardening'));
       await screen.findByTestId('started-title');
+      return rendered;
     }
 
     it('marks the check active at Started (D2)', async () => {
@@ -829,6 +830,47 @@ describe('StartView', () => {
 
       expect(commit).toHaveBeenCalledWith(PROJECT, 'relay-hardening');
       expect(await screen.findByTestId('decomposition-committed')).toHaveTextContent('committed');
+    });
+
+    it('leaves another entry as it is when the commit of the entry before is answered late', async () => {
+      const rendered = await adoptEpic();
+      const read = vi.spyOn(apiClient, 'getDecomposition').mockResolvedValue(CUT);
+      let answerCommit: () => void = () => {};
+      vi.spyOn(apiClient, 'commitDecomposition').mockReturnValue(
+        new Promise<void>((resolve) => {
+          answerCommit = resolve;
+        }) as never,
+      );
+      await fireEvent.click(screen.getByTestId('started-decompose'));
+      await screen.findByTestId('decomposition-title');
+      await fireEvent.click(screen.getByTestId('agree-commit'));
+      vi.mocked(apiClient.getEntry).mockResolvedValue(
+        representation({
+          entry: entry({
+            entry_id: 'ent-other',
+            kind: 'epic',
+            state: 'start-epic.committed',
+            title: 'Web Pairing',
+            plan_id: 'web-pairing',
+          }),
+        }),
+      );
+
+      await rendered.rerender({ entryId: 'ent-other', projectId: null, kind: 'epic' });
+      await vi.waitFor(() =>
+        expect(screen.getByTestId('started-title')).toHaveTextContent('Web Pairing'),
+      );
+      // The draft of the entry before does not stand on the entry that is addressed now.
+      expect(screen.queryByTestId('decomposition-title')).toBeNull();
+      answerCommit();
+      // The act is free again once the answer was taken: the read of the other entry's draft
+      // follows it.
+      await vi.waitFor(() => expect(screen.getByTestId('started-decompose')).toBeEnabled());
+      await fireEvent.click(screen.getByTestId('started-decompose'));
+      await vi.waitFor(() => expect(read).toHaveBeenLastCalledWith(expect.anything(), 'web-pairing'));
+      await screen.findByTestId('decomposition-title');
+
+      expect(screen.queryByTestId('decomposition-committed')).toBeNull();
     });
 
     it('keeps the review and names why a commit failed', async () => {

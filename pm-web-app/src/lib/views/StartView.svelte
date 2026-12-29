@@ -582,6 +582,12 @@
     createUnknown = false;
     // A confirmation opened for the entry that was shown does not carry to the one now addressed.
     abandonOpen = false;
+    // Nor does its draft: the cut, its read-back and its commit belong to the entry that was shown.
+    decomposition = null;
+    showDecomposition = false;
+    decompositionReadBack = null;
+    decompositionError = '';
+    decompositionCommitted = false;
     void load(++entryGeneration);
   }
 
@@ -1267,10 +1273,12 @@
     showDecomposition = true;
     decompositionError = '';
     // The epic and the entry the read is for: an answer that returns to another one is dropped.
+    // The entry is the addressed one, by its generation: the entry that is shown still names the
+    // one before while the read of the addressed one is on its way.
     const forEpic = createdId;
-    const forEntry = entry?.entry_id ?? null;
+    const generation = entryGeneration;
     const current = (): boolean =>
-      !destroyed && createdId === forEpic && (entry?.entry_id ?? null) === forEntry;
+      !destroyed && generation === entryGeneration && createdId === forEpic;
     try {
       const read = await apiClient.getDecomposition(currentProject, forEpic);
       if (!current()) return;
@@ -1338,14 +1346,18 @@
   async function commitDecomposition(): Promise<void> {
     busy = true;
     decompositionError = '';
+    // The entry the commit is for: an answer that returns to another entry changes nothing there.
+    const generation = entryGeneration;
     try {
       await apiClient.commitDecomposition(currentProject, createdId);
+      if (destroyed || generation !== entryGeneration) return;
       decompositionCommitted = true;
       // A committed draft has no chat: its store and its stream go, and the address stops naming
       // a chat.
       dropChatStore();
-      if (!destroyed && chatOpen) setChatOpen(false);
+      if (chatOpen) setChatOpen(false);
     } catch (e) {
+      if (destroyed || generation !== entryGeneration) return;
       decompositionError = messageOf(e);
     } finally {
       busy = false;
