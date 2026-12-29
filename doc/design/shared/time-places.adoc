@@ -278,7 +278,7 @@ The form of the time is specified (link:../../../../plan-marshall-documentation/
 |What is missing |What a client needs |Which place needs it |What a client shows until then
 
 |Six waits have no record
-|CI, reviewers, the merge queue, the turn to merge, a plan that must end first, the limit of a provider. The engine counts them once the runtime writes them down. A hold that is not about changed files leaves none either.
+|CI, reviewers, the merge queue, the turn to merge, a plan that must end first, the limit of a provider. The engine counts them once the runtime writes them down. Blocking holds (`condition_hold`, `stalled`) are specified under `operator`, waiting on runtime emission.
 |The report, the parts
 |They are the part “not measured”
 
@@ -288,12 +288,12 @@ The form of the time is specified (link:../../../../plan-marshall-documentation/
 |The plan’s title leads, as today
 
 |The part of an open hold
-|Which `group` and `reason` `now.waits[]` has for a hold that is not about changed files.
+|Specified in `#plan-time` (`condition_hold` / `stalled` under `operator`; `overdue` non-blocking via `needs_operator`), waiting on runtime emission.
 |Every state of a held plan
 |The hold itself says it: “held, waits for you”
 
 |The name of what is awaited
-|A wait has a `subject` with its kind and its address. The kinds are listed nowhere, and a reviewer has no name.
+|Specified in `#plan-time` (`subject.kind` closed enum and one `review_bot_window` wait per awaited reviewer with `label`), waiting on runtime emission.
 |The state of a plan, the step that is chosen
 |“waits for a review”, without the name
 
