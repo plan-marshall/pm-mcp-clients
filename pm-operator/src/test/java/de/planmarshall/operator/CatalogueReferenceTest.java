@@ -14,12 +14,15 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import de.cuioss.test.generator.Generators;
+import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Properties;
 import java.util.Set;
 import java.util.TreeSet;
@@ -41,6 +44,7 @@ import org.junit.jupiter.params.provider.MethodSource;
  * a text would be printed as it is named.
  */
 @DisplayName("no key of the terminal's texts is without a use")
+@EnableGeneratorController
 class CatalogueReferenceTest {
 
     private static final Pattern FAMILIES = Pattern.compile(
@@ -93,14 +97,17 @@ class CatalogueReferenceTest {
     @Test
     @DisplayName("a whole key is in the packs itself: a longer key that begins with it does not stand for it")
     void aLongerKeyIsNoneOfTheNamedOne() {
-        var packed = Set.of("operator.plan.tree.waits_slot", "operator.key.back");
+        // Two keys of no catalogue: one whole, one below a stem. The first letters keep the two apart.
+        var whole = "operator.w" + Generators.letterStrings(4, 8).next().toLowerCase(Locale.ROOT);
+        var stem = "operator.s" + Generators.letterStrings(4, 8).next().toLowerCase(Locale.ROOT);
+        var packed = Set.of(whole + "_slot", stem + ".back");
 
         assertAll(
-                            () -> assertFalse(isPacked("operator.plan.tree.waits", packed)),
-                            () -> assertTrue(isPacked("operator.plan.tree.waits_slot", packed)),
-                            () -> assertTrue(isPacked("operator.key.", packed)),
-                            () -> assertTrue(isPacked("operator.key", packed)),
-                            () -> assertFalse(isPacked("operator.keys", packed)));
+                            () -> assertFalse(isPacked(whole, packed)),
+                            () -> assertTrue(isPacked(whole + "_slot", packed)),
+                            () -> assertTrue(isPacked(stem + ".", packed)),
+                            () -> assertTrue(isPacked(stem, packed)),
+                            () -> assertFalse(isPacked(stem + "s", packed)));
     }
 
     /**

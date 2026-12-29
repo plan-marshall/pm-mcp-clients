@@ -30,6 +30,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Stream;
@@ -772,13 +773,16 @@ class StateDialogueTest {
     @Test
     @DisplayName("a list and a value that may stay open say what Enter does (03-dialogues: a prompt without [Enter] has nothing on it)")
     void fieldsNameWhatEnterDoes() throws Exception {
+        // The two values of the fields; their first letters keep one from being the other.
+        var first = "a" + Generators.letterStrings(4, 8).next().toLowerCase(Locale.ROOT);
+        var second = "b" + Generators.letterStrings(4, 8).next().toLowerCase(Locale.ROOT);
         var frame = StateDialogue.fromJson("""
                             {"state":"form.enter","operator":{"state":{"state_id":"form.enter","kind":"operator_wait"},
                               "facts":{"summary":"Enter form","marked":["alpha"]},
                               "links":[{"id":"submit","rel":"submit","method":"POST","preselected":true,
                                 "params":{"open":"enum[alpha|beta]?","marked":"list<enum[alpha|beta]>",
                                   "none":"list<enum[alpha|beta]>","passed":"list<enum[alpha|beta]>?"}}]}}
-                            """, 7, false);
+                            """.replace("alpha", first).replace("beta", second), 7, false);
         var source = new RecordingSource(frame, completed());
         var writer = new StringWriter();
 
@@ -788,7 +792,7 @@ class StateDialogueTest {
         var drawn = writer.toString();
         assertAll(
                             () -> assertFalse(body.containsKey("open"), body.toString()),
-                            () -> assertEquals(List.of("alpha"), body.get("marked")),
+                            () -> assertEquals(List.of(first), body.get("marked")),
                             () -> assertEquals(List.of(), body.get("none")),
                             () -> assertFalse(body.containsKey("passed"), body.toString()),
                             () -> assertEquals(2, drawn.split("Skip\\? \\[Enter\\]", -1).length - 1, drawn),

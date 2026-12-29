@@ -521,7 +521,17 @@ final class ChatStreamFollower implements AutoCloseable {
         }
         state.awaited = settled.awaited();
         state.awaitedSinceStart = settled.sinceStart();
-        return following(session);
+        var outcome = following(session);
+        if (!state.completed) {
+            // The chat showed this text and the transcript left it to the follower: it is not lost with the stream.
+            state.printTail();
+        }
+        return outcome;
+    }
+
+    /** @return how many events of the stream wait to be followed or settled */
+    int waiting() {
+        return queue.size();
     }
 
     private Outcome following(FollowSession session) {
@@ -1095,6 +1105,8 @@ final class ChatStreamFollower implements AutoCloseable {
         private String awaited = "";
         /** Whether a piece that differs from the awaited text is one of a reply begun again. */
         private boolean awaitedSinceStart;
+        /** What the stream brought of the awaited text since that start; a reply begun again begins with it. */
+        private final StringBuilder matchedSinceStart = new StringBuilder();
         private @Nullable ChatEndedEvent endedEvent;
         private List<TurnRef> completedRefs = List.of();
 
@@ -1122,12 +1134,14 @@ final class ChatStreamFollower implements AutoCloseable {
             this.printedLines = 0;
             this.awaited = "";
             this.awaitedSinceStart = false;
+            this.matchedSinceStart.setLength(0);
         }
 
         /** A piece the stream brings: what the chat showed already is passed over, the rest is appended. */
         private void appendStreamed(String piece) {
             if (!awaited.isEmpty() && awaited.startsWith(piece)) {
                 awaited = awaited.substring(piece.length());
+                matchedSinceStart.append(piece);
                 return;
             }
             if (piece.startsWith(awaited)) {
@@ -1137,12 +1151,14 @@ final class ChatStreamFollower implements AutoCloseable {
                 appendDelta(rest);
             } else if (awaitedSinceStart) {
                 // The start in the stream began the reply again: what the chat showed is taken back.
+                // The pieces that agreed with it until now are the beginning of the new text.
+                var again = matchedSinceStart + piece;
                 var author = role;
                 var untrustedFlag = untrusted;
                 resetForReplacement();
                 printAbove("  " + MessageCatalogue.format(locale, "operator.actions.chat.restarted", Map.of()));
                 beginReply(author, untrustedFlag);
-                appendDelta(piece);
+                appendDelta(again);
             } else {
                 // Without a start to count from, a piece that differs only ends the wait.
                 awaited = "";
@@ -1168,6 +1184,15 @@ final class ChatStreamFollower implements AutoCloseable {
                 var rawLine = pendingLine.substring(0, nl);
                 pendingLine.delete(0, nl + 1);
                 printReplyLine(rawLine, false);
+            }
+        }
+
+        /** Prints the begun line of a reply that ends here without its completion. */
+        private void printTail() {
+            if (!pendingLine.isEmpty()) {
+                var tail = pendingLine.toString();
+                pendingLine.setLength(0);
+                printReplyLine(tail, untrusted);
             }
         }
 

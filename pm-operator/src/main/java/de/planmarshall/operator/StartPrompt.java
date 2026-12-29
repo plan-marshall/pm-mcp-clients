@@ -433,12 +433,31 @@ public final class StartPrompt {
      */
     String askField(String label, String state, String need, @Nullable String entryId,
                         @Nullable String explanation) {
+        return askField(label, state, need, entryId, explanation, null);
+    }
+
+    /**
+     * Asks for the operator's own words in one line, at a field where an empty line is an answer of its
+     * own: the prompt then says what {@code Enter} does, as every prompt that takes it.
+     *
+     * @param label       what is asked
+     * @param state       the state id
+     * @param need        what the state needs
+     * @param entryId     the entry
+     * @param explanation what {@code ?} prints, or {@code null} where the label says it all
+     * @param enter       what {@code Enter} alone does, or {@code null} where it does nothing
+     * @return the trimmed answer, empty where Enter was typed alone
+     * @throws StartLeftException when the operator left
+     */
+    String askField(String label, String state, String need, @Nullable String entryId,
+                        @Nullable String explanation, @Nullable String enter) {
         while (true) {
             requireAsk(state, need, entryId);
             var lineReader = reader();
+            var line = fieldLine(enter == null ? label : label + PromptWrap.SEPARATOR + enter + "? [Enter]");
             // Wrapped between its keys at the width of the terminal that reads it, never inside one.
             // The mark stands behind the last row; a terminal that names no width leaves none here either.
-            var answer = read(lineReader, asked(PromptWrap.betweenKeys(fieldLine(label),
+            var answer = read(lineReader, asked(PromptWrap.betweenKeys(line,
                                 lineReader.getTerminal().getColumns() - SUFFIX.length())), null);
             if (ChoicePrompt.isLeave(locale, answer)) {
                 throw new StartLeftException();

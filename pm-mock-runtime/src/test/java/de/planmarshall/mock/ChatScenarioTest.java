@@ -510,7 +510,8 @@ class ChatScenarioTest {
                 Arguments.of("register of a review",
                         (Function<String, ChatRoutes>) id -> ChatRoutes.register(id, "findings")),
                 Arguments.of("item of a register",
-                        (Function<String, ChatRoutes>) id -> ChatRoutes.registerItem(id, "watches", "W-1")));
+                        (Function<String, ChatRoutes>) id -> ChatRoutes.registerItem(id, "watches",
+                                "W-" + Generators.integers(1, 99).next())));
     }
 
     private static ChatTurnRequest message() {

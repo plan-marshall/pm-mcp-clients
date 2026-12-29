@@ -59,6 +59,8 @@ final class StartDialogue {
     static final int EXIT_MISSING_INPUT = 3;
     private static final int EXIT_FAILURE = 1;
     private static final String FOLLOW_KEY = "start.started.follow";
+    /** What Enter does at a field that already holds a value. */
+    private static final String ENTER_KEEP = "operator.dialogue.enter_keep";
     private static final String RECIPE_PARAM = "recipe";
     private static final int EXIT_OK = 0;
 
@@ -769,8 +771,10 @@ final class StartDialogue {
     }
 
     private void editReady(EntryResource entry) {
+        // Enter alone keeps what stands there, so each of these fields says so.
+        var keep = text(ENTER_KEEP, Map.of());
         var title = prompt.askField(text("start.ready.title", Map.of()), KEY_STATE_READY,
-                            text("start.ready.title", Map.of()), entry.entryId(), null);
+                            text("start.ready.title", Map.of()), entry.entryId(), null, keep);
         if (!title.isEmpty()) {
             titleOverride = title;
         }
@@ -780,7 +784,7 @@ final class StartDialogue {
             var row = typed != null ? text("start.ready.id_typed", Map.of("id", typed))
                                 : text("start.ready.id_row", Map.of("id", ready.planId(),
                                 KEY_ORIGIN, text("start.ready.id_origin_free", Map.of())));
-            var id = prompt.askField(row, KEY_STATE_READY, row, entry.entryId(), null);
+            var id = prompt.askField(row, KEY_STATE_READY, row, entry.entryId(), null, keep);
             if (!id.isEmpty()) {
                 idOverride = id;
             }
@@ -1052,7 +1056,7 @@ final class StartDialogue {
                             "name", OutputSafety.stripControlSequences(parameter.name()), "value",
                             OutputSafety.stripControlSequences(Objects.requireNonNullElse(parameter.value(), "")))),
                             KEY_STATE_RECIPE_PARAMETERS, OutputSafety.stripControlSequences(parameter.name()),
-                            entry().entryId(), null);
+                            entry().entryId(), null, text(ENTER_KEEP, Map.of()));
         if (!value.isEmpty()) {
             parameterValues.put(parameter.name(), value);
         }
@@ -1167,7 +1171,11 @@ final class StartDialogue {
         var carrierSubject = text("start.chat.subject.dative",
                             Map.of(KEY_KIND, kind.wireValue(), KEY_PROJECT, project));
         try {
-            WorkChatDialogue.run(context, prompt, KEY_ENTRY, entryId, displaySubject, carrierSubject, false);
+            if (WorkChatDialogue.run(context, prompt, KEY_ENTRY, entryId, displaySubject, carrierSubject,
+                                false) == StartPrompt.EXIT_INTERRUPTED) {
+                // Ctrl+C in the chat ends the verb, not only the chat: the chat has said that it was left.
+                throw new StartPrompt.InterruptException(true);
+            }
         } catch (OperatorRefusedException refused) {
             prompt.raw(OutputSafety.stripControlSequences(refused.message(prompt.locale())));
         }

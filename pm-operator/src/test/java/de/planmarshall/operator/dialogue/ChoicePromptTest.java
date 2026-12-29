@@ -270,10 +270,11 @@ class ChoicePromptTest {
     @DisplayName("rule 9b: every prompt offers ?, and without an explanation it names the keys (CR2-137)")
     void questionMarkIsOfferedByEveryPrompt() {
         var without = new StringWriter();
-        var plain = createPrompt("?\n1\n", without, "en").title("Where does it hold?");
+        var title = Generators.letterStrings(8, 16).next() + "?";
+        var plain = createPrompt("?\n1\n", without, "en").title(title);
         plain.addChoice("now", "now");
         assertEquals("now", plain.ask().key());
-        assertTrue(without.toString().contains("Where does it hold?    Keys: 1, q, ?"), without.toString());
+        assertTrue(without.toString().contains(title + "    Keys: 1, q, ?"), without.toString());
 
         var with = new StringWriter();
         var explained = createPrompt("9\n\n?\n1\n", with, "en");

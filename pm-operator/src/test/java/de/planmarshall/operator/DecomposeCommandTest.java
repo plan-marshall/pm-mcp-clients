@@ -22,6 +22,7 @@ import java.io.StringWriter;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import de.planmarshall.api.decomposition.EpicDecomposition;
@@ -70,22 +71,33 @@ class DecomposeCommandTest {
                         """;
 
     @Test
-    @DisplayName("two equal plans of a cut are two rows with two numbers, as the dialogue offers them")
+    @DisplayName("equal plans of a cut are rows with numbers of their own, each in its workstream, as the dialogue offers them")
     void equalPlansAreNumberedApart() throws Exception {
-        var plan = "{\"plan_id\":\"relay-cursor-order\",\"title\":\"relay-cursor-order\","
+        var planId = "p-" + Generators.letterStrings(6, 10).next().toLowerCase(Locale.ROOT);
+        var epic = "e-" + Generators.letterStrings(6, 10).next().toLowerCase(Locale.ROOT);
+        var firstName = "A" + Generators.letterStrings(4, 8).next();
+        var secondName = "B" + Generators.letterStrings(4, 8).next();
+        var plan = "{\"plan_id\":\"" + planId + "\",\"title\":\"" + planId + "\","
                             + "\"expected_surface\":[],\"dependencies\":[],\"status\":\"staged\"}";
-        var cut = EpicDecomposition.fromJson("{\"epic_id\":\"relay-hardening\",\"status\":\"check\",\"revision\":3,"
-                            + "\"workstreams\":[{\"id\":\"WS-1\",\"name\":\"Reconnect\",\"order\":1,"
-                            + "\"staged_plans\":[" + plan + "," + plan + "]}],\"findings\":[]}");
+        var cut = EpicDecomposition.fromJson("{\"epic_id\":\"" + epic + "\",\"status\":\"check\",\"revision\":3,"
+                            + "\"workstreams\":[{\"id\":\"WS-1\",\"name\":\"" + firstName + "\",\"order\":1,"
+                            + "\"staged_plans\":[" + plan + "," + plan + "]},"
+                            + "{\"id\":\"WS-2\",\"name\":\"" + secondName + "\",\"order\":2,"
+                            + "\"staged_plans\":[" + plan + "]}],\"findings\":[]}");
         var printed = new StringWriter();
 
         DecompositionSupport.printCut(new PrintWriter(printed, true), "en", cut);
 
-        var rows = printed.toString().lines().filter(line -> line.contains("relay-cursor-order")).toList();
+        var rows = printed.toString().lines().filter(line -> line.contains(planId)).toList();
+        var offered = DecompositionSupport.openRows(cut);
         assertAll(
-                            () -> assertEquals(2, rows.size(), printed.toString()),
-                            () -> assertTrue(rows.getFirst().contains("1)"), printed.toString()),
-                            () -> assertTrue(rows.getLast().contains("2)"), printed.toString()));
+                            () -> assertEquals(3, rows.size(), printed.toString()),
+                            () -> assertTrue(rows.get(0).contains("1)"), printed.toString()),
+                            () -> assertTrue(rows.get(1).contains("2)"), printed.toString()),
+                            () -> assertTrue(rows.get(2).contains("3)"), printed.toString()),
+                            // The row that is chosen names its own workstream, not the first one that holds an equal plan.
+                            () -> assertEquals(List.of(firstName, firstName, secondName),
+                                                offered.stream().map(row -> row.workstream().name()).toList()));
     }
 
     @TempDir

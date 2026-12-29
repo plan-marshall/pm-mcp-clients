@@ -557,6 +557,9 @@ class StartDialogueTest {
         assertAll(
                             () -> assertEquals(0, outcome.code(), outcome.rendered()),
                             () -> assertTrue(outcome.sent("create", "title", title), outcome.requests().toString()),
+                            // Enter alone keeps the title and the id, and both fields say so.
+                            () -> assertEquals(2, plain(outcome.rendered()).split("Keep\\? \\[Enter\\]   q\\) leave", -1).length - 1,
+                                                outcome.rendered()),
                             () -> assertTrue(outcome.rendered().contains("my-id has started"), outcome.rendered()));
     }
 

@@ -24,6 +24,7 @@ import de.planmarshall.api.decomposition.DecompositionInstructRequest;
 import de.planmarshall.api.decomposition.EpicDecomposition;
 import de.planmarshall.api.decomposition.InstructAction;
 import de.planmarshall.api.decomposition.StagedPlanRecord;
+import de.planmarshall.api.decomposition.WorkstreamRecord;
 import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.http.HttpResponse;
 import de.planmarshall.api.json.JsonTree;
@@ -437,6 +438,24 @@ final class DecompositionSupport {
     static List<StagedPlanRecord> openPlans(EpicDecomposition cut) {
         return cut.workstreams().stream().flatMap(workstream -> workstream.stagedPlans().stream())
                             .filter(DecompositionSupport::isOpen).toList();
+    }
+
+    /**
+     * A numbered row of the cut: a plan the decomposition may change, with the workstream it stands in.
+     *
+     * @param workstream the workstream of the row
+     * @param plan       the plan of the row
+     */
+    record OpenRow(WorkstreamRecord workstream, StagedPlanRecord plan) {
+    }
+
+    /**
+     * @param cut the cut
+     * @return the numbered rows of the cut, in the order their numbers name them
+     */
+    static List<OpenRow> openRows(EpicDecomposition cut) {
+        return cut.workstreams().stream().flatMap(workstream -> workstream.stagedPlans().stream()
+                            .filter(DecompositionSupport::isOpen).map(plan -> new OpenRow(workstream, plan))).toList();
     }
 
     /** Whether the decomposition may change a plan: these are the plans that carry a number. */

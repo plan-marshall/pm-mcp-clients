@@ -155,6 +155,34 @@ class HandlerInterruptExitCodeTest {
     }
 
     @Test
+    @DisplayName("the starting dialogue: its chat interrupted ends the verb with 130, not only the chat")
+    void startingDialogueChatInterrupt() throws Exception {
+        try (var runtime = MockRuntime.start(MockRuntimeConfig.builder()
+                                 .scenario(StandardScenarios.START_SOURCES).timing(MockTiming.ORDERED).build())) {
+            recordLiveRuntime(runtime);
+            var environment = new HashMap<>(runtime.environment());
+            environment.put("LANG", "en_US.UTF-8");
+            environment.put("USER", "operator");
+            var started = new OperatorContext(environment, runtime.base().getParent(), true,
+                                ClientEnvironment.capture(environment), virtual::terminal, null);
+            // h opens the chat of the entry from its sources.
+            virtual.type("h\n");
+
+            var code = interruptedAt("you   \u203a",
+                                () -> PmOperator.execute(started, new PrintWriter(out), new PrintWriter(err), "plan", "add",
+                                                    "--project", SCENARIO_PROJECT, "--description",
+                                                    Generators.letterStrings(8, 16).next()));
+
+            assertAll(
+                                () -> assertEquals(StartPrompt.EXIT_INTERRUPTED, code, out.toString()),
+                                // The sources are drawn once, before the chat: the verb does not go on behind it.
+                                () -> assertEquals(1, out.toString().split("What the plan starts from", -1).length - 1,
+                                                    out.toString()),
+                                () -> assertTrue(startedNothing(runtime), "the interrupt must not start the plan: " + out));
+        }
+    }
+
+    @Test
     @DisplayName("the settings dialogue: its group prompt interrupted leaves with 130")
     void settingsDialogueInterrupt() throws Exception {
         var server = fixture.start((request, response) -> {

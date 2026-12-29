@@ -185,10 +185,14 @@ final class EpicDecompositionDialogue {
             return instructDraft(current, InstructAction.REWRITE);
         }
         if (key("operator.actions.key.chat").equals(answer)) {
-            WorkChatDialogue.run(context, prompt, "epic-draft", epicId, null, false);
+            if (WorkChatDialogue.run(context, prompt, "epic-draft", epicId, null, false)
+                                == StartPrompt.EXIT_INTERRUPTED) {
+                // Ctrl+C in the chat ends the verb, not only the chat: the chat has said that it was left.
+                throw new StartPrompt.InterruptException(true);
+            }
             return readAgain(current);
         }
-        return openPlan(current, DecompositionSupport.openPlans(current).get(Integer.parseInt(answer) - 1));
+        return openPlan(current, DecompositionSupport.openRows(current).get(Integer.parseInt(answer) - 1));
     }
 
     /**
@@ -229,8 +233,9 @@ final class EpicDecompositionDialogue {
      * Shows one plan and asks what to do with it: edit it, or keep it as it is and go back to the cut. The
      * decomposition contract has no act that drops a plan, so no drop key is offered.
      */
-    private EpicDecomposition openPlan(EpicDecomposition cut, StagedPlanRecord plan) throws IOException {
-        printPlan(cut, plan);
+    private EpicDecomposition openPlan(EpicDecomposition cut, DecompositionSupport.OpenRow row) throws IOException {
+        var plan = row.plan();
+        printPlan(row);
         var keys = PromptKeys.of(prompt.locale()).key(key("operator.actions.key.keep"),
                             text("operator.actions.review.act.keep", Map.of()))
                             .key(key("operator.key.edit"), text("start.ready.edit", Map.of()))
@@ -304,13 +309,14 @@ final class EpicDecompositionDialogue {
         prompt.raw(drawn(writer -> DecompositionSupport.printCut(writer, prompt.locale(), cut)));
     }
 
-    private void printPlan(EpicDecomposition cut, StagedPlanRecord plan) {
+    private void printPlan(DecompositionSupport.OpenRow row) {
+        var plan = row.plan();
         prompt.raw("  " + clean(plan.planId()));
         field("decomposition.objective", plan.objective());
         field("decomposition.surface", String.join(", ", plan.expectedSurface()));
         field("decomposition.depends_on", String.join(", ", plan.dependencies()));
-        cut.workstreams().stream().filter(workstream -> workstream.stagedPlans().contains(plan)).findFirst()
-                            .ifPresent(this::workstream);
+        // The workstream of the row that was chosen, never one looked up by a plan equal to it.
+        workstream(row.workstream());
     }
 
     private void workstream(WorkstreamRecord workstream) {

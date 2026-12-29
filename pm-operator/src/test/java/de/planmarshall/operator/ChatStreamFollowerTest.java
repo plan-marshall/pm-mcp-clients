@@ -11,6 +11,7 @@ package de.planmarshall.operator;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -306,6 +307,17 @@ class ChatStreamFollowerTest {
         private final String third = "Third " + Generators.letterStrings(4, 8).next();
         private final String foreign = "Foreign " + Generators.letterStrings(4, 8).next();
         private final CountDownLatch settled = new CountDownLatch(1);
+        /** Whether the stream ends with the finished reply, or closes without it. */
+        private boolean completes = true;
+
+        /** Waits until that many events of the stream wait in the follower, without taking one. */
+        private static void awaitWaiting(ChatStreamFollower follower, int events) {
+            var deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+            while (follower.waiting() < events && System.nanoTime() < deadline) {
+                LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(20));
+            }
+            assertTrue(follower.waiting() >= events, "the stream brought " + follower.waiting() + " of " + events);
+        }
 
         /** Serves the events before the gate, waits where {@code gated}, and ends with the finished reply. */
         private void serve(List<String> beforeTheGate, boolean gated, List<String> afterTheGate) throws IOException {
@@ -317,8 +329,10 @@ class ChatStreamFollowerTest {
                             settled.await();
                         }
                         sendAll(stream, afterTheGate);
-                        stream.send(COMPLETED, eventData(COMPLETED,
-                                            message("C-1", "T-2", first + "\n" + second + "\n" + third)));
+                        if (completes) {
+                            stream.send(COMPLETED, eventData(COMPLETED,
+                                                message("C-1", "T-2", first + "\n" + second + "\n" + third)));
+                        }
                     } catch (InterruptedException _) {
                         Thread.currentThread().interrupt();
                     }
@@ -425,13 +439,9 @@ class ChatStreamFollowerTest {
                 var writing = writing(shown);
                 var awaited = new ChatStreamFollower.OpenReply("", second + "\n", true);
 
-                // Settling an empty queue takes nothing, so it is asked until the first piece has arrived.
+                // The start, the piece and the two foreign pieces sent with it wait; the chat is settled once.
+                awaitWaiting(follower, 4);
                 var held = follower.settleQueuedPieces("C-1", writing);
-                var deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
-                while (!awaited.equals(held) && System.nanoTime() < deadline) {
-                    LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(20));
-                    held = follower.settleQueuedPieces("C-1", writing);
-                }
                 var atTheRead = held;
                 settled.countDown();
                 var outcome = follower.followOpenReply(reader(), "C-1", writing, held, new HashSet<>());
@@ -451,13 +461,8 @@ class ChatStreamFollowerTest {
                 var writing = writing(shown);
                 var awaited = new ChatStreamFollower.OpenReply("", shown, true);
 
-                // Settling an empty queue takes nothing, so it is asked until the start has arrived.
+                awaitWaiting(follower, 1);
                 var held = follower.settleQueuedPieces("C-1", writing);
-                var deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
-                while (!awaited.equals(held) && System.nanoTime() < deadline) {
-                    LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(20));
-                    held = follower.settleQueuedPieces("C-1", writing);
-                }
                 var atTheRead = held;
                 settled.countDown();
                 var outcome = follower.followOpenReply(reader(), "C-1", writing, held, new HashSet<>());
@@ -465,6 +470,47 @@ class ChatStreamFollowerTest {
                 assertAll(
                                     () -> assertEquals(awaited, atTheRead),
                                     () -> assertShownOnce(outcome, 1));
+            }
+        }
+
+        @Test
+        @DisplayName("begun again with pieces that agree at first: the new text keeps its beginning")
+        void begunAgainAfterAPieceThatAgrees() throws Exception {
+            // The text the chat showed and the new one begin alike; the stream brings that beginning first.
+            var alike = first.substring(0, 4);
+            var shown = alike + Generators.letterStrings(4, 8).next() + "9";
+            serve(Arrays.asList((String) null), true,
+                                List.of(alike, first.substring(4) + "\n", second + "\n", third + "\n"));
+            try (var follower = open()) {
+                var writing = writing(shown);
+
+                awaitWaiting(follower, 1);
+                var held = follower.settleQueuedPieces("C-1", writing);
+                settled.countDown();
+                var outcome = follower.followOpenReply(reader(), "C-1", writing, held, new HashSet<>());
+
+                assertShownOnce(outcome, 1);
+            }
+        }
+
+        @Test
+        @DisplayName("ended by the stream without its completion: the begun line the chat showed is not lost")
+        void streamEndsWithoutCompletion() throws Exception {
+            var begun = "Begun " + Generators.letterStrings(4, 8).next();
+            completes = false;
+            serve(List.of(), false, List.of());
+            try (var follower = open()) {
+                awaitStreamEnd(follower);
+                var writing = writing(first + "\n" + begun);
+
+                var held = follower.settleQueuedPieces("C-1", writing);
+                var outcome = follower.followOpenReply(reader(), "C-1", writing, held, new HashSet<>());
+
+                var screen = String.join("\n", virtual.screen().lines());
+                assertAll(
+                                    () -> assertFalse(outcome.completedViaStream(), screen),
+                                    () -> assertEquals(1, times(screen, first), screen),
+                                    () -> assertEquals(1, times(screen, begun), screen));
             }
         }
 
