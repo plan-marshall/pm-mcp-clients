@@ -48,6 +48,7 @@ import de.planmarshall.api.onboarding.OnboardingAspect;
 import de.planmarshall.operator.dialogue.PromptKeys;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.Style;
+import de.planmarshall.operator.tui.TuiLayout;
 
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Model.CommandSpec;
@@ -1898,15 +1899,25 @@ public final class ConfigCommand implements Callable<Integer> {
 
         private void printChoice(PrintWriter out, String locale, DocumentsMode current) {
             out.println(MessageCatalogue.format(locale, "onboard.settings.documents.title", Map.of()));
-            int idx = 1;
+            // The name, with the mark of the mode that applies, is a column as wide as its longest
+            // cell, so every text starts at one position (08-transcripts-later.adoc).
+            var names = new ArrayList<String>();
+            int nameWidth = 0;
             for (var candidate : DocumentsMode.values()) {
-                var name = MessageCatalogue.format(locale,
-                                    DOCUMENTS_TEXT_PREFIX + candidate.wireValue(), Map.of());
+                var name = MessageCatalogue.format(locale, DOCUMENTS_TEXT_PREFIX + candidate.wireValue(), Map.of())
+                                    + (candidate == current ? " " + Glyphs.ARROW_LEFT : "");
+                names.add(name);
+                nameWidth = Math.max(nameWidth, TuiLayout.displayWidth(name));
+            }
+            int idx = 0;
+            for (var candidate : DocumentsMode.values()) {
+                var name = names.get(idx++);
                 var text = MessageCatalogue.format(locale,
                                     DOCUMENTS_TEXT_PREFIX + candidate.wireValue() + "_text", Map.of());
                 out.println(MessageCatalogue.format(locale, "onboard.settings.documents.row",
-                                    Map.of(INDEX, idx++, "name", name, "text", text))
-                                    + (candidate == current ? " " + Glyphs.ARROW_LEFT : ""));
+                                    Map.of(INDEX, idx, "name",
+                                                        name + " ".repeat(nameWidth - TuiLayout.displayWidth(name)),
+                                                        "text", text)));
             }
             out.flush();
         }

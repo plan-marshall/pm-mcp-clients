@@ -944,9 +944,8 @@ class ConfigCommandTest {
     @DisplayName("the rows of config cleanup start their values in one column (CR2-044)")
     void cleanupRowsAlign() throws Exception {
         serveSettings();
-        var days = String.valueOf(Generators.integers(30, 90).next());
 
-        int code = execute("config", "cleanup", "--plans", days, "--yes");
+        int code = execute("config", "cleanup", "--no-input");
         var offsets = new ArrayList<Integer>();
         for (var kind : List.of("plans", "epics", "logs", "reports", "unenrolled", "remind")) {
             var label = MessageCatalogue.format("en", "operator.cleanup.durations.kind." + kind, Map.of());
