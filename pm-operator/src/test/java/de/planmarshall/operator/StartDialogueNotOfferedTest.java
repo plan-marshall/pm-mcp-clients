@@ -9,7 +9,7 @@
  */
 package de.planmarshall.operator;
 
-import static de.planmarshall.operator.StartDialogueTest.run;
+import static de.planmarshall.operator.StartDialogueTest.runLeft;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -37,20 +37,20 @@ class StartDialogueNotOfferedTest {
     @DisplayName("the source list answers an unknown key, and x without a source, with the keys it offers")
     void sourceListKeys() throws Exception {
         var input = Generators.letterStrings(8, 12).next();
-        var rendered = run(StandardScenarios.START_SOURCES, input + "\nx\n?\nq\n",
+        var rendered = runLeft(StandardScenarios.START_SOURCES, input + "\nx\n?\nq\n",
                             "plan", "add", "--project", PROJECT);
         assertAll(
-                            () -> assertTrue(rendered.contains(input + " is not offered here: d, f"), rendered),
-                            () -> assertTrue(rendered.contains("x is not offered here: d, f"), rendered),
+                            () -> assertTrue(rendered.contains(input + " is not offered here: d, f, i"), rendered),
+                            () -> assertTrue(rendered.contains("x is not offered here: d, f, i"), rendered),
                             () -> assertTrue(rendered.contains("q, ?"), rendered),
-                            () -> assertTrue(rendered.contains("Type a key of the list"), rendered),
+                            () -> assertTrue(rendered.contains("A key adds a source of its kind."), rendered),
                             () -> assertTrue(rendered.contains("Left the start"), rendered));
     }
 
     @Test
     @DisplayName("Enter on a source list that cannot continue yet says so instead of drawing the list again silently")
     void enterWithoutASource() throws Exception {
-        var rendered = run(StandardScenarios.START_SOURCES, "\nq\n",
+        var rendered = runLeft(StandardScenarios.START_SOURCES, "\nq\n",
                             "plan", "add", "--project", PROJECT);
         assertAll(
                             () -> assertTrue(rendered.contains("Enter does nothing here; type one of the keys."), rendered),
@@ -61,12 +61,12 @@ class StartDialogueNotOfferedTest {
     @Test
     @DisplayName("copy or move takes only 1, 2, a and Enter: the wire word is not a key and q copies nothing")
     void documentsMode() throws Exception {
-        var rendered = run(StandardScenarios.START_SOURCES, "f\ndoc.md\n\nmove\n1\nq\n",
+        var rendered = runLeft(StandardScenarios.START_SOURCES, "f\ndoc.md\n\nmove\n1\nq\n",
                             "plan", "add", "--project", PROJECT);
-        var left = run(StandardScenarios.START_SOURCES, "f\ndoc.md\n\nq\n",
+        var left = runLeft(StandardScenarios.START_SOURCES, "f\ndoc.md\n\nq\n",
                             "plan", "add", "--project", PROJECT);
         assertAll(
-                            () -> assertTrue(rendered.contains("move is not offered here: 1-2, a, q"), rendered),
+                            () -> assertTrue(rendered.contains("move is not offered here: Enter, 1-2, a, q, ?"), rendered),
                             () -> assertTrue(rendered.contains("copied"), rendered),
                             () -> assertFalse(rendered.contains("moved"), rendered),
                             () -> assertFalse(left.contains("copied"), left),
@@ -76,7 +76,7 @@ class StartDialogueNotOfferedTest {
     @Test
     @DisplayName("a failed source is not used anyway and a flagged one not accepted as unscreened")
     void pendingSourceKeys() throws Exception {
-        var rendered = run(StandardScenarios.START_ISSUE_FAILED, "u\nr\na\nq\n",
+        var rendered = runLeft(StandardScenarios.START_ISSUE_FAILED, "u\nr\na\nq\n",
                             "plan", "add", "--project", PROJECT, "--entry", "ent-3f9a2c41");
         assertAll(
                             () -> assertTrue(rendered.contains("u is not offered here: t, r, q"), rendered),
@@ -89,11 +89,11 @@ class StartDialogueNotOfferedTest {
     @DisplayName("a number beyond the sources removes nothing and asks again")
     void removeBeyondTheList() throws Exception {
         var number = Generators.integers(2, 99).next();
-        var rendered = run(StandardScenarios.START_SOURCES,
+        var rendered = runLeft(StandardScenarios.START_SOURCES,
                             "d\nA change\n\nx\n" + number + "\n1\nq\n",
                             "plan", "add", "--project", PROJECT);
         assertAll(
-                            () -> assertTrue(rendered.contains(number + " is not offered here: 1, q"), rendered),
+                            () -> assertTrue(rendered.contains(number + " is not offered here: 1, b, q, ?"), rendered),
                             () -> assertTrue(rendered.contains("Left the start"), rendered));
     }
 
@@ -101,10 +101,10 @@ class StartDialogueNotOfferedTest {
     @DisplayName("the ready step answers an unknown key and leaves on q without starting")
     void readyKeys() throws Exception {
         var input = Generators.letterStrings(8, 12).next();
-        var rendered = run(StandardScenarios.START_SOURCES, "d\nA change\n\n\n" + input + "\nq\n",
+        var rendered = runLeft(StandardScenarios.START_SOURCES, "d\nA change\n\n\n" + input + "\nq\n",
                             "plan", "add", "--project", PROJECT);
         assertAll(
-                            () -> assertTrue(rendered.contains(input + " is not offered here: e, q, ?"), rendered),
+                            () -> assertTrue(rendered.contains(input + " is not offered here: Enter, e, q, ?"), rendered),
                             () -> assertFalse(rendered.contains("has started"), rendered),
                             () -> assertTrue(rendered.contains("Left the start"), rendered));
     }
@@ -113,7 +113,7 @@ class StartDialogueNotOfferedTest {
     @DisplayName("a number beyond the recipes chooses nothing")
     void recipeBeyondTheList() throws Exception {
         var number = Generators.integers(6, 99).next();
-        var rendered = run(StandardScenarios.START_SOURCES, number + "\nq\n",
+        var rendered = runLeft(StandardScenarios.START_SOURCES, number + "\nq\n",
                             "recipe", "run", "--project", PROJECT);
         assertAll(
                             () -> assertTrue(rendered.contains(number + " is not offered here: 1-5, q"), rendered),
@@ -124,10 +124,10 @@ class StartDialogueNotOfferedTest {
     @DisplayName("q at a recipe's parameters leaves without sending them, and an unknown answer sends nothing")
     void recipeParameterKeys() throws Exception {
         var input = Generators.letterStrings(8, 12).next();
-        var rendered = run(StandardScenarios.START_SOURCES, "2\n" + input + "\nq\n",
+        var rendered = runLeft(StandardScenarios.START_SOURCES, "2\n" + input + "\nq\n",
                             "recipe", "run", "--project", PROJECT);
         assertAll(
-                            () -> assertTrue(rendered.contains(input + " is not offered here: 1"), rendered),
+                            () -> assertTrue(rendered.contains(input + " is not offered here: Enter, 1, b, q, ?"), rendered),
                             () -> assertTrue(rendered.contains("b, q, ?"), rendered),
                             () -> assertFalse(rendered.contains("e) edit"), rendered),
                             () -> assertTrue(rendered.contains("Left the start"), rendered));
@@ -137,7 +137,7 @@ class StartDialogueNotOfferedTest {
     @DisplayName("a recipe that cannot run offers only b and q")
     void blockedRecipeKeys() throws Exception {
         var input = Generators.letterStrings(8, 12).next();
-        var rendered = run(StandardScenarios.START_SOURCES, input + "\nq\n",
+        var rendered = runLeft(StandardScenarios.START_SOURCES, input + "\nq\n",
                             "recipe", "run", "no-modules", "--project", PROJECT);
         assertAll(
                             () -> assertTrue(rendered.contains(input + " is not offered here: b, q"), rendered),
@@ -148,7 +148,7 @@ class StartDialogueNotOfferedTest {
     @DisplayName("a number beyond the adoptable epics adopts nothing")
     void adoptionBeyondTheList() throws Exception {
         var number = Generators.integers(3, 99).next();
-        var rendered = run(StandardScenarios.START_EPIC_ADOPT, number + "\nq\n",
+        var rendered = runLeft(StandardScenarios.START_EPIC_ADOPT, number + "\nq\n",
                             "epic", "add", "--project", PROJECT);
         assertAll(
                             () -> assertTrue(rendered.contains(number + " is not offered here: 1-2, n, q, ?"),
@@ -161,7 +161,7 @@ class StartDialogueNotOfferedTest {
     @DisplayName("a failed adoption answers an unknown key and leaves on q")
     void adoptionFailedKeys() throws Exception {
         var input = Generators.letterStrings(8, 12).next();
-        var rendered = run(StandardScenarios.START_EPIC_ADOPT, input + "\nq\n",
+        var rendered = runLeft(StandardScenarios.START_EPIC_ADOPT, input + "\nq\n",
                             "epic", "add", "--project", PROJECT, "--entry", "ent-7a2e4f01",
                             "--adopt", "storage-migration");
         assertAll(

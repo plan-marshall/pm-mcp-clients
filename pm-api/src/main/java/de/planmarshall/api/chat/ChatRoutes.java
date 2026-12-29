@@ -59,6 +59,33 @@ public final class ChatRoutes {
     }
 
     /**
+     * @param epicId the epic's id
+     * @return the routes of the chat about the draft of the epic's decomposition
+     */
+    public static ChatRoutes decomposition(String epicId) {
+        return new ChatRoutes(epicPath(epicId) + "/decomposition");
+    }
+
+    /**
+     * @param epicId   the epic's id
+     * @param register the register, {@code findings} or {@code watches}
+     * @return the routes of the chat about a whole register of the epic's review
+     */
+    public static ChatRoutes register(String epicId, String register) {
+        return new ChatRoutes(epicPath(epicId) + "/registers/" + segment(register, "register"));
+    }
+
+    /**
+     * @param epicId   the epic's id
+     * @param register the register the item stands in
+     * @param itemId   the item's id
+     * @return the routes of the chat about one item of the epic's review
+     */
+    public static ChatRoutes registerItem(String epicId, String register, String itemId) {
+        return new ChatRoutes(register(epicId, register).subject() + "/items/" + segment(itemId, "itemId"));
+    }
+
+    /**
      * @param entryId the entry's id
      * @return the routes of a start entry's chat
      */

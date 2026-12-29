@@ -412,7 +412,8 @@ public final class RolesCommand implements Callable<Integer> {
         private Consent confirm(PrintWriter out, String locale) throws IOException {
             var yesKey = locale.toLowerCase(Locale.ROOT).startsWith("de") ? "j" : "y";
             var prompt = AsciiOutput.text(context, text(locale, "operator.roles.qualify.confirm") + "  "
-                                + text(locale, "operator.dialogue.consent.prompt_yn") + " " + Glyphs.CHEVRON + " ");
+                                + text(locale, "operator.dialogue.consent.prompt_yn") + "   " + ChoicePrompt.leaveKey(locale) + ") "
+                                + text(locale, "operator.dialogue.leave") + "   " + Glyphs.CHEVRON + " ");
             try (var lease = context.openTerminal()) {
                 var reader = LineReaderBuilder.builder().terminal(lease.terminal()).build();
                 while (true) {

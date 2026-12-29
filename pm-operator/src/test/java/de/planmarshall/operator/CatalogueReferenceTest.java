@@ -9,15 +9,20 @@
  */
 package de.planmarshall.operator;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import de.cuioss.test.generator.Generators;
+import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Properties;
 import java.util.Set;
 import java.util.TreeSet;
@@ -39,6 +44,7 @@ import org.junit.jupiter.params.provider.MethodSource;
  * a text would be printed as it is named.
  */
 @DisplayName("no key of the terminal's texts is without a use")
+@EnableGeneratorController
 class CatalogueReferenceTest {
 
     private static final Pattern FAMILIES = Pattern.compile(
@@ -72,6 +78,47 @@ class CatalogueReferenceTest {
         missing.removeAll(keys(locale));
 
         assertEquals(Set.of(), missing);
+    }
+
+    @Test
+    @DisplayName("each text of the terminal its code names is in the packs, or is the stem of the keys it composes")
+    void everyNamedTextExists() throws Exception {
+        var packed = packed("en");
+        var named = Pattern.compile("\"(operator\\.[\\w.-]+)\"");
+        var missing = new TreeSet<String>();
+        for (var source : productionFiles()) {
+            named.matcher(Files.readString(source)).results().map(match -> match.group(1))
+                                .filter(key -> !isPacked(key, packed)).forEach(missing::add);
+        }
+
+        assertEquals(Set.of(), missing);
+    }
+
+    @Test
+    @DisplayName("a whole key is in the packs itself: a longer key that begins with it does not stand for it")
+    void aLongerKeyIsNoneOfTheNamedOne() {
+        // Two keys of no catalogue: one whole, one below a stem. The first letters keep the two apart.
+        var whole = "operator.w" + Generators.letterStrings(4, 8).next().toLowerCase(Locale.ROOT);
+        var stem = "operator.s" + Generators.letterStrings(4, 8).next().toLowerCase(Locale.ROOT);
+        var packed = Set.of(whole + "_slot", stem + ".back");
+
+        assertAll(
+                            () -> assertFalse(isPacked(whole, packed)),
+                            () -> assertTrue(isPacked(whole + "_slot", packed)),
+                            () -> assertTrue(isPacked(stem + ".", packed)),
+                            () -> assertTrue(isPacked(stem, packed)),
+                            () -> assertFalse(isPacked(stem + "s", packed)));
+    }
+
+    /**
+     * @param key    a text of the catalogue as production code names it
+     * @param packed the keys of the packs
+     * @return whether the packs hold the key itself, or keys below it: a stem ends where a part of a key
+     *         ends, so a key that only begins with the same letters is not below it
+     */
+    private static boolean isPacked(String key, Set<String> packed) {
+        var stem = key.endsWith(".") ? key : key + ".";
+        return packed.contains(key) || packed.stream().anyMatch(text -> text.startsWith(stem));
     }
 
     @Test
@@ -109,6 +156,12 @@ class CatalogueReferenceTest {
     }
 
     private static Set<String> keys(String locale) throws IOException {
+        var keys = packed(locale);
+        keys.removeIf(key -> !FAMILIES.matcher(key).matches());
+        return keys;
+    }
+
+    private static Set<String> packed(String locale) throws IOException {
         var keys = new TreeSet<String>();
         try (Stream<Path> packs = Files.list(Path.of("../pm-api/src/main/resources/messages"))) {
             for (var pack : packs.filter(path -> path.toString().endsWith("." + locale + ".properties")).toList()) {
@@ -119,7 +172,6 @@ class CatalogueReferenceTest {
                 keys.addAll(properties.stringPropertyNames());
             }
         }
-        keys.removeIf(key -> !FAMILIES.matcher(key).matches());
         return keys;
     }
 

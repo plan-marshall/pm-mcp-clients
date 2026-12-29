@@ -30,6 +30,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Stream;
@@ -46,6 +47,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * The one state dialogue ({@code CLI-UC-S-06}): a fake runtime reports three states, and the
@@ -769,6 +771,36 @@ class StateDialogueTest {
     }
 
     @Test
+    @DisplayName("a list and a value that may stay open say what Enter does (03-dialogues: a prompt without [Enter] has nothing on it)")
+    void fieldsNameWhatEnterDoes() throws Exception {
+        // The two values of the fields; their first letters keep one from being the other.
+        var first = "a" + Generators.letterStrings(4, 8).next().toLowerCase(Locale.ROOT);
+        var second = "b" + Generators.letterStrings(4, 8).next().toLowerCase(Locale.ROOT);
+        var frame = StateDialogue.fromJson("""
+                            {"state":"form.enter","operator":{"state":{"state_id":"form.enter","kind":"operator_wait"},
+                              "facts":{"summary":"Enter form","marked":["alpha"]},
+                              "links":[{"id":"submit","rel":"submit","method":"POST","preselected":true,
+                                "params":{"open":"enum[alpha|beta]?","marked":"list<enum[alpha|beta]>",
+                                  "none":"list<enum[alpha|beta]>","passed":"list<enum[alpha|beta]>?"}}]}}
+                            """.replace("alpha", first).replace("beta", second), 7, false);
+        var source = new RecordingSource(frame, completed());
+        var writer = new StringWriter();
+
+        dialogue(source, "\n\n\n\n\n", writer).run();
+
+        var body = source.bodies.getFirst();
+        var drawn = writer.toString();
+        assertAll(
+                            () -> assertFalse(body.containsKey("open"), body.toString()),
+                            () -> assertEquals(List.of(first), body.get("marked")),
+                            () -> assertEquals(List.of(), body.get("none")),
+                            () -> assertFalse(body.containsKey("passed"), body.toString()),
+                            () -> assertEquals(2, drawn.split("Skip\\? \\[Enter\\]", -1).length - 1, drawn),
+                            () -> assertTrue(drawn.contains("Take the marked ones? [Enter]"), drawn),
+                            () -> assertTrue(drawn.contains("Take none? [Enter]"), drawn));
+    }
+
+    @Test
     @DisplayName("typed parameters accept names, optional types, retried toggles and list facts")
     void typedParametersAcceptNamesOptionalTypesAndFacts() throws Exception {
         var frame = StateDialogue.fromJson("""
@@ -797,6 +829,60 @@ class StateDialogueTest {
                             () -> assertEquals(List.of(), body.get("blank")),
                             () -> assertEquals(List.of("one", "three", "seven"), body.get("roles")),
                             () -> assertEquals(List.of("claude"), body.get("harnesses")));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '|', value = {
+                        "text                       | Name   q) leave   ?",
+                        "int                        | Name   q) leave   ?",
+                        "enum[alpha,beta]           | Name   1) alpha   2) beta   q) leave   ?",
+                        "list<enum[alpha,beta]>     | Name   Take none? [Enter]   1) [ ] alpha   2) [ ] beta   q) leave   ?",
+                        "list<text>                 | Name   Take none? [Enter]   q) leave   ?",
+                        "text?                      | Name   Skip? [Enter]   q) leave   ?",
+                        "int?                       | Name   Skip? [Enter]   q) leave   ?",
+                        "list<text>?                | Name   Skip? [Enter]   q) leave   ?"})
+    @DisplayName("CR2-137: a field names leave and ?, and ? explains instead of becoming the value")
+    void fieldNamesLeaveAndHelp(String type, String prompt) throws Exception {
+        var frame = StateDialogue.fromJson("""
+                            {"state":"form.one","operator":{"state":{"state_id":"form.one","kind":"operator_wait"},
+                              "facts":{"summary":"One field"},
+                              "links":[{"id":"submit","rel":"submit","method":"POST","preselected":true,
+                                "params":{"name":"%s"}}]}}
+                            """.formatted(type.replace(',', '|')), 7, false);
+        var source = new RecordingSource(frame, completed());
+        var writer = new StringWriter();
+
+        var dialogue = dialogue(source, "\n?\nq\n", writer);
+
+        assertThrows(StartPrompt.StartLeftException.class, dialogue::run);
+
+        var shown = writer.toString();
+        assertAll(
+                            () -> assertTrue(shown.contains(prompt), shown),
+                            () -> assertTrue(shown.contains("q) leave   ?   \u203a"), shown),
+                            () -> assertTrue(shown.contains("Type the value and press Enter"), shown),
+                            () -> assertTrue(source.sent.isEmpty(), source.sent.toString()));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"enum[alpha,beta]", "list<enum[alpha,beta]>"})
+    @DisplayName("CR2-326: an input a list does not offer is answered with every key that works")
+    void listNamesEveryKey(String type) throws Exception {
+        var frame = StateDialogue.fromJson("""
+                            {"state":"form.one","operator":{"state":{"state_id":"form.one","kind":"operator_wait"},
+                              "facts":{"summary":"One field"},
+                              "links":[{"id":"submit","rel":"submit","method":"POST","preselected":true,
+                                "params":{"name":"%s"}}]}}
+                            """.formatted(type.replace(',', '|')), 7, false);
+        var writer = new StringWriter();
+        var input = Generators.letterStrings(8, 12).next();
+
+        var dialogue = dialogue(new RecordingSource(frame, completed()), "\n" + input + "\nq\n", writer);
+
+        assertThrows(StartPrompt.StartLeftException.class, dialogue::run);
+
+        assertTrue(writer.toString().contains(input + " is not offered here: "
+                            + (type.startsWith("list") ? "Enter, 1, 2, q, ?" : "1, 2, q, ?")), writer.toString());
     }
 
     @Test

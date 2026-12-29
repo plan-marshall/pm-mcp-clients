@@ -91,6 +91,13 @@ class ConfigCommandTest {
         }
     }
 
+    /** What the terminal shows: the prompts, which the command's own output does not hold. */
+    private final ByteArrayOutputStream terminal = new ByteArrayOutputStream();
+
+    private String prompts() {
+        return TestText.plain(terminal.toString(StandardCharsets.UTF_8));
+    }
+
     private int execute(String... args) {
         return executeWithTyped(TYPED, args);
     }
@@ -99,7 +106,7 @@ class ConfigCommandTest {
         var input = new ByteArrayInputStream(typed.getBytes(StandardCharsets.UTF_8));
         var context = new OperatorContext(fixture.environment(), tempDir, true,
                             ClientEnvironment.capture(fixture.environment()),
-                            () -> new DumbTerminal(input, new ByteArrayOutputStream()), null);
+                            () -> new DumbTerminal(input, terminal), null);
         return PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), args);
     }
 
@@ -1127,7 +1134,7 @@ class ConfigCommandTest {
         var text = out.toString();
         assertAll(
                             () -> assertEquals(0, code, text),
-                            () -> assertTrue(text.contains("d) remove its own values"), text),
+                            () -> assertTrue(prompts().contains("d) remove its own values"), prompts()),
                             () -> assertEquals(1, deleted.size(), deleted.toString()),
                             () -> assertTrue(deleted.get(0).contains("/project/cleanup.plans_after_days"), deleted.get(0)));
     }
@@ -1231,7 +1238,7 @@ class ConfigCommandTest {
 
         int code = executeWithTyped("remind\n\n\n", "config", "cleanup");
 
-        var dayPrompts = out.toString().lines().filter(line -> line.contains("days, at least")).toList();
+        var dayPrompts = prompts().lines().filter(line -> line.contains("days, at least")).toList();
         assertAll(
                             () -> assertEquals(0, code, err.toString()),
                             () -> assertFalse(dayPrompts.isEmpty(), out.toString()),

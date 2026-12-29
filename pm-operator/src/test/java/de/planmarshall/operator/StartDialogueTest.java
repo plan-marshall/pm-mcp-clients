@@ -23,9 +23,11 @@ import java.io.StringWriter;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 
@@ -69,9 +71,15 @@ class StartDialogueTest {
     /** The text of the role's second reply in the mock's scripted conversation, the first one sent here. */
     private static final String REPLY = "Here is what I would change.";
     /** The end of the row that names the keys of a proposal read back, after which its answer is typed. */
-    private static final String READ_BACK_KEYS = "r) reject   ?";
+    private static final String READ_BACK_KEYS = "r) reject   q) leave   ?";
     /** The changed text of the proposal that reply makes about the entry's description. */
     private static final String NEW_PROPOSAL = "Fix the relay's reconnect: keep the cursor across a restart.";
+
+    /** Whether the sources' prompt was drawn with the chat among its keys, behind what Enter takes. */
+    private static boolean offersChat(String rendered) {
+        var enter = rendered.indexOf("Continue? [Enter]");
+        return enter >= 0 && rendered.indexOf("h) Chat", enter) > enter;
+    }
 
     @Test
     @DisplayName("plan add applies its arguments and starts without asking")
@@ -91,8 +99,8 @@ class StartDialogueTest {
                             "plan", "add", "--project", PROJECT, "--no-input");
         assertAll(
                             () -> assertEquals(StartDialogue.EXIT_MISSING_INPUT, outcome.code()),
-                            () -> assertTrue(outcome.rendered().contains("start.sources needs"), outcome.rendered()),
-                            () -> assertTrue(outcome.rendered().contains("\"state\":\"start.sources\""),
+                            () -> assertTrue(outcome.rendered().contains("Needs a choice: --description <text>|--document <path>|--issue <issue>"), outcome.rendered()),
+                            () -> assertTrue(outcome.rendered().contains("The entry is kept; go on with pm-operator plan add --entry "),
                                                 outcome.rendered()));
     }
 
@@ -107,6 +115,22 @@ class StartDialogueTest {
                             () -> assertEquals(0, outcome.code(), outcome.rendered()),
                             () -> assertTrue(outcome.sent("add_description", "text", description), outcome.requests().toString()),
                             () -> assertTrue(outcome.rendered().contains("has started"), outcome.rendered()));
+    }
+
+    @Test
+    @DisplayName("CR2-137: the first line of the description names leave and ?; the lines after it are text")
+    void descriptionNamesLeave() throws Exception {
+        var first = Generators.letterStrings(12, 24).next();
+
+        var left = runWithCode(StandardScenarios.START_SOURCES, "d\n?\nq\n", "plan", "add", "--project", PROJECT);
+        var added = runWithCode(StandardScenarios.START_SOURCES, "d\n" + first + "\nq\n\n\n\n",
+                            "plan", "add", "--project", PROJECT);
+
+        assertAll(
+                            () -> assertEquals(3, left.code(), left.rendered()),
+                            () -> assertTrue(left.rendered().contains("q) leave   ?   \u203a ?"), left.rendered()),
+                            () -> assertFalse(left.requests().toString().contains("add_description"), left.requests().toString()),
+                            () -> assertTrue(added.sent("add_description", "text", first + "\nq"), added.requests().toString()));
     }
 
     @Test
@@ -217,7 +241,7 @@ class StartDialogueTest {
                             "plan", "add", "--project", PROJECT);
         var rendered = plain(outcome.rendered());
         var preview = rendered.indexOf("Local changes of " + PROJECT + " against main");
-        var question = rendered.indexOf("Add the local changes? [Enter]   n) not now   ?");
+        var question = rendered.indexOf("Add the local changes? [Enter]   n) Not now   q) leave   ?");
         assertAll(
                             () -> assertTrue(preview > 0, rendered),
                             () -> assertTrue(rendered.substring(preview, question).lines()
@@ -235,7 +259,7 @@ class StartDialogueTest {
                             "plan", "add", "--project", PROJECT);
         var rendered = plain(outcome.rendered());
         assertAll(
-                            () -> assertTrue(rendered.contains("z is not offered here: Enter, n, ?, q"), rendered),
+                            () -> assertTrue(rendered.contains("z is not offered here: Enter, n, q, ?"), rendered),
                             () -> assertFalse(outcome.requests().stream()
                                                                     .anyMatch(request -> request.target().endsWith("/links/add_local_changes")),
                                                 rendered),
@@ -243,7 +267,7 @@ class StartDialogueTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @CsvSource({"b,back to the project", "f,Follow it"})
+    @CsvSource({"b,Back to the project", "f,Follow it"})
     @DisplayName("after a start both ways on have a key, and an unknown key is answered")
     void startedOffersFollowAndBack(String key, String label) throws Exception {
         var description = Generators.letterStrings(8, 16).next();
@@ -255,14 +279,30 @@ class StartDialogueTest {
                             outcome.requests().size());
         assertAll(
                             () -> assertEquals(0, outcome.code(), rendered),
-                            () -> assertTrue(rendered.contains("    f) Follow it   b) back to the project   ?"), rendered),
+                            () -> assertTrue(rendered.contains("f) Follow it   b) Back to the project   q) leave [Enter]   ?"),
+                                                rendered),
                             () -> assertTrue(rendered.contains(key + ") " + label), rendered),
-                            () -> assertTrue(rendered.contains("z is not offered here: f, b, ?"), rendered),
+                            () -> assertTrue(rendered.contains("z is not offered here: Enter, f, b, q, ?"), rendered),
                             () -> assertEquals("f".equals(key), after.stream()
                                                 .anyMatch(request -> request.target().startsWith("/api/v1/plans/")), rendered),
                             () -> assertEquals("b".equals(key), after.stream()
                                                 .anyMatch(request -> request.target().startsWith("/api/v1/projects")), rendered),
                             () -> assertFalse(rendered.contains("Left the start"), rendered));
+    }
+
+    @Test
+    @DisplayName("Enter after a start leaves quietly, as the prompt says, and opens nothing")
+    void startedLeavesOnEnter() throws Exception {
+        var description = Generators.letterStrings(8, 16).next();
+        var outcome = runWithCode(StandardScenarios.START_SOURCES, "d\n" + description + "\n\n\n\n\n",
+                            "plan", "add", "--project", PROJECT);
+        var rendered = plain(outcome.rendered());
+        assertAll(
+                            () -> assertEquals(0, outcome.code(), rendered),
+                            () -> assertFalse(rendered.contains("Enter does nothing here"), rendered),
+                            () -> assertFalse(rendered.contains("Left the start"), rendered),
+                            () -> assertTrue(outcome.requests().getLast().target().endsWith("/links/create"),
+                                                outcome.requests().toString()));
     }
 
     @Test
@@ -274,6 +314,29 @@ class StartDialogueTest {
         assertAll(
                             () -> assertTrue(rendered.contains("has started"), rendered),
                             () -> assertFalse(rendered.contains("Left the start"), rendered));
+    }
+
+    @Test
+    @DisplayName("the prompt of a field wraps between its keys on a narrow terminal, never inside one")
+    void fieldPromptWrapsBetweenItsKeys() throws Exception {
+        // 24 cells of label and the separator end three cells before the row does: the leave key would break.
+        var label = Generators.letterStrings(24, 24).next();
+        var drawn = new StringWriter();
+        try (var screen = VirtualScreenTerminal.create(30, 12)) {
+            screen.alsoWriteTo(drawn);
+            screen.type(Generators.letterStrings(2, 3).next() + "\n");
+            var environment = Map.of("LANG", "en_US.UTF-8");
+            var context = new OperatorContext(environment, Path.of("."), true, ClientEnvironment.capture(environment),
+                                screen::terminal, null);
+
+            new StartPrompt(context, new PrintWriter(drawn, true), "en", false)
+                                .askField(label, "state", "need", null, null);
+
+            var rows = screen.screen().lines();
+            assertAll(
+                                () -> assertTrue(rows.stream().anyMatch(row -> row.strip().equals(label)), rows.toString()),
+                                () -> assertTrue(rows.stream().anyMatch(row -> row.startsWith("q) leave")), rows.toString()));
+        }
     }
 
     @Test
@@ -380,7 +443,7 @@ class StartDialogueTest {
                             "--description", Generators.letterStrings(8, 16).next()));
         assertAll(
                             () -> assertTrue(rendered.contains("has started"), rendered),
-                            () -> assertTrue(rendered.contains("Left [3/3] Decomposition of "), rendered),
+                            () -> assertTrue(rendered.contains("Left the decomposition of "), rendered),
                             () -> assertFalse(rendered.contains("Left the start"), rendered));
     }
 
@@ -391,7 +454,7 @@ class StartDialogueTest {
                             "epic", "add", "--project", PROJECT, "--entry", "ent-7a2e4f01",
                             "--adopt", "storage-migration");
         assertAll(
-                            () -> assertEquals(0, outcome.code(), outcome.rendered()),
+                            () -> assertEquals(3, outcome.code(), outcome.rendered()),
                             () -> assertFalse(outcome.rendered().contains("adopted from the ledger"), outcome.rendered()),
                             () -> assertTrue(outcome.rendered().contains("cannot be adopted"), outcome.rendered()),
                             () -> assertTrue(outcome.rendered().contains("Abandoned"), outcome.rendered()));
@@ -494,6 +557,9 @@ class StartDialogueTest {
         assertAll(
                             () -> assertEquals(0, outcome.code(), outcome.rendered()),
                             () -> assertTrue(outcome.sent("create", "title", title), outcome.requests().toString()),
+                            // Enter alone keeps the title and the id, and both fields say so.
+                            () -> assertEquals(2, plain(outcome.rendered()).split("Keep\\? \\[Enter\\]   q\\) leave", -1).length - 1,
+                                                outcome.rendered()),
                             () -> assertTrue(outcome.rendered().contains("my-id has started"), outcome.rendered()));
     }
 
@@ -521,7 +587,7 @@ class StartDialogueTest {
     @Test
     @DisplayName("an epic starts new instead of adopting")
     void epicAdoptionStartsNew() throws Exception {
-        var rendered = run(StandardScenarios.START_EPIC_ADOPT, "n\nq\n",
+        var rendered = runLeft(StandardScenarios.START_EPIC_ADOPT, "n\nq\n",
                             "epic", "add", "--project", PROJECT);
         assertAll(
                             () -> assertTrue(rendered.contains("What the epic starts from"), rendered),
@@ -531,7 +597,7 @@ class StartDialogueTest {
     @Test
     @DisplayName("a failed adoption can be tried again")
     void epicAdoptionRetry() throws Exception {
-        var rendered = run(StandardScenarios.START_EPIC_ADOPT, "t\nq\n",
+        var rendered = runLeft(StandardScenarios.START_EPIC_ADOPT, "t\nq\n",
                             "epic", "add", "--project", PROJECT, "--entry", "ent-7a2e4f01",
                             "--adopt", "storage-migration");
         assertAll(
@@ -547,7 +613,7 @@ class StartDialogueTest {
                             "epic", "add", "--project", PROJECT, "--title", "Relay hardening");
         assertAll(
                             () -> assertTrue(rendered.contains("draft"), rendered),
-                            () -> assertTrue(rendered.contains("Left [3/3] Decomposition of relay-hardening"), rendered));
+                            () -> assertTrue(rendered.contains("Left the decomposition of relay-hardening"), rendered));
     }
 
     @Test
@@ -558,7 +624,7 @@ class StartDialogueTest {
                             "epic", "add", "--project", PROJECT, "--title", "Relay hardening");
         assertAll(
                             () -> assertTrue(rendered.contains("relay-docs"), rendered),
-                            () -> assertTrue(rendered.contains("Left [3/3] Decomposition of relay-hardening"), rendered));
+                            () -> assertTrue(rendered.contains("Left the decomposition of relay-hardening"), rendered));
     }
 
     @Test
@@ -570,13 +636,13 @@ class StartDialogueTest {
                             "epic", "add", "--project", PROJECT, "--title", "Relay hardening");
         assertAll(
                             () -> assertTrue(rendered.contains("old against new"), rendered),
-                            () -> assertTrue(rendered.contains("Left [3/3] Decomposition of relay-hardening"), rendered));
+                            () -> assertTrue(rendered.contains("Left the decomposition of relay-hardening"), rendered));
     }
 
     @Test
     @DisplayName("a recipe whose parameter has no option can only go back")
     void recipeBlockedParameter() throws Exception {
-        var rendered = run(StandardScenarios.START_SOURCES, "b\nq\n",
+        var rendered = runLeft(StandardScenarios.START_SOURCES, "b\nq\n",
                             "recipe", "run", "no-modules", "--project", PROJECT);
         assertAll(
                             () -> assertTrue(rendered.contains("none the recipe can work on"), rendered),
@@ -603,7 +669,7 @@ class StartDialogueTest {
     @Test
     @DisplayName("chat is announced as unavailable while no source is stored")
     void chatUnavailable() throws Exception {
-        var rendered = run(StandardScenarios.START_SOURCES, "h\nq\n",
+        var rendered = runLeft(StandardScenarios.START_SOURCES, "h\nq\n",
                             "plan", "add", "--project", PROJECT);
         assertAll(
                             () -> assertTrue(rendered.contains("Chat is not available yet"), rendered),
@@ -613,13 +679,13 @@ class StartDialogueTest {
     @Test
     @DisplayName("h opens the entry's chat in the shared dialogue and reads its transcript")
     void chatOpensAndReads() throws Exception {
-        var rendered = run(START_CHAT, "h\nq\nq\n",
+        var rendered = runLeft(START_CHAT, "h\nq\nq\n",
                             "plan", "add", "--project", PROJECT, "--entry", CHAT_ENTRY);
         assertAll(
                             () -> assertTrue(rendered.contains(
                                                                     "Chat · a new plan in " + PROJECT + " · with refine · the request"),
                                                 rendered),
-                            () -> assertTrue(rendered.contains("an empty line leaves it"), rendered),
+                            () -> assertFalse(rendered.contains("leaves it"), "Enter accepts while a proposal is open: " + rendered),
                             () -> assertTrue(rendered.contains("What did you understand, and what is unclear?"),
                                                 rendered),
                             () -> assertTrue(rendered.contains("A provider that reads Codeberg issues"), rendered),
@@ -680,7 +746,7 @@ class StartDialogueTest {
                             "plan", "add", "--project", PROJECT, "--entry", CHAT_ENTRY);
         var rendered = outcome.rendered();
         assertAll(
-                            () -> assertEquals(0, outcome.code(), rendered),
+                            () -> assertEquals(3, outcome.code(), rendered),
                             () -> assertTrue(rendered.contains("description stored"), rendered),
                             () -> assertFalse(rendered.contains("version becomes"), rendered),
                             () -> assertTrue(outcome.posted(ChatRoutes.entry(CHAT_ENTRY).accept())
@@ -696,7 +762,7 @@ class StartDialogueTest {
                             "plan", "add", "--project", PROJECT, "--entry", CHAT_ENTRY);
         var rendered = outcome.rendered();
         assertAll(
-                            () -> assertEquals(0, outcome.code(), rendered),
+                            () -> assertEquals(3, outcome.code(), rendered),
                             () -> assertFalse(rendered.contains("description stored"), rendered),
                             () -> assertTrue(outcome.posted(ChatRoutes.entry(CHAT_ENTRY).reject())
                                                 .contains("\"turn_id\":\"" + SEEDED_PROPOSAL + "\"")),
@@ -711,7 +777,7 @@ class StartDialogueTest {
                             "plan", "add", "--project", PROJECT, "--entry", CHAT_ENTRY);
         var rendered = outcome.rendered();
         assertAll(
-                            () -> assertEquals(0, outcome.code(), rendered),
+                            () -> assertEquals(3, outcome.code(), rendered),
                             () -> assertTrue(rendered.contains(
                                                                     "Left the chat; it stays with a new plan in " + PROJECT + "."),
                                                 rendered),
@@ -723,19 +789,19 @@ class StartDialogueTest {
     @DisplayName("offering rule: stored description and screened outside source offer h) chat; recipe does not")
     void chatOfferingRule() throws Exception {
         var description = Generators.letterStrings(8, 16).next();
-        var planWithDesc = run(StandardScenarios.START_SOURCES, "d\n" + description + "\n\nq\n",
+        var planWithDesc = runLeft(StandardScenarios.START_SOURCES, "d\n" + description + "\n\nq\n",
                             "plan", "add", "--project", PROJECT);
-        var planWithPullRequest = run(StandardScenarios.START_PULL_REQUEST, "p\n214\nq\n",
+        var planWithPullRequest = runLeft(StandardScenarios.START_PULL_REQUEST, "p\n214\nq\n",
                             "plan", "add", "--project", PROJECT);
-        var epicWithDesc = run(StandardScenarios.START_EPIC, "d\n" + description + "\n\nq\n",
+        var epicWithDesc = runLeft(StandardScenarios.START_EPIC, "d\n" + description + "\n\nq\n",
                             "epic", "add", "--project", PROJECT);
-        var recipeAudit = run(StandardScenarios.START_SOURCES, "\nh\nq\n",
+        var recipeAudit = runLeft(StandardScenarios.START_SOURCES, "\nh\nq\n",
                             "recipe", "run", "audit", "--project", PROJECT);
         assertAll(
-                            () -> assertTrue(planWithDesc.contains("h) Chat   Enter) Continue"), planWithDesc),
-                            () -> assertTrue(planWithPullRequest.contains("h) Chat   Enter) Continue"), planWithPullRequest),
-                            () -> assertTrue(epicWithDesc.contains("h) Chat   Enter) Continue"), epicWithDesc),
-                            () -> assertFalse(recipeAudit.contains("h) Chat   Enter) Continue"), recipeAudit),
+                            () -> assertTrue(offersChat(planWithDesc), planWithDesc),
+                            () -> assertTrue(offersChat(planWithPullRequest), planWithPullRequest),
+                            () -> assertTrue(offersChat(epicWithDesc), epicWithDesc),
+                            () -> assertFalse(recipeAudit.contains("h) Chat"), recipeAudit),
                             () -> assertTrue(recipeAudit.contains("h is not offered here"), recipeAudit));
     }
 
@@ -744,7 +810,7 @@ class StartDialogueTest {
     void untrustedSourceAndReplyMarkedUntrusted() throws Exception {
         var firstMsg = Generators.letterStrings(6, 12).next();
         var secondMsg = Generators.letterStrings(6, 12).next();
-        var sourceRendered = run(StandardScenarios.START_ISSUE_FAILED,
+        var sourceRendered = runLeft(StandardScenarios.START_ISSUE_FAILED,
                             "r\nu\nread as data\nr\nq\n",
                             "plan", "add", "--project", PROJECT, "--entry", CHAT_ENTRY);
         var chatRendered = runChatWithMockTiming(MockTiming.ORDERED, virtual -> {
@@ -760,7 +826,7 @@ class StartDialogueTest {
         }, "plan", "add", "--project", PROJECT, "--entry", CHAT_ENTRY);
         assertAll(
                             () -> assertTrue(sourceRendered.contains("untrusted"), sourceRendered),
-                            () -> assertTrue(sourceRendered.contains("h) Chat   Enter) Continue"), sourceRendered),
+                            () -> assertTrue(offersChat(sourceRendered), sourceRendered),
                             () -> assertTrue(chatRendered.contains("untrusted"), chatRendered));
     }
 
@@ -769,7 +835,7 @@ class StartDialogueTest {
     void epicStartChatUsesSharedDialogue() throws Exception {
         var description = Generators.letterStrings(8, 16).next();
         var msg = Generators.letterStrings(6, 12).next();
-        var rendered = run(StandardScenarios.START_EPIC,
+        var rendered = runLeft(StandardScenarios.START_EPIC,
                             String.join("\n", "d", description, "", "h", msg, "", "", "q", ""),
                             "epic", "add", "--project", PROJECT);
         assertAll(
@@ -789,7 +855,7 @@ class StartDialogueTest {
                             "h\nq\n", "plan", "add", "--project", PROJECT, "--entry", CHAT_ENTRY);
         var rendered = outcome.rendered();
         assertAll(
-                            () -> assertEquals(0, outcome.code(), rendered),
+                            () -> assertEquals(3, outcome.code(), rendered),
                             () -> assertTrue(rendered.contains(ErrorTexts.title("en", ApiErrorCode.INVALID_ARGUMENTS)),
                                                 rendered),
                             () -> assertFalse(rendered.contains("A provider that reads Codeberg issues"), rendered),
@@ -799,7 +865,7 @@ class StartDialogueTest {
     @Test
     @DisplayName("a failed adoption can go back to the offer")
     void epicAdoptionBack() throws Exception {
-        var rendered = run(StandardScenarios.START_EPIC_ADOPT, "b\nq\n",
+        var rendered = runLeft(StandardScenarios.START_EPIC_ADOPT, "b\nq\n",
                             "epic", "add", "--project", PROJECT, "--entry", "ent-7a2e4f01",
                             "--adopt", "storage-migration");
         assertAll(
@@ -831,8 +897,8 @@ class StartDialogueTest {
                             "plan", "add", "--project", PROJECT, "--entry", "ent-3f9a2c41");
         assertAll(
                             () -> assertTrue(rendered.contains("Comments are read with the issue"), rendered),
-                            () -> assertTrue(rendered.contains("z is not offered here: y, r, q, ?"), rendered),
-                            () -> assertTrue(rendered.contains("Nothing more is explained here"), rendered),
+                            () -> assertTrue(rendered.contains("Answer the proposal first: Enter accepts, r rejects, q leaves the chat."), rendered),
+                            () -> assertTrue(rendered.contains("Nothing changes before you accept."), rendered),
                             () -> assertFalse(rendered.contains("description stored"), rendered),
                             () -> assertTrue(rendered.contains("has started"), rendered));
     }
@@ -897,6 +963,13 @@ class StartDialogueTest {
         return outcome.rendered();
     }
 
+    /** Runs a dialogue the script leaves before its end, which is not finished: exit code 3. */
+    static String runLeft(String scenario, String input, String... args) throws Exception {
+        var outcome = runWithCode(scenario, input, args);
+        assertEquals(StartPrompt.EXIT_NOT_FINISHED, outcome.code(), outcome.rendered());
+        return outcome.rendered();
+    }
+
     private static Outcome runWithCode(String scenario, String input, String... args) throws Exception {
         return runWithCode(MockTiming.ORDERED, null, scenario, input, args);
     }
@@ -938,7 +1011,7 @@ class StartDialogueTest {
             runner.join(10_000);
             assertFalse(runner.isAlive(), "the chat ended before its runtime does");
             var rendered = virtual.rawOutput();
-            assertEquals(0, code.get(), rendered);
+            assertEquals(StartPrompt.EXIT_NOT_FINISHED, code.get(), rendered);
             return rendered;
         }
     }
@@ -1005,6 +1078,28 @@ class StartDialogueTest {
         boolean wasPosted(String path) {
             return requests.stream().anyMatch(request -> "POST".equals(request.method())
                                 && path.equals(request.path()));
+        }
+    }
+
+    @Test
+    @DisplayName("a percent sign in the label of a field stands on the terminal as it was written")
+    void percentIsNoPattern() throws Exception {
+        var label = Generators.letterStrings(4, 8).next() + " 80% (100%done)";
+        var typed = Generators.letterStrings(4, 8).next() + "%";
+        var drawn = new StringWriter();
+        try (var screen = VirtualScreenTerminal.create(160, 24)) {
+            screen.alsoWriteTo(drawn);
+            screen.type(typed + "\n");
+            var environment = Map.of("LANG", "en_US.UTF-8");
+            var context = new OperatorContext(environment, Path.of("."), true, ClientEnvironment.capture(environment),
+                                screen::terminal, null);
+
+            var value = new StartPrompt(context, new PrintWriter(drawn, true), "en", false)
+                                .askField(label, "state", "need", null, null);
+
+            assertAll(
+                                () -> assertEquals(typed, value),
+                                () -> assertTrue(TestText.plain(drawn.toString()).contains(label), drawn.toString()));
         }
     }
 }

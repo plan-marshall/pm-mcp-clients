@@ -415,6 +415,7 @@ public record WorkActionsClient(OperatorContext context) {
 
     private static String eventSubjectPath(String kind, String id) {
         return switch (kind) {
+            case "epic-draft" -> EPICS + path(id) + EVENTS;
             case "plan-decision" -> PLANS + path(scopeOf(id)) + EVENTS;
             case "epic-decision" -> EPICS + path(scopeOf(id)) + EVENTS;
             case "entry-decision" -> ENTRIES + path(scopeOf(id)) + EVENTS;
@@ -713,13 +714,14 @@ public record WorkActionsClient(OperatorContext context) {
     /**
      * @param kind the subject kind: {@code plan}, {@code epic}, {@code entry}, or a decision below its
      *             scope ({@code plan-decision}, {@code epic-decision}, {@code entry-decision},
-     *             {@code workspace-decision})
+     *             {@code workspace-decision}), or {@code epic-draft} for an epic's decomposition
      * @param id   the subject id; a decision's is {@code <scope id>/<question id>}
      * @return the chat's routes
      */
     private static ChatRoutes chatRoutes(String kind, String id) {
         return switch (kind) {
             case "epic" -> ChatRoutes.epic(id);
+            case "epic-draft" -> ChatRoutes.decomposition(id);
             case "entry" -> ChatRoutes.entry(id);
             case "plan-decision" -> ChatRoutes.planDecision(scopeOf(id), questionOf(id));
             case "epic-decision" -> ChatRoutes.epicDecision(scopeOf(id), questionOf(id));

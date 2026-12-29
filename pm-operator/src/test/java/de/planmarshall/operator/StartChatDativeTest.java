@@ -109,6 +109,7 @@ class StartChatDativeTest {
         environment.put("LANG", "de_DE.UTF-8");
         var out = new StringWriter();
         try (var terminal = VirtualScreenTerminal.create(120, 30)) {
+            terminal.alsoWriteTo(out);
             var context = new OperatorContext(environment, tempDir, true,
                                 ClientEnvironment.capture(environment), terminal::terminal, null);
             var prompt = new StartPrompt(context, new PrintWriter(out), context.clientEnvironment().locale(), false);
@@ -149,11 +150,11 @@ class StartChatDativeTest {
         var english = dative("en", "new\nn\nq\n", planChat("C-1", proposal), null, "The open proposal");
 
         assertAll(
-                            () -> assertTrue(german.contains("Der offene Vorschlag (\u00c4nderung des Plans) wird"
+                            () -> assertTrue(unwrapped(german).contains("Der offene Vorschlag (\u00c4nderung des Plans) wird"
                                                                     + " verworfen; der fr\u00fchere Chat bleibt bei " + DATIVE_DE + "."),
                                                 german),
-                            () -> assertFalse(german.contains("bei " + DISPLAY_DE), german),
-                            () -> assertTrue(english.contains("The open proposal (Change to the plan) is dropped;"
+                            () -> assertFalse(unwrapped(german).contains("bei " + DISPLAY_DE), german),
+                            () -> assertTrue(unwrapped(english).contains("The open proposal (Change to the plan) is dropped;"
                                                 + " the earlier chat is kept with " + DISPLAY_EN + "."), english));
     }
 
@@ -248,6 +249,7 @@ class StartChatDativeTest {
         var out = new StringWriter();
         String drawn;
         try (var terminal = VirtualScreenTerminal.create(120, 30)) {
+            terminal.alsoWriteTo(out);
             var context = new OperatorContext(environment, tempDir, true,
                                 ClientEnvironment.capture(environment), terminal::terminal, null);
             var prompt = new StartPrompt(context, new PrintWriter(out), context.clientEnvironment().locale(), false);
@@ -390,13 +392,14 @@ class StartChatDativeTest {
         var out = new StringWriter();
         String drawn;
         try (var terminal = VirtualScreenTerminal.create(120, 30)) {
+            terminal.alsoWriteTo(out);
             var context = new OperatorContext(environment, tempDir, true,
                                 ClientEnvironment.capture(environment), terminal::terminal, null);
             var prompt = new StartPrompt(context, new PrintWriter(out), context.clientEnvironment().locale(), false);
             var display = "de".equals(locale) ? DISPLAY_DE : DISPLAY_EN;
             var carrier = "de".equals(locale) ? DATIVE_DE : DISPLAY_EN;
             if (chat.contains("\"proposal\"")) {
-                terminal.typeOnceShown(out::toString, "de".equals(locale) ? "l) lehne ab   ?" : "r) reject   ?", keys);
+                terminal.typeOnceShown(out::toString, "de".equals(locale) ? "l) lehne ab   v) verlassen   ?" : "r) reject   q) leave   ?", keys);
             } else {
                 terminal.type(keys);
             }
@@ -459,5 +462,10 @@ class StartChatDativeTest {
                                                 + " \u00b7 \u00e4nderungen zeigt sie",
                                                 MessageCatalogue.format("de", "operator.actions.chat.lines_folded",
                                                                     Map.of("subject", subject, "count", 3))));
+    }
+
+    /** The printed text with the breaks between its words taken back, so a sentence matches at any width. */
+    private static String unwrapped(String text) {
+        return text.replaceAll("\\u001B\\[[0-9;]*m", "").replaceAll("\\R\\s*", " ");
     }
 }

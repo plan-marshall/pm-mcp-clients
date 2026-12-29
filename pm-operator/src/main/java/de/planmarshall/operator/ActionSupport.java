@@ -17,6 +17,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.Callable;
+import org.jline.terminal.Terminal;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.control.PausePoint;
@@ -377,6 +378,17 @@ final class ActionSupport {
     }
 
     /**
+     * @param context the operator context
+     * @param spec    the picocli command specification
+     * @param noInput whether the verb may ask nothing
+     * @return the prompt of a verb run as one shell command, whose refusals go to its error stream
+     */
+    static StartPrompt prompt(OperatorContext context, CommandSpec spec, boolean noInput) {
+        return new StartPrompt(context, spec.commandLine().getOut(), spec.commandLine().getErr(),
+                            context.clientEnvironment().locale(), noInput);
+    }
+
+    /**
      * Executes plan or epic chat communication.
      *
      * @param context the operator context
@@ -398,18 +410,29 @@ final class ActionSupport {
      * ({@code 28-chat.adoc#status-lines}): a decision its answer dialogue, a hold its dialogue, the
      * plan view for a queued revision, and an act the view of the subject that owns it.
      *
-     * @param context the operator context
-     * @param out     the chat's output, which the target's dialogue writes on
-     * @param target  the target, as the chat named it
+     * @param context  the operator context
+     * @param out      the chat's output, which the target's dialogue writes on
+     * @param terminal the terminal of the dialogue that opens it, which the target's dialogue asks on
+     * @param target   the target, as the chat named it
      * @throws IOException on transport failure
      */
-    static void open(OperatorContext context, PrintWriter out, WorkChatDialogue.OpenTarget target)
+    static void open(OperatorContext context, PrintWriter out, Terminal terminal, WorkChatDialogue.OpenTarget target)
+                        throws IOException {
+        context.useTerminal(terminal);
+        try {
+            openOn(context, out, target);
+        } finally {
+            context.clearTerminal(terminal);
+        }
+    }
+
+    private static void openOn(OperatorContext context, PrintWriter out, WorkChatDialogue.OpenTarget target)
                         throws IOException {
         switch (target.kind()) {
             case "hold" -> OperatorActions.runHold(context, out, target.id(), target.subId());
             case "decision" -> runInProcess(context, out, new AnswerCommand(context), target.id());
             case "plan" -> runInProcess(context, out, new PlanCommand(context), target.id());
-            case "epic" -> runInProcess(context, out, new EpicCommand(context), target.id());
+            case "epic", "epic-hold" -> runInProcess(context, out, new EpicCommand(context), target.id());
             case "project" -> runInProcess(context, out, new ProjectsCommand(context, target.id()));
             default -> {
                 // A kind the chat does not open leaves nothing to do.

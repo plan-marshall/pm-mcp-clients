@@ -434,7 +434,7 @@ final class ReviewDialogue {
                         throws IOException {
         var current = proposed;
         var keys = new ReadBackKeys(key("instruct_again"), key("discard"));
-        var question = wrapped(text("operator.actions.review.accept_prompt") + GAP + keys.instructAgain() + ") "
+        var question = wrapped(text("operator.actions.review.accept_prompt") + " [Enter]" + GAP + keys.instructAgain() + ") "
                             + text("operator.actions.review.act.instruct_again") + GAP + keys.discard() + ") "
                             + text("operator.actions.review.act.discard") + TAIL);
         ReviewReadBackResource shown = null;

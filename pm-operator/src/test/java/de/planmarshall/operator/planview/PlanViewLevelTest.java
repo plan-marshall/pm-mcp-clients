@@ -140,7 +140,7 @@ class PlanViewLevelTest {
         assertAll(
                             () -> assertTrue(en.contains("Revision from the chat queued \u00b7 applies after TASK-4"),
                                                 en),
-                            () -> assertTrue(en.contains("h) chat"), en),
+                            () -> assertTrue(en.contains("a actions"), en),
                             () -> assertTrue(de.contains("Revision aus dem Chat vorgemerkt \u00b7 gilt nach TASK-4"),
                                                 de),
                             () -> assertFalse(ids(view()).contains(PlanViewLevel.REVISION_ROW_ID)));
@@ -158,7 +158,7 @@ class PlanViewLevelTest {
                             () -> assertTrue(line.contains(
                                                 "Revision from the chat queued \u00b7 applies after TASK-4"), line),
                             () -> assertTrue(line.contains("from the chat of Q-016"), line),
-                            () -> assertFalse(line.contains("h) chat"), line));
+                            () -> assertFalse(line.contains("a actions"), line));
     }
 
     @Test
@@ -172,7 +172,7 @@ class PlanViewLevelTest {
                             () -> assertTrue(line.contains(
                                                                     "Revision from the chat queued \u00b7 applies when fix-relay starts again"),
                                                 line),
-                            () -> assertTrue(line.contains("h) chat"), line));
+                            () -> assertTrue(line.contains("a actions"), line));
     }
 
     @Test
@@ -183,7 +183,7 @@ class PlanViewLevelTest {
                              "subject": {"kind": "plan", "id": "fix-relay"}, "chat_open": true,
                              "applies": {"key": "chat.applies.after_task", "args": {}}}""");
         assertAll(
-                            () -> assertTrue(line.startsWith("Revision from the chat queued   h) chat"), line),
+                            () -> assertTrue(line.startsWith("Revision from the chat queued   a actions"), line),
                             () -> assertFalse(line.contains("null"), line));
     }
 
@@ -206,7 +206,7 @@ class PlanViewLevelTest {
 
         assertAll(
                             () -> assertTrue(line.contains("applies when fix-relay starts again"), line),
-                            () -> assertTrue(line.contains("h) chat"), line),
+                            () -> assertTrue(line.contains("a actions"), line),
                             () -> assertFalse(line.contains("after TASK-4"), line));
     }
 
