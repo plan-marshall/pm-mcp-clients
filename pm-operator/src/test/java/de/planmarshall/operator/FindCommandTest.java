@@ -528,7 +528,7 @@ class FindCommandTest {
                 case EPIC -> "epic id-1";
                 case DECISION -> "answer id-1";
                 case REPORT -> "reports open id-1";
-                case PROJECT -> "projects --filter id-1";
+                case PROJECT -> "project id-1";
             };
         }
 
@@ -742,15 +742,6 @@ class FindCommandTest {
             assertEquals("r", FindCommand.readField(readerOf("\u007fr\r"), ""));
         }
 
-        @Test
-        @DisplayName("keeps the leave key of a language")
-        void leaveKeyFollowsTheLanguage() {
-            assertAll(
-                                () -> assertEquals("q", FindCommand.leaveKey("en")),
-                                () -> assertEquals("v", FindCommand.leaveKey("de_DE.UTF-8"))
-            );
-        }
-
         private static LineReader readerOf(String input) {
             return LineReaderBuilder.builder().terminal(dumbTerminal(input)).build();
         }
@@ -770,7 +761,7 @@ class FindCommandTest {
                                     new PrintWriter(out), new PrintWriter(new StringWriter()), "find", "relay");
 
                 assertAll(
-                                    () -> assertTrue(out.toString().contains("Open a match"), out.toString()),
+                                    () -> assertTrue(out.toString().contains("find relay \u00b7 10 matches"), out.toString()),
                                     () -> assertFalse(out.toString().contains("is not offered here"), out.toString()),
                                     () -> assertEquals(3, code, "q leaves before the done state")
                 );

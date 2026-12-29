@@ -23,9 +23,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.Callable;
-import org.jline.reader.EndOfFileException;
-import org.jline.reader.LineReaderBuilder;
-import org.jline.reader.UserInterruptException;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.display.Display;
@@ -38,6 +35,7 @@ import de.planmarshall.api.http.HttpResponse;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.runtime.RuntimeClient;
+import de.planmarshall.operator.dialogue.PromptKeys;
 import de.planmarshall.operator.tui.Glyphs;
 
 import picocli.CommandLine;
@@ -672,8 +670,6 @@ public final class WebCommand implements Callable<Integer> {
 
         private boolean confirm(@Nullable RevokeTarget target, int listedCount, PrintWriter out) {
             try (var lease = context.openTerminal()) {
-                var termOut = lease.terminal().writer();
-                var reader = LineReaderBuilder.builder().terminal(lease.terminal()).build();
                 var locale = context.clientEnvironment().locale();
                 if (target != null) {
                     out.println(MessageCatalogue.format(locale, "operator.devices.revoke_confirm",
@@ -687,32 +683,18 @@ public final class WebCommand implements Callable<Integer> {
                                         Map.of("count", listedCount)));
                     out.flush();
                 }
-                var prompt = AsciiOutput.text(context,
-                                    MessageCatalogue.format(locale, "operator.devices.revoke_prompt", Map.of()));
-                while (true) {
-                    var answer = reader.readLine(prompt);
-                    if (answer == null) {
-                        return false;
-                    }
-                    var trimmed = answer.trim();
-                    if (trimmed.isEmpty()) {
-                        return true;
-                    }
-                    if ("b".equalsIgnoreCase(trimmed) || "back".equalsIgnoreCase(trimmed)) {
-                        return false;
-                    }
-                    termOut.println(AsciiOutput.text(context,
-                                        MessageCatalogue.format(locale, "operator.devices.revoke_help", Map.of())));
-                    termOut.flush();
-                }
+                var back = MessageCatalogue.format(locale, "operator.key.back", Map.of());
+                return PromptKeys.BY_ENTER.equals(StartPrompt.on(context, out, lease.terminal(), locale).askOnce(
+                                    PromptKeys.of(locale)
+                                                        .asking(MessageCatalogue.format(locale, "operator.devices.revoke_prompt",
+                                                                            Map.of()))
+                                                        .key(back, MessageCatalogue.format(locale, "operator.dialogue.back",
+                                                                            Map.of())),
+                                    "operator.dialogue.label.revoke",
+                                    MessageCatalogue.format(locale, "operator.devices.revoke_help", Map.of("back", back))));
             }
-            catch (UserInterruptException interrupt) {
-                // The interrupt must not confirm the destructive revoke.
-                throw interrupt;
-            }
-            catch (IOException | EndOfFileException _) {
-                // A read that failed or ran out of input cannot confirm; it leaves the way "b"
-                // does, with 0.
+            catch (IOException _) {
+                // A terminal that cannot be read cannot confirm.
                 return false;
             }
         }

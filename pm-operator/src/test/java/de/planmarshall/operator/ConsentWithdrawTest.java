@@ -23,6 +23,7 @@ import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import org.jline.terminal.impl.DumbTerminal;
 
@@ -159,6 +160,42 @@ class ConsentWithdrawTest {
     }
 
     @Test
+    @DisplayName("leaving the list after a consent was withdrawn owes nothing: 0, and no line says nothing was sent")
+    void leftAfterAWithdrawal() throws Exception {
+        fixture(200, "{\"applied\":true,\"conflict\":false,\"revision\":2}");
+
+        int code = run("1\n\nq\n", "config", "consents");
+
+        var text = out.toString();
+        assertAll(
+                            () -> assertEquals(0, code, text + err),
+                            () -> assertEquals(1, bodies.size(), bodies.toString()),
+                            () -> assertTrue(text.contains("Left the consents."), text),
+                            () -> assertFalse(text.contains("Nothing was sent"), text));
+    }
+
+    @Test
+    @DisplayName("German keeps a consent with b, the key of the design")
+    void germanKeepsWithB() throws Exception {
+        fixture(200, "{\"applied\":true,\"conflict\":false,\"revision\":2}");
+        var german = new HashMap<>(fixture.environment());
+        german.put("LANG", "de_DE.UTF-8");
+        german.put("LC_ALL", "de_DE.UTF-8");
+        var input = new ByteArrayInputStream("1\nb\nv\n".getBytes(StandardCharsets.UTF_8));
+        var context = new OperatorContext(german, tempDir, true, ClientEnvironment.capture(german),
+                            () -> new DumbTerminal(input, new ByteArrayOutputStream()), null);
+
+        int code = PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), "config", "consents");
+
+        var text = out.toString();
+        assertAll(
+                            () -> assertEquals(3, code, text + err),
+                            () -> assertEquals(3, text.split("Die Zustimmungen, die du dir gemerkt hast", -1).length, text),
+                            () -> assertFalse(text.contains("wird hier nicht angeboten"), text),
+                            () -> assertTrue(bodies.isEmpty(), bodies.toString()));
+    }
+
+    @Test
     @DisplayName("the consents list re-asks on ? and out-of-range input and returns to the list after an item")
     void consentsListReAsksAndReturns() throws Exception {
         fixture(200, "{\"applied\":true,\"conflict\":false,\"revision\":2}");
@@ -167,8 +204,8 @@ class ConsentWithdrawTest {
 
         var text = out.toString();
         assertAll(
-                            () -> assertEquals(0, code, text + err),
-                            () -> assertTrue(text.contains("Nothing more is explained here"), text),
+                            () -> assertEquals(3, code, text + err),
+                            () -> assertTrue(text.contains("The next question confirms it."), text),
                             () -> assertTrue(text.contains("is not offered here"), text),
                             () -> assertTrue(text.contains("Enter withdraws the consent"), text),
                             () -> assertTrue(text.contains("Enter, k"), text),
@@ -190,9 +227,9 @@ class ConsentWithdrawTest {
         int code = PmOperator.execute(context, new PrintWriter(screen, false, StandardCharsets.UTF_8),
                             new PrintWriter(err), "config", "consents");
 
-        var beforePrompts = screen.toString(StandardCharsets.UTF_8).split("Withdraw: 1-", -1);
+        var beforePrompts = screen.toString(StandardCharsets.UTF_8).split("1\\) withdraw", -1);
         assertAll(
-                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertEquals(3, code, err.toString()),
                             () -> assertEquals(3, beforePrompts.length, String.join("|", beforePrompts)),
                             () -> assertTrue(beforePrompts[0].contains("1) look for harnesses"), beforePrompts[0]),
                             () -> assertTrue(beforePrompts[1].contains("1) look for harnesses"), beforePrompts[1]));

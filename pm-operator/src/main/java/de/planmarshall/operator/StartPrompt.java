@@ -36,6 +36,8 @@ import de.planmarshall.operator.tui.Style;
  */
 public final class StartPrompt {
 
+    private static final String STATE = "state";
+
     /** The suffix after every question, as the terminal client draws it. */
     public static final String SUFFIX = "   " + Glyphs.CHEVRON + " ";
 
@@ -201,7 +203,7 @@ public final class StartPrompt {
         if (missing.need().startsWith("--") || missing.need().startsWith("<") || missing.need().contains("|")) {
             line(Style.Role.ATTENTION, "operator.common.needs_choice", Map.of("option", missing.need()));
         } else {
-            line(Style.Role.ATTENTION, "operator.actions.stopped", Map.of("state", label));
+            line(Style.Role.ATTENTION, "operator.actions.stopped", Map.of(STATE, label));
         }
         return EXIT_NOT_FINISHED;
     }
@@ -343,14 +345,57 @@ public final class StartPrompt {
      * @throws StartLeftException when the operator left; its line is printed
      */
     String askOnce(PromptKeys keys, String label, String explanation) {
+        return askOnce(keys, label, explanation, false);
+    }
+
+    /**
+     * Asks as {@link #askOnce(PromptKeys, String, String)} does, in a run that may have carried something
+     * out before this question: the line of leaving then says only that it was left.
+     *
+     * @param keys        the prompt and the keys it offers
+     * @param label       the key of the catalogue that names what was asked
+     * @param explanation what {@code ?} prints
+     * @param done        whether the run carried something out before this question
+     * @return the key, or the line of the other form the prompt takes
+     * @throws StartLeftException when the operator left; its line is printed
+     */
+    String askOnce(PromptKeys keys, String label, String explanation, boolean done) {
         var named = MessageCatalogue.format(locale, label, Map.of());
         try {
             return askKeys(keys, named, named, null, explanation);
-        } catch (InterruptException _) {
+        } catch (InterruptException interrupt) {
+            if (done) {
+                interrupt.leaveWith(out, MessageCatalogue.format(locale, "operator.dialogue.left_done", Map.of(STATE, named)));
+                throw new InterruptException(true);
+            }
             throw InterruptException.announcedAt(out, locale, label);
         } catch (StartLeftException left) {
-            left.leave(out, locale, named);
+            if (done) {
+                left.leaveWith(out, MessageCatalogue.format(locale, "operator.dialogue.left_done", Map.of(STATE, named)));
+            } else {
+                left.leave(out, locale, named);
+            }
             throw new StartLeftException(true);
+        }
+    }
+
+    /**
+     * Asks as {@link #askOnce} does, at a list the run came back to after one of its entries was done:
+     * leaving it then owes nothing, so the line says only that it was left.
+     *
+     * @param keys        the prompt and the keys it offers
+     * @param label       the key of the catalogue that names what was asked
+     * @param explanation what {@code ?} prints
+     * @return the key, or {@code null} when the operator left the list; the line is printed
+     */
+    @Nullable
+    String askAgain(PromptKeys keys, String label, String explanation) {
+        try {
+            return askOnce(keys, label, explanation, true);
+        } catch (InterruptException interrupt) {
+            throw interrupt;
+        } catch (StartLeftException _) {
+            return null;
         }
     }
 
@@ -650,7 +695,7 @@ public final class StartPrompt {
          * @return the exit code
          */
         int leave(PrintWriter out, String locale, String label) {
-            return leaveWith(out, MessageCatalogue.format(locale, "operator.dialogue.left", Map.of("state", label)));
+            return leaveWith(out, MessageCatalogue.format(locale, "operator.dialogue.left", Map.of(STATE, label)));
         }
 
         /**

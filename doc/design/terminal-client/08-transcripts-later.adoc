@@ -77,13 +77,13 @@ Harnesses · Choose the harnesses to enrol
     3) [x] OpenCode      —       /opt/homebrew/bin/opencode  missing: not found any more
            used by 8 roles; reassign them first: pm-operator config roles
 
-Keep as it is? [Enter]   toggle: 1-3   d) set the default   a) add …   l) look again   ?   › 3
+Keep as it is? [Enter]   toggle: 1-3   d) set the default   a) add …   l) look again   q) leave   ?   › 3
   3 cannot be removed: used by 8 roles; reassign them first: pm-operator config roles
-Keep as it is? [Enter]   toggle: 1-3   d) set the default   a) add …   l) look again   ?   › 2 d
+Keep as it is? [Enter]   toggle: 1-3   d) set the default   a) add …   l) look again   q) leave   ?   › 2 d
     2) [x] Codex         0.32.0  /opt/homebrew/bin/codex     ✓ supported   new since the last run ✎
-  default   1) Claude Code ←   2) Codex   › 2
+  default   1) Claude Code ←   2) Codex   q) leave   ?   › 2
     2) [x] Codex         0.32.0  /opt/homebrew/bin/codex     ✓ supported   ★ default ✎
-Check 1 harness, Codex the default? [Enter]   toggle: 1-3   d) set the default   a) add …   l) look again   ?   › ⏎
+Check 1 harness, Codex the default? [Enter]   toggle: 1-3   d) set the default   a) add …   l) look again   q) leave   ?   › ⏎
   ✓ Consent remembered: check whether a harness is logged in
   Codex
     ✓  version 0.32.0 is supported (0.32 – 0.x)
@@ -93,7 +93,7 @@ Harnesses · Enrol 1 harness
       Path      /opt/homebrew/bin/codex
       Tokens    not reported: its tasks are counted as not measured
       …
-Enrol 1 harness, Codex the default? [Enter]   b) back   ?   › ⏎
+Enrol 1 harness, Codex the default? [Enter]   b) back   q) leave   ?   › ⏎
 ✓ 1 harness enrolled: Codex 0.32.0 (default)
   Codex has no model allowed yet: run ④ Models.
 ----
@@ -114,7 +114,7 @@ Language · project pm-mcp-clients · What should models write and read here?
   1) as the machine: English ← from machine
   2) English   3) Deutsch
 
-Keep the machine's language? [Enter]   other: 2-3   ?   › 3
+Keep the machine's language? [Enter]   other: 2-3   q) leave   ?   › 3
 ✓ Models write Deutsch in pm-mcp-clients (overrides machine: English)
 ----
 
@@ -131,7 +131,7 @@ Roles · project pm-mcp-clients · Give every role a harness and a model
     2) Claude Code · sonnet-5.5   16 roles   from machine
     3) OpenCode · qwen-coder       8 roles   from machine
 
-Keep the machine's assignment? [Enter]   e) adjust roles   ?   › e
+Keep the machine's assignment? [Enter]   e) adjust roles   q) leave   ?   › e
     …
     14) qgate       read_only   OpenCode     qwen-coder  —        from machine
     …
@@ -141,7 +141,7 @@ Select roles to assign: numbers or ranges, a) all shown   ?n advisory   b) back 
   Effort    1) low   2) medium   3) high              › 2
     14) qgate       read_only   Claude Code  sonnet-5.5  medium   ✎ project
 
-Save 1 role for pm-mcp-clients? [Enter]   e) adjust more   r) reset to the machine's   b) back   ?   › ⏎
+Save 1 role for pm-mcp-clients? [Enter]   e) adjust more   r) reset to the machine's   b) back   q) leave   ?   › ⏎
   ✓  31 roles valid
 ✓ 1 role set for pm-mcp-clients (overrides machine: OpenCode · qwen-coder); 30 follow the machine
 ----
@@ -176,7 +176,7 @@ Settings · How this machine is set up
   15) Paired devices        3 devices · network listener off
   16) Cleanup               30 days, reminder 3 days · 1 project its own
 
-Open: 1-16   q) leave   ?   › 9
+1-16) open   q) leave   ?   › 9
 ----
 
 * `1` to `8` run the aspect as `config <aspect>` does, a later run of its step (`reconfigure <aspect>` from `settings.choose`, `onboard_run: reconfigure`); `9` and `10` open <<t-credential>> for that token; `11` <<t-consents>>; `12` <<t-documents>>; `13` asks the form of a diagram in what a model writes, `text` (the default) or `mermaid` (`settings.diagrams-format`); `14` the machine's kit, as `kit` (link:../shared/kit.adoc#machine-kit[The Kit, The Machine's Kit]); `15` <<t-devices>>; `16` the cleanup's durations, as `config cleanup` (xref:26-cleanup.adoc#t-durations[Cleanup, The Durations]). Each returns to this list when it ends; `q` leaves to the prompt.
@@ -209,13 +209,13 @@ The consents you said not to ask again
 
   A withdrawn consent is asked again the next time its action runs.
 
-Withdraw: 1-7   q) leave   ?   › 3
+1-7) withdraw   q) leave   ?   › 3
 Withdraw "check whether a harness is logged in"?
   Asked again in [3/8] Harnesses, the next time its action runs. Nothing
   recorded with it changes.
-Withdraw? [Enter]   k) keep it   ?   › ⏎
+Withdraw? [Enter]   k) keep it   q) leave   ?   › ⏎
 ✓ 1 consent withdrawn; it is asked again the next time.
-Withdraw: 1-6   q) leave   ?   ›
+1-6) withdraw   q) leave   ?   ›
 ----
 
 * One entry per remembered consent: the title of its kind (`common.consent.kind.<kind>`) and the kind; below it the project for a kind of a project (`inspect_checkout`, `run_checkout_scripts`, `model_cost`), for `run_checkout_scripts` the number of scripts it covers, when it was given, and where: `terminal`, or the label of the paired device that gave it in the web app. `?5` lists each script of the consent with its arguments and digest.
@@ -234,9 +234,8 @@ Documents · How should documents be taken into a plan?
   2) Move            they leave where they are
   3) Ask each time ← the default; Copy is preselected when asked
 
-Keep as it is? [Enter]   other: 1-2   ?   › 1
-  1) Copy ✎
-Copy from now on? [Enter]   b) back   ?   › ⏎
+Keep as it is? [Enter]   1-3   q) leave   ?   › 1
+Copy from now on? [Enter]   b) back   q) leave   ?   › ⏎
 ✓ Documents are copied into a plan; the start no longer asks.
 ----
 
@@ -259,7 +258,7 @@ Credentials · A new token for github
   model or a log.
 
 Token (not shown while you type): ›
-Store the new token? [Enter]   b) back   ?   › ⏎
+Store the new token?   y) store   n) back   q) leave   ?   › y
 ✓ Token github stored; 2 tokens derived from the old one dropped
   ✓ Consent remembered: check the providers with their tokens
 Providers · Checking the providers that use github
@@ -274,7 +273,7 @@ Providers · Checking the providers that use github
 * `settings.credential` asks the secret with the echo off (xref:07-transcripts-steps-4-7.adoc#t-providers-credentials[A Missing Token]); it is the operator's own act and needs no consent. `credentials rotate` keeps the entry's kind and its other fields; `credentials set` on an existing entry replaces it: it asks the kind first, from those the provider accepts (`1) fine-grained token ← 2) classic token`), and writes a new entry of that kind under the same key.
 * `settings.store-credential` writes it into the recorded store and drops every token derived from the old secret. The check that follows is `providers.verify-consent` and `providers.verify` on the providers that use the token, as in the onboarding; a failed check leads to `providers.failed` (xref:07-transcripts-steps-4-7.adoc#t-providers-verify[Check]).
 * A token that has expired holds every plan that needs it (link:../../../../plan-marshall-documentation/doc/use-cases/06-controlling-work.adoc#UC-CTL-4[UC-CTL-4]); the hold names this verb, and the plans go on only once the new token verifies, which the last line says; on `providers.failed` the hold stays.
-* `credentials set` of a new key enters a token as `providers.credentials` does; `credentials status|verify|remove|migrate` are the other verbs of the specification. `credentials remove` asks `Remove the token github? This cannot be undone. y) remove   b) back`: only `y` removes, every other answer and the end of input leave the entry as it is and print `Nothing was removed.`, as `--no-input` without `--yes` does (exit code `3`: the removal is not done); `--yes` skips the question.
+* `credentials set` of a new key enters a token as `providers.credentials` does; `credentials status|verify|remove|migrate` are the other verbs of the specification. `credentials remove` asks `Remove the token github? This cannot be undone. y) remove   n) back   q) leave   ?`: only `y` removes; `n` leaves the entry as it is, prints `Nothing was removed.` and ends with `0`, leaving, and `--no-input` without `--yes`, end with `3`: the removal is not done; `--yes` skips the question.
 
 [#t-providers-verify]
 === Providers Checked Again (`config providers --verify`)
@@ -296,11 +295,11 @@ Providers · Checking the providers again
     ✗  token refused: 401 "Invalid token"
        → enter the token again
 
-Enter the token again? [Enter]   l) check again   w) continue without SonarCloud   ?   › ⏎
+Enter the token again? [Enter]   l) check again   w) continue without SonarCloud   q) leave   ?   › ⏎
 Providers · SonarCloud needs a token
   …
 Token (not shown while you type): ›
-Store and check it? [Enter]   b) back   ?   › ⏎
+Store and check it? [Enter]   b) back   q) leave   ?   › ⏎
   SonarCloud                                                 ✓ ready
     ✓  sonarcloud.io reachable
     ✓  token authenticates as oliver-wolff (user token, no expiry known)
@@ -326,19 +325,19 @@ pm › web devices rename dev-2 "iPad Oliver"
 ✓ Renamed: iPad Oliver
 pm › web devices revoke 3
 Revoke Chrome on build-box? (dev-3) It is signed out at once; its open pages close with the reason.
-Revoke? [Enter]   b) back   ?   › ⏎
+Revoke? [Enter]   b) back   q) leave   ?   › ⏎
 ✓ Revoked: Chrome on build-box (dev-3)
 pm › web devices listener-off
 ✓ The network listener is off; the devices on the network stay paired and work
   again once it is on.
 pm › web devices revoke 1
 Revoke Firefox on mbp-oliver? (dev-1) It is signed out at once; its open pages close with the reason.
-Revoke? [Enter]   b) back   ?   › ⏎
+Revoke? [Enter]   b) back   q) leave   ?   › ⏎
 ✓ Revoked: Firefox on mbp-oliver (dev-1)
 pm › web devices revoke --others
 Revoke all 1 paired device? The terminal client needs no pairing; every
   browser is signed out.
-Revoke? [Enter]   b) back   ?   › ⏎
+Revoke? [Enter]   b) back   q) leave   ?   › ⏎
 ✓ Revoked 1 device. No browser is paired; web pair issues a new code.
 pm ›
 ----

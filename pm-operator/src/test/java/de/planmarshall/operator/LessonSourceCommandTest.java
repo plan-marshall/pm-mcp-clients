@@ -163,8 +163,10 @@ class LessonSourceCommandTest {
                             () -> assertTrue(output.startsWith("The issue for " + id + ". Read it before you file it."), output),
                             () -> assertTrue(output.contains(heading + "\n\n" + text), output),
                             () -> assertFalse(output.contains("\u001b[31m"), output),
-                            () -> assertTrue(output.contains("Nothing was sent. File this text yourself on the tracker of "
-                                                + "plan-marshall; the lesson stays here and waits for its release."), output),
+                            () -> assertTrue(output.contains("Nothing was sent. Copy this text into a new issue at "
+                                                + "https://github.com/plan-marshall/plan-marshall-mcp/issues; plan-marshall files none itself."), output),
+                            () -> assertTrue(output.contains("That ends your part: " + id
+                                                + " stays on this machine, and no further command is needed."), output),
                             () -> assertEquals(List.of("/api/v1/projects/" + PROJECT
                                                                     + "/actions/lesson_release {\"lesson_id\":\"" + id + "\"}"),
                                                 releases(server)));

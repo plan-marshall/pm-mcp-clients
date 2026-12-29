@@ -31,6 +31,7 @@ import org.jline.terminal.impl.DumbTerminal;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.testsupport.RuntimeFixture;
+import de.planmarshall.operator.tui.VirtualScreenTerminal;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -38,6 +39,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 @EnableGeneratorController
@@ -115,15 +117,15 @@ class CredentialsVerbsTest {
     }
 
     @ParameterizedTest(name = "answer ''{0}'' stores nothing")
-    @ValueSource(strings = {"n", "q", "?", ""})
-    @DisplayName("the confirmation stores only on y: n, q, ? and an empty answer store nothing")
-    void confirmationStoresOnlyOnYes(String answer) throws Exception {
+    @CsvSource({"n, 0", "q, 3", "?, 3", "'', 3"})
+    @DisplayName("the confirmation stores only on y: n answers it with nothing stored, q, ? and an empty answer end it unfinished")
+    void confirmationStoresOnlyOnYes(String answer, int expected) throws Exception {
         present();
 
         int code = run("s3cret\n" + answer + "\n", "credentials", "rotate", "github");
 
         assertAll(
-                            () -> assertEquals(0, code, out.toString() + err),
+                            () -> assertEquals(expected, code, out.toString() + err),
                             () -> assertFalse(requests.stream().anyMatch(request -> request.startsWith("PUT ")),
                                                 requests.toString()));
     }
@@ -172,19 +174,19 @@ class CredentialsVerbsTest {
     }
 
     @ParameterizedTest(name = "answer ''{0}'' removes nothing")
-    @ValueSource(strings = {"n", "q", "?", ""})
-    @DisplayName("remove asks first and n, q, ? and an empty answer remove nothing: the removal is not done")
-    void removeKeepsTheEntryUnlessYes(String answer) throws Exception {
+    @CsvSource({"n, 0", "q, 3", "?, 3", "'', 3"})
+    @DisplayName("remove asks first: n answers it with nothing removed, q, ? and an empty answer end it unfinished")
+    void removeKeepsTheEntryUnlessYes(String answer, int expected) throws Exception {
         present();
 
         int code = run(answer + "\n", "credentials", "remove", removedKey);
 
         assertAll(
-                            () -> assertEquals(ConfigAspectRun.EXIT_MISSING_INPUT, code, out.toString() + err),
+                            () -> assertEquals(expected, code, out.toString() + err),
                             () -> assertFalse(deleteSent(), requests.toString()),
                             () -> assertTrue(terminalOutput.toString(StandardCharsets.UTF_8)
                                                 .contains("Remove the token " + removedKey + "?"), terminalOutput.toString(StandardCharsets.UTF_8)),
-                            () -> assertTrue(out.toString().contains("Nothing was removed."), out.toString()),
+                            () -> assertTrue(out.toString().contains("n".equals(answer) ? "Nothing was removed." : "Left the credential entry. Nothing was sent."), out.toString()),
                             () -> assertFalse(out.toString().contains("Token " + removedKey + " removed"), out.toString()));
     }
 
@@ -198,7 +200,7 @@ class CredentialsVerbsTest {
         assertAll(
                             () -> assertEquals(ConfigAspectRun.EXIT_MISSING_INPUT, code, out.toString() + err),
                             () -> assertFalse(deleteSent(), requests.toString()),
-                            () -> assertTrue(out.toString().contains("Nothing was removed."), out.toString()));
+                            () -> assertTrue(out.toString().contains("Left the credential entry. Nothing was sent."), out.toString()));
     }
 
     @Test
@@ -429,6 +431,32 @@ class CredentialsVerbsTest {
                                                 steps.toString()));
     }
 
+    @Test
+    @DisplayName("CR2-331: q at a question of the migration leaves with 3")
+    void migrateLeft() throws Exception {
+        verificationFixture();
+
+        int code = run("q\n", "credentials", "migrate", "file");
+
+        assertEquals(3, code, out.toString() + err + terminalOutput);
+    }
+
+    @Test
+    @DisplayName("CR2-259: Ctrl+C at a question of the migration ends with 130")
+    void migrateInterrupted() throws Exception {
+        verificationFixture();
+        try (var screen = VirtualScreenTerminal.create(160, 40)) {
+            screen.typeEachOncePrompted(screen::rawOutput, "\u203a ", "\u0003");
+            var context = new OperatorContext(fixture.environment(), tempDir, true,
+                                ClientEnvironment.capture(fixture.environment()), screen::terminal, null);
+
+            int code = PmOperator.execute(context, new PrintWriter(out, true), new PrintWriter(err, true),
+                                "credentials", "migrate", "file");
+
+            assertEquals(130, code, out.toString() + err + screen.rawOutput());
+        }
+    }
+
     private void verificationFixture() throws IOException {
         var current = new AtomicReference<>("settings.choose");
         fixture.start((request, response) -> {
@@ -528,7 +556,7 @@ class CredentialsVerbsTest {
 
             var text = out.toString();
             assertAll(
-                                () -> assertEquals(0, code, text + err),
+                                () -> assertEquals(3, code, text + err),
                                 () -> assertTrue(text.contains(entry.getValue()), text),
                                 () -> assertFalse(text.contains("holds 0 plans"), text));
         }
@@ -543,7 +571,7 @@ class CredentialsVerbsTest {
 
         assertAll(
                             () -> assertEquals(3, code, out.toString() + err),
-                            () -> assertTrue(out.toString().contains("Nothing was stored"), out.toString()),
+                            () -> assertTrue(out.toString().contains("Left the credential entry. Nothing was sent."), out.toString()),
                             () -> assertTrue(requests.stream().noneMatch(request -> request.startsWith("PUT ")),
                                                 requests.toString()));
     }
@@ -574,7 +602,7 @@ class CredentialsVerbsTest {
 
         var text = out.toString();
         assertAll(
-                            () -> assertEquals(0, code, text + err),
+                            () -> assertEquals(3, code, text + err),
                             () -> assertTrue(text.contains("\u001B[33m\u26a0\u001B[0m expired"), text));
     }
 }

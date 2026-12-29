@@ -19,7 +19,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.Callable;
-import org.jline.reader.EndOfFileException;
 import org.jline.reader.LineReaderBuilder;
 import org.jline.reader.UserInterruptException;
 import org.jline.terminal.Terminal;
@@ -31,6 +30,8 @@ import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.onboarding.ConsentKind;
 import de.planmarshall.api.onboarding.MachineSettingsRecord;
+import de.planmarshall.operator.dialogue.ChoicePrompt;
+import de.planmarshall.operator.dialogue.PromptKeys;
 import de.planmarshall.operator.tui.Glyphs;
 
 import picocli.CommandLine.Command;
@@ -270,9 +271,6 @@ public final class CredentialsCommand implements Callable<Integer> {
             var terminal = lease.terminal();
             if (!ROTATE.equals(mode) && (entryKind == null || entryKind.isBlank())) {
                 entryKind = askKind(terminal, out);
-                if (entryKind == null) {
-                    return notStored(out, locale);
-                }
             }
             return readAndStore(out, err, new StoreRequest(key, mode, yes, status, locale), terminal);
         }
@@ -282,10 +280,15 @@ public final class CredentialsCommand implements Callable<Integer> {
     @Nullable Map<String, Object> status, String locale) {
     }
 
-    private static int notStored(PrintWriter out, String locale) {
+    /**
+     * Says that nothing was stored.
+     *
+     * @param code what the verb ends with: the act was declined, or its input is missing
+     */
+    private static int notStored(PrintWriter out, String locale, int code) {
         out.println(MessageCatalogue.format(locale, "operator.credentials.store_not_stored", Map.of()));
         out.flush();
-        return ConfigAspectRun.EXIT_MISSING_INPUT;
+        return code;
     }
 
     private int readAndStore(PrintWriter out, PrintWriter err, StoreRequest request, Terminal terminal)
@@ -303,7 +306,7 @@ public final class CredentialsCommand implements Callable<Integer> {
         }
         try {
             if (secret == null) {
-                return notStored(out, locale);
+                return notStored(out, locale, ConfigAspectRun.EXIT_MISSING_INPUT);
             }
             if (secret.length == 0) {
                 return ConfigCommand.refuse(err, MessageCatalogue.format(locale, READ_FAILED,
@@ -320,19 +323,8 @@ public final class CredentialsCommand implements Callable<Integer> {
     }
 
     private @Nullable Integer confirmStore(PrintWriter out, Terminal terminal, String locale) {
-        var confirmation = confirm(out, terminal,
-                            MessageCatalogue.format(locale, "operator.credentials.store_confirm", Map.of()));
-        if (confirmation == Confirmation.NO_INPUT) {
-            out.println(MessageCatalogue.format(locale, "operator.credentials.store_stopped", Map.of()));
-            out.flush();
-            return ConfigAspectRun.EXIT_MISSING_INPUT;
-        }
-        if (confirmation == Confirmation.BACK) {
-            out.println(MessageCatalogue.format(locale, "operator.credentials.store_not_stored", Map.of()));
-            out.flush();
-            return 0;
-        }
-        return null;
+        return confirm(out, terminal, MessageCatalogue.format(locale, "operator.credentials.store_confirm", Map.of()))
+                            ? null : notStored(out, locale, 0);
     }
 
     private int putSecret(PrintWriter out, PrintWriter err, StoreRequest request, Terminal terminal,
@@ -356,42 +348,25 @@ public final class CredentialsCommand implements Callable<Integer> {
      *
      * @param terminal the terminal to ask on
      * @param out      the verb's output
-     * @return {@code fine-grained} or {@code classic}, or {@code null} when the input ended
+     * @return {@code fine-grained} or {@code classic}
      */
-    private @Nullable String askKind(Terminal terminal, PrintWriter out) {
-        var reader = LineReaderBuilder.builder().terminal(terminal).build();
+    private String askKind(Terminal terminal, PrintWriter out) {
         var locale = locale();
-        var prompt = AsciiOutput.text(context,
-                            MessageCatalogue.format(locale, "operator.credentials.kind_prompt", Map.of()));
-        for (int attempt = 0; attempt < 3; attempt++) {
-            String line;
-            try {
-                line = reader.readLine(prompt);
-            } catch (UserInterruptException _) {
-                throw StartPrompt.InterruptException.announcedAt(out, locale, LABEL);
-            } catch (EndOfFileException _) {
-                return null;
-            }
-            if (line == null) {
-                return null;
-            }
-            var answer = line.trim();
-            if ("1".equals(answer) || "fine-grained".equalsIgnoreCase(answer)) {
-                out.println(MessageCatalogue.format(locale, KIND_LABEL, Map.of()) + "  "
-                                    + MessageCatalogue.format(locale, "operator.credentials.kind_fine_grained",
-                                    Map.of()));
-                out.flush();
-                return "fine-grained";
-            }
-            if ("2".equals(answer) || "classic".equalsIgnoreCase(answer)) {
-                out.println(MessageCatalogue.format(locale, KIND_LABEL, Map.of()) + "  "
-                                    + MessageCatalogue.format(locale, "operator.credentials.kind_classic",
-                                    Map.of()));
-                out.flush();
-                return "classic";
-            }
-        }
-        return null;
+        var fineGrained = MessageCatalogue.format(locale, "operator.credentials.kind_fine_grained", Map.of());
+        var classic = MessageCatalogue.format(locale, "operator.credentials.kind_classic", Map.of());
+        var chosen = prompt(out, terminal)
+                            .title(MessageCatalogue.format(locale, "operator.credentials.kind_prompt", Map.of()))
+                            .askKeys(PromptKeys.of(locale).key("1", fineGrained).key("2", classic), "--kind");
+        var first = "1".equals(chosen);
+        out.println(MessageCatalogue.format(locale, KIND_LABEL, Map.of()) + "  " + (first ? fineGrained : classic));
+        out.flush();
+        return first ? "fine-grained" : "classic";
+    }
+
+    private ChoicePrompt prompt(PrintWriter out, Terminal terminal) {
+        var locale = locale();
+        return new ChoicePrompt(LineReaderBuilder.builder().terminal(terminal).build(), out, locale, CREDENTIALS)
+                            .leaveLabel(MessageCatalogue.format(locale, LABEL, Map.of()));
     }
 
     private int reportStored(PrintWriter out, PrintWriter err, String key, HttpResponse response, String store,
@@ -451,14 +426,13 @@ public final class CredentialsCommand implements Callable<Integer> {
                             new ConfigAspectRun.Answers(facts, hasConsent ? List.of("verify_providers") : List.of(),
                                                 false, false, false, noInput),
                             terminal);
-        if (outcome.exitCode() != 0) {
-            return outcome.exitCode();
-        }
         if (outcome.left()) {
             // The provider check asked for consent and the operator left: nothing was verified.
             out.println(MessageCatalogue.format(locale, "operator.credentials.verify_stopped", Map.of(KEY, key)));
             out.flush();
-            return ConfigAspectRun.EXIT_MISSING_INPUT;
+        }
+        if (outcome.exitCode() != 0) {
+            return outcome.exitCode();
         }
         var reported = outcome.facts();
         var failure = verificationFailure(outcome, reported, key, locale);
@@ -531,27 +505,8 @@ public final class CredentialsCommand implements Callable<Integer> {
                             "operator.credentials.verify_failed", Map.of(REASON, reason)));
     }
 
-    /** What the operator answered at a confirmation; everything but the literal yes is no yes. */
-    private enum Confirmation {
-        YES, BACK, NO_INPUT
-    }
-
-    private Confirmation confirm(PrintWriter out, Terminal terminal, String question) {
-        var locale = locale();
-        var reader = LineReaderBuilder.builder().terminal(terminal).build();
-        try {
-            var line = reader.readLine(AsciiOutput.text(context, question));
-            if (line == null) {
-                return Confirmation.NO_INPUT;
-            }
-            var yes = MessageCatalogue.format(locale, "operator.key.yes", Map.of());
-            return yes.equalsIgnoreCase(line.trim()) ? Confirmation.YES : Confirmation.BACK;
-        } catch (UserInterruptException _) {
-            // The interrupt is the exit-code table's 130, not a declined confirmation.
-            throw StartPrompt.InterruptException.announcedAt(out, locale, LABEL);
-        } catch (EndOfFileException _) {
-            return Confirmation.NO_INPUT;
-        }
+    private boolean confirm(PrintWriter out, Terminal terminal, String question) {
+        return prompt(out, terminal).consentPromptLabel(question).askConsent();
     }
 
     @Command(name = "rotate", description = "Replaces the secret of an existing credential entry.")
@@ -730,22 +685,21 @@ public final class CredentialsCommand implements Callable<Integer> {
         private @Nullable Integer confirmRemoval(PrintWriter out) throws IOException {
             var locale = context.clientEnvironment().locale();
             if (noInput) {
-                return notRemoved(out, locale);
+                return notRemoved(out, locale, ConfigAspectRun.EXIT_MISSING_INPUT);
             }
-            Confirmation confirmation;
             try (var lease = context.openTerminal()) {
-                confirmation = new CredentialsCommand(context).confirm(out, lease.terminal(),
+                var confirmed = new CredentialsCommand(context).confirm(out, lease.terminal(),
                                     MessageCatalogue.format(locale, "operator.credentials.remove_confirm",
                                                         Map.of(KEY, TerminalSanitizer.sanitizeLine(key))));
+                return confirmed ? null : notRemoved(out, locale, 0);
             }
-            return confirmation == Confirmation.YES ? null : notRemoved(out, locale);
         }
 
-        /** Says that nothing was removed; the exit code tells a script that the removal is not done. */
-        private static int notRemoved(PrintWriter out, String locale) {
+        /** Says that nothing was removed; without input the exit code tells a script that the act waits for an answer. */
+        private static int notRemoved(PrintWriter out, String locale, int code) {
             out.println(MessageCatalogue.format(locale, "operator.credentials.not_removed", Map.of()));
             out.flush();
-            return ConfigAspectRun.EXIT_MISSING_INPUT;
+            return code;
         }
     }
 
@@ -821,7 +775,7 @@ public final class CredentialsCommand implements Callable<Integer> {
             var answers = new ConfigAspectRun.Answers(facts, List.of(), false, false, false, noInput);
             var outcome = ConfigAspectRun.runFor(context, spec.commandLine().getOut(),
                                 spec.commandLine().getErr(), CREDENTIALS, answers);
-            return outcome.left() ? ConfigAspectRun.EXIT_MISSING_INPUT : outcome.exitCode();
+            return outcome.exitCode();
         }
     }
 }

@@ -182,6 +182,7 @@ class OperatorGateScopeTest {
                             new String[]{"accept-edit", "epic", epic, "epic.json", "--project",
                                                 "pm-mcp-clients"},
                             new String[]{"accept-edit", "lesson", lesson, "--project", "pm-mcp-clients"},
+                            new String[]{"accept-edit", "entry", workId("entry"), "--project", "pm-mcp-clients"},
                             new String[]{"epic", "auto", epic, "on"},
                             new String[]{"lesson", "release", "--lesson", lesson},
                             new String[]{"credentials", "verify", "github"},

@@ -52,7 +52,7 @@ class FindIT {
             // 12 matches span 39 lines on a 30-row PTY, so the header and first match scroll past
             // the viewport once all matches flush; wait on the choice prompt at the bottom, then
             // verify the header and first match in the full scrollback.
-            awaitText(session, "Open a match:");
+            awaitText(session, ") open a match");
             var plain = Sgr.strip(session.rawOutput());
             assertTrue(plain.contains("Go to work by name"), plain);
             assertTrue(plain.contains("Fix Relay Transport"), plain);

@@ -23,10 +23,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import org.jline.reader.EndOfFileException;
+import java.util.function.Predicate;
 import org.jline.reader.LineReader;
 import org.jline.reader.LineReaderBuilder;
-import org.jline.reader.UserInterruptException;
 import org.jline.terminal.Terminal;
 import org.jspecify.annotations.Nullable;
 
@@ -38,8 +37,8 @@ import de.planmarshall.api.project.ProjectExplorer;
 import de.planmarshall.api.project.ProjectReadiness;
 import de.planmarshall.api.resource.ApiErrorCode;
 import de.planmarshall.operator.dialogue.ChoicePrompt;
+import de.planmarshall.operator.dialogue.PromptKeys;
 import de.planmarshall.operator.overview.OverviewFormatting;
-import de.planmarshall.operator.tui.Glyphs;
 
 /**
  * Resolves {@code --project ?} (and {@code --project} without a value) before picocli parses the
@@ -60,11 +59,8 @@ public final class ProjectSelector {
     private static final String DOT = ".";
     private static final String GIT_MARKER = ".git";
     private static final String QUESTION = "?";
-    private static final String PROMPT_SUFFIX = "  " + Glyphs.CHEVRON + " ";
-    private static final int LEAVE_CODE = 0;
     private static final int NEEDS_INPUT_CODE = 3;
     private static final int FAILURE_CODE = 1;
-    private static final int MAX_ATTEMPTS = 3;
 
     private ProjectSelector() {
     }
@@ -439,10 +435,7 @@ public final class ProjectSelector {
             active = LineReaderBuilder.builder().terminal(terminal).build();
         }
         try {
-            var prompt = AsciiOutput.text(context,
-                                MessageCatalogue.format(locale, "operator.plan.select.prompt",
-                                                    Map.of("count", plans.size())) + PROMPT_SUFFIX);
-            return readPlanDecision(active, prompt, err, locale, plans);
+            return readPlanDecision(active, context, err, locale, plans);
         } finally {
             if (terminal != null && context.ownsTerminal(terminal)) {
                 try {
@@ -454,38 +447,25 @@ public final class ProjectSelector {
         }
     }
 
-    private static PlanDecision readPlanDecision(LineReader active, String prompt, PrintWriter err, String locale,
-                        List<PlanChoice> plans) {
-        for (int attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
-            String answer;
-            try {
-                answer = active.readLine(prompt);
-            } catch (UserInterruptException _) {
-                return new PlanDecision(null, false, StartPrompt.EXIT_INTERRUPTED);
-            } catch (EndOfFileException _) {
-                return new PlanDecision(null, false, LEAVE_CODE);
-            }
-            if (leavesPlan(locale, answer)) {
-                return new PlanDecision(null, false, LEAVE_CODE);
-            }
-            var trimmed = Objects.requireNonNull(answer).trim();
-            var chosen = parsePlanChoice(trimmed, plans);
-            if (chosen != null) {
-                return new PlanDecision(chosen.id(), true, LEAVE_CODE);
-            }
-            err.println(MessageCatalogue.format(locale, "operator.plan.select.invalid",
-                                Map.of("input", OutputSafety.stripControlSequences(answer))));
-            err.flush();
+    private static PlanDecision readPlanDecision(LineReader active, OperatorContext context, PrintWriter err,
+                        String locale, List<PlanChoice> plans) {
+        try {
+            var chosen = parsePlanChoice(askChoice(active, context, err, locale, "operator.plan.select.prompt",
+                                plans.size(), typed -> parsePlanChoice(typed, plans) != null), plans);
+            return new PlanDecision(Objects.requireNonNull(chosen).id(), true, 0);
+        } catch (StartPrompt.StartLeftException left) {
+            return new PlanDecision(null, false, left.exitCode());
         }
-        return new PlanDecision(null, false, FAILURE_CODE);
     }
 
-    private static boolean leavesPlan(String locale, @Nullable String answer) {
-        if (answer == null) {
-            return true;
-        }
-        var trimmed = answer.trim();
-        return trimmed.isEmpty() || ChoicePrompt.isLeave(locale, trimmed);
+    /** Asks for a row of the list printed above: its number, or its name in the form {@code named} knows. */
+    private static String askChoice(LineReader reader, OperatorContext context, PrintWriter err, String locale,
+                        String question, int count, Predicate<String> named) {
+        return StartPrompt.sharing(context, err, reader, locale).askOnce(PromptKeys.of(locale)
+                                                .lead(MessageCatalogue.format(locale, question, Map.of()))
+                                                .numbers(count).accepting(named),
+                            "operator.dialogue.label.choice",
+                            MessageCatalogue.format(locale, "operator.select.explain", Map.of()));
     }
 
     /**
@@ -704,19 +684,15 @@ public final class ProjectSelector {
     private record Decision(@Nullable EnrolledProject project, boolean proceed, int exitCode) {
 
         private static Decision chosen(EnrolledProject project) {
-            return new Decision(Objects.requireNonNull(project, PROJECT_LABEL), true, LEAVE_CODE);
+            return new Decision(Objects.requireNonNull(project, PROJECT_LABEL), true, 0);
         }
 
-        private static Decision left() {
-            return new Decision(null, false, LEAVE_CODE);
+        private static Decision left(StartPrompt.StartLeftException left) {
+            return new Decision(null, false, left.exitCode());
         }
 
         private static Decision noInput() {
             return new Decision(null, false, NEEDS_INPUT_CODE);
-        }
-
-        private static Decision exhausted() {
-            return new Decision(null, false, FAILURE_CODE);
         }
     }
 
@@ -749,35 +725,13 @@ public final class ProjectSelector {
 
     private static Decision choose(LineReader reader, OperatorContext context, PrintWriter err, String locale,
                         List<EnrolledProject> projects) {
-        var prompt = AsciiOutput.text(context,
-                            MessageCatalogue.format(locale, "operator.projects.select.prompt",
-                                                Map.of("count", projects.size())) + PROMPT_SUFFIX);
-        for (int attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
-            String answer;
-            try {
-                answer = reader.readLine(prompt);
-            } catch (UserInterruptException _) {
-                // The interrupt is the exit-code table's 130; it never reads as "leave".
-                return new Decision(null, false, StartPrompt.EXIT_INTERRUPTED);
-            } catch (EndOfFileException _) {
-                return Decision.left();
-            }
-            if (answer == null) {
-                return Decision.left();
-            }
-            var trimmed = answer.trim();
-            if (trimmed.isEmpty() || ChoicePrompt.isLeave(locale, trimmed)) {
-                return Decision.left();
-            }
-            var chosen = parseChoice(locale, trimmed, projects);
-            if (chosen != null) {
-                return Decision.chosen(chosen);
-            }
-            err.println(MessageCatalogue.format(locale, "operator.projects.select.invalid",
-                                Map.of("input", OutputSafety.stripControlSequences(answer))));
-            err.flush();
+        try {
+            var typed = askChoice(reader, context, err, locale, "operator.projects.select.prompt", projects.size(),
+                                answer -> parseChoice(locale, answer, projects) != null);
+            return Decision.chosen(Objects.requireNonNull(parseChoice(locale, typed, projects)));
+        } catch (StartPrompt.StartLeftException left) {
+            return Decision.left(left);
         }
-        return Decision.exhausted();
     }
 
     private static String readiness(String locale, EnrolledProject project) {

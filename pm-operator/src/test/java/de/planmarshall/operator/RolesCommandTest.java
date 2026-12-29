@@ -273,10 +273,10 @@ class RolesCommandTest {
     void declinesQualification() throws Exception {
         var server = fixture.start((request, response) -> response.json(200, detail("implementer").toJson()));
 
-        assertEquals(1, execute("n\n", "roles", "qualify", "implementer"));
+        assertEquals(0, execute("n\n", "roles", "qualify", "implementer"));
 
-        assertTrue(err.toString().contains("Qualification was not run."), err.toString());
-        assertFalse(out.toString().contains("Qualification was not run."), out.toString());
+        assertTrue(out.toString().contains("Qualification was not run."), out.toString());
+        assertEquals("", err.toString());
         assertEquals(1, server.requests().size(), "no qualification request may be sent");
     }
 
@@ -358,12 +358,12 @@ class RolesCommandTest {
     void confirmationTakesOnlyItsKeys(String answer) throws Exception {
         var server = fixture.start((request, response) -> response.json(200, detail("implementer").toJson()));
 
-        assertEquals(1, execute(answer + "\nn\n", "roles", "qualify", "implementer"));
+        assertEquals(0, execute(answer + "\nn\n", "roles", "qualify", "implementer"));
 
         assertAll(
                             () -> assertTrue(out.toString().contains(answer.isEmpty() ? "Type y or n."
                                                 : answer + " is not offered here: y, n, q"), out.toString()),
-                            () -> assertTrue(err.toString().contains("Qualification was not run."), err.toString()),
+                            () -> assertTrue(out.toString().contains("Qualification was not run."), out.toString()),
                             () -> assertEquals(1, server.requests().size(), "no qualification request may be sent")
         );
     }
@@ -387,7 +387,7 @@ class RolesCommandTest {
     void germanRefusesY() throws Exception {
         var server = fixture.start((request, response) -> response.json(200, detail("implementer").toJson()));
 
-        assertEquals(1, executeInGerman("y\nn\n", "roles", "qualify", "implementer"));
+        assertEquals(0, executeInGerman("y\nn\n", "roles", "qualify", "implementer"));
 
         assertAll(
                             () -> assertTrue(out.toString().contains("j, n, v"), out.toString()),

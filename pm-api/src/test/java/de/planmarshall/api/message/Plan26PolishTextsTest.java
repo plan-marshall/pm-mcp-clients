@@ -372,10 +372,6 @@ class OperatorD8CatalogueTest {
     @DisplayName("the German answer prompts print the keys the German catalogue defines")
     void germanPromptKeys() {
         assertAll(
-                () -> assertTrue(MessageCatalogue.get("de", "operator.plan.select.prompt")
-                        .contains("v) verlassen")),
-                () -> assertTrue(MessageCatalogue.get("en", "operator.plan.select.prompt")
-                        .contains("q) leave")),
                 () -> assertTrue(MessageCatalogue.get("de", "operator.credentials.store_confirm")
                         .contains("j) speichern")),
                 () -> assertTrue(MessageCatalogue.get("en", "operator.credentials.store_confirm")

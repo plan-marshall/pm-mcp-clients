@@ -91,15 +91,15 @@ class ConfigCommandTest {
         }
     }
 
+    private int execute(String... args) {
+        return executeWithTyped(TYPED, args);
+    }
+
     /** What the terminal shows: the prompts, which the command's own output does not hold. */
     private final ByteArrayOutputStream terminal = new ByteArrayOutputStream();
 
     private String prompts() {
         return TestText.plain(terminal.toString(StandardCharsets.UTF_8));
-    }
-
-    private int execute(String... args) {
-        return executeWithTyped(TYPED, args);
     }
 
     private int executeWithTyped(String typed, String... args) {
@@ -128,7 +128,7 @@ class ConfigCommandTest {
 
         int code = execute("config");
         assertAll(
-                            () -> assertEquals(0, code),
+                            () -> assertEquals(3, code),
                             () -> assertTrue(out.toString().contains("How this machine is set up"), out.toString()),
                             () -> assertTrue(out.toString().contains("Language"), out.toString())
         );
@@ -147,7 +147,7 @@ class ConfigCommandTest {
 
         int code = execute("config");
         assertAll(
-                            () -> assertEquals(0, code),
+                            () -> assertEquals(3, code),
                             () -> assertTrue(out.toString().contains("web.port"), out.toString()),
                             () -> assertTrue(out.toString().contains("7420"), out.toString())
         );
@@ -155,7 +155,7 @@ class ConfigCommandTest {
 
     @ParameterizedTest(name = "in {0}")
     @ValueSource(strings = {"en", "de"})
-    @DisplayName("bare config whose input ends before a choice exits 1 and names that cause on stderr, never a bare verb line")
+    @DisplayName("bare config whose input ends before a choice leaves with 3 and says so, as its leave key does")
     void bareConfigWithEndedInputNamesItsCause(String language) throws Exception {
         fixture.start((request, response) -> {
             if ("/api/v1/machine/settings".equals(request.target())) {
@@ -174,14 +174,14 @@ class ConfigCommandTest {
 
         int code = PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), "config");
 
-        var cause = MessageCatalogue.format(language, "operator.settings.input_ended", Map.of());
+        var left = "de".equals(language) ? "Verlassen: Die Einstellungen. Es wurde nichts gesendet."
+                            : "Left the settings. Nothing was sent.";
         var errLines = err.toString().lines().toList();
         assertAll(
-                            () -> assertEquals(1, code, err.toString()),
-                            () -> assertTrue(errLines.stream().anyMatch(line -> line.contains(cause)), err.toString()),
+                            () -> assertEquals(3, code, err.toString()),
+                            () -> assertTrue(out.toString().contains(left), out.toString()),
                             () -> assertFalse(errLines.stream().anyMatch(line -> "config:".equals(line.strip())),
-                                                err.toString()),
-                            () -> assertFalse(out.toString().contains(cause), out.toString()));
+                                                err.toString()));
     }
 
     @Test
@@ -289,7 +289,7 @@ class ConfigCommandTest {
             session.virtual().type("config show --machine --project ?\n");
 
             session.awaitRaw("Name one level: --machine, --project or --plan.");
-            assertFalse(session.virtual().rawOutput().contains("Project? 1-"), "a project was asked for");
+            assertFalse(session.virtual().rawOutput().contains("Project?   1-"), "a project was asked for");
         }
     }
 
@@ -867,7 +867,7 @@ class ConfigCommandTest {
         fixture.start(sensibleSettings());
 
         int code = execute("config", "consents");
-        assertEquals(0, code, out.toString());
+        assertEquals(3, code, out.toString());
         assertTrue(out.toString().contains("The consents you said not to ask again"), out.toString());
         assertTrue(out.toString().contains("scan_harnesses"), out.toString());
     }
@@ -898,7 +898,7 @@ class ConfigCommandTest {
         });
 
         int code = execute("config", "models", "--allow", "anthropic:claude");
-        assertEquals(0, code, "out: " + out + " err: " + err);
+        assertEquals(3, code, "out: " + out + " err: " + err);
         assertTrue(out.toString().contains("--allow was not used"), out.toString());
     }
 
@@ -940,7 +940,7 @@ class ConfigCommandTest {
         int code = executeWithTyped(index + "\n", "config");
 
         assertAll(
-                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertEquals(3, code, err.toString()),
                             () -> assertTrue(out.toString().contains("How long should ended work be kept?"),
                                                 out.toString()),
                             () -> assertTrue(out.toString().contains("Archived plans"), out.toString()));
@@ -1134,7 +1134,7 @@ class ConfigCommandTest {
         var text = out.toString();
         assertAll(
                             () -> assertEquals(0, code, text),
-                            () -> assertTrue(prompts().contains("d) remove its own values"), prompts()),
+                            () -> assertTrue(prompts().contains("d) drop the project's own durations"), prompts()),
                             () -> assertEquals(1, deleted.size(), deleted.toString()),
                             () -> assertTrue(deleted.get(0).contains("/project/cleanup.plans_after_days"), deleted.get(0)));
     }
@@ -1162,13 +1162,13 @@ class ConfigCommandTest {
     }
 
     @Test
-    @DisplayName("the editor takes a kind's name and refuses an unreadable day count")
-    void cleanupEditorTakesAKindNameAndRefusesBadDays() throws Exception {
+    @DisplayName("the editor takes a kind's number and refuses an unreadable day count")
+    void cleanupEditorTakesAKindAndRefusesBadDays() throws Exception {
         serveSettings(body -> {
             // left before anything is written
         });
 
-        int code = executeWithTyped("plans\nabc\n60\n\n\n", "config", "cleanup");
+        int code = executeWithTyped("1\nabc\n60\n\n", "config", "cleanup");
 
         assertAll(
                             () -> assertEquals(0, code, err.toString()),
@@ -1236,14 +1236,14 @@ class ConfigCommandTest {
             // left before anything is written
         });
 
-        int code = executeWithTyped("remind\n\n\n", "config", "cleanup");
+        int code = executeWithTyped("6\n\n\n", "config", "cleanup");
 
         var dayPrompts = prompts().lines().filter(line -> line.contains("days, at least")).toList();
         assertAll(
                             () -> assertEquals(0, code, err.toString()),
-                            () -> assertFalse(dayPrompts.isEmpty(), out.toString()),
+                            () -> assertFalse(dayPrompts.isEmpty(), prompts()),
                             () -> assertTrue(dayPrompts.stream().noneMatch(line -> line.contains("never")),
-                                                out.toString()));
+                                                prompts()));
     }
 
     /** A settings server that records the machine-settings write, or {@code null} when none came. */
@@ -1374,20 +1374,10 @@ class ConfigCommandTest {
         execute("config");
         var text = out.toString();
         var lines = text.split("\n");
-        var rows = rowsOf(text);
-        int promptIndex = -1;
-        for (int index = 0; index < lines.length; index++) {
-            if (lines[index].startsWith("\u001B[1mOpen: 1-")) {
-                promptIndex = index;
-            }
-        }
-        final int found = promptIndex;
         assertAll(
-                            () -> assertEquals(7, rows.size(), text),
-                            () -> assertTrue(found > 0, text),
-                            () -> assertTrue(lines[found].startsWith("\u001B[1mOpen: 1-7"), lines[found]),
-                            () -> assertTrue(lines[found - 1].stripLeading().matches("\\d+\\) .*"),
-                                                lines[found - 1])
+                            () -> assertEquals(7, rowsOf(text).size(), text),
+                            () -> assertTrue(text.contains("\n") && prompts().contains("1-7"), prompts()),
+                            () -> assertTrue(lines[lines.length - 2].stripLeading().matches("\\d+\\) .*"), text)
         );
     }
 
@@ -1423,7 +1413,7 @@ class ConfigCommandTest {
         int code = execute("config");
 
         assertAll(
-                            () -> assertEquals(0, code, out.toString()),
+                            () -> assertEquals(3, code, out.toString()),
                             () -> assertTrue(out.toString().contains("Paired devices"), out.toString()));
     }
 
@@ -1520,7 +1510,7 @@ class ConfigCommandTest {
 
         execute("config");
 
-        assertFalse(out.toString().endsWith("\n"), out.toString());
+        assertTrue(prompts().endsWith("?   \u203a "), prompts());
     }
 
     @Test

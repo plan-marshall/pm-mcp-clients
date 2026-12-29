@@ -349,7 +349,7 @@ class ProjectSelectorTest {
 
             assertAll(
                                 () -> assertFalse(outcome.proceed(), err.toString()),
-                                () -> assertEquals(0, outcome.exitCode(), err.toString()),
+                                () -> assertEquals(3, outcome.exitCode(), err.toString()),
                                 () -> assertFalse(err.toString().contains("Kein Projekt"), err.toString())
             );
         }
@@ -385,7 +385,7 @@ class ProjectSelectorTest {
 
             assertAll(
                                 () -> assertFalse(outcome.proceed(), err.toString()),
-                                () -> assertEquals(0, outcome.exitCode(), err.toString()),
+                                () -> assertEquals(3, outcome.exitCode(), err.toString()),
                                 () -> assertFalse(err.toString().contains("is not a plan"),
                                                     "v was refused as an answer: " + err)
             );

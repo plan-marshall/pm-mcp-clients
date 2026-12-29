@@ -50,6 +50,8 @@ public final class LessonSourceCommand implements Callable<Integer> {
     private static final String PATH_PROJECTS_PREFIX = "/api/v1/projects/";
     private static final String SEGMENT_SOURCES_LESSONS = "/sources/lessons/";
     private static final String SUFFIX_PREMISE_CHECK = "/premise-check";
+    /** Where an issue about a shipped component is filed; the runtime writes to no tracker and names none. */
+    private static final String TRACKER = "https://github.com/plan-marshall/plan-marshall-mcp/issues";
     private static final String ACTION_RELEASE = "/actions/lesson_release";
     private static final String RELEASE_REFUSED = "lesson_source.release.refused";
     private static final String NONE = "none";
@@ -262,7 +264,8 @@ public final class LessonSourceCommand implements Callable<Integer> {
                     out.println();
                     out.println(safe(result.issueBody()));
                     out.println();
-                    out.println(MessageCatalogue.format(locale, "lesson_source.release.next", id));
+                    out.println(MessageCatalogue.format(locale, "lesson_source.release.next",
+                                        Map.of(PARAM_LESSON, safe(result.lessonId()), "tracker", TRACKER)));
                 }
                 case LessonReleaseResult.STATUS_ALREADY_PROMOTED -> {
                     out.println(MessageCatalogue.format(locale, "lesson_source.release.already", id));

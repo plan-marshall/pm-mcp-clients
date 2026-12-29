@@ -10,6 +10,7 @@
 package de.planmarshall.operator.dialogue;
 
 import java.io.BufferedReader;
+import java.io.IOError;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.util.ArrayList;
@@ -1337,6 +1338,9 @@ public final class ChoicePrompt {
             throw left();
         } catch (IOException e) {
             throw unreadable(e);
+        } catch (IOError e) {
+            // The line reader wraps a failed read of the terminal: the same refusal as a failed read.
+            throw unreadable(e.getCause() instanceof IOException cause ? cause : new IOException(e));
         }
     }
 
