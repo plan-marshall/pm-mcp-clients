@@ -139,6 +139,11 @@ All setup runs through one dialogue that prints what it is served: raw keys, joi
    - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
    - Persona: plan-marshall:persona-implementer
    - Done when: each blocker, major and minor finding with a visible or reachable effect has a test that fails before its repair and passes after it; one of pure form is repaired where the plan changes the file; each one not repaired stands in the landing with its reason (evidence order: `test-first`).
+9. **The recording limit of the local speech model on the check line**
+   - What: Task 2 of `doc/plans/voice-local-limit.adoc`, the terminal's part: `onboarding-steps-4-7.adoc#speech`, with the text `onboard.roles.speech.limit`, which exists. The record and the mock's two models come from PLAN-UI3-9 (its deliverable 11).
+   - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
+   - Persona: plan-marshall:persona-implementer
+   - Done when: against the slow model of the mock the check line names the longest recording in time, in both languages; the fast model shows none (evidence order: `test-first`).
 
 ### Settle first
 
@@ -150,7 +155,7 @@ All setup runs through one dialogue that prints what it is served: raw keys, joi
 ## Standing Constraints
 
 - **Runner:** `/land-spec`; `.claude/skills/land-spec/SKILL.md` governs setup, builds, gates, reviews, merge and landing.
-- **At most 90 changed files** in a pull request; the estimate is 75, and about 80 with deliverable 8. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
+- **At most 90 changed files** in a pull request; the estimate is 75, about 80 with deliverable 8 and about 82 with deliverable 9. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
 - **The located lines are leads.** They were read at `a279b859f`, before other plans of this epic landed: read each place again, and look at the screen in both languages before repairing what was only read. A finding that is already repaired is named in the landing with the line that proves it.
 - **A decision wins over a finding's proposal:** _The collected questions, answered_ and _From the landing of PLAN-43_ in `epic.md`. What the design does not say is a question to the operator, not a choice of the run.
 - **The client writes the words,** the runtime serves a key with its values. Where only the mock was changed because a real runtime does not serve it yet, the landing lists the member as an ask to core or the daemon; nothing is filed there without the operator's word.
@@ -228,10 +233,13 @@ The unit test beside each named part belongs to it. New files are named in the d
 - HYPOTHESIS: `pm-api/src/main/java/de/planmarshall/api/onboarding/OnboardingAspect.java`
 - HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/ClientCommand.java`
 - HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/dialogue/OnboardingSource.java`
+- OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/SpeechRoleWalkTest.java`
+- OBSERVED: `doc/design/terminal-client/07-transcripts-steps-4-7.adoc`
 
 ## Dependencies and Sequencing
 
-- Depends on: PLAN-UI3-15
+- Depends on: PLAN-UI3-9, PLAN-UI3-15
+- PLAN-UI3-9 brings the record and the mock of the recording limit (its deliverable 11).
 
 ## Hand-Off Command
 

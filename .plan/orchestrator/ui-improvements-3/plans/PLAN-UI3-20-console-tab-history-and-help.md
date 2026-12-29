@@ -98,6 +98,11 @@ The prompt a person lives in: Tab lists what fits here with its title, the histo
    - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
    - Persona: plan-marshall:persona-implementer
    - Done when: each blocker, major and minor finding with a visible or reachable effect has a test that fails before its repair and passes after it; one of pure form is repaired where the plan changes the file; each one not repaired stands in the landing with its reason (evidence order: `test-first`).
+7. **The console replaces a stream that fell silent**
+   - What: Follow-up 1 of the T3 Code comparison (#1028), the console's half: `03-web-app.adoc`, _Live updates_, last sentence, by the same bound as the web app. The keep-alive of the mock and its silent scenario come from PLAN-UI3-9.
+   - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
+   - Persona: plan-marshall:persona-implementer
+   - Done when: with a fixed clock a stream without a byte is replaced after the bound with its last event id, and one with comment lines only is not; no notice is shown twice after it (evidence order: `test-first`).
 
 ### Settle first
 
@@ -108,7 +113,7 @@ The prompt a person lives in: Tab lists what fits here with its title, the histo
 ## Standing Constraints
 
 - **Runner:** `/land-spec`; `.claude/skills/land-spec/SKILL.md` governs setup, builds, gates, reviews, merge and landing.
-- **At most 90 changed files** in a pull request; the estimate is 55, and about 72 with deliverable 6. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
+- **At most 90 changed files** in a pull request; the estimate is 55, and about 73 with deliverables 6 and 7. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
 - **The located lines are leads.** They were read at `a279b859f`, before other plans of this epic landed: read each place again, and look at the screen in both languages before repairing what was only read. A finding that is already repaired is named in the landing with the line that proves it.
 - **A decision wins over a finding's proposal:** _The collected questions, answered_ and _From the landing of PLAN-43_ in `epic.md`. What the design does not say is a question to the operator, not a choice of the run.
 - **The client writes the words,** the runtime serves a key with its values. Where only the mock was changed because a real runtime does not serve it yet, the landing lists the member as an ask to core or the daemon; nothing is filed there without the operator's word.
@@ -180,10 +185,12 @@ The unit test beside each named part belongs to it. New files are named in the d
 - HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/SecretReader.java`
 - HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/StatusCommand.java`
 - HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/TerminalTitle.java`
+- OBSERVED: `pm-api/src/main/java/de/planmarshall/api/http/SseReader.java`
 
 ## Dependencies and Sequencing
 
-- Depends on: PLAN-UI3-17
+- Depends on: PLAN-UI3-9, PLAN-UI3-17
+- PLAN-UI3-9 brings the keep-alive of the mock and the scenario that falls silent (its deliverable 8).
 
 ## Hand-Off Command
 

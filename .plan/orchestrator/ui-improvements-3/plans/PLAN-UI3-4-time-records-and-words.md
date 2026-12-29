@@ -42,6 +42,11 @@ The agreed design shows where the time of a plan goes, but neither client reads 
    - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing, pm-dev-frontend:javascript
    - Persona: plan-marshall:persona-implementer
    - Done when: each statement above has a test that fails before the change and passes after it; what no test can show is named in the landing; the documents of the design say what is built (evidence order: `test-first`).
+7. **The records of a role at its usage limit and of a plan's changes by commit**
+   - What: Follow-ups 5 and 7 of the T3 Code comparison (#1028), the part both clients need. A task held by the usage limit of its harness: record, reset time, the words of the harness as untrusted text, and `common.time.state.usage_limit` (`time-texts.adoc`, `plan-view.adoc`, _A Leaf_); `RoleSummaryResource` carries only `startFailureGuardHeld`. A plan's commits and one commit's files: `plan-view.adoc#by-commit` and `02-local-api-resources.adoc#plan-commits` of the documentation, with the keys `plan.changes.commit.*`; `PlanChangesRoutes` answers the whole change only. No screen changes here: PLAN-UI3-7 shows both in the web app, PLAN-UI3-16 in the terminal.
+   - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing, pm-dev-frontend:javascript
+   - Persona: plan-marshall:persona-implementer
+   - Done when: a contract test reads each new member and an answer without it; the mock serves a role at its limit with the reset time and the words of the harness, and a plan with several commits, with one, and with a commit a rebase replaced; a commit's files differ from the whole's (evidence order: `test-first`).
 
 ### Settle first
 
@@ -53,7 +58,7 @@ The agreed design shows where the time of a plan goes, but neither client reads 
 ## Standing Constraints
 
 - **Runner:** `/land-spec`; `.claude/skills/land-spec/SKILL.md` governs setup, builds, gates, reviews, merge and landing.
-- **At most 90 changed files** in a pull request; the estimate is 65. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
+- **At most 90 changed files** in a pull request; the estimate is 75, deliverable 7 included. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
 - **The located lines are leads.** They were read at `a279b859f`, before other plans of this epic landed: read each place again, and look at the screen in both languages before repairing what was only read. A finding that is already repaired is named in the landing with the line that proves it.
 - **A decision wins over a finding's proposal:** _The collected questions, answered_ and _From the landing of PLAN-43_ in `epic.md`. What the design does not say is a question to the operator, not a choice of the run.
 - **The client writes the words,** the runtime serves a key with its values. Where only the mock was changed because a real runtime does not serve it yet, the landing lists the member as an ask to core or the daemon; nothing is filed there without the operator's word.
@@ -69,7 +74,7 @@ The agreed design shows where the time of a plan goes, but neither client reads 
 
 - OBSERVED: each finding was seen on a screen by the review of 2026-12-26 — read in `findings.md` of the review
 - HYPOTHESIS: the cause and the files of each finding — read by sub-agents at `a279b859f`, not run; confirm at the lines in `located/` (verify-at-outline)
-- HYPOTHESIS: the pull request stays at about 65 files — confirm by counting at the setup (verify-at-outline)
+- HYPOTHESIS: the pull request stays at about 75 files — confirm by counting at the setup (verify-at-outline)
 - HYPOTHESIS: a real runtime will serve the members of the time as `02-local-api-resources.adoc#plan-time` states them; the engine's side is not built yet — confirm at `origin/main` of `plan-marshall-documentation` (verify-at-outline)
 
 ## Expected Surface
@@ -129,6 +134,14 @@ The unit test beside each named part belongs to it. New files are named in the d
 - HYPOTHESIS: `doc/design/shared/time-texts.adoc`
 - HYPOTHESIS: `doc/design/shared/time-places.adoc`
 - HYPOTHESIS: `doc/design/shared/plan-route-texts.adoc`
+- OBSERVED: `pm-api/src/main/java/de/planmarshall/api/resource/RoleSummaryResource.java`
+- OBSERVED: `pm-api/src/test/java/de/planmarshall/api/resource/HarnessRolesResourcesTest.java`
+- OBSERVED: `pm-api/src/main/java/de/planmarshall/api/changes/PlanChangesRoutes.java`
+- OBSERVED: `pm-api/src/main/java/de/planmarshall/api/changes/PlanChanges.java`
+- OBSERVED: `pm-api/src/main/java/de/planmarshall/api/changes/PlanChangesCaptured.java`
+- OBSERVED: `pm-api/src/main/java/de/planmarshall/api/changes/PlanChangesAnswer.java`
+- OBSERVED: `pm-api/src/test/java/de/planmarshall/api/changes/PlanChangesContractTest.java`
+- OBSERVED: `pm-mock-runtime/src/test/java/de/planmarshall/mock/PlanChangesScenarioTest.java`
 
 ## Dependencies and Sequencing
 
