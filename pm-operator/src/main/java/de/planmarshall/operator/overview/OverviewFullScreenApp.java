@@ -670,8 +670,8 @@ public final class OverviewFullScreenApp {
             refuseNeeds(LoadRefusal.of(locale, response, NEEDS_LEVEL));
         } catch (IOException _) {
             refuseNeeds(LoadRefusal.unreachable(locale, NEEDS_LEVEL));
-        } catch (IllegalArgumentException failure) {
-            refuseNeeds(LoadRefusal.of(locale, failure.getMessage(), NEEDS_LEVEL));
+        } catch (IllegalArgumentException _) {
+            refuseNeeds(LoadRefusal.unreadable(locale, NEEDS_LEVEL));
         }
     }
 
@@ -760,8 +760,8 @@ public final class OverviewFullScreenApp {
             refuseProjects(LoadRefusal.of(locale, response, PROJECTS_LEVEL));
         } catch (IOException _) {
             refuseProjects(LoadRefusal.unreachable(locale, PROJECTS_LEVEL));
-        } catch (IllegalArgumentException failure) {
-            refuseProjects(LoadRefusal.of(locale, failure.getMessage(), PROJECTS_LEVEL));
+        } catch (IllegalArgumentException _) {
+            refuseProjects(LoadRefusal.unreadable(locale, PROJECTS_LEVEL));
         }
     }
 
@@ -779,8 +779,8 @@ public final class OverviewFullScreenApp {
                                 current != null && current.byMostUsed(), null));
         } catch (IOException _) {
             keepExplorerRefusal(LoadRefusal.unreachable(locale, EXPLORER_LEVEL));
-        } catch (IllegalArgumentException failure) {
-            keepExplorerRefusal(LoadRefusal.of(locale, failure.getMessage(), EXPLORER_LEVEL));
+        } catch (IllegalArgumentException _) {
+            keepExplorerRefusal(LoadRefusal.unreadable(locale, EXPLORER_LEVEL));
         }
     }
 
@@ -1011,8 +1011,8 @@ public final class OverviewFullScreenApp {
             return null;
         } catch (IOException _) {
             return LoadRefusal.unreachable(locale, PLAN_LEVEL);
-        } catch (IllegalArgumentException failure) {
-            return LoadRefusal.of(locale, failure.getMessage(), PLAN_LEVEL);
+        } catch (IllegalArgumentException _) {
+            return LoadRefusal.unreadable(locale, PLAN_LEVEL);
         }
     }
 

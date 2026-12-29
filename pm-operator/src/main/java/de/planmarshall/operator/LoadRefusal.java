@@ -9,12 +9,11 @@
  */
 package de.planmarshall.operator;
 
-import java.io.IOException;
 import java.util.List;
-import org.jspecify.annotations.Nullable;
+import java.util.Map;
 
 import de.planmarshall.api.http.HttpResponse;
-import de.planmarshall.api.json.JsonTree;
+import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.resource.ApiErrorCode;
 import de.planmarshall.api.resource.ErrorTexts;
 import de.planmarshall.operator.tui.TuiRow;
@@ -42,28 +41,14 @@ public record LoadRefusal(String title, String cause, String fix, String level) 
      * @return the refusal's three lines
      */
     public static LoadRefusal of(String locale, HttpResponse response, String level) {
-        var code = codeOf(response);
+        // One reading of a refusal body: the model the printed refusal uses, so a level names the
+        // same code and fills the same fix as the verb run as one shell command.
+        var refusal = new OperatorRefusedException(level, response);
+        var code = refusal.code();
         return new LoadRefusal(
-                            clean(titleOf(locale, code)),
-                            clean(causeOf(locale, code)),
-                            clean(fixOf(locale, code)),
-                            level);
-    }
-
-    /**
-     * Reads the refusal out of a failed read.
-     *
-     * @param locale  the interface locale
-     * @param reason  the reason the read failed, or {@code null}
-     * @param level   the level the refusal belongs to
-     * @return the refusal's three lines
-     */
-    public static LoadRefusal of(String locale, @Nullable String reason, String level) {
-        return new LoadRefusal(
-                            clean(titleOf(locale, null)),
-                            clean(reason != null && !reason.isBlank() ? reason
-                                                : causeOf(locale, null)),
-                            clean(fixOf(locale, null)),
+                            clean(ErrorTexts.title(locale, code)),
+                            clean(ErrorTexts.cause(locale, code)),
+                            clean(ErrorTexts.fix(locale, code, refusal.arguments())),
                             level);
     }
 
@@ -77,18 +62,28 @@ public record LoadRefusal(String title, String cause, String fix, String level) 
      * @return the refusal's three lines
      */
     public static LoadRefusal unreachable(String locale, String level) {
-        return of(locale, (String) null, level);
+        return new LoadRefusal(
+                            clean(ErrorTexts.title(locale, (ApiErrorCode) null)),
+                            clean(ErrorTexts.cause(locale, (ApiErrorCode) null)),
+                            clean(ErrorTexts.fix(locale, (ApiErrorCode) null)),
+                            level);
     }
 
     /**
-     * The refusal of a read whose answer this client cannot read.
+     * The refusal of a read whose answer this client cannot read: a local condition with its own
+     * texts, never the message of the parser's failure, which is raw and unlocalised
+     * ({@code 03-dialogues.adoc#refusals}).
      *
      * @param locale the interface locale
      * @param level  the level the refusal belongs to
      * @return the refusal's three lines
      */
     public static LoadRefusal unreadable(String locale, String level) {
-        return of(locale, (String) null, level);
+        return new LoadRefusal(
+                            clean(MessageCatalogue.format(locale, "operator.refusal.answer.title", Map.of())),
+                            clean(MessageCatalogue.format(locale, "operator.refusal.answer.cause", Map.of())),
+                            clean(MessageCatalogue.format(locale, "operator.refusal.answer.fix", Map.of())),
+                            level);
     }
 
     /**
@@ -107,50 +102,6 @@ public record LoadRefusal(String title, String cause, String fix, String level) 
                             TuiRow.leaf(id, "  " + title),
                             TuiRow.leaf(id + ".cause", "  " + cause),
                             TuiRow.leaf(id + ".fix", "  " + fix));
-    }
-
-    /**
-     * The title of a wire code, the unknown fallback for no code and for one the catalogue does not
-     * know. The wire value is resolved to its code here, so the catalogue reads it through the
-     * overload that declares the absent code.
-     *
-     * @param locale the interface locale
-     * @param code   the wire value of the refusal's code, or {@code null} for the unknown fallback
-     * @return the title, one line
-     */
-    private static String titleOf(String locale, @Nullable String code) {
-        return ErrorTexts.title(locale, ApiErrorCode.fromWireOrNull(code));
-    }
-
-    /**
-     * @param locale the interface locale
-     * @param code   the wire value of the refusal's code, or {@code null} for the unknown fallback
-     * @return the cause, one line
-     */
-    private static String causeOf(String locale, @Nullable String code) {
-        return ErrorTexts.cause(locale, ApiErrorCode.fromWireOrNull(code));
-    }
-
-    /**
-     * @param locale the interface locale
-     * @param code   the wire value of the refusal's code, or {@code null} for the unknown fallback
-     * @return the fix, one line
-     */
-    private static String fixOf(String locale, @Nullable String code) {
-        return ErrorTexts.fix(locale, ApiErrorCode.fromWireOrNull(code));
-    }
-
-    /**
-     * @param response the refused response
-     * @return the error code the body carries, or {@code null} when it carries none
-     */
-    private static @Nullable String codeOf(HttpResponse response) {
-        try {
-            var body = JsonTree.asObject(JsonTree.parse(response.bodyText()));
-            return body != null ? JsonTree.string(body, "error") : null;
-        } catch (IOException _) {
-            return null;
-        }
     }
 
     private static String clean(String text) {

@@ -116,8 +116,8 @@ public final class CredentialsCommand implements Callable<Integer> {
 
     @Override
     public Integer call() {
-        spec.commandLine().usage(spec.commandLine().getOut());
-        return 0;
+        // A group verb without its sub-verb is a usage error: the usage on stderr, exit code 2.
+        return Usage.missingSubcommand(spec);
     }
 
     private String locale() {
@@ -753,7 +753,8 @@ public final class CredentialsCommand implements Callable<Integer> {
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
 
-        @Parameters(index = "0", description = "Target store: os or file")
+        @Parameters(index = "0", paramLabel = "<store>", converter = ClosedSet.Stores.class,
+                            completionCandidates = ClosedSet.Stores.class, description = "Target store: os or file")
         String store = "";
 
         @Option(names = "--no-input", description = HelpTexts.NO_INPUT)
@@ -766,13 +767,6 @@ public final class CredentialsCommand implements Callable<Integer> {
         @Override
         public Integer call() throws IOException {
             context.gate().verify();
-            if (!"os".equals(store) && !"file".equals(store)) {
-                var err = spec.commandLine().getErr();
-                err.println(MessageCatalogue.format(context.clientEnvironment().locale(),
-                                    "operator.credentials.migrate_usage", Map.of()));
-                err.flush();
-                return 2;
-            }
             var facts = new LinkedHashMap<String, String>();
             facts.put("current", store);
             var answers = new ConfigAspectRun.Answers(facts, List.of(), false, false, false, noInput);

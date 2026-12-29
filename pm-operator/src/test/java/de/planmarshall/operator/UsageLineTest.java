@@ -179,13 +179,12 @@ class UsageLineTest {
 
         @ParameterizedTest(name = "{0}")
         @CsvSource(delimiter = '|', textBlock = """
-                        catalogue domains show extra            | show does not take these arguments
+                        catalogue domains show extra            | The catalogue show action needs its arguments
                         plan P-1 --changes --tokens             | --changes
                         plan settings P-1 --set landing         | --set
                         config show --machine --plan P-1        | one level
                         config set k v --machine --plan P-1     | one level
                         config unset k --machine --plan P-1     | one level
-                        plan add --copy --move --no-input       | --copy
                         epic cancel ep-1 --with-plans --without-plans | --with-plans
                         find                                    | find
                         """)
@@ -199,6 +198,18 @@ class UsageLineTest {
                                 () -> assertTrue(text.startsWith("\u2717 "), text),
                                 () -> assertTrue(text.contains(named), text),
                                 () -> assertEquals(List.of(), List.copyOf(requests)));
+        }
+
+        @ParameterizedTest(name = "{0} --copy --move")
+        @ValueSource(strings = {"plan add", "epic add"})
+        @DisplayName("copy and move together are refused with exit code 2 and nothing is sent")
+        void copyAndMoveExcludeEachOther(String verb) {
+            var args = new ArrayList<>(List.of(verb.split(" ")));
+            args.addAll(List.of("--copy", "--move", "--no-input"));
+
+            int code = execute(args.toArray(String[]::new));
+
+            assertUsage(code, "--copy and --move exclude each other");
         }
 
         @Test
@@ -266,8 +277,8 @@ class UsageLineTest {
 
         @ParameterizedTest(name = "{0}")
         @CsvSource(delimiter = '|', textBlock = """
-                        lesson check  | lesson check needs <lesson>.
-                        enrol-harness | enrol-harness needs <client>.
+                        lesson check  | lesson check needs <lesson_id>.
+                        enrol-harness | enrol-harness needs <harness_id>.
                         reports read  | Give the report ids, or --all.
                         plan pause    | plan pause needs <planId>.
                         """)
@@ -288,7 +299,7 @@ class UsageLineTest {
                         plan pause                  | plan pause braucht <planId>. \u2192 pm-operator plan pause --help zeigt, was es nimmt.
                         needs --page x              | x ist kein Wert f\u00fcr --page. \u2192 Gib eine ganze Zahl an.
                         status --by                 | --by braucht einen Wert. \u2192 pm-operator status --help zeigt, was es nimmt.
-                        plan resolve P-1 H-1        | plan resolve braucht --act. \u2192 pm-operator plan resolve --help zeigt, was es nimmt.
+                        lesson release              | lesson release braucht --lesson. \u2192 pm-operator lesson release --help zeigt, was es nimmt.
                         status --by epci            | epci ist kein Wert f\u00fcr --by. \u2192 Verwende eines von: plan, epic.
                         status --watch --watch      | --watch ist zweimal angegeben. \u2192 pm-operator status --help zeigt, was es nimmt.
                         """)

@@ -98,9 +98,7 @@ public final class AcceptEditCommand implements Callable<Integer> {
      */
     @Override
     public Integer call() {
-        spec.commandLine().usage(spec.commandLine().getErr());
-        spec.commandLine().getErr().flush();
-        return EXIT_USAGE;
+        return Usage.missingSubcommand(spec);
     }
 
     /**

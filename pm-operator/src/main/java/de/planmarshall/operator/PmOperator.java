@@ -299,8 +299,9 @@ public final class PmOperator implements Callable<Integer> {
      */
     private static @Nullable Boolean parsedHelp(OperatorContext context, String[] args) {
         try {
-            var probe = new CommandLine(new PmOperator(context), new Factory(context));
-            var parsed = probe.parseArgs(args);
+            // The one construction of the command line, so the probe knows the --help of a sub-verb.
+            var silent = new PrintWriter(Writer.nullWriter());
+            var parsed = rootCommandLine(context, silent, silent).parseArgs(args);
             return parsed.isUsageHelpRequested() || parsed.isVersionHelpRequested();
         } catch (CommandLine.ParameterException _) {
             return null;
@@ -477,7 +478,7 @@ public final class PmOperator implements Callable<Integer> {
                             ? formatUnmatchedMessage(ex.getCommandLine(),
                             TerminalSanitizer.sanitizeLine(uae.getUnmatched().get(0)).strip(),
                             context.locale(), context)
-                            : TerminalSanitizer.sanitizeLine(ex.getMessage());
+                            : Usage.text(ex, context);
         // A usage error is human text, and a run that printed no document is not a machine-readable
         // run: it gets the ASCII table even when its argv says --json. A refusal or a verb's own
         // error stays on the machine-readable stream untouched.
@@ -548,6 +549,15 @@ public final class PmOperator implements Callable<Integer> {
         }
         if (exception instanceof UserInterruptException) {
             return StartPrompt.EXIT_INTERRUPTED;
+        }
+        if (exception instanceof StartPrompt.MissingInputException missing) {
+            // A stop at a choice is no error: the line names what the run needs, as every dialogue
+            // prints it, and the run is not finished (01-commands.adoc, Exit Codes).
+            var out = command.getOut();
+            out.println(MessageCatalogue.format(context.locale(), "operator.common.needs_choice",
+                                Map.of("option", TerminalSanitizer.sanitizeLine(missing.need()))));
+            out.flush();
+            return StartPrompt.EXIT_NOT_FINISHED;
         }
         if (exception instanceof OperatorSecurityException ose) {
             return renderOperatorChecks(ose, command.getCommandName(), context, err, machineReadable);

@@ -116,26 +116,20 @@ final class ConfigCleanupCommand implements Callable<Integer> {
 
     @Override
     public Integer call() throws IOException {
+        var locale = context.clientEnvironment().locale();
+        // What the line itself shows is a usage error, refused before the operator is checked.
+        if (project != null && (reports != null || unenrolled != null || remind != null)) {
+            throw Usage.refuse(spec, locale, "operator.cleanup.machine_only", Map.of("option", machineOnlyOption()));
+        }
+        var changes = argumentChanges(locale);
         context.gate().verify();
         var out = spec.commandLine().getOut();
-        var err = spec.commandLine().getErr();
-        var locale = context.clientEnvironment().locale();
-        if (project != null && (reports != null || unenrolled != null || remind != null)) {
-            err.println(MessageCatalogue.format(locale, "operator.cleanup.machine_only",
-                                Map.of("option", machineOnlyOption())));
-            err.flush();
-            return 2;
-        }
         // A refused settings read throws the refusal of the runtime's answer, rendered with its cause
         // on stderr by the one handler of every verb.
         var settings = new ConfigCommand(context).readSettings();
         var durations = project == null
                             ? machineDurations(settings.cleanupDurations())
                             : projectDurations(settings.cleanupDurations());
-        var changes = argumentChanges(locale);
-        if (changes == null) {
-            return PmOperator.EXIT_FAILURE;
-        }
         if (!changes.isEmpty()) {
             durations.putAll(changes);
             return write(out, locale, settings, durations, changes);
@@ -220,20 +214,19 @@ final class ConfigCleanupCommand implements Callable<Integer> {
 
     /**
      * @param locale the interface locale
-     * @return the durations the arguments name, or {@code null} when one of them is refused
+     * @return the durations the arguments name
+     * @throws Usage.Refusal when one of them is no number of days the option takes
      */
-    private @Nullable Map<String, Integer> argumentChanges(String locale) {
-        var err = spec.commandLine().getErr();
+    private Map<String, Integer> argumentChanges(String locale) {
         var changes = new LinkedHashMap<String, Integer>();
         for (var entry : givenValues().entrySet()) {
             var days = parseDays(entry.getValue());
             if (days == null || !isAllowed(entry.getKey(), days)) {
                 var key = KIND_REMIND.equals(entry.getKey())
-                                    ? "operator.cleanup.durations.minimum.remind"
-                                    : "operator.cleanup.durations.minimum";
-                err.println(MessageCatalogue.format(locale, key, Map.of("min", minimumOf(entry.getKey()))));
-                err.flush();
-                return null;
+                                    ? "operator.cleanup.days_invalid.remind"
+                                    : "operator.cleanup.days_invalid";
+                throw Usage.refuse(spec, locale, key,
+                                    Map.of("option", "--" + entry.getKey(), "min", minimumOf(entry.getKey())));
             }
             changes.put(entry.getKey(), days);
         }
@@ -387,7 +380,7 @@ final class ConfigCleanupCommand implements Callable<Integer> {
                 printRows(out, locale, durations);
                 out.println(MessageCatalogue.format(locale, "operator.config.needs_choice", Map.of("option", "--yes")));
                 out.flush();
-                return 3;
+                return StartPrompt.EXIT_NOT_FINISHED;
             }
             return edit(out, locale, settings, durations, changes);
         }
@@ -426,7 +419,13 @@ final class ConfigCleanupCommand implements Callable<Integer> {
                                     new OperatorRefusedException("config cleanup", response));
                 return PmOperator.EXIT_FAILURE;
             }
-            var conflict = MachineSettingsUpdateResult.fromJson(response.bodyText());
+            MachineSettingsUpdateResult conflict;
+            try {
+                conflict = MachineSettingsUpdateResult.fromJson(response.bodyText());
+            } catch (IOException _) {
+                // A conflict whose body cannot be read names no value: it is the runtime's refusal.
+                throw new OperatorRefusedException("config cleanup", response);
+            }
             var stop = stopAtConflict(out, locale, conflict);
             if (stop != null) {
                 return stop;

@@ -90,9 +90,8 @@ public final class SweepCommand implements Callable<Integer> {
         }
         var body = response.bodyText().isBlank() ? null : JsonTree.asObject(JsonTree.parse(response.bodyText()));
         if (body == null || !body.containsKey(KEY_CANDIDATES) && !body.containsKey(KEY_RESIDUE)) {
-            out.println(MessageCatalogue.get(locale, "operator.cleanup.sweep_unavailable"));
-            out.flush();
-            return 1;
+            // An answer without candidates is a refusal of the verb: its line goes to stderr.
+            throw new OperatorRefusedException(MessageCatalogue.get(locale, "operator.cleanup.sweep_unavailable"));
         }
         var nextCheck = JsonTree.string(body, KEY_NEXT_CHECK);
         out.println(MessageCatalogue.format(locale, "operator.cleanup.sweep_would",

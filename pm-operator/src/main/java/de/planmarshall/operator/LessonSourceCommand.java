@@ -66,8 +66,8 @@ public final class LessonSourceCommand implements Callable<Integer> {
 
     @Override
     public Integer call() {
-        spec.commandLine().usage(spec.commandLine().getOut());
-        return 0;
+        // A group verb without its sub-verb is a usage error: the usage on stderr, exit code 2.
+        return Usage.missingSubcommand(spec);
     }
 
     /**
@@ -149,9 +149,8 @@ public final class LessonSourceCommand implements Callable<Integer> {
         @Spec
         CommandSpec spec = CommandSpec.create();
 
-        @Parameters(index = "0", arity = "0..1", description = HelpTexts.LESSON_ID)
-        @Nullable
-        String lesson;
+        @Parameters(index = "0", paramLabel = "<lesson_id>", description = HelpTexts.LESSON_ID)
+        String lesson = "";
 
         @Option(names = "--project", description = "Target project ID")
         @Nullable
@@ -167,9 +166,8 @@ public final class LessonSourceCommand implements Callable<Integer> {
         public Integer call() throws IOException {
             var out = spec.commandLine().getOut();
             var locale = context.clientEnvironment().locale();
-            if (lesson == null || lesson.isBlank()) {
-                return ConfigCommand.refuse(spec.commandLine().getErr(),
-                                    MessageCatalogue.get(locale, "lesson_source.action.lesson_required"));
+            if (lesson.isBlank()) {
+                throw Usage.refuse(spec, locale, "lesson_source.action.lesson_required", Map.of());
             }
             var projectId = projectOf(context, spec, projectOption);
             if (projectId == null) {

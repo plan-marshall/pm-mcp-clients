@@ -61,7 +61,7 @@ public final class EnrolHarnessCommand implements Callable<Integer> {
     @Spec
     CommandSpec spec = CommandSpec.create();
 
-    @Parameters(index = "0", arity = "0..1",
+    @Parameters(index = "0", paramLabel = "<harness_id>",
                         description = "Harness client id: claude, opencode, codex, or antigravity")
     String client = "";
 
@@ -88,7 +88,7 @@ public final class EnrolHarnessCommand implements Callable<Integer> {
             err.println(MessageCatalogue.format(locale, "enrolment.harness.unsupported_client",
                                 Map.of(HarnessEnrolmentResource.FIELD_CLIENT, safeClient)));
             err.flush();
-            return 2;
+            return ActionSupport.EXIT_USAGE;
         }
 
         HarnessDiscovery.Harness harness;
@@ -115,7 +115,7 @@ public final class EnrolHarnessCommand implements Callable<Integer> {
                 out.println(MessageCatalogue.get(locale, "enrolment.harness.confirm"));
                 out.println("  " + MessageCatalogue.get(locale, "enrolment.harness.confirm_required"));
                 out.flush();
-                return 3;
+                return StartPrompt.EXIT_NOT_FINISHED;
             }
             if (!confirm(out, locale)) {
                 out.println(MessageCatalogue.get(locale, "enrolment.harness.declined"));

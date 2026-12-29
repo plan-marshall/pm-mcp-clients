@@ -77,7 +77,9 @@ public final class CatalogueCommand implements Callable<Integer> {
     @Parameters(index = "0", description = "Name of the catalogue, for example models")
     String catalogue = "";
 
-    @Parameters(index = "1", description = "Action: show, set, unset, enable or disable")
+    @Parameters(index = "1", paramLabel = "<action>", converter = ClosedSet.CatalogueActions.class,
+                        completionCandidates = ClosedSet.CatalogueActions.class,
+                        description = "Action: show, set, unset, enable or disable")
     String action = "";
 
     @Parameters(index = "2..*", arity = "0..*", description = "<key> [<member> <value>]")
@@ -108,8 +110,8 @@ public final class CatalogueCommand implements Callable<Integer> {
             case UNSET -> unset(locale, out, err);
             case ENABLE -> switchRecord(locale, out, err, true);
             case DISABLE -> switchRecord(locale, out, err, false);
-            default -> throw new OperatorRefusedException(MessageCatalogue.format(locale,
-                                "operator.catalogue.unknown_action", Map.of(KEY_ACTION, action)));
+            // The parser took the action from its closed set, so no other word arrives here.
+            default -> throw new IllegalStateException(action);
         };
     }
 
@@ -228,16 +230,16 @@ public final class CatalogueCommand implements Callable<Integer> {
         return 0;
     }
 
-    private void requireArgs(String locale, int expected, String actionName) throws IOException {
+    /** A wrong count of arguments is a usage error, refused before the operator is checked. */
+    private void requireArgs(String locale, int expected, String actionName) {
         if (args.size() != expected) {
-            throw new OperatorRefusedException(MessageCatalogue.format(locale,
-                                ARGUMENTS_KEY, Map.of(KEY_ACTION, actionName)));
+            throw Usage.refuse(spec, locale, ARGUMENTS_KEY, Map.of(KEY_ACTION, actionName));
         }
     }
 
     private int set(String locale, PrintWriter out, PrintWriter err) throws IOException {
-        context.gate().verify();
         requireArgs(locale, 3, SET);
+        context.gate().verify();
         var key = args.get(0);
         var member = args.get(1);
         var value = args.get(2);
@@ -248,15 +250,21 @@ public final class CatalogueCommand implements Callable<Integer> {
                             .orElse(null);
         var parsed = parseValue(value);
         var shown = display(parsed);
-        if (memberView != null && memberView.hostDeciding() && !yes && !confirm(out, locale, key, member, shown)) {
-            out.println(MessageCatalogue.format(locale, "operator.catalogue.not_confirmed", Map.of()));
-            out.flush();
-            return 0;
+        // Confirmed is what the operator confirmed: with --yes, or at the question a host-deciding
+        // member raises. A member the read did not list was never shown, so nothing was confirmed.
+        var confirmed = yes;
+        if (!yes && memberView != null && memberView.hostDeciding()) {
+            if (!confirm(out, locale, key, member, shown)) {
+                out.println(MessageCatalogue.format(locale, "operator.catalogue.not_confirmed", Map.of()));
+                out.flush();
+                return 0;
+            }
+            confirmed = true;
         }
         var body = new LinkedHashMap<String, Object>();
         body.put(KEY_VALUE, parsed);
         body.put(KEY_REVISION, recordView == null ? 0L : recordView.revision());
-        body.put(KEY_CONFIRMED, true);
+        body.put(KEY_CONFIRMED, confirmed);
         var response = context.runtime(true).send(HttpRequest.json("PUT",
                             OperatorUrlUtil.appendScope(actPath(key) + "/members/"
                                                 + OperatorUrlUtil.encodePathSegment(member), project, null),
@@ -271,8 +279,8 @@ public final class CatalogueCommand implements Callable<Integer> {
     }
 
     private int unset(String locale, PrintWriter out, PrintWriter err) throws IOException {
-        context.gate().verify();
         requireArgs(locale, 2, UNSET);
+        context.gate().verify();
         var key = args.get(0);
         var member = args.get(1);
         var current = fetchShow(catalogue, project);
@@ -291,8 +299,8 @@ public final class CatalogueCommand implements Callable<Integer> {
     }
 
     private int switchRecord(String locale, PrintWriter out, PrintWriter err, boolean enabled) throws IOException {
-        context.gate().verify();
         requireArgs(locale, 1, enabled ? ENABLE : DISABLE);
+        context.gate().verify();
         var key = args.get(0);
         var current = fetchShow(catalogue, project);
         var revision = current.recordFor(key).map(RecordView::revision).orElse(0L);

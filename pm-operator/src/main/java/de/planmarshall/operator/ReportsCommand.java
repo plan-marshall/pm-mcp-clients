@@ -306,17 +306,14 @@ public final class ReportsCommand implements Callable<Integer> {
 
         @Override
         public Integer call() throws IOException {
+            if (!all && reportIds.isEmpty()) {
+                // The line names nothing to mark: a usage error before the operator is checked.
+                throw Usage.refuse(spec, context.clientEnvironment().locale(), "operator.reports.ids_required",
+                                    Map.of());
+            }
             context.gate().verify();
             var out = spec.commandLine().getOut();
-            if (all) {
-                return readAll(out);
-            }
-            if (reportIds.isEmpty()) {
-                // A local refusal: no request was sent, and the one handler renders it on stderr.
-                throw new OperatorRefusedException(MessageCatalogue.format(context.clientEnvironment().locale(),
-                                    "operator.reports.ids_required", Map.of()));
-            }
-            return readByIds(out);
+            return all ? readAll(out) : readByIds(out);
         }
 
         private Integer readAll(PrintWriter out) throws IOException {

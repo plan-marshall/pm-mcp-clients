@@ -152,8 +152,10 @@ final class StartDialogue {
     }
 
     /**
-     * Runs one starting verb. The refusals that end it with exit code {@code 1} — copy and move
-     * together, an act the runtime refused, a refused start, and the project selector's own — go to
+     * Runs one starting verb. Copy and move together, and documents of others without a document, are
+     * what the line itself shows: usage errors with exit code {@code 2}, before anything is sent. The
+     * refusals that end it with exit code {@code 1} — an act the runtime refused, a refused start, and
+     * the project selector's own — go to
      * {@code err} ({@code 03-dialogues.adoc#refusals}); the dialogue itself goes to {@code out}. A
      * caller that shows one stream, a console or a view, passes the same writer twice.
      *
@@ -170,11 +172,11 @@ final class StartDialogue {
         var dialogue = new StartDialogue(context, out, err, kind, answers);
         if (answers.copy && answers.move) {
             dialogue.prompt.refusalLine("start.documents.mode.conflict", Map.of());
-            return EXIT_FAILURE;
+            return ActionSupport.EXIT_USAGE;
         }
         if (answers.byOthers && answers.documents.stream().allMatch(String::isBlank)) {
             dialogue.prompt.refusalLine("start.documents.by_others_requires_documents", Map.of());
-            return EXIT_FAILURE;
+            return ActionSupport.EXIT_USAGE;
         }
         try {
             return dialogue.execute();
