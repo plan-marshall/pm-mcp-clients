@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from 'svelte';
   import { t, currentLocale } from '../i18n';
   import type { SourceKindOffer, StartSource } from '../api/client';
   import {
@@ -14,6 +15,7 @@
   import Button from './Button.svelte';
   import CountBadge from './CountBadge.svelte';
   import PathText from './PathText.svelte';
+  import TextField from './TextField.svelte';
   import ActMenu, { type ActMenuItem } from './ActMenu.svelte';
 
   export let sources: StartSource[] = [];
@@ -138,9 +140,21 @@
     return (source.state === 'flagged' || source.state === 'unscreened') && !acceptedSource(source);
   }
 
+  /** The act that opened the form of each source, which takes the focus back when the form is left. */
+  let acceptTriggers: Record<string, HTMLButtonElement | null> = {};
+
   function beginAccept(sourceId: string): void {
     acceptSourceId = sourceId;
     acceptReason = '';
+  }
+
+  /** Leaves the form without accepting; the focus returns to the act that opened it. */
+  async function cancelAccept(): Promise<void> {
+    const trigger = acceptTriggers[acceptSourceId];
+    acceptSourceId = '';
+    acceptReason = '';
+    await tick();
+    trigger?.focus();
   }
 
   function confirmAccept(): void {
@@ -148,6 +162,16 @@
     onAccept(acceptSourceId, acceptReason.trim());
     acceptSourceId = '';
     acceptReason = '';
+  }
+
+  /**
+   * @param source a source that waits for the operator's acceptance
+   * @returns the name of its act, which the form's confirm repeats
+   */
+  function acceptLabel(source: StartSource): string {
+    return source.state === 'flagged'
+      ? $t('start.issue.flagged.accept')
+      : $t('start.unscreened.accept');
   }
 
   function changedFiles(source: StartSource): number {
@@ -222,11 +246,10 @@
               size="sm"
               data-testid={`accept-${source.source_id}`}
               disabled={busy}
+              bind:buttonElement={acceptTriggers[source.source_id]}
               on:click={() => beginAccept(source.source_id)}
             >
-              {source.state === 'flagged'
-                ? $t('start.issue.flagged.accept')
-                : $t('start.unscreened.accept')}
+              {acceptLabel(source)}
             </Button>
           {/if}
           <Button
@@ -243,7 +266,7 @@
         {#if source.state === 'flagged' && (source.spans?.length ?? 0) > 0}
           <div class="source-line__flagged" data-testid={`flagged-${source.source_id}`}>
             <p class="source-line__flagged-title">{$t('start.issue.flagged.title')}</p>
-            {#each source.spans ?? [] as span}
+            {#each source.spans ?? [] as span (`${span.start}:${span.end}:${span.reason}`)}
               <p class="source-line__span">
                 <mark title={span.reason}>{span.text}</mark>
                 <span class="source-line__span-reason">{span.reason}</span>
@@ -256,7 +279,7 @@
           <div class="source-line__files" data-testid={`pr-files-${source.source_id}`}>
             <span>{$t('start.pr.files_untrusted', { count: changedFiles(source) })}</span>
             <ul>
-              {#each source.changed_files ?? [] as file}
+              {#each source.changed_files ?? [] as file (file.path)}
                 <li class:untrusted={file.untrusted}><PathText path={file.path} /></li>
               {/each}
             </ul>
@@ -264,25 +287,41 @@
         {/if}
 
         {#if acceptSourceId === source.source_id}
-          <div class="source-line__accept" data-testid={`accept-form-${source.source_id}`}>
-            <label>
-              <span>{$t('start.issue.flagged.title')}</span>
-              <input
-                type="text"
-                data-testid={`accept-reason-${source.source_id}`}
-                bind:value={acceptReason}
-              />
-            </label>
-            <Button
-              variant="secondary"
-              size="sm"
-              data-testid={`accept-confirm-${source.source_id}`}
-              disabled={!acceptReason.trim()}
-              on:click={confirmAccept}
-            >
-              {$t('start.decomposition.accept')}
-            </Button>
-          </div>
+          <form
+            class="source-line__accept"
+            data-testid={`accept-form-${source.source_id}`}
+            on:submit|preventDefault={confirmAccept}
+          >
+            <TextField
+              label={$t('start.source.reason')}
+              testid={`accept-reason-${source.source_id}`}
+              bind:value={acceptReason}
+              autofocus
+              autocomplete="off"
+            />
+            <div class="source-line__accept-acts">
+              <Button
+                variant="ghost"
+                size="sm"
+                data-testid={`accept-cancel-${source.source_id}`}
+                on:click={cancelAccept}
+              >
+                {$t('common.action.cancel')}
+              </Button>
+              <Button
+                type="submit"
+                variant="secondary"
+                size="sm"
+                data-testid={`accept-confirm-${source.source_id}`}
+                disabled={!acceptReason.trim()}
+                disabledReason={acceptReason.trim()
+                  ? undefined
+                  : $t('common.field.reason_required')}
+              >
+                {acceptLabel(source)}
+              </Button>
+            </div>
+          </form>
         {/if}
       </li>
     {/each}
@@ -443,6 +482,13 @@
     grid-column: 2 / -1;
     display: flex;
     flex-direction: column;
+    gap: var(--space-1);
+  }
+
+  .source-line__accept-acts {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
     gap: var(--space-1);
   }
 

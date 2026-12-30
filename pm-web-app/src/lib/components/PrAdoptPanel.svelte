@@ -11,7 +11,8 @@
    * Adopting a pull request that already exists (`shared/starting-work.adoc` § #pull-request): the
    * reference is a `TextField` that takes a number or a URL, the observed pull request is a `PrChip`,
    * and the acts are the design's `Button`s. A flagged pull request is adopted only once the
-   * operator accepted its screening.
+   * operator accepted its screening. _Adopt_ acts on the pull request the card shows: an edit of the
+   * reference drops the observation and its acceptance, and the request names the observed address.
    */
   export let projectId = '';
   export let onAdopted: (result: PrAdoptResult) => void = () => {};
@@ -53,13 +54,23 @@
             ? $t('git_sources.pr.reason.screening')
             : undefined;
 
-  async function observe(): Promise<void> {
-    observing = true;
-    error = '';
+  /** An observation and its acceptance belong to the reference they were made for. */
+  function dropObservation(): void {
     observation = null;
     accepted = false;
+  }
+
+  async function observe(): Promise<void> {
+    const observed = reference.trim();
+    observing = true;
+    error = '';
+    dropObservation();
     try {
-      observation = await apiClient.observePullRequest(projectId, reference.trim());
+      const answer = await apiClient.observePullRequest(projectId, observed);
+      // An answer for a reference the operator has edited meanwhile is not the one the field names.
+      if (reference.trim() === observed) {
+        observation = answer;
+      }
     } catch (e) {
       error = actFailureText(e, $t('error.unknown.fix'));
     } finally {
@@ -68,12 +79,13 @@
   }
 
   async function adopt(): Promise<void> {
+    if (!observation || !canAdopt) return;
     adopting = true;
     error = '';
     try {
       const result = await apiClient.adoptPullRequest({
         project_id: projectId,
-        pr_url: reference.trim(),
+        pr_url: observation.url,
         screening_bypass_reason: flagged && accepted ? 'accepted in the web app' : undefined,
       });
       onAdopted(result);
@@ -90,6 +102,7 @@
     label={$t('git_sources.pr.field')}
     testid="pr-reference-input"
     bind:value={reference}
+    oninput={dropObservation}
     autocomplete="off"
   />
 

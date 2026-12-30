@@ -1,23 +1,6 @@
 import type { EpicDecomposition } from '../api/client';
 
 /**
- * Whether a cut that arrives may replace the one a page shows. Answers arrive in any order, so
- * the order of arrival says nothing; the cut's revision does: a cut of the same epic with a lower
- * revision is the older one and is dropped. Cuts of the same revision replace each other, as
- * their checks may differ.
- *
- * @param shown the cut the page shows, or `null` when it shows none
- * @param arrived the cut an answer brought
- * @returns `false` only when `arrived` is an older cut of the epic `shown` is of
- */
-export function replacesCut(shown: EpicDecomposition | null, arrived: EpicDecomposition): boolean {
-  if (shown === null) {
-    return true;
-  }
-  return shown.epic_id !== arrived.epic_id || arrived.revision >= shown.revision;
-}
-
-/**
  * What a page does with a cut an answer brought: show it in place of the one it shows, drop it, or
  * keep the one it shows and read the cut again.
  */
@@ -44,8 +27,10 @@ export interface CutOrder {
 }
 
 /**
- * The order of the answers that bring cuts to one page. A revision orders two cuts of one epic
- * ({@link replacesCut}); two cuts of one revision, which an instruction and a check both leave as
+ * The order of the answers that bring cuts to one page. Answers arrive in any order, so the order
+ * of arrival says nothing; the cut's revision does: a cut of the same epic with a lower revision
+ * is the older one and is dropped, and a cut of another epic or where the page shows none comes
+ * in. Two cuts of one revision, which an instruction and a check both leave as
  * it is, are ordered only where one request was sent after the other's answer had arrived: that
  * answer is the later one. Two requests that were under way together are not ordered by anything
  * the page knows, neither by which was sent last nor by which answered last, so the page keeps
@@ -66,12 +51,11 @@ export function createCutOrder(): CutOrder {
       return clock;
     },
     judge(shown, arrived, sentMark): CutVerdict {
-      if (!replacesCut(shown, arrived)) {
+      const sameEpic = shown?.epic_id === arrived.epic_id;
+      if (sameEpic && arrived.revision < shown.revision) {
         return 'drop';
       }
-      const sameRevision =
-        shown?.epic_id === arrived.epic_id && shown.revision === arrived.revision;
-      if (sameRevision && sentMark < shownSince) {
+      if (sameEpic && arrived.revision === shown.revision && sentMark < shownSince) {
         return 'read-again';
       }
       clock += 1;

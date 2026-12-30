@@ -77,10 +77,17 @@
   let instruction = $state('');
   /** The code of a failed instruct submit, drawn inside the dialog the person is still in. */
   let dialogError = $state('');
-  /** The read-back of an instruction; `sent` is the mark its request took in the order of the cuts. */
-  let readBack = $state<{ before: EpicDecomposition; after: EpicDecomposition; sent: number } | null>(
-    null,
-  );
+  /**
+   * The read-back of an instruction: the cut before and after it, the plan it was about (`null`
+   * for one about the whole draft), captured with the answer because the dialog's own plan changes
+   * with the next _Edit_, and `sent`, the mark its request took in the order of the cuts.
+   */
+  let readBack = $state<{
+    before: EpicDecomposition;
+    after: EpicDecomposition;
+    planId: string | null;
+    sent: number;
+  } | null>(null);
   /** The id of the hint that says the change stays, which the closing act is described by. */
   const closeHintId = uniqueId('read-back-hint');
 
@@ -500,7 +507,7 @@
       const sent = cutOrder.sent();
       const after = await apiClient.instructDecomposition(projectId, targetId, request);
       if (generation !== actionGeneration) return;
-      readBack = { before, after, sent };
+      readBack = { before, after, planId: request.plan_id ?? null, sent };
       instructOpen = false;
     } catch (err: unknown) {
       // The person is still in the dialog, so its failure is drawn there, not behind its backdrop.
@@ -576,11 +583,12 @@
 
   let readBackPlan = $derived.by<ChangedPlan | null>(() => {
     if (!readBack) return null;
-    if (instructPlanId) {
+    const planId = readBack.planId;
+    if (planId) {
       return {
-        planId: instructPlanId,
-        before: planOf(readBack.before, instructPlanId),
-        after: planOf(readBack.after, instructPlanId),
+        planId,
+        before: planOf(readBack.before, planId),
+        after: planOf(readBack.after, planId),
       };
     }
     return changedPlan(readBack.before, readBack.after);
@@ -928,7 +936,7 @@
   }
 
   .decomposition__title {
-    font-size: var(--text-xl, 1.25rem);
+    font-size: var(--text-2xl);
     font-weight: 700;
     margin: 0;
   }

@@ -37,7 +37,7 @@
 
 <nav class="step-bar" aria-label={$t('onboard.frame.title')}>
   <ol class="step-bar__list">
-    {#each steps as step}
+    {#each steps as step (step.num)}
       {@const done = isDone(step.num)}
       <li
         class="step-bar__item"

@@ -191,6 +191,18 @@ class ProjectsCatalogueTest {
     }
 
     @Test
+    @DisplayName("names in what a release ends only the kind of work that runs")
+    void shouldLeaveOutOfWhatEndsTheKindThatDoesNotRun() {
+        assertEquals("2 plans, each ended as released and archived",
+                MessageCatalogue.format("en", "project.release.ends", Map.of("plans", 2, "epics", 0, "both", "no")));
+        assertEquals("1 Epic, mit seinen Pl\u00e4nen abgegeben und archiviert",
+                MessageCatalogue.format("de", "project.release.ends", Map.of("plans", 0, "epics", 1, "both", "no")));
+        assertEquals(
+                "3 plans, each ended as released and archived; 1 epic, released with its plans and archived",
+                MessageCatalogue.format("en", "project.release.ends", Map.of("plans", 3, "epics", 1, "both", "yes")));
+    }
+
+    @Test
     @DisplayName("calls the release of a project \"abgeben\" in German also outside the projects area")
     void shouldCallTheReleaseOfAProjectAbgebenInEveryArea() {
         assertEquals("Warte einen Moment und starte die Abgabe erneut.",

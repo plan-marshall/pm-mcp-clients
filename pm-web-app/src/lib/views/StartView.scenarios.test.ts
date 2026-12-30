@@ -2,7 +2,13 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { get } from 'svelte/store';
 import { render, screen, fireEvent, waitFor, within, act } from '@testing-library/svelte';
 import StartView from './StartView.svelte';
-import { apiClient, type ConfinedFileList, type ProjectExplorer } from '../api/client';
+import {
+  apiClient,
+  type ConfinedFileList,
+  type ProjectExplorer,
+  type RecipeRef,
+} from '../api/client';
+import { ClientError } from '../api/errors';
 import { resetChatStores } from '../chat/registry';
 import { runtimeStore } from '../stores/runtime';
 import { makeRuntimeState } from '../test/runtimeState';
@@ -600,9 +606,11 @@ describe('start-local-changes: offered only with a landing that commits', () => 
 
     expect(await screen.findByTestId('local-changes-panel')).toBeInTheDocument();
     // WR2-170: the heading of the list says what the numbers are.
-    expect(screen.getByTestId('local-changes-summary')).toHaveTextContent(
-      '1 file changed against main',
-    );
+    expect(screen.getByTestId('local-preview')).toHaveTextContent('1 file changed against main');
+    // Rest of WR2-265: the act that opened the panel moves the focus into it.
+    expect(within(screen.getByTestId('local-changes-panel')).getByRole('heading')).toHaveFocus();
+    // WC-130: the preview of the system draws the files, each count with its sign.
+    expect(screen.getByTestId('local-file')).toHaveTextContent('+4');
     // WR2-160: a changed file's path is shortened in its middle and keeps the file name.
     const changedFile = screen.getByTestId('local-changes-panel').querySelector('.path-text');
     expect(changedFile?.querySelector('.path-text__name')).toHaveTextContent('/A.java');
@@ -631,10 +639,40 @@ describe('start-local-changes: offered only with a landing that commits', () => 
     await screen.findByTestId('source-list');
     await pickSource('local_changes');
 
-    expect(await screen.findByTestId('local-changes-ineligible')).toHaveTextContent(
+    expect(await screen.findByTestId('local-ineligible')).toHaveTextContent(
       "this project's landing is Files in the checkout",
     );
-    expect(screen.getByTestId('local-changes-add')).toBeDisabled();
+    // The act stays reachable and is described by the one sentence.
+    const add = screen.getByTestId('local-changes-add');
+    expect(add).toHaveAttribute('aria-disabled', 'true');
+    expect(
+      document.getElementById(add.getAttribute('aria-describedby') as string),
+    ).toHaveTextContent("this project's landing is Files in the checkout");
+    expect(screen.getByTestId('local-changes-panel').querySelector('.btn-reason')).toBeNull();
+  });
+
+  it('says that the preview could not be read, reads it again, and can be left (WC-130)', async () => {
+    arrangeOpen(sources());
+    const read = vi
+      .spyOn(apiClient, 'previewLocalChanges')
+      .mockRejectedValue(new ClientError('timeout'));
+
+    render(StartView, { props: { projectId: PROJECT, kind: 'plan' } });
+    await screen.findByTestId('source-list');
+    await pickSource('local_changes');
+
+    const panel = await screen.findByTestId('local-changes-panel');
+    const failure = await within(panel).findByRole('alert');
+    expect(failure).toHaveTextContent('The request took too long');
+    // The failure of the read is the panel's, not a failed start beside it.
+    expect(screen.queryByTestId('start-action-error')).toBeNull();
+    expect(screen.queryByTestId('local-changes-add')).toBeNull();
+
+    await fireEvent.click(within(failure).getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
+
+    await fireEvent.click(screen.getByTestId('local-changes-close'));
+    expect(screen.queryByTestId('local-changes-panel')).toBeNull();
   });
 });
 
@@ -820,12 +858,80 @@ describe('start-lesson: a claimed, retired and usable lesson', () => {
     const row = select.closest('li') as HTMLElement;
     expect(row).toHaveTextContent('Keep the lesson store append-only');
     expect(row).toHaveTextContent('recorded 1 Oct');
-    expect(row.lastElementChild).toHaveClass('start-view__lesson-act');
     expect(row.lastElementChild).toContainElement(select);
+    // Rest of WR2-265: the act that opened the panel moves the focus into it.
+    expect(within(panel).getByRole('heading', { level: 3 })).toHaveFocus();
     await fireEvent.click(select);
     expect(add).toHaveBeenCalledWith('ent-3f9a2c41', 'add_lesson', {
       lesson_id: 'les-0009',
     });
+  });
+
+  it('says that the lessons could not be read and reads them again, never that there is none (WC-130)', async () => {
+    arrangeOpen(sources());
+    const read = vi
+      .spyOn(apiClient, 'getUnclaimedLessons')
+      .mockRejectedValueOnce(new ClientError('timeout'))
+      .mockResolvedValue([
+        {
+          lesson_id: 'les-0009',
+          title: 'Keep the lesson store append-only',
+          summary: 'the ledger is append-only',
+          recorded_at: '2026-10-01T10:00:00Z',
+          symbols_cited: [],
+        },
+      ]);
+
+    render(StartView, { props: { projectId: PROJECT, kind: 'plan' } });
+    await screen.findByTestId('source-list');
+    await pickSource('lesson');
+
+    const panel = await screen.findByTestId('lessons-panel');
+    const failure = await within(panel).findByRole('alert');
+    expect(failure).toHaveTextContent('The request took too long');
+    expect(panel).not.toHaveTextContent('the project has no unclaimed lessons');
+    expect(screen.queryByTestId('start-action-error')).toBeNull();
+
+    await fireEvent.click(within(failure).getByRole('button', { name: 'Try again' }));
+
+    expect(await screen.findByTestId('lesson-select-les-0009')).toBeInTheDocument();
+    expect(read).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows no lesson of the entry before when its read is answered on another entry (WC-130)', async () => {
+    arrangeOpen(sources());
+    let answer: (lessons: never[]) => void = () => {};
+    const read = vi.spyOn(apiClient, 'getUnclaimedLessons').mockReturnValueOnce(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    const rendered = render(StartView, { props: { projectId: PROJECT, kind: 'plan' } });
+    await screen.findByTestId('source-list');
+    await pickSource('lesson');
+    vi.mocked(apiClient.getEntry).mockResolvedValue(
+      sources({ entry_id: 'ent-other', title: 'Other entry' }),
+    );
+    await rendered.rerender({ entryId: 'ent-other', projectId: null, kind: 'plan' });
+    await waitFor(() => expect(apiClient.getEntry).toHaveBeenCalledWith('ent-other'));
+    await waitFor(() => expect(screen.queryByTestId('lessons-panel')).toBeNull());
+    read.mockReturnValue(new Promise(() => {}));
+    await pickSource('lesson');
+
+    answer([
+      {
+        lesson_id: 'les-0001',
+        title: 'Of the entry before',
+        summary: '',
+        recorded_at: '2026-10-01T10:00:00Z',
+        symbols_cited: [],
+      } as never,
+    ]);
+
+    await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
+    await act(async () => {});
+    expect(screen.queryByTestId('lesson-select-les-0001')).toBeNull();
+    expect(screen.getByTestId('lesson-picker-loading')).toBeInTheDocument();
   });
 });
 
@@ -1031,6 +1137,36 @@ describe('start-refused: the setup gate', () => {
 });
 
 describe('start-recipe: parameters, the derived id and its run', () => {
+  it('says only for the parameter without an option why the recipe cannot run (WC-127)', async () => {
+    const recipe: RecipeRef = {
+      ...RECIPES[1]!,
+      key: 'two-missing',
+      name: 'two-missing',
+      parameters: [
+        { name: 'depth', value: 'standard', options: ['quick'], proposed: true, available: true },
+        { ...RECIPES[1]!.parameters[0]! },
+        {
+          name: 'branch',
+          options: [],
+          proposed: false,
+          available: false,
+          reason: 'no branch but the base',
+        },
+      ],
+    };
+    arrangeOpen(representation({ entry: entry({ state: 'recipe.choose' }), recipes: [recipe] }));
+
+    render(StartView, { props: { projectId: PROJECT, kind: 'plan' } });
+
+    const reasons = await screen.findByTestId('recipe-unavailable-two-missing');
+    expect(reasons).not.toHaveTextContent('depth');
+    const lines = Array.from(reasons.children, (line) => line.textContent?.trim());
+    expect(lines).toEqual([
+      'modules: none the recipe can work on; the recipe cannot run',
+      'branch: no branch but the base; the recipe cannot run',
+    ]);
+  });
+
   it('chooses a recipe, sets its parameters and shows the derived read-only id', async () => {
     arrangeOpen(
       representation({

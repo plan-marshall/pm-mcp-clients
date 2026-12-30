@@ -66,8 +66,8 @@ test.describe('Web Client Git Plan Sources (UC-STA-7, UC-STA-9)', () => {
 
     const panel = page.getByTestId('local-changes-panel');
     await expect(panel).toBeVisible();
-    await expect(page.getByTestId('local-changes-summary')).toBeVisible();
-    await expect(page.getByTestId('local-changes-ineligible')).toHaveCount(0);
+    await expect(page.getByTestId('local-preview')).toBeVisible();
+    await expect(page.getByTestId('local-ineligible')).toHaveCount(0);
 
     // WR2-160: on a phone a changed file's path gives way in its middle; the name stays in the card.
     await page.setViewportSize({ width: 390, height: 844 });

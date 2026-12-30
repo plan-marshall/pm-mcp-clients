@@ -436,6 +436,51 @@ describe('EpicDecompositionView', () => {
     expect(await screen.findByTestId('agree-commit')).not.toBeDisabled();
   });
 
+  it.each([
+    { name: 'Edit of another plan', opener: 'plan-edit-relay-cursor-order' },
+    { name: 'Add a plan', opener: 'add-plan' },
+  ])(
+    'keeps the read-back on the plan its instruction changed when $name is pressed (WC-016)',
+    async ({ opener }) => {
+      const base = cut();
+      const rewritten = cut({
+        status: 'read_back',
+        findings: [],
+        workstreams: base.workstreams.map((workstream) => ({
+          ...workstream,
+          staged_plans: workstream.staged_plans.map((plan) =>
+            plan.plan_id === 'relay-auth-v2'
+              ? { ...plan, objective: 'the exchange belongs into pm-relay', status: 'changed' }
+              : plan,
+          ),
+        })),
+      });
+      vi.spyOn(apiClient, 'getDecomposition').mockResolvedValue(base);
+      vi.spyOn(apiClient, 'instructDecomposition').mockResolvedValue(rewritten);
+      render(EpicDecompositionView);
+      await fireEvent.click(await screen.findByTestId('plan-edit-relay-auth-v2'));
+      const input = within(screen.getByTestId('instruct-modal')).getByRole('textbox');
+      await fireEvent.input(input, { target: { value: 'the exchange belongs into pm-relay' } });
+      await fireEvent.keyDown(input, { key: 'Enter' });
+      const readBack = await screen.findByTestId('read-back');
+      expect(within(readBack).getByRole('heading')).toHaveTextContent(
+        'relay-auth-v2: old against new',
+      );
+
+      await fireEvent.click(screen.getByTestId(opener));
+      await fireEvent.click(
+        within(await screen.findByTestId('instruct-modal')).getByTestId('instruct-cancel'),
+      );
+
+      await vi.waitFor(() => expect(screen.queryByTestId('instruct-modal')).toBeNull());
+      expect(within(readBack).getByRole('heading')).toHaveTextContent(
+        'relay-auth-v2: old against new',
+      );
+      expect(readBack).toHaveTextContent('the exchange belongs into pm-relay');
+      expect(within(readBack).getAllByTestId('read-back-row').length).toBeGreaterThan(0);
+    },
+  );
+
   it('closes the read-back as Close, while the instruct dialog keeps its Discard', async () => {
     vi.spyOn(apiClient, 'getDecomposition').mockResolvedValue(cut());
     const rewritten = cut({

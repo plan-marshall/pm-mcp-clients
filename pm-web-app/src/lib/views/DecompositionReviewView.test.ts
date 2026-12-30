@@ -210,6 +210,24 @@ describe('the decomposition review', () => {
     expect(onDraftAgain).not.toHaveBeenCalled();
   });
 
+  it('asks before a typed instruction is lost, and not once it was sent (Settle first)', async () => {
+    const leavingAsks = (): boolean => {
+      const leaving = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(leaving);
+      return leaving.defaultPrevented;
+    };
+    render(DecompositionReviewView, { props: { decomposition: cut() } });
+    await fireEvent.click(screen.getByTestId('plan-edit-relay-auth-v2'));
+    const field = within(screen.getByTestId('decomposition-instruction')).getByRole('textbox');
+    expect(leavingAsks()).toBe(false);
+
+    await fireEvent.input(field, { target: { value: 'split the token work' } });
+    await vi.waitFor(() => expect(leavingAsks()).toBe(true));
+
+    await fireEvent.keyDown(field, { key: 'Enter' });
+    await vi.waitFor(() => expect(leavingAsks()).toBe(false));
+  });
+
   it('passes an instruction on through Compose and reads the change back with signs − and + and hierarchy', async () => {
     const instruct = vi.fn();
     const onAccept = vi.fn();

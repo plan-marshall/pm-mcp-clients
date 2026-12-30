@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, fireEvent, within } from '@testing-library/svelte';
+import { render, screen, fireEvent, waitFor } from '@testing-library/svelte';
 import PrAdoptPanel from './PrAdoptPanel.svelte';
 import { apiClient, type PullRequestObservation } from '../api/client';
 
@@ -113,5 +113,75 @@ describe('PrAdoptPanel', () => {
     await fireEvent.click(screen.getByRole('checkbox'));
 
     expect(adoptButton).not.toHaveAttribute('aria-disabled', 'true');
+  });
+
+  describe('Adopt acts on the pull request that was observed and accepted (WC-014)', () => {
+    const flagged = { ...OBSERVATION, screening: 'flagged' as const };
+
+    it('drops the observation and its acceptance once the reference is edited', async () => {
+      vi.spyOn(apiClient, 'observePullRequest').mockResolvedValue(flagged);
+      const adopt = vi.spyOn(apiClient, 'adoptPullRequest');
+      render(PrAdoptPanel, { props: { projectId: 'p-1' } });
+      const field = screen.getByRole('textbox', { name: /pull request/i });
+
+      await fireEvent.input(field, { target: { value: '211' } });
+      await fireEvent.click(screen.getByTestId('pr-observe'));
+      await screen.findByTestId('pr-observation');
+      await fireEvent.click(screen.getByRole('checkbox'));
+      await fireEvent.input(field, { target: { value: '212' } });
+
+      expect(screen.queryByTestId('pr-observation')).toBeNull();
+      const adoptButton = screen.getByTestId('pr-adopt-submit');
+      expect(adoptButton).toHaveAttribute('aria-disabled', 'true');
+      expect(
+        document.getElementById(adoptButton.getAttribute('aria-describedby') as string),
+      ).toHaveTextContent('Observe the pull request first.');
+      await fireEvent.click(adoptButton);
+      expect(adopt).not.toHaveBeenCalled();
+
+      // The acceptance belonged to the first pull request: the next one asks again.
+      await fireEvent.click(screen.getByTestId('pr-observe'));
+      await screen.findByTestId('pr-observation');
+      expect(screen.getByRole('checkbox')).not.toBeChecked();
+    });
+
+    it('sends the address of the pull request the card shows, not the typed text', async () => {
+      vi.spyOn(apiClient, 'observePullRequest').mockResolvedValue(OBSERVATION);
+      const adopt = vi.spyOn(apiClient, 'adoptPullRequest').mockResolvedValue({
+        plan_id: 'relay-cursor-fix',
+        lane: 'runbook',
+        branch: 'fix/cursor',
+        status: 'staged',
+      });
+      render(PrAdoptPanel, { props: { projectId: 'p-1' } });
+
+      await fireEvent.input(screen.getByRole('textbox', { name: /pull request/i }), {
+        target: { value: ' 211 ' },
+      });
+      await fireEvent.click(screen.getByTestId('pr-observe'));
+      await fireEvent.click(await screen.findByTestId('pr-adopt-submit'));
+
+      expect(adopt).toHaveBeenCalledWith({ project_id: 'p-1', pr_url: OBSERVATION.url });
+    });
+
+    it('does not show an observation that answers after the reference was edited', async () => {
+      let answer: (value: PullRequestObservation) => void = () => {};
+      vi.spyOn(apiClient, 'observePullRequest').mockReturnValue(
+        new Promise<PullRequestObservation>((resolve) => {
+          answer = resolve;
+        }),
+      );
+      render(PrAdoptPanel, { props: { projectId: 'p-1' } });
+      const field = screen.getByRole('textbox', { name: /pull request/i });
+
+      await fireEvent.input(field, { target: { value: '211' } });
+      await fireEvent.click(screen.getByTestId('pr-observe'));
+      await fireEvent.input(field, { target: { value: '212' } });
+      expect(screen.getByTestId('pr-observe')).toHaveClass('btn--loading');
+      answer(OBSERVATION);
+
+      await waitFor(() => expect(screen.getByTestId('pr-observe')).not.toHaveClass('btn--loading'));
+      expect(screen.queryByTestId('pr-observation')).toBeNull();
+    });
   });
 });

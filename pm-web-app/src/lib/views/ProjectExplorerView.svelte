@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { registerShortcut } from '../components/shortcuts';
   import { t, currentLocale, hasMessage } from '../i18n';
   import { formatTime } from '../display/format';
@@ -43,6 +43,7 @@
   import ActionBar, { type ActionBarAct } from '../components/ActionBar.svelte';
   import { actFailureText, errorCodeOf } from '../api/errors';
   import { refreshesProjectView } from '../stores/refreshEvents';
+  import { browserStorage } from '../utils/storage';
   import {
     apiClient,
     type ProjectExplorer,
@@ -100,11 +101,21 @@
     ];
   });
 
-  let filter = $state('');
-  let sortBy = $state<'name' | 'most_used'>('name');
+  /** The keys this browser remembers the list's filter and sort under (`project-explorer.adoc`, #marks). */
+  const FILTER_KEY = 'pm_projects_filter';
+  const SORT_KEY = 'pm_projects_sort';
+
+  let filter = $state(remembered(FILTER_KEY) ?? '');
+  let sortBy = $state<'name' | 'most_used'>(
+    remembered(SORT_KEY) === 'most_used' ? 'most_used' : 'name',
+  );
+  /** What the live region says of the favourite moved last; empty until one was moved. */
+  let movedNotice = $state('');
 
   // Favourites ordering: the id being dragged, and whether a write is in flight.
   let dragId = $state<string | null>(null);
+  /** The list of the favourites, in which a moved one takes the focus again. */
+  let favouriteList = $state<HTMLUListElement>();
   let isReordering = $state(false);
   let reorderError = $state('');
 
@@ -112,6 +123,8 @@
   let releaseReason = $state('');
   let isReleasing = $state(false);
   let releaseError = $state<string | null>(null);
+  /** What the project to release holds beside its running work: its starts not finished. */
+  let releaseWork = $state<ProjectDetailResponse | null>(null);
 
   let unenrolTarget = $state<EnrolledProject | null>(null);
   let isUnenrolling = $state(false);
@@ -137,13 +150,17 @@
   let isLoadingEnded = $state(false);
   let endedError = $state<string | null>(null);
   let showEnded = $state(false);
-  /** The ended work's page the page shows; the API's `has_older` carries it on. */
-  let endedPage = $state(1);
   /**
-   * The generation of the page's reads: a response that belongs to a project the operator has left
-   * never lands under another project's heading.
+   * The generation of the page: it moves only when another project takes the page, so an answer
+   * that belongs to a project the operator has left never lands under another project's heading.
+   * A read again of the same project retires neither a read of its ended work nor the answer to a
+   * write.
    */
   let pageGeneration = 0;
+  /** The read of the project's record asked last: of two that overlap, the later one is shown. */
+  let detailRead = 0;
+  /** The read of a page of ended work asked last. */
+  let endedRead = 0;
   /** Whether the operator asked for the ended work while opening the project from the list. */
   let pendingEnded = false;
 
@@ -190,6 +207,12 @@
       return true;
     });
   });
+
+  /** The record of the project the page shows, once it was read: a read again keeps it on screen. */
+  const shownDetail = $derived(detail?.project_id === requestedProjectId ? detail : null);
+
+  /** What the quiet line of a read again says: nothing while no read again runs. */
+  const refreshingText = $derived(isLoadingDetail && shownDetail ? $t('project.page.loading') : '');
 
   const selectedProject = $derived.by(() => {
     if (!requestedProjectId) return null;
@@ -250,6 +273,48 @@
     return copy;
   });
 
+  /**
+   * @param key a key of this browser's storage
+   * @returns what it holds, or `null` where the browser hands out no storage
+   */
+  function remembered(key: string): string | null {
+    try {
+      return browserStorage()?.getItem(key) ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Keeps one choice of the list for the next visit; a browser without storage keeps none.
+   *
+   * @param key the key of the choice
+   * @param value what the operator chose
+   */
+  function remember(key: string, value: string): void {
+    try {
+      browserStorage()?.setItem(key, value);
+    } catch {
+      // The choice stands for this visit.
+    }
+  }
+
+  /**
+   * @param value the text of the filter
+   */
+  function setFilter(value: string): void {
+    filter = value;
+    remember(FILTER_KEY, value);
+  }
+
+  /**
+   * @param value the chosen order of all projects
+   */
+  function setSort(value: string): void {
+    sortBy = value === 'most_used' ? 'most_used' : 'name';
+    remember(SORT_KEY, sortBy);
+  }
+
   async function loadExplorer() {
     isLoading = true;
     errorMessage = null;
@@ -288,14 +353,18 @@
     pageProjectId = projectId;
     // A newer project owns the page: every read and the operator's edits belong to it alone.
     pageGeneration += 1;
+    detailRead += 1;
+    endedRead += 1;
     detail = null;
+    isLoadingDetail = false;
     endedWork = null;
     endedError = null;
-    endedPage = 1;
+    isLoadingEnded = false;
     const wantedEnded = pendingEnded;
     showEnded = wantedEnded;
     pendingEnded = false;
     settings = null;
+    settingsDrafts = {};
     settingsConflict = null;
     settingsError = '';
     settingsNotice = '';
@@ -324,22 +393,22 @@
    * @param projectId the project
    */
   async function loadProjectPage(projectId: string): Promise<void> {
-    const generation = ++pageGeneration;
+    const read = ++detailRead;
     isLoadingDetail = true;
     detailError = null;
     try {
       const loaded = await apiClient.getProjectDetail(projectId);
-      if (generation !== pageGeneration) return;
+      if (read !== detailRead) return;
       detail = loaded;
     } catch (err: unknown) {
-      if (generation !== pageGeneration) return;
+      if (read !== detailRead) return;
       // A read again of the project on screen that fails keeps what the last one brought: the
       // Setup tab's mark fields, with what the person typed in them, do not vanish for an event
       // that only asked to read again. The failure is said where the work is listed.
       if (detail?.project_id !== projectId) detail = null;
       detailError = errorCodeOf(err);
     } finally {
-      if (generation === pageGeneration) isLoadingDetail = false;
+      if (read === detailRead) isLoadingDetail = false;
     }
   }
 
@@ -362,11 +431,7 @@
       const loaded = await apiClient.getProjectSettings(projectId);
       if (generation !== setupGeneration) return;
       settings = loaded;
-      const drafts: Record<string, string> = {};
-      for (const value of loaded.values) {
-        drafts[value.aspect] = value.value ?? '';
-      }
-      settingsDrafts = drafts;
+      settingsDrafts = draftsOf(loaded, null);
     } catch (err: unknown) {
       if (generation !== setupGeneration) return;
       settings = null;
@@ -431,21 +496,30 @@
    * @param page the page to read, 1-based
    */
   async function loadEndedWork(projectId: string, page = 1): Promise<void> {
-    const generation = pageGeneration;
+    const read = ++endedRead;
     isLoadingEnded = true;
     endedError = null;
     try {
       const loaded = await apiClient.getEndedWork(projectId, page);
-      if (generation !== pageGeneration) return;
+      if (read !== endedRead) return;
       endedWork = loaded;
-      endedPage = page;
     } catch (err: unknown) {
-      if (generation !== pageGeneration) return;
+      if (read !== endedRead) return;
       endedWork = null;
       endedError = errorCodeOf(err);
     } finally {
-      if (generation === pageGeneration) isLoadingEnded = false;
+      if (read === endedRead) isLoadingEnded = false;
     }
+  }
+
+  /**
+   * Turns the ended work one page, to the newer or to the older one.
+   *
+   * @param step `-1` for the newer page, `1` for the older one
+   */
+  function turnEndedPage(step: -1 | 1): void {
+    if (!requestedProjectId || !endedWork) return;
+    void loadEndedWork(requestedProjectId, endedWork.page + step);
   }
 
   /**
@@ -560,6 +634,24 @@
     releaseTarget = project;
     releaseReason = '';
     releaseError = null;
+    void readReleaseWork(project);
+  }
+
+  /**
+   * Reads what a release ends beside the running work the list counts: the starts not finished.
+   * The question stands without that line where the read fails.
+   *
+   * @param project the project to release
+   */
+  async function readReleaseWork(project: EnrolledProject): Promise<void> {
+    releaseWork = detail?.project_id === project.project_id ? detail : null;
+    try {
+      const work = await apiClient.getProjectDetail(project.project_id);
+      // The answer belongs to the question that asked: one closed or opened anew takes none.
+      if (releaseTarget?.project_id === project.project_id) releaseWork = work;
+    } catch {
+      // The lines the list's own counts give still stand.
+    }
   }
 
   /**
@@ -594,13 +686,32 @@
    * @param fromIndex the favourite's current index
    * @param toIndex the index it takes
    */
-  function moveFavourite(fromIndex: number, toIndex: number): void {
-    if (!explorer || isReordering) return;
-    if (fromIndex === toIndex || fromIndex < 0 || toIndex < 0) return;
+  function moveFavourite(fromIndex: number, toIndex: number): EnrolledProject | null {
+    if (!explorer || isReordering) return null;
+    if (fromIndex === toIndex || fromIndex < 0 || toIndex < 0) return null;
     const next = [...explorer.favourites];
     const [moved] = next.splice(fromIndex, 1);
     next.splice(toIndex, 0, moved);
+    movedNotice = $t('project.explorer.moved', {
+      project: moved.display_name,
+      place: toIndex + 1,
+      total: next.length,
+    });
     void persistFavouriteOrder(next);
+    return moved;
+  }
+
+  /**
+   * Puts the focus back on the title of a favourite the keyboard moved: the list moves the row's
+   * nodes, and a moved node loses the focus it held.
+   *
+   * @param projectId the favourite that was moved
+   */
+  async function focusFavourite(projectId: string): Promise<void> {
+    await tick();
+    const rows = favouriteList?.querySelectorAll<HTMLElement>('[data-favourite]') ?? [];
+    const row = [...rows].find((candidate) => candidate.dataset.favourite === projectId);
+    row?.querySelector<HTMLElement>('.row-link__title')?.focus();
   }
 
   /**
@@ -623,7 +734,8 @@
     const neighbour = index + delta;
     if (neighbour < 0 || neighbour >= explorer.favourites.length) return;
     event.preventDefault();
-    moveFavourite(index, neighbour);
+    const moved = moveFavourite(index, neighbour);
+    if (moved) void focusFavourite(moved.project_id);
   }
 
   /**
@@ -729,20 +841,7 @@
         return;
       }
       settingsNotice = $t('project.settings.saved');
-      // The write is done; only its own refresh may fail, and that failure is a read, not the write.
-      try {
-        const refreshed = await apiClient.getProjectSettings(projectId);
-        if (generation !== pageGeneration) return;
-        settings = refreshed;
-        const drafts: Record<string, string> = {};
-        for (const value of refreshed.values) {
-          drafts[value.aspect] = value.value ?? '';
-        }
-        settingsDrafts = drafts;
-      } catch {
-        if (generation !== pageGeneration) return;
-        settingsRefreshError = $t('project.settings.refresh_failed');
-      }
+      await readValuesAgain(projectId, aspect);
     } catch {
       if (generation === pageGeneration) settingsError = $t('project.settings.update_failed');
     } finally {
@@ -760,10 +859,55 @@
 
   /** Keeps the other client's value and closes the card, without writing anything. */
   async function keepCurrentValue(): Promise<void> {
+    const aspect = settingsConflict?.aspect ?? null;
     settingsConflict = null;
     if (requestedProjectId) {
-      await loadSetup(requestedProjectId);
+      await readValuesAgain(requestedProjectId, aspect);
     }
+  }
+
+  /**
+   * Reads the project's values again after one of them was settled, in place: the rows stay, and
+   * only the settled value's field takes what is stored. A failure of this read is a read's, never
+   * the write's.
+   *
+   * @param projectId the project
+   * @param settled the aspect whose field takes the stored value, or `null` for none
+   */
+  async function readValuesAgain(projectId: string, settled: string | null): Promise<void> {
+    const generation = pageGeneration;
+    try {
+      const refreshed = await apiClient.getProjectSettings(projectId);
+      if (generation !== pageGeneration) return;
+      settingsDrafts = draftsOf(refreshed, settled);
+      settings = refreshed;
+    } catch {
+      if (generation === pageGeneration) {
+        settingsRefreshError = $t('project.settings.refresh_failed');
+      }
+    }
+  }
+
+  /**
+   * The fields' texts for a record of values that was just read. A field the operator changed and
+   * has not saved keeps its text: each row has its own _Save_, so several open changes are the
+   * ordinary case, and settling one value never discards the others.
+   *
+   * @param loaded the record as it was read
+   * @param settled the aspect whose field takes the stored value whatever it held, or `null`
+   * @returns the text of each field
+   */
+  function draftsOf(loaded: ProjectSettingsRecord, settled: string | null): Record<string, string> {
+    const stored = new Map((settings?.values ?? []).map((value) => [value.aspect, value.value ?? '']));
+    const drafts: Record<string, string> = {};
+    for (const value of loaded.values) {
+      const typed = settingsDrafts[value.aspect];
+      const before = stored.get(value.aspect);
+      const changed =
+        value.aspect !== settled && typed !== undefined && before !== undefined && typed !== before;
+      drafts[value.aspect] = changed ? typed : (value.value ?? '');
+    }
+    return drafts;
   }
 
   /**
@@ -1297,7 +1441,7 @@
               label={$t('common.filter.label', { what: $t('project.explorer.title') })}
               placeholder={$t('project.explorer.filter')}
               testid="project-filter-input"
-              onchange={(value) => (filter = value)}
+              onchange={setFilter}
             />
 
             <div class="explorer-sort">
@@ -1310,7 +1454,7 @@
                   { value: 'most_used', label: $t('project.explorer.most_used') },
                 ]}
                 value={sortBy}
-                onchange={(value) => (sortBy = value as 'name' | 'most_used')}
+                onchange={setSort}
                 testid="project-sort-select"
               />
             </div>
@@ -1356,6 +1500,8 @@
             {reorderError}
           </div>
         {/if}
+        <!-- The new place of a favourite the operator moved, said once to a screen reader. -->
+        <p class="sr-only" role="status" aria-live="polite" data-testid="favourite-moved">{movedNotice}</p>
 
         {#if explorer.all_projects.length === 0 && explorer.being_added.length === 0}
           <div class="empty-state" data-testid="empty-projects-state">
@@ -1394,9 +1540,9 @@
                 {$t('project.explorer.favourites')}
                 <span class="section-hint">{$t('project.explorer.reorder_hint')}</span>
               </h2>
-              <ul class="project-rows" data-testid="favourite-rows">
+              <ul class="project-rows" data-testid="favourite-rows" bind:this={favouriteList}>
                 {#each explorer.favourites as project, index (project.project_id)}
-                  <li data-favourite-index={index}>
+                  <li data-favourite-index={index} data-favourite={project.project_id}>
                     {@render projectRow(project, index, true)}
                   </li>
                 {/each}
@@ -1579,19 +1725,38 @@
 
         <Tabs
           tabs={[
-            { id: 'work', label: $t('project.page.work') },
-            { id: 'setup', label: $t('project.page.setup') },
+            {
+              id: 'work',
+              label: $t('project.page.work'),
+              tabId: 'project-tab-work',
+              panelId: 'project-panel-work',
+            },
+            {
+              id: 'setup',
+              label: $t('project.page.setup'),
+              tabId: 'project-tab-setup',
+              panelId: 'project-panel-setup',
+            },
           ]}
           active={activeTab}
-          label={$t('project.page.work')}
+          label={selectedProject.display_name}
           onSelect={selectTab}
         />
 
         {#if activeTab === 'work'}
-          <section class="project-page__panel" data-testid="project-page-work">
-            {#if isLoadingDetail}
+          <section
+            class="project-page__panel"
+            role="tabpanel"
+            id="project-panel-work"
+            aria-labelledby="project-tab-work"
+            aria-busy={isLoadingDetail}
+            data-testid="project-page-work"
+          >
+            <!-- A read again keeps what is on screen and says here, quietly, that it reads. -->
+            <p class="page-refreshing" role="status" data-testid="project-page-refreshing">{refreshingText}</p>
+            {#if isLoadingDetail && !shownDetail}
               <Skeleton shape="card" rows={3} label={$t('project.page.loading')} />
-            {:else if detailError !== null}
+            {:else if detailError !== null && !shownDetail}
               <div class="alert alert--danger">
                 <ErrorState
                   code={detailError}
@@ -1602,6 +1767,20 @@
                 />
               </div>
             {:else if detail}
+              {#if detailError !== null}
+                <!-- A read again that failed leaves the rows the operator has; the failure stands
+                     beside them with the act that reads once more. -->
+                <div class="alert alert--danger" role="alert" data-testid="project-page-refresh-error">
+                  <ErrorState
+                    code={detailError}
+                    params={failureParams}
+                    actionLabel={$t('common.action.retry')}
+                    onAct={() => requestedProjectId && loadProjectPage(requestedProjectId)}
+                    titleLevel={2}
+                    announce={true}
+                  />
+                </div>
+              {/if}
               <h2 class="section-title">{$t('project.action.running_work')}</h2>
               {#if detail.epics.length === 0 && detail.plans.length === 0}
                 <p class="text-muted" data-testid="project-page-no-work">
@@ -1630,7 +1809,7 @@
               </div>
 
               {#if showEnded}
-                {#if isLoadingEnded}
+                {#if isLoadingEnded && !endedWork}
                   <Skeleton shape="card" rows={2} label={$t('project.page.loading')} />
                 {:else if endedError !== null}
                   <div class="alert alert--danger">
@@ -1648,7 +1827,19 @@
                       {$t('project.page.no_ended')}
                     </p>
                   {:else}
-                    <ul class="project-rows" data-testid="project-ended-rows">
+                    {#if endedWork.total_pages > 1}
+                      <p class="text-xs text-muted" data-testid="project-ended-page">
+                        {$t('overview.ended.page', {
+                          page: endedWork.page,
+                          pages: endedWork.total_pages,
+                        })}
+                      </p>
+                    {/if}
+                    <ul
+                      class="project-rows"
+                      aria-busy={isLoadingEnded}
+                      data-testid="project-ended-rows"
+                    >
                       {#each endedWork.items as item, place (endedItemId(item) ?? `no-id:${place}`)}
                         <!-- The row of running work: the kind mark, the name, then the outcome and
                              the time, which take the line below the name where the row is narrow.
@@ -1686,26 +1877,45 @@
                         </li>
                       {/each}
                     </ul>
-                    {#if endedWork.has_older}
-                      <div class="project-page__ended-toggle">
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          on:click={() =>
-                            requestedProjectId && loadEndedWork(requestedProjectId, endedPage + 1)}
-                          data-testid="project-ended-older"
-                        >
-                          {$t('project.page.ended_older')}
-                        </Button>
-                      </div>
-                    {/if}
+                  {/if}
+                  {#if endedWork.total_pages > 1}
+                    <!-- Both acts stand on every page, so the one just pressed stays under the
+                         pointer and the keyboard; the one that leads nowhere is disabled. -->
+                    <div class="project-page__ended-pages">
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        disabled={!endedWork.has_newer || endedWork.page <= 1}
+                        on:click={() => turnEndedPage(-1)}
+                        data-advisory={$t('overview.ended.newer.title')}
+                        data-testid="project-ended-newer"
+                      >
+                        {$t('overview.ended.newer')}
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        disabled={!endedWork.has_older}
+                        on:click={() => turnEndedPage(1)}
+                        data-advisory={$t('overview.ended.older.title')}
+                        data-testid="project-ended-older"
+                      >
+                        {$t('overview.ended.older')}
+                      </Button>
+                    </div>
                   {/if}
                 {/if}
               {/if}
             {/if}
           </section>
         {:else}
-          <section class="project-page__panel" data-testid="project-page-setup">
+          <section
+            class="project-page__panel"
+            role="tabpanel"
+            id="project-panel-setup"
+            aria-labelledby="project-tab-setup"
+            data-testid="project-page-setup"
+          >
             {#if settingsLoading}
               <Skeleton shape="card" rows={3} label={$t('project.settings.loading')} />
             {:else if settingsLoadError !== null}
@@ -1959,6 +2169,8 @@
 {/snippet}
 
 {#if releaseTarget}
+  {@const running = releaseTarget.active_plans_count + releaseTarget.active_epics_count}
+  {@const entries = releaseWork?.open_entries?.length ?? 0}
   <ConfirmDialog
     open={true}
     title={$t('project.release.title', {
@@ -1969,6 +2181,7 @@
     cancelLabel={$t('common.action.cancel')}
     busy={isReleasing}
     confirmDisabled={releaseReason.trim().length === 0}
+    confirmDisabledReason={$t('common.field.reason_required')}
     testid="release-modal"
     onConfirm={handleConfirmRelease}
     onClose={() => {
@@ -1978,15 +2191,25 @@
     <!-- What ends and what stays are two labelled parts: only what ends is a consequence, so only
          it takes the danger colour (`project-explorer.adoc`, #release). -->
     <dl class="release-facts">
-      {#if releaseTarget.active_plans_count + releaseTarget.active_epics_count > 0}
+      {#if running + entries > 0}
         <div class="release-facts__part" data-testid="release-what-ends">
           <dt class="release-facts__label">{$t('project.release.what_ends')}</dt>
-          <dd class="release-facts__value release-facts__value--ends">
-            {$t('project.release.ends', {
-              plans: releaseTarget.active_plans_count,
-              epics: releaseTarget.active_epics_count,
-            })}
-          </dd>
+          {#if running > 0}
+            <dd class="release-facts__value release-facts__value--ends">
+              {$t('project.release.ends', {
+                plans: releaseTarget.active_plans_count,
+                epics: releaseTarget.active_epics_count,
+                both: releaseTarget.active_plans_count > 0 && releaseTarget.active_epics_count > 0
+                  ? 'yes'
+                  : 'no',
+              })}
+            </dd>
+          {/if}
+          {#if entries > 0}
+            <dd class="release-facts__value release-facts__value--ends">
+              {$t('project.release.entries', { count: entries })}
+            </dd>
+          {/if}
         </div>
       {/if}
       <div class="release-facts__part" data-testid="release-what-stays">
@@ -2580,13 +2803,21 @@
     margin: 0;
   }
 
-  @media (min-width: 1024px) {
-    .project-page {
-      position: sticky;
-      inset-block-start: var(--space-4);
-      max-block-size: calc(100vh - var(--space-8));
-      overflow-y: auto;
-    }
+  /* The line of a read again takes no room while nothing is read. */
+  .page-refreshing {
+    margin: 0;
+    font-size: var(--text-xs);
+    color: var(--color-text-muted);
+  }
+
+  .page-refreshing:empty {
+    display: none;
+  }
+
+  .project-page__ended-pages {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--space-2);
   }
 
   /* The phone: an opened project takes the screen, and its head carries the way back to the list. */

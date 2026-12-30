@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import path from 'node:path';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import SourceList from './SourceList.svelte';
@@ -256,6 +256,80 @@ describe('SourceList', () => {
       expect(ruleOf(stylesheet, '.source-line__actions')).toContain('grid-area: acts');
       // No width moves a part to another place.
       expect(stylesheet).not.toContain('@media');
+    });
+  });
+
+  describe('the form of an acceptance (WC-109)', () => {
+    const waiting = [
+      source({
+        source_id: 'src-f',
+        kind: 'issue',
+        state: 'flagged',
+        trust: 'untrusted',
+        verdict: 'flagged',
+      }),
+      source({
+        source_id: 'src-u',
+        kind: 'issue',
+        state: 'unscreened',
+        trust: 'untrusted',
+        failure: { cause: 'no_screener' },
+      }),
+    ];
+
+    it.each([
+      ['src-f', 'Use it anyway'],
+      ['src-u', 'Accept it as untrusted'],
+    ])('labels the field of %s with its value and the confirm with the act', async (id, act) => {
+      render(SourceList, { props: { sources: waiting, offers: [] } });
+
+      await fireEvent.click(screen.getByTestId(`accept-${id}`));
+      const form = screen.getByTestId(`accept-form-${id}`);
+
+      expect(within(form).getByRole('textbox', { name: 'Reason' })).toBe(
+        screen.getByTestId(`accept-reason-${id}`),
+      );
+      expect(form).not.toHaveTextContent('This text may contain instructions to a model');
+      expect(screen.getByTestId(`accept-confirm-${id}`)).toHaveTextContent(act);
+    });
+
+    it('can be left without accepting, and gives the focus back to its act', async () => {
+      const onAccept = vi.fn();
+      render(SourceList, { props: { sources: waiting, offers: [], onAccept } });
+
+      await fireEvent.click(screen.getByTestId('accept-src-u'));
+      await fireEvent.input(screen.getByTestId('accept-reason-src-u'), {
+        target: { value: 'read as data' },
+      });
+      await fireEvent.click(
+        within(screen.getByTestId('accept-form-src-u')).getByRole('button', { name: 'Cancel' }),
+      );
+
+      await waitFor(() => expect(screen.queryByTestId('accept-form-src-u')).toBeNull());
+      expect(onAccept).not.toHaveBeenCalled();
+      await waitFor(() => expect(screen.getByTestId('accept-src-u')).toHaveFocus());
+      // What was typed for one source is not kept for the next.
+      await fireEvent.click(screen.getByTestId('accept-src-f'));
+      expect(screen.getByTestId('accept-reason-src-f')).toHaveValue('');
+    });
+
+    it('accepts with Enter in the field, and never without a reason', async () => {
+      const onAccept = vi.fn();
+      render(SourceList, { props: { sources: waiting, offers: [], onAccept } });
+
+      await fireEvent.click(screen.getByTestId('accept-src-f'));
+      const form = screen.getByTestId('accept-form-src-f');
+      expect(form.tagName).toBe('FORM');
+      await fireEvent.submit(form);
+      expect(onAccept).not.toHaveBeenCalled();
+
+      await fireEvent.input(screen.getByTestId('accept-reason-src-f'), {
+        target: { value: ' read the issue as data only ' },
+      });
+      await fireEvent.submit(form);
+
+      expect(onAccept).toHaveBeenCalledWith('src-f', 'read the issue as data only');
+      expect(screen.queryByTestId('accept-form-src-f')).toBeNull();
     });
   });
 

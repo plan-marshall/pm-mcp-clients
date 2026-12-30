@@ -656,12 +656,25 @@
     // The side column is inside this view: the main region is what actually narrows when the chat
     // docks, so the side-by-side layout is measured on the main, not on the outer column.
     const target = host.querySelector<HTMLElement>('[data-testid="object-page-main"]') ?? host;
-    const observer = new ResizeObserver((entries) => {
-      columnWidth = entries[entries.length - 1].contentRect.width;
-    });
-    observer.observe(target);
-    return () => observer.disconnect();
+    // A read of the process replaces `plan` and leaves the element as it is: the element is
+    // observed once, and only another element is observed anew.
+    if (target === measuredColumn) {
+      return;
+    }
+    if (measuredColumn !== null) {
+      columnObserver.unobserve(measuredColumn);
+    }
+    measuredColumn = target;
+    columnObserver.observe(target);
   });
+
+  /** The element whose width `columnObserver` reports. */
+  let measuredColumn: HTMLElement | null = null;
+  /** The one observer of the column's width, for as long as the view lives. */
+  const columnObserver = new ResizeObserver((entries) => {
+    columnWidth = entries.at(-1)?.contentRect.width ?? columnWidth;
+  });
+  onDestroy(() => columnObserver.disconnect());
 
   /** The intent record the tab draws, and the outline it reads beside it. */
   let intentRecord = $state<PlanIntentRecord | null>(null);

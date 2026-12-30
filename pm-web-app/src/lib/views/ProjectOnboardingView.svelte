@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
-  import { t, currentLocale } from '../i18n';
+  import { tick, untrack } from 'svelte';
+  import { t, currentLocale, hasMessage } from '../i18n';
   import { formatTime } from '../display/format';
   import Button from '../components/Button.svelte';
   import Icon from '../components/Icon.svelte';
@@ -15,6 +15,7 @@
   import RowMenu, { type RowMenuItem } from '../components/RowMenu.svelte';
   import ActionBar, { type ActionBarAct } from '../components/ActionBar.svelte';
   import Link from '../components/Link.svelte';
+  import UnsavedChangesGuard from '../forms/UnsavedChangesGuard.svelte';
   import { actsFor } from '../actions/byState';
   import { pathForRoute } from '../routes';
   import { openStartWork } from '../stores/start';
@@ -62,6 +63,15 @@
   /** The state of a run whose setup is complete. */
   const COMPLETED_STATE = 'project.completed';
 
+  /** The sentence for a question that could not be sent. */
+  const CHAT_FAILED = 'project.chat.send_failed';
+
+  /** The id of the identity's form, which its submit act at the card's foot names. */
+  const IDENTITY_FORM = 'project-identity-form';
+
+  /** The acts the view offers itself: a link of the same id is never drawn as a second button. */
+  const OWN_ACTS: ReadonlySet<string> = new Set(['set', 'chat']);
+
   /** The command that captures the build environment, where the run names none. */
   const CAPTURE_COMMAND = 'pm-operator project add';
 
@@ -87,11 +97,23 @@
   let isSubmitting = $state(false);
   /** Whether a "Check again" is reading the state, so its own button carries the busy state. */
   let isRefreshing = $state(false);
+  /** Whether _Continue_ is reading the run again, so its own button carries the busy state. */
+  let isContinuing = $state(false);
+  /** The step act that is running, so only its own button carries the busy state. */
+  let runningAct = $state<string | null>(null);
   let error = $state('');
   let conflict = $state<OnboardingConflict | null>(null);
   let chatOpen = $state(false);
   let chatDraft = $state('');
   let isChatting = $state(false);
+  /** Why the last question was not sent, said in the chat itself. */
+  let chatError = $state('');
+  /** Whether an act of the operator leaves the page: what the forms hold is then given up. */
+  let leftByAct = $state(false);
+  /** The run the page was last asked for, as its two names. */
+  let namedRun: string | null = null;
+  /** The number of the read under way: the answer of an earlier one is dropped. */
+  let loadSequence = 0;
   /**
    * The element the focus returns to when the chat closes. The view passes the opener itself when
    * `document.activeElement` is not it — a mouse click in Safari leaves the focus on the body — so
@@ -203,7 +225,8 @@
   // A run that reaches the identity step — or a new run — proposes its values again, and keeps the
   // operator's edits while the step stays the one on screen.
   $effect(() => {
-    const key = `${currentStep}|${run?.onboarding_id ?? ''}|${run?.checkout_path ?? ''}`;
+    const shown = `${run?.onboarding_id ?? ''}|${run?.checkout_path ?? ''}`;
+    const key = `${activeProjectId ?? ''}|${currentStep}|${shown}`;
     if (key === identityKey) return;
     identityKey = key;
     identityDraft = identityProposal(run);
@@ -212,12 +235,31 @@
     readHeldMark();
   });
 
-  onMount(() => {
-    void load();
-    measureStepLine();
-    window.addEventListener('resize', measureStepLine);
-    return () => window.removeEventListener('resize', measureStepLine);
+  // The run the page names is read when the page opens, and again when the page names another
+  // one: nothing of the run before stays on screen, and no act addresses the new project with it.
+  $effect(() => {
+    const named = `${projectId ?? ''}|${onboardingId ?? ''}`;
+    untrack(() => {
+      if (namedRun !== null && namedRun !== named) forgetRun();
+      namedRun = named;
+      return load();
+    });
   });
+
+  /** Gives up everything the page holds of the run it showed. */
+  function forgetRun(): void {
+    run = null;
+    beingAdded = null;
+    startedRunTarget = null;
+    conflict = null;
+    error = '';
+    hasShownRun = false;
+    identityDraft = null;
+    checkoutDraft = '';
+    chatDraft = '';
+    chatError = '';
+    chatOpen = false;
+  }
 
   /** The step line's own element, measured to decide whether it can be scrolled at all. */
   let stepLine = $state<HTMLElement | null>(null);
@@ -232,6 +274,17 @@
   function measureStepLine(): void {
     stepLineOverflows = stepLine ? stepLine.scrollWidth > stepLine.clientWidth : false;
   }
+
+  // The line is measured whenever its own box or the box of its list changes: the window's size is
+  // only one cause of that, the rail folding in or a font arriving are others.
+  $effect(() => {
+    const line = stepLine;
+    if (!line) return;
+    const observer = new ResizeObserver(measureStepLine);
+    observer.observe(line);
+    if (line.firstElementChild) observer.observe(line.firstElementChild);
+    return () => observer.disconnect();
+  });
 
   // The line's width follows its rows and the words of the language on screen, so both are
   // measured again — a language switch that makes the labels longer must not leave the line
@@ -354,6 +407,7 @@
       state: COMPLETED_STATE,
       step: PROJECT_STEPS.length,
       total_steps: answer.total_steps ?? PROJECT_STEPS.length,
+      steps: Array.isArray(answer.steps) ? answer.steps : undefined,
       chat_available: false,
       links: {},
     };
@@ -389,6 +443,55 @@
     }
     // The project's page opens on its running work.
     navigateTo('project', { projectId: activeProjectId });
+  }
+
+  /**
+   * The steps the run skipped and gives a reason for, which the ready card names
+   * (`project-onboarding.adoc`, ✓ Ready).
+   */
+  const skippedSteps = $derived(
+    (run?.steps ?? []).filter(
+      (step) =>
+        step.status === 'skipped' &&
+        Boolean(step.reason?.trim()) &&
+        step.step >= 1 &&
+        step.step <= PROJECT_STEPS.length,
+    ),
+  );
+
+  /**
+   * Whether the identity on screen differs from the one the run proposed: text the operator typed
+   * and did not record yet.
+   */
+  const identityChanged = $derived.by(() => {
+    if (currentStep !== 2 || !run || isComplete || identityDraft === null) return false;
+    const proposed = identityProposal(run);
+    return (
+      identityDraft.id !== proposed.id ||
+      identityDraft.name !== proposed.name ||
+      identityDraft.pilot !== proposed.pilot
+    );
+  });
+
+  /**
+   * Whether a form of the setup holds text that leaving the page would lose: a checkout path not
+   * started, a changed identity not recorded, a question not sent (`components-fields.adoc#submit`).
+   */
+  const holdsTypedText = $derived(
+    !leftByAct &&
+      ((isNewRun && checkoutDraft.trim() !== '') || identityChanged || chatDraft.trim() !== ''),
+  );
+
+  /**
+   * Records the identity from its form, which Enter in a field submits as the act at the card's
+   * foot does.
+   *
+   * @param event the form's submit
+   */
+  function submitIdentity(event: SubmitEvent): void {
+    event.preventDefault();
+    if (!identity.id.trim() || !identity.name.trim() || !canSave) return;
+    saveIdentity();
   }
 
   /** Records the identity with its mark and moves the run on. */
@@ -431,6 +534,7 @@
     const setHref = typeof setLink === 'string' ? setLink : setLink?.href;
     if (entryId && setHref) {
       isSubmitting = true;
+      runningAct = 'set';
       error = '';
       try {
         // The `set` link's own href is what the runtime publishes for this act; the client never
@@ -450,6 +554,7 @@
         if (!markRefusal) error = actFailureText(err, $t('project.settings.update_failed'));
       } finally {
         isSubmitting = false;
+        runningAct = null;
       }
     }
   }
@@ -532,6 +637,11 @@
    * @param startedPath the checkout a run was just started at, when the screen started one
    */
   async function load(startedPath?: string): Promise<void> {
+    loadSequence += 1;
+    const sequence = loadSequence;
+    // The page may be asked for another run while this read is on its way: its answer is then
+    // not the run on screen.
+    const isCurrent = (): boolean => sequence === loadSequence;
     // A check that reads the state again keeps the card on screen: only a first read shows the
     // skeleton, so the button that started the check keeps its busy state.
     if (!run) {
@@ -543,17 +653,15 @@
     beingAdded = null;
     try {
       if (projectId) {
-        try {
-          run = await apiClient.getProjectOnboarding(projectId);
-        } catch (err: unknown) {
-          run = null;
-          loadError = errorCodeOf(err);
-        }
-        if (!run) {
+        await readEnrolledRun(projectId, isCurrent);
+        if (!isCurrent() || !run) {
           return;
         }
       } else {
-        await loadBeingAdded(startedPath);
+        await loadBeingAdded(isCurrent, startedPath);
+        if (!isCurrent()) {
+          return;
+        }
         // The explorer no longer lists the run this page showed — the terminal enrolled or
         // abandoned it — so the screen stops showing a step that no longer exists.
         if (!beingAdded && wasBeingAdded) {
@@ -562,9 +670,27 @@
       }
       hasShownRun = run !== null || beingAdded !== null;
     } catch (err: unknown) {
-      loadError = errorCodeOf(err);
+      if (isCurrent()) loadError = errorCodeOf(err);
     } finally {
-      isLoading = false;
+      if (isCurrent()) isLoading = false;
+    }
+  }
+
+  /**
+   * Reads the run of an enrolled project; a failed read leaves no run and names its code.
+   *
+   * @param id the project
+   * @param isCurrent whether this read is still the one the page waits for
+   */
+  async function readEnrolledRun(id: string, isCurrent: () => boolean): Promise<void> {
+    try {
+      const read = await apiClient.getProjectOnboarding(id);
+      if (isCurrent()) run = read;
+    } catch (err: unknown) {
+      if (isCurrent()) {
+        run = null;
+        loadError = errorCodeOf(err);
+      }
     }
   }
 
@@ -578,8 +704,13 @@
     }
   }
 
-  /** Reads the explorer's being-added report, for the run this screen was opened at. */
-  async function loadBeingAdded(startedPath?: string): Promise<void> {
+  /**
+   * Reads the explorer's being-added report, for the run this screen was opened at.
+   *
+   * @param isCurrent whether this read is still the one the page waits for
+   * @param startedPath the checkout a run was just started at, when the screen started one
+   */
+  async function loadBeingAdded(isCurrent: () => boolean, startedPath?: string): Promise<void> {
     const wanted = onboardingId?.trim() || startedPath?.trim() || startedRunTarget?.trim();
     if (!wanted) {
       // No selection is a new run: the screen asks for its checkout path.
@@ -587,6 +718,7 @@
       return;
     }
     const explorer = await apiClient.getProjectExplorer();
+    if (!isCurrent()) return;
     otherMarks = otherProjectMarks(explorer.all_projects ?? [], activeProjectId ?? '');
     const match = explorer.being_added.find(
       (entry) => entry.checkout_path === wanted || entryOnboardingId(entry) === wanted,
@@ -598,14 +730,12 @@
       }
       // The explorer's row carries six fields; the run's own link surface and its facts are the
       // entry's (the mock serves them on `GET /api/v1/entries/{id}`), so the screen reads it instead
-      // of inventing `links` or `build_environment` on the row.
+      // of inventing `links` or `build_environment` on the row. A row whose link names no entry is
+      // shown from its own six facts: no link, no guess.
       const entryId = entryOnboardingId(match);
-      if (entryId) {
-        run = runOfBeingAdded(match, await apiClient.getEntry(entryId));
-      } else {
-        // A row whose link names no entry is shown from its own six facts: no link, no guess.
-        run = runOfBeingAdded(match, {} as StartStateResource);
-      }
+      const entry = entryId ? await apiClient.getEntry(entryId) : ({} as StartStateResource);
+      if (!isCurrent()) return;
+      run = runOfBeingAdded(match, entry);
       checkoutDraft = match.checkout_path;
       return;
     }
@@ -615,7 +745,8 @@
     if (isEnrolled) {
       // A failed read reaches `load`'s catch, so it shows the error with its retry and never the
       // form that starts another run.
-      run = await apiClient.getProjectOnboarding(wanted);
+      const read = await apiClient.getProjectOnboarding(wanted);
+      if (isCurrent()) run = read;
       return;
     }
     startedRunTarget = null;
@@ -714,12 +845,17 @@
    * @param body the step's values
    */
   async function applyStep(step: string, body: Record<string, unknown> = {}): Promise<void> {
-    if (!activeProjectId || isSubmitting) return;
+    const pressedFor = activeProjectId;
+    if (!pressedFor || isSubmitting) return;
     isSubmitting = true;
+    runningAct = step;
     error = '';
     conflict = null;
     try {
-      const result = await apiClient.stepProjectOnboarding(activeProjectId, step, body);
+      const result = await apiClient.stepProjectOnboarding(pressedFor, step, body);
+      // The answer belongs to the project the act was pressed for, never to another one the page
+      // was given meanwhile.
+      if (pressedFor !== activeProjectId) return;
       // The step answers its `409` as a body: a pair in use is no state of the run to show.
       const refusal = identityMarkRefusalIn(result);
       if (refusal) {
@@ -741,9 +877,12 @@
       }
       run = result;
     } catch (err: unknown) {
-      error = actFailureText(err, $t('project.settings.update_failed'));
+      if (pressedFor === activeProjectId) {
+        error = actFailureText(err, $t('project.settings.update_failed'));
+      }
     } finally {
       isSubmitting = false;
+      runningAct = null;
     }
   }
 
@@ -763,27 +902,51 @@
     }
   }
 
+  /** A link of the step, drawn as an act of its own. */
+  interface StepLink {
+    id: string;
+    label: string;
+  }
+
   /**
-   * @returns the ids of the links the runtime offers for this step
+   * The links the runtime offers for this step that are acts of their own: the view's own acts
+   * (recording the step's values, the question) are never repeated as a button of the same id.
    */
-  function linkIds(): string[] {
-    const raw = run?.links;
+  const stepLinks = $derived<StepLink[]>(
+    linkIds(run)
+      .filter((id) => !OWN_ACTS.has(id))
+      .map((id) => ({ id, label: linkLabel(id) })),
+  );
+
+  /**
+   * @param value the run
+   * @returns the ids of the links the runtime offers for its step
+   */
+  function linkIds(value: ProjectOnboardingState | null): string[] {
+    const raw = value?.links;
     return raw && typeof raw === 'object' ? Object.keys(raw) : [];
   }
 
   /**
    * @param id the link's id
-   * @returns its label from the catalogue, or its id where the catalogue names none
+   * @returns its name from the catalogue: the enrolment's own act, or the name the setup's links
+   *     share; a link the catalogue does not name yet keeps its id as words
    */
   function linkLabel(id: string): string {
+    if (id === 'enrol') return $t('project.enrolment.action', { project: readyName });
     const key = `onboard.link.${id}`;
-    const label = $t(key);
-    return label === key ? id.replaceAll('_', ' ') : label;
+    return hasMessage(key) ? $t(key) : id.replaceAll('_', ' ');
   }
 
   /** Reloads a pre-enrolment run from the explorer, which is where its step is reported. */
   async function continueRun(): Promise<void> {
-    await load();
+    if (isContinuing) return;
+    isContinuing = true;
+    try {
+      await load();
+    } finally {
+      isContinuing = false;
+    }
   }
 
   /** Abandons a pre-enrolment run, after the operator confirmed that nothing was enrolled. */
@@ -792,6 +955,9 @@
     confirmAbandon = false;
     try {
       await apiClient.abandonOnboarding(beingAdded.abandon_link || beingAdded.checkout_path);
+      // The run is given up, and with it what its forms hold: leaving asks nothing.
+      leftByAct = true;
+      await tick();
       navigateTo('projects');
     } catch (err: unknown) {
       error = actFailureText(err, $t('project.adding.abandon_failed'));
@@ -810,14 +976,31 @@
     chatOpen = true;
   }
 
-  /** Sends the operator's question to the setup's role. */
-  async function sendChat(): Promise<void> {
-    if (!chatDraft.trim() || isChatting || !activeProjectId) return;
-    isChatting = true;
+  /**
+   * Sends the operator's question to the setup's role. A question that was not sent stays in its
+   * field, and the chat itself says why: the page behind the dialog is not where the operator reads.
+   *
+   * @param event the submit of the chat's form
+   */
+  async function sendChat(event: SubmitEvent): Promise<void> {
+    event.preventDefault();
+    const askedFor = activeProjectId;
     const text = chatDraft.trim();
-    chatDraft = '';
+    if (!text || isChatting || !askedFor) return;
+    isChatting = true;
+    chatError = '';
     try {
-      await applyStep('chat', { text });
+      const answer = await apiClient.stepProjectOnboarding(askedFor, 'chat', { text });
+      if (askedFor !== activeProjectId) return;
+      if (answer.conflict || identityMarkRefusalIn(answer)) {
+        // A refusal the step answers as a body is no run to show and no turn of the chat.
+        chatError = $t(CHAT_FAILED);
+        return;
+      }
+      run = answer;
+      chatDraft = '';
+    } catch (err: unknown) {
+      if (askedFor === activeProjectId) chatError = actFailureText(err, $t(CHAT_FAILED));
     } finally {
       isChatting = false;
     }
@@ -879,7 +1062,7 @@
         aria-label={$t('project.onboarding.steps')}
       >
         <ol class="step-line__list">
-          {#each stepRows as step}
+          {#each stepRows as step (step.step)}
             <li
               class="step-line__item"
               class:step-line__item--current={step.status === 'current'}
@@ -938,6 +1121,19 @@
             <p class="state-card__summary">{run.summary}</p>
           {/if}
         </div>
+        {#if skippedSteps.length > 0}
+          <!-- What the run skipped, each with the reason the runtime gives. -->
+          <dl class="ready-skipped" data-testid="project-ready-skipped">
+            {#each skippedSteps as step (step.step)}
+              <div class="ready-skipped__step">
+                <dt class="ready-skipped__name">{$t(stepKey(step.step))}</dt>
+                <dd class="ready-skipped__reason">
+                  {$t('project.step.skipped', { reason: step.reason ?? '' })}
+                </dd>
+              </div>
+            {/each}
+          </dl>
+        {/if}
         <!-- The three actions of the project; a run that names no project leads to the projects. -->
         <div class="state-card__actions">
           {#if activeProjectId}
@@ -1003,7 +1199,15 @@
         </div>
 
         {#if currentStep === 2}
-          <section class="identity" data-testid="project-identity-step">
+          <!-- A form, so Enter in a field presses the step's main act, which stands at the card's
+               foot and names this form. -->
+          <form
+            class="identity"
+            id={IDENTITY_FORM}
+            data-testid="project-identity-step"
+            novalidate
+            onsubmit={submitIdentity}
+          >
             <h3 class="identity__title">{$t('project.identity.title')}</h3>
             <TextField
               label={$t('project.identity.id')}
@@ -1061,7 +1265,7 @@
                 testid="project-identity-mark"
               />
             {/if}
-          </section>
+          </form>
         {/if}
 
         {#if needsTerminal}
@@ -1099,7 +1303,7 @@
               <details class="build-env__details">
                 <summary>{$t('project.onboarding.build_env.variables')}</summary>
                 <dl class="build-env__variables">
-                  {#each Object.entries(run.build_environment.variables) as [name, value]}
+                  {#each Object.entries(run.build_environment.variables) as [name, value] (name)}
                     <div class="build-env__variable">
                       <dt class="mono">{name}</dt>
                       <dd class="mono">{value}</dd>
@@ -1177,7 +1381,8 @@
                 loading={isSubmitting || awaitingMark}
                 disabled={!identity.id.trim() || !identity.name.trim() || !canSave}
                 disabledReason={!canSave ? $t('project.identity.enrol_in_terminal') : undefined}
-                on:click={saveIdentity}
+                type="submit"
+                form={IDENTITY_FORM}
                 data-testid="project-identity-save"
               >
                 {$t('project.identity.save')}
@@ -1194,20 +1399,21 @@
               </Button>
             {/if}
             {#if activeProjectId}
-              {#each linkIds() as id}
+              {#each stepLinks as link (link.id)}
                 <Button
                   variant="secondary"
-                  loading={isSubmitting}
-                  on:click={() => applyStep(id)}
-                  data-testid="project-step-link-{id}"
+                  loading={runningAct === link.id}
+                  disabled={isSubmitting && runningAct !== link.id}
+                  on:click={() => applyStep(link.id)}
+                  data-testid="project-step-link-{link.id}"
                 >
-                  {linkLabel(id)}
+                  {link.label}
                 </Button>
               {/each}
             {:else if offersContinue}
               <Button
                 variant="secondary"
-                loading={isSubmitting}
+                loading={isContinuing}
                 on:click={continueRun}
                 data-testid="project-continue"
               >
@@ -1252,7 +1458,8 @@
       {/each}
     </div>
 
-    <div class="chat-drawer__compose">
+    <!-- A form, so Enter in the field sends the question as the act beside it does. -->
+    <form class="chat-drawer__compose" novalidate onsubmit={sendChat}>
       <TextField
         label={$t('project.chat.question')}
         bind:value={chatDraft}
@@ -1262,12 +1469,15 @@
         variant="primary"
         loading={isChatting}
         disabled={!chatDraft.trim() || !activeProjectId}
-        on:click={sendChat}
+        type="submit"
         data-testid="project-chat-send"
       >
         {$t('project.chat.send')}
       </Button>
-    </div>
+    </form>
+    {#if chatError}
+      <p class="error-text" role="alert" data-testid="project-chat-error">{chatError}</p>
+    {/if}
     {#if isChatting}
       <p class="chat-drawer__waiting">{$t('project.chat.waiting')}</p>
     {/if}
@@ -1279,6 +1489,9 @@
     </svelte:fragment>
   </Dialog>
 {/if}
+
+<!-- Leaving the page asks first while a form of the setup holds text that was not sent. -->
+<UnsavedChangesGuard dirty={holdsTypedText} />
 
 {#if confirmAbandon && beingAdded}
   <ConfirmDialog
@@ -1295,6 +1508,24 @@
 {/if}
 
 <style>
+  .ready-skipped {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin: 0;
+    font-size: var(--text-sm);
+  }
+
+  .ready-skipped__name {
+    font-weight: var(--weight-semibold);
+    color: var(--color-text-primary);
+  }
+
+  .ready-skipped__reason {
+    margin: 0;
+    color: var(--color-text-secondary);
+  }
+
   .identity {
     display: flex;
     flex-direction: column;

@@ -2,9 +2,8 @@
   import { onDestroy, onMount, tick } from 'svelte';
   import { keepFocusOffThePage } from '../navigation/openedHeading';
   import { get } from 'svelte/store';
-  import { currentLocale, t } from '../i18n';
+  import { t } from '../i18n';
   import { displayUnit } from '../display';
-  import { formatDay } from '../display/format';
   import { focusedControl, returnFocusAfterChat } from '../chat/focus';
   import {
     apiClient,
@@ -12,7 +11,6 @@
     type EpicDecomposition,
     type IdentityMarkRecord,
     type IdentityMarkRefusal,
-    type LocalChangesPreview,
     type RecipeRef,
     type StagedPlanRecord,
     type StartReadyResource,
@@ -48,7 +46,8 @@
   import EmptyState from '../components/EmptyState.svelte';
   import Spinner from '../components/Spinner.svelte';
   import Button from '../components/Button.svelte';
-  import PathText from '../components/PathText.svelte';
+  import LessonPicker from '../components/LessonPicker.svelte';
+  import LocalChangesDiffPreview from '../components/LocalChangesDiffPreview.svelte';
   import ConfirmDialog from '../components/ConfirmDialog.svelte';
   import RowMenu from '../components/RowMenu.svelte';
   import TextArea from '../components/TextArea.svelte';
@@ -58,6 +57,7 @@
   import WizardPage from '../templates/WizardPage.svelte';
   import { actFailureText, errorCodeOf } from '../api/errors';
   import { createFormKeyboard, handleTextAreaKeyDown } from '../forms';
+  import UnsavedChangesGuard from '../forms/UnsavedChangesGuard.svelte';
   import {
     remoteInfo,
     acceptedSource,
@@ -151,12 +151,14 @@
   let grantReference = '';
 
   let localOpen = false;
-  let localPreview: LocalChangesPreview | null = null;
-  let localLoading = false;
 
   let lessonsOpen = false;
   let lessonsLoading = false;
   let lessons: UnclaimedLessonSummary[] = [];
+  /** The code of the failed read of the lessons, or `null`: a failed read is not "none". */
+  let lessonsFailure: string | null = null;
+  /** The reads of the lessons that were sent: only the last one's answer is the list. */
+  let lessonsRead = 0;
 
   /**
    * The chat belongs to the entry, held by the page: the side column docks `Chat`, and hiding it
@@ -217,6 +219,13 @@
   } | null = null;
   let decompositionCommitted = false;
   let decompositionError = '';
+  /**
+   * What follows the agreed cut, by the mode of the epic: the plans it started or the ones that can
+   * start now. `null` until the epic was read after the commit, and where that read failed: the
+   * line then says nothing, never a mode that was not read.
+   */
+  let decompositionThen: { mode: string; plans: string; running: number; scope: number } | null =
+    null;
 
   let lastState = '';
   let unsubscribeEntry: (() => void) | null = null;
@@ -348,6 +357,18 @@
     },
     { value: 'move', label: $t('start.documents.mode.move') },
   ] satisfies RadioOption[];
+
+  /**
+   * Whether a form of the page holds text that was typed and not sent: a description, a reference
+   * of an open form, or a title at ② Ready. Leaving then asks first; the entry and its sources
+   * wait in the runtime and are never what would be lost.
+   */
+  $: typedAndNotSent =
+    (step === 'sources' &&
+      (descriptionText.trim().length > 0 ||
+        (issueOpen && issueReference.trim().length > 0) ||
+        (prOpen && prReference.trim().length > 0))) ||
+    (step === 'ready' && readyTouched);
 
   const descriptionKeyboard = createFormKeyboard(() => void addDescription());
   const issueKeyboard = createFormKeyboard(() => void submitIssue());
@@ -621,7 +642,37 @@
     decompositionReadBack = null;
     decompositionError = '';
     decompositionCommitted = false;
+    decompositionThen = null;
+    forgetEntryInput();
     void load(++entryGeneration);
+  }
+
+  /**
+   * Forgets what was typed, opened and answered for the entry that was shown: the forms of its
+   * sources, a question about a repository, the work it created and the last failure.
+   */
+  function forgetEntryInput(): void {
+    closeSourceForms();
+    pickerOpen = false;
+    documentModeOpen = false;
+    grantOpen = false;
+    grantRepository = '';
+    grantReference = '';
+    descriptionText = '';
+    issueReference = '';
+    issueError = '';
+    issueDeclined = '';
+    prReference = '';
+    prError = '';
+    lessons = [];
+    lessonsFailure = null;
+    actionError = '';
+    actFailure = null;
+    createdId = '';
+    createdTitle = '';
+    // The state and what was typed at ② Ready: the next entry is applied as a new one.
+    lastState = '';
+    readyTouched = false;
   }
 
   onDestroy(() => {
@@ -961,10 +1012,10 @@
         void focusNewField('pr-panel');
         break;
       case 'local_changes':
-        void openLocalChanges();
+        openLocalChanges();
         break;
       case 'lesson':
-        void openLessons();
+        openLessons();
         break;
       default:
         break;
@@ -972,7 +1023,8 @@
   }
 
   async function addDescription(): Promise<void> {
-    if (!descriptionText.trim()) return;
+    // The key follows the button: neither sends while an act of the entry is on its way.
+    if (busy || !descriptionText.trim()) return;
     const result = await act('add_description', { text: descriptionText.trim() });
     if (result) {
       descriptionText = '';
@@ -1016,6 +1068,7 @@
   }
 
   async function chooseDocumentsMode(mode: 'copy' | 'move'): Promise<void> {
+    if (busy) return;
     const suffix = alwaysDocumentsMode ? '_always' : '';
     documentModeOpen = false;
     await act(`documents_mode:${mode}${suffix}`);
@@ -1042,7 +1095,7 @@
   }
 
   async function submitIssue(): Promise<void> {
-    if (issueSubmitting || !issueReference.trim()) return;
+    if (busy || issueSubmitting || !issueReference.trim()) return;
     // The reference and the entry belong to the moment the operator submitted: a read that
     // answers later must neither take an edited reference nor post to an entry the view left.
     const target = entry?.entry_id ?? null;
@@ -1099,7 +1152,7 @@
   }
 
   async function submitPullRequest(): Promise<void> {
-    if (prSubmitting || !prReference.trim()) return;
+    if (busy || prSubmitting || !prReference.trim()) return;
     prSubmitting = true;
     prError = '';
     // The reference and the entry belong to the moment the person submitted: a read that answers
@@ -1123,33 +1176,49 @@
     }
   }
 
-  async function openLocalChanges(): Promise<void> {
+  /**
+   * Puts the focus on the heading of the panel a kind opened, whose content is still being read:
+   * the menu that had the focus closed, and the panel is where the person goes on.
+   *
+   * @param panel the test id of the panel
+   */
+  async function focusPanel(panel: string): Promise<void> {
+    await tick();
+    document.querySelector<HTMLElement>(`[data-testid="${panel}"] h3`)?.focus();
+  }
+
+  function openLocalChanges(): void {
     localOpen = true;
-    localLoading = true;
-    localPreview = null;
-    try {
-      localPreview = await apiClient.previewLocalChanges(currentProject);
-    } catch (e) {
-      actionError = messageOf(e);
-    } finally {
-      localLoading = false;
-    }
+    void focusPanel('local-changes-panel');
   }
 
-  async function addLocalChanges(): Promise<void> {
+  async function addLocalChanges(previewId: string | undefined): Promise<void> {
     localOpen = false;
-    await act('add_local_changes', { preview_id: localPreview?.preview_id });
+    await act('add_local_changes', { preview_id: previewId });
   }
 
-  async function openLessons(): Promise<void> {
+  function openLessons(): void {
     lessonsOpen = true;
+    void focusPanel('lessons-panel');
+    void readLessons();
+  }
+
+  /** Reads the lessons no plan has taken yet, for the entry that is addressed now. */
+  async function readLessons(): Promise<void> {
+    // The entry the read is for: an answer that returns to another entry is not its list.
+    const generation = entryGeneration;
+    const read = ++lessonsRead;
+    const current = (): boolean =>
+      !destroyed && generation === entryGeneration && read === lessonsRead;
     lessonsLoading = true;
+    lessonsFailure = null;
     try {
-      lessons = await apiClient.getUnclaimedLessons(currentProject);
+      const list = await apiClient.getUnclaimedLessons(currentProject);
+      if (current()) lessons = list;
     } catch (e) {
-      actionError = messageOf(e);
+      if (current()) lessonsFailure = errorCodeOf(e);
     } finally {
-      lessonsLoading = false;
+      if (current()) lessonsLoading = false;
     }
   }
 
@@ -1332,6 +1401,9 @@
   ): Promise<void> {
     busy = true;
     decompositionError = '';
+    // The entry the instruction is for: an answer that returns to another entry changes nothing
+    // there.
+    const generation = entryGeneration;
     try {
       // The cut the instruction starts from: a removal or an addition is found by walking it and
       // the answer, so a null-plan instruction reads its changed plan back too.
@@ -1342,6 +1414,7 @@
         instruction,
         action,
       });
+      if (destroyed || generation !== entryGeneration) return;
       // The answer of an instruction that a newer cut overtook does not replace that cut.
       takeCut(result, sent);
       let changed: ChangedPlan | null = null;
@@ -1358,6 +1431,7 @@
         decompositionReadBack = changed;
       }
     } catch (e) {
+      if (destroyed || generation !== entryGeneration) return;
       decompositionError = messageOf(e);
     } finally {
       busy = false;
@@ -1378,6 +1452,7 @@
       await apiClient.commitDecomposition(currentProject, createdId);
       if (destroyed || generation !== entryGeneration) return;
       decompositionCommitted = true;
+      void readWhatFollows(generation, decomposition);
       // A committed draft has no chat: its store and its stream go, and the address stops naming
       // a chat.
       dropChatStore();
@@ -1387,6 +1462,47 @@
       decompositionError = messageOf(e);
     } finally {
       busy = false;
+    }
+  }
+
+  /**
+   * @param cut the agreed draft
+   * @returns the plans that wait for no other plan, in the draft's order
+   */
+  function plansThatCanStart(cut: EpicDecomposition): string[] {
+    const ids: string[] = [];
+    for (const workstream of cut.workstreams) {
+      for (const plan of workstream.staged_plans) {
+        if (plan.dependencies.length === 0) ids.push(plan.plan_id);
+      }
+    }
+    return ids;
+  }
+
+  /**
+   * Reads the mode of the epic whose cut was agreed, for the line after `committed`: an automatic
+   * epic started the plans that can start, up to how many may run at once, a manual one starts
+   * none by itself. A failed read leaves the line out.
+   *
+   * @param generation the entry the commit was for
+   * @param cut the agreed draft
+   */
+  async function readWhatFollows(generation: number, cut: EpicDecomposition | null): Promise<void> {
+    if (cut === null) return;
+    try {
+      const epic = await apiClient.getEpicResource(createdId);
+      if (destroyed || generation !== entryGeneration) return;
+      const canStart = plansThatCanStart(cut);
+      const named = epic.auto_start ? canStart.slice(0, Math.max(epic.scope, 1)) : canStart;
+      if (named.length === 0) return;
+      decompositionThen = {
+        mode: epic.auto_start ? 'automatic' : 'manual',
+        plans: named.join(', '),
+        running: epic.running ?? named.length,
+        scope: epic.scope,
+      };
+    } catch {
+      // The cut is committed; what the epic does next is said on the epic.
     }
   }
 
@@ -1449,6 +1565,8 @@
     {/if}
   </div>
 {/snippet}
+
+<UnsavedChangesGuard dirty={typedAndNotSent} />
 
 <div
   class="start-view"
@@ -1555,16 +1673,9 @@
       <section class="start-view__panel" data-testid="start-choose">
         <h2 class="start-view__subtitle">{$t('start.choose.title')}</h2>
         <div class="start-view__choices">
+          <!-- The two ways on stand in the foot of the card, as every way on from a step does. -->
           <div class="start-view__choice" data-testid="choice-sources">
             <h3 class="start-view__card-title">{$t('start.mode.sources')}</h3>
-            <Button
-              variant="primary"
-              data-testid="choose-sources"
-              disabled={busy}
-              on:click={() => void act('sources')}
-            >
-              {$t('start.choose.sources_act')}
-            </Button>
           </div>
           <div class="start-view__choice" data-testid="choice-recipe">
             <h3 class="start-view__card-title">{$t('start.mode.recipe')}</h3>
@@ -1573,18 +1684,6 @@
                 {$t('start.choose.no_recipe', { project: currentProject })}
               </p>
             {/if}
-            <Button
-              variant="secondary"
-              data-testid="choose-recipe"
-              disabled={busy || recipes.length === 0}
-              showReason={false}
-              disabledReason={recipes.length === 0
-                ? $t('start.choose.no_recipe', { project: currentProject })
-                : undefined}
-              on:click={() => void act('recipe')}
-            >
-              {$t('start.choose.recipe_act')}
-            </Button>
           </div>
         </div>
       </section>
@@ -1606,11 +1705,13 @@
                 </span>
                 {#if recipeUnavailable(recipe)}
                   <span class="start-view__error" data-testid={`recipe-unavailable-${recipe.key}`}>
-                    {#each recipe.parameters as parameter}
-                      {$t('start.recipe.no_option', {
-                        parameter: parameter.name,
-                        reason: parameter.reason ?? $t('start.recipe.no_module'),
-                      })}
+                    {#each recipe.parameters.filter((one) => !one.available) as parameter (parameter.name)}
+                      <span class="start-view__recipe-reason">
+                        {$t('start.recipe.no_option', {
+                          parameter: parameter.name,
+                          reason: parameter.reason ?? $t('start.recipe.no_module'),
+                        })}
+                      </span>
                     {/each}
                   </span>
                 {/if}
@@ -1694,14 +1795,11 @@
       {#if decompositionCommitted}
         <section class="start-view__panel" data-testid="decomposition-committed">
           <p>{$t('start.decomposition.committed')}</p>
-          <p class="start-view__hint" data-testid="decomposition-then">
-            {$t('start.decomposition.then', {
-              mode: 'manual',
-              plans: createdTitle,
-              running: 0,
-              scope: ready?.parallelization_scope ?? 1,
-            })}
-          </p>
+          {#if decompositionThen}
+            <p class="start-view__hint" data-testid="decomposition-then">
+              {$t('start.decomposition.then', decompositionThen)}
+            </p>
+          {/if}
         </section>
       {:else if decomposition}
         <DecompositionReviewView
@@ -1724,11 +1822,13 @@
           chatCount={chatHiddenReplies}
         />
         {#if decompositionError}
-          <p class="start-view__error" data-testid="decomposition-error">{decompositionError}</p>
+          <p class="start-view__error" role="alert" data-testid="decomposition-error">
+            {decompositionError}
+          </p>
         {/if}
       {:else if decompositionError}
         <div class="start-view__error" data-testid="decomposition-error">
-          <p>{decompositionError}</p>
+          <p role="alert">{decompositionError}</p>
           <Button
             variant="secondary"
             data-testid="decomposition-retry"
@@ -1922,40 +2022,23 @@
 
         {#if localOpen}
           <section class="start-view__panel" data-testid="local-changes-panel">
-            <h3 class="start-view__card-title">{$t('start.source.local_changes')}</h3>
-            {#if localLoading}
-              <p class="start-view__status">{$t('start.state.checking')}</p>
-            {:else if localPreview}
-              <p class="start-view__hint" data-testid="local-changes-summary">
-                {$t('start.local_changes.summary', {
-                  count: localPreview.changed_files.length,
-                  branch: localPreview.branch ?? '',
-                })}
-              </p>
-              <ul class="start-view__files list-rows">
-                {#each localPreview.changed_files as file}
-                  <li class="list-row start-view__file">
-                    <PathText path={file.path} />
-                    <span class="start-view__file-size">· +{file.additions} −{file.deletions}</span>
-                  </li>
-                {/each}
-              </ul>
-              {#if !localPreview.eligible}
-                <p class="start-view__error" data-testid="local-changes-ineligible">
-                  {$t('start.sources.local_changes_landing', {
-                    landing: displayUnit(localPreview.landing, $t),
-                  })}
-                </p>
-              {/if}
-              <div class="start-view__actions">
-                <Button
-                  variant="secondary"
-                  data-testid="local-changes-add"
-                  disabled={busy || !localPreview.eligible}
-                  on:click={addLocalChanges}
-                >
-                  {$t('start.local_changes.add')}
-                </Button>
+            <h3 class="start-view__card-title" tabindex="-1">
+              {$t('start.source.local_changes')}
+            </h3>
+            <LocalChangesDiffPreview projectId={currentProject}>
+              <div class="start-view__actions" slot="acts" let:preview let:ineligibleSentence>
+                {#if preview}
+                  <Button
+                    variant="secondary"
+                    data-testid="local-changes-add"
+                    disabled={busy || !preview.eligible}
+                    disabledReason={preview.eligible ? undefined : ineligibleSentence}
+                    showReason={false}
+                    on:click={() => void addLocalChanges(preview.preview_id)}
+                  >
+                    {$t('start.local_changes.add')}
+                  </Button>
+                {/if}
                 <Button
                   variant="ghost"
                   data-testid="local-changes-close"
@@ -1964,42 +2047,21 @@
                   {$t('start.local_changes.not_now')}
                 </Button>
               </div>
-            {/if}
+            </LocalChangesDiffPreview>
           </section>
         {/if}
 
         {#if lessonsOpen}
           <section class="start-view__panel" data-testid="lessons-panel">
-            <h3 class="start-view__card-title">{$t('start.lesson.open')}</h3>
-            {#if lessonsLoading}
-              <p class="start-view__status">{$t('start.state.checking')}</p>
-            {:else if lessons.length === 0}
-              <p class="start-view__hint">{$t('start.sources.no_lessons')}</p>
-            {:else}
-              <ul class="start-view__lessons list-rows">
-                {#each lessons as lesson (lesson.lesson_id)}
-                  <li>
-                    <span>{lesson.title}</span>
-                    <span class="start-view__lesson-recorded">
-                      {$t('lesson_source.list.recorded', {
-                        date: formatDay(lesson.recorded_at, $currentLocale),
-                      })}
-                    </span>
-                    <span class="start-view__lesson-act">
-                      <Button
-                        variant="secondary"
-                        data-testid={`lesson-select-${lesson.lesson_id}`}
-                        aria-label={`${$t('start.source.add_act')} ${lesson.title}`}
-                        disabled={busy}
-                        on:click={() => void chooseLesson(lesson)}
-                      >
-                        {$t('start.source.add_act')}
-                      </Button>
-                    </span>
-                  </li>
-                {/each}
-              </ul>
-            {/if}
+            <h3 class="start-view__card-title" tabindex="-1">{$t('start.lesson.open')}</h3>
+            <LessonPicker
+              {lessons}
+              loading={lessonsLoading}
+              failure={lessonsFailure}
+              {busy}
+              onSelect={(lesson) => void chooseLesson(lesson)}
+              onRetry={() => void readLessons()}
+            />
             <div class="start-view__actions">
               <Button variant="ghost" on:click={closeSourceForms}>
                 {$t('start.source.not_now')}
@@ -2026,7 +2088,7 @@
     {/if}
 
     {#if actionError}
-      <p class="start-view__error" data-testid="start-action-error">
+      <p class="start-view__error" role="alert" data-testid="start-action-error">
         {$t('start.error', { cause: actionError })}
       </p>
     {/if}
@@ -2060,6 +2122,20 @@
             },
           ]}
         />
+        {#if step === 'choose'}
+          <Button
+            variant="secondary"
+            data-testid="choose-recipe"
+            disabled={busy || recipes.length === 0}
+            showReason={false}
+            disabledReason={recipes.length === 0
+              ? $t('start.choose.no_recipe', { project: currentProject })
+              : undefined}
+            on:click={() => void act('recipe')}
+          >
+            {$t('start.choose.recipe_act')}
+          </Button>
+        {/if}
       {:else if step === 'started'}
         <!-- Every way on from the started work stands in the card's foot, beside "Follow it". -->
         <Button
@@ -2094,6 +2170,15 @@
           }}
         >
           {$t('common.action.retry')}
+        </Button>
+      {:else if step === 'choose'}
+        <Button
+          variant="primary"
+          data-testid="choose-sources"
+          disabled={busy}
+          on:click={() => void act('sources')}
+        >
+          {$t('start.choose.sources_act')}
         </Button>
       {:else if step === 'sources'}
         <Button
@@ -2360,9 +2445,7 @@
     overflow-wrap: anywhere;
   }
 
-  .start-view__recipes,
-  .start-view__lessons,
-  .start-view__files {
+  .start-view__recipes {
     list-style: none;
     margin: 0;
     padding: 0;
@@ -2371,9 +2454,7 @@
     gap: 0;
   }
 
-  .start-view__recipe,
-  .start-view__lessons li,
-  .start-view__files li {
+  .start-view__recipe {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -2384,29 +2465,9 @@
     border-radius: 0;
   }
 
-  /* A changed file stays on one line: its path gives way in the middle, its size keeps its width. */
-  .start-view__files li.start-view__file {
-    flex-wrap: nowrap;
-    min-inline-size: 0;
-  }
-
-  .start-view__file-size {
-    flex: 0 0 auto;
-    white-space: nowrap;
-  }
-
   /* The act of a row stands at its end, at the same place in every row. */
   .start-view__recipe-act {
     margin-inline-start: auto;
-  }
-
-  .start-view__lesson-act {
-    margin-inline-start: auto;
-  }
-
-  .start-view__lesson-recorded {
-    color: var(--color-text-muted);
-    font-size: var(--text-sm);
   }
 
   .start-view__recipe-name {
@@ -2417,6 +2478,10 @@
   .start-view__recipe-origin {
     color: var(--color-text-muted);
     font-size: var(--text-sm);
+  }
+
+  .start-view__recipe-reason {
+    display: block;
   }
 
   .start-view__gate {

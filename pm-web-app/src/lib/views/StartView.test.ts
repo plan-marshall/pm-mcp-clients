@@ -96,6 +96,8 @@ describe('StartView', () => {
     await fireEvent.click(screen.getByTestId('description-add'));
 
     const banner = await screen.findByTestId('start-action-error');
+    // A failure that arrives is announced, not only drawn (WC-131).
+    expect(banner).toHaveAttribute('role', 'alert');
     expect(banner.textContent?.trim()).toBe(
       'The start failed: Try again; if it keeps taking this long, check that the runtime is running.',
     );
@@ -345,6 +347,109 @@ describe('StartView', () => {
       );
     });
 
+    it('posts a description once when Ctrl+Enter is pressed again before the answer (WC-128)', async () => {
+      arrangeOpen();
+      const act = vi.spyOn(apiClient, 'actEntry').mockReturnValue(new Promise(() => {}));
+      render(StartView, { projectId: PROJECT, kind: 'plan' });
+      await screen.findByTestId('source-list');
+      const description = screen.getByTestId('description-input');
+      await fireEvent.input(description, { target: { value: 'Add a Codeberg provider' } });
+
+      await fireEvent.keyDown(description, { key: 'Enter', ctrlKey: true });
+      await fireEvent.keyDown(description, { key: 'Enter', ctrlKey: true });
+
+      expect(act).toHaveBeenCalledTimes(1);
+    });
+
+    it('adds no issue by Enter while another act of the entry is on its way (WC-128)', async () => {
+      arrangeOpen(sources({ sources: [source()] }));
+      vi.spyOn(apiClient, 'getProjectExplorer').mockResolvedValue(
+        explorerWith('plan-marshall/pm-mcp-clients'),
+      );
+      const act = vi.spyOn(apiClient, 'actEntry').mockReturnValue(new Promise(() => {}));
+      render(StartView, { projectId: PROJECT, kind: 'plan' });
+      await screen.findByTestId('source-list');
+      await pickSource('issue');
+      const issue = screen.getByTestId('issue-input');
+      await fireEvent.input(issue, { target: { value: '212' } });
+      await fireEvent.click(screen.getByTestId('remove-src-1'));
+      await vi.waitFor(() => expect(screen.getByTestId('issue-submit')).toBeDisabled());
+
+      await fireEvent.keyDown(issue, { key: 'Enter' });
+      await tick();
+      await tick();
+
+      expect(act).toHaveBeenCalledTimes(1);
+      expect(act).toHaveBeenCalledWith('ent-3f9a2c41', 'remove:src-1', {});
+    });
+
+    it('carries neither typed text, an open form nor a failure to another entry (WC-129)', async () => {
+      arrangeOpen();
+      vi.spyOn(apiClient, 'actEntry').mockRejectedValue(new ClientError('timeout'));
+      const rendered = render(StartView, { projectId: PROJECT, kind: 'plan' });
+      await screen.findByTestId('source-list');
+      await fireEvent.input(screen.getByTestId('description-input'), {
+        target: { value: 'Typed for the first entry' },
+      });
+      await fireEvent.click(screen.getByTestId('description-add'));
+      await screen.findByTestId('start-action-error');
+      await pickSource('issue');
+      await fireEvent.input(screen.getByTestId('issue-input'), { target: { value: '212' } });
+      vi.mocked(apiClient.getEntry).mockResolvedValue(
+        sources({ entry_id: 'ent-other', sources: [source()] }),
+      );
+
+      await rendered.rerender({ entryId: 'ent-other', projectId: null, kind: 'plan' });
+
+      await screen.findByTestId('source-src-1');
+      expect(screen.queryByTestId('issue-panel')).toBeNull();
+      expect(screen.queryByTestId('start-action-error')).toBeNull();
+      await pickSource('issue');
+      expect(screen.getByTestId('issue-input')).toHaveValue('');
+      await pickSource('description');
+      expect(screen.getByTestId('description-input')).toHaveValue('');
+    });
+
+    describe('typed text is not lost by leaving unasked (Settle first, components-fields.adoc)', () => {
+      /** @returns whether leaving the page now is asked for first */
+      function leavingAsks(): boolean {
+        const leaving = new Event('beforeunload', { cancelable: true });
+        window.dispatchEvent(leaving);
+        return leaving.defaultPrevented;
+      }
+
+      it('asks before a typed description is lost, and not once it was added', async () => {
+        arrangeOpen();
+        vi.spyOn(apiClient, 'actEntry').mockResolvedValue(sources({ sources: [source()] }));
+        render(StartView, { projectId: PROJECT, kind: 'plan' });
+        await screen.findByTestId('source-list');
+        expect(leavingAsks()).toBe(false);
+
+        await fireEvent.input(screen.getByTestId('description-input'), {
+          target: { value: 'Add a Codeberg provider' },
+        });
+        await vi.waitFor(() => expect(leavingAsks()).toBe(true));
+
+        await fireEvent.click(screen.getByTestId('description-add'));
+        await vi.waitFor(() => expect(leavingAsks()).toBe(false));
+      });
+
+      it('asks before a typed reference is lost, and not once its form was left', async () => {
+        arrangeOpen();
+        render(StartView, { projectId: PROJECT, kind: 'plan' });
+        await screen.findByTestId('source-list');
+        await pickSource('issue');
+        await fireEvent.input(screen.getByTestId('issue-input'), { target: { value: '212' } });
+        await vi.waitFor(() => expect(leavingAsks()).toBe(true));
+
+        await fireEvent.click(
+          within(screen.getByTestId('issue-panel')).getByRole('button', { name: 'Not now' }),
+        );
+
+        await vi.waitFor(() => expect(leavingAsks()).toBe(false));
+      });
+    });
+
     it('posts no documents mode until Add documents or Enter, then posts the chosen mode', async () => {
       const act = await openDocumentsMode();
       const form = screen.getByTestId('documents-mode');
@@ -579,7 +684,12 @@ describe('StartView', () => {
       await vi.waitFor(() => expect(read).toHaveBeenCalledWith('ent-other'));
       await vi.waitFor(() => expect(screen.queryByTestId('start-loading')).toBeNull());
 
+      // The form of the entry before went with it (WC-129); the one of this entry is free again
+      // once the submission of the entry before has ended.
+      expect(screen.queryByTestId('issue-panel')).toBeNull();
       answer(explorerWith('plan-marshall/pm-mcp-clients'));
+      await pickSource('issue');
+      await fireEvent.input(screen.getByTestId('issue-input'), { target: { value: '#7' } });
       await vi.waitFor(() => expect(screen.getByTestId('issue-submit')).not.toBeDisabled());
 
       expect(act).not.toHaveBeenCalled();
@@ -863,6 +973,11 @@ describe('StartView', () => {
       expect(await screen.findByTestId('decomposition-error')).toHaveTextContent(
         'if it keeps taking this long',
       );
+      // Announced (WC-131): the sentence is the alert, the act to read again stands beside it.
+      expect(screen.getByRole('alert')).toHaveTextContent('if it keeps taking this long');
+      expect(screen.getByRole('alert')).not.toContainElement(
+        screen.getByTestId('decomposition-retry'),
+      );
       expect(screen.getByTestId('start-step')).toHaveTextContent('Decomposition');
 
       const retryBtn = screen.getByTestId('decomposition-retry');
@@ -877,6 +992,86 @@ describe('StartView', () => {
 
       expect(commit).toHaveBeenCalledWith(PROJECT, 'relay-hardening');
       expect(await screen.findByTestId('decomposition-committed')).toHaveTextContent('committed');
+    });
+
+    describe('what follows the agreed decomposition (WC-020)', () => {
+      const TWO_PLANS: EpicDecomposition = {
+        ...CUT,
+        workstreams: [
+          {
+            ...CUT.workstreams[0]!,
+            staged_plans: [
+              ...CUT.workstreams[0]!.staged_plans,
+              {
+                plan_id: 'relay-reconnect-backoff',
+                title: 'relay-reconnect-backoff',
+                expected_surface: ['pm-relay/src/backoff'],
+                dependencies: [],
+                status: 'staged',
+              },
+              {
+                plan_id: 'relay-auth-v2',
+                title: 'relay-auth-v2',
+                expected_surface: ['pm-api/src/auth'],
+                dependencies: ['relay-cursor-order'],
+                status: 'staged',
+              },
+            ],
+          },
+        ],
+      };
+
+      /**
+       * Agrees to the draft of the adopted epic.
+       *
+       * @param epic the members of the epic's resource the page reads after the commit, or an
+       *   error where that read fails
+       */
+      async function agree(epic: Record<string, unknown> | Error) {
+        await adoptEpic();
+        vi.spyOn(apiClient, 'getDecomposition').mockResolvedValue(TWO_PLANS);
+        vi.spyOn(apiClient, 'commitDecomposition').mockResolvedValue({
+          status: 'commit',
+          ledger_revision: 4,
+          launchable_plan_count: 2,
+        });
+        const read = vi.spyOn(apiClient, 'getEpicResource');
+        if (epic instanceof Error) read.mockRejectedValue(epic);
+        else read.mockResolvedValue(epic as never);
+        await fireEvent.click(screen.getByTestId('started-decompose'));
+        await fireEvent.click(await screen.findByTestId('agree-commit'));
+        await screen.findByTestId('decomposition-committed');
+        return read;
+      }
+
+      it('names the plans that can start, and that the epic starts none by itself', async () => {
+        const read = await agree({ auto_start: false, scope: 2, running: 0 });
+
+        expect(await screen.findByTestId('decomposition-then')).toHaveTextContent(
+          'can start now: relay-cursor-order, relay-reconnect-backoff; it starts none by itself',
+        );
+        expect(read).toHaveBeenCalledWith('relay-hardening');
+        // The epic is not called "the plans", and a plan that waits for another is not named.
+        expect(screen.getByTestId('decomposition-then')).not.toHaveTextContent('Relay hardening');
+        expect(screen.getByTestId('decomposition-then')).not.toHaveTextContent('relay-auth-v2');
+      });
+
+      it('names the plans an automatic epic started, and how many run at once', async () => {
+        await agree({ auto_start: true, scope: 1, running: 1 });
+
+        expect(await screen.findByTestId('decomposition-then')).toHaveTextContent(
+          'started: relay-cursor-order (1 of 1 at once)',
+        );
+      });
+
+      it('says only that the cut is committed where the mode of the epic could not be read', async () => {
+        await agree(new ClientError('timeout'));
+
+        await vi.waitFor(() => expect(apiClient.getEpicResource).toHaveBeenCalled());
+        await tick();
+        expect(screen.getByTestId('decomposition-committed')).toHaveTextContent('committed');
+        expect(screen.queryByTestId('decomposition-then')).toBeNull();
+      });
     });
 
     it('leaves another entry as it is when the commit of the entry before is answered late', async () => {
@@ -922,6 +1117,48 @@ describe('StartView', () => {
       expect(screen.queryByTestId('decomposition-committed')).toBeNull();
     });
 
+    it('leaves another entry as it is when an instruction of the entry before is answered late (WC-129)', async () => {
+      const rendered = await adoptEpic();
+      const read = vi.spyOn(apiClient, 'getDecomposition').mockResolvedValue(CUT);
+      let answerInstruction: (cut: EpicDecomposition) => void = () => {};
+      vi.spyOn(apiClient, 'instructDecomposition').mockReturnValue(
+        new Promise<EpicDecomposition>((resolve) => {
+          answerInstruction = resolve;
+        }),
+      );
+      await fireEvent.click(screen.getByTestId('started-decompose'));
+      await fireEvent.click(await screen.findByTestId('decomposition-draft-again'));
+      const textbox = within(screen.getByTestId('draft-again-panel')).getByRole('textbox');
+      await fireEvent.input(textbox, { target: { value: 'cut it smaller' } });
+      await fireEvent.keyDown(textbox, { key: 'Enter' });
+      vi.mocked(apiClient.getEntry).mockResolvedValue(
+        representation({
+          entry: entry({
+            entry_id: 'ent-other',
+            kind: 'epic',
+            state: 'start-epic.committed',
+            title: 'Web Pairing',
+            plan_id: 'web-pairing',
+          }),
+        }),
+      );
+      await rendered.rerender({ entryId: 'ent-other', projectId: null, kind: 'epic' });
+      await vi.waitFor(() =>
+        expect(screen.getByTestId('started-title')).toHaveTextContent('Web Pairing'),
+      );
+
+      answerInstruction({ ...CUT, revision: 2, workstreams: [] });
+      await vi.waitFor(() => expect(screen.getByTestId('started-decompose')).toBeEnabled());
+      // The draft of the other entry is still on its way: nothing of the entry before stands in
+      // its place.
+      read.mockReturnValue(new Promise(() => {}));
+      await fireEvent.click(screen.getByTestId('started-decompose'));
+
+      expect(await screen.findByTestId('decomposition-loading')).toBeInTheDocument();
+      expect(screen.queryByTestId('decomposition-title')).toBeNull();
+      expect(screen.queryByTestId('decomposition-read-back')).toBeNull();
+    });
+
     it('keeps the review and names why a commit failed', async () => {
       await adoptEpic();
       vi.spyOn(apiClient, 'getDecomposition').mockResolvedValue(CUT);
@@ -933,6 +1170,7 @@ describe('StartView', () => {
       expect(await screen.findByTestId('decomposition-error')).toHaveTextContent(
         'if it keeps taking this long',
       );
+      expect(screen.getByTestId('decomposition-error')).toHaveAttribute('role', 'alert');
       expect(screen.getByTestId('decomposition-title')).toBeInTheDocument();
       expect(screen.queryByTestId('decomposition-committed')).toBeNull();
     });
@@ -1773,6 +2011,38 @@ describe('StartView', () => {
   });
 
   describe('the recipe and ready steps (D1)', () => {
+    it('puts both ways on from the choice into the foot of the card (rest of WR2-337)', async () => {
+      arrangeOpen(representation({ entry: entry({ state: 'start.choose' }), recipes: RECIPES }));
+      const act = vi.spyOn(apiClient, 'actEntry').mockResolvedValue(sources());
+      render(StartView, { projectId: PROJECT, kind: 'plan' });
+
+      const body = await screen.findByTestId('start-choose');
+      const foot = screen.getByTestId('wizard-page-footer');
+      expect(within(body).queryAllByRole('button')).toHaveLength(0);
+      expect(body).toHaveTextContent('A plan from sources');
+      expect(body).toHaveTextContent('A recipe');
+      const fromSources = within(foot).getByRole('button', { name: 'Start from sources' });
+      expect(fromSources).toHaveClass('btn--primary');
+      expect(within(foot).getByRole('button', { name: 'Choose a recipe' })).toHaveClass(
+        'btn--secondary',
+      );
+
+      await fireEvent.click(fromSources);
+
+      expect(act).toHaveBeenCalledWith('ent-3f9a2c41', 'sources', {});
+    });
+
+    it('holds the recipe back in the foot where the project offers none, with the reason said once', async () => {
+      arrangeOpen(representation({ entry: entry({ state: 'start.choose' }), recipes: [] }));
+      render(StartView, { projectId: PROJECT, kind: 'plan' });
+
+      const body = await screen.findByTestId('start-choose');
+      const recipe = within(screen.getByTestId('wizard-page-footer')).getByTestId('choose-recipe');
+      expect(recipe).toHaveAttribute('aria-disabled', 'true');
+      expect(body).toHaveTextContent('no recipe is offered in pm-mcp-clients');
+      expect(screen.getByTestId('wizard-page-footer').querySelector('.btn-reason')).toBeNull();
+    });
+
     it('offers every recipe by one outlined act at the right edge, which names and chooses it (WR2-164)', async () => {
       arrangeOpen(representation({ entry: entry({ state: 'start.recipe' }), recipes: RECIPES }));
       const act = vi
@@ -2264,6 +2534,42 @@ describe('the answer to a creation', () => {
     expect(screen.queryByTestId('started-decompose')).toBeNull();
     expect(setMark).not.toHaveBeenCalled();
     expect(decomposition).not.toHaveBeenCalled();
+  });
+
+  it('shows the title of another entry at ② Ready, not the one typed for the entry before (WC-129)', async () => {
+    arrange('plan');
+    const rendered = render(StartView, { projectId: PROJECT, kind: 'plan' });
+    await fireEvent.input(await screen.findByTestId('ready-title'), {
+      target: { value: 'Typed for the first entry' },
+    });
+    vi.mocked(apiClient.getEntry).mockResolvedValue(
+      representation({
+        entry: entry({ entry_id: 'ent-other', state: READY_STATE.plan }),
+        ready: { ...READY, title: 'The other entry' },
+      }),
+    );
+
+    await rendered.rerender({ entryId: 'ent-other', projectId: null, kind: 'plan' });
+
+    await vi.waitFor(() =>
+      expect(screen.getByTestId('ready-title')).toHaveValue('The other entry'),
+    );
+  });
+
+  it('asks before a title typed at ② Ready is lost, and not for the proposal as it was read', async () => {
+    arrange('plan');
+    render(StartView, { projectId: PROJECT, kind: 'plan' });
+    const title = await screen.findByTestId('ready-title');
+    const leavingAsks = (): boolean => {
+      const leaving = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(leaving);
+      return leaving.defaultPrevented;
+    };
+    expect(leavingAsks()).toBe(false);
+
+    await fireEvent.input(title, { target: { value: 'Typed and not started' } });
+
+    await vi.waitFor(() => expect(leavingAsks()).toBe(true));
   });
 
   it('keeps the title and the id typed when the refusal is not about the id', async () => {

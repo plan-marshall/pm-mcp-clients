@@ -4,8 +4,7 @@ import { source } from '../test/startFixtures';
 import {
   failureMessage,
   readForgeReference,
-  repositoryFromRemote,
-  repositoryOf,
+  remoteInfo,
   resetTime,
   settledSource,
 } from './sourceLabels';
@@ -81,24 +80,17 @@ describe('reading an issue or pull-request reference', () => {
     expect(readForgeReference('https://github.com/a/b', 'issue')).toBeNull();
   });
 
-  it('names the repository of a reference', () => {
-    expect(repositoryOf('https://codeberg.org/forgejo/forgejo/issues/4711')).toBe(
-      'forgejo/forgejo',
-    );
-    expect(repositoryOf('nonsense')).toBe('');
-  });
-
   it('reads the repository of a git remote in either transport', () => {
-    expect(repositoryFromRemote('https://github.com/plan-marshall/pm-mcp-clients.git')).toBe(
+    expect(remoteInfo('https://github.com/plan-marshall/pm-mcp-clients.git')?.repository).toBe(
       'plan-marshall/pm-mcp-clients',
     );
-    expect(repositoryFromRemote('git@github.com:plan-marshall/pm-mcp-clients.git')).toBe(
+    expect(remoteInfo('git@github.com:plan-marshall/pm-mcp-clients.git')?.repository).toBe(
       'plan-marshall/pm-mcp-clients',
     );
-    expect(repositoryFromRemote('ssh://git@codeberg.org/forgejo/forgejo.git')).toBe(
+    expect(remoteInfo('ssh://git@codeberg.org/forgejo/forgejo.git')?.repository).toBe(
       'forgejo/forgejo',
     );
-    expect(repositoryFromRemote('')).toBe('');
+    expect(remoteInfo('')).toBeNull();
   });
 });
 

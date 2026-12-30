@@ -155,25 +155,6 @@ export function remoteInfo(remote: string): RemoteInfo | null {
 }
 
 /**
- * Reads the `owner/repo` of a git remote, whichever transport it uses.
- *
- * @param remote the remote URL, e.g. `git@github.com:owner/repo.git`
- * @returns the repository, or the empty string where the remote names none
- */
-export function repositoryFromRemote(remote: string): string {
-  return remoteInfo(remote)?.repository ?? '';
-}
-
-/**
- * @param reference the reference the operator typed
- * @param projectRepository the project's own repository
- * @returns the repository a reference names, or `''` where it names none
- */
-export function repositoryOf(reference: string, projectRepository = ''): string {
-  return readForgeReference(reference, 'issue', projectRepository)?.repository ?? '';
-}
-
-/**
  * The message key and arguments a failed source shows.
  *
  * @param failure the failure
@@ -255,17 +236,6 @@ export function settledSource(source: StartSource): boolean {
     return acceptedSource(source);
   }
   return source.state === 'stored' || source.state === 'copied' || source.state === 'moved';
-}
-
-/**
- * @param source the source
- * @returns the text of a settled source's state, or the empty string for another state
- */
-export function settledLabel(source: StartSource): string {
-  if (source.kind === 'local_changes' && source.state === 'stored') {
-    return '';
-  }
-  return source.state;
 }
 
 /**

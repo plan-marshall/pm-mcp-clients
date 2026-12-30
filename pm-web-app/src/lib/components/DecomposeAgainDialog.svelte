@@ -37,12 +37,12 @@
   /** The code of a refused instruction, drawn in the dialog the person is still in. */
   let error = $state('');
 
-  /** Every opening starts empty: the words of an earlier question belong to that question. */
-  $effect(() => {
-    if (!open) return;
+  /** Leaves the question: its words and its refusal go with it, so the next one starts empty. */
+  function close(): void {
     instruction = '';
     error = '';
-  });
+    onClose();
+  }
 
   async function send(): Promise<void> {
     const text = instruction.trim();
@@ -59,7 +59,7 @@
         action: 'rewrite',
       });
       if (targetId !== epicId) return;
-      onClose();
+      close();
       openEpicDecomposition(targetId, targetProject);
     } catch (err: unknown) {
       if (targetId === epicId) error = errorCodeOf(err);
@@ -70,7 +70,12 @@
 </script>
 
 <UnsavedChangesGuard dirty={open && instruction.trim().length > 0} />
-<Dialog {open} title={$t('control.epic.decompose_again')} {onClose} testid="decompose-again-dialog">
+<Dialog
+  {open}
+  title={$t('control.epic.decompose_again')}
+  onClose={close}
+  testid="decompose-again-dialog"
+>
   {#if error}
     <div data-testid="decompose-again-error">
       <ErrorState code={error} titleLevel={3} />
@@ -88,7 +93,7 @@
     onsend={send}
   />
   <svelte:fragment slot="footer">
-    <Button variant="ghost" data-testid="decompose-again-cancel" onclick={onClose}>
+    <Button variant="ghost" data-testid="decompose-again-cancel" onclick={close}>
       {$t('common.action.cancel')}
     </Button>
   </svelte:fragment>

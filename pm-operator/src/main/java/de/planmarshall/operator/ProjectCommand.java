@@ -696,7 +696,8 @@ public final class ProjectCommand implements Callable<Integer> {
             var epics = project.activeEpicsCount();
             if (plans > 0 || epics > 0) {
                 printRow(out, locale, "project.release.what_ends", MessageCatalogue.format(locale,
-                                    "project.release.ends", Map.of("plans", plans, "epics", epics)));
+                                    "project.release.ends", Map.of("plans", plans, "epics", epics,
+                                                        "both", plans > 0 && epics > 0 ? "yes" : "no")));
             }
             printRow(out, locale, "project.release.what_stays",
                                 MessageCatalogue.format(locale, "project.release.stays", Map.of()));

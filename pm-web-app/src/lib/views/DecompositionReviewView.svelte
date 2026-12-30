@@ -13,6 +13,7 @@
     WorkstreamRecord,
   } from '../api/client';
   import { uniqueId } from '../utils/uniqueId';
+  import UnsavedChangesGuard from '../forms/UnsavedChangesGuard.svelte';
 
   export let decomposition: EpicDecomposition | null = null;
   export let readBack: {
@@ -44,6 +45,8 @@
     (finding: DecompositionCheckFinding) => finding.severity === 'error',
   );
   $: plans = (decomposition?.workstreams ?? []).flatMap((stream) => stream.staged_plans);
+  /** Whether an open form holds an instruction that was typed and not sent. */
+  $: instructionTyped = (editing !== null || adding || drafting) && instruction.trim().length > 0;
 
   /**
    * Sends the instruction the person typed, and nothing else: the objective is the plan's own and
@@ -117,6 +120,8 @@
 {#snippet microphone(field: HTMLTextAreaElement | undefined)}
   <VoiceInput target={field} {project} subject={editing ?? ''} />
 {/snippet}
+
+<UnsavedChangesGuard dirty={instructionTyped} />
 
 <section class="decomposition-review" data-testid="decomposition-review">
   <h2 class="decomposition-review__title" data-testid="decomposition-title">

@@ -1,9 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { get } from 'svelte/store';
 import path from 'node:path';
+import { readFileSync } from 'node:fs';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/svelte';
 import ProjectOnboardingView from './ProjectOnboardingView.svelte';
 import { blockOf, ruleOf, stylesheetOf } from '../test/stylesheet';
+import { reportBox } from '../test/resizeObserver';
 import { apiClient, type ProjectExplorer, type ProjectOnboardingState } from '../api/client';
 import { currentLocale, messagesStore } from '../i18n';
 import { runtimeStore } from '../stores/runtime';
@@ -550,6 +552,372 @@ describe('ProjectOnboardingView component', () => {
         text: 'What is this step?',
       }),
     );
+  });
+
+  describe('a question that could not be sent (WC-034)', () => {
+    /**
+     * Opens the chat of the run and types a question.
+     *
+     * @returns the chat's dialog and its field
+     */
+    async function typeQuestion(): Promise<{ dialog: HTMLElement; field: HTMLElement }> {
+      vi.spyOn(apiClient, 'getProjectOnboarding').mockResolvedValue(RUN);
+      render(ProjectOnboardingView, { projectId: 'pm-mcp-clients' });
+      await fireEvent.click(await screen.findByTestId('project-chat-open'));
+      const dialog = screen.getByTestId('project-chat-drawer');
+      const field = within(dialog).getByRole('textbox', { name: 'Your question' });
+      await fireEvent.input(field, { target: { value: 'What is this step?' } });
+      return { dialog, field };
+    }
+
+    it('keeps the typed question and says the failure inside the chat', async () => {
+      vi.spyOn(apiClient, 'stepProjectOnboarding').mockRejectedValue(new Error('boom'));
+      const { dialog, field } = await typeQuestion();
+
+      await fireEvent.click(screen.getByTestId('project-chat-send'));
+
+      const said = await within(dialog).findByRole('alert');
+      expect(said).toHaveTextContent('The question could not be sent');
+      expect(field).toHaveValue('What is this step?');
+    });
+
+    it('says a refused question inside the chat too, and does not take the refusal for the run', async () => {
+      vi.spyOn(apiClient, 'stepProjectOnboarding').mockResolvedValue({
+        conflict: true,
+        current_value: 'landing.main',
+      });
+      const { dialog, field } = await typeQuestion();
+
+      await fireEvent.click(screen.getByTestId('project-chat-send'));
+
+      expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+        'The question could not be sent',
+      );
+      expect(field).toHaveValue('What is this step?');
+      expect(screen.queryByTestId('project-conflict')).not.toBeInTheDocument();
+    });
+
+    it('empties the field once the question is sent, and says no failure', async () => {
+      vi.spyOn(apiClient, 'stepProjectOnboarding').mockResolvedValue({
+        ...RUN,
+        chat: [{ role: 'operator', text: 'What is this step?' }],
+      } as never);
+      const { dialog, field } = await typeQuestion();
+
+      await fireEvent.click(screen.getByTestId('project-chat-send'));
+
+      await waitFor(() => expect(field).toHaveValue(''));
+      expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument();
+      expect(dialog).toHaveTextContent('What is this step?');
+    });
+
+    it('says it in German', async () => {
+      messagesStore.set(loadMessages('de'));
+      currentLocale.set('de');
+      try {
+        vi.spyOn(apiClient, 'stepProjectOnboarding').mockRejectedValue(new Error('boom'));
+        vi.spyOn(apiClient, 'getProjectOnboarding').mockResolvedValue(RUN);
+        render(ProjectOnboardingView, { projectId: 'pm-mcp-clients' });
+        await fireEvent.click(await screen.findByTestId('project-chat-open'));
+        const dialog = screen.getByTestId('project-chat-drawer');
+        await fireEvent.input(within(dialog).getByRole('textbox'), { target: { value: 'Was?' } });
+
+        await fireEvent.click(screen.getByTestId('project-chat-send'));
+
+        expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+          'Die Frage konnte nicht gesendet werden',
+        );
+      } finally {
+        currentLocale.set('en');
+        messagesStore.set(loadMessages('en'));
+      }
+    });
+  });
+
+  it('names what was skipped, with its reason, on the ready card (WC-035)', async () => {
+    vi.spyOn(apiClient, 'getProjectOnboarding').mockResolvedValue({
+      ...RUN,
+      step: 10,
+      state: 'project.completed',
+      steps: [
+        { step: 7, status: 'done' },
+        { step: 8, status: 'skipped', reason: 'no model is configured' },
+      ],
+    });
+
+    render(ProjectOnboardingView, { projectId: 'pm-mcp-clients' });
+
+    const skipped = await screen.findByTestId('project-ready-skipped');
+    expect(within(skipped).getAllByRole('term')).toHaveLength(1);
+    expect(skipped).toHaveTextContent('Roles');
+    expect(skipped).toHaveTextContent(
+      'skipped: no model is configured; a later run of the setup offers it again',
+    );
+  });
+
+  it('names nothing as skipped on the ready card of a run that skipped nothing (WC-035)', async () => {
+    vi.spyOn(apiClient, 'getProjectOnboarding').mockResolvedValue({
+      ...RUN,
+      step: 10,
+      state: 'project.completed',
+    });
+
+    render(ProjectOnboardingView, { projectId: 'pm-mcp-clients' });
+
+    await screen.findByTestId('project-onboarding-complete');
+    expect(screen.queryByTestId('project-ready-skipped')).not.toBeInTheDocument();
+  });
+
+  it('reads the run a changed project names, and shows nothing of the one before (WC-176)', async () => {
+    const read = vi
+      .spyOn(apiClient, 'getProjectOnboarding')
+      .mockImplementation(async (id) => ({
+        ...RUN,
+        project_id: id,
+        checkout_path: `/Users/oliver/git/${id}`,
+        step: id === 'pm-mcp-clients' ? 3 : 5,
+      }));
+
+    const { rerender } = render(ProjectOnboardingView, { projectId: 'pm-mcp-clients' });
+    await waitFor(() =>
+      expect(screen.getByTestId('project-step-3')).toHaveAttribute('aria-current', 'step'),
+    );
+
+    await rerender({ projectId: 'cui-parent' });
+
+    await waitFor(() => expect(read).toHaveBeenLastCalledWith('cui-parent'));
+    await waitFor(() =>
+      expect(screen.getByTestId('project-step-5')).toHaveAttribute('aria-current', 'step'),
+    );
+    expect(screen.getByTestId('project-onboarding-step')).toHaveTextContent(
+      '/Users/oliver/git/cui-parent',
+    );
+  });
+
+  it('drops the answer of the run it was asked for before, once another one is named (WC-176)', async () => {
+    let answerFirst: ((run: ProjectOnboardingState) => void) | undefined;
+    vi.spyOn(apiClient, 'getProjectOnboarding').mockImplementation((id) =>
+      id === 'pm-mcp-clients'
+        ? new Promise<ProjectOnboardingState>((resolve) => {
+            answerFirst = resolve;
+          })
+        : Promise.resolve({ ...RUN, project_id: id, checkout_path: `/git/${id}`, step: 5 }),
+    );
+
+    const { rerender } = render(ProjectOnboardingView, { projectId: 'pm-mcp-clients' });
+    await waitFor(() => expect(answerFirst).toBeDefined());
+    await rerender({ projectId: 'cui-parent' });
+    await waitFor(() =>
+      expect(screen.getByTestId('project-step-5')).toHaveAttribute('aria-current', 'step'),
+    );
+
+    // The read of the first project answers last: it is not the run on screen.
+    answerFirst?.(RUN);
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(screen.getByTestId('project-step-5')).toHaveAttribute('aria-current', 'step');
+    expect(screen.getByTestId('project-onboarding-step')).toHaveTextContent('/git/cui-parent');
+  });
+
+  describe('the forms of the setup (WC-177)', () => {
+    it('records the identity with Enter: its fields are a form and Record the identity its submit', async () => {
+      vi.spyOn(apiClient, 'getProjectExplorer').mockResolvedValue(BEING_ADDED);
+      const act = vi.spyOn(apiClient, 'actByHref').mockResolvedValue(null);
+
+      render(ProjectOnboardingView, { onboardingId: 'ent-cui' });
+
+      const form = (await screen.findByTestId('project-identity-id')).closest('form');
+      expect(form).not.toBeNull();
+      const save = screen.getByTestId('project-identity-save');
+      expect(save).toHaveAttribute('type', 'submit');
+      expect(save).toHaveAttribute('form', form!.id);
+      expect(form!.id).not.toBe('');
+
+      await fireEvent.submit(form!);
+
+      await waitFor(() => expect(act).toHaveBeenCalledTimes(1));
+    });
+
+    it('sends the question with Enter: the chat’s field is a form and Send its submit', async () => {
+      const stepSpy = vi.spyOn(apiClient, 'stepProjectOnboarding').mockResolvedValue(RUN);
+      vi.spyOn(apiClient, 'getProjectOnboarding').mockResolvedValue(RUN);
+      render(ProjectOnboardingView, { projectId: 'pm-mcp-clients' });
+      await fireEvent.click(await screen.findByTestId('project-chat-open'));
+      const field = screen.getByRole('textbox', { name: 'Your question' });
+
+      const form = field.closest('form');
+      expect(form).not.toBeNull();
+      expect(screen.getByTestId('project-chat-send')).toHaveAttribute('type', 'submit');
+      expect(form).toContainElement(screen.getByTestId('project-chat-send'));
+
+      // Without a question Enter sends nothing.
+      await fireEvent.submit(form!);
+      expect(stepSpy).not.toHaveBeenCalled();
+
+      await fireEvent.input(field, { target: { value: 'Why?' } });
+      await fireEvent.submit(form!);
+
+      await waitFor(() =>
+        expect(stepSpy).toHaveBeenCalledWith('pm-mcp-clients', 'chat', { text: 'Why?' }),
+      );
+    });
+
+    /** @returns whether leaving the page now is asked for first */
+    function leavingAsks(): boolean {
+      const leaving = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(leaving);
+      return leaving.defaultPrevented;
+    }
+
+    it('asks before a typed checkout path is lost, and not for an empty form', async () => {
+      render(ProjectOnboardingView, {});
+      const field = await screen.findByTestId('project-checkout-path');
+      expect(leavingAsks()).toBe(false);
+
+      await fireEvent.input(field, { target: { value: '~/git/new-service' } });
+
+      await waitFor(() => expect(leavingAsks()).toBe(true));
+    });
+
+    it('asks before a changed identity is lost, and not for the proposal as it was read', async () => {
+      vi.spyOn(apiClient, 'getProjectExplorer').mockResolvedValue(BEING_ADDED);
+      render(ProjectOnboardingView, { onboardingId: 'ent-cui' });
+      const name = await screen.findByTestId('project-identity-name');
+      expect(leavingAsks()).toBe(false);
+
+      await fireEvent.input(name, { target: { value: 'CUI Parent' } });
+
+      await waitFor(() => expect(leavingAsks()).toBe(true));
+    });
+
+    it('asks before a typed question is lost', async () => {
+      vi.spyOn(apiClient, 'getProjectOnboarding').mockResolvedValue(RUN);
+      render(ProjectOnboardingView, { projectId: 'pm-mcp-clients' });
+      await fireEvent.click(await screen.findByTestId('project-chat-open'));
+      expect(leavingAsks()).toBe(false);
+
+      await fireEvent.input(screen.getByRole('textbox', { name: 'Your question' }), {
+        target: { value: 'Why?' },
+      });
+
+      await waitFor(() => expect(leavingAsks()).toBe(true));
+    });
+
+    it('does not ask about the identity of a run the operator abandoned', async () => {
+      vi.spyOn(apiClient, 'getProjectExplorer').mockResolvedValue(BEING_ADDED);
+      render(ProjectOnboardingView, { onboardingId: 'ent-cui' });
+      await fireEvent.input(await screen.findByTestId('project-identity-name'), {
+        target: { value: 'CUI Parent' },
+      });
+      await waitFor(() => expect(leavingAsks()).toBe(true));
+
+      await fireEvent.click(screen.getByTestId('project-step-menu'));
+      await fireEvent.click(await screen.findByTestId('action-abandon'));
+      await fireEvent.click(await screen.findByTestId('confirm-dialog-confirm'));
+
+      await waitFor(() => expect(get(runtimeStore).currentRoute).toBe('projects'));
+      expect(leavingAsks()).toBe(false);
+    });
+  });
+
+  describe('the links of a step (WC-178)', () => {
+    /** @param links the link ids the run offers */
+    function runWithLinks(...links: string[]): ProjectOnboardingState {
+      const href = '/api/v1/projects/pm-mcp-clients/onboarding/step';
+      return {
+        ...RUN,
+        step: 4,
+        state: 'project.operator',
+        links: Object.fromEntries(links.map((id) => [id, { href }])),
+      };
+    }
+
+    it('draws no button for set and chat, which are the view’s own acts', async () => {
+      vi.spyOn(apiClient, 'getProjectOnboarding').mockResolvedValue(
+        runWithLinks('set', 'chat', 'back'),
+      );
+
+      render(ProjectOnboardingView, { projectId: 'pm-mcp-clients' });
+
+      expect(await screen.findByTestId('project-step-link-back')).toHaveTextContent('Back');
+      expect(screen.queryByTestId('project-step-link-set')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('project-step-link-chat')).not.toBeInTheDocument();
+    });
+
+    it('names the enrolment from the catalogue, with the project', async () => {
+      vi.spyOn(apiClient, 'getProjectOnboarding').mockResolvedValue(RUN);
+
+      render(ProjectOnboardingView, { projectId: 'pm-mcp-clients' });
+
+      expect(await screen.findByTestId('project-step-link-enrol')).toHaveTextContent(
+        'Enrol pm-mcp-clients',
+      );
+    });
+
+    it('marks the act that runs as busy, and not the act beside it', async () => {
+      vi.spyOn(apiClient, 'getProjectOnboarding').mockResolvedValue(
+        runWithLinks('back', 'continue'),
+      );
+      vi.spyOn(apiClient, 'stepProjectOnboarding').mockReturnValue(new Promise(() => {}));
+      render(ProjectOnboardingView, { projectId: 'pm-mcp-clients' });
+
+      await fireEvent.click(await screen.findByTestId('project-step-link-back'));
+
+      await waitFor(() =>
+        expect(screen.getByTestId('project-step-link-back')).toHaveAttribute('aria-busy', 'true'),
+      );
+      const other = screen.getByTestId('project-step-link-continue');
+      expect(other).not.toHaveAttribute('aria-busy');
+      expect(other).toBeDisabled();
+    });
+
+    it('marks Continue busy while it reads the run again', async () => {
+      vi.spyOn(apiClient, 'getEntry').mockResolvedValue({
+        state: 'project.checkout',
+        step: 1,
+        total_steps: 10,
+        links: {},
+      } as never);
+      vi.spyOn(apiClient, 'getProjectExplorer')
+        .mockResolvedValueOnce(BEING_ADDED)
+        .mockReturnValue(new Promise(() => {}));
+      render(ProjectOnboardingView, { onboardingId: 'ent-cui' });
+
+      await fireEvent.click(await screen.findByTestId('project-continue'));
+
+      await waitFor(() =>
+        expect(screen.getByTestId('project-continue')).toHaveAttribute('aria-busy', 'true'),
+      );
+    });
+  });
+
+  it('measures the step line when its own box changes, without a resize of the window (WC-179)', async () => {
+    vi.spyOn(apiClient, 'getProjectOnboarding').mockResolvedValue(RUN);
+    let content = 100;
+    vi.spyOn(Element.prototype, 'scrollWidth', 'get').mockImplementation(() => content);
+    vi.spyOn(Element.prototype, 'clientWidth', 'get').mockImplementation(() => 200);
+    const { container } = render(ProjectOnboardingView, { projectId: 'pm-mcp-clients' });
+    await screen.findByTestId('project-onboarding-step');
+    const line = container.querySelector('.step-line') as HTMLElement;
+    expect(line).toHaveAttribute('tabindex', '-1');
+
+    // The rail folds in, or a font arrives: the line's box changes and the window's does not.
+    content = 400;
+    expect(reportBox(line, 200, 40)).toBe(1);
+
+    await waitFor(() => expect(line).toHaveAttribute('tabindex', '0'));
+  });
+
+  it('keys the lists of the view by what each item is (WC-269)', () => {
+    const view = readFileSync(path.resolve(__dirname, 'ProjectOnboardingView.svelte'), 'utf8');
+    const unkeyed = [...view.matchAll(/\{#each [^}]*\}/g)]
+      .map(([block]) => block)
+      // A turn of the chat carries no id: its list only grows at its end and stays unkeyed.
+      .filter((block) => !block.includes('run?.chat'))
+      .filter((block) => !/\([^()]+\)\}$/.test(block));
+
+    expect(unkeyed).toEqual([]);
   });
 
   it('shows the step a pre-enrolment run waits at, from the explorer report', async () => {
