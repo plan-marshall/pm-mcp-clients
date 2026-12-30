@@ -770,7 +770,7 @@ class EpicCommandTest {
                                 () -> assertEquals("When the scope is full, answer no: start no plan",
                                                     String.join(" ", spec.findOption("--no-over-scope").description())),
                                 () -> assertEquals(
-                                                    "Ask nothing: without --over-scope or --no-over-scope, a full scope stops here",
+                                                    "Never ask; without --over-scope or --no-over-scope, a full scope stops here",
                                                     String.join(" ", spec.findOption("--no-input").description()))
             );
         }
