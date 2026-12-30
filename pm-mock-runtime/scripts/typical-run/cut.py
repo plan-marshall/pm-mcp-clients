@@ -100,8 +100,9 @@ class Cut:
         return [w for w in self.open_waits() if w["reason"] not in self.unrecorded]
 
     def waits_unrecorded(self):
-        """Whether the state waits for something no writer recorded, which no wait then names."""
-        return len(self.known_waits()) < len(self.open_waits())
+        """Whether the wait that counts the present second has no record: no wait then names it."""
+        waits = self.open_waits()
+        return bool(waits) and waits[0]["reason"] in self.unrecorded
 
     def operator_waits(self):
         return [w for w in self.open_waits() if GROUP_OF[w["reason"]] == "operator"]
@@ -284,7 +285,7 @@ class Cut:
         jobs = [j for j in self.run.jobs if j["node"] == node_id and j["queued"] <= self.at and not j["beside"]]
         if jobs:
             node["leaf_job"] = self._leaf_job(jobs[-1])
-        subjects = [wait["subject"] or {} for wait in self.open_waits() if wait["node"] == node_id]
+        subjects = [wait["subject"] or {} for wait in self.known_waits() if wait["node"] == node_id]
         waits = [subject["title"] for subject in subjects if "title" in subject]
         if waits:
             node["waits_for"] = " · ".join(waits)

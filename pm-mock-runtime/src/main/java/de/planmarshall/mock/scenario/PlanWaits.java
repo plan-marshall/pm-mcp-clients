@@ -25,9 +25,10 @@ import de.planmarshall.api.overview.PlanWaitChangedEvent;
 
 /**
  * What the plans of a scenario's state wait for, as the rows of its project details say: a row that
- * carries {@code state_entered_at} names the plan's first open {@code wait}, or none. No act moves these
- * rows, so a plan's wait changes where the mock enters another state, and the difference of the two is
- * what {@code plan.wait_changed} announces. The loader reads the same rows, so a row the event could not
+ * carries {@code state_entered_at} names the plan's first open {@code wait}, or none, and says
+ * {@code unmeasured} where the plan waits for something no writer recorded. No act moves these rows, so
+ * what a plan waits for changes where the mock enters another state, and a difference in either member
+ * is what {@code plan.wait_changed} announces. The loader reads the same rows, so a row the event could not
  * carry fails the load and never a change of the state.
  */
 @UtilityClass
@@ -52,8 +53,8 @@ public class PlanWaits {
     /**
      * @param before the waits of the state that is left
      * @param after  the waits of the state that is entered
-     * @return the event of every plan both states list and whose wait differs; a plan only one of them
-     *         lists started or ended, which other events announce
+     * @return the event of every plan both states list and whose wait or {@code unmeasured} differs; a
+     *         plan only one of them lists started or ended, which other events announce
      */
     public static List<PlanWaitChangedEvent> changed(Map<String, PlanWaitChangedEvent> before,
             Map<String, PlanWaitChangedEvent> after) {

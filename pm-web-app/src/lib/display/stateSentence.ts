@@ -118,7 +118,7 @@ export function stateSentenceOf(
   phaseState: string | null | undefined,
   wait: RowWait | null | undefined,
   decisionKnown: boolean,
-  unmeasured?: boolean | null,
+  unmeasured: boolean | null | undefined,
 ): StateSentence {
   const state = phaseState ?? null;
   const open = wait ?? null;

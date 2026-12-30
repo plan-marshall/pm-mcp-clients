@@ -80,6 +80,7 @@ class TimeWordsTest {
                 common.time.about.unmeasured | The plan waited for something nobody recorded. The part has its own time and names what it was; it is never counted as plan-marshall itself. | Der Plan wartete auf etwas, das niemand aufgezeichnet hat. Der Teil hat seine eigene Zeit und nennt, worauf; er zählt nie als plan-marshall selbst.
                 common.time.state.decision | waits for your decision | wartet auf deine Entscheidung
                 common.time.state.held | held, waits for you | aufgehalten, wartet auf dich
+                common.time.state.unrecorded | waits, not recorded for what | wartet, worauf ist nicht aufgezeichnet
                 common.time.state.ci | waits for CI | wartet auf CI
                 common.time.state.analysis | waits for the analysis | wartet auf die Analyse
                 common.time.state.reviewer | waits for reviewer {name} | wartet auf Reviewer {name}
