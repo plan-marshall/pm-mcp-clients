@@ -78,6 +78,7 @@ public final class PmOperator implements Callable<Integer> {
     static final int EXIT_FAILURE = 1;
 
     static final String PROGRAM_NAME = "pm-operator";
+    private static final String OPTION = "option";
     private static final String OPERATOR_NAME_SPACE = PROGRAM_NAME + " ";
 
     private final @Nullable OperatorContext context;
@@ -467,12 +468,12 @@ public final class PmOperator implements Callable<Integer> {
                 return MessageCatalogue.format(locale, prefix + "unknown_verb", Map.of("verb", first));
             }
             return MessageCatalogue.format(locale, prefix + "unknown_option",
-                                Map.of("option", first, "verb", PROGRAM_NAME, "hint", PROGRAM_NAME));
+                                Map.of(OPTION, first, "verb", PROGRAM_NAME, "hint", PROGRAM_NAME));
         }
         var verb = commandPath(cmd);
         if (first.startsWith("-")) {
             return MessageCatalogue.format(locale, prefix + "unknown_option",
-                                Map.of("option", first, "verb", verb, "hint", PROGRAM_NAME + " " + verb));
+                                Map.of(OPTION, first, "verb", verb, "hint", PROGRAM_NAME + " " + verb));
         }
         return MessageCatalogue.format(locale, prefix + "unknown_argument",
                             Map.of("argument", first, "verb", verb, "hint", PROGRAM_NAME + " " + verb));
@@ -525,7 +526,7 @@ public final class PmOperator implements Callable<Integer> {
             // prints it, and the run is not finished (01-commands.adoc, Exit Codes).
             var out = command.getOut();
             out.println(MessageCatalogue.format(context.locale(), "operator.common.needs_choice",
-                                Map.of("option", TerminalSanitizer.sanitizeLine(missing.need()))));
+                                Map.of(OPTION, TerminalSanitizer.sanitizeLine(missing.need()))));
             out.flush();
             return StartPrompt.EXIT_NOT_FINISHED;
         }
