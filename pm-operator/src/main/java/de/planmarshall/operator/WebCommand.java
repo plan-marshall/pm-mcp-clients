@@ -75,6 +75,9 @@ public final class WebCommand implements Callable<Integer> {
     private static final String INDEX = "index";
     private static final String LOOPBACK = "loopback";
     private static final String ENABLED = "enabled";
+    private static final String POSITION = "position";
+    private static final String COUNT = "count";
+    private static final String ROW_PLAIN = "operator.devices.row_plain";
     private static final String PORT = "port";
     /** The network listener's state where the status cannot be read: never drawn as on. */
     private static final String LISTENER_UNKNOWN = "unknown";
@@ -457,8 +460,9 @@ public final class WebCommand implements Callable<Integer> {
         }
 
         /**
-         * Refuses what the line itself shows to be wrong, before anything is sent: an action outside
-         * the four, the two scopes together, and a scope beside another action than {@code revoke}.
+         * Refuses what the line itself shows to be wrong, before the operator is checked and before
+         * anything is sent: an action outside the four, the two scopes together, a scope beside
+         * another action than {@code revoke}, and a rename or a revocation that names no device.
          */
         private void requireGrammar() {
             var locale = context.clientEnvironment().locale();
@@ -472,6 +476,12 @@ public final class WebCommand implements Callable<Integer> {
             }
             if ((others || all) && !isRevoke()) {
                 throw usage(locale, "operator.devices.scope_revoke_only", Map.of());
+            }
+            if (isRename() && (deviceId == null || newLabel == null)) {
+                throw usage(locale, "operator.devices.rename_usage", Map.of());
+            }
+            if (isRevoke() && !others && !all && (deviceId == null || deviceId.isEmpty())) {
+                throw usage(locale, "operator.devices.revoke_usage", Map.of());
             }
         }
 
@@ -493,28 +503,22 @@ public final class WebCommand implements Callable<Integer> {
 
         private int handleRename(RuntimeClient runtime, PrintWriter out, PrintWriter failures) throws IOException {
             var locale = context.clientEnvironment().locale();
-            if (deviceId == null || newLabel == null) {
-                throw Usage.refuse(spec, locale, "operator.devices.rename_usage", Map.of());
-            }
-            var cleanLabel = TerminalSanitizer.sanitizeLine(newLabel);
+            var cleanLabel = TerminalSanitizer.sanitizeLine(Objects.requireNonNull(newLabel));
             var body = JsonTree.write(Map.of(LABEL, cleanLabel));
-            var response = runtime.send(HttpRequest.json("PUT",
-                                "/api/v1/web/devices/" + OperatorUrlUtil.encodePathSegment(deviceId), body));
+            var response = runtime.send(HttpRequest.json("PUT", "/api/v1/web/devices/"
+                                + OperatorUrlUtil.encodePathSegment(Objects.requireNonNull(deviceId)), body));
             if (response.status() == 200 || response.status() == 204) {
                 out.println(OperatorStyle.done(
                                     MessageCatalogue.format(locale, "operator.devices.renamed", Map.of(LABEL, cleanLabel)),
                                     OperatorStyle.of(context)));
                 return 0;
             }
-            return refused(failures, locale, response);
+            return refused(failures, response);
         }
 
         private int handleRevoke(RuntimeClient runtime, PrintWriter out, PrintWriter failures) throws IOException {
             var locale = context.clientEnvironment().locale();
             boolean byId = !others && !all;
-            if (byId && deviceId == null) {
-                throw usageFailure(locale);
-            }
             RevokeTarget target = null;
             int listedCount = 0;
             if (byId) {
@@ -526,7 +530,7 @@ public final class WebCommand implements Callable<Integer> {
             } else if (!yes) {
                 var listResponse = runtime.send(HttpRequest.get(ConfigCommand.webDevicesPath()));
                 if (listResponse.status() != 200) {
-                    return refused(failures, locale, listResponse);
+                    return refused(failures, listResponse);
                 }
                 listedCount = parseDevices(listResponse.body()).size();
             }
@@ -545,27 +549,24 @@ public final class WebCommand implements Callable<Integer> {
                 printRevocation(out, locale, response.body(), target);
                 return 0;
             }
-            return refused(failures, locale, response);
+            return refused(failures, response);
         }
 
         private TargetOutcome resolveTarget(RuntimeClient runtime, PrintWriter failures, String locale)
                             throws IOException {
             var listResponse = runtime.send(HttpRequest.get(ConfigCommand.webDevicesPath()));
             if (listResponse.status() != 200) {
-                return new TargetOutcome(null, refused(failures, locale, listResponse));
+                return new TargetOutcome(null, refused(failures, listResponse));
             }
             var listed = parseDevices(listResponse.body());
             var requested = Objects.requireNonNull(deviceId);
-            if (requested.isEmpty()) {
-                throw usageFailure(locale);
-            }
             if (requested.chars().allMatch(Character::isDigit)) {
                 var position = revokePosition(requested, listed.size());
                 if (position == 0) {
                     // The list is the runtime's state: a number past it is no usage error, and the
                     // refusal names the number as typed and what the list holds.
                     RefusalRenderer.renderParts(failures, context, "operator.web.no_device_position",
-                                        Map.of("position", requested, "count", listed.size()));
+                                        Map.of(POSITION, requested, COUNT, listed.size()));
                     failures.flush();
                     return new TargetOutcome(null, PmOperator.EXIT_FAILURE);
                 }
@@ -573,7 +574,7 @@ public final class WebCommand implements Callable<Integer> {
                 var shownId = shownId();
                 if (shownId != null && !chosen.id().equals(shownId)) {
                     failures.println(OperatorStyle.refused(MessageCatalogue.format(locale, "operator.devices.revoke_position_changed",
-                                        Map.of("position", position,
+                                        Map.of(POSITION, position,
                                                             "expected", TerminalSanitizer.sanitizeLine(shownId),
                                                             "actual", TerminalSanitizer.sanitizeLine(chosen.id()),
                                                             LABEL, TerminalSanitizer.sanitizeLine(chosen.label())))));
@@ -582,7 +583,7 @@ public final class WebCommand implements Callable<Integer> {
                 }
                 if (shownId == null && yes) {
                     failures.println(OperatorStyle.refused(MessageCatalogue.format(locale,
-                                        "operator.devices.revoke_position_needs_id", Map.of("position", position))));
+                                        "operator.devices.revoke_position_needs_id", Map.of(POSITION, position))));
                     failures.flush();
                     return new TargetOutcome(null, 1);
                 }
@@ -609,10 +610,6 @@ public final class WebCommand implements Callable<Integer> {
                 // Digits that overflow name no position of any list.
                 return 0;
             }
-        }
-
-        private CommandLine.ParameterException usageFailure(String locale) {
-            return Usage.refuse(spec, locale, "operator.devices.revoke_usage", Map.of());
         }
 
         /** A device to revoke: its wire id and the label the confirmation names. */
@@ -659,7 +656,7 @@ public final class WebCommand implements Callable<Integer> {
                                     OperatorStyle.of(context)));
             } else {
                 out.println(OperatorStyle.done(MessageCatalogue.format(locale, "operator.devices.revoked_all",
-                                    Map.of("count", revokedCount)), OperatorStyle.of(context)));
+                                    Map.of(COUNT, revokedCount)), OperatorStyle.of(context)));
             }
         }
 
@@ -673,20 +670,19 @@ public final class WebCommand implements Callable<Integer> {
                                     OperatorStyle.of(context)));
                 return 0;
             }
-            return refused(failures, locale, response);
+            return refused(failures, response);
         }
 
         /**
          * Renders the refusal of a device act with its cause.
          *
          * @param failures the writer the verb's failures go to
-         * @param locale   the operator's locale
          * @param response the refused answer
          * @return the exit code of a refusal
          */
-        private static int refused(PrintWriter failures, String locale, HttpResponse response) {
+        private int refused(PrintWriter failures, HttpResponse response) {
             var refusal = new OperatorRefusedException("web devices", response);
-            RefusalRenderer.render(failures, locale, refusal);
+            RefusalRenderer.render(failures, context, refusal);
             return refusal.exitCode();
         }
 
@@ -694,7 +690,7 @@ public final class WebCommand implements Callable<Integer> {
             var locale = context.clientEnvironment().locale();
             var response = runtime.send(HttpRequest.get(ConfigCommand.webDevicesPath()));
             if (response.status() != 200) {
-                return refused(failures, locale, response);
+                return refused(failures, response);
             }
 
             renderDevices(response.body(), out, locale, networkListenerState(runtime), context.clock());
@@ -760,9 +756,9 @@ public final class WebCommand implements Callable<Integer> {
             for (var row : rows) {
                 var index = AsciiOutput.padLeft(out, String.valueOf(heads.size() + 1), indexWidth);
                 var label = AsciiOutput.pad(out, row.label(), labelWidth);
-                heads.add(MessageCatalogue.format(locale, "operator.devices.row_plain",
+                heads.add(MessageCatalogue.format(locale, ROW_PLAIN,
                                     Map.of(INDEX, index, LABEL, label, "id", row.id())));
-                var head = MessageCatalogue.format(locale, "operator.devices.row_plain",
+                var head = MessageCatalogue.format(locale, ROW_PLAIN,
                                     Map.of(INDEX, index, LABEL, label, "id", AsciiOutput.pad(out, row.id(), idWidth)));
                 whole.add(row.paired() == null ? heads.getLast()
                                     : head + COLUMN_GAP + when(out, row, pairedWidth));
@@ -770,7 +766,7 @@ public final class WebCommand implements Callable<Integer> {
             int columns = AsciiOutput.wrapColumns(out);
             boolean hanging = columns > 0 && whole.stream().anyMatch(line -> AsciiOutput.cells(out, line) > columns);
             // Below the label: behind the indentation, the number and its bracket.
-            var below = " ".repeat(AsciiOutput.cells(out, MessageCatalogue.format(locale, "operator.devices.row_plain",
+            var below = " ".repeat(AsciiOutput.cells(out, MessageCatalogue.format(locale, ROW_PLAIN,
                                 Map.of(INDEX, " ".repeat(indexWidth), LABEL, "", "id", "")).stripTrailing()) + 1);
             for (int index = 0; index < rows.size(); index++) {
                 var row = rows.get(index);
@@ -852,7 +848,7 @@ public final class WebCommand implements Callable<Integer> {
                     // no bulk mode: nothing to confirm here
                 } else {
                     out.println(MessageCatalogue.format(locale, "operator.devices.revoke_others_title",
-                                        Map.of("count", listedCount)));
+                                        Map.of(COUNT, listedCount)));
                     out.flush();
                 }
                 var back = MessageCatalogue.format(locale, "operator.key.back", Map.of());
@@ -950,7 +946,7 @@ public final class WebCommand implements Callable<Integer> {
         if (web == null) {
             return MessageCatalogue.format(locale, "operator.web.state.empty", Map.of());
         }
-        if (!Boolean.TRUE.equals(web.get("enabled"))) {
+        if (!Boolean.TRUE.equals(web.get(ENABLED))) {
             return MessageCatalogue.format(locale, "operator.web.state.disabled", Map.of());
         }
         var mode = Boolean.TRUE.equals(web.get("lan")) ? "operator.web.mode.lan" : "operator.web.mode.loopback";

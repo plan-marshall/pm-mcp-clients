@@ -76,6 +76,8 @@ public final class PmOperator implements Callable<Integer> {
 
     private static final String JSON_OPTION = "--json";
     private static final String NO_INPUT_OPTION = "--no-input";
+    private static final String OPTION = "option";
+    private static final String VERB = "verb";
 
     /** Exit code of a failed verb. */
     static final int EXIT_FAILURE = 1;
@@ -126,7 +128,8 @@ public final class PmOperator implements Callable<Integer> {
             // Without a terminal nothing can be typed: the console says so instead of ending as if
             // it had done something (01-commands.adoc#exit-codes, the operator checks).
             var err = spec.commandLine().getErr();
-            err.println(MessageCatalogue.format(context.locale(), "operator.console.needs_terminal", Map.of()));
+            err.println(OperatorStyle.paintByLeadingGlyph(OperatorStyle.refused(MessageCatalogue.format(
+                                context.locale(), "operator.console.needs_terminal", Map.of())), OperatorStyle.of(context)));
             err.flush();
             return OperatorGate.EXIT_OPERATOR_CHECKS;
         }
@@ -214,12 +217,14 @@ public final class PmOperator implements Callable<Integer> {
             return null;
         }
         var parsed = readLine(context, List.of(args));
-        if (!OperatorActs.isAct(parsed)) {
-            return ConfigCommand.refuseTwoLevels(context, err, parsed, args);
+        // The line is read first: two levels are a usage error whatever the machine is in.
+        var refused = ConfigCommand.refuseTwoLevels(context, err, parsed, args);
+        if (refused != null || !OperatorActs.isAct(parsed)) {
+            return refused;
         }
         try {
             context.gate().verify();
-            return ConfigCommand.refuseTwoLevels(context, err, parsed, args);
+            return null;
         } catch (OperatorSecurityException refusal) {
             return renderOperatorChecks(refusal, commandPath(parsed.asCommandLineList().getLast()), context, err,
                                 machineReadable(context, args));
@@ -267,14 +272,16 @@ public final class PmOperator implements Callable<Integer> {
     static boolean noInput(OperatorContext context, String... args) {
         var parsed = parsedLine(context, args);
         if (parsed == null) {
-            return List.of(args).contains(NO_INPUT_OPTION);
+            return spelledTrue(NO_INPUT_OPTION, args);
         }
+        var noInput = false;
         for (var level = parsed; level != null; level = level.subcommand()) {
             if (level.hasMatchedOption(NO_INPUT_OPTION)) {
-                return true;
+                Object value = level.matchedOptionValue(NO_INPUT_OPTION, (Object) Boolean.FALSE);
+                noInput = Boolean.TRUE.equals(value);
             }
         }
-        return false;
+        return noInput;
     }
 
     /**
@@ -315,19 +322,31 @@ public final class PmOperator implements Callable<Integer> {
      * @return whether a token spells {@code --json} as true; the last spelling wins
      */
     static boolean machineReadable(String... args) {
-        var machineReadable = false;
+        return spelledTrue(JSON_OPTION, args);
+    }
+
+    /**
+     * The token scan of a line the parser refused, the same for every flag it is asked for.
+     *
+     * @param option the flag
+     * @param args   the command line as typed
+     * @return whether a token before a lone {@code --} spells the flag as true; the last spelling wins
+     */
+    private static boolean spelledTrue(String option, String... args) {
+        var withValue = option + "=";
+        var spelled = false;
         for (var arg : args) {
             if ("--".equals(arg)) {
                 // Everything after a lone -- is data, never an option.
                 break;
             }
-            if (JSON_OPTION.equals(arg)) {
-                machineReadable = true;
-            } else if (arg.startsWith("--json=")) {
-                machineReadable = Boolean.parseBoolean(arg.substring("--json=".length()));
+            if (option.equals(arg)) {
+                spelled = true;
+            } else if (arg.startsWith(withValue)) {
+                spelled = Boolean.parseBoolean(arg.substring(withValue.length()));
             }
         }
-        return machineReadable;
+        return spelled;
     }
 
     /**
@@ -498,8 +517,8 @@ public final class PmOperator implements Callable<Integer> {
             RefusalRenderer.renderJson(err, context.locale(),
                                 new OperatorRefusedException(MessageCatalogue.format(context.locale(),
                                                     "operator.json.subcommand_conflict",
-                                                    Map.of("verb", handingDown))));
-            return EXIT_FAILURE;
+                                                    Map.of(VERB, handingDown))));
+            return CommandLine.ExitCode.USAGE;
         }
         return new CommandLine.RunLast().execute(parseResult);
     }
@@ -519,6 +538,13 @@ public final class PmOperator implements Callable<Integer> {
 
     private static int handleParameterException(CommandLine.ParameterException ex, OperatorContext context) {
         var writer = ex.getCommandLine().getErr();
+        if (ex instanceof Usage.Refusal refusal && refusal.document()) {
+            // The line asked for a document and a verb refused what stands beside --json: the
+            // refusal is the error document, and the exit code stays the one of a wrong line.
+            RefusalRenderer.renderJson(writer, context.locale(),
+                                new OperatorRefusedException(TerminalSanitizer.sanitizeLine(ex.getMessage())));
+            return CommandLine.ExitCode.USAGE;
+        }
         var usage = UsageErrors.text(ex, context);
         var text = usage != null ? usage : unmatchedOrOwnText(ex, context);
         // A usage error is human text, and a run that printed no document is not a machine-readable
@@ -547,12 +573,12 @@ public final class PmOperator implements Callable<Integer> {
                 return MessageCatalogue.format(locale, prefix + "unknown_verb", Map.of("verb", first));
             }
             return MessageCatalogue.format(locale, prefix + "unknown_option",
-                                Map.of("option", first, "verb", PROGRAM_NAME, "hint", PROGRAM_NAME));
+                                Map.of(OPTION, first, VERB, PROGRAM_NAME, "hint", PROGRAM_NAME));
         }
         var verb = commandPath(cmd);
         if (first.startsWith("-")) {
             return MessageCatalogue.format(locale, prefix + "unknown_option",
-                                Map.of("option", first, "verb", verb, "hint", PROGRAM_NAME + " " + verb));
+                                Map.of(OPTION, first, VERB, verb, "hint", PROGRAM_NAME + " " + verb));
         }
         return MessageCatalogue.format(locale, prefix + "unknown_argument",
                             Map.of("argument", first, "verb", verb, "hint", PROGRAM_NAME + " " + verb));
@@ -605,7 +631,7 @@ public final class PmOperator implements Callable<Integer> {
             // prints it, and the run is not finished (01-commands.adoc, Exit Codes).
             var out = command.getOut();
             out.println(MessageCatalogue.format(context.locale(), "operator.common.needs_choice",
-                                Map.of("option", TerminalSanitizer.sanitizeLine(missing.need()))));
+                                Map.of(OPTION, TerminalSanitizer.sanitizeLine(missing.need()))));
             out.flush();
             return StartPrompt.EXIT_NOT_FINISHED;
         }

@@ -76,12 +76,15 @@ public final class RuntimeCommand implements Callable<Integer> {
     /** The clock time a line names a moment of today with, as the validity of a pairing code is named. */
     private static final DateTimeFormatter CLOCK_TIME = DateTimeFormatter.ofPattern("HH:mm");
 
-    /** The steps of an upgrade in their order, as the event {@code runtime.upgrading} names them. */
-    private static final List<String> UPGRADE_STEPS = List.of("fetching", "verifying", "unpacking", "switching",
-                        "draining");
-
     /** The step in which an upgrade waits for what runs: the links are switched, so it cannot be withdrawn. */
     private static final String STEP_DRAINING = "draining";
+
+    /** The steps of an upgrade in their order, as the event {@code runtime.upgrading} names them. */
+    private static final List<String> UPGRADE_STEPS = List.of("fetching", "verifying", "unpacking", "switching",
+                        STEP_DRAINING);
+
+    /** The catalogue's word for a value the runtime did not name. */
+    private static final String KEY_UNKNOWN = "common.unknown";
 
     /** The places of the check list an upgrade has behind it when it waits, in the words of {@code system.upgrade.step}. */
     private static final List<String> PLACES_BEFORE_THE_WAIT = List.of("fetch", "verify", "install");
@@ -225,7 +228,7 @@ public final class RuntimeCommand implements Callable<Integer> {
         private String runningLine(String locale, Map<String, Object> status, boolean ranAlready,
                             RuntimeClient runtime) {
             var version = TerminalSanitizer.sanitizeLine(String.valueOf(status.getOrDefault(PARAM_VERSION,
-                                MessageCatalogue.format(locale, "common.unknown", Map.of()))));
+                                MessageCatalogue.format(locale, KEY_UNKNOWN, Map.of()))));
             // The status names the moment as the system view reads it, or as the overview does.
             var startedAt = status.get("started_at");
             var since = since(startedAt != null ? startedAt : status.get("running_since"));
@@ -690,7 +693,7 @@ public final class RuntimeCommand implements Callable<Integer> {
 
         private String installedOrUnknown(String locale) {
             var installed = installedVersion();
-            return installed.isBlank() ? MessageCatalogue.format(locale, "common.unknown", Map.of()) : installed;
+            return installed.isBlank() ? MessageCatalogue.format(locale, KEY_UNKNOWN, Map.of()) : installed;
         }
 
         private int executeUpgrade(PrintWriter out) throws IOException {
@@ -739,7 +742,7 @@ public final class RuntimeCommand implements Callable<Integer> {
             }
             out.println(style.paint(Style.Role.RUNNING, PROGRESS_MARK + title));
             var installed = status != null ? TerminalSanitizer.sanitizeLine(status.version())
-                                : MessageCatalogue.format(locale, "common.unknown", Map.of());
+                                : MessageCatalogue.format(locale, KEY_UNKNOWN, Map.of());
             var step = status != null ? status.upgradeStep() : null;
             var waits = STEP_DRAINING.equals(step);
             if (waits) {
@@ -765,7 +768,7 @@ public final class RuntimeCommand implements Callable<Integer> {
                                 .toList();
             out.println("  " + String.join("   ", done));
             var what = status.drainRemainingItems().isEmpty()
-                                ? MessageCatalogue.format(locale, "common.unknown", Map.of())
+                                ? MessageCatalogue.format(locale, KEY_UNKNOWN, Map.of())
                                 : String.join(", ", status.drainRemainingItems().stream()
                                 .map(TerminalSanitizer::sanitizeLine).toList());
             out.println("  " + style.paint(Style.Role.RUNNING, PROGRESS_MARK + MessageCatalogue.format(locale,
@@ -862,7 +865,7 @@ public final class RuntimeCommand implements Callable<Integer> {
                             || status.state() == RuntimeLifecycleState.STOPPING)
                             && status.drainRemainingCount() > 0) {
             var what = status.drainRemainingItems().isEmpty()
-                                ? MessageCatalogue.format(locale, "common.unknown", Map.of())
+                                ? MessageCatalogue.format(locale, KEY_UNKNOWN, Map.of())
                                 : String.join(", ", status.drainRemainingItems().stream()
                                 .map(TerminalSanitizer::sanitizeLine).toList());
             return MessageCatalogue.format(locale, "system.stopping.line",

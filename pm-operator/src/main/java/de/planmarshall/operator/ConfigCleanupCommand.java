@@ -48,6 +48,7 @@ final class ConfigCleanupCommand implements Callable<Integer> {
     static final int NEVER = -1;
 
     private static final String VALUE = "value";
+    private static final String OPTION = "option";
     private static final String RECORDED_KEY = "operator.cleanup.recorded";
     private static final String DURATIONS_EXPLAIN_KEY = "operator.cleanup.durations.explain";
     private static final int RECORD_KEPT = -1;
@@ -118,7 +119,7 @@ final class ConfigCleanupCommand implements Callable<Integer> {
         var locale = context.clientEnvironment().locale();
         // What the line itself shows is a usage error, refused before the operator is checked.
         if (project != null && (reports != null || unenrolled != null || remind != null)) {
-            throw Usage.refuse(spec, locale, "operator.cleanup.machine_only", Map.of("option", machineOnlyOption()));
+            throw Usage.refuse(spec, locale, "operator.cleanup.machine_only", Map.of(OPTION, machineOnlyOption()));
         }
         var changes = argumentChanges(locale);
         context.gate().verify();
@@ -225,7 +226,7 @@ final class ConfigCleanupCommand implements Callable<Integer> {
                                     ? "operator.cleanup.days_invalid.remind"
                                     : "operator.cleanup.days_invalid";
                 throw Usage.refuse(spec, locale, key,
-                                    Map.of("option", "--" + entry.getKey(), "min", minimumOf(entry.getKey())));
+                                    Map.of(OPTION, "--" + entry.getKey(), "min", minimumOf(entry.getKey())));
             }
             changes.put(entry.getKey(), days);
         }
@@ -322,7 +323,7 @@ final class ConfigCleanupCommand implements Callable<Integer> {
         var response = context.runtime(true).send(HttpRequest.get(
                             OperatorUrlUtil.appendScope(ConfigCommand.CONFIG_PATH, project, null)));
         if (response.status() != 200) {
-            RefusalRenderer.render(spec.commandLine().getErr(), locale,
+            RefusalRenderer.render(spec.commandLine().getErr(), context,
                                 new OperatorRefusedException("config cleanup " + project, response));
             return PmOperator.EXIT_FAILURE;
         }
@@ -377,7 +378,7 @@ final class ConfigCleanupCommand implements Callable<Integer> {
         if (!yes) {
             if (!context.isInteractiveTerminal() || noInput) {
                 printRows(out, locale, durations);
-                out.println(MessageCatalogue.format(locale, "operator.config.needs_choice", Map.of("option", "--yes")));
+                out.println(MessageCatalogue.format(locale, "operator.config.needs_choice", Map.of(OPTION, "--yes")));
                 out.flush();
                 return StartPrompt.EXIT_NOT_FINISHED;
             }
@@ -414,7 +415,7 @@ final class ConfigCleanupCommand implements Callable<Integer> {
                 return 0;
             }
             if (response.status() != 409) {
-                RefusalRenderer.render(spec.commandLine().getErr(), locale,
+                RefusalRenderer.render(spec.commandLine().getErr(), context,
                                     new OperatorRefusedException("config cleanup", response));
                 return PmOperator.EXIT_FAILURE;
             }

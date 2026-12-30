@@ -103,6 +103,9 @@ final class StatusCommand implements Callable<Integer> {
 
     private final OperatorContext context;
 
+    /** The cells a row of the needs list may take on the writer the status is printed on. */
+    private int room = Integer.MAX_VALUE;
+
     @Spec
     CommandSpec spec = CommandSpec.create();
 
@@ -137,7 +140,8 @@ final class StatusCommand implements Callable<Integer> {
         var out = spec.commandLine().getOut();
         if (json && watch) {
             // A watch is a stream of frames, never one document: the two cannot both be asked for.
-            throw Usage.refuse(spec, context.clientEnvironment().locale(), "operator.json.watch_conflict", Map.of());
+            throw Usage.refuseDocument(spec, context.clientEnvironment().locale(), "operator.json.watch_conflict",
+                                Map.of());
         }
         var runtimeRecord = RuntimeRecord.read(context.paths().runtimeRecord());
         if (runtimeRecord.isEmpty() || !runtimeRecord.get().processAlive()) {
@@ -195,6 +199,9 @@ final class StatusCommand implements Callable<Integer> {
                 throw new OperatorRefusedException(VERB, read);
             }
         }
+        // The tree is composed in a buffer; the column that gives way needs the width of the writer
+        // the rows are printed on.
+        room = AsciiOutput.room(out);
         var buffer = new StringWriter();
         renderStatus(new PrintWriter(buffer), shown);
         for (var line : buffer.toString().lines().toList()) {
@@ -227,7 +234,7 @@ final class StatusCommand implements Callable<Integer> {
                                 Map.of(TOTAL, scoped ? items.size() : load.total())));
             var ascii = Glyphs.asciiMode(context.clientEnvironment().buildEnvironment());
             for (var row : OverviewFormatting.printedNeedsRows(items, 1, locale, context.clock(),
-                                AsciiOutput.columns(out), ascii)) {
+                                room, ascii)) {
                 out.println(row);
             }
         }

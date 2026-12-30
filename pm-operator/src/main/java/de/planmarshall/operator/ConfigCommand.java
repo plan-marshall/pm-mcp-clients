@@ -677,7 +677,7 @@ public final class ConfigCommand implements Callable<Integer> {
             out.println();
         }
         out.println(showText(locale, "title_level", Map.of(
-                            "title", aspect == null ? showText(locale, "title", Map.of()) : aspectTitle(locale, aspect),
+                            TITLE, aspect == null ? showText(locale, TITLE, Map.of()) : aspectTitle(locale, aspect),
                             "level", shown.level())));
         out.println();
         int labelWidth = 0;
@@ -987,7 +987,7 @@ public final class ConfigCommand implements Callable<Integer> {
         try {
             revision = revisionOf(change.locale(), context, change.readPath(), change.key());
         } catch (OperatorRefusedException refusal) {
-            RefusalRenderer.render(change.err(), change.locale(), refusal);
+            RefusalRenderer.render(change.err(), context, refusal);
             return WriteOutcome.FAILED;
         }
         var response = sendChange(context, deletion, change.writePath(), value, revision);
@@ -1572,10 +1572,10 @@ public final class ConfigCommand implements Callable<Integer> {
 
         @Override
         public Integer call() throws IOException {
-            context.gate().verify();
             if (project != null) {
-                return noProjectLevel(context, spec.commandLine().getErr(), HARNESSES);
+                throw noProjectLevel(context, spec, HARNESSES);
             }
+            context.gate().verify();
             var facts = new LinkedHashMap<String, String>();
             if (add != null && !add.isEmpty()) {
                 facts.put("add", String.join(",", add));
@@ -1723,10 +1723,10 @@ public final class ConfigCommand implements Callable<Integer> {
 
         @Override
         public Integer call() throws IOException {
-            context.gate().verify();
             if (project != null) {
-                return noProjectLevel(context, spec.commandLine().getErr(), CREDENTIALS);
+                throw noProjectLevel(context, spec, CREDENTIALS);
             }
+            context.gate().verify();
             var facts = new LinkedHashMap<String, String>();
             if (store != null) facts.put("current", store);
             return ConfigAspectRun.run(context, spec.commandLine().getOut(), spec.commandLine().getErr(), CREDENTIALS,
@@ -1865,11 +1865,10 @@ public final class ConfigCommand implements Callable<Integer> {
      * @param aspect  the aspect's verb name
      * @return the usage exit code
      */
-    private static int noProjectLevel(OperatorContext context, PrintWriter err, String aspect) {
-        err.println(OperatorStyle.refused(MessageCatalogue.format(context.clientEnvironment().locale(),
-                            "operator.config.aspect_no_project_level", Map.of(ASPECT, aspect))));
-        err.flush();
-        return ActionSupport.EXIT_USAGE;
+    private static Usage.Refusal noProjectLevel(OperatorContext context, CommandSpec spec,
+                        String aspect) {
+        return Usage.refuse(spec, context.clientEnvironment().locale(), "operator.config.aspect_no_project_level",
+                            Map.of(ASPECT, aspect));
     }
 
     @Command(name = "consents", description = "Lists the remembered consents to withdraw one.")

@@ -129,7 +129,7 @@ public final class EpicCommand implements Callable<Integer> {
         var result = collectEpicNeeds(epicId, planIds);
         var ascii = Glyphs.asciiMode(context.clientEnvironment().buildEnvironment());
         for (var row : OverviewFormatting.printedNeedsRows(result.items(), 1, locale, context.clock(),
-                            AsciiOutput.columns(out) - 2, ascii)) {
+                            AsciiOutput.room(out) - 2, ascii)) {
             out.println("  " + row);
         }
         if (result.failedPage() > 0) {
@@ -745,8 +745,7 @@ public final class EpicCommand implements Callable<Integer> {
             answers.noInput = noInput;
             answers.entryId = entryId;
             answers.instruction = instruction;
-            return StartDialogue.run(context, spec.commandLine().getOut(), spec.commandLine().getErr(),
-                                EntryKind.EPIC, answers);
+            return StartDialogue.run(context, spec, EntryKind.EPIC, answers);
         }
     }
 

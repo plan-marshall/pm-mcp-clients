@@ -35,8 +35,20 @@ class Usage {
         @Serial
         private static final long serialVersionUID = 1L;
 
+        private final boolean document;
+
         Refusal(CommandLine commandLine, String text) {
+            this(commandLine, text, false);
+        }
+
+        Refusal(CommandLine commandLine, String text, boolean document) {
             super(commandLine, text);
+            this.document = document;
+        }
+
+        /** @return whether the line asked for a document, so its refusal is the error document */
+        boolean document() {
+            return document;
         }
     }
 
@@ -52,6 +64,18 @@ class Usage {
     }
 
     /**
+     * @param spec   the refusing verb
+     * @param locale the interface locale
+     * @param key    the catalogue key of the sentence that says what {@code --json} does not go with
+     * @param params the sentence's values
+     * @return the usage error of a line that asks for a document: its refusal is the error document
+     *         ({@code 01-commands.adoc#machine-readable}), with the exit code of a wrong line
+     */
+    static Refusal refuseDocument(CommandSpec spec, String locale, String key, Map<String, ?> params) {
+        return new Refusal(spec.commandLine(), MessageCatalogue.format(locale, key, params), true);
+    }
+
+    /**
      * Prints the usage error of a line that is refused outside picocli's own run.
      *
      * @param err         where the refusal goes
@@ -61,7 +85,9 @@ class Usage {
      * @return the usage exit code
      */
     static int print(PrintWriter err, OperatorContext context, CommandLine commandLine, String sentence) {
-        err.println(Objects.requireNonNull(UsageErrors.text(new Refusal(commandLine, sentence), context)));
+        err.println(OperatorStyle.paintByLeadingGlyph(
+                            Objects.requireNonNull(UsageErrors.text(new Refusal(commandLine, sentence), context)),
+                            OperatorStyle.of(context)));
         err.flush();
         return CommandLine.ExitCode.USAGE;
     }

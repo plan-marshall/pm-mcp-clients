@@ -265,6 +265,16 @@ public class AsciiOutput {
     }
 
     /**
+     * @param out a writer, possibly one this class produced
+     * @return the cells a row may take before this writer breaks it, for a column that gives way to
+     *         the others; no limit where the writer keeps every line whole, as in a pipe
+     */
+    public static int room(PrintWriter out) {
+        int columns = wrapColumns(out);
+        return columns > 0 ? columns : Integer.MAX_VALUE;
+    }
+
+    /**
      * Prints a row of two columns, whose further rows stand below the second column: a line of the
      * console's help, a row of a confirmation block. The one writer continues a line behind its
      * indentation; only the caller knows where the second column starts. Where no width is known

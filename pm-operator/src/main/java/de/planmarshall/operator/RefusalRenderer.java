@@ -384,7 +384,33 @@ public final class RefusalRenderer {
      * @param exception the refusal
      */
     public static void render(PrintWriter out, OperatorContext context, OperatorRefusedException exception) {
-        printLines(out, here(context, linesOf(context.locale(), exception)), OperatorStyle.of(context));
+        render(out, context, exception, OperatorStyle.of(context));
+    }
+
+    /**
+     * Renders an {@link OperatorRefusedException} for the place the person is in, on a terminal the
+     * caller knows better than the context does.
+     *
+     * @param out       the writer
+     * @param context   the operator context
+     * @param exception the refusal
+     * @param style     the colour roles and weights the terminal allows
+     */
+    public static void render(PrintWriter out, OperatorContext context, OperatorRefusedException exception,
+                        Style style) {
+        printLines(out, here(context, linesOf(context.locale(), exception)), style);
+    }
+
+    /**
+     * Renders the refusal of a code this client finds itself, for the place the person is in.
+     *
+     * @param out     the writer
+     * @param context the operator context
+     * @param code    the refusal's code
+     */
+    public static void render(PrintWriter out, OperatorContext context, ApiErrorCode code) {
+        printLines(out, here(context, renderLines(context.locale(), code, null, Map.of())),
+                            OperatorStyle.of(context));
     }
 
     /**

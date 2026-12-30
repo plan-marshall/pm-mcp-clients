@@ -446,7 +446,7 @@ public final class AnswerCommand implements Callable<Integer> {
             return 1;
         }
         if (refusal.rawCode() != null || refusal.serverMessage() != null) {
-            return PlanCommand.refuseRead(spec.commandLine().getErr(), locale, verb, qResponse);
+            return PlanCommand.refuseRead(spec.commandLine().getErr(), context, verb, qResponse);
         }
         var err = spec.commandLine().getErr();
         err.println(OperatorStyle.refused(MessageCatalogue.format(locale, "operator.decision.not_found", Map.of(ID_KEY, questionId))));

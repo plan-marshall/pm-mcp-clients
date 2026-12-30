@@ -203,14 +203,14 @@ public final class PlanCommand implements Callable<Integer> {
      * {@code DecompositionSupport}, not here.
      *
      * @param err      the verb's error output
-     * @param locale   the operator's locale
+     * @param context  the operator context, which knows where the person is
      * @param verb     the verb that was attempted
      * @param response the runtime's answer
      * @return the exit code of a refusal
      */
-    static int refuseRead(PrintWriter err, @Nullable String locale, String verb, HttpResponse response) {
+    static int refuseRead(PrintWriter err, OperatorContext context, String verb, HttpResponse response) {
         var refusal = new OperatorRefusedException(verb, response);
-        RefusalRenderer.render(err, locale, refusal);
+        RefusalRenderer.render(err, context, refusal);
         return refusal.exitCode();
     }
 
@@ -253,12 +253,12 @@ public final class PlanCommand implements Callable<Integer> {
         var locale = context.clientEnvironment().locale();
         if (json && watch) {
             // A watch is a stream of frames, never one document: the two cannot both be asked for.
-            throw Usage.refuse(spec, locale, "operator.json.watch_conflict", Map.of());
+            throw Usage.refuseDocument(spec, locale, "operator.json.watch_conflict", Map.of());
         }
         if (json && (changes || changesFile != null || (activity != null && !activity.isBlank()))) {
             // These select another read than the process tree: printing the tree instead would
             // answer a document the caller did not ask for.
-            throw Usage.refuse(spec, locale, "operator.json.selector_conflict", Map.of());
+            throw Usage.refuseDocument(spec, locale, "operator.json.selector_conflict", Map.of());
         }
         if (conflictingChangesFlag() != null) {
             throw Usage.refuse(spec, locale, "operator.plan.changes.conflict", Map.of());
@@ -333,7 +333,7 @@ public final class PlanCommand implements Callable<Integer> {
                                     Map.of("id", TerminalSanitizer.sanitizeLine(planId == null ? "" : planId)));
                 return 1;
             }
-            return refuseRead(err, context.locale(), "plan", response);
+            return refuseRead(err, context, "plan", response);
         }
         throw new OperatorRefusedException("plan " + planId, response);
     }
@@ -356,7 +356,7 @@ public final class PlanCommand implements Callable<Integer> {
             }
         }
         if (response.status() == 404) {
-            return refuseRead(err, context.locale(), "plan", response);
+            return refuseRead(err, context, "plan", response);
         }
         throw new OperatorRefusedException("plan activity " + planId + " " + activity, response);
     }
@@ -489,7 +489,8 @@ public final class PlanCommand implements Callable<Integer> {
         var locale = context.clientEnvironment().locale();
         var response = runtime.send(HttpRequest.get(PlanChangesRoutes.plan(planId).list()));
         if (response.status() == 404) {
-            RefusalRenderer.render(spec.commandLine().getErr(), locale, new OperatorRefusedException("plan changes", response));
+            RefusalRenderer.render(spec.commandLine().getErr(), context,
+                                new OperatorRefusedException("plan changes", response));
             return 1;
         }
         if (response.status() != 200) {
@@ -1103,8 +1104,7 @@ public final class PlanCommand implements Callable<Integer> {
             answers.move = move;
             answers.noInput = noInput;
             answers.entryId = entryId;
-            return StartDialogue.run(context, spec.commandLine().getOut(), spec.commandLine().getErr(),
-                                EntryKind.PLAN, answers);
+            return StartDialogue.run(context, spec, EntryKind.PLAN, answers);
         }
     }
 
@@ -1363,7 +1363,8 @@ public final class PlanCommand implements Callable<Integer> {
                 return 1;
             }
             if (response.status() == 404) {
-                RefusalRenderer.render(spec.commandLine().getErr(), context.locale(), new OperatorRefusedException("plan", response));
+                RefusalRenderer.render(spec.commandLine().getErr(), context,
+                                    new OperatorRefusedException("plan", response));
                 return 1;
             }
             if (response.status() == 200) {
@@ -2031,7 +2032,7 @@ public final class PlanCommand implements Callable<Integer> {
                 err.println(coded ? reason : OperatorStyle.refused(reason));
             }
             if (coded) {
-                RefusalRenderer.render(err, context.locale(), refusal);
+                RefusalRenderer.render(err, context, refusal);
             } else if (reason == null) {
                 err.println(OperatorStyle.refused(neutralLine(aspect, value)));
             }

@@ -188,8 +188,7 @@ public final class LessonSourceCommand implements Callable<Integer> {
      */
     private static @Nullable String projectOf(OperatorContext context, CommandSpec spec, @Nullable String named) {
         return named != null && !named.isBlank() ? named
-                            : ProjectSelector.ofWorkingDirectory(context, spec.commandLine().getErr(),
-                            context.clientEnvironment().locale());
+                            : ProjectSelector.ofWorkingDirectory(context, spec.commandLine().getErr());
     }
 
     /**

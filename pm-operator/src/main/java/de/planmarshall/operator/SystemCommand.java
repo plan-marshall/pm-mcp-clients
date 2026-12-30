@@ -129,13 +129,12 @@ public final class SystemCommand implements Callable<Integer> {
 
     /**
      * Refuses {@code --watch} beside {@code --json}: a watch is a stream of frames, never one
-     * document, so the two cannot both be asked for.
-     *
-     * @throws OperatorRefusedException when both are asked for
+     * document, so the two cannot both be asked for: a usage error, printed as the error document.
      */
-    private void refuseWatchWithJson() throws OperatorRefusedException {
+    private void refuseWatchWithJson() {
         if (json && watch) {
-            throw Usage.refuse(spec, context.clientEnvironment().locale(), "operator.json.watch_conflict", Map.of());
+            throw Usage.refuseDocument(spec, context.clientEnvironment().locale(), "operator.json.watch_conflict",
+                                Map.of());
         }
     }
 

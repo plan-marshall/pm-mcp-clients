@@ -607,7 +607,7 @@ public final class EntryFlow {
             // leaving the dialogue sends nothing; the runtime keeps the state it reports
             dialogueStopped = true;
         } catch (OperatorRefusedException e) {
-            RefusalRenderer.render(out, locale, e);
+            RefusalRenderer.render(out, context, e);
             out.flush();
         } catch (IOException _) {
             out.println(MessageCatalogue.format(locale, "onboard.error.no_state", Map.of()));

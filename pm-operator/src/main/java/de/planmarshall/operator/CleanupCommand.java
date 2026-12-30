@@ -226,9 +226,6 @@ public final class CleanupCommand implements Callable<Integer> {
     }
 
     /**
-     * @return whether the options name the delete, the one form {@code --exclude} goes with
-     */
-    /**
      * Refuses what the line itself shows, as a usage error before the operator is checked and before
      * anything is sent: the forms of the verb are alternatives ({@code 26-cleanup.adoc#commands}).
      */

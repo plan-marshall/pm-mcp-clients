@@ -189,7 +189,7 @@ public final class ReportsCommand implements Callable<Integer> {
             subject = Math.max(subject, AsciiOutput.cells(out, subjectOf(item, name, locale)));
             time = Math.max(time, AsciiOutput.cells(out, timeOf(item, row)));
         }
-        int room = AsciiOutput.columns(out) - EPIC_ROW_INDENT.length() - id - 1 - target - 1 - 2 - time;
+        int room = AsciiOutput.room(out) - EPIC_ROW_INDENT.length() - id - 1 - target - 1 - 2 - time;
         return new Columns(id, target, Math.min(subject, Math.max(0, room)));
     }
 
@@ -415,7 +415,7 @@ public final class ReportsCommand implements Callable<Integer> {
                 if (response.status() == 404 && refusal.rawCode() == null && refusal.serverMessage() == null) {
                     RefusalRenderer.local(err, context, REPORT_NOT_FOUND, Map.of("id", id));
                 } else {
-                    RefusalRenderer.render(err, locale, refusal, style);
+                    RefusalRenderer.render(err, context, refusal, style);
                 }
             }
             if (marked > 0) {
@@ -476,7 +476,7 @@ public final class ReportsCommand implements Callable<Integer> {
                 var notFound = refusal.code() == ApiErrorCode.SCOPE_NOT_FOUND
                                     || refusal.code() == ApiErrorCode.TARGET_NOT_FOUND;
                 if (!notFound && (refusal.rawCode() != null || refusal.serverMessage() != null)) {
-                    return PlanCommand.refuseRead(err, locale, VERB_OPEN, response);
+                    return PlanCommand.refuseRead(err, context, VERB_OPEN, response);
                 }
                 // A report the runtime does not hold is named, with the verb that lists the reports.
                 RefusalRenderer.local(err, context, REPORT_NOT_FOUND, Map.of("id", reportId));

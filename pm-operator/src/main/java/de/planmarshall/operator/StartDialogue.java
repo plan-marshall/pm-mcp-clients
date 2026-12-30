@@ -46,6 +46,7 @@ import de.planmarshall.operator.dialogue.PromptKeys;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.Style;
 import de.planmarshall.operator.tui.TuiLayout;
+import picocli.CommandLine.Model.CommandSpec;
 
 /**
  * The terminal client's starting dialogue (design <em>Terminal Client: Starting Work</em>): the
@@ -156,28 +157,27 @@ final class StartDialogue {
      * what the line itself shows: usage errors with exit code {@code 2}, before anything is sent. The
      * refusals that end it with exit code {@code 1} — an act the runtime refused, a refused start, and
      * the project selector's own — go to
-     * {@code err} ({@code 03-dialogues.adoc#refusals}); the dialogue itself goes to {@code out}. A
-     * caller that shows one stream, a console or a view, passes the same writer twice.
+     * the verb's error output ({@code 03-dialogues.adoc#refusals}); the dialogue itself goes to its
+     * output.
      *
      * @param context the operator context
-     * @param out     the verb's output
-     * @param err     the verb's error output
+     * @param spec    the starting verb, whose output and error output the dialogue writes to
      * @param kind    the kind of work
      * @param answers the answers the verb carries
      * @return the exit code
      * @throws IOException on transport failure
      */
-    static int run(OperatorContext context, PrintWriter out, PrintWriter err, EntryKind kind,
-                        StartAnswers answers) throws IOException {
-        var dialogue = new StartDialogue(context, out, err, kind, answers);
+    static int run(OperatorContext context, CommandSpec spec, EntryKind kind, StartAnswers answers)
+                        throws IOException {
+        var out = spec.commandLine().getOut();
+        var err = spec.commandLine().getErr();
         if (answers.copy && answers.move) {
-            dialogue.prompt.refusalLine("start.documents.mode.conflict", Map.of());
-            return ActionSupport.EXIT_USAGE;
+            throw Usage.refuse(spec, context.locale(), "start.documents.mode.conflict", Map.of());
         }
         if (answers.byOthers && answers.documents.stream().allMatch(String::isBlank)) {
-            dialogue.prompt.refusalLine("start.documents.by_others_requires_documents", Map.of());
-            return ActionSupport.EXIT_USAGE;
+            throw Usage.refuse(spec, context.locale(), "start.documents.by_others_requires_documents", Map.of());
         }
+        var dialogue = new StartDialogue(context, out, err, kind, answers);
         try {
             return dialogue.execute();
         } catch (StartPrompt.MissingInputException missing) {
@@ -279,11 +279,7 @@ final class StartDialogue {
                 return ready();
             }
             case COMMITTED, EPIC_COMMITTED -> {
-                if (adopted) {
-                    followAdopted();
-                    return OptionalInt.of(EXIT_OK);
-                }
-                return OptionalInt.of(committed(current));
+                return OptionalInt.of(afterCommit(current));
             }
             case RECIPE, RECIPE_CHOOSE -> recipeChoice();
             case RECIPE_PARAMETERS -> recipeParameters();
@@ -845,6 +841,15 @@ final class StartDialogue {
         }
         state = answer;
         return OptionalInt.empty();
+    }
+
+    /** @return the exit code of a start that is committed: an adopted epic is followed, any other is reported */
+    private int afterCommit(StartStateResource current) throws IOException {
+        if (adopted) {
+            followAdopted();
+            return EXIT_OK;
+        }
+        return committed(current);
     }
 
     /**

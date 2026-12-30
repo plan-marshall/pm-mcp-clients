@@ -205,21 +205,18 @@ final class InstructCommand implements Callable<Integer> {
 
     @Override
     public Integer call() throws IOException {
-        context.gate().verify();
-        var out = spec.commandLine().getOut();
         var locale = context.clientEnvironment().locale();
-        var err = spec.commandLine().getErr();
+        // What the line itself lacks is a usage error, whatever the machine and the runtime are in:
+        // it is refused before the operator is checked (01-commands.adoc#exit-codes).
         if (instruction == null || instruction.isBlank()) {
-            err.println(MessageCatalogue.format(locale, "decomposition.instruct.instruction_required", Map.of()));
-            err.flush();
-            return 1;
+            throw Usage.refuse(spec, locale, "decomposition.instruct.instruction_required", Map.of());
         }
         var resolvedAction = parseAction(action);
         if (resolvedAction == InstructAction.EDIT && (plan == null || plan.isBlank())) {
-            err.println(MessageCatalogue.format(locale, "decomposition.instruct.plan_required", Map.of()));
-            err.flush();
-            return 1;
+            throw Usage.refuse(spec, locale, "decomposition.instruct.plan_required", Map.of());
         }
+        context.gate().verify();
+        var out = spec.commandLine().getOut();
         var projectId = DecompositionSupport.project(context, project, epicId);
         var before = projectId != null ? DecompositionSupport.load(context, projectId, epicId) : null;
         if (projectId == null || before == null) {
