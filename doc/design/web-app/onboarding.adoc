@@ -331,7 +331,7 @@ Terminal: link:../terminal-client/06-transcripts-steps-1-3.adoc#t-harness-confir
   [ Back ]                                         [ Verify this harness ]
 ----
 
-* The link `submit` carries the fields as its body: `executable`, `name`, `client_id`, `start_from`, and of the call `arguments`, `mcp_config`, `output` (`text` or `json_lines`), `usage` and `version_probe`. The harnesses to start from are the state's `profiles`, the call's values its `call`. The state serves one `call`, that of the harness it proposes under _Start from_: while that harness is chosen, its values stand in the fields and the hint says so. With another harness chosen, the call fields the person did not type are empty and are not sent, and the hint is not shown, because nothing serves that harness's settings; what the person typed stays, whichever harness is chosen.
+* The link `submit` carries the fields as its body: `executable`, `name`, `harness_id`, `start_from`, and of the call `arguments`, `mcp_config`, `output` (`text` or `json_lines`), `usage` and `version_probe`. The harnesses to start from are the state's `profiles`, the call's values its `call`. The state serves one `call`, that of the harness it proposes under _Start from_: while that harness is chosen, its values stand in the fields and the hint says so. With another harness chosen, the call fields the person did not type are empty and are not sent, and the hint is not shown, because nothing serves that harness's settings; what the person typed stays, whichever harness is chosen.
 * Executable, name and id are required. While one is empty, *Verify this harness* is held with its reason (`Give the executable and the name.`, `onboard.harness.add.required`), the same reason stands in the form's status line, and the empty field carries it in its description (link:components-fields.adoc#validation[Fields, Checking and Errors]). The settings of the call are optional and say so.
 * *Use its shipped settings* (link `known`) stands beside the act where the state offers it.
 * A harness that was found and has no profile (`harness.unknown`) is announced as `plan-marshall does not know Aider`, with *Back* and *Add Aider* (`onboard.harness.unknown.add`), which opens this form.
@@ -398,7 +398,7 @@ A pass of every stage leads to the profile to be installed:
   [ Back ]                                                 [ Install it ]
 ----
 
-* The lines are what the state serves: `client_id`, `profile_path`, `worker_eligible` and `token_usage`. *Open*: `name`, `client_id` and `profile_path` are served by the mock runtime only (owner: `plan-marshall/pm-mcp-core`).
+* The lines are what the state serves: `harness_id`, `profile_path`, `worker_eligible` and `token_usage`. *Open*: `name`, `harness_id` and `profile_path` are served by the mock runtime only (owner: `plan-marshall/pm-mcp-core`).
 * *Install it* writes the profile into the machine profile set and shows `Profile of Aider installed`; its _Tokens_ is the result of the verification's stage `usage` (<<harness-tokens>>); the screen returns to <<harness-choose>>, with Aider listed among the found harnesses and ticked. From there it is checked and enrolled with the others.
 * A profile that verification found unable to run workers reads `cannot run workers`; it is installed, and listed in <<harness-choose>> greyed, not to be chosen.
 

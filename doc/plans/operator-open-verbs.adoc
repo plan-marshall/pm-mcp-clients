@@ -1,0 +1,26 @@
+= Remaining open CLI verbs in `pm-operator`
+:nofooter:
+
+link:README.adoc[Work packages of `pm-mcp-clients`] » `operator-open-verbs`
+
+[horizontal]
+Serves:: the client-work track (link:epic-clients.adoc[the client work])
+Where:: `pm-operator` (command tree and design)
+Part of:: link:epic-clients.adoc[the client work]
+Status and dependencies:: in the link:README.adoc#packages[index], the only place that states them
+
+The interactive command tree of link:../design/terminal-client/01-commands.adoc#command-tree[Terminal Client, The Verbs] landed without these specification verbs, because no dialogue of the clients needed them yet (`harness` is tracked in link:harness-decision-log-hold-names.adoc[`harness-decision-log-hold-names`], and `workflows validate|catalogue` in link:cli-unit-validate.adoc[`cli-unit-validate`]). Each remaining open verb needs a per-verb decision with the operator: design its verb and options and register it in `pm-operator`, or remove it from the CLI specification.
+
+== Tasks
+
+. Decide per verb with the operator — keep and design in link:../design/terminal-client/01-commands.adoc#command-tree[Terminal Client, The Verbs], or drop from link:../specification/cli-and-security/01-cli-and-installer.adoc#command-tree[CLI, Coordination & Security § Command Tree]: `waive`, `decline`, `unwaive`, `waivers`, `grant-access`, `decision-log export`, `discharge-owed`, `drop-capture`, `quality-report`, `audit verify`, `profile`, `epic-worktree`, and `kit`.
+  Anchor: link:../specification/cli-and-security/01-cli-and-installer.adoc#command-tree[CLI, Coordination & Security § Command Tree]; link:../design/terminal-client/01-commands.adoc#command-tree[Terminal Client, The Verbs].
+  Proof: the decision is recorded in both documents and the bullet _Open verbs_ in `01-commands.adoc` names none of these verbs.
+. Register every kept verb and its subcommands and options in `pm-operator` (`PmOperator` and `OperatorActs`), with no remaining unregistered specification verb.
+  Anchor: link:../design/terminal-client/01-commands.adoc#command-tree[Terminal Client, The Verbs].
+  Proof: `PmOperatorTest` verifies every verb of the design command tree is registered and tested.
+
+== Trace
+
+* Specification: link:../specification/cli-and-security/01-cli-and-installer.adoc#command-tree[CLI, Coordination & Security § Command Tree]
+* Design: link:../design/terminal-client/01-commands.adoc#command-tree[Terminal Client, The Verbs]
