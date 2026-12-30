@@ -475,7 +475,6 @@ public final class ProjectCommand implements Callable<Integer> {
             context.gate().verify();
             var out = spec.commandLine().getOut();
             var err = spec.commandLine().getErr();
-            var sanitizedId = OutputSafety.stripControlSequences(projectId);
             var locale = context.clientEnvironment().locale();
             var source = entry
                                 ? ProjectOnboardingSource.forEntry(context.runtime(true), context.gate(), projectId)
@@ -506,7 +505,7 @@ public final class ProjectCommand implements Callable<Integer> {
                 return runtimeGone(context, err);
             } catch (IOException _) {
                 err.println(MessageCatalogue.format(locale, "project.setup.unreadable",
-                                    Map.of(PARAM_PROJECT, sanitizedId)));
+                                    Map.of(PARAM_PROJECT, OutputSafety.stripControlSequences(projectId))));
                 err.flush();
                 return 1;
             }
