@@ -679,7 +679,7 @@ public final class ConfigCommand implements Callable<Integer> {
             out.println();
         }
         out.println(showText(locale, "title_level", Map.of(
-                            "title", aspect == null ? showText(locale, "title", Map.of()) : aspectTitle(locale, aspect),
+                            TITLE, aspect == null ? showText(locale, TITLE, Map.of()) : aspectTitle(locale, aspect),
                             "level", shown.level())));
         out.println();
         int labelWidth = 0;

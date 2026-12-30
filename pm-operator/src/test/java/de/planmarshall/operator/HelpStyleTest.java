@@ -18,7 +18,6 @@ import java.io.StringWriter;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.regex.Pattern;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -35,9 +34,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 class HelpStyleTest {
 
     private static final String BOLD = "\u001b[1m";
-
-    /** Any SGR sequence that sets a foreground or background colour. */
-    private static final Pattern COLOUR = Pattern.compile("\u001b\\[(?:[0-9;]*;)?(?:3[0-7]|38|4[0-7]|48|9[0-7]|10[0-7])(?:;[0-9;]*)?m");
 
     @TempDir
     Path tempDir;
@@ -67,8 +63,8 @@ class HelpStyleTest {
         assertAll(
                             () -> assertTrue(help.contains(BOLD + "--project"), "the option name is bold: " + help),
                             () -> assertTrue(group.contains(BOLD + "qualify"), "the command name is bold: " + group),
-                            () -> assertFalse(COLOUR.matcher(help).find(), "no colour in the help: " + help),
-                            () -> assertFalse(COLOUR.matcher(group).find(), "no colour in the help: " + group));
+                            () -> assertFalse(TestText.coloured(help), "no colour in the help: " + help),
+                            () -> assertFalse(TestText.coloured(group), "no colour in the help: " + group));
     }
 
     @Test
