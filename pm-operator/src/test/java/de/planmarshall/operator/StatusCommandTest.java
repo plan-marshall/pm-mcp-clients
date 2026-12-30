@@ -560,7 +560,7 @@ class StatusCommandTest {
         var opened = new AtomicInteger();
         var document = "{\"items\":[],\"page\":1,\"total_pages\":1,\"total\":0}";
         fixture.start((request, response) -> {
-            if (request.target().startsWith("/api/v1/ended")) {
+            if ("/api/v1/status?ended=true".equals(request.target())) {
                 response.json(200, document);
             } else {
                 response.send(404, null, "");
@@ -573,8 +573,13 @@ class StatusCommandTest {
         }, _ -> {
         });
 
-        PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), "plans", "--json", "--ended");
+        int exitCode = PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), "plans", "--json",
+                            "--ended");
 
-        assertEquals(0, opened.get(), "a machine-readable run opens no terminal: " + out + err);
+        assertAll(
+                            () -> assertEquals(0, exitCode, err.toString()),
+                            () -> assertEquals(document, out.toString().strip()),
+                            () -> assertEquals("", err.toString()),
+                            () -> assertEquals(0, opened.get(), "a machine-readable run opens no terminal: " + out + err));
     }
 }

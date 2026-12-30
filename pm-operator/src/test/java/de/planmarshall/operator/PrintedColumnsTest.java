@@ -155,6 +155,10 @@ class PrintedColumnsTest {
         return PmOperator.execute(context(), new PrintWriter(out), new PrintWriter(err), args);
     }
 
+    private static String actOf(NeedsOperatorItem item) {
+        return MessageCatalogue.format("de", "operator.overview.act." + item.kind().value(), Map.of());
+    }
+
     @Test
     @DisplayName("needs rows keep every later column at the same cell offset and cut nothing")
     void needsRowsAlign() {
@@ -168,17 +172,30 @@ class PrintedColumnsTest {
                             () -> assertEquals(0, exitCode, err.toString()),
                             () -> assertEquals(items.size(), rows.size(), String.join("\n", lines)),
                             () -> assertTrue(rows.stream().noneMatch(row -> row.contains("\u2026")), rows.toString()));
+        // Every column is as wide as its longest cell: the number takes two cells, and the act, the
+        // id and the scope follow it, each behind one blank.
+        var scope = MessageCatalogue.format("de", "common.kind.plan", Map.of());
+        int actStart = 3;
+        int idStart = actStart + items.stream().mapToInt(item -> TuiLayout.displayWidth(actOf(item))).max().orElseThrow()
+                            + 1;
+        int scopeStart = idStart + TuiLayout.displayWidth(decisionId) + 1;
+        int subjectStart = scopeStart + TuiLayout.displayWidth(scope) + 1;
         var commandStarts = new ArrayList<Integer>();
         for (int index = 0; index < items.size(); index++) {
             var item = items.get(index);
             var line = rows.get(index);
-            var act = MessageCatalogue.format("de", "operator.overview.act." + item.kind().value(), Map.of());
+            var number = String.valueOf(index + 1);
+            var act = actOf(item);
+            var expectedId = item.kind() == NeedsOperatorKind.DECISION ? decisionId : "";
             var age = Display.duration("de", item.since(), CLOCK);
             var command = OverviewFormatting.formatNeedsItemCommand(item);
             commandStarts.add(TuiLayout.displayWidth(line.substring(0, line.lastIndexOf(command))));
             assertAll(
-                                () -> assertTrue(line.strip().startsWith((items.indexOf(item) + 1) + " " + act), line),
-                                () -> assertTrue(line.contains(item.plan().title()), line),
+                                () -> assertEquals(number, line.substring(0, actStart).strip(), line),
+                                () -> assertEquals(act, line.substring(actStart, idStart).strip(), line),
+                                () -> assertEquals(expectedId, line.substring(idStart, scopeStart).strip(), line),
+                                () -> assertEquals(scope, line.substring(scopeStart, subjectStart).strip(), line),
+                                () -> assertTrue(line.substring(subjectStart).startsWith(item.plan().title()), line),
                                 () -> assertTrue(line.contains(" " + age + " "), line),
                                 () -> assertTrue(line.endsWith(command), line));
         }
