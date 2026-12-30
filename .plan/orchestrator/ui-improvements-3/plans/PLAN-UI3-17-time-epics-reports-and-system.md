@@ -3,7 +3,7 @@
 epic: ui-improvements-3
 workstream: WS-06
 
-> Staged plan spec for `/land-spec`, cut on 2026-12-27 on the operator's word ("yes" to cutting and staging the web and terminal plans).
+> Staged plan spec for the runbook lane, cut on 2026-12-27 on the operator's word ("yes" to cutting and staging the web and terminal plans).
 > Sources: the two reviews in `.plan/archived-orchestrators/ui-improvements-2/reviews/`, the agreed design in `doc/design/`, the decisions in `.plan/orchestrator/ui-improvements-3/epic.md`. Where each finding sits in the code: `.plan/orchestrator/ui-improvements-3/located/`.
 
 ## Objective
@@ -74,31 +74,8 @@ Plans F and G of the design review for the terminal, joined with the findings on
    - Persona: plan-marshall:persona-implementer
    - Done when: each finding above has a test that fails before its repair and passes after it, or one line in the landing that says why none can or that the finding is not true; the documents of the design say what the client shows (evidence order: `test-first`).
 
-7. **What the code audit found in these files**
-   - What: findings of `/ui-audit cli code full` (2026-12-27, read at `fbf90c2ef`), given to this plan because it changes these files anyway. Each one in full, with lines, reason and expected behaviour: `.plan/orchestrator/ui-improvements-3/reviews/2026-12-27-cli-code/findings.md`. Blockers and majors passed a second look; minor and polish were read once.
-   - Findings:
-     - CC-154 (minor): A held plan is drawn with the sign of a paused one
-     - CC-159 (minor): Five `clean` methods with five results
-     - CC-160 (minor): The pull request number, the unmeasured tasks, a need's scope and a worker's row are each formatted twice
-     - CC-165 (minor): The epic view reads a landing's analysis out of the text of an event
-     - CC-188 (polish): Printed columns are padded by `String.length()` and `%-Ns`, not by the display width the module computes
-   - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
-   - Persona: plan-marshall:persona-implementer
-   - Done when: each blocker, major and minor finding with a visible or reachable effect has a test that fails before its repair and passes after it; one of pure form is repaired where the plan changes the file; each one not repaired stands in the landing with its reason (evidence order: `test-first`).
-8. **A disk that is almost full, and `reports unread`**
-   - What: Follow-ups 3 and 4 of the T3 Code comparison (#1028), the terminal's part: `04-console.adoc` (`disk_short`, `operator.console.badge.disk_short`), `system.adoc`, `reports.adoc#undo-read`, `24-reports.adoc`. Also `kit_refused` (#1041): badge and notice in `04-console.adoc`, group _This machine_ in `15-overview.adoc`. The kinds, the route, the event and the mock come from PLAN-UI3-12.
-   - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
-   - Persona: plan-marshall:persona-implementer
-   - Done when: against the mock's scenario with a short disk: the notice, the badge in both numbers and the way to `system`, gone when the disk recovers; `reports read` prints the command that takes it back with the ids it read, and `reports unread` makes exactly those unread; a list open in the console follows `report.unread` (evidence order: `test-first`).
-9. **Consents to updates: the upgrade and its reports**
-   - What: the terminal's part of #1044 (`system.adoc#upgrade-remember`, `reports.adoc#kinds`). `runtime upgrade` offers _don't ask again_ beside its confirmation and sends `remember: true` (`RuntimeCommand.executeUpgrade` sends `when` and `version` only); without `check_updates` it says `system.upgrade.remember_needs_check`. The list of reports shows `kit.updated` and `system.upgraded`. The transcript `25-system.adoc#t-upgrade` has no such answer yet: #1044 changed the shared design only, so its form is written here first. The kinds, the texts and the mock come from PLAN-UI3-12.
-   - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
-   - Persona: plan-marshall:persona-implementer
-   - Done when: against the mock, an upgrade confirmed with _don't ask again_ leaves `install_release` in `config consents`, and one confirmed without it leaves nothing; both reports and the failed upgrade with its reason stand in `reports` in both languages (evidence order: `test-first`).
-
 ### Settle first
 
-- **Upgrading without a dialogue** (`--no-input`, `--now`): whether an option may remember the consent is not designed. Until it is, only the dialogue remembers it.
 - The arguments of `kit.updated` and `system.upgraded`, and `remember`, are the contract's since documentation #314. A cleanup that another client decides while the choice is open ends it with the line without a name (`26-cleanup.adoc:167`, #1062); the words come from PLAN-UI3-12.
 - Workers in the system view are busy, idle **or waiting on a harness's usage limit, with its reset time** (UC-SYS-2, documentation #303); `system.adoc#workers` knows the first two only and gets the line in the same change, in the words of `common.time.state.usage_limit`. The record and its mock come from PLAN-UI3-4. The design comes with PLAN-UI3-12.
 - A plan that waits for something nobody recorded (documentation #309, `02-local-api-resources.adoc#plan-time`; also sent to the running PLAN-UI3-4): `now`, a plan's row and `plan.wait_changed` carry `unmeasured: true`, and the unmeasured part names its states in `nodes[]`. The terminal shows such a plan as waiting, never as working, and the states with the unmeasured time. The members, the mock and the sentence come from PLAN-UI3-4, else from PLAN-UI3-8.
@@ -107,8 +84,10 @@ Plans F and G of the design review for the terminal, joined with the findings on
 
 ## Standing Constraints
 
-- **Runner:** `/land-spec`; `.claude/skills/land-spec/SKILL.md` governs setup, builds, gates, reviews, merge and landing.
-- **At most 90 changed files** in a pull request; the estimate is 75, about 85 with deliverable 7, about 90 with deliverable 8 and about 95 with deliverable 9: then 7 to 9 are a pull request of their own. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
+- **Runner (the operator, 2026-12-30):** the runbook lane, `/plan-marshall:runbook-lane`; its contract governs setup, builds, gates, reviews, merge and landing. It does not say two things, so they stand here:
+  - **More than one pull request.** Where this spec names several, or the count passes the limit below, each part is a pull request of its own that builds alone and passes every gate before it merges. The next one is a new branch from the `origin/main` that holds the one before, in the same worktree. The landing message is filed once, after the last part, and names every pull request. How to cut: `.claude/skills/land-spec/SKILL.md`, _Setup_, the passage on the limit of files.
+  - **The browser suite.** Where `pm-web-app` or `pm-web-e2e` changed, `verify -Pe2e -pl pm-web-e2e -am` is a gate too, with the ports of this spec as goals (`-Dpm.mock.webPort=… -Dpm.web.port=…`): the build server drops environment variables.
+- **At most 90 changed files** in a pull request; the estimate is 75, one pull request. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
 - **The located lines are leads.** They were read at `a279b859f`, before other plans of this epic landed: read each place again, and look at the screen in both languages before repairing what was only read. A finding that is already repaired is named in the landing with the line that proves it.
 - **A decision wins over a finding's proposal:** _The collected questions, answered_ and _From the landing of PLAN-43_ in `epic.md`. What the design does not say is a question to the operator, not a choice of the run.
 - **The client writes the words,** the runtime serves a key with its values. Where only the mock was changed because a real runtime does not serve it yet, the landing lists the member as an ask to core or the daemon; nothing is filed there without the operator's word.
@@ -123,7 +102,7 @@ Plans F and G of the design review for the terminal, joined with the findings on
 
 - OBSERVED: each finding was seen on a screen by the review of 2026-12-26 — read in `findings.md` of the review
 - HYPOTHESIS: the cause and the files of each finding — read by sub-agents at `a279b859f`, not run; confirm at the lines in `located/` (verify-at-outline)
-- HYPOTHESIS: the pull request stays at about 75 files — confirm by counting at the setup (verify-at-outline)
+- HYPOTHESIS: the size is as the Standing Constraints estimate it: about 75 files — confirm by counting at the setup (verify-at-outline)
 - HYPOTHESIS: a real runtime will serve the members of the time as `02-local-api-resources.adoc#plan-time` states them; the engine's side is not built yet — confirm at `origin/main` of `plan-marshall-documentation` (verify-at-outline)
 
 ## Expected Surface
@@ -191,27 +170,17 @@ The unit test beside each named part belongs to it. New files are named in the d
 - HYPOTHESIS: `doc/design/terminal-client/25-system.adoc`
 - HYPOTHESIS: `doc/design/terminal-client/26-cleanup.adoc`
 - HYPOTHESIS: `doc/design/shared/epic-view.adoc`
-- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/AcceptEditCommand.java`
-- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/ActionSupport.java`
-- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/EnrolHarnessCommand.java`
-- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/QuestionsCommand.java`
-- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/SweepCommand.java`
-- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/planview/PlanViewFormatting.java`
-- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/system/SystemView.java`
-- OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/ConsoleNoticeTest.java`
-- OBSERVED: `doc/design/terminal-client/04-console.adoc`
-- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/RuntimeCommand.java`
 
 ## Dependencies and Sequencing
 
-- Depends on: PLAN-UI3-12, PLAN-UI3-16
-- PLAN-UI3-12 brings the need `disk_short`, the route `reports/unread`, the event `report.unread` and their mock (its deliverables 8 and 9), and the consents to and reports of updates (its deliverable 10).
+- Depends on: PLAN-UI3-12, PLAN-UI3-16, PLAN-UI3-32
+- The disk, `reports unread`, the consents to updates and the code audit's findings are in PLAN-UI3-33. PLAN-UI3-12 brings the words of a cleanup that was decided elsewhere.
 - The timeline (plan G, 5) is not in it: it needs a design first.
 
 ## Hand-Off Command
 
 ```text
-/land-spec .plan/orchestrator/ui-improvements-3/plans/PLAN-UI3-17-time-epics-reports-and-system.md
+/plan-marshall:runbook-lane plan=.plan/orchestrator/ui-improvements-3/plans/PLAN-UI3-17-time-epics-reports-and-system.md
 ```
 
 ## Write-Boundary

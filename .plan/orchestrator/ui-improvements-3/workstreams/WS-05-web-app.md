@@ -19,7 +19,7 @@ Every finding of the web review and the agreed design of PLAN-43 is built in the
 | PLAN-UI3-6-columns-and-shared-controls | shipped | Narrow windows and the controls every page uses |
 | PLAN-UI3-7-plan-page-state-process-and-acts | staged | The page of a plan: its state, its process, its holds and its acts |
 | PLAN-UI3-8-time-in-lists-epics-and-reports | staged | Where the time went: running work, epics, ended work and the report |
-| PLAN-UI3-9-decisions-reviews-and-chat | staged | Decisions, reviews and the chat |
+| PLAN-UI3-9-decisions-reviews-and-chat | staged | Decisions, reviews and what waits |
 | PLAN-UI3-10-machine-setup-and-settings | shipped | Setting up the machine, and its settings |
 | PLAN-UI3-11-projects-starting-work-and-decomposition | shipped | Projects, starting work, and the decomposition of an epic |
 | PLAN-UI3-12-system-cleanup-reports-and-designer | running | System, cleanup, the list of reports, and the process designer |
@@ -27,7 +27,10 @@ Every finding of the web review and the agreed design of PLAN-43 is built in the
 | PLAN-UI3-24-designer-shows-what-leads-where | staged | The process designer shows what leads where |
 | PLAN-UI3-26-nothing-typed-is-lost-in-start-and-setup | shipped | What PLAN-UI3-11 left in the start, the decomposition and a project's setup |
 | PLAN-UI3-27-setup-and-settings-do-what-they-say | running | What PLAN-UI3-10 left in the machine's setup and settings |
+| PLAN-UI3-28-plan-page-audit-and-changes-by-commit | staged | The page of a plan: the code audit's findings, and its changes by commit |
+| PLAN-UI3-30-chat-and-audit-of-lists-and-decisions | staged | The chat, and the code audit's findings in lists, reports and decisions |
+| PLAN-UI3-31-typed-text-stays-or-is-asked-about | staged | Back and Forward ask, and what was typed stays |
 
 ## Sequencing and Surface Notes
 
-- Order: 5 and 6 first; 7, 9, 11 and 12 after 6; 10 after 5; 8 after 7, 9 and 12; 24 after 7 and 12; 26 after 11; 27 after 10 and 26; 13 last.
+- Order: 5 and 6 first; 7, 9, 11 and 12 after 6; 10 after 5; 9 also after 29; 28 after 7; 8 after 9, 12 and 28; 30 after 8 and 9; 24 after 12 and 28; 26 after 11; 27 after 10 and 26; 31 after 27; 13 last.
