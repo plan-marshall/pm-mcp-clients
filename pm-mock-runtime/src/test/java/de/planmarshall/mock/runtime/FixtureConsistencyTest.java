@@ -9,9 +9,11 @@
  */
 package de.planmarshall.mock.runtime;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.ByteArrayOutputStream;
@@ -20,6 +22,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.TreeSet;
 
 
@@ -255,7 +258,7 @@ class FixtureConsistencyTest {
                 var epic = epic(engine);
                 var review = ReviewResource.fromJson(body(engine,
                         "/api/v1/epics/relay-hardening/registers/findings"));
-                var states = review.items().stream().map(item -> item.state()).toList();
+                var states = review.items().stream().map(item -> item.disposition().value()).toList();
                 assertEquals(countOf(states, "new"), epic.findings().newCount(), "new");
                 assertEquals(countOf(states, "open"), epic.findings().open(), "open");
                 assertEquals(countOf(states, "kept"), epic.findings().kept(), "kept");
@@ -374,6 +377,247 @@ class FixtureConsistencyTest {
                         "active_epics_count");
             }
         }
+
+        @ParameterizedTest
+        @ValueSource(strings = {StandardScenarios.PROJECTS, StandardScenarios.PROJECTS_AND_START})
+        @DisplayName("every project of the projects scenarios lists the rows its counts name")
+        void everyListedProjectServesTheRowsItCounts(String scenario) throws Exception {
+            try (var engine = engine(scenario)) {
+                var projects = JsonTree.asArray(get(engine, "/api/v1/projects").get("projects"));
+                assertNotNull(projects);
+                var plansListed = 0;
+                var epicsListed = 0;
+                for (var element : projects) {
+                    var project = JsonTree.asObject(element);
+                    assertNotNull(project);
+                    var id = JsonTree.string(project, "project_id");
+                    var detail = ProjectDetailResponse.fromMap(get(engine, "/api/v1/projects/" + id));
+                    assertEquals(JsonTree.integer(project, "active_plans_count"), detail.plans().size(),
+                            "the plans of " + id);
+                    assertEquals(JsonTree.integer(project, "active_epics_count"), detail.epics().size(),
+                            "the epics of " + id);
+                    plansListed += detail.plans().size();
+                    epicsListed += detail.epics().size();
+                }
+                assertTrue(plansListed > 0, "the scenario lists a project with running plans");
+                assertTrue(epicsListed > 0, "the scenario lists a project with a running epic");
+            }
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {StandardScenarios.PROJECTS, StandardScenarios.PROJECTS_AND_START})
+        @DisplayName("a refused unenrolment leaves the rows it counts")
+        void refusedUnenrolmentLeavesTheRowsItCounts(String scenario) throws Exception {
+            try (var engine = engine(scenario)) {
+                var id = projectWithRunningPlans(engine);
+
+                var refusal = JsonTree.asObject(JsonTree.parse(
+                        body(engine, "POST", "/api/v1/projects/" + id + "/unenrol")));
+                var detail = get(engine, "/api/v1/projects/" + id);
+
+                assertNotNull(refusal);
+                assertEquals("scope_active", JsonTree.string(refusal, "error"));
+                assertEquals(JsonTree.integer(refusal, "active_plans"), size(detail, "plans"), "plans of " + id);
+                assertEquals(JsonTree.integer(refusal, "active_epics"), size(detail, "epics"), "epics of " + id);
+            }
+        }
+
+        @Test
+        @DisplayName("an unenrolled project is neither listed nor read any more")
+        void unenrolledProjectIsGone() throws Exception {
+            try (var engine = engine(StandardScenarios.PROJECTS_AND_START)) {
+                var id = projectWithoutWork(engine);
+
+                var answer = JsonTree.asObject(JsonTree.parse(
+                        body(engine, "POST", "/api/v1/projects/" + id + "/unenrol")));
+                var detail = get(engine, "/api/v1/projects/" + id);
+
+                assertNotNull(answer);
+                assertEquals("unenrolled", JsonTree.string(answer, "status"));
+                assertEquals("project_not_enrolled", JsonTree.string(detail, "error"));
+                assertNull(detail.get("plans"), "a project that is gone lists no rows");
+                assertTrue(listedProjects(engine).stream()
+                                .noneMatch(project -> id.equals(JsonTree.string(project, "project_id"))),
+                        id + " is still listed");
+            }
+        }
+
+        @Test
+        @DisplayName("an epic started in the run under a title no fixture lists is one more row and one more count")
+        void startedEpicIsCountedAndListed() throws Exception {
+            try (var engine = engine(StandardScenarios.PROJECTS_AND_START)) {
+                var id = projectWithRunningPlans(engine);
+                var before = size(get(engine, "/api/v1/projects/" + id), "epics");
+                var title = Generators.letterStrings(8, 16).next();
+
+                body(engine, "POST", "/api/v1/projects/" + id + "/epics/start",
+                        JsonTree.write(Map.of("title", title)).getBytes(StandardCharsets.UTF_8));
+
+                var detail = get(engine, "/api/v1/projects/" + id);
+                var listed = listedProjects(engine).stream()
+                        .filter(project -> id.equals(JsonTree.string(project, "project_id")))
+                        .findFirst().orElseThrow();
+                var rows = JsonTree.asArray(detail.get("epics"));
+                assertNotNull(rows);
+                assertAll(
+                        () -> assertEquals(before + 1, rows.size(), "the started epic is one more row"),
+                        () -> assertTrue(rows.stream().map(JsonTree::asObject)
+                                        .anyMatch(row -> row != null && title.equals(JsonTree.string(row, "title"))),
+                                "the row carries the title the epic was started under"),
+                        () -> assertEquals(rows.size(), JsonTree.integer(detail, "active_epics_count"),
+                                "the count of the project's own resource"),
+                        () -> assertEquals(rows.size(), JsonTree.integer(listed, "active_epics_count"),
+                                "the count of the list"),
+                        () -> assertEquals(JsonTree.integer(listed, "active_plans_count"), size(detail, "plans"),
+                                "the plans are untouched"));
+            }
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {StandardScenarios.PROJECTS, StandardScenarios.PROJECTS_AND_START})
+        @DisplayName("a project's rows stand in the one order: what needs the operator first, below an epic too")
+        void projectRowsStandInTheOneOrder(String scenario) throws Exception {
+            try (var engine = engine(scenario)) {
+                var needing = 0;
+                for (var project : listedProjects(engine)) {
+                    var id = JsonTree.string(project, "project_id");
+                    var detail = get(engine, "/api/v1/projects/" + id);
+                    needing += assertNeedingRowsFirst(rows(detail, "plans"), "the plans of " + id);
+                    assertNeedingRowsFirst(rows(detail, "epics"), "the epics of " + id);
+                    for (var epic : rows(detail, "epics")) {
+                        assertNeedingRowsFirst(rows(epic, "plans"), "the plans below an epic of " + id);
+                    }
+                }
+                assertTrue(needing > 0, "the scenario lists a plan that needs the operator");
+                assertEquals("drop-legacy-api", JsonTree.string(
+                                rows(get(engine, "/api/v1/projects/pm-mcp-clients"), "plans").getFirst(), "plan_id"),
+                        "the plan that waits for the operator stands before the running one");
+            }
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {StandardScenarios.PROJECTS, StandardScenarios.PROJECTS_AND_START})
+        @DisplayName("every row a project lists resolves: a plan to its process, an epic to its resource and its process")
+        void everyListedRowResolves(String scenario) throws Exception {
+            try (var engine = engine(scenario)) {
+                var plans = 0;
+                var epics = 0;
+                for (var project : listedProjects(engine)) {
+                    var detail = get(engine, "/api/v1/projects/" + JsonTree.string(project, "project_id"));
+                    var planRows = new ArrayList<>(rows(detail, "plans"));
+                    for (var epic : rows(detail, "epics")) {
+                        assertEpicResolves(engine, epic);
+                        planRows.addAll(rows(epic, "plans"));
+                        epics++;
+                    }
+                    for (var plan : planRows) {
+                        assertPlanResolves(engine, plan);
+                        plans++;
+                    }
+                }
+                assertTrue(plans > 0, "the scenario lists plans");
+                assertTrue(epics > 0, "the scenario lists an epic");
+            }
+        }
+
+        @Test
+        @DisplayName("a released project of the projects scenario lists no rows any more")
+        void releasedProjectListsNoRows() throws Exception {
+            try (var engine = engine(StandardScenarios.PROJECTS_AND_START)) {
+                var reason = Generators.letterStrings(4, 12).next();
+                body(engine, "POST", "/api/v1/projects/pm-mcp-clients/release",
+                        JsonTree.write(Map.of("reason", reason)).getBytes(StandardCharsets.UTF_8));
+
+                var detail = get(engine, "/api/v1/projects/pm-mcp-clients");
+
+                assertEquals(0, size(detail, "plans"), "plans");
+                assertEquals(0, size(detail, "epics"), "epics");
+            }
+        }
+    }
+
+    /** @return the rows a resource lists under a member, none where it lists none */
+    private static List<Map<String, Object>> rows(Map<String, Object> resource, String member) {
+        var listed = new ArrayList<Map<String, Object>>();
+        var elements = JsonTree.asArray(resource.get(member));
+        for (var element : elements != null ? elements : List.of()) {
+            var row = JsonTree.asObject(element);
+            assertNotNull(row, member);
+            listed.add(row);
+        }
+        return listed;
+    }
+
+    /** @return how many of the rows need the operator, none of which stands below one that does not */
+    private static int assertNeedingRowsFirst(List<Map<String, Object>> rows, String what) {
+        var needing = 0;
+        var passedOne = false;
+        for (var row : rows) {
+            var count = JsonTree.integer(row, "needs_operator_count");
+            var needs = count != null && count > 0;
+            assertTrue(!needs || !passedOne,
+                    what + ": a row that needs the operator stands below one that does not");
+            passedOne = passedOne || !needs;
+            needing += needs ? 1 : 0;
+        }
+        return needing;
+    }
+
+    private void assertPlanResolves(MockRuntimeEngine engine, Map<String, Object> row) throws IOException {
+        var id = JsonTree.string(row, "plan_id");
+        var process = get(engine, "/api/v1/plans/" + id + "/process");
+        assertAll("the plan " + id,
+                () -> assertNull(process.get("error"), "the process of " + id),
+                () -> assertEquals(id, JsonTree.string(process, "plan_id")),
+                () -> assertEquals(JsonTree.string(row, "title"), JsonTree.string(process, "title")),
+                () -> assertEquals(JsonTree.string(row, "phase_state"), JsonTree.string(process, "phase_state")));
+    }
+
+    private void assertEpicResolves(MockRuntimeEngine engine, Map<String, Object> row) throws IOException {
+        var id = JsonTree.string(row, "epic_id");
+        var resource = get(engine, "/api/v1/epics/" + id);
+        var process = get(engine, "/api/v1/epics/" + id + "/process");
+        assertAll("the epic " + id,
+                () -> assertNull(resource.get("error"), "the resource of " + id),
+                () -> assertEquals(id, JsonTree.string(resource, "epic_id")),
+                () -> assertNull(process.get("error"), "the process of " + id),
+                () -> assertEquals(id, JsonTree.string(process, "epic_id")),
+                () -> assertEquals(JsonTree.string(row, "title"), JsonTree.string(process, "title")));
+    }
+
+    private List<Map<String, Object>> listedProjects(MockRuntimeEngine engine) throws IOException {
+        var projects = JsonTree.asArray(get(engine, "/api/v1/projects").get("projects"));
+        assertNotNull(projects);
+        var listed = new ArrayList<Map<String, Object>>();
+        for (var element : projects) {
+            var project = JsonTree.asObject(element);
+            assertNotNull(project);
+            listed.add(project);
+        }
+        return listed;
+    }
+
+    private String projectWithRunningPlans(MockRuntimeEngine engine) throws IOException {
+        return projectCounting(engine, true);
+    }
+
+    private String projectWithoutWork(MockRuntimeEngine engine) throws IOException {
+        return projectCounting(engine, false);
+    }
+
+    /** The first enrolled project that runs plans, or the first that runs nothing and is not released. */
+    private String projectCounting(MockRuntimeEngine engine, boolean running) throws IOException {
+        for (var project : listedProjects(engine)) {
+            var plans = JsonTree.integer(project, "active_plans_count");
+            var epics = JsonTree.integer(project, "active_epics_count");
+            var released = Boolean.TRUE.equals(project.get("is_released"));
+            var runs = plans != null && plans > 0;
+            var idle = plans != null && plans == 0 && epics != null && epics == 0 && !released;
+            if (running ? runs : idle) {
+                return Objects.requireNonNull(JsonTree.string(project, "project_id"));
+            }
+        }
+        throw new AssertionError("the scenario lists no such project");
     }
 
     private void assertCleanupAgrees(MockRuntimeEngine engine, String path) throws IOException {

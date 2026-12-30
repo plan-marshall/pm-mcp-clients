@@ -424,10 +424,12 @@ class StartDialogueContractTest {
                         en_US.UTF-8 | role_undefined   | Chat is not available yet: the role the chat goes to does not exist or is invalid; check the roles in the setup
                         en_US.UTF-8 | role_unqualified | Chat is not available yet: no configuration of the role the chat goes to qualifies yet; qualify one in the setup
                         en_US.UTF-8 | no_planning_role | Chat is not available yet: this start has no planning role to chat with
+                        en_US.UTF-8 | tool_set_advisory | Chat is not available yet: the platform confines no job, and the harness of the role the chat goes to takes its read-only tool set as advice only, so a chat could write
                         en_US.UTF-8 | start.chat.waits | Chat is not available yet: available once a source is stored and every source from outside the machine is screened
                         de_DE.UTF-8 | role_undefined   | Chat ist noch nicht verfügbar: die Rolle, an die der Chat geht, gibt es nicht oder sie ist ungültig; prüfe die Rollen in der Einrichtung
                         de_DE.UTF-8 | role_unqualified | Chat ist noch nicht verfügbar: noch keine Konfiguration der Rolle, an die der Chat geht, ist qualifiziert; qualifiziere eine in der Einrichtung
                         de_DE.UTF-8 | no_planning_role | Chat ist noch nicht verfügbar: dieser Start hat keine planende Rolle für einen Chat
+                        de_DE.UTF-8 | tool_set_advisory | Chat ist noch nicht verfügbar: die Plattform sperrt keinen Job ein, und das Harness der Rolle, an die der Chat geht, nimmt seinen nur lesenden Werkzeugsatz nur als Empfehlung, sodass ein Chat schreiben könnte
                         """)
     @DisplayName("a closed reason of the disabled chat is said in a sentence of the interface language (PLAN-24 D8)")
     void chatReasonIsSaidInWords(String lang, String code, String sentence) throws Exception {

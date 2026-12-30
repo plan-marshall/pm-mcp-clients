@@ -118,7 +118,7 @@ class ControlDialoguesTest {
                          "decided":0,"total":1,"items":[
                            {"item_id":"F-1","register":"findings","statement":"Reconnect loses the last event",
                             "rules":["cover every transport"],"origin":"landing of relay-reconnect (#211)",
-                            "trust":"trusted","state":"open",
+                            "trust":"trusted","disposition":"open",
                             "proposal":{"kind":"promote","rationale":"two modules"}}]}
                         """;
 
@@ -127,7 +127,7 @@ class ControlDialoguesTest {
                          "decided":1,"total":1,"items":[
                            {"item_id":"F-1","register":"findings","statement":"Reconnect loses the last event",
                             "rules":["cover every transport"],"origin":"landing of relay-reconnect (#211)",
-                            "trust":"trusted","state":"kept","proposal":{"kind":"promote","rationale":"two modules"}}]}
+                            "trust":"trusted","disposition":"kept","proposal":{"kind":"promote","rationale":"two modules"}}]}
                         """;
 
     private static final String REVIEW_COMMITTED = """
@@ -135,7 +135,7 @@ class ControlDialoguesTest {
                          "decided":1,"total":1,"items":[
                            {"item_id":"F-1","register":"findings","statement":"Reconnect loses the last event",
                             "rules":["cover every transport"],"origin":"landing of relay-reconnect (#211)",
-                            "trust":"trusted","state":"kept","proposal":{"kind":"promote","rationale":"two modules"}}]}
+                            "trust":"trusted","disposition":"kept","proposal":{"kind":"promote","rationale":"two modules"}}]}
                         """;
 
     private static final String CHAT = """
@@ -902,6 +902,26 @@ class ControlDialoguesTest {
                                                 server.requests().toString()));
     }
 
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"act_not_available", "scope_not_found", "target_not_found"})
+    @DisplayName("a refused act of a landing beside the plans stays the landing's refusal: no plan is read or named")
+    void landingRefusalStaysTheLandings(String code) throws Exception {
+        var project = "pr-" + Generators.letterStrings(4, 8).next().toLowerCase(Locale.ROOT);
+        var unit = "unit-" + Generators.letterStrings(4, 8).next().toLowerCase(Locale.ROOT);
+        var server = fixture.start((_, response) -> response.send(409, null, "{\"error\":\"" + code + "\"}"));
+
+        var refusal = assertThrows(OperatorRefusedException.class,
+                            () -> WorkActionDialogue.landing(context, new PrintWriter(out), project, unit, "retry"));
+
+        var targets = server.requests().stream().map(FakeRuntimeServer.Request::target).toList();
+        assertAll(
+                            () -> assertEquals(ApiErrorCode.fromWire(code), refusal.code()),
+                            () -> assertEquals(List.of("/api/v1/projects/" + project + "/landings/" + unit + "/actions/retry"),
+                                                targets),
+                            () -> assertFalse(refusal.message("en").contains("No plan called"), refusal.message("en")),
+                            () -> assertFalse(TestText.plain(out.toString()).contains(unit), out.toString()));
+    }
+
     /** Serves an epic held by one hold that offers the given act. */
     private FakeRuntimeServer serveEpicHold(String act) throws IOException {
         return fixture.start((request, response) -> {
@@ -1239,7 +1259,7 @@ class ControlDialoguesTest {
         var two = REVIEW.replace("\"trust\":\"trusted\",", "\"trust\":\"trusted\",\"version\":\"" + version.next() + "\",")
                             .replace("\"total\":1", "\"total\":2").replace("]}", "," +
                             "{\"item_id\":\"F-2\",\"register\":\"findings\",\"statement\":\"Second\"," +
-                            "\"rules\":[],\"origin\":\"landing\",\"trust\":\"trusted\",\"state\":\"open\"," +
+                            "\"rules\":[],\"origin\":\"landing\",\"trust\":\"trusted\",\"disposition\":\"open\"," +
                             "\"version\":\"" + version.next() + "\"," +
                             "\"proposal\":{\"kind\":\"keep\",\"rationale\":\"still true\"}}]}");
         serve((request, response) -> {

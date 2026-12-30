@@ -422,13 +422,36 @@ public final class PmOperator implements Callable<Integer> {
                                                     Map.of("verb", handingDown))));
             return EXIT_FAILURE;
         }
+        handDownNoInput(parseResult);
         return new CommandLine.RunLast().execute(parseResult);
+    }
+
+    /**
+     * {@code --no-input} given before a sub-verb holds for the sub-verb: only the last command of the
+     * line runs and it reads its own option, so the option is set there where the sub-verb takes it.
+     * A run told never to ask asks nothing, wherever on the line it was told
+     * ({@code 03-dialogues.adoc#no-input}). Only an option that is on is handed down:
+     * {@code --no-input=false} before the sub-verb tells it nothing.
+     *
+     * @param parseResult the parsed command line
+     */
+    private static void handDownNoInput(CommandLine.ParseResult parseResult) {
+        var given = false;
+        for (var current = parseResult; current != null; current = current.subcommand()) {
+            var own = current.commandSpec().findOption(NO_INPUT_OPTION);
+            if (given && own != null && own.type() == boolean.class) {
+                own.setValue(true);
+            }
+            given |= current.hasMatchedOption(NO_INPUT_OPTION) && own != null && !Boolean.FALSE.equals(own.getValue());
+        }
     }
 
     /**
      * @param parseResult the parsed command line
      * @return the verb whose {@code --json} a selected subcommand would ignore, or {@code null}
      */
+    private static final String NO_INPUT_OPTION = "--no-input";
+
     private static @Nullable String jsonHandedToSubcommand(CommandLine.ParseResult parseResult) {
         for (var current = parseResult; current != null; current = current.subcommand()) {
             if (current.hasMatchedOption("--json") && current.subcommand() != null) {

@@ -235,6 +235,8 @@ final class StartRegistry {
         private String state;
         private @Nullable String title;
         private @Nullable String planId;
+        /** The title the id belongs to: the one of the creation or the adoption that made it. */
+        private @Nullable String planIdTitle;
         private @Nullable String objective;
         private @Nullable String recipeKey;
         private @Nullable RecipeRef recipe;
@@ -1204,20 +1206,25 @@ final class StartRegistry {
         var nameBefore = entry.title;
         var givenBefore = entry.titleGiven;
         var idBefore = entry.planId;
+        var idTitleBefore = entry.planIdTitle;
         // The work is named by what the operator typed, else by what the ready step proposed.
         entry.title = typed ? title.strip() : workTitle(entry);
         entry.titleGiven = true;
         var argument = entry.kind.epic() ? StartStateResource.ARG_EPIC_SLUG : StartStateResource.ARG_PLAN_SLUG;
         var typedId = JsonTree.string(body, argument);
         entry.planId = createdId(entry, typedId);
+        // The id belongs to the title of this creation: under another title it is derived again.
+        entry.planIdTitle = entry.title;
         entry.state = STATE_READY;
         var refusal = entry.createRefusal;
         if (refusal != null) {
             refuseCreation(entry, refusal);
-            if ((typedId == null || typedId.isBlank()) && refusal != CommitRefusalReason.PLAN_ID_TAKEN) {
-                // An id nobody typed is derived again, so it follows the title the step proposes;
-                // a taken id was replaced by the free one on purpose.
+            if (refusal != CommitRefusalReason.PLAN_ID_TAKEN) {
+                // Only the free id of a taken one stays, on purpose. Any other refusal leaves the
+                // id as it was, whatever was typed: the client sends a typed id again itself, and
+                // without one the id follows the title.
                 entry.planId = idBefore;
+                entry.planIdTitle = idTitleBefore;
             }
             if (!typed) {
                 // A title the step only proposed stays a proposal: nothing was created under it, so
@@ -1263,10 +1270,20 @@ final class StartRegistry {
         if (requestedPlanId != null && !requestedPlanId.isBlank()) {
             return requestedPlanId.strip();
         }
-        if (entry.planId != null) {
-            return entry.planId;
-        }
-        return slug(titleOrDefault(entry));
+        // The free id a refusal left is the work's only under the title it was refused with: an
+        // id nobody typed follows the title sent.
+        var kept = keptId(entry);
+        return kept != null ? kept : slug(titleOrDefault(entry));
+    }
+
+    /**
+     * @param entry an entry that follows no recipe
+     * @return the id the entry holds, while its work is still titled as it was when the id was
+     *         made; {@code null} without an id, and once the title is another one, where the id is
+     *         derived again
+     */
+    private static @Nullable String keptId(StartEntry entry) {
+        return entry.planId != null && Objects.equals(entry.planIdTitle, workTitle(entry)) ? entry.planId : null;
     }
 
     private StartStateResource abandon(StartEntry entry, List<StartEvent> events) {
@@ -1299,6 +1316,7 @@ final class StartRegistry {
         entry.title = entry.adoptable.stream().filter(epic -> epic.epicId().equals(epicId))
                 .map(AdoptableEpic::title).findFirst().orElse(epicId);
         entry.titleGiven = true;
+        entry.planIdTitle = entry.title;
         entry.created = true;
         events.add(new StartEvent(EVENT_SCOPE_STARTED, CatalogueEvents.scopeStarted(
                 KIND_EPIC, epicId, entry.projectId, entry.title, entry.entryId)));
@@ -1496,12 +1514,16 @@ final class StartRegistry {
     }
 
     private @Nullable String planIdOf(StartEntry entry) {
-        if (entry.planId != null) {
+        if (entry.recipe != null) {
+            if (entry.planId == null) {
+                entry.planId = RecipePlanId.derive(entry.recipeKey, LocalDateTime.now(ZoneOffset.UTC));
+            }
             return entry.planId;
         }
-        if (entry.recipe != null) {
-            entry.planId = RecipePlanId.derive(entry.recipeKey, LocalDateTime.now(ZoneOffset.UTC));
-            return entry.planId;
+        // The step shows the id a creation would use: a kept one only under the title it was made for.
+        var kept = keptId(entry);
+        if (kept != null) {
+            return kept;
         }
         var title = workTitle(entry);
         return title != null ? slug(title) : null;

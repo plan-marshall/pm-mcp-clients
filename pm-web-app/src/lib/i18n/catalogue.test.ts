@@ -358,7 +358,7 @@ describe('the catalogue carries every text of the package', () => {
       'start.decomposition.checks_pass',
       'start.decomposition.committed',
       'start.decomposition.then',
-      'start.decomposition.overlap',
+      'decomposition.overlaps',
       'start.state.checking',
       'start.state.fetching',
       'start.state.failed',
