@@ -6,6 +6,7 @@
  */
 
 import type { Kind } from '../components/KindMark.svelte';
+import { isLaterRunState, stepNameKeyOf, stepNameKeyOfAspect } from '../machineSteps';
 import { ROUTE_TITLES, type AppRoute, type TitleState } from '../routes';
 
 /** The three groups of the rail, in the order the design draws them. */
@@ -219,6 +220,31 @@ function titleCrumb(route: AppRoute, state: TitleState): PathCrumb {
 }
 
 /**
+ * @param state the store's names
+ * @returns the catalogue key of the aspect the onboarding's page is about: the one a `Change` asked
+ *   for and that did not open, else the one whose later run the state is of; `null` for neither
+ */
+function laterRunAspectOf(state: TitleState): string | null {
+  if (state.onboardingUnopened) return stepNameKeyOfAspect(state.onboardingUnopened);
+  const stateId = state.onboarding?.state;
+  return isLaterRunState(state.isOnboarded, stateId) ? stepNameKeyOf(stateId) : null;
+}
+
+/**
+ * The trail of a later run from the machine settings: the settings, which it leads back to, and
+ * the aspect that runs again or that did not open (`machine-settings.adoc`, The Aspects).
+ *
+ * @param state the store's names
+ * @returns the segments, or `null` where the page names no aspect: the title of its route stands
+ *   alone then
+ */
+function laterRunPath(state: TitleState): PathCrumb[] | null {
+  const aspect = laterRunAspectOf(state);
+  if (aspect === null) return null;
+  return [{ ...titleCrumb('onboarding', state), route: 'settings' }, { key: aspect }];
+}
+
+/**
  * The trail of a route: where it stands, the way back to its parent, and the page itself.
  *
  * The entries of _Work_ and _Records_ are lenses, so a trail there starts with the lens and never
@@ -234,6 +260,10 @@ export function pathOf(route: AppRoute, state: TitleState): PathCrumb[] {
   // The page says that it does not exist; the trail says what the address is.
   if (route === 'nowhere') {
     return [{ key: 'web.nowhere.page.trail' }];
+  }
+  const laterRun = route === 'onboarding' ? laterRunPath(state) : null;
+  if (laterRun) {
+    return laterRun;
   }
   const group = navGroupOf(route);
   if (!group) {

@@ -4,7 +4,7 @@ epic: ui-improvements-3
 workstream: WS-05
 
 > Staged plan spec for `/land-spec`, cut on 2026-12-27 on the operator's word ("yes" to cutting and staging the web and terminal plans).
-> Sources: the two reviews in `.plan/orchestrator/ui-improvements-2/reviews/`, the agreed design in `doc/design/`, the decisions in `.plan/orchestrator/ui-improvements-3/epic.md`. Where each finding sits in the code: `.plan/orchestrator/ui-improvements-3/located/`.
+> Sources: the two reviews in `.plan/archived-orchestrators/ui-improvements-2/reviews/`, the agreed design in `doc/design/`, the decisions in `.plan/orchestrator/ui-improvements-3/epic.md`. Where each finding sits in the code: `.plan/orchestrator/ui-improvements-3/located/`.
 
 ## Objective
 
@@ -98,7 +98,7 @@ Plan C of the design review: a person sees at once what a plan does, how long, a
      - WC-011 (major): The common-files dialog sends an empty or negative number with Save enabled, and the control dialogs draw raw inputs whose hints are not tied to them
      - WC-012 (major): A failed read of a task's activity is shown as "No activity entries yet."
      - WC-013 (major): Token breakdown: a failed read says "not reported yet", and the answer is not bound to the plan it was asked for
-     - WC-055 (minor): `WizardPage` moves the focus where its two sibling templates deliberately do not, and has no fallback when the chat hides
+     - WC-055 (minor): `WizardPage` moves the focus where its two sibling templates deliberately do not, and has no fallback when the chat hides. Of the same kind: `StartView.hideStartChat` (`:558-562`) does not return the focus on a wide window; PLAN-UI3-11 repairs it if it runs first.
      - WC-062 (minor): `ObjectPage` draws a pill around the id slot
      - WC-082 (minor): Empty terms in the hold's list of facts
      - WC-083 (minor): OutlineTree's ARIA departs from its specification
@@ -128,9 +128,9 @@ Plan C of the design review: a person sees at once what a plan does, how long, a
      - WC-270 (polish): Small markup details
    - Left by PLAN-UI3-6, `.plan/orchestrator/ui-improvements-3/landings/PLAN-UI3-6.md`:
      - **Major:** a decision or report opened in place beside the plan takes `min(560px, 45vw)` and does not shrink (`PlanView.svelte:3736-3745`): with the rail open the plan keeps about 330 px at 1024 and 190 px at 768. Below the width for two columns the object stands alone, as `plan-view-interaction.adoc` says; the test runs at 768, 1024 and 1280, not only at 1440. It is what is left of WR2-001.
-     - When the archive check cannot be read, the dialog says so twice: in its body and beside the grey act (`WorkControlPanel.svelte:1273,1296`); `showReason={false}` is missing.
+     - When the archive check cannot be read, the dialog says so twice: in its body and beside the grey act (`WorkControlPanel.svelte:1188,1211` at `f1ad6ba00`); `showReason={false}` is missing.
      - The runtime's English reason for an act now stands visibly on a German page (`byState.ts` `withAvailability`): the client words the reasons it knows by their key and shows none it does not know.
-     - While an epic is still being read, the reason beside _Next plan_ appears and goes again (`WorkControlPanel.svelte:253-263`).
+     - While an epic is still being read, the reason beside _Next plan_ appears and goes again (`WorkControlPanel.svelte:241-251` at `f1ad6ba00`).
      - While a decision is open in place, its one-column window takes the bracket keys and does nothing.
      - `components.adoc:154` names two callers of `showReason={false}`, the compact `ActionBar` is a third; the table of tones in `components-tags.adoc` lacks `landing` and `shipped`.
    - From the landing of PLAN-UI3-14 and the open points decided on 2026-12-29:
@@ -147,6 +147,7 @@ Plan C of the design review: a person sees at once what a plan does, how long, a
 
 ### Settle first
 
+- Changes by commit: a commit that is none of the plan's is refused with `target_not_found`, no longer `not_found` (documentation #304); so a client notices that a rebase replaced the chosen commit.
 - Texts the design has and the catalogue lacks (from the document review, open at `2319826aa`): `control.hold.awaits*`, `control.hold.before`, `control.hold.overdue.changed`, `control.hold.rebaseline.*`, `control.hold.give_up_landing.explain`. Each is added with the part of the hold that shows it; one that no screen of this plan shows is named in the landing. Compare `control.hold.act.*` one by one; most exist.
 - The designer's link is the last of the acts (`plan-view.adoc:59`, `components.adoc:361`); `process-designer.adoc:51` follows.
 - Left-out steps can be selected and show their reason; `plan-view-interaction.adoc:100` follows line 107.

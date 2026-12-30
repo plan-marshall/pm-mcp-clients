@@ -43,14 +43,6 @@
   color: var(--color-text-secondary);
 }
 
-.choice-screen__actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--space-3);
-  border-top: 1px solid var(--color-border);
-  padding-top: var(--space-4);
-}
-
 .choice-screen__list {
   display: flex;
   flex-direction: column;
@@ -149,11 +141,6 @@
 }
 
 @media (max-width: 767px) {
-  .choice-screen__actions {
-    flex-direction: column-reverse;
-    align-items: stretch;
-  }
-
   .choice-screen__actions button.btn {
     max-width: 100%;
     white-space: normal;

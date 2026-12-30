@@ -1,8 +1,10 @@
 <script lang="ts">
+  import type { Snippet } from 'svelte';
   import { t } from '../i18n';
   import { harnessUsageText } from '../display/harnessUsage';
   import { proposalDelta } from './choiceProposal';
   import Button from './Button.svelte';
+  import WizardFooter from '../templates/WizardFooter.svelte';
 
   /**
    * ② Harnesses: choose the ones to enrol, one of them the default.
@@ -34,7 +36,11 @@
 
   export let harnesses: readonly HarnessRow[] = [];
   export let busy = false;
+  /** Why the act cannot be sent: the state offers no link for it. The act is then disabled with this reason. */
+  export let notOffered: string | undefined = undefined;
 
+  /** The way back of a later run, at the start of the act's row. */
+  export let wayBack: Snippet | undefined = undefined;
   export let onCheck: (chosen: string[], defaultId: string) => void = () => {};
 
   function eligible(row: HarnessRow): boolean {
@@ -106,8 +112,9 @@
       const previouslyOffered = previous.filter(eligible).map((h) => h.harness_id);
       const added = offered.filter((id) => !previouslyOffered.includes(id) && !kept.includes(id));
       chosen = [...kept, ...added];
-      const recordedId = harnesses.find((h) => h.default && offered.includes(h.harness_id))
-        ?.harness_id;
+      const recordedId = harnesses.find(
+        (h) => h.default && offered.includes(h.harness_id),
+      )?.harness_id;
       if (!chosen.includes(defaultId)) defaultId = chosen[0] ?? '';
       if (!defaultTouched && recordedId && chosen.includes(recordedId)) defaultId = recordedId;
     }
@@ -277,15 +284,17 @@
     </p>
   {/if}
 
-  <div class="choice-screen__actions">
+  <WizardFooter class="choice-screen__actions">
+    {#snippet back()}{@render wayBack?.()}{/snippet}
     <Button
       variant="primary"
-      disabled={chosen.length === 0}
+      disabled={notOffered !== undefined || chosen.length === 0}
+      disabledReason={notOffered}
       loading={busy}
       on:click={() => onCheck(chosen, defaultId)}
       data-testid="harness-check"
     >
       {primaryLabel}
     </Button>
-  </div>
+  </WizardFooter>
 </section>

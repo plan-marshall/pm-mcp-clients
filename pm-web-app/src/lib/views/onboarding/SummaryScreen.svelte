@@ -13,7 +13,7 @@
 
   /**
    * The read-only review of the setup (`onboard.summary`): the runtime's summary and the summary it
-   * recorded for each of the seven steps, with the links that go on.
+   * recorded for each of the steps, with the links that go on.
    */
   let { view }: ScreenProps = $props();
 </script>

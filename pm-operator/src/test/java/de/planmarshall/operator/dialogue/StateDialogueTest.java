@@ -88,20 +88,20 @@ class StateDialogueTest {
     }
 
     private static StateDialogue.Frame mode() {
-        return new StateDialogue.Frame(MODE, "operator_wait", 0, 7,
+        return new StateDialogue.Frame(MODE, "operator_wait", 0, 8,
                             "Set up this machine for plan-marshall", Map.of(),
                             List.of(new StateDialogue.Link("auto", "alt", false),
                                                 new StateDialogue.Link("begin", "next", true)));
     }
 
     private static StateDialogue.Frame language() {
-        return new StateDialogue.Frame(LANGUAGE, "operator_wait", 1, 7, "Choose your languages",
+        return new StateDialogue.Frame(LANGUAGE, "operator_wait", 1, 8, "Choose your languages",
                             Map.of("interface", "de", "model", "same"),
                             List.of(new StateDialogue.Link("set", "submit", true)));
     }
 
     private static StateDialogue.Frame completed() {
-        return new StateDialogue.Frame(COMPLETED, "completed", 7, 7, "This machine is ready",
+        return new StateDialogue.Frame(COMPLETED, "completed", 8, 8, "This machine is ready",
                             Map.of(), List.of());
     }
 
@@ -127,7 +127,7 @@ class StateDialogueTest {
         assertTrue(output.contains("Set up this machine for plan-marshall"), output);
         assertTrue(output.contains("a) Decide everything for me\u2026"), output);
         assertTrue(output.contains("Begin with step 1? [Enter]"), output);
-        assertTrue(output.contains("[1/7] Language \u00b7 Choose your languages"), output);
+        assertTrue(output.contains("[1/8] Language \u00b7 Choose your languages"), output);
         assertTrue(output.contains("Interface language: Deutsch"), output);
         assertTrue(output.contains("Model language: same as above"), output);
         assertTrue(output.contains("The web app asks each browser for its own language."), output);
@@ -210,16 +210,31 @@ class StateDialogueTest {
                              "operator":{"state":{"state_id":"harness.consent","kind":"operator_wait"},
                                "facts":{"summary":"Look for harnesses on this machine?","looks_for":"claude"},
                                "links":[{"id":"no","method":"POST"},{"id":"yes","method":"POST","preselected":true}]}}
-                            """, 7, false);
+                            """, 8, false);
 
         assertAll(
                             () -> assertEquals("harness.consent", frame.stateId()),
                             () -> assertEquals("operator_wait", frame.kind()),
-                            () -> assertEquals(2, frame.step()),
+                            // Step 1 is the last one done; the run stands on the next step that has an aspect.
+                            () -> assertEquals(3, frame.step()),
                             () -> assertEquals("Look for harnesses on this machine?", frame.summary()),
                             () -> assertEquals("claude", frame.facts().get("looks_for")),
                             () -> assertEquals("yes", frame.primary().id()),
                             () -> assertEquals(2, frame.links().size()));
+    }
+
+    @Test
+    @DisplayName("names a provider check as step 7 of 8 where six steps are reported as done")
+    void namesAProviderCheckAsTheProvidersStep() throws Exception {
+        var frame = StateDialogue.fromJson("""
+                            {"state":"github.consent","completed_steps":6,
+                             "operator":{"state":{"state_id":"github.consent","kind":"operator_wait"},
+                               "facts":{"summary":"Check the GitHub CLI?"},
+                               "links":[{"id":"no","method":"POST"},{"id":"yes","method":"POST","preselected":true}]}}
+                            """, 8, false);
+
+        assertEquals("[7/8] Providers \u00b7 Check the GitHub CLI?",
+                            dialogue(new FakeSource(frame), "", new StringWriter()).stepLine(frame));
     }
 
     @Test
@@ -253,12 +268,14 @@ class StateDialogueTest {
                              "operator":{"state":{"state_id":"harness.consent","kind":"operator_wait"},
                                "facts":{"summary":"Look for harnesses on this machine?"},
                                "links":[{"id":"yes","method":"POST","preselected":true}]}}
-                            """, 7, false);
+                            """, 8, false);
         var writer = new StringWriter();
         var dialogue = dialogue(new FakeSource(frame), "", writer);
 
         assertAll(
-                            () -> assertEquals("[2/7] Harnesses \u00b7 Look for harnesses on this machine?",
+                            // The language, step 1, is the last one done; the harnesses are step 3 of
+                            // the design's 8, and step 2, the ecosystems, was asked of nobody.
+                            () -> assertEquals("[3/8] Harnesses \u00b7 Look for harnesses on this machine?",
                                                 dialogue.stepLine(frame)),
                             () -> assertEquals("Look for harnesses on this machine?", dialogue.title(frame)),
                             () -> assertEquals("Yes", dialogue.label(frame, "yes")),
@@ -361,10 +378,10 @@ class StateDialogueTest {
     }
 
     @Test
-    @DisplayName("a dialogue over a two-aspect list shows 2 in intro and names exactly those two aspects in overview")
-    void dialogueFollowsInjectedAspectList() {
+    @DisplayName("a dialogue over a two-aspect list keeps the count and the overview of the first run")
+    void dialogueKeepsTheFirstRunOverAShorterAspectList() {
         var aspects = List.of(OnboardingAspect.LANGUAGE, OnboardingAspect.HARNESSES);
-        var frame = new StateDialogue.Frame(MODE, "operator_wait", 0, 2, null, Map.of(),
+        var frame = new StateDialogue.Frame(MODE, "operator_wait", 0, OnboardingAspect.FIRST_RUN_STEPS, null, Map.of(),
                             List.of(new StateDialogue.Link("begin", "next", true)));
         var dialogue = new StateDialogue(new FakeSource(frame), new PrintWriter(new StringWriter()), "en",
                             stateId -> new ChoicePrompt(new BufferedReader(new StringReader("")),
@@ -372,13 +389,14 @@ class StateDialogueTest {
 
         var content = dialogue.content(frame);
         assertAll(
-                            () -> assertTrue(content.getFirst().startsWith("2 steps."), "intro says 2 steps"),
-                            () -> assertEquals(3, content.size(), "intro plus exactly two aspect rows"),
+                            () -> assertTrue(content.getFirst().startsWith("8 steps."), "intro says 8 steps"),
+                            () -> assertEquals(9, content.size(), "intro plus one row for every step of the count"),
                             () -> assertTrue(content.get(1).contains(
                                                 MessageCatalogue.format("en", OnboardingAspect.LANGUAGE.stepNameKey(),
                                                                     Map.of())), content.toString()),
-                            () -> assertTrue(content.get(2).contains(
-                                                MessageCatalogue.format("en", OnboardingAspect.HARNESSES.stepNameKey(),
+                            () -> assertTrue(content.get(2).contains("Ecosystems"), content.toString()),
+                            () -> assertTrue(content.get(8).contains(
+                                                MessageCatalogue.format("en", OnboardingAspect.PLANS.stepNameKey(),
                                                                     Map.of())), content.toString()));
     }
 
@@ -413,6 +431,9 @@ class StateDialogueTest {
 
         assertTrue(content.getFirst().startsWith("8 steps."), content.getFirst());
         assertFalse(content.getFirst().contains("Seven"), content.getFirst());
+        // One row for every step of the count, the ecosystems among them.
+        assertEquals(8, content.stream().filter(line -> line.trim().matches("\\d  .*")).count(), content.toString());
+        assertTrue(content.stream().anyMatch(line -> line.trim().startsWith("2  Ecosystems")), content.toString());
     }
 
     @Test
@@ -971,7 +992,7 @@ class StateDialogueTest {
         assertEquals("de", dialogue.locale());
 
         var done = new StateDialogue.Frame("onboard.completed", "completed", 7, 7, null,
-                            Map.of("step_summaries", Map.of("1", "Deutsch, models English", "7", "Pull Request",
+                            Map.of("step_summaries", Map.of("1", "Deutsch, models English", "8", "Pull Request",
                                                 "x", "Odd", "2", "unknown.value", "99", "Other")),
                             List.of());
         var content = String.join("\n", dialogue(new FakeSource(done), "", new StringWriter()).content(done));
@@ -1008,7 +1029,7 @@ class StateDialogueTest {
     @DisplayName("state step labels name Plans without the plans aspect, keep unknown numbers, and refuse no prompts")
     void stepLabelsAndConstructorGuards() {
         var done = new StateDialogue.Frame("onboard.completed", "completed", 7, 7, null,
-                            Map.of("step_summaries", Map.of("7", "Summary", "42", "Other")), List.of());
+                            Map.of("step_summaries", Map.of("8", "Summary", "42", "Other")), List.of());
         var writer = new StringWriter();
         var out = new PrintWriter(writer, true);
         var aspects = List.of(OnboardingAspect.LANGUAGE);

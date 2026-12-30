@@ -70,6 +70,7 @@ import de.planmarshall.mock.scenario.StateDefinition;
 class OnboardingScenarioTest {
 
     private static final String STATE_VERIFY_PROVIDERS = "settings.verify-providers";
+    private static final String LINK_SETTINGS = "settings";
 
     @Test
     @DisplayName("carries the value, toggle and secret link params and the speech and steward states")
@@ -186,8 +187,10 @@ class OnboardingScenarioTest {
                     assertNotNull(event);
                     assertEquals("progress.changed", event.event());
                     var data = JsonTree.asObject(JsonTree.parse(event.data()));
+                    // The language, step 1 of the design's 8, is the last step done: step 2, the
+                    // ecosystems, has no state here and was asked of nobody.
                     assertEquals(1, JsonTree.integer(data, "done"));
-                    assertEquals(7, JsonTree.integer(data, "of"));
+                    assertEquals(8, JsonTree.integer(data, "of"));
 
                     // a declined required consent stays
                     assertEquals("harness.consent", step(client, auth, "no").get("state"));
@@ -252,6 +255,7 @@ class OnboardingScenarioTest {
                 assertEquals(1, summaries.size());
                 assertEquals("English, models English", JsonTree.string(summaries, "1"));
                 assertFalse(summaries.containsKey("2"));
+                assertFalse(summaries.containsKey("3"));
             }
         }
 
@@ -310,6 +314,23 @@ class OnboardingScenarioTest {
                         .withHeader("Authorization", auth));
                 assertEquals(200, done.status());
                 assertEquals("auto.result", currentState(client, auth));
+            }
+        }
+
+        @Test
+        @DisplayName("forgets the result a harness Change came from once its consent is left for the settings")
+        void shouldForgetTheResultOnceTheConsentIsLeftForTheSettings() throws Exception {
+            try (var runtime = MockRuntime.start(StandardScenarios.ONBOARDING)) {
+                runtime.goToState("auto.result");
+                var client = new UnixSocketHttpClient(runtime.socketPath());
+                var auth = Map.of("Authorization", "Bearer " + runtime.token());
+
+                assertEquals("harness.reconfigure-consent", step(client, auth, "change:harness").get("state"));
+                assertEquals("settings.choose", step(client, auth, LINK_SETTINGS).get("state"));
+                assertEquals("language.reconfigure", step(client, auth, "reconfigure:language").get("state"));
+
+                // The run from the result ended with the way to the settings: this one is the settings'.
+                assertEquals("settings.choose", step(client, auth, "set").get("state"));
             }
         }
 
@@ -505,7 +526,7 @@ class OnboardingScenarioTest {
                 var stateRes = client.send(HttpRequest.get("/api/v1/onboarding/state")
                         .withHeader("Authorization", auth));
                 var state = JsonTree.asObject(JsonTree.parse(new String(stateRes.body(), StandardCharsets.UTF_8)));
-                assertEquals(7, JsonTree.integer(state, "completed_steps"));
+                assertEquals(8, JsonTree.integer(state, "completed_steps"));
                 assertEquals(7, JsonTree.asObject(state.get("step_summaries")).size());
 
                 var statusRes = client.send(HttpRequest.get("/api/v1/status")
@@ -513,7 +534,7 @@ class OnboardingScenarioTest {
                 var status = JsonTree.asObject(JsonTree.parse(new String(statusRes.body(), StandardCharsets.UTF_8)));
                 var onboard = JsonTree.asObject(status.get("onboard"));
                 assertEquals("onboard.summary", JsonTree.string(onboard, "state"));
-                assertEquals(7, JsonTree.integer(onboard, "step"));
+                assertEquals(8, JsonTree.integer(onboard, "step"));
                 assertEquals(Boolean.FALSE, onboard.get("completed"));
                 assertEquals(Boolean.FALSE, status.get("onboarded"));
             }
@@ -850,7 +871,7 @@ class OnboardingScenarioTest {
                 runtime.goToState("settings.choose");
                 var state = client.send(HttpRequest.get("/api/v1/onboarding/state").withHeader("Authorization", auth));
                 var stateMap = JsonTree.asObject(JsonTree.parse(new String(state.body(), StandardCharsets.UTF_8)));
-                assertEquals(7, JsonTree.integer(stateMap, "completed_steps"));
+                assertEquals(8, JsonTree.integer(stateMap, "completed_steps"));
             }
         }
 
@@ -1001,12 +1022,85 @@ class OnboardingScenarioTest {
                             linkIds(scenario, "providers.consent")),
                     () -> assertEquals(List.of("yes", "yes_remember", "no"),
                             linkIds(scenario, "github.consent")),
-                    () -> assertEquals(List.of("yes", "yes_remember", "no"),
-                            linkIds(scenario, "sonar.consent")),
-                    () -> assertEquals(List.of("yes", "yes_remember", "no"),
+                    () -> assertEquals("github.consent", linkNext(scenario, "providers.select", "github")),
+                    () -> assertEquals("github.check", linkNext(scenario, "github.consent", "yes")),
+                    () -> assertEquals("providers.select", linkNext(scenario, "github.consent", "no")),
+                    // The token is asked for without a consent of its own, and can be left.
+                    () -> assertEquals("sonar.key", linkNext(scenario, "providers.select", "sonar")),
+                    () -> assertEquals(List.of("back", "set"), linkIds(scenario, "sonar.key")),
+                    () -> assertEquals("providers.select", linkNext(scenario, "sonar.key", "back")),
+                    () -> assertEquals(List.of("yes", "yes_remember", "no", LINK_SETTINGS),
                             linkIds(scenario, "harness.reconfigure-consent")),
                     () -> assertEquals(List.of("yes", "no"), linkIds(scenario, "auto.consent")),
                     () -> assertEquals(List.of("yes", "no"), linkIds(scenario, "harness.add-consent")));
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"github.consent", "sonar.key"})
+        @DisplayName("counts the steps before the providers as done while a provider is checked")
+        void shouldCountTheStepsBeforeAProviderCheck(String stateId) throws Exception {
+            try (var runtime = MockRuntime.start(StandardScenarios.ONBOARDING)) {
+                runtime.goToState(stateId);
+                var client = new UnixSocketHttpClient(runtime.socketPath());
+
+                var res = client.send(HttpRequest.get("/api/v1/onboarding/state")
+                        .withHeader("Authorization", "Bearer " + runtime.token()));
+
+                assertEquals(200, res.status());
+                var state = JsonTree.asObject(JsonTree.parse(new String(res.body(), StandardCharsets.UTF_8)));
+                var summaries = JsonTree.asObject(state.get("step_summaries"));
+                // The credentials, step 6, are the last step done before the providers, step 7.
+                assertAll(
+                        () -> assertEquals(6, JsonTree.integer(state, "completed_steps")),
+                        () -> assertEquals(Set.of("1", "3", "4", "5", "6"), summaries.keySet()));
+            }
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"settings.store-credential", STATE_VERIFY_PROVIDERS, "providers.verified",
+                "settings.withdraw", "harness.reconfigure-consent"})
+        @DisplayName("offers the way to the settings, preselected nowhere, on every state of a set-up machine that waits")
+        void shouldOfferTheWayToTheSettingsFromAWaitingState(String stateId) throws Exception {
+            for (var name : List.of(StandardScenarios.ONBOARDING, StandardScenarios.FULLY_ONBOARDED)) {
+                var scenario = ScenarioLoader.load(name);
+                if (!scenario.states().containsKey(stateId)) {
+                    continue;
+                }
+                var preselected = JsonTree.asArray(
+                        JsonTree.asObject(scenario.states().get(stateId).representation()).get("links")).stream()
+                        .map(JsonTree::asObject)
+                        .filter(link -> Boolean.TRUE.equals(link.get("preselected")))
+                        .map(link -> JsonTree.string(link, "id"))
+                        .toList();
+                assertAll(name + " " + stateId,
+                        () -> assertTrue(linkIds(scenario, stateId).contains(LINK_SETTINGS)),
+                        () -> assertEquals("settings.choose", linkNext(scenario, stateId, LINK_SETTINGS)),
+                        () -> assertFalse(preselected.contains(LINK_SETTINGS)));
+            }
+            try (var runtime = MockRuntime.start(StandardScenarios.ONBOARDING)) {
+                var client = new UnixSocketHttpClient(runtime.socketPath());
+                runtime.goToState(stateId);
+
+                var answered = step(client, Map.of("Authorization", "Bearer " + runtime.token()), LINK_SETTINGS);
+
+                assertEquals("settings.choose", answered.get("state"));
+            }
+        }
+
+        @Test
+        @DisplayName("asks before the GitHub CLI is checked, and lets the SonarCloud token be left")
+        void shouldAskBeforeTheGitHubCheckAndLeaveTheSonarKey() throws Exception {
+            try (var runtime = MockRuntime.start(StandardScenarios.ONBOARDING)) {
+                var client = new UnixSocketHttpClient(runtime.socketPath());
+                var auth = Map.of("Authorization", "Bearer " + runtime.token());
+
+                runtime.goToState("providers.select");
+                assertEquals("github.consent", step(client, auth, "github").get("state"));
+                assertEquals("providers.select", step(client, auth, "no").get("state"));
+
+                assertEquals("sonar.key", step(client, auth, "sonar").get("state"));
+                assertEquals("providers.select", step(client, auth, "back").get("state"));
+            }
         }
 
         @Test

@@ -463,13 +463,28 @@ test.describe('The one settings view', () => {
 
   test('opens the onboarding at the aspect whose Change was clicked', async ({ page, request }) => {
     await openOnboarding(page, request, 'entry-device-lifecycle');
+    // The paired devices' state offers neither the aspect's link nor a way to the settings' own
+    // state; the Change starts where the settings stand, which offers `reconfigure:language`.
+    const moved = await request.post(`${MOCK_RUNTIME_URL}/mock/goto/settings.choose`);
+    expect(moved.ok()).toBeTruthy();
     await page.goto('/settings');
     await expect(page.getByTestId('aspect-list')).toBeVisible();
 
     await page.getByTestId('change-aspect-language').click();
 
-    await expect(page).toHaveURL(/\/onboarding\?step=1$/);
+    // The address names no step: the later run is the runtime's state, so a reload shows it again.
+    await expect(page).toHaveURL(/\/onboarding$/);
     await expect(page.getByTestId('onboarding-view')).toBeVisible();
+    // The bar of a later run holds that aspect alone, marked, and is named after the settings.
+    const steps = page
+      .getByRole('navigation', { name: 'Settings: Language' })
+      .getByRole('listitem');
+    await expect(steps).toHaveCount(1);
+    await expect(steps).toHaveText(/Language/);
+    await expect(steps).toHaveAttribute('aria-current', 'step');
+    // The screen is the aspect's own, with the way back to the settings beside its act.
+    await expect(page.getByTestId('language-screen')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Back to the settings' })).toBeVisible();
   });
 
   test('returns from the settings to the route it was opened from', async ({ page, request }) => {
