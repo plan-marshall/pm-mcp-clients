@@ -75,8 +75,8 @@ public final class ActivityPages {
             hasMore = page.hasMore();
         }
         return new TaskActivity(first.taskId(), first.role(), first.harness(), first.model(), first.attempt(),
-                first.durationSeconds(), first.tokensSoFar(), entries, first.offTrack(), first.serverOnly(),
-                cursor, hasMore);
+                            first.durationSeconds(), first.tokensSoFar(), entries, first.offTrack(), first.serverOnly(),
+                            cursor, hasMore);
     }
 
     /**
@@ -104,7 +104,7 @@ public final class ActivityPages {
      */
     public static long gap(TaskActivity activity) {
         long first = activity.entries().stream().mapToLong(ActivityEntry::seq).filter(seq -> seq > 0).min()
-                .orElse(0L);
+                            .orElse(0L);
         return Math.max(0L, first - 1);
     }
 

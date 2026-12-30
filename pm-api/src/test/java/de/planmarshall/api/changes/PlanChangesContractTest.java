@@ -21,7 +21,6 @@ import java.io.IOException;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
-
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -515,9 +514,9 @@ class PlanChangesContractTest {
             var captured = assertInstanceOf(PlanChangesCaptured.class, PlanChangesAnswer.fromJson(LIST_WITH_COMMITS));
 
             assertEquals(List.of(
-                    new PlanCommit("9f3c2ab41d7e", "fix: " + CONTROL + "close the frame",
-                            Instant.parse("2026-12-28T17:41:00Z"), null, "R-2", 1, 3, 1),
-                    new PlanCommit("1b2c3d4e5f60", "feat: the frame", null, "D-1", null, 2, 142, 7)),
+                            new PlanCommit("9f3c2ab41d7e", "fix: " + CONTROL + "close the frame",
+                                    Instant.parse("2026-12-28T17:41:00Z"), null, "R-2", 1, 3, 1),
+                            new PlanCommit("1b2c3d4e5f60", "feat: the frame", null, "D-1", null, 2, 142, 7)),
                     captured.commits());
         }
 

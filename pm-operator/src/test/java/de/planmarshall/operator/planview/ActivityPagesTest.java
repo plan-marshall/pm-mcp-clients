@@ -40,7 +40,7 @@ class ActivityPagesTest {
 
     private static String written(int seq) {
         return entry(seq, "14:02:1" + seq % 10, "harness", "text",
-                "\"text\":\"" + Generators.letterStrings(6, 12).next() + "\"");
+                            "\"text\":\"" + Generators.letterStrings(6, 12).next() + "\"");
     }
 
     private static String page(long cursor, boolean more, String... entries) {
@@ -60,7 +60,7 @@ class ActivityPagesTest {
     void readsTheFurtherPages() throws Exception {
         var first = TaskActivity.fromJson(page(2, true, written(1), written(2)));
         var pages = Map.of(PATH + "?cursor=2", page(4, true, written(3), written(4)),
-                PATH + "?cursor=4", page(5, false, written(5)));
+                            PATH + "?cursor=4", page(5, false, written(5)));
         var asked = new ArrayList<String>();
 
         var whole = ActivityPages.readFurther(first, PATH, request -> {
@@ -69,11 +69,11 @@ class ActivityPagesTest {
         });
 
         assertAll(
-                () -> assertEquals(List.of(PATH + "?cursor=2", PATH + "?cursor=4"), asked),
-                () -> assertEquals(List.of(1L, 2L, 3L, 4L, 5L), positions(whole)),
-                () -> assertEquals(5L, whole.nextCursor()),
-                () -> assertFalse(whole.hasMore()),
-                () -> assertEquals(first.taskId(), whole.taskId()));
+                            () -> assertEquals(List.of(PATH + "?cursor=2", PATH + "?cursor=4"), asked),
+                            () -> assertEquals(List.of(1L, 2L, 3L, 4L, 5L), positions(whole)),
+                            () -> assertEquals(5L, whole.nextCursor()),
+                            () -> assertFalse(whole.hasMore()),
+                            () -> assertEquals(first.taskId(), whole.taskId()));
     }
 
     @Test
@@ -88,8 +88,8 @@ class ActivityPagesTest {
         });
 
         assertAll(
-                () -> assertTrue(asked.isEmpty(), asked.toString()),
-                () -> assertEquals(List.of(1L, 2L), positions(whole)));
+                            () -> assertTrue(asked.isEmpty(), asked.toString()),
+                            () -> assertEquals(List.of(1L, 2L), positions(whole)));
     }
 
     @Test
@@ -104,10 +104,10 @@ class ActivityPagesTest {
         });
 
         assertAll(
-                () -> assertEquals(List.of(PATH + "?cursor=2"), asked),
-                () -> assertEquals(List.of(1L, 2L), positions(whole)),
-                () -> assertEquals(2L, whole.nextCursor()),
-                () -> assertTrue(whole.hasMore()));
+                            () -> assertEquals(List.of(PATH + "?cursor=2"), asked),
+                            () -> assertEquals(List.of(1L, 2L), positions(whole)),
+                            () -> assertEquals(2L, whole.nextCursor()),
+                            () -> assertTrue(whole.hasMore()));
     }
 
     @Test
@@ -136,8 +136,8 @@ class ActivityPagesTest {
         var unplaced = TaskActivity.fromJson(activity("", written(0)));
 
         assertAll(
-                () -> assertEquals(0L, ActivityPages.gap(empty)),
-                () -> assertEquals(0L, ActivityPages.gap(unplaced)));
+                            () -> assertEquals(0L, ActivityPages.gap(empty)),
+                            () -> assertEquals(0L, ActivityPages.gap(unplaced)));
     }
 
     @Test
@@ -148,8 +148,8 @@ class ActivityPagesTest {
         var empty = TaskActivity.fromJson(activity(""));
 
         assertAll(
-                () -> assertEquals(PATH + "/events?cursor=2", ActivityPages.streamPath(PATH, held)),
-                () -> assertEquals(PATH + "/events?cursor=3", ActivityPages.streamPath(PATH, ahead)),
-                () -> assertEquals(PATH + "/events", ActivityPages.streamPath(PATH, empty)));
+                            () -> assertEquals(PATH + "/events?cursor=2", ActivityPages.streamPath(PATH, held)),
+                            () -> assertEquals(PATH + "/events?cursor=3", ActivityPages.streamPath(PATH, ahead)),
+                            () -> assertEquals(PATH + "/events", ActivityPages.streamPath(PATH, empty)));
     }
 }

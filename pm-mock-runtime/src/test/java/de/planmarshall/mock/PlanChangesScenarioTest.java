@@ -926,7 +926,7 @@ class PlanChangesScenarioTest {
 
                 assertAll(
                         () -> assertEquals(List.of(KIND_FILE,
-                                "pm-mock-runtime/src/main/resources/scenarios/running-work.json"),
+                                        "pm-mock-runtime/src/main/resources/scenarios/running-work.json"),
                                 ofCommit.files().stream().map(file -> file.path()).toList()),
                         () -> assertEquals(12, whole.files().size()),
                         () -> assertNotEquals(whole.files(), ofCommit.files()),

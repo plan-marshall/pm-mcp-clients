@@ -721,9 +721,9 @@ public class ScenarioLoader {
      *                 refusal, for a capture that names no commit, and for a commit's own answer
      */
     public record DecodedCapture(
-            PlanChangesAnswer answer,
-            Map<String, PlanChangeFile> contents,
-            Map<String, DecodedCapture> commits
+    PlanChangesAnswer answer,
+    Map<String, PlanChangeFile> contents,
+    Map<String, DecodedCapture> commits
     ) {
 
         public DecodedCapture {
