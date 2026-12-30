@@ -105,6 +105,11 @@ The prompt a person lives in: Tab lists what fits here with its title, the histo
    - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
    - Persona: plan-marshall:persona-implementer
    - Done when: with a fixed clock a stream without a byte is replaced after the bound with its last event id, and one with comment lines only is not; no notice is shown twice after it (evidence order: `test-first`).
+8. **Three tests that can fail by chance**
+   - What: Met by the landing of PLAN-UI3-10, read at `0210c599f`, not run. `PmConsoleBehaviourTest.java:774` (`aLockedRefreshGivesUpWithinTheBound`) needs the first status read within 300 ms, and would stay green over a blocking `lock()`: a bound of its own, and an assertion tight enough to see it. `StartDialogueTest.java:327` types before the prompt stands: it types after it is shown. `AnswerLosesNothingTest.java:564`, `:573` demand that no thread of the whole JVM has a name other classes use at the same time: they look at their own threads only.
+   - Skills: pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
+   - Persona: plan-marshall:persona-implementer
+   - Done when: the first test fails when `tryLock` is replaced by `lock`, shown once and put back; none of the three depends on the load of the machine or on another class (evidence order: `test-first`).
 
 ### Settle first
 
@@ -154,6 +159,8 @@ The unit test beside each named part belongs to it. New files are named in the d
 - HYPOTHESIS: `pm-operator/src/test/java/de/planmarshall/operator/ConsoleCompleterTest.java`
 - HYPOTHESIS: `pm-operator/src/test/java/de/planmarshall/operator/PmConsoleTest.java`
 - HYPOTHESIS: `pm-operator/src/test/java/de/planmarshall/operator/PmConsoleBehaviourTest.java`
+- OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/StartDialogueTest.java`
+- OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/AnswerLosesNothingTest.java`
 - HYPOTHESIS: `pm-operator/src/test/java/de/planmarshall/operator/ConsoleNoticeTest.java`
 - HYPOTHESIS: `pm-operator/src/test/java/de/planmarshall/operator/tui/TuiKeyRegistryTest.java`
 - HYPOTHESIS: `pm-operator/src/test/java/de/planmarshall/operator/tui/TuiLayoutTest.java`
