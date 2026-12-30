@@ -38,6 +38,7 @@ import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
@@ -68,6 +69,7 @@ class RuntimeVerbsResultTest {
     private StringWriter err;
     private String version;
     private String status;
+    private String item;
 
     @BeforeEach
     void setUp() throws IOException {
@@ -77,6 +79,7 @@ class RuntimeVerbsResultTest {
         err = new StringWriter();
         version = "0.%d.%d".formatted(Generators.integers(1, 99).next(), Generators.integers(0, 99).next());
         status = "{\"version\":\"" + version + "\"}";
+        item = Generators.letterStrings(4, 9).next() + " of " + Generators.letterStrings(4, 9).next();
     }
 
     @AfterEach
@@ -169,7 +172,7 @@ class RuntimeVerbsResultTest {
     @DisplayName("a drain a signal started offers the stop now and not the withdrawal")
     void aDrainOfASignalOffersNoWithdrawal() throws Exception {
         status = "{\"version\":\"" + version + "\",\"state\":\"draining\",\"drain_withdrawable\":false,"
-                            + "\"drain_remaining_count\":1,\"drain_remaining_items\":[\"build of fix-relay\"]}";
+                            + "\"drain_remaining_count\":1,\"drain_remaining_items\":[\"" + item + "\"]}";
         serve();
 
         run("en", "runtime", "stop", "--when-done");
@@ -240,7 +243,7 @@ class RuntimeVerbsResultTest {
         var target = "1.%d.0".formatted(Generators.integers(0, 99).next());
         status = "{\"version\":\"" + version + "\",\"state\":\"upgrading\",\"upgrade_step\":\"draining\","
                             + "\"upgrade_withdrawable\":false,\"drain_remaining_count\":1,"
-                            + "\"drain_remaining_items\":[\"build of fix-relay\"]}";
+                            + "\"drain_remaining_items\":[\"" + item + "\"]}";
         serve();
 
         var exit = run("en", "runtime", "upgrade", target, "--when-done");
@@ -251,11 +254,40 @@ class RuntimeVerbsResultTest {
                             () -> assertEquals("\u25d0 Upgrading to " + target, lines.getFirst()),
                             () -> assertTrue(lines.contains("  \u2713 fetched   \u2713 verified   \u2713 installed beside " + version
                                                 + ", links switched"), lines.toString()),
-                            () -> assertTrue(lines.contains("  \u25d0 waiting for what runs \u00b7 1 left: build of fix-relay"),
+                            () -> assertTrue(lines.contains("  \u25d0 waiting for what runs \u00b7 1 left: " + item),
                                                 lines.toString()),
-                            () -> assertTrue(lines.contains("  pm-operator runtime upgrade --now     shortens the wait"), lines.toString()),
+                            () -> assertTrue(lines.contains("  pm-operator runtime upgrade --now        shortens the wait"), lines.toString()),
                             () -> assertFalse(printed().contains("--withdraw"), printed())
         );
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"en", "de"})
+    @DisplayName("the two ways on of an upgrade that names no step say what they do in one column (R3-m9)")
+    void theWaysOnOfAnUpgradeStandInOneColumn(String language) throws Exception {
+        var target = "1.%d.0".formatted(Generators.integers(0, 99).next());
+        status = "{\"version\":\"" + version + "\",\"state\":\"upgrading\"}";
+        serve();
+
+        run(language, "runtime", "upgrade", target, "--when-done");
+
+        var now = wayColumn("runtime upgrade --now");
+        var withdraw = wayColumn("runtime upgrade --withdraw");
+        assertAll(
+                            () -> assertTrue(now > 0, printed()),
+                            () -> assertEquals(withdraw, now, printed())
+        );
+    }
+
+    /** @return the column at which the row of a way on says what the way does, or -1 without the row */
+    private int wayColumn(String command) {
+        var row = printed().lines().filter(line -> line.contains(command + " ")).findFirst().orElse("");
+        var start = row.indexOf(command);
+        if (start < 0) {
+            return -1;
+        }
+        var behind = row.substring(start + command.length());
+        return start + command.length() + behind.length() - behind.stripLeading().length();
     }
 
     @Test

@@ -18,7 +18,11 @@ import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -29,9 +33,14 @@ import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
+import de.planmarshall.api.overview.ActivePlanSummary;
+import de.planmarshall.api.overview.ProjectDetailResponse;
+import de.planmarshall.api.overview.ProjectOverviewResponse;
+import de.planmarshall.api.overview.ProjectSummary;
 import de.planmarshall.api.testsupport.RuntimeFixture;
 
 /**
@@ -54,6 +63,7 @@ class PullRequestLinkTest {
     private StringWriter err;
     private int number;
     private String url;
+    private final Map<String, String> documents = new ConcurrentHashMap<>();
 
     @BeforeEach
     void setUp() throws IOException {
@@ -63,6 +73,18 @@ class PullRequestLinkTest {
         err = new StringWriter();
         number = Generators.integers(1, 9_999).next();
         url = "https://github.com/" + Generators.letterStrings(4, 12).next() + "/pull/" + number;
+        serveEpic(url);
+        fixture.start((request, response) -> {
+            var document = documents.get(request.target());
+            if (document != null) {
+                response.json(200, document);
+            } else {
+                response.send(404, null, "");
+            }
+        });
+    }
+
+    private void serveEpic(String address) {
         var epic = """
                             {"epic_id":"relay-hardening","project_id":"pm-mcp-clients",
                              "display_name":"pm-mcp-clients","state":"running","auto_start":true,
@@ -77,14 +99,51 @@ class PullRequestLinkTest {
                                        "own":{"total":0,"input":0,"output":0,"measured":false,"floor":false,
                                               "measured_tasks":0,"not_measured_tasks":0},"plans":[]},
                              "events":[]}
-                            """.formatted(number, url);
-        fixture.start((request, response) -> {
-            if ("/api/v1/epics/relay-hardening".equals(request.target())) {
-                response.json(200, epic);
-            } else {
-                response.send(404, null, "");
+                            """.formatted(number, address);
+        documents.put("/api/v1/epics/relay-hardening", epic);
+    }
+
+    /** Serves what the verb reads, with the pull request of this test, and gives the line to run. */
+    private String[] serveFor(String verb) {
+        var plan = "pln-" + Generators.letterStrings(4, 8).next();
+        var project = "prj-" + Generators.letterStrings(4, 8).next();
+        var now = Instant.parse("2026-11-14T12:00:00Z");
+        return switch (verb) {
+            case "status" -> {
+                var summary = new ProjectSummary(project, project, 1, 0, 0, null, false, now, null);
+                var row = new ActivePlanSummary(plan, Generators.letterStrings(6, 12).next(), "execute", "running",
+                                    null, now, now, 1, 2, null, null, number, url, null, null, null, null, null, null);
+                documents.put("/api/v1/projects", new ProjectOverviewResponse(List.of(summary)).toJson());
+                documents.put("/api/v1/projects/" + project,
+                                    new ProjectDetailResponse(project, project, List.of(row), List.of(), List.of(), null)
+                                                        .toJson());
+                documents.put("/api/v1/status", "{\"version\":\"0.1.0\",\"workers_count\":1}");
+                yield new String[]{"status"};
             }
-        });
+            case "status --ended" -> {
+                documents.put("/api/v1/projects/" + project + "/ended?page=1", """
+                                    {"project_id":"%s","page":1,"total_pages":1,"has_older":false,"has_newer":false,
+                                     "items":[{"id":"%s","kind":"plan","title":"%s","outcome":"merged",
+                                               "ended_at":"2026-11-13T10:00:00Z","pull_request_number":%d,
+                                               "pull_request_url":"%s"}]}
+                                    """.formatted(project, plan, Generators.letterStrings(6, 12).next(), number, url));
+                yield new String[]{"status", "--ended", "--project", project};
+            }
+            case "plan" -> {
+                documents.put("/api/v1/plans/" + plan + "/process", """
+                                    {"plan_id":"%s","current_phase":"execute","phase_state":"running",
+                                     "pull_request_number":%d,"pull_request_url":"%s","nodes":[]}
+                                    """.formatted(plan, number, url));
+                yield new String[]{"plan", plan, "--print"};
+            }
+            default -> {
+                documents.put("/api/v1/plans/" + plan + "/completion", """
+                                    {"plan_id":"%s","outcome":"merged","pull_request_number":%d,"pull_request_url":"%s",
+                                     "deliverables":[],"own_calls":[]}
+                                    """.formatted(plan, number, url));
+                yield new String[]{"plan", "report", plan};
+            }
+        };
     }
 
     @AfterEach
@@ -93,11 +152,48 @@ class PullRequestLinkTest {
     }
 
     private int epic(String term, String language, boolean terminal) {
+        return run(term, language, terminal, "epic", "relay-hardening");
+    }
+
+    private int run(String term, String language, boolean terminal, String... args) {
         var environment = new HashMap<>(fixture.environment());
         environment.put("TERM", term);
         environment.put("LANG", language);
         var context = new OperatorContext(environment, home, terminal);
-        return PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), "epic", "relay-hardening");
+        return PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), args);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"status", "status --ended", "plan", "plan report"})
+    @DisplayName("is a hyperlink in status, status --ended, plan <id> and plan report (CR2-043)")
+    void isAHyperlinkInEveryVerb(String verb) {
+        var line = serveFor(verb);
+
+        var exit = run("xterm-256color", "en_US.UTF-8", true, line);
+
+        var opened = OSC_8 + url + ST;
+        var closed = number + OSC_8 + ST;
+        assertAll(
+                            () -> assertEquals(0, exit, err.toString()),
+                            () -> assertTrue(out.toString().contains(opened + closed)
+                                                || out.toString().contains(opened + "#" + closed), out.toString())
+        );
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"file:///Users/x/.ssh/id_rsa", "ssh://host.example/pull/1", "https:///pull/1",
+        "https://host.example/a b/pull/1", "/pull/1"})
+    @DisplayName("is the plain number where the served address is no http or https address without a blank (R3-M2)")
+    void isPlainForAnAddressThatIsNoWebAddress(String address) {
+        serveEpic(address);
+
+        var exit = epic("xterm-256color", "en_US.UTF-8", true);
+
+        assertAll(
+                            () -> assertEquals(0, exit, err.toString()),
+                            () -> assertTrue(out.toString().contains("#" + number), out.toString()),
+                            () -> assertFalse(out.toString().contains(OSC_8), out.toString())
+        );
     }
 
     @Test

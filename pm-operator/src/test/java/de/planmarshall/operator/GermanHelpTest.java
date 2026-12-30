@@ -25,6 +25,8 @@ import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * The German help of {@code pm-operator}: the command's description, the standard help options the
@@ -111,6 +113,31 @@ class GermanHelpTest {
                             () -> assertFalse(help.contains("Show this help"), help),
                             () -> assertFalse(help.contains("Print version information"), help),
                             () -> assertFalse(help.contains("Operator command line"), help));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"web", "runtime"})
+    @DisplayName("every option and parameter of the sub-verbs of web and runtime has a German text (R3-m6)")
+    void optionsOfTheSubVerbsAreGerman(String group) {
+        var german = PmOperator.rootCommandLine(context(), new PrintWriter(new StringWriter(), true),
+                            new PrintWriter(new StringWriter(), true)).getSubcommands().get(group);
+        var english = PmOperator.rootCommandLine(context("en_US.UTF-8"), new PrintWriter(new StringWriter(), true),
+                            new PrintWriter(new StringWriter(), true)).getSubcommands().get(group);
+
+        var untranslated = new ArrayList<String>();
+        german.getSubcommands().forEach((name, verb) -> {
+            var englishArgs = english.getSubcommands().get(name).getCommandSpec().args();
+            var germanArgs = verb.getCommandSpec().args();
+            for (int index = 0; index < germanArgs.size(); index++) {
+                var arg = germanArgs.get(index);
+                var text = String.join(" ", arg.description());
+                if (!arg.hidden() && text.equals(String.join(" ", englishArgs.get(index).description()))) {
+                    untranslated.add(group + " " + name + " " + arg.paramLabel() + ": " + text);
+                }
+            }
+        });
+
+        assertEquals(List.of(), untranslated);
     }
 
     @Test

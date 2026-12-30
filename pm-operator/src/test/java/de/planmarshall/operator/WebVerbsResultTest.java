@@ -19,6 +19,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
@@ -28,6 +29,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import org.jline.terminal.impl.DumbTerminal;
 import org.jspecify.annotations.Nullable;
@@ -40,6 +42,7 @@ import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import de.cuioss.test.generator.Generators;
@@ -73,6 +76,8 @@ class WebVerbsResultTest {
     private String code;
     private int port;
     private final Map<String, String> extra = new HashMap<>();
+    private final List<URI> opened = new CopyOnWriteArrayList<>();
+    private @Nullable String servedUrl;
 
     @BeforeEach
     void setUp() throws IOException {
@@ -97,8 +102,7 @@ class WebVerbsResultTest {
         var input = new ByteArrayInputStream(typed.getBytes(StandardCharsets.UTF_8));
         var context = new OperatorContext(environment, fixture.base().getParent(), true,
                             ClientEnvironment.capture(environment),
-                            () -> new DumbTerminal(input, new ByteArrayOutputStream()), _ -> {
-                            }, CLOCK);
+                            () -> new DumbTerminal(input, new ByteArrayOutputStream()), opened::add, CLOCK);
         return PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), args);
     }
 
@@ -117,7 +121,7 @@ class WebVerbsResultTest {
         server = fixture.start((request, response) -> {
             if ("/api/v1/web/pairings".equals(request.target()) && "POST".equals(request.method())) {
                 response.json(201, "{\"code\":\"%s\",\"url\":\"%s\",\"expires_in_seconds\":120}"
-                                    .formatted(code, pairingUrl()));
+                                    .formatted(code, servedUrl != null ? servedUrl : pairingUrl()));
             } else {
                 response.send(404, null, "");
             }
@@ -187,8 +191,9 @@ class WebVerbsResultTest {
                                 () -> assertEquals(0, exit, err.toString()),
                                 () -> assertFalse(text.contains("##"), text),
                                 // 29 modules and the zone, two characters each, behind two blanks; 37 rows, the
-                                // three lines below them and the line of the prompt.
-                                () -> assertTrue(text.contains("- The QR code needs a window of 76 columns and 41 rows;"
+                                // lines below them, of which the note on the loopback address takes two rows
+                                // at 80 columns, and the line of the prompt.
+                                () -> assertTrue(text.contains("- The QR code needs a window of 76 columns and 42 rows;"
                                                     + " it is left out."), text),
                                 () -> assertTrue(text.contains("  " + pairingUrl()), text),
                                 () -> assertTrue(text.contains("  Code " + code + ", valid until 10:22"), text)
@@ -209,6 +214,38 @@ class WebVerbsResultTest {
             assertAll(
                                 () -> assertTrue(text.contains("##"), text),
                                 () -> assertFalse(text.contains("left out"), text)
+            );
+        }
+
+        @ParameterizedTest(name = "{0} rows")
+        @CsvSource({"23, false", "24, true"})
+        @DisplayName("a line below the code that takes two rows counts as two: the code is drawn where the screen"
+                            + " holds every row (R3-m2)")
+        void aLineBelowThatWrapsCountsItsRows(int rows, boolean fits) throws Exception {
+            servePairing();
+            extra.put("COLUMNS", "80");
+            extra.put("LINES", String.valueOf(rows));
+
+            run("", "web", "pair");
+
+            var text = TestText.plain(out.toString());
+            assertEquals(fits, text.lines().anyMatch(WebVerbsResultTest::drawn), text);
+        }
+
+        @Test
+        @DisplayName("the code and the address are printed without the control sequences the answer carries (R3-m1)")
+        void theServedCodeAndAddressArePrintedClean() throws Exception {
+            servedUrl = pairingUrl() + "\\u001b]52;c;AAAA\\u0007";
+            servePairing();
+            extra.put("COLUMNS", "200");
+
+            var exit = run("", "web", "pair");
+
+            assertAll(
+                                () -> assertEquals(0, exit, err.toString()),
+                                () -> assertFalse(out.toString().contains("\u001b]52"), out.toString()),
+                                () -> assertFalse(out.toString().contains("\u0007"), out.toString()),
+                                () -> assertTrue(TestText.plain(out.toString()).contains("URL: " + pairingUrl()), out.toString())
             );
         }
 
@@ -298,10 +335,37 @@ class WebVerbsResultTest {
             );
         }
 
+        @ParameterizedTest(name = "{0}")
+        @ValueSource(strings = {"{\"enabled\":true,\"lan\":false,\"port\":%d}", "{\"open\":true,\"port\":%d}",
+            "{\"lan\":false,\"port\":%d}"})
+        @DisplayName("web enable reads the answer as the entry does: enabled or open, and an answer that names"
+                            + " neither contradicts nothing (R3-M1)")
+        void enableReadsTheAnswerAsTheEntryDoes(String answer) throws Exception {
+            serveWeb(answer.formatted(port));
+
+            var exit = run("", "web", "enable", "--port", String.valueOf(port));
+
+            var lines = TestText.plain(out.toString()).lines().toList();
+            assertAll(
+                                () -> assertEquals(0, exit, err.toString()),
+                                () -> assertEquals("\u2713 Web access on http://127.0.0.1:" + port, lines.getLast())
+            );
+        }
+
+        @Test
+        @DisplayName("web disable says it when the answer names web access open by either member (R3-M1)")
+        void disableReadsOpenToo() throws Exception {
+            serveWeb("{\"open\":true,\"port\":%d}".formatted(port));
+
+            var exit = run("", "web", "disable");
+
+            assertEquals(1, exit, out.toString());
+        }
+
         @Test
         @DisplayName("web enable says it when the runtime reports web access as not open, and exits 1")
         void enableSaysWhenNothingIsOpen() throws Exception {
-            serveWeb("{\"enabled\":true,\"lan\":false,\"port\":7420,\"open\":false}");
+            serveWeb("{\"enabled\":false,\"lan\":false,\"port\":7420,\"open\":false}");
 
             var exit = run("", "web", "enable");
 
@@ -344,7 +408,7 @@ class WebVerbsResultTest {
         }
 
         private void serveWeb(String answer) throws IOException {
-            server = fixture.start((request, response) -> response.json(200, answer));
+            server = fixture.start((_, response) -> response.json(200, answer));
         }
     }
 
@@ -444,6 +508,42 @@ class WebVerbsResultTest {
         }
 
         @Test
+        @DisplayName("the line that the browser was opened carries the mark of success in its colour (R3-m4)")
+        void theOpenedLineIsPainted() throws Exception {
+            serveOpen();
+
+            var exit = run("", "web", "open", "--yes");
+
+            assertAll(
+                                () -> assertEquals(0, exit, err.toString()),
+                                () -> assertEquals(List.of(URI.create(pairingUrl())), List.copyOf(opened)),
+                                () -> assertTrue(out.toString().contains("\u001b[32m\u2713 Browser opened: " + pairingUrl()),
+                                                    out.toString())
+            );
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @ValueSource(strings = {"file:///etc/hosts", "http://127.0.0.1:1/a b", "-aCalculator", "ssh://host.example/x",
+            "https:///pair"})
+        @DisplayName("an address the runtime serves that is no http or https address is refused, and nothing is"
+                            + " opened (R3-M3)")
+        void anAddressThatIsNoWebAddressIsRefused(String address) throws Exception {
+            servedUrl = address;
+            serveOpen();
+
+            var exit = run("", "web", "open", "--yes");
+
+            var refusal = TestText.unwrapped(TestText.plain(err.toString())).strip();
+            assertAll(
+                                () -> assertEquals(1, exit, out + err.toString()),
+                                () -> assertEquals(List.of(), List.copyOf(opened)),
+                                () -> assertEquals("\u2717 The runtime served an address that is no web address: " + address
+                                                    + ". Nothing was opened.", refusal),
+                                () -> assertFalse(out.toString().contains("Browser opened"), out.toString())
+            );
+        }
+
+        @Test
         @DisplayName("--no-input without --yes sends nothing and exits 3")
         void noInputWithoutYesExitsThree() throws Exception {
             serveOpen();
@@ -467,7 +567,7 @@ class WebVerbsResultTest {
                     response.json(200, paired);
                 } else if ("/api/v1/web/pairings".equals(request.target())) {
                     response.json(201, "{\"code\":\"%s\",\"url\":\"%s\",\"expires_in_seconds\":120}"
-                                        .formatted(code, pairingUrl()));
+                                        .formatted(code, servedUrl != null ? servedUrl : pairingUrl()));
                 } else {
                     response.json(200, "{\"enabled\":true,\"lan\":false,\"port\":%d,\"open\":true}".formatted(port));
                 }

@@ -315,7 +315,7 @@ class RefusalCauseAndCommandTest {
             serveNotFound();
             interactive = false;
 
-            var code = execute("config", "language", "--machine", "--project", word());
+            var code = execute("config", "language", "--machine", "--project", ".");
 
             assertEquals(2, code, errText());
         }
