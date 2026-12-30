@@ -398,8 +398,7 @@ class ChatProposalsTest {
                 answer(runtime, routes.accept(), proposal);
 
                 assertEquals(404, get(runtime, ENTRIES + FOLLOW_UP_ENTRY).status(), "no start was opened");
-                LogAsserts.assertSingleLogMessagePresentContaining(TestLogLevel.WARN,
-                        MockRuntimeLogMessages.WARN.CHAT_PROPOSAL_NOT_APPLIED.resolveIdentifierString());
+                assertLoggedNotApplied(ProposalKind.FOLLOW_UP);
             }
         }
 
@@ -417,8 +416,7 @@ class ChatProposalsTest {
                 answer(runtime, routes.accept(), proposal);
 
                 assertEquals(404, get(runtime, ENTRIES + FOLLOW_UP_ENTRY).status(), "no start was opened");
-                LogAsserts.assertSingleLogMessagePresentContaining(TestLogLevel.WARN,
-                        MockRuntimeLogMessages.WARN.CHAT_PROPOSAL_NOT_APPLIED.resolveIdentifierString());
+                assertLoggedNotApplied(ProposalKind.FOLLOW_UP);
             }
         }
 
@@ -433,8 +431,7 @@ class ChatProposalsTest {
                 var accepted = answer(runtime, routes.accept(), proposal);
 
                 assertEquals(ProposalState.APPLIED, Objects.requireNonNull(accepted.proposal()).state());
-                LogAsserts.assertSingleLogMessagePresentContaining(TestLogLevel.WARN,
-                        MockRuntimeLogMessages.WARN.CHAT_PROPOSAL_NOT_APPLIED.resolveIdentifierString());
+                assertLoggedNotApplied(ProposalKind.ROWS);
             }
         }
 
@@ -451,8 +448,7 @@ class ChatProposalsTest {
                 answer(runtime, routes.accept(), proposal);
 
                 assertEquals(before, descriptions(runtime), "the blank description replaced nothing");
-                LogAsserts.assertSingleLogMessagePresentContaining(TestLogLevel.WARN,
-                        MockRuntimeLogMessages.WARN.CHAT_PROPOSAL_NOT_APPLIED.resolveIdentifierString());
+                assertLoggedNotApplied(ProposalKind.DESCRIPTION);
             }
         }
 
@@ -468,8 +464,7 @@ class ChatProposalsTest {
                 answer(runtime, routes.accept(), proposal);
 
                 assertEquals(before, decomposition(runtime), "the blank rows after changed nothing");
-                LogAsserts.assertSingleLogMessagePresentContaining(TestLogLevel.WARN,
-                        MockRuntimeLogMessages.WARN.CHAT_PROPOSAL_NOT_APPLIED.resolveIdentifierString());
+                assertLoggedNotApplied(ProposalKind.ROWS);
             }
         }
 
@@ -486,8 +481,7 @@ class ChatProposalsTest {
                 answer(runtime, routes.accept(), proposal);
 
                 assertEquals(before, decomposition(runtime), "locked row target changed nothing");
-                LogAsserts.assertSingleLogMessagePresentContaining(TestLogLevel.WARN,
-                        MockRuntimeLogMessages.WARN.CHAT_PROPOSAL_NOT_APPLIED.resolveIdentifierString());
+                assertLoggedNotApplied(ProposalKind.ROWS);
             }
         }
 
@@ -504,8 +498,7 @@ class ChatProposalsTest {
                 answer(runtime, routes.accept(), proposal);
 
                 assertEquals(before, decomposition(runtime), "unknown plan ID list fell back to no open row");
-                LogAsserts.assertSingleLogMessagePresentContaining(TestLogLevel.WARN,
-                        MockRuntimeLogMessages.WARN.CHAT_PROPOSAL_NOT_APPLIED.resolveIdentifierString());
+                assertLoggedNotApplied(ProposalKind.ROWS);
             }
             try (var runtime = MockRuntime.start(MockRuntimeConfig.builder()
                          .initialScenario(withEpicRowsProposal("missing, unknown", false))
@@ -998,5 +991,15 @@ class ChatProposalsTest {
                 .open(HttpRequest.get(path).withHeader(AUTH_HEADER, "Bearer " + runtime.token()));
         assertTrue(exchange.isEventStream(), path);
         return exchange;
+    }
+
+    /**
+     * The classes of this module run at the same time and share the recorded log, so the line is told
+     * by the kind of its proposal from the same record another class logs meanwhile.
+     */
+    private static void assertLoggedNotApplied(ProposalKind kind) {
+        LogAsserts.assertSingleLogMessagePresentContaining(TestLogLevel.WARN,
+                MockRuntimeLogMessages.WARN.CHAT_PROPOSAL_NOT_APPLIED.resolveIdentifierString() + ": The applied "
+                        + kind.wireValue() + " proposal");
     }
 }
