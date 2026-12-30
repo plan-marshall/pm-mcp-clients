@@ -406,6 +406,19 @@ describe('the attention store', () => {
     expect(get(attentionStore).hasOlder).toBe(false);
   });
 
+  it('keeps the title of a decision as the runtime serves it, and none for a blank one or another kind', async () => {
+    const wire: NeedsOperatorItem[] = [
+      { kind: 'decision', link: '/api/v1/plans/fix-relay/decisions/Q-016', blocks: 'plan', title: 'Which port?' },
+      { kind: 'decision', link: '/api/v1/plans/fix-relay/decisions/Q-017', blocks: 'plan', title: '  ' },
+      { kind: 'held', link: '/api/v1/plans/fix-relay', blocks: 'plan' },
+    ];
+    servePages(pageOf(wire));
+
+    await loadAttention();
+
+    expect(get(attentionStore).items.map((item) => item.title ?? null)).toEqual(['Which port?', null, null]);
+  });
+
   it('keeps the list it had when a read fails, and says the read failed', async () => {
     servePages(pageOf([itemOf('cleanup_due')]));
     await loadAttention();

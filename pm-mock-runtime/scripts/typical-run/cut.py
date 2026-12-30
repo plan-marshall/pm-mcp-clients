@@ -23,6 +23,9 @@ GROUP_OF = {
     "merge_mutex": "other_work", "prerequisite": "other_work", "model_job": "models", "git": "runtime",
     "server_retry": "runtime",
 }
+# The kinds the contract of the local API gives what a wait waits for, where the story names it otherwise:
+# the checks, the analysis and the merge queue are those of a pull request, and a review is its reviewer's.
+SUBJECT_KIND = {"checks": "pr", "analysis": "pr", "queue": "pr", "review": "reviewer"}
 # The reasons the runtime writes no record for yet: such a wait is known while it is open, and its time is unmeasured
 # once it is over.
 UNRECORDED = frozenset(("ci", "merge_queue", "merge_mutex", "provider_rate_limit", "prerequisite", "review_bot_window"))
@@ -214,8 +217,15 @@ class Cut:
         if wait["last_change"] is not None:
             result["last_change"] = instant(min(self.at, wait["start"] + wait["last_change"]))
         if wait["subject"]:
-            result["subject"] = {name: wait["subject"][name] for name in ("kind", "link")}
+            result["subject"] = self._subject(wait["subject"])
         return result
+
+    @staticmethod
+    def _subject(subject):
+        """What a wait waits for, as the contract names it: its kind, its address, and a label where it has a name."""
+        kind = SUBJECT_KIND.get(subject["kind"], subject["kind"])
+        label = subject.get("title", "").removeprefix("reviewer ")
+        return {"kind": kind, "address": subject["link"]} | ({"label": label} if label else {})
 
     def short_time(self):
         """The short form for a row of running work."""

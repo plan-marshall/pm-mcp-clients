@@ -32,10 +32,12 @@ import de.planmarshall.api.changes.PlanChangeCapturedEvent;
 import de.planmarshall.api.changes.PlanChangeFile;
 import de.planmarshall.api.changes.PlanChangeLineKind;
 import de.planmarshall.api.changes.PlanChangedFile;
+import de.planmarshall.api.changes.PlanChanges;
 import de.planmarshall.api.changes.PlanChangesAnswer;
 import de.planmarshall.api.changes.PlanChangesCaptured;
 import de.planmarshall.api.changes.PlanChangesNotCaptured;
 import de.planmarshall.api.changes.PlanChangesUnavailable;
+import de.planmarshall.api.changes.PlanCommit;
 import de.planmarshall.api.chat.ChatEndedEvent;
 import de.planmarshall.api.chat.ChatMessageKeys;
 import de.planmarshall.api.chat.ChatProposalEvent;
@@ -125,6 +127,9 @@ public class ScenarioLoader {
     /** The member a fixture entry uses to name its plan. */
     private static final String FIELD_PLAN_ID = "plan_id";
     private static final String FIXTURE_CONTENTS = "contents";
+    /** The member of a capture that holds, per commit, the files and the hunks its route answers. */
+    private static final String FIXTURE_COMMIT_CHANGES = "commit_changes";
+    private static final String FIELD_COMMIT = "commit";
     /** The runtime's bound on the files of one list answer ({@code plan_changes_files}). */
     private static final int PLAN_CHANGES_FILES_BOUND = 1000;
     /** The member a {@code plan.change_captured} payload uses to carry the capture it announces. */
@@ -711,12 +716,20 @@ public class ScenarioLoader {
      *
      * @param answer   the plan's changes as the {@code pm-api} codec reads them
      * @param contents the answer's contents by path, empty for a refusal
+     * @param commits  what the routes answer for {@code ?commit=<sha>}, by the id of the commit: the
+     *                 list of that commit against its parent and the hunks of its files; empty for a
+     *                 refusal, for a capture that names no commit, and for a commit's own answer
      */
-    public record DecodedCapture(PlanChangesAnswer answer, Map<String, PlanChangeFile> contents) {
+    public record DecodedCapture(
+    PlanChangesAnswer answer,
+    Map<String, PlanChangeFile> contents,
+    Map<String, DecodedCapture> commits
+    ) {
 
         public DecodedCapture {
             Objects.requireNonNull(answer, "answer");
             contents = Map.copyOf(contents);
+            commits = Map.copyOf(commits);
         }
     }
 
@@ -741,10 +754,108 @@ public class ScenarioLoader {
             throw new ScenarioValidationException(scenario, null, "facts.runtime." + FIXTURE_PLAN_CHANGES,
                     "the plan's changes do not decode with the pm-api codec: " + e.getMessage());
         }
-        var contents = answer instanceof PlanChangesCaptured captured
-                ? readContents(entry, captured, scenario)
-                : new LinkedHashMap<String, PlanChangeFile>();
-        return new DecodedCapture(answer, contents);
+        if (answer instanceof PlanChangesCaptured captured) {
+            return new DecodedCapture(answer, readContents(entry, captured, scenario),
+                    readCommitChanges(entry, captured, scenario));
+        }
+        return new DecodedCapture(answer, Map.of(), Map.of());
+    }
+
+    /**
+     * Reads what the routes answer for each commit of a capture and holds it to the commit: every
+     * commit the list names has its own files and hunks, they are a commit of the list, and they add
+     * up to the size the list states for the commit. A client therefore never reads a row of the
+     * commits whose route cannot answer, nor a size its files contradict.
+     *
+     * @param entry    the capture entry
+     * @param captured the captured answer
+     * @param scenario the scenario identifier for error reporting
+     * @return each commit's own answer and contents, by the id of the commit
+     */
+    private static Map<String, DecodedCapture> readCommitChanges(Map<String, Object> entry,
+            PlanChangesCaptured captured, String scenario) {
+        var byCommit = new LinkedHashMap<String, DecodedCapture>();
+        if (entry.containsKey(FIXTURE_COMMIT_CHANGES)) {
+            for (var changes : fixtureEntries(entry.get(FIXTURE_COMMIT_CHANGES), scenario)) {
+                var commit = commitOf(changes, captured, scenario);
+                var answer = commitAnswer(changes, captured, commit, scenario);
+                requireWithinTheBound(answer, "the commit " + commit.sha() + " of " + captured.planId() + " lists ",
+                        scenario);
+                requirePathOrder(answer, scenario);
+                var contents = new LinkedHashMap<String, PlanChangeFile>();
+                if (changes.containsKey(FIXTURE_CONTENTS)) {
+                    addContents(changes.get(FIXTURE_CONTENTS), answer, contents, scenario);
+                }
+                requireContentsForEveryFile(answer, contents, scenario);
+                if (byCommit.put(commit.sha(), new DecodedCapture(answer, contents, Map.of())) != null) {
+                    throw new ScenarioValidationException(scenario, null,
+                            "facts.runtime." + FIXTURE_PLAN_CHANGES,
+                            changesOf(captured) + " name the commit " + commit.sha()
+                                    + " twice");
+                }
+            }
+        }
+        for (var commit : captured.commits()) {
+            if (!byCommit.containsKey(commit.sha())) {
+                throw new ScenarioValidationException(scenario, null, "facts.runtime." + FIXTURE_PLAN_CHANGES,
+                        "the commit " + commit.sha() + " of " + captured.planId()
+                                + " has no " + FIXTURE_COMMIT_CHANGES + " for its route to answer");
+            }
+        }
+        return byCommit;
+    }
+
+    /**
+     * @param changes  one entry of {@code commit_changes}
+     * @param captured the captured answer
+     * @param scenario the scenario identifier for error reporting
+     * @return the commit of the list the entry names
+     */
+    private static PlanCommit commitOf(Map<String, Object> changes, PlanChangesCaptured captured,
+            String scenario) {
+        var sha = JsonTree.string(changes, FIELD_COMMIT);
+        return captured.commits().stream()
+                .filter(commit -> commit.sha().equals(sha))
+                .findFirst()
+                .orElseThrow(() -> new ScenarioValidationException(scenario, null,
+                        "facts.runtime." + FIXTURE_PLAN_CHANGES,
+                        changesOf(captured) + " name the commit " + sha
+                                + ", which is none of the commits of its list"));
+    }
+
+    /**
+     * @param changes  one entry of {@code commit_changes}
+     * @param captured the captured answer
+     * @param commit   the commit the entry names
+     * @param scenario the scenario identifier for error reporting
+     * @return the list the route answers for the commit: its files against its parent, whole, beside
+     *         the commits of the plan
+     */
+    private static PlanChangesCaptured commitAnswer(Map<String, Object> changes, PlanChangesCaptured captured,
+            PlanCommit commit, String scenario) {
+        var wire = new LinkedHashMap<String, Object>();
+        wire.put("head", captured.head());
+        wire.put("base_ref", captured.baseRef());
+        wire.put("files", changes.get("files"));
+        final PlanChanges list;
+        try {
+            list = PlanChanges.fromMap(wire);
+        } catch (IOException | IllegalArgumentException e) {
+            throw new ScenarioValidationException(scenario, null, "facts.runtime." + FIXTURE_PLAN_CHANGES,
+                    "the files of the commit " + commit.sha() + " do not decode with the pm-api codec: "
+                            + e.getMessage());
+        }
+        var totals = PlanChanges.totalsOf(list.files());
+        if (totals.files() != commit.files() || totals.insertions() != commit.added()
+                || totals.deletions() != commit.removed()) {
+            throw new ScenarioValidationException(scenario, null, "facts.runtime." + FIXTURE_PLAN_CHANGES,
+                    "the files of the commit " + commit.sha() + " of " + captured.planId()
+                            + " do not add up to the size its list states: files " + totals.files() + "/"
+                            + commit.files() + ", added " + totals.insertions() + "/" + commit.added()
+                            + ", removed " + totals.deletions() + "/" + commit.removed());
+        }
+        return new PlanChangesCaptured(captured.planId(), captured.head(), captured.baseRef(), list.files(),
+                false, 0, captured.commits());
     }
 
     /**
@@ -757,7 +868,7 @@ public class ScenarioLoader {
      */
     private static Map<String, PlanChangeFile> readContents(Map<String, Object> entry,
             PlanChangesCaptured captured, String scenario) {
-        requireWithinTheBound(captured, scenario);
+        requireWithinTheBound(captured, changesOf(captured) + " list ", scenario);
         requirePathOrder(captured, scenario);
         var contents = new LinkedHashMap<String, PlanChangeFile>();
         if (entry.containsKey(FIXTURE_CONTENTS)) {
@@ -768,13 +879,22 @@ public class ScenarioLoader {
     }
 
     /**
-     * @param captured the captured answer
+     * @param captured the captured answer of a plan
+     * @return how a refusal about the plan's changes starts
+     */
+    private static String changesOf(PlanChangesCaptured captured) {
+        return "the changes of " + captured.planId();
+    }
+
+    /**
+     * @param captured the captured answer, of the whole plan or of one commit
+     * @param subject  whose list it is, as the refusal starts
      * @param scenario the scenario identifier for error reporting
      */
-    private static void requireWithinTheBound(PlanChangesCaptured captured, String scenario) {
+    private static void requireWithinTheBound(PlanChangesCaptured captured, String subject, String scenario) {
         if (captured.files().size() > PLAN_CHANGES_FILES_BOUND) {
             throw new ScenarioValidationException(scenario, null, "facts.runtime." + FIXTURE_PLAN_CHANGES,
-                    "the changes of " + captured.planId() + " list " + captured.files().size()
+                    subject + captured.files().size()
                             + " files, more than the runtime's bound of " + PLAN_CHANGES_FILES_BOUND);
         }
     }
@@ -843,7 +963,7 @@ public class ScenarioLoader {
     private static String changeDisagreement(PlanChangesCaptured captured, ChangeSize declared) {
         var listed = captured.totals();
         if (!captured.truncated()) {
-            return "the changes of " + captured.planId() + " do not add up to the plan's size of change:"
+            return changesOf(captured) + " do not add up to the plan's size of change:"
                     + " files " + listed.files() + "/" + declared.files()
                     + ", insertions " + listed.insertions() + "/" + declared.insertions()
                     + ", deletions " + listed.deletions() + "/" + declared.deletions()
@@ -1248,7 +1368,8 @@ public class ScenarioLoader {
     /**
      * A scheduled event is sent as its {@code data} stands, so the data holds only the members the
      * catalogue gives the event (`05-mock-runtime.adoc`, _Validation at load_); what the mock is to
-     * know beside them stands in the definition's {@code mock} object.
+     * know beside them stands in the definition's {@code mock} object. And it holds every member the
+     * event's {@code pm-api} record requires: an event a client could not read is not scheduled.
      */
     private static void requireCatalogueMembers(EventDefinition event, int index, String scenario, String stateId) {
         if (!(event.data() instanceof Map<?, ?> data)) {
@@ -1266,6 +1387,11 @@ public class ScenarioLoader {
         if (!outside.isEmpty()) {
             throw new ScenarioValidationException(scenario, stateId, eventField(index),
                     "the catalogue gives " + event.event() + " no member " + String.join(", ", outside));
+        }
+        var unread = EventRecords.refusalOf(event.event(), payload);
+        if (unread != null) {
+            throw new ScenarioValidationException(scenario, stateId, eventField(index),
+                    "the payload does not read as " + event.event() + ": " + unread);
         }
     }
 
@@ -1346,7 +1472,7 @@ public class ScenarioLoader {
             if (!agreesWith(captured, announced.size())) {
                 var totals = captured.totals();
                 throw new ScenarioValidationException(scenario, stateId, field,
-                        "the changes of " + captured.planId()
+                        changesOf(captured)
                                 + " do not add up to the size the announcement names:"
                                 + " files " + totals.files()
                                 + (captured.truncated() ? " (+" + captured.filesOmitted() + " omitted)" : "")

@@ -70,6 +70,8 @@ export interface AttentionItem {
    * the view words that absence as the unknown word.
    */
   blocks?: string | null;
+  /** Of a decision its title as the runtime serves it, untrusted plain text; `null` or absent for none. */
+  title?: string | null;
 }
 
 /** The state of the one list of what waits. */
@@ -163,6 +165,8 @@ function itemOf(item: NeedsOperatorItem): AttentionItem | null {
     plan: item.plan ?? null,
     since: item.since ?? null,
     blocks: item.blocks,
+    // A blank title is none: the row then reads as it does for a runtime that serves no title.
+    ...(typeof item.title === 'string' && item.title.trim().length > 0 ? { title: item.title } : {}),
   };
 }
 
@@ -202,8 +206,8 @@ function idIn(link: string | null, prefix: string): string | null {
 }
 
 /**
- * The decision an item's own link names. It is what tells two decisions of one plan apart: the
- * contract carries no title of an item, so their rows share the plan's title and differ in this id.
+ * The decision an item's own link names. It is what tells two decisions of one plan apart where the
+ * item carries no title of its own: their rows then share the plan's title and differ in this id.
  *
  * @param item one item of the list
  * @returns the decision its link names, or `null` when the link names none

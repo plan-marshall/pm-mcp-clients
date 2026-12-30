@@ -31,6 +31,7 @@ import de.planmarshall.api.overview.ChangeSize;
  * @param files        the changed files, in path order
  * @param truncated    whether the runtime left files out of the answer
  * @param filesOmitted the count of the files left out, {@code 0} when nothing was cut
+ * @param commits      the plan's own commits up to the head, newest first; empty where the runtime names none
  */
 public record PlanChangesCaptured(
         String planId,
@@ -38,7 +39,8 @@ public record PlanChangesCaptured(
         String baseRef,
         List<PlanChangedFile> files,
         boolean truncated,
-        int filesOmitted
+        int filesOmitted,
+        List<PlanCommit> commits
 ) implements PlanChangesAnswer {
 
     public PlanChangesCaptured {
@@ -46,6 +48,7 @@ public record PlanChangesCaptured(
         Objects.requireNonNull(head, "head");
         Objects.requireNonNull(baseRef, "baseRef");
         files = files != null ? List.copyOf(files) : List.of();
+        commits = commits != null ? List.copyOf(commits) : List.of();
         PlanChanges.requireCoherentCut(truncated, filesOmitted);
     }
 
@@ -67,7 +70,7 @@ public record PlanChangesCaptured(
         var map = new LinkedHashMap<String, Object>();
         map.put(FIELD_PLAN_ID, planId);
         map.put(FIELD_STATE, state());
-        map.putAll(new PlanChanges(head, baseRef, files, truncated, filesOmitted).toMap());
+        map.putAll(new PlanChanges(head, baseRef, files, truncated, filesOmitted, commits).toMap());
         return map;
     }
 
@@ -83,6 +86,6 @@ public record PlanChangesCaptured(
         }
         var changes = PlanChanges.fromMap(map);
         return new PlanChangesCaptured(planId, changes.head(), changes.baseRef(), changes.files(),
-                changes.truncated(), changes.filesOmitted());
+                changes.truncated(), changes.filesOmitted(), changes.commits());
     }
 }

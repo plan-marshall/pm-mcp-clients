@@ -22,6 +22,7 @@ import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.json.JsonFormatException;
 import de.planmarshall.api.json.JsonTree;
+import de.planmarshall.api.time.UsageLimit;
 
 /**
  * Summary representation of one role of the effective role set
@@ -45,6 +46,8 @@ import de.planmarshall.api.json.JsonTree;
  * @param effortLevel            the level the effective effort comes from, or {@code null}
  * @param qualificationState     the qualification state of the role
  * @param startFailureGuardHeld  whether the start-failure guard of the role holds
+ * @param usageLimit             the usage limit of the role's harness that holds the role, with its reset
+ *                               time and the harness's own words (PM-WORK-3), or {@code null} while none holds it
  */
 public record RoleSummaryResource(
         String role,
@@ -61,7 +64,8 @@ public record RoleSummaryResource(
         @Nullable String modelLevel,
         @Nullable String effortLevel,
         RoleQualificationState qualificationState,
-        boolean startFailureGuardHeld
+        boolean startFailureGuardHeld,
+        @Nullable UsageLimit usageLimit
 ) {
     public static final String FIELD_ROLE = "role";
     public static final String FIELD_DISPLAY_NAME = "display_name";
@@ -120,6 +124,9 @@ public record RoleSummaryResource(
         putIfPresent(map, FIELD_EFFORT_LEVEL, effortLevel);
         map.put(FIELD_QUALIFICATION_STATE, qualificationState.wire());
         map.put(FIELD_START_FAILURE_GUARD_HELD, startFailureGuardHeld);
+        if (usageLimit != null) {
+            map.put(UsageLimit.MEMBER, usageLimit.toMap());
+        }
         return map;
     }
 
@@ -166,10 +173,11 @@ public record RoleSummaryResource(
         var effortLevel = JsonTree.string(map, FIELD_EFFORT_LEVEL);
         var state = qualificationState(map);
         var guardHeld = requireBoolean(map, FIELD_START_FAILURE_GUARD_HELD);
+        var usageLimit = usageLimit(map);
         try {
             return new RoleSummaryResource(role, displayName, description, capabilities, sourceSet,
                     roleClass, form, harness, model, effort, harnessLevel, modelLevel,
-                    effortLevel, state, guardHeld);
+                    effortLevel, state, guardHeld, usageLimit);
         } catch (IllegalArgumentException | NullPointerException e) {
             throw new JsonFormatException("Invalid RoleSummaryResource: " + e.getMessage());
         }
@@ -241,6 +249,17 @@ public record RoleSummaryResource(
             return flag;
         }
         throw new JsonFormatException("Missing or non-boolean " + field);
+    }
+
+    private static @Nullable UsageLimit usageLimit(Map<String, Object> map) throws IOException {
+        if (map.get(UsageLimit.MEMBER) == null) {
+            return null;
+        }
+        var limit = JsonTree.asObject(map.get(UsageLimit.MEMBER));
+        if (limit == null) {
+            throw new JsonFormatException(UsageLimit.MEMBER + " must be an object");
+        }
+        return UsageLimit.fromMap(limit);
     }
 
     private static RoleQualificationState qualificationState(Map<String, Object> map) throws IOException {

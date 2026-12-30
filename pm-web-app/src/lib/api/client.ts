@@ -145,6 +145,11 @@ export interface NeedsOperatorItem {
    * view words an absent value as the unknown word.
    */
   blocks?: string | null;
+  /**
+   * Of a decision its title: plain text that may come from outside the runtime, shown as text and
+   * never rendered. Absent for every other kind.
+   */
+  title?: string | null;
 }
 
 /** One page of the list of what waits (`GET /api/v1/machine/needs-operator`). */
@@ -737,8 +742,13 @@ export interface TaskActivity {
   off_track?: OffTrackInfo | null;
   /** Whether the harness gives no event stream, so only the server's entries are shown. */
   server_only?: boolean;
-  /** How many older entries gave way to the journal's bound. */
-  gap_count?: number;
+  /**
+   * The position of the last entry of this page: the request for the next page and the stream take
+   * it as their `cursor`. Absent where the runtime names none.
+   */
+  next_cursor?: number | null;
+  /** Whether entries follow this page. */
+  has_more?: boolean;
 }
 
 /** The status of one changed file of a plan's change, as git reports it. */
@@ -1062,7 +1072,8 @@ export interface ReviewItem {
   rules: string[];
   origin: string;
   trust: string;
-  state: string;
+  /** The item's disposition (`open`, `kept`, `watch`, `dropped`, `promoted`); the wire names no `state` of an item. */
+  disposition: string;
   /** What the planning role proposes; the kind is the wire's word, a later one included. */
   proposal?: ReviewProposal | null;
   /** The version of the record the item stands on, which an answer to its proposal names. */
@@ -1288,24 +1299,24 @@ export function identityMarkRefusalIn(body: unknown): IdentityMarkRefusal | null
 }
 
 /**
- * Normalises the origin of a report from either wire spelling.
+ * Reads the origin of a report under the names the views read.
  *
- * The runtime writes the identifiers as `project_id`, `epic_id`, and `plan_id`; older fixtures
- * and the browser's own tests use `project`, `epic`, and `plan`. The views read the short names.
+ * The runtime writes the identifiers as `project_id`, `epic_id`, and `plan_id`, and only so; the
+ * views read the short names `project`, `epic`, and `plan`.
  *
  * @param raw the origin as the runtime sent it
  * @returns the same origin under the short names
  */
 function normaliseReportFrom(raw: unknown): ReportFrom {
   const from = (raw ?? {}) as Record<string, unknown>;
-  const text = (key: string, fallbackKey?: string): string | undefined => {
-    const value = from[key] ?? (fallbackKey ? from[fallbackKey] : undefined);
+  const text = (key: string): string | undefined => {
+    const value = from[key];
     return typeof value === 'string' && value.length > 0 ? value : undefined;
   };
   return {
-    project: text('project', 'project_id'),
-    epic: text('epic', 'epic_id'),
-    plan: text('plan', 'plan_id'),
+    project: text('project_id'),
+    epic: text('epic_id'),
+    plan: text('plan_id'),
     project_title: text('project_title'),
     epic_title: text('epic_title'),
     plan_title: text('plan_title'),
@@ -1330,24 +1341,24 @@ function normaliseReportFrom(raw: unknown): ReportFrom {
  */
 function normaliseTokenBreakdown(raw: unknown): TokenBreakdownItem {
   const line = (raw ?? {}) as Record<string, unknown>;
-  const number = (key: string, fallbackKey?: string): number => {
-    const value = line[key] ?? (fallbackKey ? line[fallbackKey] : undefined);
+  const number = (key: string): number => {
+    const value = line[key];
     return typeof value === 'number' ? value : 0;
   };
-  const text = (key: string, fallbackKey?: string): string | undefined => {
-    const value = line[key] ?? (fallbackKey ? line[fallbackKey] : undefined);
+  const text = (key: string): string | undefined => {
+    const value = line[key];
     return typeof value === 'string' ? value : undefined;
   };
   return {
-    name: text('name', 'label') ?? '',
-    total: number('total', 'tokens'),
-    input: number('input', 'input_tokens'),
-    output: number('output', 'output_tokens'),
-    unmeasured: number('unmeasured', 'unmeasured_tasks'),
-    floor: line['floor'] === true || line['is_floor'] === true,
+    name: text('label') ?? '',
+    total: number('tokens'),
+    input: number('input_tokens'),
+    output: number('output_tokens'),
+    unmeasured: number('unmeasured_tasks'),
+    floor: line['is_floor'] === true,
     // The record writes the role's pin (`claude:opus-5.5 · high`) as `details`; the raw token
     // components travel as `components` of their own.
-    harness_model: text('harness_model', 'details'),
+    harness_model: text('details'),
     effort: text('effort'),
     components: line['components'] as TokenComponentRecord | undefined,
   };
@@ -1362,16 +1373,16 @@ function normaliseTokenBreakdown(raw: unknown): TokenBreakdownItem {
 function normaliseTokenUsage(raw: unknown): TokenUsageRecord | undefined {
   if (!raw || typeof raw !== 'object') return undefined;
   const usage = raw as Record<string, unknown>;
-  const number = (key: string, fallbackKey?: string): number => {
-    const value = usage[key] ?? (fallbackKey ? usage[fallbackKey] : undefined);
+  const number = (key: string): number => {
+    const value = usage[key];
     return typeof value === 'number' ? value : 0;
   };
   const lines = (key: string): TokenBreakdownItem[] =>
     Array.isArray(usage[key]) ? (usage[key] as unknown[]).map(normaliseTokenBreakdown) : [];
   return {
-    total: number('total', 'total_tokens'),
-    input: number('input', 'input_tokens'),
-    output: number('output', 'output_tokens'),
+    total: number('total_tokens'),
+    input: number('input_tokens'),
+    output: number('output_tokens'),
     duration_seconds: number('duration_seconds'),
     workers_count: number('workers_count'),
     models_count: number('models_count'),
@@ -1392,7 +1403,7 @@ function normaliseTokenUsage(raw: unknown): TokenUsageRecord | undefined {
 }
 
 /**
- * Normalises a report as the runtime sends it, including the origin spelling.
+ * Reads a report as the runtime sends it, with its origin under the names the views read.
  *
  * @param raw the report as the runtime sent it
  * @returns the report with its origin under the short names
@@ -1401,9 +1412,7 @@ export function normaliseReportItem(raw: ReportItem): ReportItem {
   return {
     ...raw,
     from: normaliseReportFrom(raw.from),
-    subject_deleted:
-      raw.subject_deleted === true ||
-      (raw as ReportItem & { detail_disabled?: boolean }).detail_disabled === true,
+    subject_deleted: raw.subject_deleted === true,
   };
 }
 
@@ -2371,19 +2380,20 @@ export interface LocalChangesCaptureResult {
  * Normalises the runtime metrics from the runtime's wire names.
  *
  * The snapshot names the release fields `newer_version` and `upgrade_supported`, and the memory
- * fields `heap_*`; the view reads the upgrade names it offers and the memory names it shows.
+ * fields `heap_*`, and only so; the view reads the upgrade names it offers and the memory names it
+ * shows, which no runtime writes.
  *
  * @param raw the runtime metrics as the runtime sent them
  * @returns the metrics under the names the view reads
  */
 function normaliseRuntimeMetrics(raw: unknown): RuntimeMetrics {
   const runtime = (raw ?? {}) as Record<string, unknown>;
-  const str = (key: string, fallbackKey?: string): string | undefined => {
-    const value = runtime[key] ?? (fallbackKey ? runtime[fallbackKey] : undefined);
+  const str = (key: string): string | undefined => {
+    const value = runtime[key];
     return typeof value === 'string' ? value : undefined;
   };
-  const num = (key: string, fallbackKey?: string): number | undefined => {
-    const value = runtime[key] ?? (fallbackKey ? runtime[fallbackKey] : undefined);
+  const num = (key: string): number | undefined => {
+    const value = runtime[key];
     return typeof value === 'number' ? value : undefined;
   };
   const returned = (key: string): string | null => {
@@ -2393,30 +2403,30 @@ function normaliseRuntimeMetrics(raw: unknown): RuntimeMetrics {
   const cpu = num('cpu_percent');
   return {
     version: str('version') ?? '',
-    build_date: str('build_date', 'build'),
+    build_date: str('build'),
     git_commit: str('git_commit'),
     uptime_seconds: num('uptime_seconds'),
-    uptime_formatted: str('uptime_formatted', 'uptime'),
-    memory_used_bytes: num('memory_used_bytes', 'heap_used_bytes'),
-    memory_max_bytes: num('memory_max_bytes', 'heap_max_bytes'),
-    memory_resident_bytes: num('memory_resident_bytes', 'resident_memory_bytes'),
+    uptime_formatted: str('uptime'),
+    memory_used_bytes: num('heap_used_bytes'),
+    memory_max_bytes: num('heap_max_bytes'),
+    memory_resident_bytes: num('resident_memory_bytes'),
     cpu_percent: cpu ?? null,
     cpu_measured: runtime['cpu_measured'] === true || cpu !== undefined,
     machine_store_bytes: num('machine_store_bytes'),
     disk_free_bytes: num('disk_free_bytes'),
-    disk_measured_at: str('disk_measured_at', 'measured_at'),
+    disk_measured_at: str('measured_at'),
     socket_listener: runtime['socket_listener'] === true,
-    loopback_address: returned('loopback_address') ?? returned('loopback_listener'),
-    lan_address: returned('lan_address') ?? returned('network_listener'),
-    lan_devices_count: num('lan_devices_count', 'paired_devices_count'),
+    loopback_address: returned('loopback_listener'),
+    lan_address: returned('network_listener'),
+    lan_devices_count: num('paired_devices_count'),
     relays_behind_count: num('relays_behind_count'),
     relays_behind_version: str('relays_behind_version'),
-    upgrade_available_version: str('upgrade_available_version', 'newer_version'),
-    upgrade_available_date: str('upgrade_available_date', 'newer_version_date'),
-    upgrade_checked_at: str('upgrade_checked_at', 'newer_version_checked_at'),
-    upgrade_release_notes_url: str('upgrade_release_notes_url', 'release_notes_link'),
-    upgrade_possible: runtime['upgrade_possible'] === true || runtime['upgrade_supported'] === true,
-    upgrade_disabled_reason: str('upgrade_disabled_reason', 'upgrade_unsupported_reason'),
+    upgrade_available_version: str('newer_version'),
+    upgrade_available_date: str('newer_version_date'),
+    upgrade_checked_at: str('newer_version_checked_at'),
+    upgrade_release_notes_url: str('release_notes_link'),
+    upgrade_possible: runtime['upgrade_supported'] === true,
+    upgrade_disabled_reason: str('upgrade_unsupported_reason'),
     dirty_worktrees: num('dirty_worktrees'),
     upgrade_release_notes_summary: str('upgrade_release_notes_summary'),
   };
@@ -4165,33 +4175,15 @@ export class ApiClient {
     if (project) params.set('project', project);
     const qs = params.toString();
     if (qs) path += `?${qs}`;
-    const data = await this.request<
-      ReportsPage | ReportItem[] | { reports?: ReportItem[]; unread_count?: number }
-    >('GET', path);
-    if (Array.isArray(data)) {
-      return {
-        items: data.map(normaliseReportItem),
-        unread_count: data.length,
-        has_older: false,
-        older_count: 0,
-      };
-    }
-    const rawObj = data as {
-      reports?: ReportItem[];
-      items?: ReportItem[];
-      unread_count?: number;
-      oldest_unread?: string;
-      oldest_unread_time?: string;
-      has_older?: boolean;
-      older_count?: number;
-    };
-    const items = (rawObj.items || rawObj.reports || []).map(normaliseReportItem);
+    // The contract has one shape of this answer (`ReportsPage`): a page object with `items`.
+    const page = await this.request<Partial<ReportsPage>>('GET', path);
+    const items = (Array.isArray(page.items) ? page.items : []).map(normaliseReportItem);
     return {
       items,
-      unread_count: rawObj.unread_count ?? items.length,
-      oldest_unread_time: rawObj.oldest_unread_time || rawObj.oldest_unread,
-      has_older: Boolean(rawObj.has_older || (rawObj.older_count && rawObj.older_count > 0)),
-      older_count: rawObj.older_count || 0,
+      unread_count: page.unread_count ?? items.length,
+      oldest_unread_time: page.oldest_unread_time,
+      has_older: page.has_older === true,
+      older_count: page.older_count ?? 0,
     };
   }
 
@@ -4723,11 +4715,17 @@ export class ApiClient {
     );
   }
 
-  public async getTaskActivity(planId: string, taskId: string): Promise<TaskActivity> {
-    return this.request<TaskActivity>(
-      'GET',
-      `/api/v1/plans/${encodeURIComponent(planId)}/tasks/${encodeURIComponent(taskId)}/activity`,
-    );
+  /**
+   * Reads one page of a task's activity.
+   *
+   * @param planId the plan the task belongs to
+   * @param taskId the task's id
+   * @param cursor the position the page before ended on (`next_cursor`); the first page names none
+   * @returns the page, with the position it ends on and whether entries follow it
+   */
+  public async getTaskActivity(planId: string, taskId: string, cursor?: number): Promise<TaskActivity> {
+    const path = `/api/v1/plans/${encodeURIComponent(planId)}/tasks/${encodeURIComponent(taskId)}/activity`;
+    return this.request<TaskActivity>('GET', cursor === undefined ? path : `${path}?cursor=${cursor}`);
   }
 
   public async getEpicProcess(epicId: string): Promise<EpicProcess> {
@@ -5010,6 +5008,7 @@ export class ApiClient {
    * @param taskId the task's id
    * @param onEvent the callback per event
    * @param signal an optional abort signal
+   * @param cursor the position the last page read ended on, so the stream brings what follows it
    * @returns the unsubscribe function
    */
   public subscribeTaskActivity(
@@ -5017,12 +5016,12 @@ export class ApiClient {
     taskId: string,
     onEvent: (event: string, data: unknown) => void,
     signal?: AbortSignal,
+    cursor?: number,
   ): () => void {
-    return this.subscribeStream(
-      `/api/v1/plans/${encodeURIComponent(planId)}/tasks/${encodeURIComponent(taskId)}/activity/events`,
-      onEvent,
-      { signal },
-    );
+    const path = `/api/v1/plans/${encodeURIComponent(planId)}/tasks/${encodeURIComponent(taskId)}/activity/events`;
+    return this.subscribeStream(cursor === undefined ? path : `${path}?cursor=${cursor}`, onEvent, {
+      signal,
+    });
   }
 
   /**

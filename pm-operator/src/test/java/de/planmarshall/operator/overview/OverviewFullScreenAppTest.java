@@ -1602,6 +1602,8 @@ class OverviewFullScreenAppTest {
     class LiveActivity {
 
         private static final String ACTIVITY_PATH = "/api/v1/plans/pln-live/tasks/TASK-003/activity";
+        /** The stream of the level: it is opened at the position of the one entry the first read holds. */
+        private static final String STREAM_PATH = ACTIVITY_PATH + "/events?cursor=1";
         private static final String PROCESS_JSON = """
                             {"plan_id":"pln-live","title":"Live plan",
                              "project":{"project_id":"pm-mcp-clients","display_name":"pm-mcp-clients"},
@@ -1654,7 +1656,7 @@ class OverviewFullScreenAppTest {
                 response.json(200, PROCESS_JSON);
             } else if (ACTIVITY_PATH.equals(path)) {
                 response.json(activityStatus, activityJson);
-            } else if (streamServed && (ACTIVITY_PATH + "/events").equals(path)) {
+            } else if (streamServed && path.startsWith(ACTIVITY_PATH + "/events")) {
                 streamFrames(response);
             } else {
                 response.send(404, null, "{\"error\":\"not_found\"}");
@@ -1704,6 +1706,17 @@ class OverviewFullScreenAppTest {
         private List<String> entryTexts() {
             return app.stack().rows().stream().map(TuiRow::line).filter(line -> line.contains("wrote"))
                                 .map(line -> line.substring(line.indexOf("wrote") + "wrote".length()).strip()).toList();
+        }
+
+        @Test
+        @DisplayName("the stream is opened at the last position the level holds, never from the start of the journal")
+        void opensTheStreamAtThePositionHeld() throws Exception {
+            openTheActivity();
+
+            assertAll(
+                                () -> assertEquals(1, streamsOpened.get()),
+                                () -> assertEquals(1, requestCounts.get(STREAM_PATH)),
+                                () -> assertNull(requestCounts.get(ACTIVITY_PATH + "/events")));
         }
 
         @Test
@@ -1925,14 +1938,14 @@ class OverviewFullScreenAppTest {
             var keys = app.keyHandler();
             assertTrue(app.stack().select("task:TASK-003"));
             assertTrue(keys.handle(TuiKeyAction.OPEN));
-            await("the request of the stream", () -> requestCounts.getOrDefault(ACTIVITY_PATH + "/events", 0) == 1);
+            await("the request of the stream", () -> requestCounts.getOrDefault(STREAM_PATH, 0) == 1);
 
             keys.handle(TuiKeyAction.FIRST);
             keys.handle(TuiKeyAction.LAST);
             keys.handle(TuiKeyAction.FIRST);
 
             assertAll(
-                                () -> assertEquals(1, requestCounts.get(ACTIVITY_PATH + "/events")),
+                                () -> assertEquals(1, requestCounts.get(STREAM_PATH)),
                                 () -> assertEquals(1, requestCounts.get(ACTIVITY_PATH), "no stream, no read beside the first"),
                                 () -> assertEquals(List.of(first), entryTexts()));
         }

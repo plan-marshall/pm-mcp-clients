@@ -343,7 +343,7 @@ class TypicalRunScenarioTest {
                     .with(REPORTS, list -> children(list, "items").getFirst().put("detail", named.get(1)))
                     .with(process(PLAN), process -> runningTask(process).put("activity_link", named.get(2)))
                     .with(plan(PLAN), plan -> child(openWaits(child(plan, TIME)).getFirst(), "subject")
-                            .put("link", named.getLast()));
+                            .put("address", named.getLast()));
 
             assertEquals(Set.copyOf(named),
                     links(answers).stream().filter(link -> link.endsWith(invented)).collect(Collectors.toSet()));
