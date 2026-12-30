@@ -56,6 +56,7 @@ The input of the epic is planned. Every point below was looked up in the staged 
 | Consents to updates (#1044, core #1343, documentation #308), staged on the operator's word of 2026-12-29 | 12 (contract, mock, web app), 17 and 18 (terminal), 13 (walk of UC-SYS-1); the kit's part stays in the Watch | `inbox/archive/`, sender `ui-improvements-2-orchestrator`, 006, and `agent-supply-chain-ingestion-2026-12-29`, 001 (#1045), staged as one change |
 | A refused catalogue file, and a plan that waits for something nobody recorded (documentation #309, the operator's decisions of 2026-12-29), staged on the operator's "drain" | the file: 21 (contract, mock, terminal); the time: the running 4 through its mailbox (contract, mock, sentence), else 8, and the screens in 8 and 17 | inbox, sender `doc-review-2026-12-29`, 001 (#1047) |
 | What PLAN-3 of `ui-improvements-2` left (#1040, landed 2026-12-29) | 7, 8, 9, 11, 25 | `inbox/archive/`, sender `ui-improvements-2-orchestrator`, 008 |
+| The document review of 2026-12-30 (#1062, documentation #314, core #1363): the answers to our ten questions, the closed reasons of an act that is not offered (D1), the catalogues in the web app (D2), no port on the web verbs | 9 (deliverable 13), 12, 17, 21 (deliverables 6 and 7), 25 (deliverable 7); `unmeasured` in `plan.wait_changed` was already with the running 4 | inbox, sender `doc-review-2026-12-30`, 001 (#1063) |
 | The recording limit of the local speech model, tasks 1 and 2 of its package (staged on the operator's word, 2026-12-28) | 9 (contract, mock, web app) and 18 | `doc/plans/voice-local-limit.adoc` |
 
 ### From the landing of PLAN-43
@@ -119,7 +120,7 @@ On the operator's word ("yes"). Nine read-only sub-agents located 776 findings i
 | 18 | Setting up the machine and a project, and changing the settings | 75 | 9, 15 |
 | 19 | Projects, and starting a plan or an epic | 60 | 18 |
 | 20 | The console: Tab, history, notices and help | 55 | 9, 17 |
-| 21 | The verb `harness`, five names, and the catalogues on their specified routes | 70 | 10, 18 |
+| 21 | The verb `harness`, five names, and the catalogues on their specified routes, in both clients | 115, in two pull requests | 10, 18 |
 | 22 | One word for one thing, and the help in both languages | 85 | 13, 14, 15, 16, 17, 18, 19, 20, 21 |
 | 24 | The designer shows what leads where (the operator, 2026-12-29; beyond the ten) | 45 | 7, 12 |
 | 23 | One syntax, one set of tokens, and an audit that sees every state (the operator, 2026-12-28; beyond the ten) | 170, in three pull requests | 13 |
@@ -130,7 +131,7 @@ On the operator's word ("yes"). Nine read-only sub-agents located 776 findings i
 - Correction: C and D do not start at once, as noted before. No client reads the list of open waits, so PLAN-UI3-4 comes first.
 - [2026-12-28] PLAN-UI3-13 counted again after PLAN-UI3-2: the pictures are in place, the views of the 37 places were missing in its surface.
 - PLAN-UI3-10, -15 and -22 are estimated above 75 (rule 3). Each names what becomes its second part above 90.
-- **Not in any plan, and beyond the ten:** the timeline (plan G 4 and 5), the decisions of a plan with their log, the harness bundles, the escalation of a role (each needs its design first); `kit` (the design is complete, the bodies of its routes are specified nowhere); the export of the log of decisions (no transcript, no route for its audit found); plan E (waits for the engine); the web app's catalogue settings. The operator, 2026-12-27: they come on top of the ten, each as a plan of its own or joined to one not started yet, below 90 files.
+- **Not in any plan, and beyond the ten:** the timeline (plan G 4 and 5), the decisions of a plan with their log, the harness bundles, the escalation of a role (each needs its design first); `kit` (the design is complete, the bodies of its routes are specified nowhere); the export of the log of decisions (no transcript, no route for its audit found); plan E (waits for the engine). The web app's catalogue settings left this list on 2026-12-30: PLAN-UI3-21, deliverable 6. The operator, 2026-12-27: they come on top of the ten, each as a plan of its own or joined to one not started yet, below 90 files.
 - `located/` is a lead, written without running anything.
 
 ## Queue annotations
@@ -184,6 +185,11 @@ On the operator's word ("yes"). Nine read-only sub-agents located 776 findings i
 - 2026-12-30 — Decided by the orchestrator, the message of #1052 (tools and sandboxes), read at `origin/main` of core `256b12047`: no plan here.
   - The two checks of the launcher (90) belong to the work package `exec-hardening` (`doc/plans/exec-hardening.adoc`, open, after `exec-listed-read-set`), which builds the mechanism they check. The message says they need the engine for the result keys only; that is too weak: the engine refuses a line with an unknown check (`SelfCheckResult.checks`), so it has to know the key **before** the launcher sends it, or no self-check result can be read.
   - The write sets of the profiles (85) wait for `headless.helpers` and `headless.cache_home` of the engine, and the display of the kit's intake (90) for `kit`: Watches.
+- 2026-12-30 — The operator: "there are more spec changes landed. analyze and incorporate". Each point of the review's message was read again in the code (`f838cb295`) and in the documents (documentation `b011b1f`):
+  - Our ten questions (A-2, C-4 to C-6, D-2, E-2, R-2, R-3, S-2, U-1) are answered, all as the clients proposed. Seven are one deliverable of PLAN-UI3-9, because they change the same records of the review, the decision and the chat; A-2 and E-2 are in PLAN-UI3-25, U-1 in PLAN-UI3-12 and -17.
+  - The catalogues in the web app join PLAN-UI3-21, which brings their contract and mock, and not a plan of their own. PLAN-UI3-13 does not wait for it.
+  - The message asks to attach the points once the engine has its part. Not followed: they are built against the mock now, like everything of this epic.
+  - Nothing staged for `scan_toolchains` (goes with `kit`), `bundle_drift` (needs the design of the bundles; CC-105 in PLAN-UI3-21), `harness_id` in the profiles (its package `harness-decision-log-hold-names`, PLAN-UI3-21), the flags of `project add` and the launcher (`exec-hardening`), Mermaid through `pele` (`diagrams`, blocked).
 
 ## Open Defects
 
@@ -196,10 +202,11 @@ On the operator's word ("yes"). Nine read-only sub-agents located 776 findings i
 - What the daemon must still serve of an epic: `next` with `over_scope`, the title, the acts of an epic's hold. All three are specified and the engine has the first, so nothing is asked of core (read at `origin/main` of core and the documentation, 2026-12-29). Beside them the version probe of a harness (specified, planned by the daemon). Trigger: the daemon serves the epic's routes.
   [keep: owed_outside — the daemon is not here]
 
-- What the agreed work still has no plan for: the timeline, the decisions of a plan, the harness bundles, the escalation of a role, `kit`, the export of the log of decisions, plan E, the web app's catalogue settings. Trigger: a design accepted, or a contract answered.
-  Read on 2026-12-29: the timeline has a drawing and its route, its place in the web app is open; the review of an epic's proposals (`review-proposals`) is in PLAN-UI3-9, deliverable 12; the decisions of a plan, the harness bundles, the escalation of a role and the web app's catalogue settings have no design; the bodies of `kit` (its missing view is rated major since #1041) and a route for the export of the log are still specified nowhere, and the verbs `workflows validate|catalogue` and `epic-worktree` have no design. No trace of a `/ui-design` run for the timeline was found.
+- What the agreed work still has no plan for: the timeline, the decisions of a plan, the harness bundles, the escalation of a role, `kit`, the export of the log of decisions, plan E. Trigger: a design accepted, or a contract answered.
+  Read on 2026-12-29: the timeline has a drawing and its route, its place in the web app is open; the review of an epic's proposals (`review-proposals`) is in PLAN-UI3-9, deliverable 12; the decisions of a plan, the harness bundles and the escalation of a role have no design; the bodies of `kit` (its missing view is rated major since #1041) and a route for the export of the log are still specified nowhere, and the verbs `workflows validate|catalogue` and `epic-worktree` have no design. No trace of a `/ui-design` run for the timeline was found.
   Added on 2026-12-29 by #1044 for the plan of `kit`: the choice _Don't ask again for …_ in the update dialogue (`kit.adoc#update-remember`), what was raised below a row, _Look for releases daily_, and the place the report `kit.updated` leads to.
   Added on 2026-12-30 by #1052 for the same plan: the confirmation of a remote server shows its host and, for each tool, the names of the parameters a call sends; the licence of an item is shown with what it was read from (core, `kits/02-intake.adoc#kit-call-sends`, `#kit-licence`).
+  Added on 2026-12-30 by #1062: `release_asset`, `read_from` and `confirmed[]` of the kit's intake (`kit.adoc`), and the consent `scan_toolchains` for the same plan; `project add` with `--container-engine`, `--build-network`, `--egress-host` and `--build-credential-file` (`01-commands.adoc`), after `exec-hardening` and core's confinement.
   [keep: open_item — each becomes a plan on the operator's word]
 
 - `PM-2`, the web app on the shared viewer of `cui-workflow`, is staged nowhere in this repository. Its message arrived on 2026-12-28 (#1022, `inbox/archive/`, sender `workflow-implementation`) and keeps the order: the web plans, PLAN-UI3-3, then `PM-2`. It needs the operator's approval of a new dependency (`de.cuioss:cui-workflow-ui`, classifier `packages`, today a snapshot). Their PLAN-UI-4 and PLAN-UI-5 wait for it. Trigger: PLAN-UI3-3 is handed over; then `PM-2` is put to the operator.
@@ -208,16 +215,14 @@ On the operator's word ("yes"). Nine read-only sub-agents located 776 findings i
 > ↪ Archived to history.md § "Settled entries moved 2026-12-29, with the staging of PLAN-UI3-25" — both clients follow the wrong streams
 
 - Questions to the contract's owner, FILED on 2026-12-29 as `requests/REQ-11-…` (documentation #311, nine points) and `requests/REQ-12-…` (core #1349, five points), both merged on 2026-12-30. A point of the list below that stands in neither request was not filed. Ours, found by the check, now in PLAN-UI3-25, deliverable 7, with `commit_refused` as the fourth: `reason` of an act is a message key with arguments, `ActionAvailability` reads a text; the answer types are `one` and `several`, the clients read `one_option` and `several_options`; our event catalogue names neither the members nor the format of the revoking device and the moment (`stream.closed`). Trigger: an answer, or the next plan that changes these files. The list as it was: of the ten two are answered: the streams (PLAN-UI3-25) and the kind of a scope (it is in every envelope and route). Open: the item of a drafted plan; `commit_refused` as a member of the entry; the chat of a turn; how a client learns that an item of a drain ended; the members the designs show and the catalogue lacks (cause of a hold, subject of a report, answering device); the wire keys `pm-api` chose itself; the mapping of a tool call inside a message (PLAN-UI3-21); how a project's setup names its question (PLAN-UI3-11). New from PLAN-UI3-14: the body for an answer with several options; whether a role may propose a revision now; the tracker's address after a lesson's release; a position in `chat.turn.delta`; the subject of a reference to a task or file; a key for the reason why an act is not offered. PLAN-UI3-4 and -9 keep the affected act off until the first is answered.
-  [keep: owed_outside — the answers are the contract owner's; read again at `origin/main` 2026-12-29]
+  Read again on 2026-12-30: **the documentation has answered every point of #311 and #313** (#314), and they are staged. Open are the five of core (`REQ-12`, in the inbox of its closure epic) and what neither request holds.
+  [keep: owed_outside — core's five answers; read again at `origin/main` 2026-12-30]
 
-- Asks to the real runtime from PLAN-UI3-5: no replay of `stream.closed` after a reconnect is filed (E-2 of documentation #311). `revoked_at` as an instant and the label of the revoking device are for our own event catalogue to state first; the daemon has no code for revocations yet (read at `96abd43`). Trigger: the daemon builds them.
+- Asks to the real runtime from PLAN-UI3-5: no replay of `stream.closed` after a reconnect is the contract since documentation #314 (E-2). `revoked_at` as an instant and the label of the revoking device are for our own event catalogue to state first; the daemon has no code for revocations yet (read at `96abd43`). Trigger: the daemon builds them.
   [keep: owed_outside — the runtime is not here]
 
 - Handed over by `ui-improvements-2`, waiting for the daemon or core: an epic's count of running plans (the terminal counts those inside the epic only, `OverviewFormatting.java:212`, the web app also those beside it); `landing_failed` of a short landing, which nothing writes yet; a chat about ended work against a real runtime. Trigger: the daemon serves them.
   [keep: owed_outside — handed over 2026-12-29]
-
-- The origin of a review item's disposition ("changed in the chat"), FILED on 2026-12-30 on the operator's word as R-3 of `doc/input_from_clients.adoc` (documentation #313, merged, `0b5e74be7`). The two asks to core of message 008 are closed and not to be filed. Until it is served, the mark in PLAN-UI3-9 and PLAN-UI3-11 lasts as long as the page. Trigger: the answer.
-  [keep: owed_outside — the answer is the documentation's]
 
 - From #1052, for this repository but not for this epic's plans: the shipped profiles `opencode.json` and `claude.json` let a worker write where the harness keeps its programs (`~/.cache/opencode`, `~/.local/share/claude`); two more checks of the launcher go to `exec-hardening`, after the engine knows their key. Trigger: the engine's schema has `headless.helpers` and `headless.cache_home`; then the two resources change with the plan that reads them.
   [keep: owed_outside — the engine's members come first]

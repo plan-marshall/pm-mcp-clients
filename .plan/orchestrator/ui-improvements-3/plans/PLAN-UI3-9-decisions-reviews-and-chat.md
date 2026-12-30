@@ -65,7 +65,7 @@ The screens where a person answers. Today the question can change under the hand
    - From the landing of PLAN-3 of `ui-improvements-2` (#1040, read there at `f1ad6ba00`, not run):
      - (minor) Replies that arrive while the chat of a review is hidden are not counted on its act, against `chat.adoc:72`: `FindingsReviewModal.svelte` never calls `setVisible`, and its act has no `CountBadge`.
      - (minor) A read of the review after _Accept_ in the chat has no order against an act (`EpicView.svelte:987-990`, `:826-835`): _Keep_ or _Drop_ pressed meanwhile shows as open again until the next read.
-     - (minor) The mark `changed in the chat` is lost when the review is closed (`FindingsReviewModal.svelte:177-178`, `:278`), against `chat.adoc:168`. The wire has no member for it: the landing lists the ask.
+     - (minor) The mark `changed in the chat` is lost when the review is closed (`FindingsReviewModal.svelte:177-178`, `:278`), against `chat.adoc:168`. The contract has the member since documentation #314: deliverable 13.
      - (minor) The mock: the third reply of every chat of an epic proposes a change of the draft, in a review too; the chat of an item proposes `watch` without a trigger, against `work-actions.adoc:375`.
    - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css
    - Persona: plan-marshall:persona-implementer
@@ -162,6 +162,18 @@ The screens where a person answers. Today the question can change under the hand
    - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing, pm-dev-frontend:javascript, pm-dev-frontend:css
    - Persona: plan-marshall:persona-implementer
    - Done when: against the mock a review opens while proposals are missing and both clients say that the role is at work; each proposal appears on its item when it arrives, and what the operator is typing stays; with the last one the line goes; a role that is lost or finds nothing is said in words, and the items can be decided without a proposal (evidence order: `test-first`).
+13. **What the contract answered: reviews, decisions and the chat**
+   - What: Documentation #314 (`b011b1f`, 2026-12-30) answered the clients' questions, and `06-event-catalogue.adoc` and `decisions.adoc` followed in #1062. Read at `f838cb295`, no code knows any of it. `pm-api`, the mock and both clients together:
+     - **A review's item** (R-2, R-3; `02-local-api-resources.adoc#register-review`) carries `disposition_origin` when it was decided in a chat, `draft` (with `item_id`) and `read_back` (with `item_id`). `ReviewResource` holds one `draftedPlan` and one `readBack` for the whole review, `ReviewItemResource` neither: they move to the item. Both clients offer the act on a drafted plan of an earlier run, under its own item only, and the mark `changed in the chat` comes from the wire.
+     - **A changed row of a decomposition's draft** carries `origin`: its mark comes from the wire too (`EpicDecompositionView`).
+     - **Who answered a decision** (D-2): the closing `answer` and the event `decision.answered` carry `device`, the label, for the channel `web`. `DecisionAnsweredEvent` has address, revision and channel. The web app then says `decision.chat.closed_elsewhere`, else `…_no_device`, as `decisions.adoc:130` states; the terminal's sentence names neither and stays.
+     - **A message for a chat that is gone** (C-4): `ChatTurnRequest` sends `chat_id`; on `409` `conflict` the text stays with its writer, who is told that another chat is open now. It is not sent again by itself.
+     - **Whether the role may propose a revision now** (C-5): the chat's reading carries `can_propose_revision`. The clients follow it and derive nothing from the phase.
+     - **The plan of a task or a file** (C-6): a reference of these kinds may carry `subject` `{kind, id}`. **`TurnRef` throws on it today**, so one such reference makes the turn unreadable. With it the chip leads to its plan (WC-049); without it, it stays text.
+     - **The question a project's setup waits on** (S-2): the setup's wait state carries `question_id`, absent while it waits on none. The chat of the setup opens on that decision (`…/workspace/decisions/{question_id}/chat`), in the web app beside the step; the clients still never pick it from the list of decisions. PLAN-UI3-11 left this out, PLAN-UI3-26 works in `ProjectOnboardingView.svelte` and lands first.
+   - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing, pm-dev-frontend:javascript
+   - Persona: plan-marshall:persona-implementer
+   - Done when: a contract test reads each member, and an answer without it; against the mock, in both clients unless one is named: a review with two drafted plans, closed and opened again, shows each under its item and stages the right one; the mark of the chat is there in a second browser; a decision answered in another browser names that browser in the web app; a message to a chat that was replaced is refused, keeps its text and says why; a chat in finalize after the merge offers no revision and one before it does; a turn with a task of another plan is read and leads to that plan; the chat of a setup that waits on the second of two open decisions opens on the second (evidence order: `test-first`).
 
 ### Settle first
 
@@ -169,16 +181,16 @@ The screens where a person answers. Today the question can change under the hand
 - The catalogue lacks `web.voice.recording_limit` (`chat.adoc`; from the document review, open at `2319826aa`): it comes with deliverable 11.
 - **A closed decision can be read** (D-1, answered by documentation #303, `01-processes-and-transport.adoc`): `GET` of a decision goes on answering `200`, read only, with `status` (`answered`, `withdrawn`, `cancelled`), its parts, options, closure reason and closing `answer`. The page shows the question, the answer, who answered and when; the id alone only after `target_not_found` (deleted by cleanup) or `scope_not_found` (an entry no longer pending). The mock serves closed decisions.
 - **The machine has no decision any more** (#303): `/api/v1/machine/decisions` goes from the mock (`MockRuntimeEngine.java:3288`, `running-work.json:173,9330`) and from `client.test.ts:452` and `attention.test.ts:144`; deliverable 1 loses "the machine's". `reports.adoc:202` and `04-console.adoc:167` follow. A chat below `/machine` stays refused.
-- Which item a drafted plan belongs to is not served (L3-2 of PLAN-39): the act is off where the client does not know it.
+- Which item a drafted plan belongs to is served since documentation #314 (deliverable 13): the act is off only where an answer names no item.
 - The address of a decision does not name the kind of its scope, so a plan and an epic of one id share it: the web app's own address gets the kind.
-- **A chip for a task or file without its plan is plain text;** the runtime sends the subject with it, which is listed in the landing as an ask. The link to `/plans?open=task:` goes with its test (WC-049).
+- **A chip for a task or file without its plan is plain text;** the contract lets the runtime send the subject with it since documentation #314 (deliverable 13). The link to `/plans?open=task:` goes with its test (WC-049).
 - Since PLAN-UI3-6 `SideColumn` no longer scrolls: its content needs `flex: 1 1 auto; min-block-size: 0`.
 - **The chat of a review, `ChatPanel` and WC-220 are done** by PLAN-3 of `ui-improvements-2` (#1040). WR2-382 is settled there: check it, build nothing twice.
 
 ## Standing Constraints
 
 - **Runner:** `/land-spec`; `.claude/skills/land-spec/SKILL.md` governs setup, builds, gates, reviews, merge and landing.
-- **At most 90 changed files** in a pull request; the estimate is 65, and about 98 with deliverable 7: then deliverable 7 is a pull request of its own, and deliverables 8 to 12 (about 35 files more) go with it, or are a third one if that passes 90. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
+- **At most 90 changed files** in a pull request; the estimate is 65, and about 98 with deliverable 7: then deliverable 7 is a pull request of its own, and deliverables 8 to 12 (about 35 files more) go with it, or are a third one if that passes 90; deliverable 13 (about 35 files) is a pull request of its own, best the first: deliverables 1, 4 and 5 build on its members. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
 - **The located lines are leads.** They were read at `a279b859f`, before other plans of this epic landed: read each place again, and look at the screen in both languages before repairing what was only read. A finding that is already repaired is named in the landing with the line that proves it.
 - **A decision wins over a finding's proposal:** _The collected questions, answered_ and _From the landing of PLAN-43_ in `epic.md`. What the design does not say is a question to the operator, not a choice of the run.
 - **The client writes the words,** the runtime serves a key with its values. Where only the mock was changed because a real runtime does not serve it yet, the landing lists the member as an ask to core or the daemon; nothing is filed there without the operator's word.
@@ -306,6 +318,17 @@ The unit test beside each named part belongs to it. New files are named in the d
 - OBSERVED: `pm-api/src/main/java/de/planmarshall/api/control/ReviewItemResource.java`
 - OBSERVED: `pm-api/src/test/java/de/planmarshall/api/control/ReviewResourceTest.java`
 - OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/ReviewDialogue.java`
+- OBSERVED: `pm-api/src/main/java/de/planmarshall/api/control/ReviewResource.java`
+- OBSERVED: `pm-api/src/main/java/de/planmarshall/api/control/DraftedPlan.java`
+- OBSERVED: `pm-api/src/main/java/de/planmarshall/api/control/ReviewReadBackResource.java`
+- OBSERVED: `pm-api/src/main/java/de/planmarshall/api/decision/DecisionAnsweredEvent.java`
+- OBSERVED: `pm-api/src/main/java/de/planmarshall/api/event/EventName.java`
+- OBSERVED: `pm-api/src/main/java/de/planmarshall/api/chat/ChatTurnRequest.java`
+- OBSERVED: `pm-api/src/main/java/de/planmarshall/api/chat/TurnRef.java`
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/WorkChatDialogue.java`
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/ChatRevisionText.java`
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/actions/WorkActionsClient.java`
+- OBSERVED: `pm-web-app/src/lib/views/ProjectOnboardingView.svelte`
 
 ## Dependencies and Sequencing
 

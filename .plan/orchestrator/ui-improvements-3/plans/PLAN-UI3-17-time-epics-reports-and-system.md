@@ -99,6 +99,7 @@ Plans F and G of the design review for the terminal, joined with the findings on
 ### Settle first
 
 - **Upgrading without a dialogue** (`--no-input`, `--now`): whether an option may remember the consent is not designed. Until it is, only the dialogue remembers it.
+- The arguments of `kit.updated` and `system.upgraded`, and `remember`, are the contract's since documentation #314. A cleanup that another client decides while the choice is open ends it with the line without a name (`26-cleanup.adoc:167`, #1062); the words come from PLAN-UI3-12.
 - Workers in the system view are busy, idle **or waiting on a harness's usage limit, with its reset time** (UC-SYS-2, documentation #303); `system.adoc#workers` knows the first two only and gets the line in the same change, in the words of `common.time.state.usage_limit`. The record and its mock come from PLAN-UI3-4. The design comes with PLAN-UI3-12.
 - A plan that waits for something nobody recorded (documentation #309, `02-local-api-resources.adoc#plan-time`; also sent to the running PLAN-UI3-4): `now`, a plan's row and `plan.wait_changed` carry `unmeasured: true`, and the unmeasured part names its states in `nodes[]`. The terminal shows such a plan as waiting, never as working, and the states with the unmeasured time. The members, the mock and the sentence come from PLAN-UI3-4, else from PLAN-UI3-8.
 - `total_seconds` of an ended item is not served: that column stays out.
