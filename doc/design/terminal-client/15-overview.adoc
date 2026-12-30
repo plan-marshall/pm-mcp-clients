@@ -599,7 +599,10 @@ The header's right side says when the connection to the runtime is lost:
 
 * While the event stream is open nothing says so; the counts stand there.
 * `✗ reconnecting` (`operator.frame.reconnecting`) stands in their place while it is not; the last
-  snapshot stays on screen and no row is removed for being unreachable.
+  snapshot stays on screen and no row is removed for being unreachable. A view opened without a
+  runtime has no snapshot: its body says once that the runtime does not answer, why that can be, and
+  `pm-operator runtime start starts it.` (`operator.refusal.unreachable`), never that the runtime
+  refused the request, and never twice for the two reads of the overview.
 
 * On reconnect the client reads the open level, the needs counters and the reports count again, and a
   level below when it is shown; it redraws when they have arrived. `✗ reconnecting` stays until every

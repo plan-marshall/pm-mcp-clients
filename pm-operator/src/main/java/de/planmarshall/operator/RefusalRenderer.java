@@ -11,6 +11,7 @@ package de.planmarshall.operator;
 
 import java.io.PrintWriter;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -29,11 +30,13 @@ import de.planmarshall.operator.tui.Style;
  * line with →), and the machine-readable error document {@code {"error":"<code>","message":"…"}} for
  * a run whose argv asks for JSON.
  * <p>
- * A refusal that carries a code prints the code's three texts. A refusal that carries no code says
- * what it is: a local condition prints its own text as the title, and both the cause and the fix are
- * the local ones; a 404 on a route the runtime does not know and a body that is no refusal at all
- * each print their own three lines. Only an unknown runtime refusal that carries a message is shown
- * with the runtime's message, behind the catalogue's prefix.
+ * A refusal that carries a code prints the code's three texts; a "not found" whose request named
+ * its subject prints the subject's texts instead, which name the id, its kind and the command that
+ * lists the kind. A refusal that carries no code says what it is: a local condition prints its own
+ * line and nothing below it; a 404 on a route the runtime does not know and a body that is no
+ * refusal at all each print their own three lines. A code this client does not know is printed as it
+ * is, with the status, and the runtime's message behind the catalogue's prefix where the body
+ * carries one. Colour is on the title line only: the arrow before a fix has no colour role.
  */
 public final class RefusalRenderer {
 
@@ -42,6 +45,9 @@ public final class RefusalRenderer {
     private static final String PREFIX = OperatorRefusedException.PREFIX_KEY;
     private static final String KEY_ERROR = "error";
     private static final String KEY_MESSAGE = "message";
+    private static final String KEY_STATUS = "status";
+    private static final String UNKNOWN = "operator.refusal.unknown";
+    private static final String PART_CAUSE_UNCODED = ".cause_uncoded";
 
     /** The shape of a wire code: a lowercase token, never a sentence a legacy body carries. */
     private static final Pattern CODE_SHAPED = Pattern.compile("[a-z0-9][a-z0-9_.-]*");
@@ -56,6 +62,10 @@ public final class RefusalRenderer {
     public static List<String> requiredKeys() {
         var keys = new ArrayList<String>();
         keys.add(PREFIX);
+        for (var part : List.of(OperatorRefusedException.PART_TITLE, OperatorRefusedException.PART_CAUSE,
+                            PART_CAUSE_UNCODED, OperatorRefusedException.PART_FIX)) {
+            keys.add(UNKNOWN + part);
+        }
         for (var kind : OperatorRefusedException.Kind.values()) {
             keys.addAll(kind.catalogueKeys());
         }
@@ -114,19 +124,59 @@ public final class RefusalRenderer {
      */
     public static List<String> linesOf(@Nullable String locale, OperatorRefusedException exception) {
         var kind = exception.kind();
+        var subject = exception.subjectKey();
+        if (subject != null) {
+            return partLines(locale, subject, exception.subjectParams());
+        }
         if (kind == OperatorRefusedException.Kind.RUNTIME) {
-            return renderLines(locale, exception.code(), exception.serverMessage(), exception.arguments());
+            return exception.code() != null
+                                ? renderLines(locale, exception.code(), exception.serverMessage(), exception.arguments())
+                                : unknownLines(locale, exception);
         }
         if (kind == OperatorRefusedException.Kind.LOCAL) {
             var text = exception.serverMessage() != null ? exception.serverMessage() : "";
-            return List.of(GLYPH_REFUSED + text,
-                                areaText(locale, kind, OperatorRefusedException.PART_CAUSE),
-                                GLYPH_FIX + areaText(locale, kind, OperatorRefusedException.PART_FIX));
+            return List.of(text.startsWith(GLYPH_REFUSED) ? text : GLYPH_REFUSED + text);
         }
         return List.of(
                             GLYPH_REFUSED + areaText(locale, kind, OperatorRefusedException.PART_TITLE),
                             areaText(locale, kind, OperatorRefusedException.PART_CAUSE),
                             GLYPH_FIX + areaText(locale, kind, OperatorRefusedException.PART_FIX));
+    }
+
+    /**
+     * The three lines of a refusal whose code this client does not know, or which names none: the
+     * code is printed as it is with the status, and the fix names the two commands that show which
+     * side is the older one. No line points at details the client cannot show.
+     */
+    private static List<String> unknownLines(@Nullable String locale, OperatorRefusedException exception) {
+        var message = exception.serverMessage();
+        var rawCode = exception.rawCode();
+        var coded = rawCode != null && CODE_SHAPED.matcher(rawCode).matches();
+        // A code is printed in the cause, so a message that only repeats it adds nothing to the title.
+        var title = message != null && !message.isBlank() && !(coded && message.equals(rawCode))
+                            ? MessageCatalogue.format(locale, PREFIX, Map.of()) + message
+                            : MessageCatalogue.format(locale, UNKNOWN + OperatorRefusedException.PART_TITLE, Map.of());
+        var cause = coded
+                            ? MessageCatalogue.format(locale, UNKNOWN + OperatorRefusedException.PART_CAUSE,
+                            Map.of("code", rawCode, KEY_STATUS, String.valueOf(exception.status())))
+                            : MessageCatalogue.format(locale, UNKNOWN + PART_CAUSE_UNCODED,
+                            Map.of(KEY_STATUS, String.valueOf(exception.status())));
+        return List.of(GLYPH_REFUSED + title, cause,
+                            GLYPH_FIX + MessageCatalogue.format(locale, UNKNOWN + OperatorRefusedException.PART_FIX, Map.of()));
+    }
+
+    /**
+     * @param locale the interface locale
+     * @param key    the catalogue key prefix of the three texts
+     * @param params the placeholder arguments of the texts
+     * @return the three lines of a refusal written to the three-text rule
+     */
+    private static List<String> partLines(@Nullable String locale, String key, Map<String, ?> params) {
+        var clean = sanitized(params);
+        return List.of(
+                            GLYPH_REFUSED + MessageCatalogue.format(locale, key + OperatorRefusedException.PART_TITLE, clean),
+                            MessageCatalogue.format(locale, key + OperatorRefusedException.PART_CAUSE, clean),
+                            GLYPH_FIX + MessageCatalogue.format(locale, key + OperatorRefusedException.PART_FIX, clean));
     }
 
     /**
@@ -183,13 +233,90 @@ public final class RefusalRenderer {
      */
     public static void renderParts(PrintWriter out, @Nullable String locale, Style style, String key,
                         Map<String, ?> params) {
-        out.println(style.paint(Style.Role.DANGER,
-                            GLYPH_REFUSED + MessageCatalogue.format(locale, key + OperatorRefusedException.PART_TITLE,
-                                                sanitized(params))));
-        out.println(MessageCatalogue.format(locale, key + OperatorRefusedException.PART_CAUSE, sanitized(params)));
-        out.println(style.paint(Style.Role.RUNNING,
-                            GLYPH_FIX + MessageCatalogue.format(locale, key + OperatorRefusedException.PART_FIX,
-                                                sanitized(params))));
+        printLines(out, partLines(locale, key, params), style);
+    }
+
+    /**
+     * Prints a refusal written to the three-text rule, its commands written as they are typed where
+     * the person is: with the program name as one shell command, without it inside the console.
+     *
+     * @param out     the writer of the refusal
+     * @param context the operator context
+     * @param key     the catalogue key prefix of the three texts
+     * @param params  the placeholder arguments of the texts
+     */
+    public static void renderParts(PrintWriter out, OperatorContext context, String key, Map<String, ?> params) {
+        printLines(out, here(context, partLines(context.locale(), key, params), texts(params)), OperatorStyle.of(context));
+    }
+
+    /**
+     * Prints a refusal this client finds itself in the one form: the {@code ✗} line with the text of
+     * {@code key}, and below it the {@code →} line with the text of {@code <key>.fix} where the
+     * catalogue holds one ({@code 03-dialogues.adoc#refusals}).
+     *
+     * @param err     the verb's error output
+     * @param context the operator context
+     * @param key     the catalogue key of the refusal's own line
+     * @param params  the placeholder arguments of the texts
+     */
+    public static void local(PrintWriter err, OperatorContext context, String key, Map<String, ?> params) {
+        var locale = context.locale();
+        var clean = sanitized(params);
+        var lines = new ArrayList<String>();
+        lines.add(marked(MessageCatalogue.format(locale, key, clean)));
+        var fixKey = key + OperatorRefusedException.PART_FIX;
+        if (MessageCatalogue.hasKey(locale, fixKey)) {
+            lines.add(GLYPH_FIX + MessageCatalogue.format(locale, fixKey, clean));
+        }
+        printLines(err, here(context, lines, texts(params)), OperatorStyle.of(context));
+    }
+
+    /**
+     * Prints an already worded refusal of this client in the one form: the {@code ✗} line.
+     *
+     * @param err     the verb's error output
+     * @param context the operator context
+     * @param line    the refusal's text in the operator's locale
+     */
+    public static void localLine(PrintWriter err, OperatorContext context, String line) {
+        printLines(err, List.of(marked(line)), OperatorStyle.of(context));
+    }
+
+    /** @return the line with the refusal's mark in front, once */
+    private static String marked(String line) {
+        return line.startsWith(GLYPH_REFUSED) ? line : GLYPH_REFUSED + line;
+    }
+
+    /**
+     * @param values what the lines were given: the commands of the catalogue are written for the
+     *               place the person is in, a value stays as it came
+     */
+    private static List<String> here(OperatorContext context, List<String> lines, Collection<String> values) {
+        return lines.stream().map(line -> CommandWords.here(context, line, values)).toList();
+    }
+
+    /** @return the texts among the values, as a line holds them */
+    private static List<String> texts(Map<String, ?> values) {
+        return sanitized(values).values().stream().filter(String.class::isInstance).map(String.class::cast).toList();
+    }
+
+    /** @return what the operator typed and what the runtime said, as the lines of the refusal hold them */
+    private static List<String> valuesOf(OperatorRefusedException exception) {
+        var values = new ArrayList<>(texts(exception.subjectParams()));
+        values.addAll(texts(exception.arguments()));
+        var message = exception.serverMessage();
+        if (message != null) {
+            values.add(message);
+            values.add(TerminalSanitizer.sanitizeLine(message).strip());
+        }
+        return values;
+    }
+
+    /** Prints the lines of one refusal: the title line in the danger role, every other line plain. */
+    private static void printLines(PrintWriter out, List<String> lines, Style style) {
+        for (var line : lines) {
+            out.println(line.startsWith(GLYPH_REFUSED) ? style.paint(Style.Role.DANGER, line) : line);
+        }
         out.flush();
     }
 
@@ -220,10 +347,7 @@ public final class RefusalRenderer {
      */
     public static void render(PrintWriter out, @Nullable String locale, @Nullable ApiErrorCode code,
                         @Nullable String serverMessage, Map<String, ?> arguments, Style style) {
-        for (var line : renderLines(locale, code, serverMessage, arguments)) {
-            out.println(line.startsWith(GLYPH_REFUSED) ? style.paint(Style.Role.DANGER, line) : line);
-        }
-        out.flush();
+        printLines(out, renderLines(locale, code, serverMessage, arguments), style);
     }
 
     /**
@@ -244,10 +368,20 @@ public final class RefusalRenderer {
      */
     public static void render(PrintWriter out, @Nullable String locale, OperatorRefusedException exception,
                         Style style) {
-        for (var line : linesOf(locale, exception)) {
-            out.println(line.startsWith(GLYPH_REFUSED) ? style.paint(Style.Role.DANGER, line) : line);
-        }
-        out.flush();
+        printLines(out, linesOf(locale, exception), style);
+    }
+
+    /**
+     * Renders an {@link OperatorRefusedException} for the place the person is in: the commands its
+     * texts name carry the program name as one shell command and none inside the console.
+     *
+     * @param out       the writer
+     * @param context   the operator context
+     * @param exception the refusal
+     */
+    public static void render(PrintWriter out, OperatorContext context, OperatorRefusedException exception) {
+        printLines(out, here(context, linesOf(context.locale(), exception), valuesOf(exception)),
+                            OperatorStyle.of(context));
     }
 
     /**

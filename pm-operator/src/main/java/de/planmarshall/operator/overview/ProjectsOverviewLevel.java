@@ -285,6 +285,15 @@ List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
     }
 
     /**
+     * @return whether two refused reads say the same, as when the runtime answers neither: the level
+     *         then says it once ({@code 15-overview.adoc}, a view opened without a runtime)
+     */
+    private static boolean saysTheSame(LoadRefusal refusal, @Nullable LoadRefusal other) {
+        return other != null && refusal.title().equals(other.title()) && refusal.cause().equals(other.cause())
+                            && refusal.fix().equals(other.fix());
+    }
+
+    /**
      * Builds the visible rows for a terminal of the given size and the unfolded groups.
      *
      * @param locale   the target locale
@@ -300,7 +309,7 @@ List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
         if (projectsRefusal != null) {
             rows.addAll(projectsRefusal.rows());
         }
-        if (needsRefusal != null) {
+        if (needsRefusal != null && !saysTheSame(needsRefusal, projectsRefusal)) {
             rows.addAll(needsRefusal.rows());
         }
         var bands = new ArrayList<Band>();

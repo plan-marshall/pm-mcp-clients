@@ -1032,10 +1032,12 @@ final class StatusCommand implements Callable<Integer> {
 
     private int notRunning() {
         var out = spec.commandLine().getOut();
-        out.println(json
-                            ? NOT_RUNNING_JSON
-                            : MessageCatalogue.get(context.clientEnvironment().locale(),
-                            "operator.runtime.status_not_running"));
+        var locale = context.clientEnvironment().locale();
+        out.println(json ? NOT_RUNNING_JSON : MessageCatalogue.get(locale, "operator.runtime.status_not_running"));
+        if (!json) {
+            // The line that says how to get it back (25-system.adoc, the runtime is not running).
+            out.println(CommandWords.here(context, MessageCatalogue.get(locale, "operator.system.not_running")));
+        }
         out.flush();
         return 0;
     }

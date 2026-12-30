@@ -24,6 +24,7 @@ import java.util.Map;
 
 import de.planmarshall.api.http.HttpResponse;
 import de.planmarshall.api.resource.ApiErrorCode;
+import de.planmarshall.operator.tui.Style;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -148,10 +149,8 @@ class RefusalRendererTest {
     void localRefusalIsNoUnknownCode() {
         var ex = new OperatorRefusedException(Generators.letterStrings(5, 12).next() + " unreachable");
         var lines = RefusalRenderer.linesOf("en", ex);
-        assertEquals(3, lines.size());
+        assertEquals(1, lines.size());
         assertFalse(lines.get(0).contains("The runtime refused"), lines.get(0));
-        assertFalse(lines.get(1).contains("code this client does not know"), lines.get(1));
-        assertFalse(lines.get(2).contains("Update the client"), lines.get(2));
     }
 
     @Test
@@ -226,8 +225,8 @@ class RefusalRendererTest {
 
         assertEquals(List.of(
                             "✗ The runtime refused: " + sentence,
-                            "The refusal carries a code this client does not know.",
-                            "→ Update the client and try again; if the refusal stays, look at the details."), lines);
+                            "The answer has the status 500 and names no code.",
+                            "→ pm-operator --version and pm-operator status show both versions; update the older one."), lines);
     }
 
     @Test
@@ -262,6 +261,60 @@ class RefusalRendererTest {
                 assertFalse(line.toLowerCase(Locale.ROOT).contains("audit"), line);
             }
         }
+    }
+
+    @Test
+    @DisplayName("the arrow before a fix carries no colour, in the three-text form too (CR2-398)")
+    void fixLineIsNotPainted() {
+        var id = Generators.letterStrings(4, 10).next();
+        var written = new StringWriter();
+
+        RefusalRenderer.renderParts(new PrintWriter(written), "en", Style.enabled(),
+                            "operator.plan.not_found", Map.of("id", id));
+
+        var lines = written.toString().lines().toList();
+        assertEquals(3, lines.size(), written.toString());
+        assertTrue(lines.get(0).contains("\u001b["), lines.get(0));
+        assertTrue(lines.get(2).startsWith("\u2192 "), lines.get(2));
+        assertFalse(lines.get(2).contains("\u001b["), lines.get(2));
+    }
+
+    @Test
+    @DisplayName("a local refusal is its own line and nothing below it (CR2-216)")
+    void localRefusalIsOneLine() {
+        var text = Generators.letterStrings(5, 15).next();
+
+        var lines = RefusalRenderer.linesOf("en", new OperatorRefusedException(text));
+
+        assertEquals(List.of("\u2717 " + text), lines);
+    }
+
+    @Test
+    @DisplayName("a code this client does not know is printed as it is, with the status (CR2-272)")
+    void unknownCodeIsPrintedWithItsStatus() {
+        var code = "x_" + Generators.letterStrings(5, 15).next().toLowerCase(Locale.ROOT);
+        var refusal = new OperatorRefusedException("sweep", new HttpResponse(409, "application/json",
+                            ("{\"error\":\"" + code + "\"}").getBytes(StandardCharsets.UTF_8)));
+
+        assertEquals(List.of("\u2717 The runtime refused the request",
+                                                "Its code is " + code + " (status 409); this client does not know it.",
+                                                "\u2192 pm-operator --version and pm-operator status show both versions; update the older one."),
+                            RefusalRenderer.linesOf("en", refusal));
+        assertEquals(List.of("\u2717 Die Runtime hat die Anfrage abgelehnt",
+                                                "Ihr Code ist " + code + " (Status 409); dieser Client kennt ihn nicht.",
+                                                "\u2192 pm-operator --version und pm-operator status zeigen beide Versionen; aktualisiere die ältere."),
+                            RefusalRenderer.linesOf("de", refusal));
+    }
+
+    @Test
+    @DisplayName("a refusal without a code says so with the status (CR2-272)")
+    void uncodedRefusalNamesTheStatus() {
+        var refusal = new OperatorRefusedException("sweep", new HttpResponse(409, "application/json",
+                            "{}".getBytes(StandardCharsets.UTF_8)));
+
+        var lines = RefusalRenderer.linesOf("en", refusal);
+
+        assertEquals("The answer has the status 409 and names no code.", lines.get(1));
     }
 
     private static void assertNoLeaks(List<String> lines) {

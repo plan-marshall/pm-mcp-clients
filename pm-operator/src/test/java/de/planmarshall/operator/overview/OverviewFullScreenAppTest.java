@@ -54,7 +54,6 @@ import de.planmarshall.api.overview.NeedsOperatorItem;
 import de.planmarshall.api.overview.NeedsOperatorKind;
 import de.planmarshall.api.overview.NeedsOperatorPage;
 import de.planmarshall.api.overview.ProjectDetailResponse;
-import de.planmarshall.api.resource.ErrorTexts;
 import de.planmarshall.api.system.SystemWindow;
 import de.planmarshall.api.testsupport.FakeRuntimeServer;
 import de.planmarshall.api.testsupport.RuntimeFixture;
@@ -1495,7 +1494,7 @@ class OverviewFullScreenAppTest {
         // (coverage-fix: drillDownWorkItem refused plan; it opened a made-up plan level before).
         assertTrue(handler.handle(TuiKeyAction.OPEN));
         assertEquals(TuiLevel.Kind.PROJECT_BY_PLAN, app.stack().level().kind());
-        assertEquals(ErrorTexts.title("en", "not_found") + " " + ErrorTexts.cause("en", "not_found"),
+        assertEquals("The runtime refused the request Its code is not_found (status 404); this client does not know it.",
                             app.buildScreen().status());
     }
 
@@ -1514,7 +1513,7 @@ class OverviewFullScreenAppTest {
         assertTrue(handler.handle(TuiKeyAction.OPEN));
 
         assertEquals(TuiLevel.Kind.ENDED, app.stack().level().kind());
-        assertEquals(ErrorTexts.title("en", "not_found") + " " + ErrorTexts.cause("en", "not_found"),
+        assertEquals("The runtime refused the request Its code is not_found (status 404); this client does not know it.",
                             app.buildScreen().status());
     }
 

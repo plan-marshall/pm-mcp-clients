@@ -191,7 +191,7 @@ class RolesCommandTest {
         fixture.start((request, response) -> response.json(404, "{\"error\":\"scope_not_found\"}"));
 
         assertEquals(1, execute("", "roles", "show", "missing"));
-        assertTrue(err.toString().contains("Role missing not found."), err.toString());
+        assertTrue(TestText.plain(err.toString()).contains("✗ No role called missing"), err.toString());
     }
 
     @Test
@@ -488,7 +488,7 @@ class RolesCommandTest {
 
         assertEquals(1, execute("", "roles", "qualify", "implementer", "--yes"));
 
-        assertTrue(err.toString().contains("The runtime refused: internal"), err.toString());
+        assertTrue(err.toString().contains("Its code is internal (status 500)"), err.toString());
     }
 
     @Test
