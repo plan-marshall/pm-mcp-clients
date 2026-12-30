@@ -125,6 +125,7 @@ On the operator's word ("yes"). Nine read-only sub-agents located 776 findings i
 | 24 | The designer shows what leads where (the operator, 2026-12-29; beyond the ten) | 45 | 7, 12 |
 | 23 | One syntax, one set of tokens, and an audit that sees every state (the operator, 2026-12-28; beyond the ten) | 170, in three pull requests | 13 |
 | 26 | What PLAN-UI3-11 left: nothing typed is lost, and the start says what it sends (2026-12-30; beyond the ten) | 50 | 11 |
+| 27 | What PLAN-UI3-10 left: the machine's setup and settings do what they say (2026-12-30; beyond the ten) | 65 | 10, 26 |
 
 - [2026-12-28] The files in the table are those of the cut. With the findings of the code audits 5, 7, 8, 9, 10, 11, 12, 15 and 16 come to about 90 to 115 and 22 to about 160: there the audit's deliverable is a pull request of its own. Each spec states its number.
 - [2026-12-28] The follow-ups of the T3 Code comparison add about 10 files to 4, 12 to 9, 15 to 12, 6 to 16 and 5 to 17, and one each to 7 and 20; the recording limit adds about 13 more to 9 and 2 to 18. In 9, 12, 16 and 17 they go with the audit's pull request.
@@ -136,9 +137,9 @@ On the operator's word ("yes"). Nine read-only sub-agents located 776 findings i
 
 ## Queue annotations
 
-- PLAN-UI3-1, -2, -5, -6, -11 and -14 have shipped: `landings/`. Their annotations and the note on the message of PLAN-UI3-2 are in `history.md:200-207`.
+- PLAN-UI3-1, -2, -5, -6, -10, -11 and -14 have shipped: `landings/`. Their annotations and the note on the message of PLAN-UI3-2 are in `history.md:200-207`.
 - PLAN-UI3-3 (parked, 2026-12-27, on the operator's word) — WS-03, five deliverables, about 60 files, in `cuioss/cui-workflow`: what this epic repairs and designs anew is carried over to the copied controls and the viewer. It waits for the web plans of this epic, is then completed from their landings and handed to the orchestrator there. It depends on PLAN-UI3-5 to -13, on -23 and on -24.
-- PLAN-UI3-26 shares `StartView.svelte` and `DecomposeAgainDialog.svelte` with the open third part of PLAN-UI3-10 (#1059): the later one merges `main`.
+- PLAN-UI3-12 shares six code files each with PLAN-UI3-4 and PLAN-UI3-26 (the mock engine, `client.ts`, three tests; four views): starting it beside them is the operator's decision.
 
 ## Decisions
 
@@ -190,6 +191,11 @@ On the operator's word ("yes"). Nine read-only sub-agents located 776 findings i
   - The catalogues in the web app join PLAN-UI3-21, which brings their contract and mock, and not a plan of their own. PLAN-UI3-13 does not wait for it.
   - The message asks to attach the points once the engine has its part. Not followed: they are built against the mock now, like everything of this epic.
   - Nothing staged for `scan_toolchains` (goes with `kit`), `bundle_drift` (needs the design of the bundles; CC-105 in PLAN-UI3-21), `harness_id` in the profiles (its package `harness-decision-log-hold-names`, PLAN-UI3-21), the flags of `project add` and the launcher (`exec-hardening`), Mermaid through `pele` (`diagrams`, blocked).
+- 2026-12-30 — The operator: "analyze, cleanup, condense, handle-open, land and emit" (second of the day): PLAN-UI3-10 landed. Ten of its twelve majors and the minors beside them are one new plan, PLAN-UI3-27, on the standing rule for leftovers; two belong to the decision view and are deliverable 14 of PLAN-UI3-9.
+- 2026-12-30 — Decided by the orchestrator (`handle-open`, threshold 69), the eleven questions of the landing of PLAN-UI3-10:
+  - Built in PLAN-UI3-27: `github.consent`, and with it `github.check` and `sonar.key`, go, because the engine's catalogue has the `providers.*` states only (85); _Open the machine settings_ goes where _Continue_ leads to the same place (85); the automatic run moves the step bar, as `onboarding-steps-4-7.adoc` (_The Run_) says (75); the mock's review marks both departures (85); a store kind gets words on a later run without a list, and the act that keeps the value stays (75).
+  - Settled by the documents: the badge reads `setup 1/8` before the first step is done (`05-transcripts-entry.adoc:220`) (95); the first look shows no origin and no "Why?" (WR2-184), as designed (90); _List every action_ opens in place and waits for a state that serves the list (90); when a changed form is discarded while the question stands, it closes as _Leave_, as documented (80).
+  - Asks to core, not filed: a way to remember one of the two consents of `catalogue.consent`, which "each answered on its own" already asks for (80); the time so far and a link to leave `catalogue.advise` and `roles.propose`, both drawn in _Model at Work_ (85).
 
 ## Open Defects
 
@@ -227,7 +233,7 @@ On the operator's word ("yes"). Nine read-only sub-agents located 776 findings i
 - From #1052, for this repository but not for this epic's plans: the shipped profiles `opencode.json` and `claude.json` let a worker write where the harness keeps its programs (`~/.cache/opencode`, `~/.local/share/claude`); two more checks of the launcher go to `exec-hardening`, after the engine knows their key. Trigger: the engine's schema has `headless.helpers` and `headless.cache_home`; then the two resources change with the plan that reads them.
   [keep: owed_outside — the engine's members come first]
 
-- Asks to core and the daemon from the landing of PLAN-UI3-11 (15 points, section c of its message in `inbox/archive/`), and `open_entries` of a project, which no record has. Nothing is filed. Trigger: the operator's word; best together with those of the next landings.
+- Asks to core and the daemon from the landing of PLAN-UI3-11 (15 points, section c of its message in `inbox/archive/`), and `open_entries` of a project, which no record has. From PLAN-UI3-10 the section _Asks_ of its message (some 50 members of the setup's states and the settings record that only the mock serves), the two asks of its questions (_Decisions_, 2026-12-30), and two of its analysis: what tells a client that a state belongs to a later run (`onboard_run`), and `consent_id` in the record of a consent. Nothing is filed. Trigger: the operator's word; best together with those of the next landings.
   [keep: open_item — filing needs the operator's word]
 
 - From `ui-improvements-2` (archived 2026-12-29), owned by plan-marshall and not checked again: `executor-skew` answers `could_not_check` in a runbook lane on opencode; token counts and the version are missing on opencode. The Sonar credential cannot change the state of an issue (HTTP 400), so findings are repaired in the code. Trigger: a plan meets one of them.
@@ -235,6 +241,9 @@ On the operator's word ("yes"). Nine read-only sub-agents located 776 findings i
 
 - Checks only a person can do, at the end of the web and the terminal plans (the operator, 2026-12-15): VD-V-10 and the tasks T1 to T5 with a person who has not seen the app; CLI-VD-V-07, CLI-UX-V-07, CLI-CC-V-07 and CLI-CC-V-03; UX-V-08 and CC-V-04; one look at the rail, the palette, the plan tree and the designer at 1440, 1024 and 390 px in both languages and themes, with the speed of the designer's editor in a long text. Trigger: PLAN-UI3-13 and PLAN-UI3-22 have landed.
   [keep: open_item — needs a person]
+
+- `main` fails now and then in `ActVerbsTest.reasonArrivesAsTyped`: `\E` loses its backslash at every prompt of the terminal. #1058 (PLAN-UI3-15, part 3) repairs it. Trigger: #1058 has merged; then this entry goes.
+  [keep: live_plan_not_carrying — the repair is in the open pull request, not in the spec]
 
 > ↪ Archived to history.md § "Settled entries moved 2026-12-29, after the landing of PLAN-UI3-14" — `StartScriptTest` and ADR 003, decided on 2026-12-29
 

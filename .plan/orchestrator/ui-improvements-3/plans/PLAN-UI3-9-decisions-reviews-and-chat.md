@@ -174,6 +174,11 @@ The screens where a person answers. Today the question can change under the hand
    - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing, pm-dev-frontend:javascript
    - Persona: plan-marshall:persona-implementer
    - Done when: a contract test reads each member, and an answer without it; against the mock, in both clients unless one is named: a review with two drafted plans, closed and opened again, shows each under its item and stages the right one; the mark of the chat is there in a second browser; a decision answered in another browser names that browser in the web app; a message to a chat that was replaced is refused, keeps its text and says why; a chat in finalize after the merge offers no revision and one before it does; a turn with a task of another plan is read and leads to that plan; the chat of a setup that waits on the second of two open decisions opens on the second (evidence order: `test-first`).
+14. **A typed answer is not lost without a question**
+   - What: Left by PLAN-UI3-10 (WR2-033, read at `0210c599f`): the guard of the decision view knows the notes only (`DecisionView.svelte:835`, `noteUnsent` over `partNotes`), so an answer typed under "In your own words" (`ownWordsTexts`) goes with the next click in the rail. And _Close_ of a decision opened in place on a plan's page (`PlanView.svelte`, `closeInPlace`) asks nobody, although `components-fields.adoc:115` says that closing asks.
+   - Skills: pm-dev-frontend:javascript
+   - Persona: plan-marshall:persona-implementer
+   - Done when: with a typed answer, with a typed note, and with both, leaving by the rail and by _Close_ in place asks once; _Stay_ keeps the text, _Leave_ goes on once; an answered decision asks nothing (evidence order: `test-first`).
 
 ### Settle first
 

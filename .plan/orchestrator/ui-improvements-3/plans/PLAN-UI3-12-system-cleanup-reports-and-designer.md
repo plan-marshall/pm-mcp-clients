@@ -183,6 +183,7 @@ The runtime serves the facts, the screens leave them out: who asked for a stop, 
 
 ### Settle first
 
+- **PLAN-UI3-10 has landed** (#1049, #1054, #1059, 2026-12-30). `SettingsView.svelte` and `MockRuntimeEngine.java` have changed much: the lines named here are older than that. The settings withdraw a consent by its kind for every project; PLAN-UI3-27 moves that to `DELETE /api/v1/machine/consents/{consent_id}`. Deliverable 10 adds its kinds to the list as it is and does not rebuild the withdrawal.
 - **Order of the parts:** deliverable 10 goes into the first pull request, or one of its own before the others: its kinds should be on `main` before the engine sends them.
 - **A consent of an unknown kind in the list** is decided (the operator, 2026-12-29, in the session of `ui-improvements-2`: "agreed: a row with its technical name"): it is a row with its wire name that can be withdrawn, in both clients. Leaving it out would hide a permission that was given. Deliverable 10 writes the rule into `consents.adoc#remembered` and builds the web app's row; the terminal's is in PLAN-UI3-18, deliverable 6.
 - The parameters of the two report subjects are the contract's since documentation #314 (`02-local-api-resources.adoc#reports`): `item` and `release` (a pin travels in `release`), and `result` with `version` or `reason`. The row of the upgrade's route names `remember` too. Neither is an ask any more.
