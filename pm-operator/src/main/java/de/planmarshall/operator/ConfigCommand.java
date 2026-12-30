@@ -948,7 +948,7 @@ public final class ConfigCommand implements Callable<Integer> {
                                                 : "operator.command.pm_operator_config_aspect",
                             Map.of(ASPECT, aspect));
         RefusalRenderer.renderParts(err, locale, OperatorStyle.of(context), "operator.config.set_refused",
-                            Map.of("key", key, ASPECT, aspect, "command", command));
+                            Map.of("key", key, ASPECT, aspect, COMMAND, command));
         return PmOperator.EXIT_FAILURE;
     }
 
