@@ -1972,7 +1972,7 @@ class PlanCommandTest {
             var refused = aspect + " = " + value + " wird abgelehnt; nichts wurde geändert.";
             assertAll(
                                 () -> assertEquals(1, code, out.toString()),
-                                () -> assertTrue(err.toString().lines().anyMatch(refused::equals), err.toString()),
+                                () -> assertTrue(err.toString().lines().anyMatch(("\u2717 " + refused)::equals), err.toString()),
                                 () -> assertFalse(err.toString().contains("der Wert passt nicht"), err.toString()),
                                 () -> assertFalse(err.toString().contains("is refused"), err.toString()));
         }
@@ -2035,7 +2035,7 @@ class PlanCommandTest {
             var refused = aspect + " = " + value + " wird abgelehnt; nichts wurde geändert.";
             assertAll(
                                 () -> assertEquals(1, code, out.toString()),
-                                () -> assertTrue(err.toString().lines().anyMatch(refused::equals), err.toString()),
+                                () -> assertTrue(err.toString().lines().anyMatch(("\u2717 " + refused)::equals), err.toString()),
                                 () -> assertFalse(out.toString().contains("abgelehnt"), out.toString()));
         }
 
@@ -2049,7 +2049,7 @@ class PlanCommandTest {
             var refused = aspect + " = " + value + " wird abgelehnt; nichts wurde geändert.";
             assertAll(
                                 () -> assertEquals(1, code, out.toString()),
-                                () -> assertTrue(err.toString().lines().anyMatch(refused::equals), err.toString()),
+                                () -> assertTrue(err.toString().lines().anyMatch(("\u2717 " + refused)::equals), err.toString()),
                                 () -> assertFalse(out.toString().contains("abgelehnt"), out.toString()));
         }
 
@@ -2064,7 +2064,7 @@ class PlanCommandTest {
             var refused = unknown + " = " + value + " wird abgelehnt; nichts wurde geändert.";
             assertAll(
                                 () -> assertEquals(1, code, out.toString()),
-                                () -> assertTrue(err.toString().lines().anyMatch(refused::equals), err.toString()),
+                                () -> assertTrue(err.toString().lines().anyMatch(("\u2717 " + refused)::equals), err.toString()),
                                 () -> assertFalse(err.toString().contains("der Wert passt nicht"), err.toString()));
         }
 
@@ -2097,7 +2097,7 @@ class PlanCommandTest {
             var refused = aspect + " = " + value + " wird abgelehnt; nichts wurde geändert.";
             assertAll(
                                 () -> assertEquals(1, code, out.toString()),
-                                () -> assertTrue(err.toString().lines().anyMatch(refused::equals), err.toString()),
+                                () -> assertTrue(err.toString().lines().anyMatch(("\u2717 " + refused)::equals), err.toString()),
                                 () -> assertFalse(err.toString().contains("keiner von"), err.toString()),
                                 () -> assertFalse(err.toString().contains("is refused"), err.toString()),
                                 () -> assertFalse(out.toString().contains("abgelehnt"), out.toString()));
@@ -2115,7 +2115,7 @@ class PlanCommandTest {
                                 + "nichts wurde geändert.";
             assertAll(
                                 () -> assertEquals(1, code, out.toString()),
-                                () -> assertTrue(err.toString().lines().anyMatch(refused::equals), err.toString()),
+                                () -> assertTrue(err.toString().lines().anyMatch(("\u2717 " + refused)::equals), err.toString()),
                                 () -> assertFalse(err.toString().contains("keiner von"), err.toString()),
                                 () -> assertFalse(err.toString().contains("is refused"), err.toString()),
                                 () -> assertFalse(out.toString().contains("abgelehnt"), out.toString()));
