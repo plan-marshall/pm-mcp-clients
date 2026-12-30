@@ -94,7 +94,8 @@ final class HeldPrompt {
     /** Whether a change arrived while a check was asked: one more check follows it then, never a queue of them. */
     private final AtomicBoolean checkOwed = new AtomicBoolean();
     /** Told each time a change was taken up: its check was started, or is owed to the one still asked. */
-    private Runnable taken = () -> { };
+    private Runnable taken = () -> {
+    };
     private final BlockingQueue<Signal> signals = new LinkedBlockingQueue<>();
     /** Whether a change waits to be read, so that a run of events is read once. */
     private final AtomicBoolean changePending = new AtomicBoolean();
@@ -156,7 +157,8 @@ final class HeldPrompt {
      */
     static Outcome askWhileOpen(WorkActionsClient client, String kind, String address, Row row,
                         AtomicReference<@Nullable Map<String, Object>> closing, BooleanSupplier released) {
-        return askWhileOpen(client, kind, address, row, closing, released, () -> { });
+        return askWhileOpen(client, kind, address, row, closing, released, () -> {
+        });
     }
 
     /**

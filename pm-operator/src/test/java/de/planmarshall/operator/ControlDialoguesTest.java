@@ -895,7 +895,7 @@ class ControlDialoguesTest {
         assertAll(
                             () -> assertEquals(0, code, text),
                             () -> assertTrue(text.contains(
-                                                "Yes sends the act, and it cannot be taken back; no sends nothing, and the hold stays."),
+                                                                    "Yes sends the act, and it cannot be taken back; no sends nothing, and the hold stays."),
                                                 text),
                             () -> assertFalse(text.contains("the plan stays held"), text),
                             () -> assertTrue(server.requests().stream().noneMatch(request -> "POST".equals(request.method())),

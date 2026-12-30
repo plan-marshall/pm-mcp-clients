@@ -521,7 +521,7 @@ class DialogueRepairTest {
             assertAll(
                                 () -> assertEquals(0, code, text() + err),
                                 () -> assertTrue(out.toString().contains(
-                                                    "\u001b[32m\u2713\u001b[0m Q-1: you asked the plan to think again."),
+                                                                        "\u001b[32m\u2713\u001b[0m Q-1: you asked the plan to think again."),
                                                     out.toString()));
         }
 

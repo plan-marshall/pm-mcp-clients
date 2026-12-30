@@ -609,7 +609,7 @@ public final class ConfigCommand implements Callable<Integer> {
      *                {@code null} where the verb was built without it, so that no level is known
      */
     private record Shown(String locale, @Nullable String project, @Nullable String plan, boolean console,
-                        @Nullable CommandLine config) {
+    @Nullable CommandLine config) {
 
         String level() {
             if (plan != null) {
