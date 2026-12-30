@@ -101,7 +101,7 @@ class PrintedWideColumnsTest {
                             () -> assertTrue(rows.getFirst().startsWith("  1 "), rows.getFirst()),
                             () -> assertTrue(rows.getLast().startsWith("100 "), rows.getLast()),
                             () -> assertTrue(rows.stream().allMatch(row -> row.endsWith(command)
-                                                && commandStart(row, command) == firstCommandStart),
+                                                                    && commandStart(row, command) == firstCommandStart),
                                                 String.join("\n", rows)));
     }
 
