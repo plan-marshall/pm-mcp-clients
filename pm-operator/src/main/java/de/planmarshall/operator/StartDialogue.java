@@ -279,11 +279,7 @@ final class StartDialogue {
                 return ready();
             }
             case COMMITTED, EPIC_COMMITTED -> {
-                if (adopted) {
-                    followAdopted();
-                    return OptionalInt.of(EXIT_OK);
-                }
-                return OptionalInt.of(committed(current));
+                return OptionalInt.of(afterCommit(current));
             }
             case RECIPE, RECIPE_CHOOSE -> recipeChoice();
             case RECIPE_PARAMETERS -> recipeParameters();
@@ -845,6 +841,15 @@ final class StartDialogue {
         }
         state = answer;
         return OptionalInt.empty();
+    }
+
+    /** @return the exit code of a start that is committed: an adopted epic is followed, any other is reported */
+    private int afterCommit(StartStateResource current) throws IOException {
+        if (adopted) {
+            followAdopted();
+            return EXIT_OK;
+        }
+        return committed(current);
     }
 
     /**

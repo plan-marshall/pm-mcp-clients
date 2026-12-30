@@ -87,6 +87,7 @@ public final class ProjectCommand implements Callable<Integer> {
 
     /** The exit code of a run that stopped before its done state (01-commands.adoc#exit-codes). */
     static final int EXIT_NEEDS_INPUT = 3;
+    private static final String PILOT_OPTION = "--pilot";
 
     private final OperatorContext context;
 
@@ -236,7 +237,7 @@ public final class ProjectCommand implements Callable<Integer> {
                             description = "Checkout path to enrol; the working directory by default")
         String path = ".";
 
-        @Option(names = "--pilot", description = "Enrol the project in pilot mode (the lifecycle gate)")
+        @Option(names = PILOT_OPTION, description = "Enrol the project in pilot mode (the lifecycle gate)")
         boolean pilot;
 
         @Option(names = "--no-input", description = HelpTexts.NO_INPUT)
@@ -256,7 +257,7 @@ public final class ProjectCommand implements Callable<Integer> {
 
             if (noInput && !pilot) {
                 err.println(MessageCatalogue.format(locale, "operator.common.needs_choice",
-                                    Map.of("option", "--pilot")));
+                                    Map.of("option", PILOT_OPTION)));
                 err.flush();
                 return EXIT_NEEDS_INPUT;
             }
@@ -291,14 +292,14 @@ public final class ProjectCommand implements Callable<Integer> {
                 var finalFrame = dialogue.run();
                 if (pilot && !pilotUsed.get()) {
                     out.println(MessageCatalogue.format(locale, "operator.config.argument_unused",
-                                        Map.of("argument", "--pilot")));
+                                        Map.of("argument", PILOT_OPTION)));
                 }
                 out.flush();
                 return finalFrame.isFinal() ? 0 : EXIT_NEEDS_INPUT;
             } catch (StartPrompt.MissingInputException missing) {
                 if (pilot && !pilotUsed.get()) {
                     out.println(MessageCatalogue.format(locale, "operator.config.argument_unused",
-                                        Map.of("argument", "--pilot")));
+                                        Map.of("argument", PILOT_OPTION)));
                 }
                 return stopAtMissingInput(out, locale, missing, started);
             } catch (StartPrompt.StartLeftException left) {

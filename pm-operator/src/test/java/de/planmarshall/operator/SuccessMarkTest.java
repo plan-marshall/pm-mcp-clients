@@ -93,10 +93,10 @@ class SuccessMarkTest {
 
     @ParameterizedTest(name = "[{0}] -> [{1}]")
     @CsvSource(delimiter = '|', ignoreLeadingAndTrailingWhitespace = false, value = {
-        "\u2713 stored|\u001b[32m\u2713\u001b[0m stored",
-        "stored|\u001b[32m\u2713\u001b[0m stored",
-        "  \u2713 stored|  \u001b[32m\u2713\u001b[0m stored",
-        "  stored|  \u001b[32m\u2713\u001b[0m stored"})
+                        "\u2713 stored|\u001b[32m\u2713\u001b[0m stored",
+                        "stored|\u001b[32m\u2713\u001b[0m stored",
+                        "  \u2713 stored|  \u001b[32m\u2713\u001b[0m stored",
+                        "  stored|  \u001b[32m\u2713\u001b[0m stored"})
     @DisplayName("the helper paints the leading mark, adds it where the text has none, and keeps the indentation")
     void helperPaintsTheLeadingMark(String line, String expected) {
         assertEquals(expected, OperatorStyle.done(line, Style.enabled()));
@@ -114,7 +114,7 @@ class SuccessMarkTest {
 
     @Test
     @DisplayName("project favourite prints its success with the mark in the done role")
-    void projectFavourite() throws IOException {
+    void projectFavourite() throws Exception {
         int code = execute("xterm-256color", "project", "favourite", project);
 
         assertAll(
@@ -124,7 +124,7 @@ class SuccessMarkTest {
 
     @Test
     @DisplayName("config set prints its success with the mark in the done role")
-    void configSet() throws IOException {
+    void configSet() throws Exception {
         int code = execute("xterm-256color", "config", "set", "custom.timeout", "60");
 
         assertAll(
@@ -134,7 +134,7 @@ class SuccessMarkTest {
 
     @Test
     @DisplayName("a terminal without attributes gets the mark without a sequence")
-    void dumbTerminalIsPlain() throws IOException {
+    void dumbTerminalIsPlain() throws Exception {
         int code = execute("dumb", "project", "favourite", project);
 
         assertAll(

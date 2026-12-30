@@ -14,7 +14,6 @@ import java.util.List;
 import java.util.Objects;
 import java.util.regex.Pattern;
 import lombok.experimental.UtilityClass;
-
 import org.jline.utils.WCWidth;
 
 /**
@@ -28,12 +27,13 @@ import org.jline.utils.WCWidth;
  *     ({@code → fix}, {@code ✗ title}, {@code - item}) continues below its text.</li>
  * <li>A command ({@code pm-operator …} up to the end of its sentence, or a run between backticks)
  *     stays on one row wherever a row can hold it.</li>
+ * <li>The indentation is read past the paint a line begins with.</li>
  * <li>A word wider than the terminal stays whole: nothing is cut.</li>
  * <li>Escape sequences (SGR and OSC 8 links) take no cell and are never split.</li>
  * </ul>
  */
 @UtilityClass
-class PrintedLines {
+public class PrintedLines {
 
     /** The width a caller takes that needs a number where the terminal reports none. */
     static final int DEFAULT_COLUMNS = 80;
@@ -49,6 +49,10 @@ class PrintedLines {
 
     /** A word and the blanks behind it, which stay as they are inside a row. */
     private static final Pattern WORD = Pattern.compile("(\\S+)(\\s*)");
+
+    /** The blanks and the escape sequences a line begins with: its indentation, painted or not. */
+    private static final Pattern LEAD = Pattern.compile(
+                        "^(?:\\s|\u001b\\[[0-9;?]*[ -/]*[@-~]|\u001b\\][^\u0007\u001b]*(?:\u0007|\u001b\\\\))*");
 
     /** A mark of one or two cells that is no letter and no digit, with the blanks behind it. */
     private static final Pattern MARK = Pattern.compile("^([^\\p{L}\\p{N}\\s]{1,2})(\\s+)\\S");
@@ -76,7 +80,7 @@ class PrintedLines {
      *                and the line stays whole
      * @return the rows the line is printed as, one or more
      */
-    static List<String> wrap(String line, int columns) {
+    public static List<String> wrap(String line, int columns) {
         return wrap(line, columns, -1);
     }
 
@@ -95,16 +99,17 @@ class PrintedLines {
         if (width < 1 || cells(line) <= width) {
             return List.of(line);
         }
-        var body = line.stripLeading();
-        var lead = line.substring(0, line.length() - body.length());
-        var indent = column >= 0 ? " ".repeat(column) : lead + " ".repeat(hang(body));
+        var lead = lead(line);
+        var body = line.substring(lead.length());
+        var blanks = " ".repeat(cells(lead));
+        var indent = column >= 0 ? " ".repeat(column) : blanks + " ".repeat(hang(body));
         if (width - cells(indent) < LEAST_TEXT_COLUMNS) {
-            indent = cells(lead) + LEAST_TEXT_COLUMNS <= width ? lead : "";
+            indent = blanks.length() + LEAST_TEXT_COLUMNS <= width ? blanks : "";
         }
         var units = units(body);
         var rows = new ArrayList<String>();
         var row = new StringBuilder(lead);
-        var used = cells(lead);
+        var used = blanks.length();
         var empty = true;
         var gap = "";
         for (var unit : units) {
@@ -125,6 +130,12 @@ class PrintedLines {
         }
         rows.add(row.toString());
         return rows;
+    }
+
+    /** @return the blanks and the escape sequences the line begins with */
+    private static String lead(String line) {
+        var matcher = LEAD.matcher(line);
+        return matcher.find() ? matcher.group() : "";
     }
 
     /** The cells a continuation stands in from the start of the body: below the text behind a mark. */
@@ -162,7 +173,7 @@ class PrintedLines {
     private static int commandEnd(List<Unit> words, int start) {
         var first = ESCAPE.matcher(words.get(start).text()).replaceAll("");
         var quoted = first.startsWith("`") && !(first.length() > 1 && first.endsWith("`"));
-        if (!quoted && !first.equals(COMMAND) && !first.endsWith("`" + COMMAND)) {
+        if (!quoted && !COMMAND.equals(first) && !first.endsWith("`" + COMMAND)) {
             return start;
         }
         for (int index = start + 1; index < words.size(); index++) {
