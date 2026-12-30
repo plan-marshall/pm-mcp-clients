@@ -1262,6 +1262,10 @@
         const shown = decisions.find((entry) => isSame(entry, dec));
         if (shown && dec.revision > shown.revision) applyRevision(dec);
       }
+      // What was typed for a decision the list no longer names goes with it, as with an end event.
+      for (const gone of decisions) {
+        if (!loaded.some((dec) => isSame(dec, gone))) clearDecisionState(decisionKeyOf(gone));
+      }
       decisions = loaded;
       for (const dec of decisions) remember(dec);
       announceDroppedOwnAnswers(previous);

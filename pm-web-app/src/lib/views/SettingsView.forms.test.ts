@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import path from 'node:path';
 import { get } from 'svelte/store';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/svelte';
+import { passesLeaveGuards } from '../forms';
 import SettingsView from './SettingsView.svelte';
 import NavRail from '../shell/NavRail.svelte';
 import { blockOf, ruleOf, stylesheetOf } from '../test/stylesheet';
@@ -1167,6 +1168,27 @@ describe('the forms of the settings page', () => {
         await waitFor(() => expect(act).not.toHaveAttribute('aria-busy'));
       },
     );
+
+    it('gives the forms up on Leave, so the page that stays shows the values in force', async () => {
+      const request = open<never>();
+      vi.spyOn(apiClient, 'getOnboardingState').mockReturnValue(request.promise);
+      render(SettingsView);
+      await screen.findByTestId('save-cleanup');
+      await fireEvent.input(screen.getByTestId('cleanup-days'), { target: { value: '45' } });
+      await openTab('Setup');
+      const act = await screen.findByTestId('change-aspect-language');
+      await fireEvent.click(act);
+      await fireEvent.click(await screen.findByTestId('confirm-dialog-confirm'));
+      await waitFor(() => expect(act).toHaveAttribute('aria-busy', 'true'));
+
+      // The step could not be opened: the page stays, without the change that was given up.
+      request.fail(new ClientError('timeout'));
+      await waitFor(() => expect(act).not.toHaveAttribute('aria-busy'));
+      await openTab('Retention');
+
+      expect(await screen.findByTestId('cleanup-days')).not.toHaveValue(45);
+      expect(passesLeaveGuards(vi.fn())).toBe(true);
+    });
 
     it('says that the token is stored also when the list could not be read again (T5)', async () => {
       vi.spyOn(apiClient, 'getMachineSettings')

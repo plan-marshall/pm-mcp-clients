@@ -316,6 +316,22 @@ describe('PlanSettingsModal component', () => {
       expect(screen.getByTestId('settings-value-landing')).toHaveValue('landing.main');
     });
 
+    it('opens again without the value of a save that ended refused after the dialogue closed', async () => {
+      const view = render(PlanSettingsModal, {
+        props: { planId: 'fix-relay', settings, open: true, onClose: vi.fn(), busy: true },
+      });
+      await changeLanding();
+      await fireEvent.keyDown(window, { key: 'Escape' });
+      await view.rerender({ open: false });
+
+      // The save ends without having applied the value: the record still names the old one.
+      await view.rerender({ busy: false });
+      await view.rerender({ open: true });
+
+      expect(screen.getByTestId('settings-value-landing')).toHaveValue('landing.pull-request');
+      expect(screen.queryByTestId('settings-changed-landing')).toBeNull();
+    });
+
     it('asks before Close closes it, and closes without the change once leaving is confirmed', async () => {
       const onClose = vi.fn();
       render(PlanSettingsModal, { props: { planId: 'fix-relay', settings, open: true, onClose } });

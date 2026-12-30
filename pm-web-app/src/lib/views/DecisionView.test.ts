@@ -1089,6 +1089,27 @@ describe('DecisionView component', () => {
       expect(passesLeaveGuards(vi.fn())).toBe(true);
     });
 
+    it('asks nothing for the note of a decision that a reload no longer lists', async () => {
+      const emit = captureEvents();
+      const noted = {
+        ...mockDecision,
+        parts: mockDecision.parts.map((part) => ({ ...part, allow_note: true })),
+      };
+      vi.spyOn(apiClient, 'getDecisions')
+        .mockResolvedValueOnce([noted, mockWaiver])
+        .mockResolvedValue([mockWaiver]);
+      await renderOpen();
+      await fireEvent.input(screen.getByTestId('note-dec-101-0'), {
+        target: { value: 'Rebase, the branch is short.' },
+      });
+
+      // An end that names no decision: the list is read again, and the decision is gone from it.
+      await emit('decision.closed', {});
+      await waitFor(() => expect(screen.queryByTestId('note-dec-101-0')).toBeNull());
+
+      expect(passesLeaveGuards(vi.fn())).toBe(true);
+    });
+
     it('asks before the app leaves a decision whose note is typed and not sent (WR2-033)', async () => {
       vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([
         {

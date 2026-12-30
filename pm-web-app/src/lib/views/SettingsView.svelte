@@ -116,7 +116,7 @@
   /** The cleanup durations as one record of days, `-1` for a category that is never offered. */
   type CleanupDurationsRecord = Record<string, number>;
 
-  /** The record's keys in the design's order; the record itself decides which are shown. */
+  /** The fields of the retention form in the design's order, each with its label in the catalogue. */
   const CLEANUP_CATEGORY_ORDER: ReadonlyArray<string> = [
     'plans_after_days',
     'epics_after_days',
@@ -1526,7 +1526,16 @@
     const changed = conflict.changedFields;
     const revision = conflict.revision;
     const refusal = conflict.refusal;
-    const withdrawal = conflict.withdrawal;
+    // The consent as the record names it now: the other client may have granted it anew, and the
+    // row of the withdrawal is the one of that grant.
+    const asked = conflict.withdrawal;
+    const withdrawal = asked && {
+      ...asked,
+      consent:
+        (settings?.consents ?? []).find(
+          (consent) => consentKey(consent) === consentKey(asked.consent),
+        ) ?? asked.consent,
+    };
     let wanted = conflict.wantedValue;
     if (key === 'cleanup_durations' && changed) {
       // The resend rides on the record the other client left; when that value is not a record, the
@@ -1619,9 +1628,10 @@
     if (!passesLeaveGuards(() => void changeMachineAspect(aspect))) return;
     if (leaveIsRepeated()) {
       // The person chose to leave: what the forms held is given up now, so a field changed while
-      // the step is opened is a new change, and is asked about before the page goes.
-      documentsForm.reset();
-      resetCleanup();
+      // the step is opened is a new change, and is asked about before the page goes. A form whose
+      // save is under way is left to it: the save decides what its fields hold.
+      if (!documentsSaving) resetDocumentsMode();
+      if (!cleanupSaving) resetCleanup();
     }
     openingAspect = aspect;
     try {

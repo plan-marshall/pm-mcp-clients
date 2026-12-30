@@ -496,6 +496,20 @@ export function takesConfirmedLeave(target: URL): boolean {
 }
 
 /**
+ * Makes a held route change again. It runs after the answer, with no caller left to hear of a
+ * failure, which is reported here instead of ending as a rejection nobody handles.
+ *
+ * @param repeat the route change to make again
+ */
+function repeatReporting(repeat: () => void): void {
+  try {
+    repeat();
+  } catch (error_: unknown) {
+    console.error('[forms] the route change repeated after its question failed', error_);
+  }
+}
+
+/**
  * Asks the mounted guards before the app changes its route.
  *
  * A form with unsaved changes holds the change back and asks: on _Leave_ the change is repeated
@@ -517,16 +531,12 @@ export function passesLeaveGuards(repeat: () => void): boolean {
       if (!mounted.guard.shouldAsk()) {
         // The question closed because its form is no longer changed: nobody chose to leave, so
         // the change is made again as a new one, and another changed form of the page is asked.
-        repeat();
+        repeatReporting(repeat);
         return;
       }
       repeatingConfirmedLeave = true;
       try {
-        repeat();
-      } catch (error_: unknown) {
-        // The change runs after the answer, with no caller left to hear of a failure: it is reported
-        // here instead of ending as a rejection nobody handles.
-        console.error('[forms] the route change repeated after Leave failed', error_);
+        repeatReporting(repeat);
       } finally {
         repeatingConfirmedLeave = false;
       }

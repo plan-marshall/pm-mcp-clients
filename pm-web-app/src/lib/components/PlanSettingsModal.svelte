@@ -114,9 +114,18 @@
     }
     const leave = (await leaveGuard?.canLeave()) ?? true;
     if (!leave) return;
+    dropPending();
+    onClose();
+  }
+
+  // A save that ended after the dialogue closed leaves no pending value behind: what it applied
+  // is in the record, and what the runtime refused has no line to say so on a closed dialogue.
+  $: if (!open && !busy) dropPending();
+
+  /** Puts the values in force back, as leaving the dialogue does. */
+  function dropPending(): void {
     chosen = { ...seeded };
     saved = false;
-    onClose();
   }
 
   /** Drops the plan's own value, so the field reads the inherited one again. */
