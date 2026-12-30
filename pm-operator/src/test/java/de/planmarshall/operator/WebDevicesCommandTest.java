@@ -343,14 +343,14 @@ class WebDevicesCommandTest {
         var output = writer.toString();
         assertAll(
                             () -> assertEquals(0, code),
-                            () -> assertTrue(output.contains("Renamed: iPad Oliver"))
+                            () -> assertTrue(TestText.plain(output).contains("\u2713 Renamed: iPad Oliver"), output)
         );
     }
 
     @ParameterizedTest
     @CsvSource({
-                        "revoke, dev-3, Revoked: Chrome on build-box",
-                        "revoke, --others, Revoked 3 devices. No browser is paired; web pair issues a new code.",
+                        "revoke, dev-3, \u2713 Revoked: Chrome on build-box",
+                        "revoke, --others, \u2713 Revoked 3 devices. No browser is paired; web pair issues a new code.",
                         "listener-off, '', ✓ The network listener is off; the devices on the network stay paired and work again once it is on."
     })
     @DisplayName("executes single, others revoke and listener-off actions directly")
@@ -375,7 +375,7 @@ class WebDevicesCommandTest {
         var output = writer.toString();
         assertAll(
                             () -> assertEquals(0, code),
-                            () -> assertTrue(output.contains(expectedOutput))
+                            () -> assertTrue(TestText.plain(output).contains(expectedOutput), output)
         );
     }
 

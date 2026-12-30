@@ -927,7 +927,7 @@ class PmOperatorTest {
             assertAll(
                                 () -> assertEquals("DELETE", request.method()),
                                 () -> assertEquals("/api/v1/operator/runtime/stop", request.target()),
-                                () -> assertEquals("The runtime keeps running; the stop was withdrawn.",
+                                () -> assertEquals("\u2713 The runtime keeps running; the stop was withdrawn.",
                                                     out.toString().strip()));
         }
 

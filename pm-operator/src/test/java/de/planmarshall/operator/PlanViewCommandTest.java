@@ -317,6 +317,28 @@ class PlanViewCommandTest {
         );
     }
 
+    @Test
+    @DisplayName("paints the warning sign of an off-track worker in the attention role, the text stays plain")
+    void shouldPaintTheWarningSignOfAnOffTrackWorker() throws Exception {
+        serveActivity("TASK-003", ActivityKindsFixture.activity(
+                            "\"off_track\":{\"signal\":\"repeating\",\"action\":\"shown\",\"value\":5,\"threshold\":5}",
+                            ActivityKindsFixture.entry(1, "14:02:11", "harness", "text", "\"text\":\"Reading.\"")));
+        var env = new HashMap<>(fixture.environment());
+        env.put("TERM", "xterm-256color");
+        var context = new OperatorContext(env, tempDir, true, new ClientEnvironment("en", false, List.of(), Map.of()),
+                            null, null, UTC);
+
+        int code = PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err),
+                            "plan", "fix-relay", "--task", "TASK-003");
+        var output = out.toString();
+
+        assertAll(
+                            () -> assertEquals(0, code),
+                            () -> assertTrue(output.contains(
+                                                "  \u001b[33m\u26a0\u001b[0m off track  repeating (5 of 5): shown"), output)
+        );
+    }
+
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"en", "de"})
     @DisplayName("prints one entry of each kind as the lines the full-screen level draws")
