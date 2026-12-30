@@ -1,4 +1,5 @@
 import type { EpicDecomposition } from '../api/client';
+import { isDroppedPlan, isLockedPlan } from './decompositionPlans';
 
 /**
  * Whether two cuts hold the same plans: the same workstreams in the same order, each with the same
@@ -17,6 +18,32 @@ export function sameCutPlans(shown: EpicDecomposition, checked: EpicDecompositio
   return shown.epic_id === checked.epic_id && plansOf(shown) === plansOf(checked);
 }
 
+/**
+ * Whether an agreement stands: the draft the person agreed to is the draft that was checked, and
+ * the draft the page shows now is that one too. A page commits on a person's word only then
+ * (`starting-work.adoc#decomposition`). The page may show another answer than the check's own, a
+ * read that answered while the check was under way: nothing orders the two, so only their plans
+ * say whether the agreement is still about what is on screen. A draft of a later revision than the
+ * checked one was not checked, whatever its plans read.
+ *
+ * @param agreedTo the draft the page showed at the click
+ * @param checked the draft the check of the agreement brought
+ * @param shown the draft the page shows once the check was answered, or `null` where it shows none
+ * @returns `true` where the three hold the same plans and the shown draft is not a later revision
+ */
+export function agreedCutStands(
+  agreedTo: EpicDecomposition,
+  checked: EpicDecomposition,
+  shown: EpicDecomposition | null,
+): boolean {
+  return (
+    shown !== null &&
+    shown.revision <= checked.revision &&
+    sameCutPlans(agreedTo, checked) &&
+    sameCutPlans(shown, checked)
+  );
+}
+
 /** @returns what a person reads of the cut's plans, in one comparable text */
 function plansOf(cut: EpicDecomposition): string {
   return JSON.stringify(
@@ -30,8 +57,8 @@ function plansOf(cut: EpicDecomposition): string {
         plan.objective ?? '',
         plan.expected_surface,
         plan.dependencies,
-        plan.status === 'dropped',
-        plan.status === 'locked',
+        isDroppedPlan(plan),
+        isLockedPlan(plan),
       ]),
     ]),
   );
