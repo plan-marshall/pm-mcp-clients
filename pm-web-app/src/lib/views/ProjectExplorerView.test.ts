@@ -3366,6 +3366,39 @@ describe('the one project page', () => {
       expect(screen.queryByTestId('unsaved-changes-dialog')).toBeNull();
     });
 
+    it('still asks about a mark changed in the tab opened again when the save of the tab left before is answered', async () => {
+      arrangeMarks();
+      let saved: (answer: { mark: { letters: string; colour: string } }) => void = () => {};
+      const set = vi.spyOn(apiClient, 'setProjectMark').mockReturnValue(
+        new Promise((resolve) => {
+          saved = resolve;
+        }),
+      );
+      runtimeStore.update((held) => ({ ...held, objectTab: 'setup' }));
+      render(ProjectExplorerView);
+      const section = await screen.findByTestId('project-mark-section');
+      await within(section).findByRole('radio', { name: 'Lagoon (proposed)' });
+      await fireEvent.click(within(section).getByRole('radio', { name: 'Rust' }));
+      await fireEvent.click(screen.getByTestId('project-mark-editor-save'));
+      await waitFor(() => expect(set).toHaveBeenCalledTimes(1));
+      // The person leaves the tab while the save is under way, and comes back to change the mark.
+      await fireEvent.click(screen.getByRole('tab', { name: 'Work' }));
+      await screen.findByTestId('unsaved-changes-dialog');
+      await fireEvent.click(screen.getByTestId('confirm-dialog-confirm'));
+      expect(await screen.findByTestId('project-page-work')).toBeInTheDocument();
+      await fireEvent.click(screen.getByRole('tab', { name: 'Setup' }));
+      const again = await screen.findByTestId('project-mark-section');
+      await within(again).findByRole('radio', { name: 'Lagoon (proposed)' });
+      await fireEvent.click(within(again).getByRole('radio', { name: 'Moss' }));
+
+      saved({ mark: { letters: 'CL', colour: 'rust' } });
+      await actSettled(set.mock.results[0]?.value);
+
+      // The answer is the one of the editor that went: the mark changed here is still unsaved.
+      await fireEvent.click(screen.getByRole('tab', { name: 'Work' }));
+      expect(await screen.findByTestId('unsaved-changes-dialog')).toBeInTheDocument();
+    });
+
     it('asks nothing about a changed mark whose fields went with the release of the project', async () => {
       arrangeMarks();
       const leavingAsks = (): boolean => {

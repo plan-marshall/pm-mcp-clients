@@ -155,6 +155,8 @@ import de.planmarshall.api.overview.NeedsOperatorKind;
 import de.planmarshall.api.overview.NeedsOperatorPage;
 import de.planmarshall.api.overview.PlanWaitChangedEvent;
 import de.planmarshall.api.overview.WorkLocation;
+import de.planmarshall.api.process.EpicProcess;
+import de.planmarshall.api.process.EpicProcessPlan;
 import de.planmarshall.api.process.ProcessTokens;
 import de.planmarshall.api.project.BeingAddedProject;
 import de.planmarshall.api.project.EnrolledProject;
@@ -8009,7 +8011,9 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
 
     private void handleGetEpicResource(MockHttpResponse response, String epicId) throws IOException {
         synchronized (controlLock) {
-            var resource = controlEpics.get(epicId);
+            var held = controlEpics.get(epicId);
+            // An epic only a project's row lists is served from that row.
+            var resource = held != null ? held : listedEpicResource(epicId);
             if (resource == null) {
                 response.json(404, Map.of(KEY_ERROR, ERR_SCOPE_NOT_FOUND, KEY_MESSAGE, epicNotFound(epicId)));
                 return;
@@ -9047,6 +9051,24 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             return startB.compareTo(startA);
         });
         return ordered;
+    }
+
+    /**
+     * @param epics the epics of one project as its fixture lists them
+     * @return the epics in the one stable order, the plans below each of them in the same order
+     */
+    private List<Object> orderedEpicRows(List<Map<String, Object>> epics) {
+        var rows = new ArrayList<Object>();
+        for (var epic : epics) {
+            if (epic.get(KEY_PLANS) instanceof List<?> plans) {
+                var copy = new LinkedHashMap<String, Object>(epic);
+                copy.put(KEY_PLANS, orderedActiveWork(plans));
+                rows.add(copy);
+            } else {
+                rows.add(epic);
+            }
+        }
+        return orderedActiveWork(rows);
     }
 
     private static boolean needsTheOperator(@Nullable Object row) {
@@ -13056,8 +13078,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                     var epics = new ArrayList<>(listed.epics());
                     epics.addAll(started);
                     map.put(EnrolledProject.FIELD_ACTIVE_EPICS_COUNT, p.activeEpicsCount() + started.size());
-                    map.put(KEY_PLANS, listed.plans());
-                    map.put(KEY_EPICS, epics);
+                    map.put(KEY_PLANS, orderedActiveWork(listed.plans()));
+                    map.put(KEY_EPICS, orderedEpicRows(epics));
                     map.put("alongside_landings", List.of());
                     response.json(200, map);
                     return;
@@ -14989,18 +15011,23 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         if (epicId.contains("/")) {
             return false;
         }
-        if (!knowsEpic(epicId)) {
-            response.json(404, Map.of(KEY_ERROR, ERR_SCOPE_NOT_FOUND,
-                    KEY_MESSAGE, epicNotFound(epicId)));
-            return true;
-        }
+        var known = knowsEpic(epicId);
         var defaultRoute = activeRoute("GET", "/api/v1/epics/relay-hardening/process");
-        if (defaultRoute != null && defaultRoute.representation() instanceof Map<?, ?> repMap) {
+        if (known && defaultRoute != null && defaultRoute.representation() instanceof Map<?, ?> repMap) {
             var copy = new LinkedHashMap<String, Object>();
             repMap.forEach((k, v) -> copy.put(String.valueOf(k), v));
             copy.put(KEY_EPIC_ID, epicId);
             copy.put(KEY_TITLE, epicId);
             response.json(200, copy);
+            return true;
+        }
+        // An epic a project's row lists is a link the client draws: it opens from that row.
+        if (answerListedEpicProcess(epicId, response)) {
+            return true;
+        }
+        if (!known) {
+            response.json(404, Map.of(KEY_ERROR, ERR_SCOPE_NOT_FOUND,
+                    KEY_MESSAGE, epicNotFound(epicId)));
             return true;
         }
         return false;
@@ -15068,7 +15095,146 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 }
             }
         }
-        return planListedByAnEpic(planId);
+        var listed = planListedByAProject(planId);
+        return listed != null ? listed : planListedByAnEpic(planId);
+    }
+
+    /**
+     * Looks a plan id up among the rows the fixture's projects list, below their epics too: a row a
+     * project lists is a link the client draws, so the plan it names is one the scenario serves.
+     *
+     * @param planId the requested plan id
+     * @return the summary built from the project's row, or {@code null} when no project lists the id
+     */
+    private @Nullable Map<String, Object> planListedByAProject(String planId) {
+        for (var work : projectWork.entrySet()) {
+            var rows = new ArrayList<Object>(work.getValue().plans());
+            work.getValue().epics().forEach(epic -> rows.addAll(rowsOf(epic, KEY_PLANS)));
+            for (var element : rows) {
+                var row = JsonTree.asObject(element);
+                if (row != null && planId.equals(JsonTree.string(row, KEY_PLAN_ID))) {
+                    return projectRowSummary(work.getKey(), row, planId);
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * @param projectId the project that lists the plan
+     * @param row       the project's row for the plan
+     * @param planId    the plan id
+     * @return the summary the process synthesis reads, in the phase and the state the row names
+     */
+    private static Map<String, Object> projectRowSummary(String projectId, Map<String, Object> row, String planId) {
+        var summary = new LinkedHashMap<String, Object>();
+        summary.put(KEY_ID, planId);
+        summary.put(KEY_TITLE, summaryText(row, KEY_TITLE, planId));
+        summary.put(KEY_PROJECT, projectId);
+        var epicId = JsonTree.string(row, KEY_EPIC_ID);
+        if (epicId != null) {
+            summary.put("epic", Map.of(KEY_EPIC_ID, epicId));
+        }
+        var pullRequest = JsonTree.integer(row, KEY_PULL_REQUEST);
+        if (pullRequest != null) {
+            summary.put(KEY_PULL_REQUEST, pullRequest);
+        }
+        summary.put(KEY_PHASE, summaryText(row, KEY_CURRENT_PHASE, PHASE_EXECUTE));
+        summary.put(KEY_STATE, summaryText(row, KEY_PHASE_STATE, ACTIVITY_RUNNING));
+        return summary;
+    }
+
+    /**
+     * One epic a fixture's project lists.
+     *
+     * @param projectId the project that lists it
+     * @param row       the project's row for the epic
+     * @param plans     the rows of the plans that belong to it, below the epic or beside it
+     */
+    private record ListedEpic(String projectId, Map<String, Object> row, List<Map<String, Object>> plans) {
+    }
+
+    /**
+     * @param epicId the requested epic id
+     * @return the epic as a fixture's project lists it, or {@code null} when none lists the id
+     */
+    private @Nullable ListedEpic listedEpic(String epicId) {
+        for (var work : projectWork.entrySet()) {
+            for (var epic : work.getValue().epics()) {
+                if (epicId.equals(JsonTree.string(epic, KEY_EPIC_ID))) {
+                    return new ListedEpic(work.getKey(), epic, plansOfEpic(work.getValue(), epic, epicId));
+                }
+            }
+        }
+        return null;
+    }
+
+    private static List<Map<String, Object>> plansOfEpic(ProjectWork work, Map<String, Object> epic, String epicId) {
+        var rows = new ArrayList<Object>(rowsOf(epic, KEY_PLANS));
+        work.plans().stream().filter(plan -> epicId.equals(JsonTree.string(plan, KEY_EPIC_ID))).forEach(rows::add);
+        var plans = new LinkedHashMap<String, Map<String, Object>>();
+        for (var element : rows) {
+            var plan = JsonTree.asObject(element);
+            var id = plan != null ? JsonTree.string(plan, KEY_PLAN_ID) : null;
+            if (id != null) {
+                plans.putIfAbsent(id, plan);
+            }
+        }
+        return List.copyOf(plans.values());
+    }
+
+    /**
+     * Builds the resource of an epic that only a project's row lists: one workstream of the plans
+     * the row and its project name for it, each in the state its row says.
+     *
+     * @param epicId the requested epic id
+     * @return the resource, or {@code null} when no project lists the epic
+     * @throws IOException when the rows give no resource the contract reads
+     */
+    private @Nullable EpicResource listedEpicResource(String epicId) throws IOException {
+        var listed = listedEpic(epicId);
+        if (listed == null) {
+            return null;
+        }
+        var rows = new ArrayList<Map<String, Object>>();
+        for (var plan : listed.plans()) {
+            var state = summaryText(plan, KEY_PHASE_STATE, ACTIVITY_RUNNING);
+            var row = new LinkedHashMap<String, Object>(plan);
+            row.put(KEY_STATUS, STATE_WAITING_FOR_YOU.equals(state) ? STATUS_WAITING_FOR_YOU : state);
+            rows.add(row);
+        }
+        var map = new LinkedHashMap<String, Object>();
+        map.put(KEY_EPIC_ID, epicId);
+        map.put(KEY_PROJECT_ID, listed.projectId());
+        map.put(SCOPE_KEY, 1);
+        map.put(ACTIVITY_RUNNING, intMember(listed.row(), "running_plans_count"));
+        map.put("workstreams", List.of(Map.of(KEY_ID, WORKSTREAM_FIRST,
+                "name", summaryText(listed.row(), KEY_TITLE, epicId), "open", true, "rows", rows)));
+        return EpicResource.fromMap(map);
+    }
+
+    /**
+     * Answers the process of an epic that only a project's row lists, from that row and its plans.
+     *
+     * @return {@code true} when a response was written
+     */
+    private boolean answerListedEpicProcess(String epicId, MockHttpResponse response) throws IOException {
+        var listed = listedEpic(epicId);
+        if (listed == null) {
+            return false;
+        }
+        var plans = new ArrayList<EpicProcessPlan>();
+        for (var plan : listed.plans()) {
+            var id = summaryText(plan, KEY_PLAN_ID, epicId);
+            var state = summaryText(plan, KEY_PHASE_STATE, ACTIVITY_RUNNING);
+            plans.add(new EpicProcessPlan(id, summaryText(plan, KEY_TITLE, id),
+                    summaryText(plan, KEY_CURRENT_PHASE, PHASE_EXECUTE), state, intMember(plan, "tasks_done"),
+                    intMember(plan, KEY_TASKS_TOTAL), ACTIVITY_RUNNING.equals(state)));
+        }
+        response.json(200, new EpicProcess(epicId, listed.projectId(), summaryText(listed.row(), KEY_TITLE, epicId),
+                ACTIVITY_RUNNING, plans, List.of(), List.of(),
+                new ProcessTokens(0L, 0L, 0L, false, 0, 0, true, false), false, null, null).toMap());
+        return true;
     }
 
     /**

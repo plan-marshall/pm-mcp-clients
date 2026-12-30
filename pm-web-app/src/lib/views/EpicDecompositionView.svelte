@@ -798,8 +798,14 @@
   }
 </script>
 
+<!-- While the instruction is sent its words are the request: what is heard then waits for the field. -->
 {#snippet microphone(field: HTMLTextAreaElement | undefined)}
-  <VoiceInput target={field} project={projectId || undefined} subject={instructPlanId ?? ''} />
+  <VoiceInput
+    target={field}
+    disabled={sending}
+    project={projectId || undefined}
+    subject={instructPlanId ?? ''}
+  />
 {/snippet}
 
 {#snippet draftChat()}

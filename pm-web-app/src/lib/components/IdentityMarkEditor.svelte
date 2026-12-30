@@ -90,6 +90,11 @@
    * since the last save. The proposal the fields read raises no event and is no change.
    */
   let touched = false;
+  /**
+   * Whether the editor was taken away. A save can outlive it, and its answer then says nothing of
+   * what is changed: the host may hold the change of the editor that stands in its place by now.
+   */
+  let gone = false;
 
   /**
    * @param next whether the mark holds a change of the person that is not saved
@@ -102,7 +107,10 @@
 
   // An editor that goes takes its fields along, whatever took it away (its tab, or a subject that
   // offers no mark any more): the host holds no change that nothing can save or show.
-  onDestroy(() => setTouched(false));
+  onDestroy(() => {
+    gone = true;
+    setTouched(false);
+  });
 
   const statusText = $derived.by(() => {
     if (result === 'saved') return $t('common.mark.saved');
@@ -166,7 +174,7 @@
       result = 'saved';
       // The fields are held still while the act runs, so what was saved is all the person changed.
       touched = false;
-      reportChanged?.(false);
+      if (!gone) reportChanged?.(false);
       report?.(keptMark);
     } catch (failure: unknown) {
       refusal = identityMarkRefusalOf(failure);

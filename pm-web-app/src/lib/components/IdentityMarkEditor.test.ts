@@ -7,6 +7,7 @@ import { apiClient } from '../api/client';
 import { runtimeStore } from '../stores/runtime';
 import { currentLocale, messagesStore } from '../i18n';
 import { loadMessages } from '../../test/catalogue-fixture';
+import { actSettled } from '../test/settled';
 
 /**
  * The identity mark of a form with what the runtime knows about it, and the act that sets the mark
@@ -641,6 +642,42 @@ describe('the identity mark of a form', () => {
       second.unmount();
 
       expect(onchanged).toHaveBeenLastCalledWith(false);
+    });
+
+    it('reports the save of an editor that went as saved, and no longer what is changed', async () => {
+      vi.spyOn(apiClient, 'getIdentityMarkProposal').mockResolvedValue({
+        letters: 'CL',
+        colour: 'lagoon',
+      });
+      let answer: (kept: { mark: { letters: string; colour: string } }) => void = () => {};
+      const set = vi.spyOn(apiClient, 'setProjectMark').mockReturnValue(
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+      );
+      const onchanged = vi.fn();
+      const onsaved = vi.fn();
+      const editor = render(IdentityMarkEditor, {
+        subject: 'project',
+        projectId: 'pm-mcp-clients',
+        current: { letters: 'CL', colour: 'indigo' },
+        onchanged,
+        onsaved,
+      });
+      await screen.findByRole('radio', { name: 'Lagoon (proposed)' });
+      await fireEvent.click(screen.getByRole('radio', { name: 'Rust' }));
+      await fireEvent.click(screen.getByTestId('mark-editor-save'));
+      await waitFor(() => expect(set).toHaveBeenCalledTimes(1));
+      editor.unmount();
+      expect(onchanged).toHaveBeenLastCalledWith(false);
+      onchanged.mockClear();
+
+      answer({ mark: { letters: 'CL', colour: 'rust' } });
+      await actSettled(set.mock.results[0]?.value);
+
+      // The host may hold the change of another editor of this subject by now: this one says nothing.
+      expect(onsaved).toHaveBeenCalledWith({ letters: 'CL', colour: 'rust' });
+      expect(onchanged).not.toHaveBeenCalled();
     });
 
     it('still reports the mark as changed after a save that failed', async () => {

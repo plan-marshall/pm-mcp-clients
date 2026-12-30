@@ -426,6 +426,12 @@
    * was closed by "Not now", because it waits behind its kind either way. A reference whose add is
    * under way is being sent and is not counted.
    */
+  /**
+   * Whether a reference of ① is on its way into the entry: from the press of its Add, through the
+   * read of the project's repository it may wait for, to the answer of its act. It counts as no
+   * unsent text, so the step neither goes on nor starts over it: it would be given up unasked.
+   */
+  $: referenceSubmitting = issueSubmitting || prSubmitting;
   $: sourceTextTyped =
     descriptionText.trim().length > 0 ||
     (!issueSubmitting && issueReference.trim().length > 0) ||
@@ -1211,7 +1217,7 @@
   }
 
   async function continueToReady(): Promise<void> {
-    if (!canContinue) return;
+    if (!canContinue || referenceSubmitting) return;
     // Text that was typed and not added does not go on with the step: the person is asked first.
     const leave = (await leaveGuard?.canLeave()) ?? true;
     if (!leave) return;
@@ -1451,7 +1457,7 @@
 
   async function create(): Promise<void> {
     // Nothing starts without a title: Enter in the empty field is the same press as the act.
-    if (!entry?.entry_id || busy || readyTitleMissing) return;
+    if (!entry?.entry_id || busy || referenceSubmitting || readyTitleMissing) return;
     // The entry the press was made on: the waits below can outlast it, and a start that waited
     // for one entry's proposal is never sent to the entry that was opened meanwhile.
     const pressedOn = entry.entry_id;
@@ -2494,7 +2500,7 @@
         <Button
           variant="primary"
           data-testid="source-continue"
-          disabled={busy || !canContinue}
+          disabled={busy || referenceSubmitting || !canContinue}
           disabledReason={canContinue ? undefined : continueWaits}
           on:click={continueToReady}
         >
@@ -2514,7 +2520,7 @@
         <Button
           variant="primary"
           data-testid="ready-start"
-          disabled={busy || readyTitleMissing}
+          disabled={busy || referenceSubmitting || readyTitleMissing}
           disabledReason={readyTitleMissing
             ? $t('start.ready.title_missing', { kind: epic ? 'epic' : 'plan' })
             : undefined}

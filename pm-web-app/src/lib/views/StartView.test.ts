@@ -3962,6 +3962,76 @@ describe('nothing typed is passed over, and an act belongs to its entry (PLAN-UI
     expect(screen.getByTestId('description-input')).toHaveValue('Add a Codeberg provider');
   });
 
+  /** The reference forms whose add first waits for the read of the project's repository. */
+  const WAITING_REFERENCES = [
+    ['issue', 'issue-input', 'issue-submit', '#212', 'add_issue', 'issues/212'],
+    ['pull_request', 'pr-input', 'pr-submit', '#214', 'add_pull_request', 'pull/214'],
+  ] as const;
+
+  it.each(WAITING_REFERENCES)(
+    'holds Continue while the reference of a %s waits for the read of the project, and sends the reference then',
+    async (kind, input, submit, reference, link, path) => {
+      arrangeOpen(sources({ sources: [source()], can_continue: true }));
+      const explorer = held<ReturnType<typeof explorerWith>>();
+      vi.spyOn(apiClient, 'getProjectExplorer').mockReturnValue(explorer.promise);
+      const act = vi
+        .spyOn(apiClient, 'actEntry')
+        .mockResolvedValue(sources({ sources: [source()], can_continue: true }));
+      render(StartView, { projectId: PROJECT, kind: 'plan' });
+      await screen.findByTestId('source-list');
+      expect(screen.getByTestId('source-continue')).not.toBeDisabled();
+      await pickSource(kind);
+      await fireEvent.input(screen.getByTestId(input), { target: { value: reference } });
+
+      await fireEvent.click(screen.getByTestId(submit));
+
+      // The reference is on its way: the step does not go on over it, asked or not.
+      await vi.waitFor(() => expect(screen.getByTestId('source-continue')).toBeDisabled());
+      await fireEvent.click(screen.getByTestId('source-continue'));
+      explorer.answer(explorerWith('plan-marshall/pm-mcp-clients'));
+      await vi.waitFor(() =>
+        expect(act).toHaveBeenCalledWith('ent-3f9a2c41', link, {
+          reference: `https://github.com/plan-marshall/pm-mcp-clients/${path}`,
+        }),
+      );
+      expect(act.mock.calls.map(([, sent]) => sent)).toEqual([link]);
+      await vi.waitFor(() => expect(screen.getByTestId('source-continue')).not.toBeDisabled());
+    },
+  );
+
+  it.each(WAITING_REFERENCES)(
+    'holds Start while the reference of a %s still waits, on a step that went on from elsewhere',
+    async (kind, input, submit, reference, link) => {
+      arrangeOpen(sources({ sources: [source()] }));
+      let announce: (event: string, data: unknown) => void = () => {};
+      vi.mocked(apiClient.subscribeEntryEvents).mockImplementation((_id, callback) => {
+        announce = callback as typeof announce;
+        return () => {};
+      });
+      const explorer = held<ReturnType<typeof explorerWith>>();
+      vi.spyOn(apiClient, 'getProjectExplorer').mockReturnValue(explorer.promise);
+      const act = vi.spyOn(apiClient, 'actEntry').mockResolvedValue(atReady());
+      render(StartView, { projectId: PROJECT, kind: 'plan' });
+      await screen.findByTestId('source-list');
+      await pickSource(kind);
+      await fireEvent.input(screen.getByTestId(input), { target: { value: reference } });
+      await fireEvent.click(screen.getByTestId(submit));
+      // The other client went on to ② Ready meanwhile.
+      vi.mocked(apiClient.getEntry).mockResolvedValue(atReady());
+      announce(ENTRY_REFRESH_EVENTS[0], {});
+
+      const start = await screen.findByTestId('ready-start');
+
+      // Nothing is started over a reference that is neither sent nor given up.
+      expect(start).toBeDisabled();
+      await fireEvent.click(start);
+      explorer.answer(explorerWith('plan-marshall/pm-mcp-clients'));
+      await vi.waitFor(() => expect(act).toHaveBeenCalledTimes(1));
+      expect(act.mock.calls[0]?.[1]).toBe(link);
+      await vi.waitFor(() => expect(screen.getByTestId('ready-start')).not.toBeDisabled());
+    },
+  );
+
   describe('an act of the entry that was shown before', () => {
     /**
      * Opens one entry, sends its description without an answer and addresses another entry.

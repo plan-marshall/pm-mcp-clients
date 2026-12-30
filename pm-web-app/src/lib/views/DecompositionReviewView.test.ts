@@ -2,12 +2,13 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/svelte';
 import DecompositionReviewView from './DecompositionReviewView.svelte';
 import { get } from 'svelte/store';
-import type { EpicDecomposition } from '../api/client';
+import { apiClient, type EpicDecomposition } from '../api/client';
 import { navigateTo, runtimeStore } from '../stores/runtime';
 import { makeRuntimeState } from '../test/runtimeState';
 import { messagesStore } from '../i18n';
 import { loadMessages } from '../../test/catalogue-fixture';
-import { allowDictation } from '../test/voice';
+import { allowDictation, microphoneOf } from '../test/voice';
+import { actSettled } from '../test/settled';
 
 function cut(overrides: Partial<EpicDecomposition> = {}): EpicDecomposition {
   return {
@@ -219,6 +220,51 @@ describe('the decomposition review', () => {
     expect(await sentFrom(field)).toMatchObject({ project: 'pm-relay' });
     expect(onInstruct).not.toHaveBeenCalled();
     expect(onDraftAgain).not.toHaveBeenCalled();
+  });
+
+  it('holds the microphone off while the instruction is sent', async () => {
+    allowDictation();
+    const onInstruct = vi.fn(() => new Promise<boolean>(() => {}));
+    render(DecompositionReviewView, {
+      props: { decomposition: cut(), project: 'pm-relay', onInstruct },
+    });
+    await fireEvent.click(screen.getByTestId('plan-edit-relay-auth-v2'));
+    const field = within(screen.getByTestId('decomposition-instruction')).getByRole('textbox');
+    await vi.waitFor(() => expect(microphoneOf(field)).not.toBeNull());
+    expect(microphoneOf(field)).not.toBeDisabled();
+    await fireEvent.input(field, { target: { value: 'split the token work' } });
+
+    await fireEvent.keyDown(field, { key: 'Enter' });
+
+    await vi.waitFor(() => expect(field).toHaveAttribute('readonly'));
+    expect(microphoneOf(field)).toBeDisabled();
+  });
+
+  it('takes a dictation that is heard late into no instruction that is being sent, and into the words a refusal left', async () => {
+    const { stopIn } = allowDictation();
+    let refuse: (taken: boolean) => void = () => {};
+    const onInstruct = vi.fn(() => new Promise<boolean>((resolve) => (refuse = resolve)));
+    render(DecompositionReviewView, {
+      props: { decomposition: cut(), project: 'pm-relay', onInstruct },
+    });
+    await fireEvent.click(screen.getByTestId('plan-edit-relay-auth-v2'));
+    const field = within(screen.getByTestId('decomposition-instruction')).getByRole('textbox');
+    await fireEvent.input(field, { target: { value: 'split the token work' } });
+    const { answer } = await stopIn(field);
+    await fireEvent.keyDown(field, { key: 'Enter' });
+    await vi.waitFor(() => expect(field).toHaveAttribute('readonly'));
+
+    answer();
+    await actSettled(vi.mocked(apiClient.transcribe).mock.results.at(-1)?.value);
+
+    // The words under way are the ones that were sent: what is heard now is not among them.
+    expect(field).toHaveValue('split the token work');
+    expect(onInstruct).toHaveBeenCalledWith('relay-auth-v2', 'split the token work');
+
+    refuse(false);
+
+    // The refusal left the words in the field, and what was heard meanwhile joins them.
+    await vi.waitFor(() => expect(field).toHaveValue('split the token work Add a retry.'));
   });
 
   it('asks before a typed instruction is lost, and not once it was sent (Settle first)', async () => {

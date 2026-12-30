@@ -1542,6 +1542,80 @@ describe('ProjectOnboardingView component', () => {
       expect(screen.queryByTestId('project-needs-terminal')).toBeNull();
     });
 
+    it('shows the step an act answered with, not the skeleton of a read again that it retired', async () => {
+      let failRead: (error: Error) => void = () => {};
+      let answerStep: (run: ProjectOnboardingState) => void = () => {};
+      const waiting = { ...RUN, build_environment: null };
+      const read = vi
+        .spyOn(apiClient, 'getProjectOnboarding')
+        .mockResolvedValueOnce(waiting)
+        .mockReturnValueOnce(
+          new Promise((_resolve, reject) => {
+            failRead = reject;
+          }),
+        )
+        // The read of Retry stays under way.
+        .mockReturnValue(new Promise(() => {}));
+      const step = vi.spyOn(apiClient, 'stepProjectOnboarding').mockReturnValue(
+        new Promise((resolve) => {
+          answerStep = resolve;
+        }),
+      );
+      render(ProjectOnboardingView, { projectId: 'pm-mcp-clients' });
+      // A check reads again and the act of the step is pressed: both are under way.
+      await fireEvent.click(await screen.findByTestId('project-needs-terminal-check'));
+      await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
+      await fireEvent.click(screen.getByTestId('project-step-link-enrol'));
+      await waitFor(() => expect(step).toHaveBeenCalledTimes(1));
+      // The read fails, and its Retry starts a first read again, with the skeleton.
+      failRead(new ClientError('network_offline'));
+      const failure = await screen.findByTestId('project-onboarding-error');
+      await fireEvent.click(within(failure).getByRole('button', { name: 'Try again' }));
+      await waitFor(() => expect(read).toHaveBeenCalledTimes(3));
+      expect(screen.getByTestId('skeleton')).toBeInTheDocument();
+
+      answerStep({ ...RUN, step: 4, state: 'project.operator', links: {} });
+
+      // The answer is the run now: nothing is being read for the page any more, and nothing failed.
+      await waitFor(() =>
+        expect(screen.getByTestId('project-step-4')).toHaveAttribute('aria-current', 'step'),
+      );
+      await actSettled(step.mock.results[0]?.value);
+      expect(screen.queryByTestId('skeleton')).toBeNull();
+      expect(screen.queryByTestId('project-onboarding-error')).toBeNull();
+    });
+
+    it('shows the step an act answered with in place of the failure of a read that ended before it', async () => {
+      let failRead: (error: Error) => void = () => {};
+      let answerStep: (run: ProjectOnboardingState) => void = () => {};
+      const read = vi
+        .spyOn(apiClient, 'getProjectOnboarding')
+        .mockResolvedValueOnce({ ...RUN, build_environment: null })
+        .mockReturnValueOnce(
+          new Promise((_resolve, reject) => {
+            failRead = reject;
+          }),
+        );
+      const step = vi.spyOn(apiClient, 'stepProjectOnboarding').mockReturnValue(
+        new Promise((resolve) => {
+          answerStep = resolve;
+        }),
+      );
+      render(ProjectOnboardingView, { projectId: 'pm-mcp-clients' });
+      await fireEvent.click(await screen.findByTestId('project-needs-terminal-check'));
+      await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
+      await fireEvent.click(screen.getByTestId('project-step-link-enrol'));
+      await waitFor(() => expect(step).toHaveBeenCalledTimes(1));
+      failRead(new ClientError('network_offline'));
+      await screen.findByTestId('project-onboarding-error');
+
+      answerStep({ ...RUN, step: 4, state: 'project.operator', links: {} });
+
+      // The run the act answered with is newer than the read that failed.
+      await waitFor(() => expect(screen.queryByTestId('project-onboarding-error')).toBeNull());
+      expect(screen.getByTestId('project-step-4')).toHaveAttribute('aria-current', 'step');
+    });
+
     it('stops showing a run that is gone when the read before that one failed', async () => {
       vi.spyOn(apiClient, 'getEntry').mockResolvedValue({
         state: 'project.enrolment',

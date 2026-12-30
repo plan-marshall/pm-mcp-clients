@@ -139,8 +139,9 @@
   }
 </script>
 
+<!-- While the instruction is sent its words are the request: what is heard then waits for the field. -->
 {#snippet microphone(field: HTMLTextAreaElement | undefined)}
-  <VoiceInput target={field} {project} subject={editing ?? ''} />
+  <VoiceInput target={field} disabled={sending} {project} subject={editing ?? ''} />
 {/snippet}
 
 <UnsavedChangesGuard dirty={instructionTyped} />

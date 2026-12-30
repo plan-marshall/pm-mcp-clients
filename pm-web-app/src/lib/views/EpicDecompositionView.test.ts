@@ -12,7 +12,7 @@ import { runtimeStore } from '../stores/runtime';
 import { makeRuntimeState } from '../test/runtimeState';
 import { messagesStore } from '../i18n';
 import { loadMessages } from '../../test/catalogue-fixture';
-import { allowDictation } from '../test/voice';
+import { allowDictation, microphoneOf } from '../test/voice';
 import { actSettled } from '../test/settled';
 
 function cut(overrides: Partial<EpicDecomposition> = {}): EpicDecomposition {
@@ -1409,6 +1409,53 @@ describe('EpicDecompositionView', () => {
       expect(
         within(await screen.findByTestId('instruct-modal')).getByRole('textbox'),
       ).toHaveValue('');
+    });
+
+    it('holds the microphone off while the instruction of the dialog is sent', async () => {
+      allowDictation();
+      vi.spyOn(apiClient, 'getDecomposition').mockResolvedValue(cut());
+      vi.spyOn(apiClient, 'instructDecomposition').mockReturnValue(
+        new Promise<EpicDecomposition>(() => {}),
+      );
+      render(EpicDecompositionView);
+      const field = await typeAnInstruction('the exchange belongs into pm-relay');
+      await vi.waitFor(() => expect(microphoneOf(field)).not.toBeNull());
+      expect(microphoneOf(field)).not.toBeDisabled();
+
+      await fireEvent.keyDown(field, { key: 'Enter' });
+
+      await vi.waitFor(() => expect(field).toHaveAttribute('readonly'));
+      expect(microphoneOf(field)).toBeDisabled();
+    });
+
+    it('takes a dictation that is heard late into no instruction that is being sent, and into the words a refusal left', async () => {
+      const { stopIn } = allowDictation();
+      vi.spyOn(apiClient, 'getDecomposition').mockResolvedValue(cut());
+      let refuse: (error: Error) => void = () => {};
+      const instruct = vi
+        .spyOn(apiClient, 'instructDecomposition')
+        .mockReturnValue(new Promise<EpicDecomposition>((_resolve, reject) => (refuse = reject)));
+      render(EpicDecompositionView);
+      const field = await typeAnInstruction('the exchange belongs into pm-relay');
+      const { answer } = await stopIn(field);
+      await fireEvent.keyDown(field, { key: 'Enter' });
+      await vi.waitFor(() => expect(field).toHaveAttribute('readonly'));
+
+      answer();
+      await actSettled(vi.mocked(apiClient.transcribe).mock.results.at(-1)?.value);
+
+      // The words under way are the ones that were sent: what is heard now is not among them.
+      expect(field).toHaveValue('the exchange belongs into pm-relay');
+      expect(instruct.mock.calls[0]?.[2]).toMatchObject({
+        instruction: 'the exchange belongs into pm-relay',
+      });
+
+      refuse(new ClientError('timeout'));
+
+      // The refusal left the words in the dialog, and what was heard meanwhile joins them.
+      await vi.waitFor(() =>
+        expect(field).toHaveValue('the exchange belongs into pm-relay Add a retry.'),
+      );
     });
 
     it('leaves another dialog and its words as they are when the instruction of a closed one is answered late', async () => {

@@ -763,13 +763,17 @@
 
   /**
    * Takes the run an act answered with. The answer is newer than any read that started before it:
-   * such a read is retired, so its late answer never puts an older step back on screen.
+   * such a read is retired, so its late answer never puts an older step back on screen. A retired
+   * read ends none of what it began, so its skeleton goes here, and so does the failure of a read
+   * that ended before the answer: the run on screen is the one the act brought.
    *
    * @param answered the run as the act answered it
    */
   function takeAnswer(answered: ProjectOnboardingState): void {
     loadSequence += 1;
     run = answered;
+    isLoading = false;
+    loadError = null;
   }
 
   /**

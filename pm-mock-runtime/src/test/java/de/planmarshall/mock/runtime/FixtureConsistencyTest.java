@@ -473,6 +473,53 @@ class FixtureConsistencyTest {
             }
         }
 
+        @ParameterizedTest
+        @ValueSource(strings = {StandardScenarios.PROJECTS, StandardScenarios.PROJECTS_AND_START})
+        @DisplayName("a project's rows stand in the one order: what needs the operator first, below an epic too")
+        void projectRowsStandInTheOneOrder(String scenario) throws Exception {
+            try (var engine = engine(scenario)) {
+                var needing = 0;
+                for (var project : listedProjects(engine)) {
+                    var id = JsonTree.string(project, "project_id");
+                    var detail = get(engine, "/api/v1/projects/" + id);
+                    needing += assertNeedingRowsFirst(rows(detail, "plans"), "the plans of " + id);
+                    assertNeedingRowsFirst(rows(detail, "epics"), "the epics of " + id);
+                    for (var epic : rows(detail, "epics")) {
+                        assertNeedingRowsFirst(rows(epic, "plans"), "the plans below an epic of " + id);
+                    }
+                }
+                assertTrue(needing > 0, "the scenario lists a plan that needs the operator");
+                assertEquals("drop-legacy-api", JsonTree.string(
+                                rows(get(engine, "/api/v1/projects/pm-mcp-clients"), "plans").getFirst(), "plan_id"),
+                        "the plan that waits for the operator stands before the running one");
+            }
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {StandardScenarios.PROJECTS, StandardScenarios.PROJECTS_AND_START})
+        @DisplayName("every row a project lists resolves: a plan to its process, an epic to its resource and its process")
+        void everyListedRowResolves(String scenario) throws Exception {
+            try (var engine = engine(scenario)) {
+                var plans = 0;
+                var epics = 0;
+                for (var project : listedProjects(engine)) {
+                    var detail = get(engine, "/api/v1/projects/" + JsonTree.string(project, "project_id"));
+                    var planRows = new ArrayList<>(rows(detail, "plans"));
+                    for (var epic : rows(detail, "epics")) {
+                        assertEpicResolves(engine, epic);
+                        planRows.addAll(rows(epic, "plans"));
+                        epics++;
+                    }
+                    for (var plan : planRows) {
+                        assertPlanResolves(engine, plan);
+                        plans++;
+                    }
+                }
+                assertTrue(plans > 0, "the scenario lists plans");
+                assertTrue(epics > 0, "the scenario lists an epic");
+            }
+        }
+
         @Test
         @DisplayName("a released project of the projects scenario lists no rows any more")
         void releasedProjectListsNoRows() throws Exception {
@@ -487,6 +534,55 @@ class FixtureConsistencyTest {
                 assertEquals(0, size(detail, "epics"), "epics");
             }
         }
+    }
+
+    /** @return the rows a resource lists under a member, none where it lists none */
+    private static List<Map<String, Object>> rows(Map<String, Object> resource, String member) {
+        var listed = new ArrayList<Map<String, Object>>();
+        var elements = JsonTree.asArray(resource.get(member));
+        for (var element : elements != null ? elements : List.of()) {
+            var row = JsonTree.asObject(element);
+            assertNotNull(row, member);
+            listed.add(row);
+        }
+        return listed;
+    }
+
+    /** @return how many of the rows need the operator, none of which stands below one that does not */
+    private static int assertNeedingRowsFirst(List<Map<String, Object>> rows, String what) {
+        var needing = 0;
+        var passedOne = false;
+        for (var row : rows) {
+            var count = JsonTree.integer(row, "needs_operator_count");
+            var needs = count != null && count > 0;
+            assertTrue(!needs || !passedOne,
+                    what + ": a row that needs the operator stands below one that does not");
+            passedOne = passedOne || !needs;
+            needing += needs ? 1 : 0;
+        }
+        return needing;
+    }
+
+    private void assertPlanResolves(MockRuntimeEngine engine, Map<String, Object> row) throws IOException {
+        var id = JsonTree.string(row, "plan_id");
+        var process = get(engine, "/api/v1/plans/" + id + "/process");
+        assertAll("the plan " + id,
+                () -> assertNull(process.get("error"), "the process of " + id),
+                () -> assertEquals(id, JsonTree.string(process, "plan_id")),
+                () -> assertEquals(JsonTree.string(row, "title"), JsonTree.string(process, "title")),
+                () -> assertEquals(JsonTree.string(row, "phase_state"), JsonTree.string(process, "phase_state")));
+    }
+
+    private void assertEpicResolves(MockRuntimeEngine engine, Map<String, Object> row) throws IOException {
+        var id = JsonTree.string(row, "epic_id");
+        var resource = get(engine, "/api/v1/epics/" + id);
+        var process = get(engine, "/api/v1/epics/" + id + "/process");
+        assertAll("the epic " + id,
+                () -> assertNull(resource.get("error"), "the resource of " + id),
+                () -> assertEquals(id, JsonTree.string(resource, "epic_id")),
+                () -> assertNull(process.get("error"), "the process of " + id),
+                () -> assertEquals(id, JsonTree.string(process, "epic_id")),
+                () -> assertEquals(JsonTree.string(row, "title"), JsonTree.string(process, "title")));
     }
 
     private List<Map<String, Object>> listedProjects(MockRuntimeEngine engine) throws IOException {
