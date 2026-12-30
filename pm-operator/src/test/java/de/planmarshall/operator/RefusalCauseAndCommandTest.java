@@ -558,6 +558,20 @@ class RefusalCauseAndCommandTest {
         }
 
         @Test
+        @DisplayName("the selector's refusal on a --json run is the error document, never a human line (R2-N5)")
+        void selectorRefusesAsADocument() throws Exception {
+            serveNotFound();
+
+            var code = execute("plans", "--project", "?", "--json");
+
+            assertAll(
+                                () -> assertEquals(3, code, errText()),
+                                () -> assertTrue(errText().startsWith("{\"error\":\"refused\",\"message\":\""), errText()),
+                                () -> assertFalse(errText().contains("\u2717"), errText())
+            );
+        }
+
+        @Test
         @DisplayName("a refusal a verb renders itself names its commands as they are typed in the console (R2-N3)")
         void consoleFixOfAVerbsOwnRender() throws Exception {
             var code = "x_" + word();
