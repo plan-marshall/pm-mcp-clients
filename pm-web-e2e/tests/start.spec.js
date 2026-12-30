@@ -266,7 +266,8 @@ test.describe('Web Client Starting Work (UC-STA-1..5)', () => {
     await expect(question).toHaveCount(0);
     await expect(page.getByTestId('start-sources-step')).toBeVisible();
     await expect(page.getByTestId('description-input')).toHaveValue(typed);
-    await expect(page).toHaveURL(/\/start/);
+    // The address is still the entry's own, not the settings'.
+    await expect(page).toHaveURL(/\/entries\/[^/?]+$/);
 
     await credential.click();
     await expect(question).toBeVisible();

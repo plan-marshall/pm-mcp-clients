@@ -2915,6 +2915,55 @@ describe('the answer to a creation', () => {
     expect(idHint()).toHaveTextContent(FROM_TITLE);
   });
 
+  it('says of an id refused for another reason than a taken one still that it is from the title', async () => {
+    // A pointer that does not fit is answered with no free id: the id shown is the title's.
+    arrange(
+      'epic',
+      refusedAnswer('epic', 'epic_pointer_mismatch', {
+        key: 'start.commit_refused.epic_pointer_mismatch',
+      }),
+    );
+    render(StartView, { projectId: PROJECT, kind: 'epic' });
+    const id = await screen.findByTestId('ready-id');
+    await fireEvent.input(id, { target: { value: 'relay-auth' } });
+    await fireEvent.click(screen.getByTestId('ready-start'));
+    await screen.findByTestId('start-create-refused');
+
+    expect(id).toHaveValue('relay-auth-2');
+    expect(idHint()).toHaveTextContent(FROM_TITLE);
+  });
+
+  it('says of the id of another title that it is from the title, also where it reads as the free id did', async () => {
+    // The second creation is refused for a reason that concerns no id, under a title the person
+    // changed: its id is made from that title, though it reads as the free one did.
+    arrange(
+      'plan',
+      refusedAnswer('plan'),
+      representation({
+        entry: entry({ state: 'start.ready', title: 'Relay auth 2', plan_id: 'relay-auth-2' }),
+        ready: { ...READY, title: 'Relay auth 2', plan_id: 'relay-auth-2' },
+        commit_refused: {
+          reason: 'config_dirty',
+          detail: { key: 'start.commit_refused.config_dirty' },
+        },
+      }),
+    );
+    render(StartView, { projectId: PROJECT, kind: 'plan' });
+    const id = await screen.findByTestId('ready-id');
+    await fireEvent.input(id, { target: { value: 'relay-auth' } });
+    await fireEvent.click(screen.getByTestId('ready-start'));
+    const refused = await screen.findByTestId('start-create-refused');
+    expect(refused).toHaveTextContent('relay-auth-2 is free');
+    expect(screen.queryByText(FROM_TITLE)).toBeNull();
+
+    await fireEvent.input(screen.getByTestId('ready-title'), { target: { value: 'Relay auth 2' } });
+    await fireEvent.click(screen.getByTestId('ready-start'));
+    await vi.waitFor(() => expect(refused).toHaveTextContent('not committed'));
+
+    expect(id).toHaveValue('relay-auth-2');
+    expect(idHint()).toHaveTextContent(FROM_TITLE);
+  });
+
   it('starts under no id of the title before, once the title was changed after a taken id', async () => {
     const act = arrange(
       'plan',

@@ -547,16 +547,31 @@
 
   function openInstruct(planId: string | null, action: 'edit' | 'add' | 'rewrite') {
     // Words of this dialog that a refusal left behind stand again, once.
-    const kept = refusedWords?.planId === planId && refusedWords.action === action;
+    const kept = refusedWords !== null && isDialogOf(refusedWords, planId, action);
     const words = kept ? (refusedWords?.words ?? '') : '';
     if (kept) refusedWords = null;
     showInstruct({ planId, action, words });
   }
 
   /**
+   * @param asked the words of an instruction with their dialog
+   * @param planId the plan a dialog asks about, or none
+   * @param action what that dialog asks for
+   * @returns whether the words were typed in that dialog
+   */
+  function isDialogOf(
+    asked: InstructedWords,
+    planId: string | null,
+    action: InstructedWords['action'],
+  ): boolean {
+    return asked.planId === planId && asked.action === action;
+  }
+
+  /**
    * Says the refusal of an instruction where the person is. In the dialog that sent it, if that is
-   * still the open one. Else that dialog opens again with its words and the refusal, unless
-   * another one is open: then the page says it, and the words wait for their dialog.
+   * still the open one, and in the same dialog opened anew while it holds no words yet. Else that
+   * dialog opens again with its words and the refusal, unless another one is open or the same one
+   * holds new words: then the page says it, and the words wait for their dialog.
    *
    * @param sent the instruction that was refused
    * @param asked the question that sent it
@@ -564,6 +579,13 @@
    */
   function instructRefused(sent: InstructedWords, asked: number, code: string): void {
     if (asked === instructAsked) {
+      dialogError = code;
+    } else if (
+      instructOpen &&
+      isDialogOf(sent, instructPlanId, instructAction) &&
+      instruction.trim().length === 0
+    ) {
+      instruction = sent.words;
       dialogError = code;
     } else if (instructOpen) {
       errorMessage = code;
@@ -621,6 +643,10 @@
       if (generation !== actionGeneration) return;
       readBack = { before, after, planId: request.plan_id ?? null, sent };
       if (asked === instructAsked) instructOpen = false;
+      // Words an earlier refusal kept for this dialog are older than the instruction just taken.
+      if (refusedWords !== null && isDialogOf(refusedWords, instructed.planId, instructed.action)) {
+        refusedWords = null;
+      }
     } catch (err: unknown) {
       if (generation !== actionGeneration) return;
       // The failure is drawn where the person is, never behind a backdrop and never in a dialog

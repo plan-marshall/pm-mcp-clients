@@ -208,6 +208,8 @@
    * proposes: it was made from no title, also once a later answer no longer carries the cause.
    */
   let refusedFreeId: string | null = null;
+  /** The title the runtime proposed with that free id: under another title the id is a new one. */
+  let refusedFreeTitle: string | null = null;
   let readyTouched = false;
   /** Whether the list of sources holds a typed reason for accepting one, which it reports. */
   let acceptReasonTyped = false;
@@ -796,6 +798,7 @@
     readyTouched = false;
     readyTypedId = null;
     refusedFreeId = null;
+    refusedFreeTitle = null;
     // The reason typed for accepting a source goes with the entry too: its list reports only a
     // change, and the entry that is gone brings none.
     acceptReasonTyped = false;
@@ -1004,17 +1007,22 @@
   }
 
   /**
-   * Follows the free id of a refused id: remembered from the answer that refused, and forgotten
-   * once the runtime proposes another id.
+   * Follows the free id of a taken id: remembered from the answer that refused the taken one,
+   * with the title it was proposed under, and forgotten once the runtime proposes another id or
+   * another title. Only a taken id is answered with a free one: an id refused for another reason
+   * is still made from the title.
    *
    * @param start the start the runtime answered
    */
   function followFreeId(start: StartState): void {
     const proposed = start.ready?.plan_id ?? null;
-    if (start.commit_refused && refusesId(start.commit_refused)) {
+    const title = start.ready?.title ?? null;
+    if (start.commit_refused?.reason === 'plan_id_taken') {
       refusedFreeId = proposed;
-    } else if (proposed !== refusedFreeId) {
+      refusedFreeTitle = title;
+    } else if (proposed !== refusedFreeId || title !== refusedFreeTitle) {
       refusedFreeId = null;
+      refusedFreeTitle = null;
     }
   }
 

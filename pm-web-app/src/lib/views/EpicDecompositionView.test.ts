@@ -1342,6 +1342,75 @@ describe('EpicDecompositionView', () => {
       expect(within(screen.getByTestId('instruct-modal')).getByRole('textbox')).toHaveValue('');
     });
 
+    /**
+     * Sends the words of _Add a plan_, closes its dialog while they are under way and opens the
+     * same dialog again.
+     *
+     * @returns the two ways to answer the instruction, and the field of the dialog opened again
+     */
+    async function sendAnAddedPlanAndOpenAgain(): Promise<{
+      take: (value: EpicDecomposition) => void;
+      refuse: (error: Error) => void;
+      field: HTMLElement;
+    }> {
+      vi.spyOn(apiClient, 'getDecomposition').mockResolvedValue(cut());
+      let take: (value: EpicDecomposition) => void = () => {};
+      let refuse: (error: Error) => void = () => {};
+      const instruct = vi.spyOn(apiClient, 'instructDecomposition').mockImplementation(
+        () =>
+          new Promise((resolve, reject) => {
+            take = resolve;
+            refuse = reject;
+          }),
+      );
+      render(EpicDecompositionView);
+      await fireEvent.click(await screen.findByTestId('add-plan'));
+      const first = within(screen.getByTestId('instruct-modal')).getByRole('textbox');
+      await fireEvent.input(first, { target: { value: 'a plan for the token rotation' } });
+      await fireEvent.keyDown(first, { key: 'Enter' });
+      await vi.waitFor(() => expect(instruct).toHaveBeenCalledTimes(1));
+      await vi.waitFor(() => expect(first).toHaveAttribute('readonly'));
+      await fireEvent.keyDown(window, { key: 'Escape' });
+      await vi.waitFor(() => expect(screen.queryByTestId('instruct-modal')).toBeNull());
+      await fireEvent.click(screen.getByTestId('add-plan'));
+      const field = within(await screen.findByTestId('instruct-modal')).getByRole('textbox');
+      expect(field).toHaveValue('');
+      return { take: (value) => take(value), refuse: (error) => refuse(error), field };
+    }
+
+    it('gives the words of a refused instruction back to its own dialog where that was opened again and holds none yet', async () => {
+      const sent = await sendAnAddedPlanAndOpenAgain();
+
+      sent.refuse(new ClientError('timeout'));
+
+      const modal = screen.getByTestId('instruct-modal');
+      await within(modal).findByTestId('instruct-error');
+      expect(within(modal).getByRole('textbox')).toHaveValue('a plan for the token rotation');
+      expect(screen.queryByTestId('decomposition-action-error')).toBeNull();
+    });
+
+    it('leaves new words of the dialog opened again as they are when the older instruction is refused, and keeps the older ones for no later opening once an instruction of it is taken', async () => {
+      const sent = await sendAnAddedPlanAndOpenAgain();
+      const user = userEvent.setup();
+      await user.type(sent.field, 'a plan for the audit log');
+
+      sent.refuse(new ClientError('timeout'));
+
+      // The dialog holds newer words: the refusal is said on the page, and they stay.
+      await screen.findByTestId('decomposition-action-error');
+      expect(sent.field).toHaveValue('a plan for the audit log');
+      vi.mocked(apiClient.instructDecomposition).mockResolvedValue(cut());
+      await vi.waitFor(() => expect(screen.getByTestId('instruct-submit')).toBeEnabled());
+      await fireEvent.click(screen.getByTestId('instruct-submit'));
+      await vi.waitFor(() => expect(screen.queryByTestId('instruct-modal')).toBeNull());
+
+      await fireEvent.click(screen.getByTestId('add-plan'));
+
+      expect(
+        within(await screen.findByTestId('instruct-modal')).getByRole('textbox'),
+      ).toHaveValue('');
+    });
+
     it('leaves another dialog and its words as they are when the instruction of a closed one is answered late', async () => {
       vi.spyOn(apiClient, 'getDecomposition').mockResolvedValue(cut());
       let answer: ((value: EpicDecomposition) => void) | undefined;
