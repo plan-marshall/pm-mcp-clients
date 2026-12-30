@@ -26,6 +26,8 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import org.jline.terminal.impl.DumbTerminal;
 
 import de.planmarshall.api.MachinePaths;
@@ -405,9 +407,9 @@ class NeedsCommandTest {
                             null
         );
         var longPlan = "plan-" + Generators.letterStrings(6, 10).next().toLowerCase();
-        var longTitle = java.util.stream.IntStream.range(0, 7)
+        var longTitle = IntStream.range(0, 7)
                             .mapToObj(_ -> Generators.letterStrings(6, 6).next())
-                            .collect(java.util.stream.Collectors.joining(" "));
+                            .collect(Collectors.joining(" "));
         var json = ("{\"page\":1,\"total_pages\":1,\"has_newer\":false,\"has_older\":false,\"total\":3,\"items\":["
                             + "{\"kind\":\"condition\",\"plan\":{\"id\":\"" + longPlan + "\",\"title\":\"" + longTitle + "\"},"
                             + "\"since\":\"2026-10-20T11:00:00Z\",\"blocks\":\"plan\"},"
