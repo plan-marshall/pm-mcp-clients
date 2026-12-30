@@ -233,12 +233,12 @@ class ConfigCommandTest {
 
     @ParameterizedTest(name = "{0}")
     @CsvSource(delimiter = '|', textBlock = """
-                    models.allowed            | Allowed models
-                    providers.enabled         | Enabled providers
-                    roles.assigned            | Assigned roles
-                    cleanup.plans_after_days  | Archived plans (days)
-                    cleanup.remind_after_days | Ask me again (days)
-                    """)
+                        models.allowed            | Allowed models
+                        providers.enabled         | Enabled providers
+                        roles.assigned            | Assigned roles
+                        cleanup.plans_after_days  | Archived plans (days)
+                        cleanup.remind_after_days | Ask me again (days)
+                        """)
     @DisplayName("config show names a setting of an aspect by its label, not by its key (CR2-212)")
     void configShowNamesASettingByItsLabel(String key, String label) throws Exception {
         var value = Generators.letterStrings(4, 9).next();

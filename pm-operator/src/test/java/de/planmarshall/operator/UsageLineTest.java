@@ -202,7 +202,7 @@ class UsageLineTest {
 
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"plan %s --json --changes", "plan %s --json --watch", "status --json --watch",
-            "system --json --watch"})
+                            "system --json --watch"})
         @DisplayName("what --json does not go with is a wrong line: exit code 2 and the error document (R2-E2)")
         void jsonConflictsAreUsageErrors(String form) {
             int code = execute(form.formatted(Generators.letterStrings(4, 8).next()).split(" "));

@@ -656,10 +656,10 @@ class RefusalCauseAndCommandTest {
 
         @ParameterizedTest(name = "project {0} --no-input")
         @CsvSource(delimiter = '|', textBlock = """
-                        release %s             | --reason
-                        release %s --reason %s | --yes
-                        unenrol %s             | --yes
-                        """)
+                            release %s             | --reason
+                            release %s --reason %s | --yes
+                            unenrol %s             | --yes
+                            """)
         @DisplayName("a missing reason or confirmation is the one line of a choice, on stdout, exit 3 (CR2-303, R2-N1)")
         void missingConfirmationIsAChoice(String form, String option) throws Exception {
             serveNotFound();

@@ -12,7 +12,6 @@ package de.planmarshall.operator;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.Optional;
-
 import lombok.experimental.UtilityClass;
 import org.jspecify.annotations.Nullable;
 

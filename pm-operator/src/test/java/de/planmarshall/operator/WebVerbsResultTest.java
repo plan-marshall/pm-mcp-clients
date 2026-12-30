@@ -337,7 +337,7 @@ class WebVerbsResultTest {
 
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"{\"enabled\":true,\"lan\":false,\"port\":%d}", "{\"open\":true,\"port\":%d}",
-            "{\"lan\":false,\"port\":%d}"})
+                            "{\"lan\":false,\"port\":%d}"})
         @DisplayName("web enable reads the answer as the entry does: enabled or open, and an answer that names"
                             + " neither contradicts nothing (R3-M1)")
         void enableReadsTheAnswerAsTheEntryDoes(String answer) throws Exception {
@@ -524,7 +524,7 @@ class WebVerbsResultTest {
 
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"file:///etc/hosts", "http://127.0.0.1:1/a b", "-aCalculator", "ssh://host.example/x",
-            "https:///pair"})
+                            "https:///pair"})
         @DisplayName("an address the runtime serves that is no http or https address is refused, and nothing is"
                             + " opened (R3-M3)")
         void anAddressThatIsNoWebAddressIsRefused(String address) throws Exception {

@@ -28,14 +28,14 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import org.jline.terminal.Terminal;
+import org.jline.terminal.impl.DumbTerminal;
 
 import de.planmarshall.api.overview.ProjectDetailResponse;
 import de.planmarshall.api.overview.ProjectOverviewResponse;
 import de.planmarshall.api.overview.ProjectSummary;
 import de.planmarshall.api.testsupport.RuntimeFixture;
 
-import org.jline.terminal.Terminal;
-import org.jline.terminal.impl.DumbTerminal;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -116,8 +116,8 @@ class StatusWatchTest {
         assertAll(
                             () -> assertEquals(1, code, text + err),
                             () -> assertEquals(List.of(
-                                                "\u2717 The runtime ended the stream of events, so status --watch ends.",
-                                                "\u2192 pm-operator status shows whether the runtime runs."),
+                                                                    "\u2717 The runtime ended the stream of events, so status --watch ends.",
+                                                                    "\u2192 pm-operator status shows whether the runtime runs."),
                                                 TestText.plain(err.toString()).lines().toList()),
                             () -> assertTrue(text.contains(before), text),
                             () -> assertTrue(text.contains(after), text),

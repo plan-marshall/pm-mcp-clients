@@ -182,7 +182,7 @@ class PullRequestLinkTest {
 
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"file:///Users/x/.ssh/id_rsa", "ssh://host.example/pull/1", "https:///pull/1",
-        "https://host.example/a b/pull/1", "/pull/1"})
+                        "https://host.example/a b/pull/1", "/pull/1"})
     @DisplayName("is the plain number where the served address is no http or https address without a blank (R3-M2)")
     void isPlainForAnAddressThatIsNoWebAddress(String address) {
         serveEpic(address);
