@@ -1259,7 +1259,7 @@ public final class StateDialogue {
         renderHeader(stepLine(frame), frame);
         for (var line : content(frame)) {
             // The writer's own breaker: it keeps a command on one row, which a break at every blank would split.
-            for (var wrapped : PrintedLines.wrap(AsciiOutput.written(out, line), contentWidth())) {
+            for (var wrapped : PrintedLines.wrap(AsciiOutput.written(out, line).stripLeading(), contentWidth())) {
                 out.println(style.paint(Style.Role.MUTED, "  " + wrapped));
             }
         }
@@ -1270,7 +1270,7 @@ public final class StateDialogue {
         out.println(style.paint(Style.Role.DONE, Glyphs.CHECK + " " + title(frame)));
         for (var line : content(frame)) {
             // The writer's own breaker: it keeps a command on one row, which a break at every blank would split.
-            for (var wrapped : PrintedLines.wrap(AsciiOutput.written(out, line), contentWidth())) {
+            for (var wrapped : PrintedLines.wrap(AsciiOutput.written(out, line).stripLeading(), contentWidth())) {
                 out.println(style.paint(Style.Role.MUTED, "  " + wrapped));
             }
         }
