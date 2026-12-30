@@ -65,6 +65,8 @@ public final class ReportsCommand implements Callable<Integer> {
     private static final String STATUS = "status";
     private static final String VERB_PLAN = "plan";
     private static final String VERB_EPIC = "epic";
+    private static final String VERB_READ_ALL = "reports read --all";
+    private static final String VERB_OPEN = "reports open";
 
     private final OperatorContext context;
 
@@ -324,7 +326,7 @@ public final class ReportsCommand implements Callable<Integer> {
             // the ids alone; the removed "all" body is never sent.
             var listResponse = context.runtime(true).send(HttpRequest.get("/api/v1/reports"));
             if (listResponse.status() != 200) {
-                throw new OperatorRefusedException("reports read --all", listResponse);
+                throw new OperatorRefusedException(VERB_READ_ALL, listResponse);
             }
             var page = ReportsPage.fromJson(listResponse.bodyText());
             var ids = new ArrayList<String>(page.items().size());
@@ -355,7 +357,7 @@ public final class ReportsCommand implements Callable<Integer> {
                 out.flush();
                 return 0;
             }
-            throw new OperatorRefusedException("reports read --all", response);
+            throw new OperatorRefusedException(VERB_READ_ALL, response);
         }
 
         /**
@@ -371,7 +373,7 @@ public final class ReportsCommand implements Callable<Integer> {
             try {
                 return ReadReportsResponse.fromJson(response.bodyText()).markedCount();
             } catch (IOException _) {
-                throw new OperatorRefusedException("reports read --all", response);
+                throw new OperatorRefusedException(VERB_READ_ALL, response);
             }
         }
 
@@ -464,9 +466,9 @@ public final class ReportsCommand implements Callable<Integer> {
                 return openDetail(out, err, locale, safeId, response.bodyText().trim());
             }
             if (response.status() == 404) {
-                var refusal = new OperatorRefusedException("reports open", response);
+                var refusal = new OperatorRefusedException(VERB_OPEN, response);
                 if (refusal.rawCode() != null || refusal.serverMessage() != null) {
-                    return PlanCommand.refuseRead(err, locale, "reports open", response);
+                    return PlanCommand.refuseRead(err, locale, VERB_OPEN, response);
                 }
                 err.println(MessageCatalogue.format(locale, "operator.reports.not_found",
                                     Map.of("id", reportId)));
@@ -579,7 +581,7 @@ public final class ReportsCommand implements Callable<Integer> {
             var response = context.runtime(true).send(
                                 HttpRequest.json("POST", REPORTS_API + safeId + READ_SUFFIX, EMPTY_JSON));
             if (response.status() != 200 && response.status() != 204) {
-                throw new OperatorRefusedException("reports open", response);
+                throw new OperatorRefusedException(VERB_OPEN, response);
             }
         }
 
