@@ -24,6 +24,7 @@ import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -165,9 +166,51 @@ class PlanTimeContractTest {
         }
 
         @Test
+        @DisplayName("reads that the state waits for something nobody recorded, and writes it only then")
+        void readsThatTheStateWaitsUnrecorded() throws Exception {
+            var node = Generators.letterStrings(4, 12).next();
+            var served = "{\"node_id\":\"" + node + "\",\"entered_at\":\"2026-12-01T09:40:00Z\",%s\"waits\":[]}";
+
+            var waiting = now(served.formatted("\"unmeasured\":true,"));
+            var working = now(served.formatted(""));
+
+            assertAll(() -> assertTrue(waiting.unmeasured()),
+                    () -> assertTrue(waiting.waits().isEmpty(), "no wait names what nobody recorded"),
+                    () -> assertEquals(Boolean.TRUE, waiting.toMap().get("unmeasured")),
+                    () -> assertEquals(waiting, TimeNow.fromMap(waiting.toMap())),
+                    () -> assertFalse(working.unmeasured()),
+                    () -> assertFalse(working.toMap().containsKey("unmeasured"), "absent where the state works"),
+                    () -> assertThrows(JsonFormatException.class,
+                            () -> now(served.formatted("\"unmeasured\":\"yes\","))));
+        }
+
+        private static TimeNow now(String json) throws IOException {
+            return TimeNow.fromMap(Objects.requireNonNull(JsonTree.asObject(JsonTree.parse(json))));
+        }
+
+        @Test
+        @DisplayName("reads the states whose unmeasured wait has no known reason, written only where there are some")
+        void readsTheStatesWithoutAKnownReason() throws Exception {
+            var first = Generators.letterStrings(4, 12).next();
+            var second = Generators.letterStrings(4, 12).next();
+
+            var named = Unmeasured.fromMap(Map.of("seconds", 120L, "reasons", List.of(), "nodes",
+                    List.of(first, second)));
+            var plain = Unmeasured.fromMap(Map.of("seconds", 120L, "reasons", List.of("ci")));
+
+            assertAll(() -> assertEquals(List.of(first, second), named.nodes()),
+                    () -> assertEquals(List.of(first, second), named.toMap().get("nodes")),
+                    () -> assertEquals(named, Unmeasured.fromMap(named.toMap())),
+                    () -> assertTrue(plain.nodes().isEmpty()),
+                    () -> assertFalse(plain.toMap().containsKey("nodes"), "absent where there is none"),
+                    () -> assertThrows(JsonFormatException.class, () -> Unmeasured.fromMap(
+                            Map.of("seconds", 120L, "reasons", List.of(), "nodes", List.of(7L)))));
+        }
+
+        @Test
         @DisplayName("reads what was not measured with its reasons")
         void readsUnmeasured() throws Exception {
-            assertEquals(new Unmeasured(Duration.ofSeconds(300), List.of("ci", "review_bot_window")),
+            assertEquals(new Unmeasured(Duration.ofSeconds(300), List.of("ci", "review_bot_window"), List.of()),
                     PlanTime.fromJson(RUNNING).unmeasured());
         }
 
@@ -186,7 +229,7 @@ class PlanTimeContractTest {
             assertEquals(List.of(
                             new PhaseTime("execute", 2, Duration.ofMillis(6_000_125),
                                     List.of(new TimeShare("models", Duration.ofMillis(5_400_125), null)),
-                                    new Unmeasured(Duration.ofSeconds(300), List.of("ci"))),
+                                    new Unmeasured(Duration.ofSeconds(300), List.of("ci"), List.of())),
                             new PhaseTime("outline", 1, Duration.ofSeconds(1200),
                                     List.of(new TimeShare("operator", Duration.ofSeconds(900), null)), null)),
                     phases);
@@ -545,6 +588,26 @@ class PlanTimeContractTest {
         }
 
         @Test
+        @DisplayName("says that the plan waits for something nobody recorded, which tells it from a plan that works")
+        void saysThatThePlanWaitsUnrecorded() throws Exception {
+            var planId = Generators.letterStrings(4, 12).next();
+            var served = "{\"plan_id\":\"" + planId + "\",\"phase_state\":\"running\","
+                    + "\"state_entered_at\":\"2026-12-01T09:40:00Z\"%s}";
+
+            var waiting = ActivePlanSummary.fromJson(served.formatted(",\"unmeasured\":true"));
+            var working = ActivePlanSummary.fromJson(served.formatted(""));
+
+            assertAll(() -> assertTrue(waiting.unmeasured()),
+                    () -> assertNull(waiting.openWait(), "no wait names what nobody recorded"),
+                    () -> assertEquals(Boolean.TRUE, waiting.toMap().get("unmeasured")),
+                    () -> assertEquals(waiting, ActivePlanSummary.fromJson(JsonTree.write(waiting.toMap()))),
+                    () -> assertFalse(working.unmeasured()),
+                    () -> assertFalse(working.toMap().containsKey("unmeasured")),
+                    () -> assertThrows(JsonFormatException.class,
+                            () -> ActivePlanSummary.fromJson(served.formatted(",\"unmeasured\":\"yes\""))));
+        }
+
+        @Test
         @DisplayName("has no wait while nothing waits")
         void hasNoWait() throws Exception {
             var planId = Generators.letterStrings(4, 12).next();
@@ -605,7 +668,7 @@ class PlanTimeContractTest {
                     () -> assertEquals(List.of(
                             new EpicPlanTime("p-1", Duration.ofSeconds(3600),
                                     List.of(new TimeShare("models", Duration.ofSeconds(3000), null)),
-                                    new Unmeasured(Duration.ofSeconds(600), List.of("ci"))),
+                                    new Unmeasured(Duration.ofSeconds(600), List.of("ci"), List.of())),
                             new EpicPlanTime("p-2", Duration.ofMillis(10_001), List.of(), null)), time.plans()),
                     () -> assertEquals(JsonTree.write(JsonTree.parse(EPIC_TIME)), JsonTree.write(time.toMap())));
         }

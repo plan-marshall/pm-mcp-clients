@@ -315,7 +315,7 @@ class ConfigNoInputTest {
                             () -> assertEquals("", questions()),
                             () -> assertEquals(1, steps.size(), steps.toString()),
                             () -> assertEquals(List.of(), Stream.of(options.split("\\|"))
-                                                .filter(option -> verb.findOption(option) == null).toList(),
+                                                                    .filter(option -> verb.findOption(option) == null).toList(),
                                                 "named, and not an option of config " + aspect));
     }
 
