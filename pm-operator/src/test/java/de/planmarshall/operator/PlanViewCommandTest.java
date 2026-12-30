@@ -313,7 +313,7 @@ class PlanViewCommandTest {
                             () -> assertTrue(output.contains("  14:02:20  tool      bash ./mvnw test  failed · 4 KB"), output),
                             () -> assertTrue(output.contains("  14:03:02  changed   pm-relay/src/main/java/Transport.java"),
                                                 output),
-                            () -> assertTrue(output.contains("⚠ off track  repeating (5 of 5): shown"))
+                            () -> assertTrue(TestText.plain(output).contains("⚠ off track  repeating (5 of 5): shown"), output)
         );
     }
 
