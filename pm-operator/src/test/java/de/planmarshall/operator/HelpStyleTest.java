@@ -24,7 +24,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * The help is drawn by one explicit colour scheme (CR2-211, CR2-383): command and option names are
@@ -58,7 +58,7 @@ class HelpStyleTest {
     }
 
     @ParameterizedTest(name = "NO_COLOR={0}")
-    @CsvSource({"''", "1"})
+    @ValueSource(strings = {"", "1"})
     @DisplayName("command names and option names are bold, with and without NO_COLOR, and nothing is coloured")
     void namesAreBoldAndNothingIsColoured(String noColor) {
         var help = help(noColor.isEmpty() ? Map.of() : Map.of("NO_COLOR", noColor), true, "roles", "qualify");
