@@ -56,7 +56,7 @@ The input of the epic is planned. Every point below was looked up in the staged 
 | Consents to updates (#1044, core #1343, documentation #308), staged on the operator's word of 2026-12-29 | 12 (contract, mock, web app), 17 and 18 (terminal), 13 (walk of UC-SYS-1); the kit's part stays in the Watch | `inbox/archive/`, sender `ui-improvements-2-orchestrator`, 006, and `agent-supply-chain-ingestion-2026-12-29`, 001 (#1045), staged as one change |
 | A refused catalogue file, and a plan that waits for something nobody recorded (documentation #309, the operator's decisions of 2026-12-29), staged on the operator's "drain" | the file: 21 (contract, mock, terminal); the time: the running 4 through its mailbox (contract, mock, sentence), else 8, and the screens in 8 and 17 | inbox, sender `doc-review-2026-12-29`, 001 (#1047) |
 | What PLAN-3 of `ui-improvements-2` left (#1040, landed 2026-12-29) | 7, 8, 9, 11, 25 | `inbox/archive/`, sender `ui-improvements-2-orchestrator`, 008 |
-| The document review of 2026-12-30 (#1062, documentation #314, core #1363): the answers to our ten questions, the closed reasons of an act that is not offered (D1), the catalogues in the web app (D2), no port on the web verbs | 9 (deliverable 13), 12, 17, 21 (deliverables 6 and 7), 25 (deliverable 7); `unmeasured` in `plan.wait_changed` was already with the running 4 | inbox, sender `doc-review-2026-12-30`, 001 (#1063) |
+| The document review of 2026-12-30 (#1062, documentation #314, core #1363): the answers to our ten questions, the closed reasons of an act that is not offered (D1), the catalogues in the web app (D2), no port on the web verbs | 9 (deliverable 13), 12, 17, 21 (deliverables 6 and 7), 25 (deliverable 7); `unmeasured` in `plan.wait_changed` was already with the running 4 | `inbox/archive/`, sender `doc-review-2026-12-30`, 001 (#1063) |
 | The recording limit of the local speech model, tasks 1 and 2 of its package (staged on the operator's word, 2026-12-28) | 9 (contract, mock, web app) and 18 | `doc/plans/voice-local-limit.adoc` |
 
 ### From the landing of PLAN-43
@@ -241,9 +241,6 @@ On the operator's word ("yes"). Nine read-only sub-agents located 776 findings i
 
 - Checks only a person can do, at the end of the web and the terminal plans (the operator, 2026-12-15): VD-V-10 and the tasks T1 to T5 with a person who has not seen the app; CLI-VD-V-07, CLI-UX-V-07, CLI-CC-V-07 and CLI-CC-V-03; UX-V-08 and CC-V-04; one look at the rail, the palette, the plan tree and the designer at 1440, 1024 and 390 px in both languages and themes, with the speed of the designer's editor in a long text. Trigger: PLAN-UI3-13 and PLAN-UI3-22 have landed.
   [keep: open_item — needs a person]
-
-- `main` fails now and then in `ActVerbsTest.reasonArrivesAsTyped`: `\E` loses its backslash at every prompt of the terminal. #1058 (PLAN-UI3-15, part 3) repairs it. Trigger: #1058 has merged; then this entry goes.
-  [keep: live_plan_not_carrying — the repair is in the open pull request, not in the spec]
 
 > ↪ Archived to history.md § "Settled entries moved 2026-12-29, after the landing of PLAN-UI3-14" — `StartScriptTest` and ADR 003, decided on 2026-12-29
 
