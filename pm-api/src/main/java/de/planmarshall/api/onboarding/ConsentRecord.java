@@ -61,7 +61,7 @@ public record ConsentRecord(
      * @param scriptCount the number of scripts a {@code run_checkout_scripts} covers, or {@code null}
      */
     public ConsentRecord(ConsentKind kind, ConsentStatus status, boolean remember, @Nullable String grantedAt,
-            @Nullable String channel, @Nullable String project, @Nullable Integer scriptCount) {
+                         @Nullable String channel, @Nullable String project, @Nullable Integer scriptCount) {
         this(kind.wireValue(), status, remember, grantedAt, channel, project, scriptCount);
     }
 
