@@ -878,9 +878,10 @@ public final class PlanCommand implements Callable<Integer> {
             if (task.durationSeconds() > 0) {
                 taskInfoParts.add(Display.duration(locale, task.durationSeconds()));
             }
-            if (task.outcome() != null && !task.outcome().isBlank()
-                                && !PlanViewLevel.outcomeImpliedByState(task.status(), task.outcome())) {
-                taskInfoParts.add(closedWord(locale, "plan.task.outcome.", task.outcome()));
+            var taskOutcome = task.outcome();
+            if (taskOutcome != null && !taskOutcome.isBlank()
+                                && !PlanViewLevel.outcomeImpliedByState(task.status(), taskOutcome)) {
+                taskInfoParts.add(closedWord(locale, "plan.task.outcome.", taskOutcome));
             }
             if (task.offTrack() != null) {
                 taskInfoParts.add(MessageCatalogue.format(locale, "operator.plan.tree.off_track",
@@ -905,9 +906,10 @@ public final class PlanCommand implements Callable<Integer> {
         if (job.waitsSlot()) {
             jobInfoParts.add(MessageCatalogue.format(locale, "operator.plan.tree.waits_slot", Map.of()));
         }
-        if (job.outcome() != null && !job.outcome().isBlank()
-                            && !PlanViewLevel.outcomeImpliedByState(job.status(), job.outcome())) {
-            jobInfoParts.add(closedWord(locale, "plan.job.outcome.", job.outcome()));
+        var jobOutcome = job.outcome();
+        if (jobOutcome != null && !jobOutcome.isBlank()
+                            && !PlanViewLevel.outcomeImpliedByState(job.status(), jobOutcome)) {
+            jobInfoParts.add(closedWord(locale, "plan.job.outcome.", jobOutcome));
         }
         printRow(out, jobIndent, jobGlyph, jobStateCol, jobDesc,
                             String.join(Glyphs.SEP, jobInfoParts));

@@ -235,9 +235,10 @@ class PrintedColumnsTest {
                                 () -> assertEquals(plan.currentPhase(),
                                                     line.substring(phaseStart, phaseStart + phaseWidth).strip(),
                                                     line),
-                                () -> assertTrue(line.substring(stateStart)
-                                                                        .startsWith(OverviewFormatting.formatPhaseState("de",
-                                                                                            plan.phaseState(), plan.pausingPoint())),
+                                () -> assertEquals(OverviewFormatting.formatPhaseState("de", plan.phaseState(),
+                                                    plan.pausingPoint()),
+                                                    line.substring(stateStart, Math.min(line.length(), stateStart + stateWidth))
+                                                                        .strip(),
                                                     line));
         }
     }
