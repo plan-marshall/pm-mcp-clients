@@ -95,6 +95,8 @@ export function getNodeStateIcon(state: string): UiIconId {
       return 'state.alert';
     case 'failed':
       return 'state.error';
+    case 'not_taken':
+      return 'state.dash';
     default:
       return 'state.dot';
   }

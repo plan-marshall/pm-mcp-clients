@@ -886,6 +886,7 @@ describe('PlanView component', () => {
     expect(banner).toHaveTextContent(`ended ${endedAt}`);
     expect(banner).toHaveTextContent('Reason: the fallback held');
 
+    expect(screen.getByTestId('completion-report-link')).toHaveTextContent('Completion report');
     expect(screen.getByTestId('completion-report-link')).toHaveAttribute(
       'href',
       '/plans/fix-relay?mode=ended&open=completion-report:fix-relay',
@@ -2839,6 +2840,49 @@ describe('PlanView’s Changes tab', () => {
       expect(screen.getByTestId('node-narrative-title')).toHaveTextContent('land');
     });
 
+    it('opens on an engine node whose id carries the path slashes', async () => {
+      const enginePlan: ProcessTree = {
+        ...capturedPlan,
+        nodes: [
+          {
+            ...capturedPlan.nodes[0]!,
+            node_id: 'phases.init',
+            sub_nodes: [],
+          },
+          {
+            ...capturedPlan.nodes[1]!,
+            node_id: 'phases.execute',
+            sub_nodes: [
+              {
+                node_id: 'phases.execute/execute.envelope',
+                title: 'execute.envelope',
+                kind: 'tasks',
+                state: 'running',
+                run_count: 1,
+                current_run: 1,
+                duration_seconds: 30,
+                sub_nodes: [],
+                leaf_tasks: [],
+              },
+            ],
+          },
+        ],
+      };
+      vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue(enginePlan);
+      runtimeStore.update((state) => ({ ...state, phaseNode: 'phases.execute/execute.envelope' }));
+      window.history.replaceState(
+        {},
+        '',
+        '/plans/fix-relay?node=phases.execute/execute.envelope',
+      );
+      adoptRouteFromLocation();
+
+      render(PlanView);
+      await screen.findByTestId('plan-title');
+
+      expect(screen.getByTestId('node-narrative-title')).toHaveTextContent('execute.envelope');
+    });
+
     it('keeps the Intent tab a load names and selects its node on the return to Process', async () => {
       window.history.replaceState({}, '', '/plans/fix-relay?tab=intent&node=execute');
       adoptRouteFromLocation();
@@ -2883,6 +2927,19 @@ describe('PlanView’s Changes tab', () => {
       // A task is a level: it pushes, so the history's back returns to the plan.
       expect(push).toHaveBeenCalledTimes(1);
       push.mockRestore();
+    });
+
+    it('marks the part of the plan column the open task belongs to', async () => {
+      window.history.replaceState({}, '', '/plans/fix-relay/tasks/TASK-003');
+      runtimeStore.update((state) => ({
+        ...state,
+        currentRoute: 'task',
+        selectedTaskId: 'TASK-003',
+      }));
+      render(PlanView);
+      await screen.findByTestId('task-column');
+
+      expect(screen.getByTestId('select-node-execute')).toHaveAttribute('aria-current', 'true');
     });
 
     it('drops the node from the address and the memory when a task is selected after it', async () => {

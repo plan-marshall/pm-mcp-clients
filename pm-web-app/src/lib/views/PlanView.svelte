@@ -977,6 +977,10 @@
     nodeIdOfPath(plan?.nodes ?? [], $runtimeStore.phaseNode ?? null) ?? fallbackNodeId,
   );
   const selectedNode = $derived(findNode(plan?.nodes ?? [], selectedNodeId));
+  /** The part of the process the open task of the task level belongs to, or `null`. */
+  const taskPartNodeId = $derived(
+    taskLevelTaskId !== null && plan !== null ? findTaskNodeId(plan.nodes, taskLevelTaskId) : null,
+  );
   let taskActivity = $state<TaskActivity | null>(null);
   let isLoadingActivity = $state(false);
   /** Set by a failed activity read, so the next accepted read of the plan reads it again. */
@@ -1394,6 +1398,21 @@
 
   /**
    * @param nodes the process tree
+   * @param taskId the leaf task to locate
+   * @returns the id of the node that holds the task, or `null` when no visible node carries it
+   */
+  function findTaskNodeId(nodes: ProcessNode[], taskId: string): string | null {
+    for (const node of nodes) {
+      if (node.state === 'not_in_plan') continue;
+      if (node.leaf_tasks?.some((task) => task.task_id === taskId)) return node.node_id;
+      const found = findTaskNodeId(node.sub_nodes ?? [], taskId);
+      if (found !== null) return found;
+    }
+    return null;
+  }
+
+  /**
+   * @param nodes the process tree
    * @returns the first running node the tree shows, or `null`
    */
   function findRunningNode(nodes: ProcessNode[]): ProcessNode | null {
@@ -1466,16 +1485,30 @@
    */
   function nodeIdOfPath(nodes: ProcessNode[], path: string | null): string | null {
     if (!path) return null;
-    const segments = path.split('/').filter((segment) => segment.length > 0);
+    // An engine's ids carry slashes of their own (`phases.execute/execute.envelope-ready`), so a
+    // path is also a node id as it stands; only a path of flat ids (`execute/land`) needs walking.
+    const direct = findNode(nodes, path);
+    if (direct !== null) return direct.node_id;
+    let segments = path.split('/').filter((segment) => segment.length > 0);
     if (segments.length === 0) return null;
     let level = nodes;
     let node: ProcessNode | null = null;
-    for (const segment of segments) {
-      node =
-        level.find(
-          (candidate) => candidate.state !== 'not_in_plan' && candidate.node_id === segment,
-        ) ?? null;
-      if (node === null) return null;
+    while (segments.length > 0) {
+      let next: ProcessNode | null = null;
+      let consumed = 0;
+      for (const candidate of level) {
+        if (candidate.state === 'not_in_plan') continue;
+        const idSegments = candidate.node_id.split('/').filter((segment) => segment.length > 0);
+        if (idSegments.length === 0 || idSegments.length > segments.length) continue;
+        if (idSegments.every((segment, index) => segment === segments[index])) {
+          next = candidate;
+          consumed = idSegments.length;
+          break;
+        }
+      }
+      if (next === null) return null;
+      node = next;
+      segments = segments.slice(consumed);
       level = node.sub_nodes ?? [];
     }
     return node?.node_id ?? null;
@@ -1869,9 +1902,11 @@
    * never unmarked.
    */
   const railSelectedId = $derived.by<string | null>(() => {
-    if (!selectedNodeId) return null;
-    if (railLevelNodes.some((node) => node.node_id === selectedNodeId)) return selectedNodeId;
-    const ancestors = plan ? (ancestorIdsOf(plan.nodes, selectedNodeId) ?? []) : [];
+    // At the task level the part the open task belongs to is the selection of the plan's column.
+    const target = taskLevelTaskId !== null ? (taskPartNodeId ?? selectedNodeId) : selectedNodeId;
+    if (!target) return null;
+    if (railLevelNodes.some((node) => node.node_id === target)) return target;
+    const ancestors = plan ? (ancestorIdsOf(plan.nodes, target) ?? []) : [];
     for (const id of [...ancestors].reverse()) {
       if (railLevelNodes.some((node) => node.node_id === id)) return id;
     }
@@ -2952,8 +2987,8 @@
             {#if ended}
               <Link
                 href={completionHref}
-                label={$t('report.action.details')}
-                advisory={$t('report.action.details.title')}
+                label={$t('report.completion.open')}
+                advisory={$t('report.completion.open.title')}
                 testid="completion-report-link"
                 onactivate={() => openInPlace('completion-report', planId)}
               />
