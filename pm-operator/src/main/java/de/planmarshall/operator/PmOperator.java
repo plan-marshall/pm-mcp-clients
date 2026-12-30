@@ -142,7 +142,7 @@ public final class PmOperator implements Callable<Integer> {
                 return null;
             }
             var out = AsciiOutput.of(new PrintWriter(terminal.writer(), true),
-                                context.clientEnvironment().buildEnvironment());
+                                context.clientEnvironment().buildEnvironment(), context::printedColumns);
             var app = new OverviewFullScreenApp(context, terminal, null, null, false);
             var result = app.run(out);
             if (result == TuiScreenDriver.Result.TOO_NARROW || result == TuiScreenDriver.Result.TOO_SMALL) {
@@ -193,8 +193,8 @@ public final class PmOperator implements Callable<Integer> {
         // (Open Defect 24 D-2): its umlauts must reach a non-UTF-8 terminal as the ASCII table.
         var machineReadable = machineReadable(args);
         var humanHelp = helpOrVersionRequested(context, args);
-        var stdout = AsciiOutput.of(out, environment, machineReadable && !humanHelp);
-        var stderr = AsciiOutput.of(err, environment, machineReadable && !humanHelp);
+        var stdout = printed(context, out, environment, machineReadable && !humanHelp);
+        var stderr = printed(context, err, environment, machineReadable && !humanHelp);
         var selected = List.of(args);
         // Help is the parser's answer: it needs neither the operator nor the project the line leaves open.
         if (!humanHelp) {
@@ -219,6 +219,15 @@ public final class PmOperator implements Callable<Integer> {
         stdout.flush();
         stderr.flush();
         return code;
+    }
+
+    /**
+     * @return the one writer of printed lines over {@code out}, wrapping at the terminal's width; the
+     *         writer beneath when the run is machine-readable
+     */
+    private static PrintWriter printed(OperatorContext context, PrintWriter out, Map<String, String> environment,
+                        boolean machineReadable) {
+        return machineReadable ? AsciiOutput.unwrap(out) : AsciiOutput.of(out, environment, context::printedColumns);
     }
 
     /**

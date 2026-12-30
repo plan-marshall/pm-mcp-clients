@@ -113,9 +113,6 @@ public final class PmConsole {
     /** The verbs that draw their full-screen view on the terminal the console already owns. */
     private static final Set<String> FULL_SCREEN_VERBS = Set.of(PLANS, PLAN, "projects", "system");
 
-    /** The columns a help line keeps clear, so a terminal of 80 columns never cuts a word. */
-    private static final int HELP_WIDTH = 78;
-
     /** The kinds that only report or withdraw something: nothing is put in front of the operator. */
     private static final Set<String> UNNOTIFIED_KINDS = Set.of("report", "answered_elsewhere");
 
@@ -212,7 +209,8 @@ public final class PmConsole {
         context.setConsoleActive(true);
         var terminal = context.createTerminal();
         var out = AsciiOutput.of(new PrintWriter(terminal.writer(), true),
-                            context.clientEnvironment().buildEnvironment());
+                            context.clientEnvironment().buildEnvironment(),
+                            () -> terminal.getColumns() > 0 ? terminal.getColumns() : context.printedColumns());
 
         var historyFile = context.stateDirectory().historyFile();
         try {
@@ -646,7 +644,7 @@ public final class PmConsole {
         }
         command = resolved;
         switch (verb) {
-            case "help" -> printHelp(out, parts, terminal);
+            case "help" -> printHelp(out, parts);
             case "web" -> handleWebCommand(command, out, parts, reader, terminal);
             default -> runOperatorVerb(command, out, reader, terminal);
         }
@@ -1133,24 +1131,18 @@ public final class PmConsole {
         return Glyphs.asciiMode(context.clientEnvironment().buildEnvironment()) ? Glyphs.ascii(text) : text;
     }
 
-    private void printHelp(PrintWriter out, String[] parts, @Nullable Terminal terminal) {
+    private void printHelp(PrintWriter out, String[] parts) {
         var locale = locale();
         if (parts.length >= 2) {
             printVerbUsage(out, parts[1]);
             return;
         }
-        var width = helpWidth(terminal);
         out.println(MessageCatalogue.format(locale, "operator.console.help.title", Map.of()));
         for (var line : MessageCatalogue.format(locale, "operator.console.help.body", Map.of()).split("\n", -1)) {
-            printWrapped(out, line, width);
+            printHelpLine(out, line);
         }
-        printWrapped(out, OperatorVerbs.helpMore(locale), width);
-        printWrapped(out, MessageCatalogue.format(locale, "operator.help.designer", Map.of()), width);
-    }
-
-    private static int helpWidth(@Nullable Terminal terminal) {
-        var columns = terminal != null ? terminal.getColumns() : 0;
-        return columns > 4 ? columns - 2 : HELP_WIDTH;
+        printHelpLine(out, OperatorVerbs.helpMore(locale));
+        printHelpLine(out, MessageCatalogue.format(locale, "operator.help.designer", Map.of()));
     }
 
     /**
@@ -1176,64 +1168,40 @@ public final class PmConsole {
     }
 
     /**
-     * Prints a line of text wrapped at its words to the terminal's width, so that a narrow terminal
-     * prints it without cutting a word at the edge
-     * ({@code doc/design/terminal-client/04-console.adoc#prompt}).
+     * Prints one line of the help. The writer of printed lines breaks it between its words at the
+     * terminal's width; a line of two columns (a verb, two blanks or more, what it does) continues
+     * below its second column ({@code doc/design/terminal-client/04-console.adoc#prompt}).
      *
-     * @param out   the console's writer
-     * @param text  the line to print
-     * @param width the widest line in cells
+     * @param out  the console's writer
+     * @param text the line to print
      */
-    private static void printWrapped(PrintWriter out, String text, int width) {
-        if (text.isBlank()) {
-            out.println();
-            return;
+    private static void printHelpLine(PrintWriter out, String text) {
+        var second = secondColumn(text);
+        if (second < 0) {
+            out.println(text);
+        } else {
+            AsciiOutput.printHanging(out, text, AsciiOutput.cells(out, text.substring(0, second)));
         }
-        int indentEnd = 0;
-        while (indentEnd < text.length() && text.charAt(indentEnd) == ' ') {
-            indentEnd++;
-        }
-        var continuation = continuationPrefix(text, indentEnd);
-        var rest = text;
-        while (TuiLayout.displayWidth(rest) > width) {
-            int cut = lastBreak(rest, width);
-            if (cut <= continuation.length()) {
-                break;
-            }
-            out.println(rest.substring(0, cut).stripTrailing());
-            rest = continuation + rest.substring(cut).stripLeading();
-        }
-        out.println(rest);
-    }
-
-    private static String continuationPrefix(String text, int indentEnd) {
-        var indent = text.substring(0, indentEnd);
-        int i = indentEnd;
-        while (i < text.length() - 1) {
-            if (text.charAt(i) == ' ' && text.charAt(i + 1) == ' ') {
-                while (i < text.length() && text.charAt(i) == ' ') {
-                    i++;
-                }
-                return text.substring(0, i);
-            }
-            i++;
-        }
-        return indent;
     }
 
     /**
-     * @param text  the line to break
-     * @param width the widest line in cells
-     * @return the index after the last blank fitting into the width, or the text's end
+     * @return the index the second column of a help line starts at, behind the first run of two
+     *         blanks or more after its indentation; {@code -1} for a line of one column
      */
-    private static int lastBreak(String text, int width) {
-        int cut = 0;
-        for (int i = 1; i < text.length(); i++) {
-            if (text.charAt(i) == ' ' && TuiLayout.displayWidth(text.substring(0, i)) <= width) {
-                cut = i;
-            }
+    private static int secondColumn(String text) {
+        int i = 0;
+        while (i < text.length() && text.charAt(i) == ' ') {
+            i++;
         }
-        return cut;
+        int gap = text.indexOf("  ", i);
+        if (gap < 0) {
+            return -1;
+        }
+        int second = gap;
+        while (second < text.length() && text.charAt(second) == ' ') {
+            second++;
+        }
+        return second < text.length() ? second : -1;
     }
 
     /**

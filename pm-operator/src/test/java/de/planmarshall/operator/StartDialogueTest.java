@@ -133,7 +133,8 @@ class StartDialogueTest {
 
         assertAll(
                             () -> assertEquals(3, left.code(), left.rendered()),
-                            () -> assertTrue(left.rendered().contains("q) leave   ?   \u203a ?"), left.rendered()),
+                            () -> assertTrue(TestText.plain(left.rendered()).contains("q) leave   ?   \u203a ?"),
+                                                left.rendered()),
                             () -> assertFalse(left.requests().toString().contains("add_description"), left.requests().toString()),
                             () -> assertTrue(added.sent("add_description", "text", first + "\nq"), added.requests().toString()));
     }

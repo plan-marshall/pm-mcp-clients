@@ -14,7 +14,6 @@ import java.io.PrintWriter;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
@@ -74,7 +73,6 @@ public final class RolesCommand implements Callable<Integer> {
     private static final String VERB_QUALIFY = "roles qualify";
     private static final Map<String, String> MEASUREMENT_LABELS = measurementLabels();
     private static final int LABEL_WIDTH = 16;
-    private static final String PARAM_ROW = "  %-" + (LABEL_WIDTH + 8) + "s %s%n";
     private static final int[] LIST_WIDTHS = {18, 8, 10, 6, 16, 22, 14, 20, 6};
 
     private final OperatorContext context;
@@ -165,21 +163,23 @@ public final class RolesCommand implements Callable<Integer> {
                 if (index > 0) {
                     line.append(' ');
                 }
-                line.append(pad(locale, values[index], LIST_WIDTHS[index]));
+                line.append(pad(out, locale, values[index], LIST_WIDTHS[index]));
             }
             out.println(line);
         }
 
-        private static String pad(String locale, @Nullable String value, int width) {
+        /** The cell of a column, cut and filled on the text as the writer writes it. */
+        private static String pad(PrintWriter out, String locale, @Nullable String value, int width) {
             var safe = OutputSafety.stripControlSequences(value == null ? text(locale, KEY_NONE) : value);
-            if (safe.length() > width) {
-                safe = width <= 1 ? safe.substring(0, width) : safe.substring(0, width - 1) + Glyphs.ELLIPSIS;
+            if (AsciiOutput.cells(out, safe) > width) {
+                var room = Math.max(0, width - AsciiOutput.cells(out, Glyphs.ELLIPSIS));
+                var end = safe.length();
+                while (end > 0 && AsciiOutput.cells(out, safe.substring(0, end)) > room) {
+                    end = safe.offsetByCodePoints(end, -1);
+                }
+                safe = safe.substring(0, end) + Glyphs.ELLIPSIS;
             }
-            var padded = new StringBuilder(safe);
-            while (padded.length() < width) {
-                padded.append(' ');
-            }
-            return padded.toString();
+            return AsciiOutput.pad(out, safe, width);
         }
 
         private static String valueWithLevel(String locale, @Nullable String value, @Nullable String level) {
@@ -271,9 +271,8 @@ public final class RolesCommand implements Callable<Integer> {
             if (!detail.configurationParameters().isEmpty()) {
                 out.println(text(locale, "operator.roles.show.parameters"));
                 for (var entry : detail.configurationParameters().entrySet()) {
-                    out.printf(Locale.ROOT, PARAM_ROW,
-                                        OutputSafety.stripControlSequences(entry.getKey()),
-                                        displayValue(locale, entry.getValue()));
+                    out.println("  " + AsciiOutput.pad(out, OutputSafety.stripControlSequences(entry.getKey()),
+                                        LABEL_WIDTH + 8) + " " + displayValue(locale, entry.getValue()));
                 }
             }
             out.flush();

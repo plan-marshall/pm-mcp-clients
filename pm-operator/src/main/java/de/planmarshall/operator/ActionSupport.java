@@ -25,7 +25,6 @@ import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.operator.dialogue.ChoicePrompt;
 import de.planmarshall.operator.overview.OverviewFormatting;
 import de.planmarshall.operator.tui.Style;
-import de.planmarshall.operator.tui.TuiLayout;
 
 import picocli.CommandLine.Model.CommandSpec;
 import picocli.CommandLine.Option;
@@ -367,13 +366,14 @@ final class ActionSupport {
      */
     static void printWorkList(PrintWriter out, String heading, List<WorkRow> rows, Style style) {
         out.println(style.paint(Style.Role.PLACE, heading));
-        var ids = rows.stream().mapToInt(row -> TuiLayout.displayWidth(row.id())).max().orElse(0);
+        // Every column is as wide as what stands in it as it is written: plain letters are wider.
+        var ids = rows.stream().mapToInt(row -> AsciiOutput.cells(out, row.id())).max().orElse(0);
         for (var row : rows) {
-            var line = new StringBuilder("  ").append(TuiLayout.pad(row.id(), ids));
+            var line = new StringBuilder("  ").append(AsciiOutput.pad(out, row.id(), ids));
             for (int column = 0; column < row.facts().size(); column++) {
                 var at = column;
-                var width = rows.stream().mapToInt(other -> TuiLayout.displayWidth(other.facts().get(at))).max().orElse(0);
-                line.append("  ").append(TuiLayout.pad(row.facts().get(column), width));
+                var width = rows.stream().mapToInt(other -> AsciiOutput.cells(out, other.facts().get(at))).max().orElse(0);
+                line.append("  ").append(AsciiOutput.pad(out, row.facts().get(column), width));
             }
             line.append("  ").append(row.title());
             var last = row.facts().getLast();

@@ -347,11 +347,11 @@ class ReportsFullScreenTest {
             var thread = startAndOpenReports(virtual, createApp(context, virtual));
 
             await(() -> shows(virtual, "\u25c7 relay-hardening"));
-            await(() -> shows(virtual, "\u25b8 fix-relay"));
+            await(() -> shows(virtual, "\u25ab fix-relay"));
             await(() -> shows(virtual, "\u25aa project"));
             await(() -> shows(virtual,
                                 "\u2191\u2193 move   Enter details   Esc back   ? help   q leave   e epic   p project   m read   M read all shown"));
-            await(() -> selectedRow(virtual).contains("\u25b8 fix-relay"));
+            await(() -> selectedRow(virtual).contains("\u25ab fix-relay"));
             assertTrue(shows(virtual, "Reports \u00b7 4 unread"), virtual.screen().lines().toString());
 
             virtual.type("q");
@@ -367,7 +367,7 @@ class ReportsFullScreenTest {
             var thread = startAndOpenReports(virtual, createApp(context, virtual));
 
             await(() -> selectedRow(virtual).contains("fix-relay"));
-            virtual.typeUntil("m", () -> !shows(virtual, "\u25b8 fix-relay"));
+            virtual.typeUntil("m", () -> !shows(virtual, "\u25ab fix-relay"));
             await(() -> selectedRow(virtual).contains("relay-token-store"));
 
             assertEquals(List.of("rep-0142"), readIds);
@@ -434,7 +434,7 @@ class ReportsFullScreenTest {
             await(() -> readIds.contains("rep-0142"));
 
             virtual.typeUntil("\u001b", () -> shows(virtual, "Reports \u00b7 3 unread"));
-            await(() -> !shows(virtual, "\u25b8 fix-relay"));
+            await(() -> !shows(virtual, "\u25ab fix-relay"));
 
             virtual.type("q");
             join(thread);
@@ -493,7 +493,7 @@ class ReportsFullScreenTest {
             assertTrue(readIds.contains("rep-0142"));
 
             virtual.typeUntil("\u001b", () -> shows(virtual, "Reports \u00b7 4 unread"));
-            await(() -> shows(virtual, "\u25b8 fix-relay"));
+            await(() -> shows(virtual, "\u25ab fix-relay"));
 
             virtual.type("q");
             join(thread);

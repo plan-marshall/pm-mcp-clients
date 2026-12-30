@@ -211,7 +211,8 @@ public final class WebCommand implements Callable<Integer> {
                 out.println(MessageCatalogue.format(locale, "operator.web.pair_code",
                                     Map.of("code", issued, "time", pairing.validUntil(context.clock()))));
                 out.println(MessageCatalogue.format(locale, "operator.web.pair_url", Map.of("url", url)) + "\n");
-                out.println(ConsoleWebVerbs.qrCode(context, pairing));
+                ConsoleWebVerbs.printQrCode(out, ConsoleWebVerbs.qrCode(context, pairing));
+                out.println();
                 out.flush();
                 return 0;
             }

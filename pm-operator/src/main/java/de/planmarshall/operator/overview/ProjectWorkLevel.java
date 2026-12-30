@@ -224,7 +224,7 @@ public final class ProjectWorkLevel {
         boolean needs = OverviewFormatting.needsOperator(plan);
         var markerText = OverviewFormatting.formatAttentionMarker(locale, plan.needsOperatorKind(), plan.needsOperatorCount());
 
-        var kind = OverviewFormatting.PLAN_GLYPH + " " + MessageCatalogue.format(locale, "common.kind.plan", Map.of());
+        var kind = OverviewFormatting.PLAN_KIND_CELL + " " + MessageCatalogue.format(locale, "common.kind.plan", Map.of());
         var title = OverviewFormatting.clean(plan.title());
         var stateText = OverviewFormatting.stateGlyph(plan.phaseState()) + " "
                             + OverviewFormatting.shortPhaseState(locale, plan.phaseState());

@@ -181,7 +181,7 @@ public final class EndedWorkLevel {
     }
 
     private static String formatKind(String locale, boolean isEpic) {
-        var glyph = isEpic ? OverviewFormatting.EPIC_GLYPH : OverviewFormatting.PLAN_GLYPH;
+        var glyph = isEpic ? OverviewFormatting.EPIC_GLYPH : OverviewFormatting.PLAN_KIND_CELL;
         var key = isEpic ? "common.kind.epic" : "common.kind.plan";
         return glyph + " " + MessageCatalogue.format(locale, key, Map.of());
     }

@@ -25,6 +25,7 @@ import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.overview.EndedWorkItem;
 import de.planmarshall.api.overview.EndedWorkPage;
+import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.Style;
 import de.planmarshall.operator.tui.TuiLayout;
 import de.planmarshall.operator.tui.TuiLevel;
@@ -81,7 +82,10 @@ class EndedWorkLevelTest {
 
         var planRow = rows.get(0);
         assertEquals("pln-1", planRow.id());
-        assertTrue(planRow.line().contains("▸ plan"));
+        // The word names the kind; the sign ▸ is a closed branch and ▫ a plan without its word (CR2-394).
+        assertTrue(planRow.line().contains("  plan  Plan Completed"), planRow.line());
+        assertFalse(planRow.line().contains(Glyphs.COLLAPSED), planRow.line());
+        assertFalse(planRow.line().contains(Glyphs.PLAN), planRow.line());
         assertTrue(planRow.line().contains("Plan Completed"));
         assertTrue(planRow.line().contains("merged"));
         assertTrue(planRow.line().contains("#101"));
@@ -119,10 +123,15 @@ class EndedWorkLevelTest {
             var planDrawn = text(plan.compose(columns, true));
             var epicDrawn = text(epic.compose(columns, true));
             assertAll(
-                                () -> assertTrue(planDrawn.indexOf("merged") < planDrawn.indexOf("\u25b8 plan"),
+                                () -> assertTrue(planDrawn.indexOf("merged") < planDrawn.indexOf("plan  Plan Completed"),
                                                     planDrawn),
-                                () -> assertTrue(planDrawn.indexOf("\u25b8 plan") < planDrawn.indexOf("#101"),
+                                () -> assertTrue(planDrawn.indexOf("plan  Plan Completed") < planDrawn.indexOf("#101"),
                                                     planDrawn),
+                                () -> assertFalse(planDrawn.contains(Glyphs.COLLAPSED) || planDrawn.contains(Glyphs.PLAN),
+                                                    "a plan beside its word carries no sign: " + planDrawn),
+                                () -> assertEquals(epicDrawn.indexOf("epic  Epic Done"),
+                                                    planDrawn.indexOf("plan  Plan Completed"),
+                                                    "the blank cell keeps the column of the epic's sign: " + planDrawn),
                                 () -> assertEquals(Style.Role.DONE, roleOf(plan.compose(columns, true), "merged")),
                                 () -> assertTrue(epicDrawn.indexOf("completed") < epicDrawn.indexOf("\u25c7 epic"),
                                                     epicDrawn),
