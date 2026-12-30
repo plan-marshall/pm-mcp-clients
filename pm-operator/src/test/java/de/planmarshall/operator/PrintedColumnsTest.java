@@ -236,7 +236,7 @@ class PrintedColumnsTest {
                                                     line.substring(phaseStart, phaseStart + phaseWidth).strip(),
                                                     line),
                                 () -> assertEquals(OverviewFormatting.formatPhaseState("de", plan.phaseState(),
-                                                    plan.pausingPoint()),
+                                                                        plan.pausingPoint()),
                                                     line.substring(stateStart, Math.min(line.length(), stateStart + stateWidth))
                                                                         .strip(),
                                                     line));
