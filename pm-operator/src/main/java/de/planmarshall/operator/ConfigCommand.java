@@ -2123,7 +2123,7 @@ public final class ConfigCommand implements Callable<Integer> {
                 var name = MessageCatalogue.format(locale, DOCUMENTS_TEXT_PREFIX + candidate.wireValue(), Map.of())
                                     + (candidate == current ? " " + Glyphs.ARROW_LEFT : "");
                 names.add(name);
-                nameWidth = Math.max(nameWidth, TuiLayout.displayWidth(name));
+                nameWidth = Math.max(nameWidth, AsciiOutput.cells(out, name));
             }
             int idx = 0;
             for (var candidate : DocumentsMode.values()) {
@@ -2132,7 +2132,7 @@ public final class ConfigCommand implements Callable<Integer> {
                                     DOCUMENTS_TEXT_PREFIX + candidate.wireValue() + "_text", Map.of());
                 out.println(MessageCatalogue.format(locale, "onboard.settings.documents.row",
                                     Map.of(INDEX, idx, "name",
-                                                        name + " ".repeat(nameWidth - TuiLayout.displayWidth(name)),
+                                                        AsciiOutput.pad(out, name, nameWidth),
                                                         "text", text)));
             }
             out.flush();

@@ -35,12 +35,14 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.jline.terminal.impl.DumbTerminal;
 
 import de.planmarshall.api.config.ConfigCheckResult;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
+import de.planmarshall.api.onboarding.DocumentsMode;
 import de.planmarshall.api.onboarding.OnboardingAspect;
 import de.planmarshall.api.resource.ApiErrorCode;
 import de.planmarshall.api.resource.ErrorTexts;
@@ -966,12 +968,6 @@ class ConfigCommandTest {
         assertTrue(out.toString().contains("--allow was not used"), out.toString());
     }
 
-    private int executeWithLocale(String locale, String... args) {
-        var context = new OperatorContext(fixture.environment(), tempDir, true,
-                            new ClientEnvironment(locale, false, List.of(), Map.of()), null, null);
-        return PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), args);
-    }
-
     private void serveSettings() throws IOException {
         fixture.start((request, response) -> {
             if ("/api/v1/machine/settings".equals(request.target()) && "GET".equals(request.method())) {
@@ -984,16 +980,35 @@ class ConfigCommandTest {
         });
     }
 
-    @ParameterizedTest(name = "{0}")
-    @ValueSource(strings = {"en", "de"})
-    @DisplayName("the rows of config documents start their texts in one column (CR2-044)")
-    void documentsRowsAlign(String locale) throws Exception {
+    /**
+     * Runs the verb on a terminal whose {@code LANG} names the interface language and the alphabet:
+     * one without UTF-8 is written in ASCII, where a sign and an umlaut take a cell more.
+     */
+    private int executeWithLang(String lang, String... args) {
+        var environment = new HashMap<>(fixture.environment());
+        environment.put("LANG", lang);
+        var context = new OperatorContext(environment, tempDir, true, ClientEnvironment.capture(environment),
+                            null, null);
+        return PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), args);
+    }
+
+    /** The text of a catalogue key as a terminal of that {@code LANG} shows it. */
+    private static String written(String lang, String key) {
+        var environment = Map.of("LANG", lang);
+        return AsciiOutput.text(environment,
+                            MessageCatalogue.format(ClientEnvironment.capture(environment).locale(), key, Map.of()));
+    }
+
+    @ParameterizedTest(name = "LANG={0}")
+    @ValueSource(strings = {"en_US.UTF-8", "de_DE.UTF-8", "C", "de_DE"})
+    @DisplayName("the rows of config documents start their texts in one column, in ASCII too (CR2-044)")
+    void documentsRowsAlign(String lang) throws Exception {
         serveSettings();
 
-        int code = executeWithLocale(locale, "config", "documents", "--mode", "copy", "--yes");
+        int code = executeWithLang(lang, "config", "documents", "--mode", "copy", "--yes");
         var offsets = new ArrayList<Integer>();
-        for (var mode : List.of("copy", "move", "ask")) {
-            var text = MessageCatalogue.format(locale, "onboard.settings.documents." + mode + "_text", Map.of());
+        for (var mode : DocumentsMode.values()) {
+            var text = written(lang, "onboard.settings.documents." + mode.wireValue() + "_text");
             offsets.add(out.toString().lines().filter(line -> line.contains(text)).findFirst()
                                 .map(line -> line.indexOf(text)).orElse(-1));
         }
@@ -1004,25 +1019,25 @@ class ConfigCommandTest {
                             () -> assertEquals(1, offsets.stream().distinct().count(), out.toString()));
     }
 
-    @Test
-    @DisplayName("the rows of config cleanup start their values in one column (CR2-044)")
-    void cleanupRowsAlign() throws Exception {
+    @ParameterizedTest(name = "LANG={0}")
+    @ValueSource(strings = {"en_US.UTF-8", "de_DE.UTF-8", "C", "de_DE"})
+    @DisplayName("every row of config cleanup starts its value in one column, in ASCII too (CR2-044)")
+    void cleanupRowsAlign(String lang) throws Exception {
         serveSettings();
 
-        int code = execute("config", "cleanup", "--no-input");
+        int code = executeWithLang(lang, "config", "cleanup", "--no-input");
         var offsets = new ArrayList<Integer>();
-        for (var kind : List.of("plans", "epics", "logs", "reports", "unenrolled", "remind")) {
-            var label = MessageCatalogue.format("en", "operator.cleanup.durations.kind." + kind, Map.of());
-            out.toString().lines().filter(line -> line.matches("\\s+\\d+\\) " + label + " .*")).findFirst()
-                                .ifPresent(line -> {
-                                    int end = line.indexOf(label) + label.length();
-                                    offsets.add(end + line.substring(end).length() - line.substring(end).stripLeading().length());
-                                });
+        for (var kind : ConfigCleanupCommand.MACHINE_KINDS) {
+            var row = Pattern.compile("\\s+\\d+\\) " + Pattern.quote(
+                                written(lang, "operator.cleanup.durations.kind." + kind)) + " +");
+            offsets.add(out.toString().lines().map(row::matcher).filter(Matcher::lookingAt).findFirst()
+                                .map(Matcher::end).orElse(-1));
         }
 
         assertAll(
                             () -> assertEquals(0, code, err.toString()),
-                            () -> assertTrue(offsets.size() > 2, out.toString()),
+                            () -> assertTrue(offsets.stream().allMatch(offset -> offset > 0),
+                                                "every kind has its row: " + offsets + "\n" + out),
                             () -> assertEquals(1, offsets.stream().distinct().count(), out.toString()));
     }
 
