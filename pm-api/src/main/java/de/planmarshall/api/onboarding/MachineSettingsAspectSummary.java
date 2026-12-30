@@ -20,7 +20,9 @@ import de.planmarshall.api.json.JsonTree;
 
 /**
  * One line of the machine settings' overview: an aspect, a short summary of what it recorded,
- * and its current value (UC-ONB-10, {@code settings.choose}).
+ * and its current value (UC-ONB-10, {@code settings.choose}). On the wire the line carries the
+ * aspect's step as the design numbers it ({@code step}, 1 to
+ * {@value OnboardingAspect#FIRST_RUN_STEPS}; {@link OnboardingAspect#step()}).
  *
  * @param aspect  the aspect
  * @param summary a short summary of what the aspect recorded

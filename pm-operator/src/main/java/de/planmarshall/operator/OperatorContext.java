@@ -28,9 +28,11 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
+import java.util.function.IntSupplier;
 import org.jline.terminal.Terminal;
 import org.jline.terminal.TerminalBuilder;
 import org.jline.terminal.impl.DumbTerminal;
+import org.jline.terminal.spi.SystemStream;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.MachinePaths;
@@ -75,7 +77,6 @@ public final class OperatorContext {
     private final DirectFileAccess directFiles;
     private final TerminalProvider terminalProvider;
     private final AtomicInteger measuredColumns = new AtomicInteger();
-    private final AtomicInteger measuredRows = new AtomicInteger();
     private final BrowserOpener browserOpener;
     private final Clock clock;
     private final Path workingDirectory;
@@ -203,16 +204,42 @@ public final class OperatorContext {
     }
 
     /**
-     * Reads the width of the process's terminal once, before any verb opens it: a second system
-     * terminal beside an open one falls back to a dumb one, which reports no width.
+     * Reads the width of the process's terminal once, from the stream itself and without opening a
+     * terminal: a terminal opened only to be measured asks the emulator for its modes and starts a
+     * reader on the standard input, which takes the first key typed at the prompt of the terminal
+     * that a verb or the console opens afterwards.
      */
-    private void measureTerminal() {
-        try (var terminal = terminalProvider.createTerminal()) {
-            measuredColumns.set(Math.max(0, terminal.getColumns()));
-            measuredRows.set(Math.max(0, terminal.getRows()));
-        } catch (IOException _) {
-            // No width is known: the printed lines are wrapped to COLUMNS or to 80.
+    void measureTerminal() {
+        measureTerminal(OperatorContext::systemStreamWidth);
+    }
+
+    /**
+     * @param streamWidth what reports the columns of the terminal behind the standard output, or a
+     *                    value below one where there is none
+     */
+    void measureTerminal(IntSupplier streamWidth) {
+        measuredColumns.set(Math.max(0, streamWidth.getAsInt()));
+    }
+
+    /**
+     * @return the columns of the terminal behind the standard output as the system reports them, or
+     *         {@code 0} where it is none or no provider can ask
+     */
+    private static int systemStreamWidth() {
+        for (var name : List.of(TerminalBuilder.PROP_PROVIDER_FFM, TerminalBuilder.PROP_PROVIDER_EXEC)) {
+            try {
+                var provider = org.jline.terminal.spi.TerminalProvider.load(name);
+                var width = provider.isSystemStream(SystemStream.Output)
+                                    ? provider.systemStreamWidth(SystemStream.Output)
+                                    : 0;
+                if (width > 0) {
+                    return width;
+                }
+            } catch (IOException | LinkageError | UnsupportedOperationException | IllegalCallerException _) {
+                // This provider cannot ask on this platform: the next one, else COLUMNS or no width.
+            }
         }
+        return 0;
     }
 
     /**
@@ -233,8 +260,9 @@ public final class OperatorContext {
 
     /**
      * The height of the terminal a printed block must fit, as {@link #printedColumns()} gives its
-     * width: that of the terminal lent to this context, else the one measured at the start of the
-     * process, else what {@code LINES} names.
+     * width: that of the terminal lent to this context, else what {@code LINES} names. The process's
+     * terminal is not measured for it: the stream reports its width alone, and a terminal opened to
+     * be measured takes the first key typed afterwards ({@link #measureTerminal()}).
      *
      * @return the height in rows, or {@code 0} when none is known: a pipe has no screen
      */
@@ -243,8 +271,7 @@ public final class OperatorContext {
         if (scoped != null && scoped.getRows() > 0) {
             return scoped.getRows();
         }
-        var measured = measuredRows.get();
-        return measured > 0 ? measured : AsciiOutput.named(environment, "LINES");
+        return AsciiOutput.named(environment, "LINES");
     }
 
     /**

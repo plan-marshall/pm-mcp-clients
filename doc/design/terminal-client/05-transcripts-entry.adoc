@@ -219,7 +219,7 @@ Where do you want to set it up?   h) here, in the terminal [Enter]   w) in the w
 pm ›
 ----
 
-* Left before it completes, the onboarding waits, the window title names its step (`setup 0/8`), and `Enter` on the empty prompt continues it; a new console asks again, naming where it stopped:
+* Left before it completes, the onboarding waits, the window title names the step it stopped at, which is the one it goes on with (`setup 1/8` before the first step is done, `setup 3/8` once the language is), and `Enter` on the empty prompt continues it; a new console asks again, naming where it stopped:
 
 [source,text]
 ----

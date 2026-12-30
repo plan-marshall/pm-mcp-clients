@@ -36,7 +36,6 @@ import de.planmarshall.mock.MockRuntime;
 import de.planmarshall.mock.MockRuntimeConfig;
 import de.planmarshall.mock.StandardScenarios;
 import de.planmarshall.mock.runtime.MockTiming;
-import de.planmarshall.operator.tui.TuiLayout;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

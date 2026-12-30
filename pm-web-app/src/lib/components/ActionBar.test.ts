@@ -26,6 +26,8 @@ describe('ActionBar', () => {
     expect(container.querySelectorAll('.btn--secondary')).toHaveLength(3);
     const overflow = screen.getByTestId('action-bar-overflow');
     expect(within(container).queryByText('Archive')).toBeNull();
+    // The control of the closed menu names the acts it keeps, so a page finds an act that is there.
+    expect(overflow).toHaveAttribute('data-menu-acts', 'archive');
 
     await fireEvent.click(overflow);
 

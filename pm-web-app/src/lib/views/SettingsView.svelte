@@ -39,7 +39,7 @@
     updateMachineSetting,
     withdrawConsent,
     storeCredential,
-    openOnboardingStep,
+    openMachineAspect,
     endPairing,
   } from '../stores/runtime';
   import { SETTINGS_TABS, designerLevelOfWireLevel, type SettingsTab } from '../routes';
@@ -1096,6 +1096,9 @@
     return $t(`onboard.step.${aspectKey(aspect)}`);
   }
 
+  /** The aspect whose Change is being opened, or `null`: its button is at work, the others wait. */
+  $: aspectOpening = $runtimeStore.onboardingOpening ?? null;
+
   function aspectKey(aspect: string): string {
     const map: Record<string, string> = {
       language: 'language',
@@ -1238,7 +1241,10 @@
                 </span>
                 <Button
                   variant="ghost"
-                  on:click={() => openOnboardingStep(aspect.step)}
+                  loading={aspectOpening === aspect.aspect}
+                  disabled={aspectOpening !== null && aspectOpening !== aspect.aspect}
+                  disabledReason={$t('web.settings.aspects.change_waits')}
+                  on:click={() => void openMachineAspect(aspect.aspect)}
                   aria-label={`${$t('web.settings.aspects.change')} ${stepName(aspect.aspect)}`}
                   data-testid={`change-aspect-${aspect.aspect}`}
                 >

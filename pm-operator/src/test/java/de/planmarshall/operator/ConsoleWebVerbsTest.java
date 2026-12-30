@@ -290,12 +290,56 @@ class ConsoleWebVerbsTest {
         private @Nullable FakeRuntimeServer server;
         /** What the runtime's pairing URL carries behind the code, as the text of a JSON string. */
         private String urlTail = "";
+        /** The width {@code COLUMNS} names to the console, or empty where it names none. */
+        private String columns = "";
 
         @AfterEach
         void close() throws IOException {
             if (fixture != null) {
                 fixture.close();
             }
+        }
+
+        @Test
+        @DisplayName("web copy ssh prints the command on one line also where the terminal is narrower than it (CRB-3)")
+        void theCopiedCommandIsNeverBroken() throws Exception {
+            columns = "30";
+
+            var output = console("web copy ssh\nexit\n");
+
+            assertTrue(SSH_COMMAND.matcher(output).find(), output);
+        }
+
+        @Test
+        @DisplayName("a QR code wider than the terminal is left out with its line, and the URL remains, in web pair and web qr")
+        void theCodeThatDoesNotFitIsLeftOut() throws Exception {
+            columns = "30";
+
+            var output = console("web pair\nweb qr\nexit\n");
+
+            var url = first(PAIRING_URL, output);
+            assertAll(
+                                () -> assertTrue(output.lines().noneMatch(row -> drawn(row)), "no row of a code: " + output),
+                                () -> assertEquals(2, ConsoleSession.count(TestText.unwrapped(output), "it is left out."),
+                                                    "the line that names the window, once for each verb: " + output),
+                                () -> assertEquals(2, output.lines().filter(row -> row.strip().equals(url)).count(),
+                                                    "the URL stands whole on a row of its own, once for each verb: " + output)
+            );
+        }
+
+        @Test
+        @DisplayName("a QR code that fits keeps its rows: without a code web qr draws the app's address beside them")
+        void theCodeThatFitsKeepsItsRows() throws Exception {
+            columns = "100";
+
+            var output = console("web qr\nexit\n");
+
+            assertAll(
+                                () -> assertTrue(output.lines().map(TestText::plain)
+                                                    .anyMatch(row -> row.endsWith("      http://127.0.0.1:7420") && drawn(row)),
+                                                    "the address stands beside a row of the code: " + output),
+                                () -> assertFalse(output.contains("it is left out."), output)
+            );
         }
 
         @Test
@@ -374,6 +418,11 @@ class ConsoleWebVerbsTest {
             );
         }
 
+        /** @return whether the row carries modules of a code drawn with the half blocks */
+        private static boolean drawn(String row) {
+            return row.contains("\u2588") || row.contains("\u2580") || row.contains("\u2584");
+        }
+
         private static @Nullable String labelOf(FakeRuntimeServer.Request request) throws IOException {
             var body = JsonTree.asObject(JsonTree.parse(request.bodyText()));
             return body == null ? null : JsonTree.string(body, "label");
@@ -405,6 +454,9 @@ class ConsoleWebVerbsTest {
             });
             var environment = new HashMap<>(runtime.environment());
             environment.put("LANG", "en_US.UTF-8");
+            if (!columns.isEmpty()) {
+                environment.put("COLUMNS", columns);
+            }
             var written = new ByteArrayOutputStream();
             var input = new ByteArrayInputStream(typed.getBytes(StandardCharsets.UTF_8));
             var context = new OperatorContext(environment, home, true, ClientEnvironment.capture(environment),

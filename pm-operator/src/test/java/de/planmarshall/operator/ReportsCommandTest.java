@@ -31,6 +31,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Stream;
 
 import de.planmarshall.api.MachinePaths;
@@ -47,8 +48,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
-import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import picocli.CommandLine.Command;
@@ -686,8 +687,8 @@ class ReportsCommandTest {
 
     @ParameterizedTest(name = "{0}")
     @CsvSource(delimiter = '|', value = {
-        "{\"id\":\"rep-1\",\"kind\":\"plan.ended\",\"subject\":\"s\"} | has no detail to open.",
-        "no report at all | has a detail this client cannot read."})
+                        "{\"id\":\"rep-1\",\"kind\":\"plan.ended\",\"subject\":\"s\"} | has no detail to open.",
+                        "no report at all | has a detail this client cannot read."})
     @DisplayName("reports open leaves a report unread that it cannot show (CC-017)")
     void reportsOpenLeavesUnreadWhatItCannotShow(String body, String line) throws Exception {
         var requests = new CopyOnWriteArrayList<String>();
@@ -727,7 +728,7 @@ class ReportsCommandTest {
     void reportsOpenStripsAndRefusesAMalformedDetail() throws Exception {
         var reportId = "rep-" + Generators.integers(1000, 9999).next();
         var requests = new CopyOnWriteArrayList<String>();
-        var detail = new java.util.concurrent.atomic.AtomicReference<>("/api/v1/system/\\u001b[31mcleanup");
+        var detail = new AtomicReference<>("/api/v1/system/\\u001b[31mcleanup");
         fixture.start((request, response) -> {
             requests.add(request.method() + " " + request.target());
             response.json(200, "{\"id\":\"%s\",\"detail\":\"%s\"}".formatted(reportId, detail.get()));

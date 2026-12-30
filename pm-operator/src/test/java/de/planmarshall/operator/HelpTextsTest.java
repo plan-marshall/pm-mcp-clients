@@ -31,6 +31,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
+
 import picocli.CommandLine;
 import picocli.CommandLine.Model.ArgSpec;
 import picocli.CommandLine.Model.OptionSpec;
@@ -177,19 +178,19 @@ class HelpTextsTest {
 
     @ParameterizedTest(name = "{0}: {1}")
     @CsvSource(delimiter = '|', value = {
-        "config language|--interface|en or de",
-        "config language|--model|same, or a locale such as en or de",
-        "config harnesses|--add|claude, opencode, codex or antigravity",
-        "config harnesses|--default|config harnesses",
-        "config harnesses|--consent|the kind the stopped run names",
-        "config models|--allow|<harness>:<model>",
-        "config providers|--use|config providers",
-        "config consents|--withdraw|config consents",
-        "config credentials|--store|os or file",
-        "config show|--project|projects",
-        "roles show|<role>|roles list",
-        "answer|--action|answer, waive, decline or withdraw",
-        "project release|<projectId>|projects"})
+                        "config language|--interface|en or de",
+                        "config language|--model|same, or a locale such as en or de",
+                        "config harnesses|--add|claude, opencode, codex or antigravity",
+                        "config harnesses|--default|config harnesses",
+                        "config harnesses|--consent|the kind the stopped run names",
+                        "config models|--allow|<harness>:<model>",
+                        "config providers|--use|config providers",
+                        "config consents|--withdraw|config consents",
+                        "config credentials|--store|os or file",
+                        "config show|--project|projects",
+                        "roles show|<role>|roles list",
+                        "answer|--action|answer, waive, decline or withdraw",
+                        "project release|<projectId>|projects"})
     @DisplayName("an option with a set of values names them, or the command that lists them")
     void namesTheValues(String verb, String name, String expected) {
         var commandLine = root();

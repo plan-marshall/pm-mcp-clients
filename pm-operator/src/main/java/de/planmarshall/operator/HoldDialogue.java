@@ -63,7 +63,7 @@ final class HoldDialogue {
     private static final String PLAN = "plan";
 
     /** The argument that says whether a plan or an epic is held, for the texts that name it. */
-    private static final String KIND = "kind";
+    private static final String KIND_ARGUMENT = "kind";
     private static final String OPTION_ACT = "--act ";
 
     private final OperatorContext context;
@@ -436,7 +436,7 @@ final class HoldDialogue {
         }
         var consent = ask();
         consent.title(question);
-        consent.explanation(text("operator.actions.hold.consent_explain", Map.of(KIND, kind)));
+        consent.explanation(text("operator.actions.hold.consent_explain", Map.of(KIND_ARGUMENT, kind)));
         return consent.askConsent();
     }
 
@@ -444,9 +444,9 @@ final class HoldDialogue {
         var asked = text("operator.actions.hold.confirm", Map.of("action", HoldActs.question(prompt.locale(), act)));
         return switch (act) {
             case ACT_ACCEPT -> text("operator.actions.hold.accept_prompt", Map.of("file", clean(hold.filePath())))
-                                + GAP + text("operator.actions.hold.confirm_accept", Map.of(KIND, kind));
+                                + GAP + text("operator.actions.hold.confirm_accept", Map.of(KIND_ARGUMENT, kind));
             case HoldActs.CANCEL_RUN -> asked + GAP
-                                + text("operator.actions.hold.confirm_cancel_run", Map.of(KIND, kind));
+                                + text("operator.actions.hold.confirm_cancel_run", Map.of(KIND_ARGUMENT, kind));
             case HoldActs.GIVE_UP_REMOVAL -> asked + GAP + text("control.hold.give_up_removal.explain", Map.of());
             // The subject's own end is the end dialogue (endsSubject): what arrives here is the end of
             // a plan that an epic's hold offers, and the end of the epic that a plan's hold offers.

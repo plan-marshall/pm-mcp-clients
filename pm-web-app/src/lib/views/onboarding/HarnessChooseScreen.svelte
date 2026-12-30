@@ -1,7 +1,8 @@
 <script lang="ts">
   import HarnessChoice from '../../components/HarnessChoice.svelte';
-  import ScreenActs from './ScreenActs.svelte';
-  import type { ScreenProps } from './screens';
+  import { t } from '../../i18n';
+  import ScreenBack from './ScreenBack.svelte';
+  import { ownActOf, ownActReasonKey, type ScreenProps } from './screens';
   import StateHeading from './StateHeading.svelte';
 
   /**
@@ -14,8 +15,8 @@
    */
   let { view }: ScreenProps = $props();
 
-  /** The later run's step out, when the state offers one. */
-  const backLinks = $derived(view.links.filter((link) => link.id === 'back'));
+  /** Why the check act cannot be sent, as a catalogue key. */
+  const notOffered = $derived(ownActReasonKey(view, 'choose', 'check'));
 </script>
 
 <div class="state-card">
@@ -25,10 +26,12 @@
   <HarnessChoice
     harnesses={view.arrayField('harnesses')}
     busy={view.busy}
+    notOffered={notOffered ? $t(notOffered) : undefined}
     onCheck={(chosen, defaultId) => {
-      const target = view.linkBy('choose', 'check') ?? view.links[view.links.length - 1];
+      const target = ownActOf(view, 'choose', 'check');
       if (target) view.onLink(target.id, { harnesses: chosen, default: defaultId });
     }}
-  />
-  <ScreenActs {view} links={backLinks} />
+  >
+    {#snippet wayBack()}<ScreenBack {view} />{/snippet}
+  </HarnessChoice>
 </div>

@@ -14,6 +14,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
+import de.planmarshall.operator.tui.Glyphs;
+
 /**
  * Draws a QR code for the terminal with a quiet zone of four modules on every side, as the
  * standard asks and a camera needs ({@code 01-cli-and-installer.adoc}, <em>QR code</em>): two
@@ -83,7 +85,7 @@ public final class QrCodeRenderer {
         boolean top = isModuleDark(qr, x, y);
         boolean bottom = isModuleDark(qr, x, y + 1);
         if (top && bottom) {
-            return '█';
+            return Glyphs.FULL_BLOCK;
         }
         if (top) {
             return '▀';

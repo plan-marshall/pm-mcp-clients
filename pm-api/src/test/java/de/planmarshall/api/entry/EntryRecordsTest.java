@@ -41,6 +41,7 @@ import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
 import de.planmarshall.api.json.JsonFormatException;
 import de.planmarshall.api.json.JsonTree;
+import de.planmarshall.api.onboarding.OnboardingAspect;
 
 @DisplayName("Entry record contracts")
 @EnableGeneratorController
@@ -380,8 +381,10 @@ class EntryRecordsTest {
 
         assertEquals(progress, OnboardingProgress.fromJson(progress.toJson()));
         assertEquals(OnboardingProgress.complete(), OnboardingProgress.fromJson(
-                "{\"state\":\"onboard.completed\",\"step\":7,\"steps\":7,\"completed\":true}"));
+                "{\"state\":\"onboard.completed\",\"step\":8,\"steps\":8,\"completed\":true}"));
         assertEquals(OnboardingProgress.DEFAULT_STEPS, OnboardingProgress.notStarted().steps());
+        // One count for the first run: the design's eight steps.
+        assertEquals(OnboardingAspect.FIRST_RUN_STEPS, OnboardingProgress.DEFAULT_STEPS);
     }
 
     @Test

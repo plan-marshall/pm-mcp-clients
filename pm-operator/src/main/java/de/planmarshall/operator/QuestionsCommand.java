@@ -41,6 +41,7 @@ public final class QuestionsCommand implements Callable<Integer> {
 
     private static final String KEY_COUNT = "count";
     private static final String COMMON_UNKNOWN = "common.unknown";
+    private static final String KEY_PROJECT = "project";
 
     private final OperatorContext context;
 
@@ -249,9 +250,9 @@ public final class QuestionsCommand implements Callable<Integer> {
         if (scope.isEmpty() && !plan.isEmpty()) {
             scope = "plan";
         }
-        if ("setup".equals(scope) && q.get("project") != null) {
+        if ("setup".equals(scope) && q.get(KEY_PROJECT) != null) {
             return MessageCatalogue.format(locale, "operator.questions.scope.setup",
-                                Map.of("project", text(q.get("project"))));
+                                Map.of(KEY_PROJECT, text(q.get(KEY_PROJECT))));
         }
         var kindKey = "common.kind." + scope;
         if (scope.isEmpty() || !MessageCatalogue.hasKey(locale, kindKey)) {

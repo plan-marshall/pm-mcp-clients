@@ -147,6 +147,41 @@ Every kind of consent of the use cases (link:../../../../plan-marshall-documenta
 |goes on: no newer version is known (`newer version not checked`), and no upgrade is offered
 |`common.consent.kind.check_updates`
 
+|`update_kit_skill`
+|replace a skill of the machine's kit by an update whose intake raised nothing, without the confirmation; the screening runs as always, with its tokens (link:kit.adoc#update-remember[The Kit, Don't Ask Again])
+|the confirmation of a skill's update (`kit-intake.confirm`), as _Confirm, and don't ask again for skills_
+|machine, and only remembered
+|the update waits for the confirmation
+|`common.consent.kind.update_kit_skill`
+
+|`update_kit_server`
+|the same for an MCP server
+|the confirmation of a server's update, as _Confirm, and don't ask again for MCP servers_
+|machine, and only remembered
+|the update waits for the confirmation
+|`common.consent.kind.update_kit_server`
+
+|`update_project_skill`
+|the same for the skills adopted from a project's checkout
+|the confirmation of such a skill's update, as _Confirm, and don't ask again for the skills of {project}_
+|project, and only remembered
+|the update waits for the confirmation
+|`common.consent.kind.update_project_skill`
+
+|`check_kit_updates`
+|ask the release source each item records for a newer release, once a day, through the runtime (and the proxy, if one is set); nothing about the machine is sent beyond the request itself
+|`settings.kit-check-consent`, on the kit's _Look for releases daily_ (link:kit.adoc#machine-kit[The Kit, The Machine's Kit])
+|machine, and only remembered
+|goes on: only _Check for releases_ looks
+|`common.consent.kind.check_kit_updates`
+
+|`install_release`
+|upgrade to a newer version the check found, as soon as no work runs, by the steps and with the verification of every upgrade (link:system.adoc#upgrade-remember[System, Don't Ask Again])
+|the confirmation of an upgrade (`runtime.confirm-upgrade`), as _don't ask again_
+|machine, and only remembered
+|the newer version is shown and the operator upgrades
+|`common.consent.kind.install_release`
+
 |`scan_speech_model`
 |look for a local speech model for speech transcription and run its check, like a harness's version probe
 |`roles.speech-consent`
@@ -178,6 +213,7 @@ Every kind of consent of the use cases (link:../../../../plan-marshall-documenta
 
 * `catalogue.consent` asks two kinds at once, each with its own answer and tokens: _no_ to the model probes keeps the state, _no_ to the advice goes on without it.
 * A consent of `run_checkout_scripts` is asked again for a script whose digest changed since it was remembered; the state names the changed scripts (`common.consent.changed_scripts`) and offers only those.
+* [[updates]]The five consents to updates allow what the runtime does later by itself, not an action of a state, so each is only remembered and the automatic run never asks it. The three of the kit and `install_release` have no consent state of their own: the confirmation that is the default carries the remember choice, unchecked, and its primary button stays the confirmation. Each is remembered for its type alone: skills, MCP servers, the skills of one project, the release. Withdrawn in the list of <<remembered>>, the next update of that type waits for its confirmation again. What was updated without a question is told by a report (link:reports.adoc#kinds[Reports, What Reports There Are]).
 * A grant is not a consent: reading the issues of another repository is a read grant, kept and shown with the grants, never in the list of <<remembered>>.
 * `store.consent` is asked only for an OS store; choosing the files goes from `store.choose` to `store.check` without it. `providers.verify-consent` follows `providers.credentials`: storing the typed token is the operator's own act, calling the provider with it is the machine's.
 
@@ -228,4 +264,24 @@ source of these texts, and this design does not repeat them.
 |`common.consent.kind.scan_toolchains`
 |look for toolchains
 |nach Toolchains suchen
+
+|`common.consent.kind.update_kit_skill`
+|update skills without asking
+|Skills ohne Rückfrage aktualisieren
+
+|`common.consent.kind.update_kit_server`
+|update MCP servers without asking
+|MCP-Server ohne Rückfrage aktualisieren
+
+|`common.consent.kind.update_project_skill`
+|update the skills of {project} without asking
+|Skills von {project} ohne Rückfrage aktualisieren
+
+|`common.consent.kind.check_kit_updates`
+|look for newer releases of the kit daily
+|täglich nach neueren Versionen des Kits suchen
+
+|`common.consent.kind.install_release`
+|upgrade PM-MCP without asking
+|PM-MCP ohne Rückfrage aktualisieren
 |===
