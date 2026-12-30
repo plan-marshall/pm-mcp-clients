@@ -26,7 +26,7 @@ Every finding of the web review and the agreed design of PLAN-43 is built in the
 | PLAN-UI3-13-the-bear-and-the-last-pass | staged | The bear in its places, the German acts, and the last pass over the web app |
 | PLAN-UI3-24-designer-shows-what-leads-where | staged | The process designer shows what leads where |
 | PLAN-UI3-26-nothing-typed-is-lost-in-start-and-setup | shipped | What PLAN-UI3-11 left in the start, the decomposition and a project's setup |
-| PLAN-UI3-27-setup-and-settings-do-what-they-say | staged | What PLAN-UI3-10 left in the machine's setup and settings |
+| PLAN-UI3-27-setup-and-settings-do-what-they-say | running | What PLAN-UI3-10 left in the machine's setup and settings |
 
 ## Sequencing and Surface Notes
 

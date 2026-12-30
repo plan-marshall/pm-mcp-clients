@@ -140,7 +140,7 @@ On the operator's word ("yes"). Nine read-only sub-agents located 776 findings i
 - PLAN-UI3-1, -2, -5, -6, -10, -11, -14 and -26 have shipped: `landings/`. Their annotations and the note on the message of PLAN-UI3-2 are in `history.md:200-207`.
 - PLAN-UI3-3 (parked, 2026-12-27, on the operator's word) — WS-03, five deliverables, about 60 files, in `cuioss/cui-workflow`: what this epic repairs and designs anew is carried over to the copied controls and the viewer. It waits for the web plans of this epic, is then completed from their landings and handed to the orchestrator there. It depends on PLAN-UI3-5 to -13, on -23 and on -24.
 - PLAN-UI3-12 runs beside PLAN-UI3-4 with six shared code files (the mock engine, `client.ts`, their tests), on the operator's decision of 2026-12-30.
-- PLAN-UI3-27 shares six code files with PLAN-UI3-12 (the mock engine, `client.ts` and `stores/runtime.ts` with their tests, `SettingsView.svelte`), four with PLAN-UI3-4 and two with PLAN-UI3-15: starting it beside them is the operator's decision.
+- PLAN-UI3-27 runs beside PLAN-UI3-12 with six shared code files (the mock engine, `client.ts` and `stores/runtime.ts` with their tests, `SettingsView.svelte`), four with PLAN-UI3-4 and two with PLAN-UI3-15, on the operator's decision of 2026-12-30.
 - [2026-12-30] PLAN-UI3-13 grows to about 130 files in two parts with what PLAN-UI3-26 left (deliverable 7).
 
 ## Decisions
