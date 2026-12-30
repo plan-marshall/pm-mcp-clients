@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import path from 'node:path';
-import { render, screen, fireEvent, waitFor } from '@testing-library/svelte';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/svelte';
 import CredentialEntry from './CredentialEntry.svelte';
 import { apiClient } from '../api/client';
 import { ruleOf, stylesheetOf } from '../test/stylesheet';
@@ -11,42 +11,44 @@ describe('CredentialEntry', () => {
   });
 
   // Reads the style source only: jsdom computes no `:focus-visible`. That the field the page focuses
-  // on load draws no ring is measured in the browser (pm-web-e2e, entry.spec.js).
-  it('declares the ring on :focus-visible, none on :focus, and none for the quiet focus (style source)', () => {
+  // on load draws its ring is measured in the browser (pm-web-e2e, entry.spec.js).
+  it('declares the ring on :focus-visible and no rule that takes it away (WC-145, style source)', () => {
     const style = stylesheetOf(path.resolve(__dirname, 'CredentialEntry.svelte'));
     expect(ruleOf(style, '.credential-entry__input:focus-visible')).toContain(
       'box-shadow: var(--focus-ring)',
     );
     expect(style).not.toMatch(/\.credential-entry__input:focus\s*\{[^}]*--focus-ring/);
-    expect(ruleOf(style, '.credential-entry__input[data-focus-quiet]:focus-visible')).toContain(
-      'box-shadow: none',
-    );
+    expect(style).not.toMatch(/box-shadow:\s*none/);
+    expect(style).not.toContain('data-focus-quiet');
   });
 
-  it('marks the focus it gives the field on load as quiet, and lifts the mark at the first key', async () => {
+  it('gives the field the focus on load without a mark that hides its ring (WC-145)', async () => {
     render(CredentialEntry, { props: { credentialKey: 'github', label: 'GitHub' } });
     const input = screen.getByTestId('credential-secret-input');
     await waitFor(() => expect(input).toHaveFocus());
 
-    expect(input).toHaveAttribute('data-focus-quiet');
-
-    await fireEvent.keyDown(input, { key: 'g' });
-
     expect(input).not.toHaveAttribute('data-focus-quiet');
-    expect(input).toHaveFocus();
   });
 
-  it('lifts the quiet mark when the focus leaves the field, and keeps it while only the window loses it', async () => {
+  it('says that the secret is stored as a status in a region the page already holds (WC-145)', async () => {
+    vi.spyOn(apiClient, 'setCredential').mockResolvedValue(undefined);
     render(CredentialEntry, { props: { credentialKey: 'github', label: 'GitHub' } });
-    const input = screen.getByTestId('credential-secret-input');
-    await waitFor(() => expect(input).toHaveAttribute('data-focus-quiet'));
 
-    // The window lost the focus: the field is still the document's active element.
-    await fireEvent.blur(input);
-    expect(input).toHaveAttribute('data-focus-quiet');
+    const notice = screen.getByTestId('credential-notice');
+    const status = within(notice).getByRole('status');
+    expect(status).toHaveTextContent('');
 
-    input.blur();
-    await waitFor(() => expect(input).not.toHaveAttribute('data-focus-quiet'));
+    await fireEvent.input(screen.getByTestId('credential-secret-input'), {
+      target: { value: 'ghp_secret' },
+    });
+    await fireEvent.click(screen.getByRole('button', { name: /store the secret/i }));
+
+    await waitFor(() => expect(status).toHaveTextContent('Stored on this machine.'));
+    // The same node: the message is an update of the region, not a node that arrives with its text.
+    expect(within(screen.getByTestId('credential-notice')).getByRole('status')).toBe(status);
+    expect(status.className).toContain('form-status--success');
+    const style = stylesheetOf(path.resolve(__dirname, 'CredentialEntry.svelte'));
+    expect(style).not.toContain('--color-brand');
   });
 
   it('opens with the focus in its token field', async () => {
@@ -54,9 +56,7 @@ describe('CredentialEntry', () => {
 
     render(CredentialEntry, { props: { credentialKey: 'github', label: 'GitHub' } });
 
-    await waitFor(() =>
-      expect(screen.getByTestId('credential-secret-input')).toHaveFocus(),
-    );
+    await waitFor(() => expect(screen.getByTestId('credential-secret-input')).toHaveFocus());
   });
 
   it('stores a secret on the loopback connection', async () => {
@@ -88,5 +88,19 @@ describe('CredentialEntry', () => {
         'pm-operator credentials set github',
       ),
     );
+  });
+
+  it('says that the secret was not stored, not the label of the act, for a failure without a known code (review R18)', async () => {
+    vi.spyOn(apiClient, 'setCredential').mockRejectedValue(new Error('boom'));
+    render(CredentialEntry, { props: { credentialKey: 'github', label: 'GitHub' } });
+    await fireEvent.input(screen.getByTestId('credential-secret-input'), {
+      target: { value: 'ghp_secret' },
+    });
+
+    await fireEvent.click(screen.getByRole('button', { name: /store the secret/i }));
+
+    const error = await screen.findByTestId('credential-error');
+    expect(error).toHaveTextContent('The secret was not stored.');
+    expect(error).not.toHaveTextContent('Store the secret');
   });
 });

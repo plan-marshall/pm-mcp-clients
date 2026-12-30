@@ -543,16 +543,14 @@ describe('the catalogue carries the corrected strings of CC-F-05', () => {
     expect(de['start.started.title']).toBe('\u201e{name}\u201c ist gestartet.');
   });
 
-  it('names both cleanup durations instead of putting the question after the number', () => {
+  it('names the unit of a cleanup duration and the reminder, the kind being the field’s label', () => {
     const en = loadMessages('en');
     const de = loadMessages('de');
 
-    expect(en['web.settings.cleanup.keep']).toBe('Keep finished work for');
     expect(en['web.settings.cleanup.days']).toBe('days');
     expect(en['web.settings.cleanup.remind']).toBe('Reminder after');
     expect(en['web.settings.cleanup.days_after']).toBe('days');
 
-    expect(de['web.settings.cleanup.keep']).toBe('Beendete Arbeit');
     expect(de['web.settings.cleanup.days']).toBe('Tage aufbewahren');
     expect(de['web.settings.cleanup.remind']).toBe('Erinnerung nach');
     expect(de['web.settings.cleanup.days_after']).toBe('Tagen');

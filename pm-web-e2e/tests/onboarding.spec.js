@@ -464,6 +464,8 @@ test.describe('The one settings view', () => {
     await page.getByRole('tab', { name: 'Consents' }).click();
 
     await page.getByTestId('withdraw-scan_harnesses').click();
+    // The question in place: withdrawing is its second act.
+    await page.getByTestId('withdraw-confirm-scan_harnesses').click();
     await expect(page.getByText('Withdrawn: you will be asked again next time.')).toBeVisible();
   });
 

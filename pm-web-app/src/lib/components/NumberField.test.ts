@@ -270,6 +270,69 @@ describe('NumberField', () => {
     expect(numInput.value).toBe('60');
   });
 
+  describe('a never the parent keeps apart from an emptied field (second reading T11)', () => {
+    /**
+     * @param container the rendered field
+     * @returns its number input and its never box
+     */
+    function partsOf(container: HTMLElement): { input: HTMLInputElement; never: HTMLInputElement } {
+      return {
+        input: container.querySelector('input[type="number"]') as HTMLInputElement,
+        never: container.querySelector(
+          '.number-field__never input[type="checkbox"]',
+        ) as HTMLInputElement,
+      };
+    }
+
+    it('mounts an emptied field as emptied: editable, never unticked', () => {
+      const { container } = render(NumberField, {
+        props: { label: 'Timeout', allowNever: true, value: null, never: false },
+      });
+      const { input, never } = partsOf(container);
+
+      expect(never.checked).toBe(false);
+      expect(input).toBeEnabled();
+      expect(input.value).toBe('');
+    });
+
+    it('mounts never as never, and follows the parent when it takes never off', async () => {
+      const { container, rerender } = render(NumberField, {
+        props: { label: 'Timeout', allowNever: true, value: null, never: true },
+      });
+      const { input, never } = partsOf(container);
+      expect(never.checked).toBe(true);
+      expect(input).toBeDisabled();
+
+      await rerender({ never: false });
+
+      expect(never.checked).toBe(false);
+      expect(input).toBeEnabled();
+    });
+
+    it('leaves the field empty when never is unticked and no figure stood there before', async () => {
+      const onchange = vi.fn();
+      const { container } = render(NumberField, {
+        props: { label: 'Timeout', allowNever: true, value: null, never: true, onchange },
+      });
+      const { input, never } = partsOf(container);
+
+      await fireEvent.click(never);
+
+      // No figure is made up for the operator: the field is theirs to fill.
+      expect(onchange).toHaveBeenLastCalledWith(null);
+      expect(input.value).toBe('');
+      expect(input).toBeEnabled();
+    });
+
+    it('still takes a null of the parent for never where the parent does not say (as before)', () => {
+      const { container } = render(NumberField, {
+        props: { label: 'Timeout', allowNever: true, value: null },
+      });
+
+      expect(partsOf(container).never.checked).toBe(true);
+    });
+  });
+
   it('restores the last committed number when never is toggled on and off', async () => {
     const onchange = vi.fn();
     const { container } = render(NumberField, {

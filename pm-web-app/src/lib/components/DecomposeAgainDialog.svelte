@@ -136,10 +136,10 @@
 </Dialog>
 <ConfirmDialog
   open={leaving}
-  title={$t('web.form.unsaved.title')}
-  consequences={[$t('web.form.unsaved.body')]}
-  actionLabel={$t('web.form.unsaved.leave')}
-  cancelLabel={$t('web.form.unsaved.stay')}
+  title={$t('web.form.unsaved.title', { left: 'dialogue' })}
+  consequences={[$t('web.form.unsaved.body', { left: 'dialogue' })]}
+  actionLabel={$t('web.form.unsaved.leave', { left: 'dialogue' })}
+  cancelLabel={$t('web.form.unsaved.stay', { left: 'dialogue' })}
   testid="decompose-again-leave"
   onConfirm={leave}
   onClose={() => (leaving = false)}

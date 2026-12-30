@@ -29,7 +29,7 @@ test.describe('Web Client Entry & Connection (UC-ENT-1)', () => {
     await expect(description).toContainText(/paired device/);
   });
 
-  test('opens the network access modal from settings and shows the fingerprint', async ({
+  test('opens the network listener dialog from settings and shows the fingerprint', async ({
     page,
     request,
   }) => {
@@ -45,7 +45,7 @@ test.describe('Web Client Entry & Connection (UC-ENT-1)', () => {
 
     const modal = page.getByTestId('lan-listener-modal');
     await expect(modal).toBeVisible();
-    await expect(page.getByTestId('lan-listener-state')).toContainText('open');
+    await expect(page.getByTestId('lan-listener-state')).toContainText('Network listener: on');
     await expect(page.getByTestId('lan-fingerprint')).toContainText('4F:1A:9C');
     await expect(page.getByTestId('lan-turn-off-button')).toBeVisible();
   });
@@ -61,13 +61,14 @@ test.describe('Web Client Entry & Connection (UC-ENT-1)', () => {
     await page.getByRole('tab', { name: 'Credentials' }).click();
     await expect(page.getByTestId('credentials-section')).toBeVisible();
     await expect(page.getByTestId('credential-entry')).toHaveCount(0);
-    await expect(page.locator('[data-testid^="change-aspect-"]')).toHaveCount(0);
+    // Change belongs to the rows of the aspects (the store, the providers), never to a token's row
+    // (WR2-020).
+    await expect(page.getByTestId('change-aspect-store')).toBeVisible();
+    await expect(page.getByTestId('change-aspect-providers')).toBeVisible();
+    await expect(page.locator('.credential-row [data-testid^="change-aspect-"]')).toHaveCount(0);
   });
 
-  test('draws no ring on the token field the page focuses on load, until a key is pressed', async ({
-    page,
-    request,
-  }) => {
+  test('draws the ring on the token field the page focuses on load', async ({ page, request }) => {
     const switched = await request.post(`${MOCK_RUNTIME_URL}/mock/scenario`, {
       data: { scenario: 'entry-device-lifecycle' },
     });
@@ -94,18 +95,13 @@ test.describe('Web Client Entry & Connection (UC-ENT-1)', () => {
         ring: getComputedStyle(input).boxShadow,
       }));
 
-    // A text field matches :focus-visible however it was focused, so only the drawn ring says
-    // whether the page's own focus shows one.
-    expect(await drawn()).toEqual({ focusVisible: true, ring: 'none' });
-
-    await page.keyboard.type('g');
-
-    await expect(field).toHaveValue('g');
-    const afterKey = await drawn();
-    expect(afterKey.focusVisible).toBe(true);
-    expect(afterKey.ring).not.toBe('none');
+    // Focus is never hidden: the field the page focuses itself shows the ring at once, before a
+    // key is pressed.
+    const onLoad = await drawn();
+    expect(onLoad.focusVisible).toBe(true);
+    expect(onLoad.ring).not.toBe('none');
     // The ring is the focus token's two shadows, not another rule's.
-    expect(afterKey.ring.split('0px 0px 0px').length - 1).toBe(2);
+    expect(onLoad.ring.split('0px 0px 0px').length - 1).toBe(2);
   });
 
   test('shows the pairing page for an unpaired browser', async ({ page }) => {

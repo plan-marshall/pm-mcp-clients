@@ -59,7 +59,9 @@ for (const row of rows) {
       const leave = typeof row.leave === 'object' ? row.leave[spoken] : row.leave;
       // The harness refuses a variable that places the client (its base, state, home, path, user, host, language).
       const settings = [environment, row.env].filter((entry) => entry && entry !== '-').join(',') || '-';
-      const base = [name, row.scenario, row.state ?? '-', row.command, leave ?? '-', size, locale, settings];
+      // A held row shows a state that moves on by itself: the harness enters each of its states without the move.
+      const states = row.state && row.held === true ? row.state.split(',').map((state) => `${state}@held`).join(',') : row.state;
+      const base = [name, row.scenario, states ?? '-', row.command, leave ?? '-', size, locale, settings];
       const tail = row.broadcast ? [before || '-', row.broadcast] : before ? [before] : [];
       // The command may be empty (the console), every other field shows "-" for nothing.
       lines.push([...base.map((part, index) => (index === 3 ? part : field(part))), ...tail.map(field)].join(' | '));
