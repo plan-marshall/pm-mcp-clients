@@ -1554,7 +1554,7 @@ public final class ConfigCommand implements Callable<Integer> {
             if (interfaceLocale != null) facts.put("interface", interfaceLocale);
             if (modelLocale != null) facts.put("model", modelLocale);
             return ConfigAspectRun.run(context, spec.commandLine().getOut(), spec.commandLine().getErr(), LANGUAGE,
-                                project, ConfigAspectRun.Answers.of(facts, noInput));
+                                project, ConfigAspectRun.Answers.of(facts, noInput).offering(spec));
         }
     }
 
@@ -1614,7 +1614,7 @@ public final class ConfigCommand implements Callable<Integer> {
             }
             if (defaultHarness != null) facts.put("default", defaultHarness);
             var answers = new ConfigAspectRun.Answers(facts,
-                                consent != null ? consent : List.of(), noIcons, false, yes, noInput);
+                                consent != null ? consent : List.of(), noIcons, false, yes, noInput).offering(spec);
             return ConfigAspectRun.run(context, spec.commandLine().getOut(), spec.commandLine().getErr(), HARNESSES,
                                 answers);
         }
@@ -1652,7 +1652,7 @@ public final class ConfigCommand implements Callable<Integer> {
             if (allow != null && !allow.isEmpty()) {
                 facts.put("allow", String.join(",", allow));
             }
-            var answers = new ConfigAspectRun.Answers(facts, List.of(), false, noAdvice, false, noInput);
+            var answers = new ConfigAspectRun.Answers(facts, List.of(), false, noAdvice, false, noInput).offering(spec);
             return ConfigAspectRun.run(context, spec.commandLine().getOut(), spec.commandLine().getErr(), MODELS,
                                 project, answers);
         }
@@ -1713,7 +1713,7 @@ public final class ConfigCommand implements Callable<Integer> {
             if (reset != null) facts.put("reset", reset);
             if (resetAll) facts.put("reset_all", "true");
             return ConfigAspectRun.run(context, out, spec.commandLine().getErr(), ROLES, project,
-                                ConfigAspectRun.Answers.of(facts, noInput));
+                                ConfigAspectRun.Answers.of(facts, noInput).offering(spec));
         }
     }
 
@@ -1749,7 +1749,7 @@ public final class ConfigCommand implements Callable<Integer> {
             var facts = new LinkedHashMap<String, String>();
             if (store != null) facts.put("current", store);
             return ConfigAspectRun.run(context, spec.commandLine().getOut(), spec.commandLine().getErr(), CREDENTIALS,
-                                ConfigAspectRun.Answers.of(facts, noInput));
+                                ConfigAspectRun.Answers.of(facts, noInput).offering(spec));
         }
     }
 
@@ -1804,7 +1804,7 @@ public final class ConfigCommand implements Callable<Integer> {
             if (without != null && !without.isEmpty()) facts.put("without", String.join(",", without));
             if (verify) facts.put("verify", "true");
             return ConfigAspectRun.run(context, out, spec.commandLine().getErr(), PROVIDERS, project,
-                                ConfigAspectRun.Answers.of(facts, noInput));
+                                ConfigAspectRun.Answers.of(facts, noInput).offering(spec));
         }
     }
 
@@ -1867,7 +1867,7 @@ public final class ConfigCommand implements Callable<Integer> {
             if (method != null) facts.put("method", method);
             if (asking != null) facts.put("asking", asking);
             if (posture != null) facts.put("posture", posture);
-            var answers = new ConfigAspectRun.Answers(facts, List.of(), false, false, yes, noInput);
+            var answers = new ConfigAspectRun.Answers(facts, List.of(), false, false, yes, noInput).offering(spec);
             return ConfigAspectRun.run(context, out, spec.commandLine().getErr(), PLAN_DEFAULTS, project,
                                 answers);
         }

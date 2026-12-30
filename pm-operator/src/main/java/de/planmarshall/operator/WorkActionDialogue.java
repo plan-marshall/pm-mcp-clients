@@ -322,15 +322,28 @@ final class WorkActionDialogue {
      * A refusal of the runtime is said with what the request was about. An act the state stopped
      * offering between the read and the act is answered as an act that was never offered: the state
      * and the acts it allows, read again. A subject the runtime does not know is named with the
-     * command that lists its kind ({@code 19-actions.adoc#plan}). Every other refusal is thrown as
-     * it is.
+     * command that lists its kind ({@code 19-actions.adoc#plan}), also where it is that second read
+     * which no longer finds it. Every other refusal is thrown as it is, and a refusal of the second
+     * read is never answered with a third.
      */
     private int refused(OperatorRefusedException refusal) throws IOException {
-        var subject = PLAN.equals(kind) || EPIC.equals(kind);
-        if (subject && refusal.code() == ApiErrorCode.ACT_NOT_AVAILABLE) {
-            return notAllowed(client.actions(kind, id));
+        if (!PLAN.equals(kind) && !EPIC.equals(kind)) {
+            throw refusal;
         }
-        throw subject ? refusal.about("operator." + kind + ".not_found", Map.of("id", id)) : refusal;
+        if (refusal.code() != ApiErrorCode.ACT_NOT_AVAILABLE) {
+            throw aboutSubject(refusal);
+        }
+        WorkActions actions;
+        try {
+            actions = client.actions(kind, id);
+        } catch (OperatorRefusedException gone) {
+            throw aboutSubject(gone);
+        }
+        return notAllowed(actions);
+    }
+
+    private OperatorRefusedException aboutSubject(OperatorRefusedException refusal) {
+        return refusal.about("operator." + kind + ".not_found", Map.of("id", id));
     }
 
     private int execute(String action, @Nullable EpicResource epic) throws IOException {

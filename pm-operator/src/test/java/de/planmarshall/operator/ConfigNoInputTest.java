@@ -25,6 +25,9 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.jline.terminal.impl.DumbTerminal;
 
 import de.planmarshall.api.testsupport.RuntimeFixture;
@@ -49,8 +52,10 @@ import org.junit.jupiter.params.provider.CsvSource;
 class ConfigNoInputTest {
 
     private static final String MACHINE_SETTINGS = "/api/v1/machine/settings";
+    private static final String ONBOARDING_STATE = "/api/v1/onboarding/state";
+    private static final String ONBOARDING_STEP = "/api/v1/onboarding/step";
     private static final String SETTINGS = """
-                        {"revision":4,
+                        {"revision":%d,
                          "aspects":[{"aspect":"language","step":1,"summary":"Deutsch, models English"}],
                          "language_interface":"en","language_model":"en","documents_mode":"ask",
                          "cleanup_durations":{"plans_after_days":30,"epics_after_days":30,"logs_after_days":30,"reports_after_days":30,"unenrolled_after_days":30,"remind_after_days":3},
@@ -58,8 +63,14 @@ class ConfigNoInputTest {
                          "consents":[{"kind":"scan_harnesses","status":"remembered","remember":true,"channel":"terminal"}],
                          "credentials":[]}
                         """;
-    private static final String APPLIED = "{\"applied\":true,\"conflict\":false,\"revision\":6}";
-    private static final String CONFLICT = "{\"applied\":false,\"conflict\":true,\"revision\":5,\"current_value\":\"copy\"}";
+    private static final String APPLIED = "{\"applied\":true,\"conflict\":false,\"revision\":%d}";
+    private static final String CONFLICT = "{\"applied\":false,\"conflict\":true,\"revision\":%d,\"current_value\":\"copy\"}";
+
+    /** The revision the settings are read at; a change made meanwhile is the next one, a write the one after. */
+    private final int revision = Generators.integers(1, 9_000).next();
+    private final String settings = SETTINGS.formatted(revision);
+    private final String conflict = CONFLICT.formatted(revision + 1);
+    private final String applied = APPLIED.formatted(revision + 2);
 
     @TempDir
     Path tempDir;
@@ -91,21 +102,24 @@ class ConfigNoInputTest {
             if (!MACHINE_SETTINGS.equals(request.target())) {
                 response.send(404, null, "");
             } else if ("GET".equals(request.method())) {
-                response.json(200, SETTINGS);
+                response.json(200, settings);
             } else {
                 var answer = answers[Math.min(writes.size(), answers.length - 1)];
                 writes.add(request.bodyText());
-                response.json(CONFLICT.equals(answer) ? 409 : 200, answer);
+                response.json(conflict.equals(answer) ? 409 : 200, answer);
             }
         });
     }
 
     /** Runs the verb at an interactive terminal on which the given keys were typed ahead. */
     private int run(String typed, String... args) {
+        return PmOperator.execute(context(typed), new PrintWriter(out, true), new PrintWriter(err, true), args);
+    }
+
+    private OperatorContext context(String typed) {
         var input = new ByteArrayInputStream(typed.getBytes(StandardCharsets.UTF_8));
-        var context = new OperatorContext(fixture.environment(), tempDir, true,
+        return new OperatorContext(fixture.environment(), tempDir, true,
                             ClientEnvironment.capture(fixture.environment()), () -> new DumbTerminal(input, asked), null);
-        return PmOperator.execute(context, new PrintWriter(out, true), new PrintWriter(err, true), args);
     }
 
     private String text() {
@@ -123,7 +137,7 @@ class ConfigNoInputTest {
     @Test
     @DisplayName("--no-input before the aspect holds for the aspect: config --no-input documents stops at --mode")
     void flagBeforeTheAspectHoldsForTheAspect() throws Exception {
-        machineSettings(APPLIED);
+        machineSettings(applied);
 
         var code = run("2\n\n", "config", "--no-input", "documents");
 
@@ -150,12 +164,12 @@ class ConfigNoInputTest {
                 response.send(404, null, "");
             } else if ("GET".equals(request.method())) {
                 response.json(200, """
-                                    {"plan_id":"%s","revision":7,"values":[
+                                    {"plan_id":"%s","revision":%d,"values":[
                                       {"aspect":"%s","value":"%s","origin":"project","choices":["%s","%s"]}]}
-                                    """.formatted(plan, setting, first, first, second));
+                                    """.formatted(plan, revision, setting, first, first, second));
             } else {
                 writes.add(request.bodyText());
-                response.json(200, "{\"applied\":true,\"conflict\":false,\"revision\":8}");
+                response.json(200, APPLIED.formatted(revision + 1));
             }
         });
 
@@ -171,7 +185,7 @@ class ConfigNoInputTest {
     @Test
     @DisplayName("a withdrawal without --yes stops at its confirmation and names --yes")
     void withdrawalWithoutYesStopsAtItsConfirmation() throws Exception {
-        machineSettings(APPLIED);
+        machineSettings(applied);
 
         var code = run("\n", "config", "consents", "--withdraw", "scan_harnesses", "--no-input");
 
@@ -186,7 +200,7 @@ class ConfigNoInputTest {
     @Test
     @DisplayName("a withdrawal with --yes is carried out without a question")
     void withdrawalWithYesIsCarriedOut() throws Exception {
-        machineSettings(APPLIED);
+        machineSettings(applied);
 
         var code = run("", "config", "consents", "--withdraw", "scan_harnesses", "--no-input", "--yes");
 
@@ -200,7 +214,7 @@ class ConfigNoInputTest {
     @Test
     @DisplayName("the list of the consents owes no choice: it is printed, nothing is asked, exit 0")
     void listOfConsentsOwesNoChoice() throws Exception {
-        machineSettings(APPLIED);
+        machineSettings(applied);
 
         var code = run("1\n\n", "config", "consents", "--no-input");
 
@@ -214,7 +228,7 @@ class ConfigNoInputTest {
     @Test
     @DisplayName("a documents mode without --yes stops at its confirmation and names --yes: --mode answers the mode only")
     void modeWithoutYesStopsAtItsConfirmation() throws Exception {
-        machineSettings(APPLIED);
+        machineSettings(applied);
 
         var code = run("\n", "config", "documents", "--mode", "move", "--no-input");
 
@@ -228,7 +242,7 @@ class ConfigNoInputTest {
     @Test
     @DisplayName("a documents mode with --yes is applied again over a change made meanwhile, without a question")
     void modeWithYesIsAppliedAgainOverAConflict() throws Exception {
-        machineSettings(CONFLICT, APPLIED);
+        machineSettings(conflict, applied);
 
         var code = run("k\n", "config", "documents", "--mode", "move", "--no-input", "--yes");
 
@@ -236,6 +250,77 @@ class ConfigNoInputTest {
                             () -> assertEquals(0, code, text() + err),
                             () -> assertTrue(text().contains("Changed meanwhile: it is now copy"), text()),
                             () -> assertEquals("", questions()),
-                            () -> assertEquals(2, writes.size(), writes.toString()));
+                            () -> assertEquals(2, writes.size(), writes.toString()),
+                            () -> assertEquals(List.of(revision, revision + 1), writes.stream()
+                                                .map(ConfigNoInputTest::revisionOf).toList(), writes.toString()));
+    }
+
+    @Test
+    @DisplayName("--no-input=false before the aspect is not handed down: the confirmation is asked and Enter applies")
+    void noInputSetToFalseBeforeTheAspectIsNotHandedDown() throws Exception {
+        machineSettings(applied);
+
+        var code = run("\n", "config", "--no-input=false", "documents", "--mode", "move");
+
+        assertAll(
+                            () -> assertEquals(0, code, text() + err),
+                            () -> assertTrue(text().lines().noneMatch(line -> line.startsWith("Needs a choice")), text()),
+                            () -> assertTrue(questions().contains("Move from now on?"), questions()),
+                            () -> assertEquals(1, writes.size(), writes.toString()));
+    }
+
+    @ParameterizedTest(name = "config {0} --no-input")
+    @CsvSource(delimiter = ';', textBlock = """
+                        language      ; language.reconfigure  ; interface,model                                   ; --interface|--model
+                        harnesses     ; harness.reconfigure   ; add,remove,default,harnesses                      ; --add|--remove|--default|--yes
+                        models        ; catalogue.reconfigure ; allow,models,harnesses,default                    ; --allow
+                        roles         ; roles.reconfigure     ; set,reset,reset_all,defaults,models,harnesses,roles ; --set|--reset|--reset-all|--defaults
+                        credentials   ; store.reconfigure     ; current,stores                                    ; --store
+                        providers     ; providers.reconfigure ; verify,use,without,providers                      ; --verify|--use|--without
+                        plan-defaults ; defaults.reconfigure  ; landing,method,asking,posture                     ; --landing|--method|--asking|--posture|--yes
+                        """)
+    @DisplayName("an aspect stops at its own state and names the options of its verb that answer it, --yes only where the verb has it")
+    void aspectNamesTheOptionsItsVerbTakes(String aspect, String state, String fields, String options) throws Exception {
+        var steps = new ArrayList<String>();
+        var facts = Stream.of(fields.split(","))
+                            .map(field -> "\"%s\":\"%s\"".formatted(field, Generators.letterStrings(3, 8).next()))
+                            .collect(Collectors.joining(","));
+        fixture.start((request, response) -> {
+            if (ONBOARDING_STATE.equals(request.target())) {
+                response.json(200, """
+                                    {"state":{"state_id":"settings.choose","kind":"operator_wait"},
+                                     "links":[{"id":"reconfigure:%s","rel":"alt"},{"id":"done","rel":"next","preselected":true}]}
+                                    """.formatted(aspect));
+            } else if (ONBOARDING_STEP.equals(request.target())) {
+                steps.add(request.bodyText());
+                response.json(200, """
+                                    {"state":{"state_id":"%s","kind":"operator_wait"},
+                                     "facts":{"summary":"%s","aspect":"%s",%s},
+                                     "links":[{"id":"back","rel":"abort"},{"id":"set","rel":"submit","preselected":true}]}
+                                    """.formatted(state, Generators.letterStrings(4, 12).next(), aspect, facts));
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        var verb = PmOperator.rootCommandLine(context(""), new PrintWriter(out), new PrintWriter(err))
+                            .getSubcommands().get("config").getSubcommands().get(aspect).getCommandSpec();
+
+        var code = run("\n", "config", aspect, "--no-input");
+
+        assertAll(
+                            () -> assertEquals(3, code, text() + err),
+                            () -> assertTrue(says("Stopped at " + state), text()),
+                            () -> assertTrue(says("Needs a choice: " + options), text()),
+                            () -> assertEquals("", questions()),
+                            () -> assertEquals(1, steps.size(), steps.toString()),
+                            () -> assertEquals(List.of(), Stream.of(options.split("\\|"))
+                                                .filter(option -> verb.findOption(option) == null).toList(),
+                                                "named, and not an option of config " + aspect));
+    }
+
+    private static int revisionOf(String body) {
+        var matcher = Pattern.compile("\"revision\":(\\d+)").matcher(body);
+        return matcher.find() ? Integer.parseInt(matcher.group(1)) : -1;
     }
 }
