@@ -100,27 +100,23 @@
   /** The guard of the dialogue's leaving: it asks while a value is changed and not saved. */
   let leaveGuard: UnsavedChangesGuard | undefined;
 
+  /** Whether this dialogue's Save runs: from its first field to its last, over the gaps between. */
+  let saving = false;
+
   /**
    * Closes the dialogue, as Escape and Close ask for it. A value that was changed and not saved
    * asks first (components-fields.adoc, Submitting); leaving gives the change up, so the dialogue
    * opens again with the values in force and no pending one.
    */
   async function requestClose(): Promise<void> {
-    if (busy) {
-      // A save is under way and reads the chosen values: closing hides the dialogue and leaves
-      // them to it.
-      onClose();
-      return;
-    }
+    // A save is under way: the dialogue stays until it has settled, so what the runtime refuses
+    // is said here, and the value it refused is asked about like any other unsaved one.
+    if (saving || busy) return;
     const leave = (await leaveGuard?.canLeave()) ?? true;
     if (!leave) return;
     dropPending();
     onClose();
   }
-
-  // A save that ended after the dialogue closed leaves no pending value behind: what it applied
-  // is in the record, and what the runtime refused has no line to say so on a closed dialogue.
-  $: if (!open && !busy) dropPending();
 
   /** Puts the values in force back, as leaving the dialogue does. */
   function dropPending(): void {
@@ -174,9 +170,26 @@
     // A conflict is the operator's decision: Save stays out of it until Keep current or Apply again.
     if (conflict) return;
     const aspects = changedList;
-    if (aspects.length === 0) return;
+    if (aspects.length === 0 || saving) return;
+    // The values as they were submitted: every field of this Save is sent from them.
+    const submitted = { ...chosen };
     saved = false;
     appliedAspects = new Set();
+    saving = true;
+    try {
+      saved = await sendEach(aspects, submitted);
+    } finally {
+      saving = false;
+    }
+  }
+
+  /**
+   * @param aspects the changed fields, in the record's order
+   * @param submitted the values the Save was pressed with
+   * @returns whether the runtime applied every field
+   */
+  async function sendEach(aspects: string[], submitted: Record<string, string>): Promise<boolean> {
+    if (!settings) return false;
     let every = true;
     for (const aspect of aspects) {
       // Each field's own baseline: a refresh that landed after the field before it must not decide
@@ -184,7 +197,7 @@
       const revisionBefore = settings.revision;
       const applied = await onApply({
         aspect,
-        value: chosen[aspect] === '' ? null : chosen[aspect],
+        value: submitted[aspect] === '' ? null : submitted[aspect],
         revision: settings.revision,
       });
       if (applied !== true) {
@@ -196,11 +209,11 @@
       // only a refresh that did not land leaves it to this line, so a later Save never resends a
       // write that already landed.
       if (settings.revision === revisionBefore) {
-        seeded = { ...seeded, [aspect]: chosen[aspect] ?? '' };
+        seeded = { ...seeded, [aspect]: submitted[aspect] ?? '' };
       }
       appliedAspects = new Set([...appliedAspects, aspect]);
     }
-    saved = every;
+    return every;
   }
 </script>
 
@@ -274,7 +287,10 @@
         <section class="settings-modal__group list-rows" data-testid={`settings-group-${group}`}>
           <h3>{$t('control.settings.group', { group })}</h3>
           {#each settings.values.filter((entry) => groupFor(entry.aspect) === group) as entry (entry.aspect)}
-            <div class="settings-modal__row list-row" data-testid={`settings-aspect-${entry.aspect}`}>
+            <div
+              class="settings-modal__row list-row"
+              data-testid={`settings-aspect-${entry.aspect}`}
+            >
               <div class="settings-modal__field">
                 {#if entry.choices && entry.choices.length > 0}
                   <SelectField
@@ -291,7 +307,7 @@
                       })),
                     ]}
                     testid={`settings-value-${entry.aspect}`}
-                    disabled={busy}
+                    disabled={busy || saving}
                     onchange={(value) => {
                       chosen = { ...chosen, [entry.aspect]: value };
                       markEdited(entry.aspect);
@@ -301,7 +317,9 @@
                   <span class="settings-modal__aspect"
                     >{displaySettingAspect(entry.aspect, $t)}</span
                   >
-                  <span class="settings-modal__value mono" data-testid={`settings-value-${entry.aspect}`}
+                  <span
+                    class="settings-modal__value mono"
+                    data-testid={`settings-value-${entry.aspect}`}
                     >{displaySettingChoice(chosen[entry.aspect], $t)}</span
                   >
                 {/if}
@@ -312,7 +330,10 @@
               </span>
 
               {#if changedList.includes(entry.aspect)}
-                <span class="settings-modal__changed" data-testid={`settings-changed-${entry.aspect}`}>
+                <span
+                  class="settings-modal__changed"
+                  data-testid={`settings-changed-${entry.aspect}`}
+                >
                   {$t('control.settings.changed')}
                 </span>
               {/if}
@@ -322,7 +343,7 @@
                   <Button
                     variant="ghost"
                     size="sm"
-                    disabled={busy}
+                    disabled={busy || saving}
                     onclick={() => inherit(entry.aspect)}
                     data-testid={`settings-inherit-${entry.aspect}`}
                   >
@@ -352,6 +373,7 @@
         <Button
           variant="ghost"
           data-testid="settings-close-button"
+          disabled={saving || busy}
           onclick={() => void requestClose()}
         >
           {$t('control.settings.close')}
@@ -359,7 +381,7 @@
         {#if settings}
           <Button
             variant="primary"
-            disabled={busy || conflict !== null || changedList.length === 0}
+            disabled={busy || saving || conflict !== null || changedList.length === 0}
             disabledReason={saveReason}
             loading={busy}
             onclick={() => void save()}
