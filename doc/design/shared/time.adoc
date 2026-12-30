@@ -124,7 +124,7 @@ _Was plan-marshall selbst zwischen zwei Schritten tat, etwa Commits._
 |`unmeasured`
 |`?` `?`
 |a dashed circle
-|no word: an open wait always has its time
+|no word of its own: a wait nobody recorded is named by the sentence of its state (`common.time.state.unrecorded`)
 |not measured +
 _nicht gemessen_
 |The plan waited for something nobody recorded. The part has its own time and names what it was; it is never counted as plan-marshall itself. +
@@ -379,7 +379,7 @@ The runtime does not record every wait yet: CI, reviewers, the merge queue, anot
 ----
 
 * The line below the part names what is missing (`unmeasured.reasons[]`). The list of the longest waits says so too: `Only waits with a record can stand here.`
-* A wait that is still open has its time all the same. Once it is over, its time moves to the part that was not measured.
+* A wait that has a record counts in its group while it is open. A wait nobody recorded counts as not measured from its first second.
 * Where nothing at all was recorded, the whole duration stands alone with the line `where the time went was not recorded`, without a bar.
 
 [#epic]

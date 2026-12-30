@@ -25,8 +25,9 @@ STOPS = {"paused": "paused", "integrity_hold": "held", "condition_hold": "held",
          "operator_wait": "waiting_for_you"}
 # What waits for the operator, in the order of the contract: a summary names the first kind.
 KINDS = ("decision", "waiver_request", "operator_wait", "stalled", "condition", "integrity_hold")
-# A hold that blocks is an open wait for the operator; what waits for the operator names the kind of the hold.
-HOLD_KINDS = {"integrity_hold": "integrity_hold", "condition_hold": "condition", "stalled": "stalled"}
+# A hold that blocks is an open wait for the operator; what waits for the operator names the kind of the hold,
+# which is the reason of the wait but for a condition.
+HOLD_KINDS = {"condition_hold": "condition"}
 # The states that ask for something else than the answer to a question.
 NO_QUESTION = {"init.options": "operator_wait", "remediation-ci.waiver-wait": "waiver_request"}
 # What an attempt that ended without a product stands for in the report, by how it ended.
@@ -76,7 +77,7 @@ def row(plan):
 
 def kind_of(wait):
     if wait["reason"] != "operator_wait":
-        return HOLD_KINDS[wait["reason"]]
+        return HOLD_KINDS.get(wait["reason"], wait["reason"])
     return NO_QUESTION.get(wait["node"].rpartition("/")[2], "decision")
 
 

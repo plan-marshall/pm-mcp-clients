@@ -81,7 +81,7 @@ public record ActivePlanSummary(
 ) {
     private static final String QUEUED_REVISION = "queued_revision";
     private static final String STATE_ENTERED_AT = "state_entered_at";
-    private static final String UNMEASURED = "unmeasured";
+    private static final String FIELD_UNMEASURED = "unmeasured";
     private static final String WAIT = "wait";
     private static final String TYPE = "ActivePlanSummary";
 
@@ -149,7 +149,7 @@ public record ActivePlanSummary(
             map.put(WAIT, openWait.shortForm().toMap());
         }
         if (unmeasured) {
-            map.put(UNMEASURED, true);
+            map.put(FIELD_UNMEASURED, true);
         }
         return map;
     }
@@ -242,12 +242,12 @@ public record ActivePlanSummary(
      * @throws JsonFormatException if the member is no boolean
      */
     private static boolean unmeasuredOf(Map<String, Object> map) throws JsonFormatException {
-        var value = map.get(UNMEASURED);
+        var value = map.get(FIELD_UNMEASURED);
         if (value == null) {
             return false;
         }
         if (!(value instanceof Boolean flag)) {
-            throw new JsonFormatException("Member " + UNMEASURED + " must be true or false in ActivePlanSummary");
+            throw new JsonFormatException("Member " + FIELD_UNMEASURED + " must be true or false in ActivePlanSummary");
         }
         return flag;
     }

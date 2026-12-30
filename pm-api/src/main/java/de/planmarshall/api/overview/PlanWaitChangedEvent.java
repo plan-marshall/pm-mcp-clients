@@ -28,13 +28,13 @@ import de.planmarshall.api.event.EventPayloads;
  * @param unmeasured     whether the plan's state waits for something no writer recorded ({@code unmeasured: true})
  */
 public record PlanWaitChangedEvent(String planId, Instant stateEnteredAt, @Nullable Map<String, Object> openWait,
-        boolean unmeasured) {
+                                   boolean unmeasured) {
 
     /** The event's name in the catalogue. */
     public static final String EVENT_NAME = EventName.PLAN_WAIT_CHANGED.wire();
 
     private static final String TYPE = "PlanWaitChangedEvent";
-    private static final String UNMEASURED = "unmeasured";
+    private static final String FIELD_UNMEASURED = "unmeasured";
 
     /**
      * @throws NullPointerException if a required member is {@code null}
@@ -56,7 +56,7 @@ public record PlanWaitChangedEvent(String planId, Instant stateEnteredAt, @Nulla
             map.put("wait", openWait);
         }
         if (unmeasured) {
-            map.put(UNMEASURED, true);
+            map.put(FIELD_UNMEASURED, true);
         }
         return map;
     }
@@ -84,7 +84,7 @@ public record PlanWaitChangedEvent(String planId, Instant stateEnteredAt, @Nulla
     }
 
     private static boolean unmeasuredOf(Map<String, Object> map) throws IOException {
-        return map.get(UNMEASURED) != null && EventPayloads.bool(map, UNMEASURED, TYPE);
+        return map.get(FIELD_UNMEASURED) != null && EventPayloads.bool(map, FIELD_UNMEASURED, TYPE);
     }
 
     /**

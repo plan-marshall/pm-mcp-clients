@@ -77,7 +77,7 @@ public record StateSentence(String key, boolean pausing, boolean alsoPaused, Tim
      * @return the sentence
      */
     public static StateSentence of(@Nullable String phaseState, @Nullable OpenWait wait, boolean decisionKnown,
-            boolean unmeasured) {
+                                   boolean unmeasured) {
         var group = wait != null ? TimeGroup.of(wait.group()) : null;
         var hold = wait != null && group == TimeGroup.OPERATOR && HOLD_REASONS.contains(wait.reason());
         if (STATE_HELD.equals(phaseState)) {

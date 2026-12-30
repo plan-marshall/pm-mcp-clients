@@ -177,7 +177,7 @@ class TimeWordsTest {
                 }
             }
             assertFalse(MessageCatalogue.hasKey("en", "common.time.now.unmeasured"),
-                    "what was not measured has no word while it lasts: an open wait always has its time");
+                    "what was not measured has no word of its own: the sentence of the state names a wait nobody recorded");
         }
 
         @Test
