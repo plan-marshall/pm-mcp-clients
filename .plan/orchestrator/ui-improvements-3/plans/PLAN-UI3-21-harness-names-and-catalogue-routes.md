@@ -13,7 +13,7 @@ The command is registered as `client` and has to be `harness`; `doc/plans/harnes
 ## Deliverables
 
 1. **The renamings**
-   - What: As the work package lists them, in its order; it is then closed as its rules say.
+   - What: As the work package lists them, in its order; it is then closed as its rules say. With them the id of an added harness: `onboarding.adoc` and `onboarding-texts.adoc` say `harness_id` since #1072, for the field of the form, the member of the state, `onboard.field.harness_id` and `onboard.harness.add.required.harness_id`. The code says `client_id` (read at `0488d4c84`: `HarnessAddScreen.svelte`, `HarnessConfirmScreen.svelte`, `harnessAdd.ts`, both catalogues `onboarding.*.properties`, the scenario `onboarding.json`). The profile documents and their reader follow as the package's own point on the harness identifier says.
    - Findings:
      - CR2-292 (minor): Client verbs name neither the harnesses nor the next step
    - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
@@ -119,6 +119,12 @@ The unit test beside each named part belongs to it. New files are named in the d
 - HYPOTHESIS: `pm-api/src/main/java/de/planmarshall/api/config/AspectOwnedKeys.java`
 - HYPOTHESIS: `pm-api/src/main/resources/profiles/antigravity.json`
 - HYPOTHESIS: `pm-api/src/main/resources/profiles/codex.json`
+- OBSERVED: `pm-web-app/src/lib/views/onboarding/HarnessAddScreen.svelte`
+- OBSERVED: `pm-web-app/src/lib/views/onboarding/HarnessConfirmScreen.svelte`
+- OBSERVED: `pm-web-app/src/lib/views/onboarding/harnessAdd.ts`
+- OBSERVED: `pm-web-app/src/lib/views/OnboardingView.harness.test.ts`
+- OBSERVED: `pm-api/src/main/resources/messages/onboarding.en.properties`
+- OBSERVED: `pm-api/src/main/resources/messages/onboarding.de.properties`
 
 ## Dependencies and Sequencing
 

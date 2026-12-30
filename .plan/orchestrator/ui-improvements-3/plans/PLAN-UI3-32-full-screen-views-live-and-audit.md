@@ -88,6 +88,8 @@ A full-screen view redraws cleanly, stops once at Ctrl+Z, says when a key was re
 
 ### Settle first
 
+- From the landing of PLAN-UI3-4, read at `0488d4c84`: a refused further page of a task's activity opens nothing and says nothing (`OverviewFullScreenApp.java:3797,3965`): the view says it, as for a refused first page. The stream reconnects at the position of the first read (`:2319`) and reads every page again: it goes on after the last entry held. A test reads a second page in the full screen. How many entries gave way comes from PLAN-UI3-28; what a commit without a deliverable shows is settled there.
+
 - Changes by commit: a commit that is none of the plan's is refused with `target_not_found`, no longer `not_found` (documentation #304); so a client notices that a rebase replaced the chosen commit.
 - Since PLAN-UI3-14 every prompt goes through `ChoicePrompt` and `StartPrompt`, with one end for every dialogue: `q` or the end of the input 3, Ctrl+C 130. Build no second form.
 

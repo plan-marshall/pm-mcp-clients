@@ -80,11 +80,15 @@ Plans F and G of the design review for the web app: every list says how long a p
 
 ### Settle first
 
-- Which wait is first and what a hold is, is answered (T-2, documentation #303, `02-local-api-resources.adoc#plan-time`; also sent to the running PLAN-UI3-4). Look first whether PLAN-UI3-4 has built it; if not, the contract, the mock and the web app's side are here and the terminal's in PLAN-UI3-17. With it go the sentences that contradict it: `time.adoc:286,293`, `time-places.adoc:281,292`.
-- A plan that waits for something nobody recorded (documentation #309, `#plan-time`; also sent to the running PLAN-UI3-4): `now`, a plan's row and `plan.wait_changed` carry `unmeasured: true`, and the unmeasured part names its states in `nodes[]`. The web app shows such a plan as waiting, never as working, and the states with the unmeasured time. Look first whether PLAN-UI3-4 has built the members, the mock and the sentence; if not, they are here and the terminal's side in PLAN-UI3-17.
+- **PLAN-UI3-4 has built the records, the mock and the words** (#1046, #1065, #1070, read at `0488d4c84`): which wait is first, the hold reasons, and `unmeasured` in `now`, in a plan's row, in `plan.wait_changed` and in `nodes[]`. The sentence stands ready in `stateSentence.ts` (one table of cases with Java, `state-sentence-cases.json`), and nothing calls it yet. Still to do here: `ActivePlanSummary` in `client.ts` reads neither `wait` nor `state_entered_at` nor `unmeasured`, and nothing handles `plan.wait_changed`. The web app shows a plan with `unmeasured` as waiting, never as working, and names the states with the unmeasured time.
+- From the landing of PLAN-UI3-4, settled by the orchestrator on 2026-12-30:
+  - A recorded wait that is open speaks before one nobody recorded, as built. `time.adoc:168` ("the one whose part counts the present second … never disagree") gets this exception, and so does the Javadoc of `StateSentence`.
+  - An unknown `phase_state` together with a wait of an unknown group builds the key `state.plan.<phase_state>` unchecked, so a raw key would be shown (`StateSentence.java:97`, `stateSentence.ts:143`). Both say `plan-marshall works` with the wait's time then; the table of cases gets the combination, and those with `unmeasured` it lacks (a hold wait, an unknown group, a known decision).
+  - `time-places.adoc` names `state_entered_at` and `wait` as the members of a row in every table and never `unmeasured`: it follows. `time-texts.adoc:16` ties `common.time.unrecorded.hold` to `integrity_hold` and `condition_hold`, but only a stall can lack a record (`time.adoc`, _A hold_): it names `stalled`, and the key's words follow in both languages.
+  - `PlanWaitChangedEvent` keeps `wait` as an untyped map, the row as `OpenWait`: the event takes the same record, and its tests use reasons of the contract.
 - `overview.epic.waits.held` differs from the design and `overview.epic.waits.unreadable` stands in no document any more (from the document review, open at `2319826aa`): the first follows, the second goes, in both clients.
 - The epic's row (minor 4 of PLAN-43's landing): `state_entered_at` and `wait` as in a project's answer, and nothing where they are not served.
-- `total_seconds` of an ended item is not served: that column stays out.
+- `total_seconds` of an ended item is not served: that column stays out, and `overview.ended.col.ended` keeps its short text until it is served (`time-texts.adoc:291` says so then).
 - Since PLAN-UI3-6 the rows of an epic are `RowLink` with a `detail` line (test ids `epic-row-*`), and `WorkListColumn` has neither a width nor a media query of its own.
 
 ## Standing Constraints
@@ -177,6 +181,14 @@ The unit test beside each named part belongs to it. New files are named in the d
 - HYPOTHESIS: `pm-api/src/main/resources/messages/epic_view.de.properties`
 - HYPOTHESIS: `pm-api/src/main/resources/messages/reports.en.properties`
 - HYPOTHESIS: `pm-api/src/main/resources/messages/reports.de.properties`
+- OBSERVED: `doc/design/shared/time-texts.adoc`
+- OBSERVED: `doc/design/shared/time.adoc`
+- OBSERVED: `pm-api/src/main/java/de/planmarshall/api/overview/PlanWaitChangedEvent.java`
+- OBSERVED: `pm-api/src/main/java/de/planmarshall/api/time/StateSentence.java`
+- OBSERVED: `pm-api/src/main/resources/messages/common.de.properties`
+- OBSERVED: `pm-api/src/main/resources/messages/common.en.properties`
+- OBSERVED: `pm-api/src/test/resources/time/state-sentence-cases.json`
+- OBSERVED: `pm-web-app/src/lib/display/stateSentence.ts`
 - HYPOTHESIS: `doc/design/shared/time-places.adoc`
 - HYPOTHESIS: `doc/design/shared/epic-view.adoc`
 - HYPOTHESIS: `doc/design/shared/plan-overview.adoc`

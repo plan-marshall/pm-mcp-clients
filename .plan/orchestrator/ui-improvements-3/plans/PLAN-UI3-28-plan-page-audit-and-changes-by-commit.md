@@ -66,8 +66,21 @@ The acts of a plan and an epic follow the state while the page stays open, a fai
    - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css
    - Persona: plan-marshall:persona-implementer
    - Done when: choosing a commit shows its files and names it in the head; one commit offers no choice; a chosen commit stays chosen on `plan.change_captured`, and one a rebase replaced returns to all changes and says so; a task at the usage limit names the harness and the time, carries no `!` and leads to the role's settings (evidence order: `test-first`).
+3. **A task's activity says what gave way**
+   - What: from the landing of PLAN-UI3-4, both clients, read at `0488d4c84`:
+     - **Major:** `plan.activity.gap` counts only the positions before the lowest `seq` held (`ActivityPages.gap`, `PlanView.svelte` `activityGap`). The journal drops its oldest `text` entries and never a server entry (core, `16-task-queue.adoc:63`), and a missing `seq` between two entries shows what gave way (`02-local-api-resources.adoc#task-activity`), so the notice counts too few or is missing. It counts every position missing below the highest one held, on its one line above the entries. `plan-view.adoc:217` states the narrower rule since #1065 and follows.
+     - The last page is dropped with its entries where it carries no `next_cursor` (`ActivityPages.furtherPage`, `readActivityPages`): its entries are taken, and the reading ends.
+     - The mock answers a reconnect of the activity stream with `reset` and sends from the first cursor again (`MockRuntimeEngine.java:9959`): it goes on from the journal, as the contract says.
+     - After an announcement that carries a new head only, the mock keeps the old commits, and `?commit=` answers the old `head` (`MockRuntimeEngine.java:3604,10669`): list and commit name the same head.
+     - Stale sentences: `16-plan-view.adoc:145`, the Javadoc of `WorkerActivityStream`, the comment at `PlanView.svelte:1534`.
+     - Tests that are missing: a refused further page, a change of the view during the reading, pages that overlap; `shouldAnnounceOneEventForAllReportsOfAMarking` has no `@Timeout`.
+   - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing, pm-dev-frontend:javascript
+   - Persona: plan-marshall:persona-implementer
+   - Done when: a journal that keeps `seq` 1, 2, 5 and 9 says that five entries gave way, in both clients, and one without a hole says nothing; a last page without a cursor shows its entries; the mock's stream goes on after the last entry without `reset`; each missing test is there (evidence order: `test-first`).
 
 ### Settle first
+
+- `plan.changes.commit.row` is `{title} · {deliverable} · {size}`, and the newest commit of the mock's `fix-relay` has no deliverable, only a remediation: the part that is missing goes with its point, as _whole or not at all_ says. The terminal's side in PLAN-UI3-32 does the same.
 
 - Changes by commit: a commit that is none of the plan's is refused with `target_not_found`, no longer `not_found` (documentation #304); so a client notices that a rebase replaced the chosen commit.
 - PLAN-UI3-6 has moved the page onto the shared columns: keep that.
@@ -80,7 +93,7 @@ The acts of a plan and an epic follow the state while the page stays open, a fai
 - **Runner (the operator, 2026-12-30):** the runbook lane, `/plan-marshall:runbook-lane`; its contract governs setup, builds, gates, reviews, merge and landing. It does not say two things, so they stand here:
   - **More than one pull request.** Where this spec names several, or the count passes the limit below, each part is a pull request of its own that builds alone and passes every gate before it merges. The next one is a new branch from the `origin/main` that holds the one before, in the same worktree. The landing message is filed once, after the last part, and names every pull request. How to cut: `.claude/skills/land-spec/SKILL.md`, _Setup_, the passage on the limit of files.
   - **The browser suite.** Where `pm-web-app` or `pm-web-e2e` changed, `verify -Pe2e -pl pm-web-e2e -am` is a gate too, with the ports of this spec as goals (`-Dpm.mock.webPort=… -Dpm.web.port=…`): the build server drops environment variables.
-- **At most 90 changed files** in a pull request; the estimate is 60, one pull request. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
+- **At most 90 changed files** in a pull request; the estimate is 75, one pull request. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
 - **The located lines are leads.** They were read at `a279b859f`, before other plans of this epic landed: read each place again, and look at the screen in both languages before repairing what was only read. A finding that is already repaired is named in the landing with the line that proves it.
 - **A decision wins over a finding's proposal:** _The collected questions, answered_ and _From the landing of PLAN-43_ in `epic.md`. What the design does not say is a question to the operator, not a choice of the run.
 - **The client writes the words,** the runtime serves a key with its values. Where only the mock was changed because a real runtime does not serve it yet, the landing lists the member as an ask to core or the daemon; nothing is filed there without the operator's word.
@@ -96,7 +109,7 @@ The acts of a plan and an epic follow the state while the page stays open, a fai
 ## Claim Labels
 
 - HYPOTHESIS: the findings of the code audit — read at `fbf90c2ef`, not run; confirm at the lines each finding names (verify-at-outline)
-- HYPOTHESIS: the pull request stays at about 60 files — confirm by counting at the setup (verify-at-outline)
+- HYPOTHESIS: the pull request stays at about 75 files — confirm by counting at the setup (verify-at-outline)
 
 ## Expected Surface
 
@@ -150,6 +163,12 @@ The unit test beside each named part belongs to it. New files are named in the d
 - HYPOTHESIS: `pm-web-app/src/lib/templates/TriagePage.svelte`
 - HYPOTHESIS: `pm-web-app/src/lib/templates/WizardPage.svelte`
 - HYPOTHESIS: `pm-web-app/src/lib/views/ProjectOnboardingView.svelte`
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/planview/ActivityPages.java`
+- OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/planview/ActivityPagesTest.java`
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/overview/WorkerActivityStream.java`
+- OBSERVED: `pm-mock-runtime/src/main/java/de/planmarshall/mock/runtime/MockRuntimeEngine.java`
+- OBSERVED: `pm-mock-runtime/src/test/java/de/planmarshall/mock/ReportsScenarioTest.java`
+- OBSERVED: `pm-mock-runtime/src/test/java/de/planmarshall/mock/PlanChangesScenarioTest.java`
 
 ## Dependencies and Sequencing
 
