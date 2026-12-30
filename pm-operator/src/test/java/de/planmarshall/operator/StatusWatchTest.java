@@ -16,12 +16,17 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import de.planmarshall.api.overview.ProjectDetailResponse;
@@ -29,6 +34,8 @@ import de.planmarshall.api.overview.ProjectOverviewResponse;
 import de.planmarshall.api.overview.ProjectSummary;
 import de.planmarshall.api.testsupport.RuntimeFixture;
 
+import org.jline.terminal.Terminal;
+import org.jline.terminal.impl.DumbTerminal;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -116,6 +123,70 @@ class StatusWatchTest {
                             () -> assertTrue(text.contains(after), text),
                             () -> assertTrue(text.contains("Watching: printed again when it changes. Ctrl+C ends it."),
                                                 text));
+    }
+
+    @Test
+    @DisplayName("in the console, Ctrl+C ends the watch and nothing else: the verb returns, and says no lost stream")
+    void ctrlCInTheConsoleEndsTheWatchOnly() throws Exception {
+        var projectId = "prj-" + Generators.letterStrings(4, 8).next();
+        var name = "Project " + Generators.letterStrings(5, 9).next();
+        var detail = new ProjectDetailResponse(projectId, name, List.of(), List.of(), List.of(), null).toJson();
+        var release = new CountDownLatch(1);
+        fixture.start((request, response) -> {
+            if ("/api/v1/projects".equals(request.target())) {
+                response.json(200, overview(projectId, name));
+            } else if (("/api/v1/projects/" + projectId).equals(request.target())) {
+                response.json(200, detail);
+            } else if ("/api/v1/status".equals(request.target())) {
+                response.json(200, STATUS_BODY);
+            } else if ("/api/v1/events".equals(request.target())) {
+                try (var stream = response.events(200)) {
+                    stream.send("heartbeat", "{}");
+                    await(release);
+                }
+            } else {
+                response.send(404, null, "");
+            }
+        });
+        var watching = new CountDownLatch(1);
+        var printed = new StringWriter() {
+            @Override
+            public void write(String text, int offset, int length) {
+                super.write(text, offset, length);
+                if (toString().contains("Ctrl+C ends it.")) {
+                    watching.countDown();
+                }
+            }
+        };
+        var terminal = new DumbTerminal(new ByteArrayInputStream(new byte[0]), new ByteArrayOutputStream());
+        var context = new OperatorContext(fixture.environment(), tempDir, true);
+        context.setConsoleActive(true);
+        context.useTerminal(terminal);
+
+        try (var executor = Executors.newSingleThreadExecutor()) {
+            var run = executor.submit(() -> PmOperator.execute(context, new PrintWriter(printed, true),
+                                new PrintWriter(err, true), "status", "--watch"));
+            try {
+                assertTrue(watching.await(30, TimeUnit.SECONDS), printed + err.toString());
+
+                terminal.raise(Terminal.Signal.INT);
+
+                int code = run.get(30, TimeUnit.SECONDS);
+                assertAll(
+                                    () -> assertEquals(0, code, printed + err.toString()),
+                                    () -> assertEquals("", err.toString()));
+            } finally {
+                release.countDown();
+            }
+        }
+    }
+
+    private static void await(CountDownLatch latch) {
+        try {
+            latch.await();
+        } catch (InterruptedException _) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     @Test

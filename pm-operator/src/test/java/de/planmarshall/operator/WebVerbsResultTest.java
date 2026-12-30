@@ -517,7 +517,7 @@ class WebVerbsResultTest {
             assertAll(
                                 () -> assertEquals(0, exit, err.toString()),
                                 () -> assertEquals(List.of(URI.create(pairingUrl())), List.copyOf(opened)),
-                                () -> assertTrue(out.toString().contains("\u001b[32m\u2713 Browser opened: " + pairingUrl()),
+                                () -> assertTrue(out.toString().contains("\u001b[32m\u2713\u001b[0m Browser opened: " + pairingUrl()),
                                                     out.toString())
             );
         }
