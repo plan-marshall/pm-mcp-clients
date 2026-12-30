@@ -1259,7 +1259,9 @@ public final class StateDialogue {
         renderHeader(stepLine(frame), frame);
         for (var line : content(frame)) {
             // The writer's own breaker: it keeps a command on one row, which a break at every blank would split.
-            for (var wrapped : PrintedLines.wrap(AsciiOutput.written(out, line), contentWidth())) {
+            // Every row stands at the frame's two columns (07-transcripts-steps-4-7.adoc), so the blanks a
+            // line begins with are not its indentation.
+            for (var wrapped : PrintedLines.wrap(AsciiOutput.written(out, line).stripLeading(), contentWidth())) {
                 out.println(style.paint(Style.Role.MUTED, "  " + wrapped));
             }
         }
@@ -1270,7 +1272,9 @@ public final class StateDialogue {
         out.println(style.paint(Style.Role.DONE, Glyphs.CHECK + " " + title(frame)));
         for (var line : content(frame)) {
             // The writer's own breaker: it keeps a command on one row, which a break at every blank would split.
-            for (var wrapped : PrintedLines.wrap(AsciiOutput.written(out, line), contentWidth())) {
+            // Every row stands at the frame's two columns (07-transcripts-steps-4-7.adoc), so the blanks a
+            // line begins with are not its indentation.
+            for (var wrapped : PrintedLines.wrap(AsciiOutput.written(out, line).stripLeading(), contentWidth())) {
                 out.println(style.paint(Style.Role.MUTED, "  " + wrapped));
             }
         }
