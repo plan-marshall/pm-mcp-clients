@@ -112,7 +112,8 @@ class PullRequestLinkTest {
             case "status" -> {
                 var summary = new ProjectSummary(project, project, 1, 0, 0, null, false, now, null);
                 var row = new ActivePlanSummary(plan, Generators.letterStrings(6, 12).next(), "execute", "running",
-                                    null, now, now, 1, 2, null, null, number, url, null, null, null, null, null, null);
+                                    null, now, now, 1, 2, null, null, number, url, null, null, null, null, null, null, null,
+                                    null);
                 documents.put("/api/v1/projects", new ProjectOverviewResponse(List.of(summary)).toJson());
                 documents.put("/api/v1/projects/" + project,
                                     new ProjectDetailResponse(project, project, List.of(row), List.of(), List.of(), null)
