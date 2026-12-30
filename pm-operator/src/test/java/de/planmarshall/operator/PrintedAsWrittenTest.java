@@ -170,7 +170,7 @@ class PrintedAsWrittenTest {
 
     private static String report(String id, String plan, String subject) {
         return """
-                            {"id":"%s","from":{"project_id":"prj","plan_id":"%s"},"kind":"note","subject":"%s",
+                            {"id":"%s","from":{"project_id":"prj","plan_id":"%s"},"kind":"plan.started","subject":"%s",
                              "created_at":"2026-10-16T11:21:00Z"}""".formatted(id, plan, subject);
     }
 
@@ -193,12 +193,13 @@ class PrintedAsWrittenTest {
         assertAll(
                             () -> assertEquals(0, code, err.toString()),
                             () -> assertTrue(out.toString().contains("aeae"), out.toString()),
-                            () -> assertEquals(offsetOf(capitalized(firstSubject)), offsetOf(capitalized(secondSubject)),
-                                                out.toString()));
+                            () -> assertEquals(timeOffset(first), timeOffset(second), out.toString()));
     }
 
-    private static String capitalized(String text) {
-        return Character.toUpperCase(text.charAt(0)) + text.substring(1);
+    /** @return the cell the last cell of a report's row starts at: its time, behind two blanks */
+    private int timeOffset(String id) {
+        var line = lineWith(id + " ");
+        return line.lastIndexOf("  ") + 2;
     }
 
     @Test

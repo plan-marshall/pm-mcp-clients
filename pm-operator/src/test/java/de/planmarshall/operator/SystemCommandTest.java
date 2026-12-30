@@ -298,7 +298,7 @@ class SystemCommandTest {
 
         int code = PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), "system");
 
-        var lines = out.toString().lines().toList();
+        var lines = out.toString().lines().map(TestText::plain).toList();
         // A figure's row: its label, the blanks of the column, its text. The title and the last line are none.
         var figures = lines.subList(1, lines.size() - 1).stream()
                             .filter(line -> line.matches("^\\p{L}+ +\\S.*")).toList();
