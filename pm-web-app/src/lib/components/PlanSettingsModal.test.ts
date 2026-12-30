@@ -301,6 +301,21 @@ describe('PlanSettingsModal component', () => {
       expect(screen.getByTestId('settings-changed-landing')).toBeInTheDocument();
     });
 
+    it('closes without a question and without touching the values while a save is under way', async () => {
+      const onClose = vi.fn();
+      render(PlanSettingsModal, {
+        props: { planId: 'fix-relay', settings, open: true, onClose, busy: true },
+      });
+      await changeLanding();
+
+      await fireEvent.keyDown(window, { key: 'Escape' });
+
+      await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+      expect(screen.queryByTestId('unsaved-changes-dialog')).toBeNull();
+      // The save that runs reads these values: closing does not put the recorded ones back.
+      expect(screen.getByTestId('settings-value-landing')).toHaveValue('landing.main');
+    });
+
     it('asks before Close closes it, and closes without the change once leaving is confirmed', async () => {
       const onClose = vi.fn();
       render(PlanSettingsModal, { props: { planId: 'fix-relay', settings, open: true, onClose } });

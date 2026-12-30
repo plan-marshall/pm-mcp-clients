@@ -191,26 +191,29 @@ export function storeName(record: MachineSettingsRecord | null | undefined): str
   return store.values?.store_name ?? store.summary ?? null;
 }
 
-/** The step of the machine's setup whose consent state asks each kind (consents.adoc, The Kinds). */
-const STEP_OF_CONSENT: Readonly<Record<string, string>> = {
-  scan_toolchains: 'ecosystems',
-  scan_harnesses: 'harnesses',
-  fetch_icons: 'harnesses',
-  probe_harness_login: 'harnesses',
-  verify_harness_profile: 'harnesses',
-  probe_harness_models: 'models',
-  model_advice: 'models',
-  scan_speech_model: 'roles',
-  transcribe_browser: 'roles',
-  transcribe_provider: 'roles',
-  check_credential_store: 'credentials',
-  scan_providers: 'providers',
-  verify_providers: 'providers',
+/**
+ * The steps of the machine's setup whose consent states ask each kind (consents.adoc, The Kinds):
+ * one, or two for the steward's advice, which the models and the roles both ask for.
+ */
+const STEPS_OF_CONSENT: Readonly<Record<string, readonly [string] | readonly [string, string]>> = {
+  scan_toolchains: ['ecosystems'],
+  scan_harnesses: ['harnesses'],
+  fetch_icons: ['harnesses'],
+  probe_harness_login: ['harnesses'],
+  verify_harness_profile: ['harnesses'],
+  probe_harness_models: ['models'],
+  model_advice: ['models', 'roles'],
+  scan_speech_model: ['roles'],
+  transcribe_browser: ['roles'],
+  transcribe_provider: ['roles'],
+  check_credential_store: ['credentials'],
+  scan_providers: ['providers'],
+  verify_providers: ['providers'],
 };
 
 /**
  * Where a withdrawn consent is asked again, the `{where}` of `common.consent.withdraw.asked_again`:
- * the step of the machine's setup whose consent state asks its kind, the setup of its project for
+ * the step or the two steps of the machine's setup whose consent states ask its kind, the setup of its project for
  * a kind of a project, or the system view for the version check.
  *
  * @param consent the remembered consent, by its kind and its project
@@ -227,9 +230,16 @@ export function consentAskedIn(
   if (consent.kind === 'check_updates') {
     return catalogue.t('web.settings.consents.where.system');
   }
-  const step = STEP_OF_CONSENT[consent.kind];
-  if (step === undefined) return catalogue.t('web.settings.consents.where.state');
+  const steps = STEPS_OF_CONSENT[consent.kind];
+  if (steps === undefined) return catalogue.t('web.settings.consents.where.state');
+  const [first, second] = steps;
+  if (second !== undefined) {
+    return catalogue.t('web.settings.consents.where.steps', {
+      first: catalogue.t(`onboard.step.${first}`),
+      second: catalogue.t(`onboard.step.${second}`),
+    });
+  }
   return catalogue.t('web.settings.consents.where.step', {
-    step: catalogue.t(`onboard.step.${step}`),
+    step: catalogue.t(`onboard.step.${first}`),
   });
 }

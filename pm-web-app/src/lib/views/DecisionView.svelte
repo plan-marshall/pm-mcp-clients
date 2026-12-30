@@ -1723,6 +1723,8 @@
     const wasShown =
       active !== null && (shown ? shown === key : (everNamed.get(key)?.includes(active) ?? false));
     seenKeys.delete(key);
+    // What was typed for a decision that is gone goes with it: nothing of it can be sent any more.
+    clearDecisionState(key);
     decisions = decisions.filter((dec) => decisionKeyOf(dec) !== key);
     if (wasShown) {
       selectDecision(successor, 'replace');

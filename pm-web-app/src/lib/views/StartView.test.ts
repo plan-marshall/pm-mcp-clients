@@ -3347,6 +3347,31 @@ describe('the identity mark of an epic’s start', () => {
       expect(screen.getByTestId('description-input')).toHaveValue(TYPED);
     });
 
+    it('lets "Not now" close the description that holds text, and keeps Continue asking', async () => {
+      await typeDescription(
+        sources({
+          can_continue: true,
+          sources: [source({ source_id: 'src-issue-1', kind: 'issue', reference: '#212' })],
+        }),
+        'plan-marshall/pm-mcp-clients',
+      );
+      await pickSource('issue');
+      await fireEvent.input(screen.getByTestId('issue-input'), {
+        target: { value: 'https://github.com/plan-marshall/pm-mcp-clients/issues/212' },
+      });
+      await fireEvent.click(screen.getByTestId('issue-submit'));
+      await screen.findByText('#212');
+      const field = screen.getByTestId('description-input');
+
+      await fireEvent.click(
+        within(field.closest('form') as HTMLElement).getByRole('button', { name: 'Not now' }),
+      );
+
+      await vi.waitFor(() => expect(screen.queryByTestId('description-input')).toBeNull());
+      await fireEvent.click(screen.getByTestId('source-continue'));
+      expect(await screen.findByTestId('unsaved-changes-dialog')).toBeInTheDocument();
+    });
+
     it('asks before Continue goes on without the text, and stays with it', async () => {
       const act = await typeDescription();
 

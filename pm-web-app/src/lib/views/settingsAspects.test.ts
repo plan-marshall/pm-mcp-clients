@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { MachineSettingsAspectSummary, MachineSettingsRecord } from '../api/client';
-import { aspectValue, type Catalogue } from './settingsAspects';
+import { aspectValue, consentAskedIn, type Catalogue } from './settingsAspects';
 
 /**
  * The value of an aspect when the runtime serves no figures for it, or only some (review R16): the
@@ -119,6 +119,20 @@ describe('the value of an aspect whose figures are missing or partial (review R1
     expect(value).toContain('web.settings.aspect.harness_default');
     expect(aspectValue(aspectWith('language', undefined), recordWith(), catalogue)).toContain(
       'web.settings.languages.value',
+    );
+  });
+});
+
+describe('where a withdrawn consent is asked again', () => {
+  it('names the one step that asks a kind', () => {
+    expect(consentAskedIn({ kind: 'scan_harnesses' }, catalogue)).toBe(
+      'web.settings.consents.where.step {"step":"onboard.step.harnesses"}',
+    );
+  });
+
+  it('names both steps that ask for the steward’s advice: the models and the roles', () => {
+    expect(consentAskedIn({ kind: 'model_advice' }, catalogue)).toBe(
+      'web.settings.consents.where.steps {"first":"onboard.step.models","second":"onboard.step.roles"}',
     );
   });
 });

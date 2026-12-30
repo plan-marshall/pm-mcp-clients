@@ -114,6 +114,12 @@
     const target = navigation.to.url;
     void routeGuard.canLeave().then((leave) => {
       if (!leave) return;
+      if (!dirty) {
+        // The question closed because the form is no longer changed: nobody chose to leave, so
+        // the navigation is made again as a new one, and another changed form of the page is asked.
+        void goto(target).catch(STAYED);
+        return;
+      }
       // Only the repeated navigation passes unasked; once it has settled, the guard asks again.
       guard.allowLeave();
       confirmLeaveTo(target);

@@ -514,6 +514,12 @@ export function passesLeaveGuards(repeat: () => void): boolean {
     if (!mounted.guard.shouldAsk()) continue;
     void mounted.guard.canLeave().then((leave) => {
       if (!leave) return;
+      if (!mounted.guard.shouldAsk()) {
+        // The question closed because its form is no longer changed: nobody chose to leave, so
+        // the change is made again as a new one, and another changed form of the page is asked.
+        repeat();
+        return;
+      }
       repeatingConfirmedLeave = true;
       try {
         repeat();

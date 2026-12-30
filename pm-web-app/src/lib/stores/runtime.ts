@@ -3694,7 +3694,8 @@ let aspectOpening: { aspect: string; opened: Promise<boolean> } | null = null;
 export async function openMachineAspect(aspect: string): Promise<boolean> {
   // A changed form asks before the runtime is stepped: staying leaves the runtime where it stands.
   if (!passesLeaveGuards(() => void openMachineAspect(aspect))) return false;
-  return openMachineAspectAsked(aspect);
+  // Made again after Leave, the forms that were asked stay changed until the page goes.
+  return openMachineAspectAsked(aspect, leaveIsRepeated());
 }
 
 /**
@@ -3702,9 +3703,12 @@ export async function openMachineAspect(aspect: string): Promise<boolean> {
  * that what it shows while the step is opened also holds for the act made again after Leave.
  *
  * @param aspect the aspect, as {@link openMachineAspect} takes it
+ * @param left whether changed forms the person gave up are still on the page: the route then opens
+ *   without asking them again. A view that puts its forms back on Leave leaves it out, so a form
+ *   changed while the runtime answers is asked before the page goes.
  * @returns whether the aspect's later run opened
  */
-export function openMachineAspectAsked(aspect: string): Promise<boolean> {
+export function openMachineAspectAsked(aspect: string, left = false): Promise<boolean> {
   if (aspectOpening !== null) {
     return aspectOpening.aspect === aspect ? aspectOpening.opened : Promise.resolve(false);
   }
@@ -3713,8 +3717,7 @@ export function openMachineAspectAsked(aspect: string): Promise<boolean> {
     route: get(runtimeStore).currentRoute,
     tab: get(runtimeStore).objectTab,
     epoch: navigationEpochOf(),
-    // The act made again after Leave: the forms of the page were asked, and given up.
-    left: leaveIsRepeated(),
+    left,
   }).finally(() => {
     aspectOpening = null;
     runtimeStore.update((s) => ({ ...s, onboardingOpening: null }));

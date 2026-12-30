@@ -225,6 +225,39 @@ describe('the settings page around its acts', () => {
       );
     });
 
+    it('shows a consent as remembered again when another client granted it after the withdrawal', async () => {
+      vi.spyOn(apiClient, 'updateMachineSetting').mockResolvedValue({
+        applied: true,
+        conflict: false,
+        revision: 5,
+      });
+      render(SettingsView);
+      await openTab('Consents');
+      await fireEvent.click(await screen.findByTestId('withdraw-scan_harnesses'));
+      await fireEvent.click(screen.getByTestId('withdraw-confirm-scan_harnesses'));
+      await waitFor(() =>
+        expect(screen.getByTestId('consent-row-scan_harnesses')).toHaveTextContent('Withdrawn'),
+      );
+
+      // Another client remembers the same consent again: the record names it with a newer grant.
+      runtimeStore.update((state) => ({
+        ...state,
+        machineSettings: {
+          ...settings,
+          consents: settings.consents.map((consent) =>
+            consent.kind === 'scan_harnesses'
+              ? { ...consent, granted_at: '2026-12-30T08:00:00Z' }
+              : consent,
+          ),
+        },
+      }));
+
+      await waitFor(() =>
+        expect(screen.getByTestId('consent-row-scan_harnesses')).not.toHaveTextContent('Withdrawn'),
+      );
+      expect(screen.getByTestId('withdraw-scan_harnesses')).toBeInTheDocument();
+    });
+
     it('drops the result of an act when another tab is chosen', async () => {
       vi.spyOn(apiClient, 'updateMachineSetting').mockResolvedValue({
         applied: true,

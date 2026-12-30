@@ -493,6 +493,26 @@ describe('UnsavedChangesGuard', () => {
       expect(passesLeaveGuards(vi.fn())).toBe(true);
     });
 
+    it('asks the other changed form of the page when the question closed by itself (store path)', async () => {
+      const first = render(UnsavedChangesGuard, { props: { dirty: true } });
+      render(UnsavedChangesGuard, { props: { dirty: true } });
+      const route = { current: 'plan' };
+      const change = vi.fn(() => {
+        if (passesLeaveGuards(change)) route.current = 'projects';
+      });
+      change();
+      await screen.findByTestId('unsaved-changes-dialog');
+
+      // The first form was saved: nobody chose to leave, so the second form is asked for itself.
+      await first.rerender({ dirty: false });
+
+      await waitFor(() => expect(change).toHaveBeenCalledTimes(2));
+      expect(route.current).toBe('plan');
+      expect(await screen.findAllByTestId('unsaved-changes-dialog')).toHaveLength(1);
+      await fireEvent.click(screen.getByTestId('confirm-dialog-confirm'));
+      await waitFor(() => expect(route.current).toBe('projects'));
+    });
+
     it('lets a form that is no route close once it is saved while its question stands', async () => {
       const { component, rerender } = render(UnsavedChangesGuard, { props: { dirty: true } });
       const closing = component.canLeave();

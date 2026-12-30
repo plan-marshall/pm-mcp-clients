@@ -57,7 +57,7 @@
   } from './settingsAspects';
   import { createForm } from '../forms';
   import UnsavedChangesGuard from '../forms/UnsavedChangesGuard.svelte';
-  import { passesLeaveGuards } from '../forms';
+  import { leaveIsRepeated, passesLeaveGuards } from '../forms';
 
   /**
    * The one settings view (UX-S-12): a tab per part of what the machine holds.
@@ -1514,6 +1514,11 @@
     cleanupError = '';
   }
 
+  /** @param withdrawal the consent the conflict on screen is the withdrawal of */
+  function keepWithdrawal(withdrawal: WithdrawnConsent): void {
+    if (conflict) conflict = { ...conflict, withdrawal };
+  }
+
   /** Applies the value this page wanted, on the revision the other client left behind. */
   async function applyConflictAgain(): Promise<void> {
     if (!conflict) return;
@@ -1542,6 +1547,8 @@
     // follow the record the other client left again, not the one this resend was built from. The
     // refusal sentence travels too, so a retried refusal says the same as the first one.
     const applied = await applySetting(key, wanted, changed, refusal, revision);
+    // A resend that met a conflict again is still the withdrawal it was: the next one says so too.
+    if (!applied && withdrawal) keepWithdrawal(withdrawal);
     if (!applied) {
       // A withdrawal has no form: what the runtime refused of it is said in the consent's row.
       if (withdrawal && conflict === null) {
@@ -1610,6 +1617,12 @@
     // The page asks its changed forms itself, so the act made again after Leave runs here too:
     // it shows that it runs, and the other acts wait, as on the first press.
     if (!passesLeaveGuards(() => void changeMachineAspect(aspect))) return;
+    if (leaveIsRepeated()) {
+      // The person chose to leave: what the forms held is given up now, so a field changed while
+      // the step is opened is a new change, and is asked about before the page goes.
+      documentsForm.reset();
+      resetCleanup();
+    }
     openingAspect = aspect;
     try {
       await openMachineAspectAsked(aspect);
@@ -1665,9 +1678,19 @@
   /** The rows the list shows: the remembered consents, and the withdrawn ones where they stood. */
   $: consentRows = rowsOfConsents(
     settings?.consents ?? [],
-    withdrawing ? [...withdrawnRows, withdrawing] : withdrawnRows,
+    withdrawing ? [...standingWithdrawn, withdrawing] : standingWithdrawn,
   );
-  $: withdrawnKeys = new Set(withdrawnRows.map((row) => consentKey(row.consent)));
+  // A consent another client granted again after its withdrawal is a remembered consent: the
+  // record names it with a newer grant, and its row is no longer the withdrawn one.
+  $: standingWithdrawn = withdrawnRows.filter(
+    (row) =>
+      !(settings?.consents ?? []).some(
+        (consent) =>
+          consentKey(consent) === consentKey(row.consent) &&
+          consent.granted_at !== row.consent.granted_at,
+      ),
+  );
+  $: withdrawnKeys = new Set(standingWithdrawn.map((row) => consentKey(row.consent)));
 
   /**
    * @param remembered the consents the record holds

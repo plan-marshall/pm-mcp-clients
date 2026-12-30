@@ -169,5 +169,14 @@ test.describe('Paired Devices Flow (UC-ENT-2)', () => {
       () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
     );
     expect(pageOverflows).toBe(false);
+    // The shell clips what is wider than the content, so the document alone would not show it:
+    // the content itself is no wider than its place, and the table's area carries the scroll.
+    const contentOverflows = await page
+      .locator('#main-content')
+      .evaluate((main) => main.scrollWidth > main.clientWidth);
+    expect(contentOverflows).toBe(false);
+    const action = area.getByRole('columnheader', { name: 'Action', exact: true });
+    await action.scrollIntoViewIfNeeded();
+    await expect(action).toBeInViewport();
   });
 });

@@ -5525,6 +5525,30 @@ describe('a route change of the store while a form holds unsaved changes', () =>
       expect(get(runtimeStore).currentRoute).toBe('onboarding');
     });
 
+    it('asks for a form the view changed again after Leave, where the view asked itself', async () => {
+      let answer: (state: never) => void = () => {};
+      vi.spyOn(apiClient, 'getOnboardingState').mockReturnValue(
+        new Promise<never>((resolve) => {
+          answer = resolve;
+        }),
+      );
+      vi.spyOn(apiClient, 'stepOnboarding').mockResolvedValue(
+        offering('language.reconfigure', 'back', 'set'),
+      );
+      let opening: Promise<boolean> | null = null;
+      passesLeaveGuards(() => {
+        opening = openMachineAspectAsked('language');
+      });
+      // Leave: the view drops what its forms held; the stub stands for a form changed after that.
+      await asked[0]();
+
+      answer(offering('settings.choose', 'reconfigure:language'));
+      await opening;
+
+      expect(asked).toHaveLength(2);
+      expect(get(runtimeStore).currentRoute).toBe('settings');
+    });
+
     it('opens no route under a question that stands: the person is deciding where to go', async () => {
       let answer: (state: never) => void = () => {};
       vi.spyOn(apiClient, 'getOnboardingState').mockReturnValue(
@@ -5562,6 +5586,8 @@ describe('a route change of the store while a form holds unsaved changes', () =>
         opened = openMachineAspectAsked('language');
       });
 
+      // Leave: the view puts its forms back, so nothing is changed when the step answers.
+      unmountForm();
       await asked[0]();
 
       await expect(opened).resolves.toBe(true);

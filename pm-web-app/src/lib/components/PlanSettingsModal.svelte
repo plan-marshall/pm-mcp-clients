@@ -106,6 +106,12 @@
    * opens again with the values in force and no pending one.
    */
   async function requestClose(): Promise<void> {
+    if (busy) {
+      // A save is under way and reads the chosen values: closing hides the dialogue and leaves
+      // them to it.
+      onClose();
+      return;
+    }
     const leave = (await leaveGuard?.canLeave()) ?? true;
     if (!leave) return;
     chosen = { ...seeded };

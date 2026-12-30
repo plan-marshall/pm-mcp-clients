@@ -252,6 +252,18 @@
   $: readyTitleMissing = !readyTitle.trim() && !ready?.recipe;
   /** Whether the entry has no source yet: the description then stands open without being chosen. */
   $: noSourceYet = (entry?.sources.length ?? 0) === 0;
+  /** Whether the list was empty when it was looked at last: the description stood open by itself. */
+  let listWasEmpty = true;
+  // The description that stood open on the empty list and holds text stays open when the first
+  // source arrives beside it: the text is not dropped inside the same form. "Not now" closes it
+  // like every other form; the text then waits behind "Add a source", and Continue asks about it.
+  $: keepTypedDescription(noSourceYet);
+
+  /** @param empty whether the list of sources is empty now */
+  function keepTypedDescription(empty: boolean): void {
+    if (listWasEmpty && !empty && descriptionText.trim().length > 0) addDescriptionOpen = true;
+    listWasEmpty = empty;
+  }
   /** Whether the form of another kind than the description is open. */
   /** Whether the form of a kind the operator chose stands open, beside the description. */
   $: kindFormOpen = issueOpen || prOpen || localOpen || lessonsOpen;
@@ -1951,7 +1963,7 @@
           onUnsentChange={(hasText) => (acceptReasonTyped = hasText)}
         />
 
-        {#if addDescriptionOpen || descriptionText.trim().length > 0 || (noSourceYet && !otherFormOpen)}
+        {#if addDescriptionOpen || (noSourceYet && !otherFormOpen)}
           <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
           <form
             class="start-view__panel"

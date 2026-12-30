@@ -1070,6 +1070,25 @@ describe('DecisionView component', () => {
       });
     });
 
+    it('asks nothing for the note of a decision that has left the list', async () => {
+      const emit = captureEvents();
+      vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([
+        {
+          ...mockDecision,
+          parts: mockDecision.parts.map((part) => ({ ...part, allow_note: true })),
+        },
+      ]);
+      await renderOpen();
+      await fireEvent.input(screen.getByTestId('note-dec-101-0'), {
+        target: { value: 'Rebase, the branch is short.' },
+      });
+
+      await emit('decision.closed', eventOf(mockDecision, { closure: 'withdrawn' }));
+      await waitFor(() => expect(screen.queryByTestId('note-dec-101-0')).toBeNull());
+
+      expect(passesLeaveGuards(vi.fn())).toBe(true);
+    });
+
     it('asks before the app leaves a decision whose note is typed and not sent (WR2-033)', async () => {
       vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([
         {

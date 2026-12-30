@@ -308,6 +308,28 @@ describe('the settings panels against the mock runtime states', () => {
     );
   });
 
+  it('says a refused withdrawal in its row also when the resend met a second conflict', async () => {
+    vi.spyOn(apiClient, 'updateMachineSetting')
+      .mockResolvedValueOnce({ applied: false, conflict: true, revision: 9, current_value: '' })
+      .mockResolvedValueOnce({ applied: false, conflict: true, revision: 10, current_value: '' })
+      .mockResolvedValue({ applied: false, conflict: false, revision: 10 });
+    render(SettingsView);
+    await openTab('Consents');
+    await fireEvent.click(await screen.findByTestId('withdraw-scan_harnesses'));
+    await fireEvent.click(screen.getByTestId('withdraw-confirm-scan_harnesses'));
+    // The first resend meets a conflict again; the second one is refused.
+    await fireEvent.click(await screen.findByTestId('conflict-apply'));
+    await waitFor(() => expect(apiClient.updateMachineSetting).toHaveBeenCalledTimes(2));
+    await fireEvent.click(await screen.findByTestId('conflict-apply'));
+    await waitFor(() => expect(apiClient.updateMachineSetting).toHaveBeenCalledTimes(3));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('consent-row-scan_harnesses')).toHaveTextContent(
+        'The change was not saved.',
+      ),
+    );
+  });
+
   it('clears the changed mark after the documents mode is saved', async () => {
     vi.spyOn(apiClient, 'getMachineSettings')
       .mockResolvedValueOnce(settingsRecord())
