@@ -1429,7 +1429,8 @@ class PlanCommandTest {
                                     () -> assertTrue(notCapturedOut.contains("No changes captured yet"),
                                                         notCapturedOut),
                                     () -> assertEquals(1, unknown, err.toString()),
-                                    () -> assertTrue(err.toString().contains("\u2717 This entry does not exist"), err.toString()),
+                                    () -> assertTrue(TestText.plain(err.toString()).contains("\u2717 This entry does not exist"),
+                                                        err.toString()),
                                     () -> assertTrue(err.toString().contains(
                                                                             "No plan, epic, decision, report or entry carries this id."),
                                                         err.toString()),
