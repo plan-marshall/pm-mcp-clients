@@ -8,6 +8,8 @@
 
 link:../README.adoc[Design] » link:README.adoc[Web App] » link:navigation.adoc[Navigation] » One Way to a Destination
 
+_Use cases: link:../../../../plan-marshall-documentation/doc/use-cases/02-entry.adoc#UC-ENT-1[UC-ENT-1], link:../../../../plan-marshall-documentation/doc/use-cases/03-plans.adoc#UC-PLN-4[UC-PLN-4]_
+
 Status: `AGREED`. A part of link:navigation.adoc[Navigation]; its use cases and its rules apply here.
 
 [#rule]

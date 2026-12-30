@@ -157,9 +157,15 @@ The screens where a person answers. Today the question can change under the hand
    - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing, pm-dev-frontend:javascript
    - Persona: plan-marshall:persona-implementer
    - Done when: a contract test reads the real-time factor and the longest recording in time, and an answer without them; against the slow model of the mock the check line names the limit, the time shows it from the start, and the recording ends at it with its text; the fast model's recording runs to two minutes and shows no limit (evidence order: `test-first`).
+12. **The planning role at work in an epic's review**
+   - What: `work-actions.adoc:357`: before the first item, the view shows the planning role at work on its proposals for the open items (`review.propose`; core, `state-catalogue/17-epic-decomposition-and-review.adoc:109-116`, the job `review-proposals`). The web app and the terminal show it, the mock serves a review whose proposals arrive one after the other, and an item whose proposal has arrived shows it without a new opening of the review.
+   - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing, pm-dev-frontend:javascript, pm-dev-frontend:css
+   - Persona: plan-marshall:persona-implementer
+   - Done when: against the mock a review opens while proposals are missing and both clients say that the role is at work; each proposal appears on its item when it arrives, and what the operator is typing stays; with the last one the line goes; a role that is lost or finds nothing is said in words, and the items can be decided without a proposal (evidence order: `test-first`).
 
 ### Settle first
 
+- **How a client learns that the role is still at work** (deliverable 12): `GET …/registers/{register}` names per item `proposal`, `disposition` and `version`, and no member for the work itself. Read `02-local-api-resources.adoc#register-review` again; if it still names none, an open item without a proposal is all a client knows, which does not tell "at work" from "failed": the plan proposes a member, builds it against the mock, and the landing lists it as an ask. `epic.register_changed` announces a change on the epic's stream, which the clients follow with PLAN-UI3-25; until then the mock sends it on both.
 - The catalogue lacks `web.voice.recording_limit` (`chat.adoc`; from the document review, open at `2319826aa`): it comes with deliverable 11.
 - **A closed decision can be read** (D-1, answered by documentation #303, `01-processes-and-transport.adoc`): `GET` of a decision goes on answering `200`, read only, with `status` (`answered`, `withdrawn`, `cancelled`), its parts, options, closure reason and closing `answer`. The page shows the question, the answer, who answered and when; the id alone only after `target_not_found` (deleted by cleanup) or `scope_not_found` (an entry no longer pending). The mock serves closed decisions.
 - **The machine has no decision any more** (#303): `/api/v1/machine/decisions` goes from the mock (`MockRuntimeEngine.java:3288`, `running-work.json:173,9330`) and from `client.test.ts:452` and `attention.test.ts:144`; deliverable 1 loses "the machine's". `reports.adoc:202` and `04-console.adoc:167` follow. A chat below `/machine` stays refused.
@@ -172,7 +178,7 @@ The screens where a person answers. Today the question can change under the hand
 ## Standing Constraints
 
 - **Runner:** `/land-spec`; `.claude/skills/land-spec/SKILL.md` governs setup, builds, gates, reviews, merge and landing.
-- **At most 90 changed files** in a pull request; the estimate is 65, and about 98 with deliverable 7: then deliverable 7 is a pull request of its own, and deliverables 8 to 11 (about 25 files more) go with it. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
+- **At most 90 changed files** in a pull request; the estimate is 65, and about 98 with deliverable 7: then deliverable 7 is a pull request of its own, and deliverables 8 to 12 (about 35 files more) go with it, or are a third one if that passes 90. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
 - **The located lines are leads.** They were read at `a279b859f`, before other plans of this epic landed: read each place again, and look at the screen in both languages before repairing what was only read. A finding that is already repaired is named in the landing with the line that proves it.
 - **A decision wins over a finding's proposal:** _The collected questions, answered_ and _From the landing of PLAN-43_ in `epic.md`. What the design does not say is a question to the operator, not a choice of the run.
 - **The client writes the words,** the runtime serves a key with its values. Where only the mock was changed because a real runtime does not serve it yet, the landing lists the member as an ask to core or the daemon; nothing is filed there without the operator's word.
@@ -296,6 +302,10 @@ The unit test beside each named part belongs to it. New files are named in the d
 - OBSERVED: `pm-web-app/src/lib/voice/dictation.ts`
 - OBSERVED: `pm-web-app/src/lib/stores/projectSpeech.ts`
 - OBSERVED: `pm-web-e2e/tests/speech-role.spec.js`
+- OBSERVED: `pm-api/src/main/java/de/planmarshall/api/control/ReviewResource.java`
+- OBSERVED: `pm-api/src/main/java/de/planmarshall/api/control/ReviewItemResource.java`
+- OBSERVED: `pm-api/src/test/java/de/planmarshall/api/control/ReviewResourceTest.java`
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/ReviewDialogue.java`
 
 ## Dependencies and Sequencing
 

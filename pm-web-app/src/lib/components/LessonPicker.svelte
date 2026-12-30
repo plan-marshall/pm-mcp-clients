@@ -1,14 +1,26 @@
 <script lang="ts">
   import { t, currentLocale } from '../i18n';
   import { formatDay } from '../display/format';
+  import Button from './Button.svelte';
+  import ErrorState from './ErrorState.svelte';
   import type { UnclaimedLessonSummary } from '../api/client';
 
+  /**
+   * The lessons no plan has taken yet (`starting-work.adoc`, The Kinds of Sources): each with its
+   * title and when it was recorded, the act at the end of its row. A read that failed says so and
+   * offers the read again; it never reads as a project without lessons.
+   */
   export let lessons: UnclaimedLessonSummary[] = [];
   export let loading = false;
+  /** The code of the failed read, or `null` where the list was read. */
+  export let failure: string | null = null;
+  /** Whether an act of the caller is on its way, which holds every act of the list back. */
+  export let busy = false;
   export let onSelect: (lesson: UnclaimedLessonSummary) => void = () => {};
+  export let onRetry: () => void = () => {};
 
-  function recordedLine(lesson: UnclaimedLessonSummary): string {
-    const date = formatDay(lesson.recorded_at, $currentLocale);
+  function recordedLine(lesson: UnclaimedLessonSummary, locale: typeof $currentLocale): string {
+    const date = formatDay(lesson.recorded_at, locale);
     if (lesson.citing_plan_id) {
       return $t('lesson_source.list.recorded_by', { date, plan: lesson.citing_plan_id });
     }
@@ -17,36 +29,39 @@
 </script>
 
 <div class="lesson-picker" data-testid="lesson-picker">
-  <h3 class="lesson-picker__title">{$t('lesson_source.picker.title')}</h3>
-
   {#if loading}
     <p class="lesson-picker__status" data-testid="lesson-picker-loading">
-      {$t('lesson_source.picker.checking')}
+      {$t('start.state.checking')}
     </p>
+  {:else if failure !== null}
+    <ErrorState
+      code={failure}
+      actionLabel={$t('common.action.retry')}
+      onAct={onRetry}
+      titleLevel={4}
+      compact
+    />
   {:else if lessons.length === 0}
     <p class="lesson-picker__empty" data-testid="lesson-picker-empty">
-      {$t('lesson_source.picker.empty', { project: '' })}
+      {$t('start.sources.no_lessons')}
     </p>
   {:else}
-    <ul class="lesson-picker__list card-list">
+    <ul class="lesson-picker__list list-rows">
       {#each lessons as lesson (lesson.lesson_id)}
-        <li class="lesson-picker__item" data-testid={`lesson-item-${lesson.lesson_id}`}>
-          <div class="lesson-picker__body">
-            <span class="lesson-picker__lesson-title">{lesson.title}</span>
-            <span class="lesson-picker__summary">{lesson.summary}</span>
-            <span class="lesson-picker__meta">
-              {recordedLine(lesson)} ·
-              {$t('lesson_source.list.cites', { count: lesson.symbols_cited.length })}
-            </span>
-          </div>
-          <button
-            type="button"
-            class="lesson-picker__select"
-            data-testid={`lesson-select-${lesson.lesson_id}`}
-            on:click={() => onSelect(lesson)}
-          >
-            {$t('lesson_source.picker.select')}
-          </button>
+        <li class="lesson-picker__item list-row" data-testid={`lesson-item-${lesson.lesson_id}`}>
+          <span class="lesson-picker__lesson-title">{lesson.title}</span>
+          <span class="lesson-picker__meta">{recordedLine(lesson, $currentLocale)}</span>
+          <span class="lesson-picker__act">
+            <Button
+              variant="secondary"
+              data-testid={`lesson-select-${lesson.lesson_id}`}
+              aria-label={`${$t('start.source.add_act')} ${lesson.title}`}
+              disabled={busy}
+              on:click={() => onSelect(lesson)}
+            >
+              {$t('start.source.add_act')}
+            </Button>
+          </span>
         </li>
       {/each}
     </ul>
@@ -57,12 +72,7 @@
   .lesson-picker {
     display: flex;
     flex-direction: column;
-    gap: var(--space-2, 0.5rem);
-  }
-
-  .lesson-picker__title {
-    margin: 0;
-    font-size: 1rem;
+    gap: var(--space-2);
   }
 
   .lesson-picker__list {
@@ -71,29 +81,21 @@
     padding: 0;
     display: flex;
     flex-direction: column;
-    gap: var(--space-2, 0.5rem);
+    gap: 0;
   }
 
   .lesson-picker__item {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
     gap: var(--space-2);
-    padding: var(--space-2);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
-  }
-
-  .lesson-picker__body {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
-    min-width: 0;
+    padding-block: var(--space-2);
+    min-inline-size: 0;
   }
 
   .lesson-picker__lesson-title {
-    font-weight: 600;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
   }
 
   .lesson-picker__meta {
@@ -101,22 +103,14 @@
     font-size: var(--text-sm);
   }
 
-  .lesson-picker__select {
-    min-height: 44px;
-    padding: var(--space-1) var(--space-2);
-    cursor: pointer;
+  /* The act of a row stands at its end, at the same place in every row. */
+  .lesson-picker__act {
+    margin-inline-start: auto;
   }
 
   .lesson-picker__status,
   .lesson-picker__empty {
     margin: 0;
     color: var(--color-text-muted);
-  }
-
-  @media (max-width: 480px) {
-    .lesson-picker__item {
-      flex-direction: column;
-      align-items: stretch;
-    }
   }
 </style>

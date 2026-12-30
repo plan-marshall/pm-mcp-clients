@@ -16,6 +16,7 @@
   import RadioGroup, { type RadioOption } from '../components/RadioGroup.svelte';
   import CheckGroup, { type CheckOption } from '../components/CheckGroup.svelte';
   import TextArea from '../components/TextArea.svelte';
+  import UnsavedChangesGuard from '../forms/UnsavedChangesGuard.svelte';
   import PhaseLabel from '../components/PhaseLabel.svelte';
   import EvidenceView from '../components/EvidenceView.svelte';
   import Chat from '../components/Chat.svelte';
@@ -826,6 +827,13 @@
   /** Counts each part's readings, so only the latest one publishes its read-back or its failure. */
   const interpretSeq: Record<string, number> = {};
 
+  /**
+   * Whether a note is typed and not sent: leaving the decisions would drop it, so the view asks
+   * first (components-fields.adoc, Submitting). A note goes with its answer, and an answered or
+   * revised decision drops it, so nothing stands here after either.
+   */
+  const noteUnsent = $derived(Object.values(partNotes).some((note) => note.trim() !== ''));
+
   /** Drops every answer, note, interpretation, and submission the decision carried. */
   function clearDecisionState(decisionKey: string): void {
     stateEpochs[decisionKey] = (stateEpochs[decisionKey] ?? 0) + 1;
@@ -1253,6 +1261,10 @@
         // The answers belong to the revision they were given to, however the newer one arrives.
         const shown = decisions.find((entry) => isSame(entry, dec));
         if (shown && dec.revision > shown.revision) applyRevision(dec);
+      }
+      // What was typed for a decision the list no longer names goes with it, as with an end event.
+      for (const gone of decisions) {
+        if (!loaded.some((dec) => isSame(dec, gone))) clearDecisionState(decisionKeyOf(gone));
       }
       decisions = loaded;
       for (const dec of decisions) remember(dec);
@@ -1715,6 +1727,8 @@
     const wasShown =
       active !== null && (shown ? shown === key : (everNamed.get(key)?.includes(active) ?? false));
     seenKeys.delete(key);
+    // What was typed for a decision that is gone goes with it: nothing of it can be sent any more.
+    clearDecisionState(key);
     decisions = decisions.filter((dec) => decisionKeyOf(dec) !== key);
     if (wasShown) {
       selectDecision(successor, 'replace');
@@ -2750,6 +2764,8 @@
     {/if}
   </div>
 {/snippet}
+
+<UnsavedChangesGuard dirty={noteUnsent} />
 
 <div class="decisions-view">
   {#if inPlace && activeDecision === null}

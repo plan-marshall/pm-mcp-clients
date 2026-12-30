@@ -958,6 +958,21 @@ describe('the command palette listbox', () => {
     }
   });
 
+  it('starts a plan by the act of a project, also after an epic was started in the tab', async () => {
+    // The kind is no part of the address: the tab still holds the kind of the start before.
+    runtimeStore.update((state) => ({ ...state, startKind: 'epic', startEntryId: 'ent-epic' }));
+    openPalette({ text: 'pm', matches: [PROJECT_MATCH], status: 'done' });
+    render(CommandPalette);
+
+    await fireEvent.click(screen.getByTestId('command-palette-act'));
+
+    const opened = get(runtimeStore);
+    expect(opened.currentRoute).toBe('start');
+    expect(opened.startProjectId).toBe('pm-mcp-core');
+    expect(opened.startEntryId).toBeNull();
+    expect(opened.startKind).toBe('plan');
+  });
+
   it('moves focus to the opened view heading after Enter opens a result (VA-49)', async () => {
     const opener = document.createElement('button');
     opener.textContent = 'Search';

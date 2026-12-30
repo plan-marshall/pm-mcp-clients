@@ -50,10 +50,6 @@ public class PrintedLines {
     /** A word and the blanks behind it, which stay as they are inside a row. */
     private static final Pattern WORD = Pattern.compile("(\\S+)(\\s*)");
 
-    /** The blanks and the escape sequences a line begins with: its indentation, painted or not. */
-    private static final Pattern LEAD = Pattern.compile(
-                        "^(?:\\s|\u001b\\[[0-9;?]*[ -/]*[@-~]|\u001b\\][^\u0007\u001b]*(?:\u0007|\u001b\\\\))*");
-
     /** A mark of one or two cells that is no letter and no digit, with the blanks behind it. */
     private static final Pattern MARK = Pattern.compile("^([^\\p{L}\\p{N}\\s]{1,2})(\\s+)\\S");
 
@@ -132,10 +128,21 @@ public class PrintedLines {
         return rows;
     }
 
-    /** @return the blanks and the escape sequences the line begins with */
+    /** @return the blanks and the escape sequences the line begins with: its indentation, painted or not */
     private static String lead(String line) {
-        var matcher = LEAD.matcher(line);
-        return matcher.find() ? matcher.group() : "";
+        var escape = ESCAPE.matcher(line);
+        int end = 0;
+        boolean leading = true;
+        while (leading && end < line.length()) {
+            if (Character.isWhitespace(line.charAt(end))) {
+                end++;
+            } else if (escape.region(end, line.length()).lookingAt()) {
+                end = escape.end();
+            } else {
+                leading = false;
+            }
+        }
+        return line.substring(0, end);
     }
 
     /** The cells a continuation stands in from the start of the body: below the text behind a mark. */

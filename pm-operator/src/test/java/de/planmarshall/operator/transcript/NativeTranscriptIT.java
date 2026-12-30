@@ -42,6 +42,12 @@ import picocli.CommandLine;
  * test runs only when {@code target/pm-operator} was built with {@code -Pnative}; on the JVM the
  * in-process transcript tests cover the same transcripts. With
  * {@code -Dpm.it.native.required=true} a missing native image fails the test instead of skipping.
+ *
+ * <p>The binary reads the clock of the day, and the scenario of {@code status} and of the printed
+ * epic holds fixed moments, so their ages grow with every day: the age, the width of its column and
+ * the place where a wide row breaks are no part of what these two compare
+ * ({@link TranscriptAssert#assertMatchesApartFromTimes}). The transcripts with the rows as they
+ * are printed are pinned by the in-process tests, which run on the recorded clock.
  */
 @DisplayName("pm-operator native transcript dialogues")
 @EnabledOnOs({OS.MAC, OS.LINUX})
@@ -65,8 +71,9 @@ class NativeTranscriptIT {
             var rendered = PseudoTerminal.run(binary.with("status"), environment(runtime),
                                 Path.of("").toAbsolutePath());
 
-            TranscriptAssert.assertMatches(TranscriptAssert.fixture("status"), rendered,
-                                new TranscriptNormalizer().replacing(runtime.base(), "<machine-root>"), false);
+            // The ages of this scenario count from the clock of the day: see the note of the class.
+            TranscriptAssert.assertMatchesApartFromTimes(TranscriptAssert.fixture("status"), rendered,
+                                new TranscriptNormalizer().replacing(runtime.base(), "<machine-root>"));
         }
     }
 
@@ -113,8 +120,9 @@ class NativeTranscriptIT {
             var rendered = PseudoTerminal.run(binary.with("epic", "relay-hardening"),
                                 environment(runtime), Path.of("").toAbsolutePath());
 
-            TranscriptAssert.assertMatches(TranscriptAssert.fixture("control-epic"), rendered,
-                                new TranscriptNormalizer().replacing(runtime.base(), "<machine-root>"), false);
+            // The ages of this scenario count from the clock of the day: see the note of the class.
+            TranscriptAssert.assertMatchesApartFromTimes(TranscriptAssert.fixture("control-epic"), rendered,
+                                new TranscriptNormalizer().replacing(runtime.base(), "<machine-root>"));
         }
     }
 

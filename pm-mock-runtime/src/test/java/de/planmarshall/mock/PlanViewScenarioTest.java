@@ -122,7 +122,7 @@ class PlanViewScenarioTest {
                 var pruned = tree.nodes().stream()
                         .filter(node -> node.pruneReason() != null)
                         .findFirst().orElseThrow();
-                assertEquals(PruneReason.LANE_CHOICE, PruneReason.fromValue(pruned.pruneReason()));
+                assertEquals(PruneReason.OTHER_LANE, PruneReason.fromValue(pruned.pruneReason()));
                 assertEquals(NodeState.NOT_IN_PLAN, NodeState.fromValue(pruned.state()));
             }
         }

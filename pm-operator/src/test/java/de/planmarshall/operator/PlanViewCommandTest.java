@@ -258,7 +258,7 @@ class PlanViewCommandTest {
                                           "title": "refine, outline, plan",
                                           "kind": "phase",
                                           "state": "not_in_plan",
-                                          "prune_reason": "lane_choice",
+                                          "prune_reason": "other_lane",
                                           "duration_seconds": 0,
                                           "sub_nodes": [],
                                           "leaf_tasks": []
@@ -278,7 +278,7 @@ class PlanViewCommandTest {
         assertAll(
                             () -> assertEquals(0, code),
                             () -> assertTrue(output.contains("pm-mcp-clients › docs-typo")),
-                            () -> assertTrue(output.contains("· not in this plan: refine, outline, plan (lane choice)"))
+                            () -> assertTrue(output.contains("· not in this plan: refine, outline, plan (the planning lane this plan did not take)"))
         );
     }
 

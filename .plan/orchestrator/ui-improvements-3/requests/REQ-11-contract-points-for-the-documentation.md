@@ -1,7 +1,7 @@
 # REQ-11: Contract points for the documentation (and through it the daemon)
 
 epic: ui-improvements-3
-status: FILED 2026-12-29 on the operator's word ("yes"), plan-marshall-documentation #311, open, not merged. The filed text is the authority; this is its index: 1 = R-2, 2 = S-2, 3 = U-1, 4 = C-4, 5 = C-5, 6 = C-6, 7 = D-2, 8 = A-2, 9 = E-2.
+status: FILED 2026-12-29 on the operator's word ("yes"), plan-marshall-documentation #311, merged 2026-12-30 on the operator's word (`ab548228a`). The filed text is the authority; this is its index: 1 = R-2, 2 = S-2, 3 = U-1, 4 = C-4, 5 = C-5, 6 = C-6, 7 = D-2, 8 = A-2, 9 = E-2.
 goes to: `doc/input_from_clients.adoc` of plan-marshall-documentation, by pull request (that file is the place for asks to the documentation and to the daemon, which has no inbox).
 read at: documentation `cfcf636`, core `6a96ec270`, daemon `96abd43`, clients `6906df1db`. By reading only; nothing was run.
 

@@ -117,6 +117,48 @@ describe('Paired devices against the mock runtime scenarios', () => {
     expect(screen.getByTestId('listener-status')).toHaveTextContent('Network listener: on');
   });
 
+  it('saves a name once while its request is open, and shows that it runs (review R18)', async () => {
+    let finish: (device: (typeof devices)[number]) => void = () => {};
+    const rename = vi.spyOn(apiClient, 'renameDevice').mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    render(SettingsView);
+    await waitFor(() =>
+      expect(within(deviceRow('dev-2')).getByTestId('action-rename')).toBeInTheDocument(),
+    );
+    await fireEvent.click(within(deviceRow('dev-2')).getByTestId('action-rename'));
+    const input = screen.getByTestId('rename-input-dev-2');
+    await fireEvent.input(input, { target: { value: 'iPad Oliver' } });
+    const save = screen.getByTestId('save-rename-dev-2');
+
+    await fireEvent.click(save);
+    await waitFor(() => expect(save).toHaveAttribute('aria-busy', 'true'));
+    await fireEvent.click(save);
+    await fireEvent.keyDown(input, { key: 'Enter' });
+    finish({ ...devices[1], label: 'iPad Oliver' });
+
+    await waitFor(() => expect(screen.queryByTestId('rename-input-dev-2')).toBeNull());
+    expect(rename).toHaveBeenCalledOnce();
+  });
+
+  it('counts this browser out of the others as soon as its label is known (review R18)', async () => {
+    localStorage.removeItem('pm_device_id');
+    localStorage.removeItem('pm_device_label');
+    vi.spyOn(apiClient, 'getDeviceId').mockReturnValue(null);
+    vi.spyOn(apiClient, 'getLabel').mockReturnValue('');
+    vi.spyOn(apiClient, 'getDevices').mockResolvedValue([devices[0]]);
+    arrange({ deviceLabel: '' });
+    render(SettingsView);
+    // Nothing says yet which device this browser is: the one device counts as another.
+    await screen.findByTestId('devices-section-acts');
+
+    runtimeStore.update((state) => ({ ...state, deviceLabel: devices[0].label }));
+
+    await waitFor(() => expect(screen.queryByTestId('devices-section-acts')).toBeNull());
+  });
+
   it('renames a device inline', async () => {
     const renameSpy = vi.spyOn(apiClient, 'renameDevice').mockResolvedValue({
       ...devices[1],

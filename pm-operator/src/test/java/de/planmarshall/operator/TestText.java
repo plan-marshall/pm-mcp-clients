@@ -48,4 +48,30 @@ public final class TestText {
     public static String unlinked(String text) {
         return LINK.matcher(text).replaceAll("");
     }
+
+    /**
+     * @param text printed text with its escape sequences
+     * @return whether an SGR sequence in it sets a foreground or background colour
+     */
+    public static boolean coloured(String text) {
+        var sequences = SGR.matcher(text);
+        while (sequences.find()) {
+            var sequence = sequences.group();
+            for (var parameter : sequence.substring(2, sequence.length() - 1).split(";")) {
+                if (isColour(parameter)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static boolean isColour(String parameter) {
+        if (parameter.isEmpty() || parameter.length() > 3) {
+            return false;
+        }
+        int code = Integer.parseInt(parameter);
+        return code >= 30 && code <= 38 || code >= 40 && code <= 48 || code >= 90 && code <= 97
+                            || code >= 100 && code <= 107;
+    }
 }

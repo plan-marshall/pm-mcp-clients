@@ -14,7 +14,7 @@
 
 .choice-screen__label {
   font-size: var(--text-sm);
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
   color: var(--color-text-secondary);
 }
 
@@ -61,8 +61,15 @@
   border-radius: var(--radius-md);
 }
 
-.choice-screen__row--disabled {
+/* A row that cannot be chosen greys its box and its name. Its reason stays readable: the lines
+   under the name keep the secondary text colour at full strength, never an opacity of the row. */
+.choice-screen__row--disabled > input,
+.choice-screen__row--disabled .choice-screen__row-title {
   opacity: 0.65;
+}
+
+.choice-screen__row--disabled .choice-screen__row-meta {
+  color: var(--color-text-secondary);
 }
 
 .choice-screen__row-main {
@@ -75,7 +82,7 @@
 
 .choice-screen__row-title {
   font-size: var(--text-sm);
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
   color: var(--color-text-primary);
   overflow-wrap: anywhere;
 }
@@ -114,7 +121,7 @@
   border: 1px solid var(--color-border);
   color: var(--color-text-secondary);
   font-size: var(--text-xs);
-  font-weight: 700;
+  font-weight: var(--weight-semibold);
   letter-spacing: 0.02em;
 }
 

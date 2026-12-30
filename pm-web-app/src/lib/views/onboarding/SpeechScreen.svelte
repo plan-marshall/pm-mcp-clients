@@ -1,8 +1,9 @@
 <script lang="ts">
   import Button from '../../components/Button.svelte';
   import CheckField from '../../components/CheckField.svelte';
+  import FormStatus from '../../components/FormStatus.svelte';
   import TextField from '../../components/TextField.svelte';
-  import { t } from '../../i18n';
+  import { currentLocale, t } from '../../i18n';
   import { uniqueId } from '../../utils/uniqueId';
   import WizardFooter from '../../templates/WizardFooter.svelte';
   import type { ScreenProps } from './screens';
@@ -25,10 +26,17 @@
    * credentials and not asked here. Nothing is recorded until the operator sends the choice; each
    * chosen method then asks its consent. A check of the local model that did not pass returns here
    * with its reason.
+   *
+   * The form follows components-fields.adoc, Checking and Errors: while a value a chosen method
+   * needs is empty, the act is held with its reason, the reason stands in the form's status line
+   * and describes the empty field; the format of a member is checked when its field is left and on
+   * submit, never while it is typed in.
    */
   let { view }: ScreenProps = $props();
 
   const legendId = uniqueId('speech-methods');
+  const statusId = uniqueId('speech-status');
+  const fieldId = uniqueId('speech-field');
 
   /** The methods as the runtime names them: what is allowed, and what the last check found. */
   const methods = $derived(speechMethodsOf(view.state?.methods));
@@ -40,8 +48,8 @@
   let chosen = $state<Partial<Record<SpeechMethodName, boolean>>>({});
   let modelDraft = $state<string | null>(null);
   let providerDraft = $state<Partial<Record<ProviderField, string>>>({});
-  /** Whether the choice was sent once, so a missing value is named only after the attempt. */
-  let attempted = $state(false);
+  /** The members whose format was checked: on leaving the field, or on submit. */
+  let checked = $state<Partial<Record<ProviderField, boolean>>>({});
   let modelInput = $state<HTMLInputElement | null>(null);
   const providerInputs = $state<Record<ProviderField, HTMLInputElement | null>>({
     provider_id: null,
@@ -66,22 +74,67 @@
     return providerDraft[field] ?? view.field(field) ?? '';
   }
 
-  /** @param field a member of the provider @returns why its value cannot be sent, or `null` */
+  /**
+   * @param field a member of the provider
+   * @returns what its value must be, where it is filled and not that; `null` else
+   */
   function providerError(field: ProviderField): string | null {
     const value = providerValue(field).trim();
-    if (value.length === 0) return $t('web.form.required');
-    return acceptsProviderValue(field, value)
+    return value.length === 0 || acceptsProviderValue(field, value)
       ? null
       : $t('onboard.roles.speech.provider_invalid', { field });
+  }
+
+  /** @param field a member of the provider @returns its error, once its format was checked */
+  function shownError(field: ProviderField): string | null {
+    return checked[field] ? providerError(field) : null;
+  }
+
+  /**
+   * A member is typed in: its format is not checked again until the field is left, so no error
+   * appears or changes under the cursor.
+   *
+   * @param field the member
+   * @param value what is typed
+   */
+  function typeProvider(field: ProviderField, value: string): void {
+    providerDraft[field] = value;
+    checked[field] = false;
   }
 
   const chosenMethods = $derived(SPEECH_METHODS.filter((method) => isChosen(method)));
 
   const modelMissing = $derived(isChosen('local') && modelPath.trim().length === 0);
-  /** The first member of a chosen provider that cannot be sent as it stands. */
-  const providerWrong = $derived(
-    isChosen('provider') ? PROVIDER_FIELDS.find((field) => providerError(field) !== null) : undefined,
+  /** The members of a chosen provider that are empty, in the order of the form. */
+  const providerMissing = $derived(
+    isChosen('provider')
+      ? PROVIDER_FIELDS.filter((field) => providerValue(field).trim().length === 0)
+      : [],
   );
+  /** The first member of a chosen provider whose format cannot be sent as it stands. */
+  const providerWrong = $derived(
+    isChosen('provider')
+      ? PROVIDER_FIELDS.find((field) => providerError(field) !== null)
+      : undefined,
+  );
+
+  /** Why the choice cannot be sent yet: the empty values the chosen methods need, by name. */
+  const reason = $derived.by(() => {
+    const names = [...(modelMissing ? ['model_file'] : []), ...providerMissing].map((field) =>
+      $t(`onboard.roles.speech.required.${field}`),
+    );
+    if (names.length === 0) return '';
+    const fields = new Intl.ListFormat($currentLocale, { type: 'conjunction' }).format(names);
+    return $t('onboard.roles.speech.required', { fields });
+  });
+
+  /**
+   * @param missing whether the field is required and empty
+   * @returns the reason of the held act as the field's description, or nothing
+   */
+  function describe(missing: boolean): Record<string, string> {
+    return missing ? { 'aria-describedby': statusId } : {};
+  }
 
   /**
    * The word beside the local model: why the check that returned here did not pass, else what is
@@ -98,14 +151,17 @@
     return $t('common.transcribe.where', { method, provider: 'none' });
   }
 
-  /** Sends the choice; a chosen method that lacks its value keeps the screen and names the field. */
+  /**
+   * Sends the choice. An empty value holds the act already; a member whose format is wrong keeps
+   * the screen, shows what it must be and takes the focus.
+   */
   function allow(event: SubmitEvent): void {
     event.preventDefault();
-    attempted = true;
-    if (modelMissing) {
-      modelInput?.focus();
+    if (reason !== '') {
+      (modelMissing ? modelInput : providerInputs[providerMissing[0]])?.focus();
       return;
     }
+    for (const field of PROVIDER_FIELDS) checked[field] = true;
     if (providerWrong) {
       providerInputs[providerWrong]?.focus();
       return;
@@ -160,11 +216,12 @@
                 spellcheck="false"
                 autocapitalize="none"
                 autocomplete="off"
-                error={attempted && modelMissing ? $t('web.form.required') : null}
+                id={`${fieldId}-model-file`}
                 disabled={view.busy}
                 testid="speech-model-file"
                 bind:element={modelInput}
                 oninput={(event) => (modelDraft = event.currentTarget.value)}
+                {...describe(modelMissing)}
               />
             </div>
           {/if}
@@ -179,11 +236,14 @@
                 spellcheck="false"
                 autocapitalize="none"
                 autocomplete="off"
-                error={attempted ? providerError(field) : null}
+                id={`${fieldId}-${field}`}
+                error={shownError(field)}
                 disabled={view.busy}
                 testid={`speech-${field}`}
                 bind:element={providerInputs[field]}
-                oninput={(event) => (providerDraft[field] = event.currentTarget.value)}
+                oninput={(event) => typeProvider(field, event.currentTarget.value)}
+                onblur={() => (checked[field] = true)}
+                {...describe(providerMissing.includes(field))}
               />
             {/each}
             <p class="speech-method__status">{$t('onboard.roles.speech.credential_hint')}</p>
@@ -192,6 +252,10 @@
       </div>
     {/each}
   </fieldset>
+
+  <div data-testid="speech-status">
+    <FormStatus id={statusId} message={reason} />
+  </div>
 
   <WizardFooter class="state-card__actions">
     {#snippet back()}
@@ -206,7 +270,15 @@
         </Button>
       {/if}
     {/snippet}
-    <Button variant="primary" type="submit" loading={view.busy} data-testid="speech-allow">
+    <Button
+      variant="primary"
+      type="submit"
+      disabled={reason !== ''}
+      disabledReason={reason}
+      showReason={false}
+      loading={view.busy}
+      data-testid="speech-allow"
+    >
       {$t('onboard.roles.speech.action', { count: chosenMethods.length })}
     </Button>
   </WizardFooter>
@@ -227,11 +299,14 @@
     margin-bottom: var(--space-2);
     padding: 0;
     font-size: var(--text-base);
-    font-weight: 600;
+    font-weight: var(--weight-semibold);
     color: var(--color-text-primary);
   }
 
   .speech-method {
+    /* Where the row's text starts: after the row's own padding, the box and the gap beside it. */
+    --speech-method-indent: calc(var(--space-2) * 2 + var(--space-4));
+
     display: flex;
     flex-direction: column;
     gap: var(--space-1);
@@ -239,16 +314,21 @@
 
   .speech-method__status {
     margin: 0;
-    padding-inline-start: var(--space-2);
+    padding-inline-start: var(--speech-method-indent);
     font-size: var(--text-sm);
     color: var(--color-text-secondary);
+  }
+
+  /* A line inside the fields stands with them: the fields carry the indent. */
+  .speech-method__field .speech-method__status {
+    padding-inline-start: 0;
   }
 
   .speech-method__field {
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
-    padding-inline-start: var(--space-2);
+    padding-inline-start: var(--speech-method-indent);
     max-width: 36rem;
   }
 </style>

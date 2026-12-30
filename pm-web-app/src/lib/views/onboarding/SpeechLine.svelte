@@ -3,6 +3,7 @@
   import Button from '../../components/Button.svelte';
   import { t } from '../../i18n';
   import { uniqueId } from '../../utils/uniqueId';
+  import { listRole } from './listRole';
   import { checkLinesOf, methodsInUse } from './speech';
 
   /**
@@ -71,14 +72,14 @@
   </div>
   <p class="speech-line__text">{$t('onboard.roles.speech.text')}</p>
   {#if destinations.length > 0}
-    <ul class="speech-line__where">
+    <ul class="speech-line__where" {...listRole}>
       {#each destinations as destination (destination.method)}
         <li data-testid={`speech-where-${destination.method}`}>{destination.text}</li>
       {/each}
     </ul>
   {/if}
   {#if checks.length > 0}
-    <ul class="speech-line__checks">
+    <ul class="speech-line__checks" {...listRole}>
       {#each checks as check (check.method)}
         <li
           class={['speech-line__check', !check.ok && 'speech-line__check--failed']}
@@ -119,7 +120,7 @@
 
   .speech-line__title {
     font-size: var(--text-base);
-    font-weight: 600;
+    font-weight: var(--weight-semibold);
     color: var(--color-text-primary);
   }
 

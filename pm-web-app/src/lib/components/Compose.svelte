@@ -72,6 +72,8 @@
     sendLabel: string;
     /** Holds the send act back; the field stays editable. */
     disabled?: boolean;
+    /** Holds the words as they are while they are being sent; they can still be read and copied. */
+    readonly?: boolean;
     /** Why sending is held back; it becomes the description of the act and of the field. */
     disabledReason?: string;
     /** The lines the field grows to before it scrolls. */
@@ -102,6 +104,7 @@
     placeholder,
     sendLabel,
     disabled = false,
+    readonly = false,
     disabledReason,
     maxLines = DEFAULT_MAX_LINES,
     onsend,
@@ -218,6 +221,7 @@
       aria-describedby={reason ? reasonId : undefined}
       data-testid={inputTestid}
       {placeholder}
+      {readonly}
       {onkeydown}
       oncompositionstart={() => (composing = true)}
       oncompositionend={() => (composing = false)}

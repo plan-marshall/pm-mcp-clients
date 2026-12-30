@@ -14,6 +14,7 @@ import { PLAN_ACTS, EPIC_ACTS, handledActIds, tableActIds } from '../actions/byS
 import { get } from 'svelte/store';
 import { runtimeStore } from '../stores/runtime';
 import { makeRuntimeState } from '../test/runtimeState';
+import { mountDirtyForm } from '../test/leaveGuard';
 
 /**
  * `WorkControlPanel` (UC-CTL-1..5, UX-P-04): it draws the acts the state offers through
@@ -1192,6 +1193,33 @@ describe('WorkControlPanel component', () => {
       // The chat stands beside its subject on that page: the panel reads none and draws none.
       expect(screen.queryByTestId('chat')).toBeNull();
       expect(request.mock.calls.filter(([, path]) => String(path).endsWith('/chat'))).toEqual([]);
+    });
+
+    it('opens neither the page nor the chat while a form with unsaved changes keeps the page', async () => {
+      const before = window.location.pathname + window.location.search;
+      const form = mountDirtyForm();
+      try {
+        render(WorkControlPanel, {
+          props: { subjectId: 'relay-hardening', subjectKind: 'epic', projectId: 'pm-mcp-clients' },
+        });
+        await fireEvent.click(await screen.findByTestId('action-chat'));
+
+        expect(form.asked()).toBe(true);
+        await form.settle(false);
+        // Stay: the page that stays gets no chat column and no `chat=open` of the page not opened.
+        expect(get(runtimeStore).chatOpen).toBe(false);
+        expect(window.location.pathname + window.location.search).toBe(before);
+
+        await fireEvent.click(screen.getByTestId('action-chat'));
+        await form.settle(true);
+
+        expect(window.location.pathname + window.location.search).toBe(
+          '/epics/relay-hardening?chat=open',
+        );
+        expect(get(runtimeStore).chatOpen).toBe(true);
+      } finally {
+        form.unmount();
+      }
     });
 
     it('keeps how the plan ended when the chat act opens the page of an ended plan', async () => {

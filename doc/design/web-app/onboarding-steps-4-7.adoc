@@ -39,10 +39,11 @@ The step opens with the default assignment applied, the roles grouped by the pha
   [ Ask the steward to refine… ]                        [ Assign the 2 open roles first ]
 ----
 
-* Each row names the role, its class, the harness and model it runs on, its effort, and where the value comes from: `Default`, `Departure from the steward` (a proposal to accept or reject on that row), `Changed` (the operator's), or `Open` because no chosen model meets the class the role needs. The sample shows four of the 31 roles.
+* The sentence under the heading counts what the rows come to. While every role runs on its default it is `The default assignment is applied to all 31 roles.` (`onboard.roles.review.defaults`); otherwise it says how many do (`onboard.roles.review.defaults_some`: `The default assignment is applied to 29 of 31 roles.`) and then, each only where its count is not zero: the departures the steward proposes, the departures accepted, the roles changed, the roles open (`onboard.roles.review.count.steward`, `.accepted`, `.changed`, `.unmet`). It follows every act on a row.
+* Each row names the role, its class, the harness and model it runs on, its effort, and where the value comes from: `Default`, `Departure from the steward` (a proposal to accept or reject on that row), `Changed` (the operator's), or `Open` because no chosen model meets the class the role needs. A row without a harness or without a model is `Open`, whatever was chosen on it before, so the word of the row and the count of the record button agree. The sample shows four of the 31 roles.
 * The advisory of a role opens in place below its row: what it does, what it needs, why this tier, what a lower tier costs, and what the steward proposed.
-* *Change* edits that row in place: its harness, its model and its effort. The values are sent with the recorded assignment, only for the rows that changed.
-* *Ask the steward to refine…* goes through its consent screen (`roles.consent`, consent kind `model_advice`); the steward then works as every model at work (xref:onboarding.adoc#model-at-work[model-at-work]), and the proposed departures appear in the list, marked, each to accept or reject.
+* *Change* edits that row in place: its harness, its model and its effort. The model is chosen from the models the catalogue allows on the row's harness (the state's `models`); choosing another harness empties a model that harness does not allow, and the row is `Open` until one of its models is chosen. Where the state serves no `models` the model id is typed. *Change* and *Advisory* say whether their content is open (`aria-expanded`), and *Change* moves the focus to the row's harness. The values are sent with the recorded assignment, only for the rows that changed.
+* *Ask the steward to refine…* goes through its consent screen (`roles.consent`, consent kind `model_advice`); the steward then works as every model at work (xref:onboarding.adoc#model-at-work[model-at-work]) in `roles.propose`, which shows no departure and offers no act: the proposed departures appear in the list, marked, each with its reason and to accept or reject, and the sentence over the list counts them.
 * An *Open* row is empty and assignable, and the record button waits for it: it is disabled while any row is open, and its place says `Assign the 2 open roles first`.
 * *When the steward fails or is left* (`roles.propose` without a result): the overview returns as it was, with one line above it:
 
@@ -96,8 +97,9 @@ Below the overview, apart from the roles that plan and work, speech transcriptio
     [ ] The browser's recognition
         To the speech service of the browser you use: Chrome and Edge
         their maker's cloud service, Safari Apple's service or this device.
-    [ ] A local model on this machine          not looked for yet
+    [ ] A local model on this machine
         From this browser over the paired connection; it stays here.
+        not looked for yet
         Model file  [                                        ]
     [x] A speech provider
         To the provider you choose, with its token.
@@ -109,7 +111,7 @@ Below the overview, apart from the roles that plan and work, speech transcriptio
                                          [ Back ]     [ Allow 1 method ]
 ----
 
-* _Allow methods…_ opens `roles.speech`. Each method is a `CheckField` with its line of where the audio goes (`common.transcribe.method`, `common.transcribe.where`); a local model not yet checked says so (`onboard.roles.speech.not_scanned`), a local model names its model file by its path on the machine (`onboard.roles.speech.model_file`), and a speech provider is named by its id, its base URL, its model and the credential key its token is stored under (`onboard.roles.speech.provider_id`, `.base_url`, `.model_id`, `.credential_key`), the members link:../../../../pm-mcp-core/doc/specification/model-work/01-roles-and-configuration.adoc#transcribe-role[the configuration of the role] keeps. The token itself is not asked here (`onboard.roles.speech.credential_hint`). A value the engine does not record keeps the screen and says what it must be (`onboard.roles.speech.provider_invalid`). A method recorded already starts with its recorded values. The planning models are never among the providers.
+* _Allow methods…_ opens `roles.speech`. Each method is a `CheckField` with its line of where the audio goes (`common.transcribe.method`, `common.transcribe.where`); a local model not yet checked says so (`onboard.roles.speech.not_scanned`), a local model names its model file by its path on the machine (`onboard.roles.speech.model_file`), and a speech provider is named by its id, its base URL, its model and the credential key its token is stored under (`onboard.roles.speech.provider_id`, `.base_url`, `.model_id`, `.credential_key`), the members link:../../../../pm-mcp-core/doc/specification/model-work/01-roles-and-configuration.adoc#transcribe-role[the configuration of the role] keeps. The token itself is not asked here (`onboard.roles.speech.credential_hint`). The form follows link:components-fields.adoc#validation[Checking and Errors]: while the model file of a chosen local model or a member of a chosen provider is empty, *Allow* is held with its reason, which names the empty fields (`onboard.roles.speech.required` with `.required.model_file`, `.provider_id`, `.base_url`, `.model_id`, `.credential_key`: `Give the provider and the base URL.`), stands in the form's status line above the buttons and describes each empty field. A value the engine does not record says what it must be (`onboard.roles.speech.provider_invalid`) when its field is left and on *Allow*, which then keeps the screen and moves the focus to the first such field; never while it is typed in. A method recorded already starts with its recorded values. The planning models are never among the providers.
 * *Allow* goes through `roles.speech-consent` (link:../shared/consents.adoc#speech[Consents, The Speech Consents]) in both clients: the state asks each chosen method's kind in turn, `transcribe_browser`, `transcribe_provider`, and for a local model `scan_speech_model`, one frame of the state per kind, and a kind remembered already is not asked again; each kind has its own answer, and a method whose consent is not given is not allowed. The consent of a provider names its id and the address the voice goes to, and is asked again for another provider or another address.
 * A local model not checked yet is then looked for and checked in `roles.speech-check` (link:../../../../pm-mcp-core/doc/specification/model-work/01-roles-and-configuration.adoc#transcribe-check[Speech Transcription, the check]), and each exit of the check goes where link:../../../../pm-mcp-core/doc/specification/state-catalogue/19-onboarding-aspects-models-providers.adoc#state-roles.speech-check[the state catalogue] sends it:
 ** `found` goes on to `roles.speech-write`, which records the methods; the overview shows the check line `✓ whisper-small found`, with `English only` where the model knows no other language (`onboard.roles.speech.english_only`; link:../../../../pm-mcp-core/doc/specification/model-work/01-roles-and-configuration.adoc#transcribe-english-only[Speech Transcription, a model that knows English only]). A model too slow for the longest recording says how long a recording it turns into text in time (`✓ whisper-small found · recordings up to 0:48`, `onboard.roles.speech.limit`; link:../../../../pm-mcp-core/doc/specification/model-work/01-roles-and-configuration.adoc#transcribe-speed[Speech Transcription, real-time factor]).
@@ -149,6 +151,9 @@ Terminal: link:../terminal-client/07-transcripts-steps-4-7.adoc#t-roles[Terminal
 
 * Each offered option carries two lines naming what protects a secret in it (`onboard.store.choose.protects_against`) and what does not (`onboard.store.choose.does_not_protect_against`), plus the `recommended` marker (`Marker`) on the recommended option. The text is the store's own where the state states one; otherwise the generic line (`onboard.store.choose.unknown.protects`, `.does_not_protect`) says that only the store itself knows. The screen derives no protection from a platform: no state row and no `pm-api` type publishes a store's backend, platform or operating system, so the Keychain, Secret Service and file options carry the same generic line where the state states nothing.
 * The primary button names the store it will use, and records the link of that store's kind (`os`, `file`, or `os_unavailable`); a kind the state offers no link for records nothing.
+* Under the options one sentence says that the choice holds and that a later change moves the tokens (`onboard.store.choose.move_note`; <<store-move>>).
+* *A later run* (`store.reconfigure`, link:machine-settings.adoc#aspects[Machine Settings]) is this screen with the store the machine uses now chosen (`current`), whatever the recommendation is; its act is the state's `set` with the chosen kind as its body. The act reads `Keep the tokens in …` for the store in use and `Move the tokens to …` (`.move_action`) for another one, since that choice moves them. A store in use that is not available cannot be kept: the recommended one is chosen in its place, and a line says so (`.current_unavailable`).
+* *A later run without its list.* A later run of ④ Models, ⑤ Roles, ⑥ Credentials or ⑦ Providers that carries neither a list to choose from nor the recorded value (no store and no `current`, no provider and no `use`, neither a model nor a harness and no `allow`, no role) says `The recorded values could not be read. Nothing was changed.` (`web.onboard.reconfigure.unread`) under its heading and offers only _Back to the settings_: no act is drawn on nothing. A later run that carries the recorded value and no list shows that value, each entry as a row in the words the state names it by, with `This is what is recorded now. There is nothing else to choose from here.` (`.recorded`), _Back to the settings_ and the one act that keeps it (the state's preselected link; the store sends `current` again, the two lists send nothing). It claims nothing more, and it does not invite a change that cannot be made. A recorded value with nothing in it (`use` or `allow` empty) says `Nothing is recorded here yet.` (`.recorded_none`) and has the way back alone. *Open*: `stores` on `store.reconfigure`, `providers` on `providers.reconfigure` and `models` with `harnesses` on `catalogue.reconfigure` are served by the mock runtime only (owner: `plan-marshall/pm-mcp-core`); a name for a store's kind is in no pack both clients read, so the row prints the kind; and whether the engine's later run is meant to show the value alone is a question for the operator.
 * An OS store that is not available now stays selectable: choosing it records `os_unavailable` and opens <<store-unavailable>>.
 
 [#store-consent]
@@ -251,6 +256,14 @@ The consent `providers.consent` comes first, as in xref:onboarding.adoc#consent[
   [ Back ]                                 [ Continue with 2 providers ]
 ----
 
+* *The variant* can be chosen where the row serves more than one (`variants`): one radio per variant, the proposed one (`variant`) chosen, the native one in the catalogue's word (`onboard.providers.select.native`) and a CLI tool by its own name. A row with the native variant alone says `native only` (`.native_only`); a row that serves no `variants` prints the proposed variant and offers no choice, and a row whose one variant is a tool prints that tool (`gh · available`).
+* *The token* is said as the row serves it (`token_stored`): `token stored`, `token missing` (`.token_missing`), and nothing for a row without the member.
+* The sentence under the list says what the choice is (`.defaults_note`).
+* The primary button records the providers left ticked, each with the variant it stands at, as the body of the state's link (`providers`: a list of `provider` and `variant`).
+* *A later run* (`providers.reconfigure`) ticks the providers the machine uses now (`use`, their ids) in place of every available one; a `use` that is there and empty ticks none.
+* A provider is left out by unticking it here. The mock runtime reads the list the act sends: where no chosen provider lacks its token, the choice leads past <<providers-credentials>> to the consent of the check (*Open*: the engine's `set` and what it takes; owner: `plan-marshall/pm-mcp-core`).
+* *Open*: `variants` and the form of the body are served and read by the mock runtime only; the engine's row names the proposed variant and the link `set` (owner: `plan-marshall/pm-mcp-core`). The row of the review bots and a tool's version are not served, and the screen shows neither.
+
 [#providers-credentials]
 === Credentials (`providers.credentials`)
 
@@ -259,15 +272,17 @@ The consent `providers.consent` comes first, as in xref:onboarding.adoc#consent[
   SonarCloud needs a token
 
   Token   [ •••••••••••••••••••••••••••••• ]
-          Stored in the macOS Keychain; it is never shown again and never
-          reaches a model or a log.
+          Stored in the credential store of this machine (macOS Keychain);
+          it is never shown again and never reaches a model or a log.
 
-                                                   [ Store and check it ]
+  [ Back ]                                         [ Store and check it ]
 ----
 
-* The state has one link, and no link to skip the provider: continuing without a provider is offered only after its check failed (<<providers-verify>>).
-* On the LAN listener the input is replaced by the command to run in a terminal and *Check again* (link:../../../../plan-marshall-documentation/doc/specification/cli-and-security/03-web-server.adoc#web-credentials[Credentials in the Web App]): `Tokens are entered on this machine only. In a terminal of it, run pm-operator credentials set sonar, then check again.`
-* *Store and check it* stores the token, the operator's own act without a consent, and leads to the consent of the check.
+* The state has one act, and no link to skip the provider: continuing without a provider is offered only after its check failed (<<providers-verify>>). The way round a token is *Back* (`back`), which returns to <<providers-select>>, where the provider is unticked. The same screen draws `sonar.key`.
+* The field is the `SecretField` (link:components-fields.adoc[Fields]) with the label `common.field.token`; the line under it names the store where the state serves it (`store`, `onboard.providers.credentials.stored_note`) and the machine's credential store otherwise (`.stored_note_unnamed`).
+* *Store and check it* (`onboard.providers.credentials.action`) is the link the state preselects, and the token is that link's body, under the name of the text the link asks for (`params`; `token` where it names none). Where the link asks for a secret (`secret[…]`) that parameter names the token, before a text. The token is held only while it is typed and is forgotten when it is sent: the field is drawn anew, empty and masked again whatever the reveal stood at. A refused send says its reason at the field (its error, `aria-invalid`), until another token is typed; the token is not put back. Enter in the field sends, by the app's one rule for a confirming Enter (never the Enter that ends a composition). Without a token the act is disabled and says why (`.empty`). It stores the token, the operator's own act without a consent, and leads to the consent of the check.
+* On the LAN listener the input is replaced by the command to run in a terminal, with its Copy, and *Check again*, which reads the state again (link:../../../../plan-marshall-documentation/doc/specification/cli-and-security/03-web-server.adoc#web-credentials[Credentials in the Web App]): `Tokens are entered on this machine only. In a terminal of it, run this command, then check again.` (`.lan`) over `pm-operator credentials set sonar`, the key being the state's `provider_id`. A state that names no key says only where the token is entered (`.lan_no_command`). The way back and every other act of the state stand in the row as on the machine; only the act that needs the field is not drawn. Once the terminal stored the token the mock runtime leaves the state by its storing link, so *Check again* shows the consent of the check (*Open*: that the engine's state leaves by itself once the token is stored elsewhere; owner: `plan-marshall/pm-mcp-core`).
+* *Open*: `provider_id`, `store` and the link `back` on this state are served by the mock runtime only; and the engine's row keeps the state after `set:<key>` and leaves it by `continue`, where this design leaves it by the one act (owner: `plan-marshall/pm-mcp-core`).
 
 [#providers-verify-consent]
 === Consent (`providers.verify-consent`)
@@ -292,12 +307,11 @@ Before the providers are called, the consent kind `verify_providers` (the patter
     ✗  token refused: 401 "Invalid token"
        → enter the token again
 
-  [ Enter the token again ]
-  [ Check again ]   [ Continue without ]
+  [ Check again ]   [ Continue without ]     [ Enter the token again ]
 ----
 
 * Every provider and every check has its own line; a provider is ✓ only when all its checks are. A ✗ shows the provider's answer and the fix.
-* *Enter the token again* opens the token entry for that provider in place (`CredentialEntry`, keyed by the provider's id), so the token is stored without leaving the state; the terminal's route is `providers.credentials`, and *Check again* re-runs the check from here. The state reports the provider's `provider`, its `provider_id` (the key its token is stored under), the `cause` and the `fix`; a state without `provider_id` offers no token entry, because a token stored under a guessed key would be one the check never finds.
+* *Enter the token again* is the fix and the filled act: the state preselects its own way to the token (`fix_credential`), and the acts stand on one row. It opens the token entry for that provider in place (`CredentialEntry`, keyed by the provider's id), so the token is stored without leaving the state; the terminal's route is `providers.credentials`, and *Check again* re-runs the check from here. The state reports the provider's `provider`, its `provider_id` (the key its token is stored under), the `cause` and the `fix`; a state without `provider_id` offers no token entry, because a token stored under a guessed key would be one the check never finds; its `fix_credential` is then an act like the others and leads to <<providers-credentials>>. *Open*: the mark of the preselected link on this state is served by the mock runtime only (owner: `plan-marshall/pm-mcp-core`).
 * *Continue without* follows the state's own link: the provider is recorded as not available, and projects can still set it up on their own (`providers.record`).
 * With every provider ✓ the state passes on its own to `providers.record`, which shows `Providers recorded: GitHub (gh)`, and the onboarding goes on to <<plan-defaults>>.
 
@@ -393,7 +407,7 @@ The consent lists everything the run does, in the form of xref:onboarding.adoc#c
 ----
 
 * *Not now* goes back to xref:onboarding.adoc#start[start] (`onboard.mode`) with the line `Nothing was done.`; nothing was looked at.
-* *List every action* lists each scan and probe with its command, in place.
+* *List every action* lists each scan and probe with its command, in place. *Open*: the state serves no list of the actions, so the act is not drawn; `installs` and `fetches` are served by the mock runtime only (owner: `plan-marshall/pm-mcp-core`).
 * The run fetches the icons of the supported harnesses found (`fetch_icons` is one of its consents and listed in it, as in the terminal, xref:../terminal-client/05-transcripts-entry.adoc#t-auto[Terminal Client, The Automatic Run]; link:../shared/consents.adoc#kinds[Consents, The Kinds]); apart from them it uses the network for the provider checks only.
 
 [#auto-run]
@@ -464,7 +478,10 @@ The run shows the step bar moving and each step's check lines as they report:
 ----
 
 * *Change* runs that step again as a later run (`onboard.next`), its current value as the proposal, as the machine's settings would; once the step is done, the result is shown again (`onboard.auto-result`) with the changed value. The state offers the `change` link per line and this client sends `change:<aspect>`, one id per row, because the catalogue names the change as a later run of that aspect but leaves the spelling after the colon unspecified; a bare `change` keeps its own button below the table, and a refused step shows its refusal. A line the state carries no link for stands without a *Change*.
+* *The reason* is the kind the run reports for the line (`detected`, `all_supported`, `default`, `asked`), said in the words of the aspect it stands at: `onboard.auto.reason.<reason>.<aspect>` where the catalogue has the pair (`from your system` for a detected language, `available here` for a detected credential store, `found on this machine` for detected providers, `all listed` for the models' default), else the kind's own words (`onboard.auto.reason.<reason>`). A reason the catalogue does not know prints nothing. *Open*: `gh logged in` needs what was detected at the provider, which the line does not report (owner: `plan-marshall/pm-mcp-core`); until then the providers read `found on this machine`.
 * A value the operator gave during the run has the reason `you were asked`.
+* *Finish* is the state's link `done`, in the words of `onboard.auto.result.action`; the line above it stands on every result (`web.onboard.auto_result.no_model`), because the automatic run asks no model.
+* *On a phone* the table is a list: each line stacks its step, value, reason and act, each under its label, so no label is squeezed beside a long value.
 * ② takes the proposal of link:../shared/kit.adoc#ecosystems[The Kit, The Ecosystems]. ③ enrols every supported harness found that can run workers, the first of them in the order of the harness id the default (`onboard.auto.reason.all_supported`); a harness whose check fails stops the run in `harness.blocked` (xref:onboarding.adoc#harness-probe[harness-probe]), where the operator may leave it out. ④ allows every model the probes listed; for a harness that cannot list its models the run stops in `catalogue.select` for that harness alone, where the operator types its model ids, and the result shows them with `you were asked`.
 
 Terminal: link:../terminal-client/05-transcripts-entry.adoc#t-auto[Terminal Client, transcript].

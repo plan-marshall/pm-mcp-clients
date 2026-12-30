@@ -416,6 +416,17 @@ describe('ApiClient', () => {
     );
   });
 
+  it('asks for a catalogue with the locale and the area as one segment each (WC-065)', async () => {
+    const fetched = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({}) });
+    globalThis.fetch = fetched;
+
+    await client.getMessages('en/../x', 'a?b#c');
+
+    expect(String(fetched.mock.calls[0]?.[0])).toMatch(
+      /\/api\/v1\/messages\/en%2F\.\.%2Fx\/a%3Fb%23c$/,
+    );
+  });
+
   it('fetches a message catalogue via API', async () => {
     // Arrange
     globalThis.fetch = vi.fn().mockImplementation((url: string) => {
@@ -1453,13 +1464,14 @@ describe('ApiClient', () => {
 
     it('returns a conflicting change of a setting instead of throwing it', async () => {
       // Arrange
-      answer(409, { status: 'conflict', current_value: 'ask', revision: 9 });
+      const record = { applied: false, conflict: true, revision: 9, current_value: 'ask' };
+      answer(409, record);
 
       // Act
       const result = await client.updatePlanSettings('plan-1', 'landing', 'pr', 3);
 
       // Assert: the screen shows the current value beside the operator's choice
-      expect(result).toEqual({ status: 'conflict', current_value: 'ask', revision: 9 });
+      expect(result).toEqual(record);
       expect(sent).toEqual([
         {
           method: 'PUT',
@@ -1467,6 +1479,52 @@ describe('ApiClient', () => {
           body: { aspect: 'landing', value: 'pr', revision: 3 },
         },
       ]);
+    });
+
+    it('throws a 409 that is no conflict record, with its status and its body (WC-066)', async () => {
+      // Arrange: a refusal answered with the status of a conflict
+      const refusal = { error: 'act_not_available', message: 'the plan has ended' };
+      answer(409, refusal);
+
+      // Act
+      const failure = await client
+        .updatePlanSettings('plan-1', 'landing', 'pr', 3)
+        .catch((error: unknown) => error);
+
+      // Assert: it is a failure like every other refusal, never the answer
+      expect(failure).toBeInstanceOf(Error);
+      expect(failure).toMatchObject({
+        message: 'act_not_available',
+        status: 409,
+        detail: 'the plan has ended',
+        body: refusal,
+      });
+    });
+
+    it('keeps the status and the body of a refused setting change (WC-066)', async () => {
+      // Arrange
+      answer(422, { error: 'axis_bound', message: 'landing is bound by the project' });
+
+      // Act
+      const failure = await client
+        .updateMachineSetting('documents_mode', 'ask', 1)
+        .catch((error: unknown) => error);
+
+      // Assert
+      expect(failure).toMatchObject({
+        message: 'axis_bound',
+        status: 422,
+        detail: 'landing is bound by the project',
+      });
+    });
+
+    it('returns a change that came too late for the plan, which is a record and no refusal', async () => {
+      // Arrange
+      const record = { applied: false, conflict: false, revision: 0, state: 'ended' };
+      answer(409, record);
+
+      // Act & Assert
+      expect(await client.updatePlanSettings('plan-1', 'landing', 'pr', 3)).toEqual(record);
     });
 
     it.each([
@@ -2310,6 +2368,15 @@ describe('ApiClient routes', () => {
       'POST',
       '/api/v1/entries/e-1/links/choose:fix',
       { recipe: 'fix' },
+    ],
+    [
+      // WC-065: an id of project content is one segment, whatever it holds; the colon that parts
+      // the act from its id is a path character and stays as the contract writes it.
+      'actEntry with an id that holds path characters',
+      (c) => c.actEntry('e-1', 'adopt:a/b?c#d%e'),
+      'POST',
+      '/api/v1/entries/e-1/links/adopt:a%2Fb%3Fc%23d%25e',
+      {},
     ],
     [
       'listProjectFiles at the checkout root',

@@ -868,6 +868,40 @@ class ControlDialoguesTest {
                             () -> assertFalse(text.contains(absent), text));
     }
 
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '|', value = {
+                        "en|no sends nothing, and the hold stays.|the plan",
+                        "de|Nein sendet nichts, und der Halt bleibt.|der Plan"})
+    @DisplayName("the consent of a landing's act speaks of the hold: a landing beside the plans is no plan")
+    void landingConsentSpeaksOfTheHold(String locale, String expected, String absent) {
+        var text = MessageCatalogue.format(locale, "operator.actions.hold.consent_explain", Map.of("kind", "landing"));
+
+        assertAll(
+                            () -> assertTrue(text.endsWith(expected), text),
+                            () -> assertFalse(text.contains(absent), text));
+    }
+
+    @Test
+    @DisplayName("giving up a removal beside the plans asks with the hold's words, never with the plan's")
+    void landingActAsksWithTheHoldsWords() throws Exception {
+        var project = "pr-" + Generators.letterStrings(4, 8).next().toLowerCase(Locale.ROOT);
+        var unit = "unit-" + Generators.letterStrings(4, 8).next().toLowerCase(Locale.ROOT);
+        var server = fixture.start((_, response) -> response.send(404, null, ""));
+        virtual.type("?\nn\n");
+
+        var code = WorkActionDialogue.landing(context, new PrintWriter(out), project, unit, "give_up_removal");
+
+        var text = TestText.plain(out.toString()).replaceAll("\\s+", " ");
+        assertAll(
+                            () -> assertEquals(0, code, text),
+                            () -> assertTrue(text.contains(
+                                                                    "Yes sends the act, and it cannot be taken back; no sends nothing, and the hold stays."),
+                                                text),
+                            () -> assertFalse(text.contains("the plan stays held"), text),
+                            () -> assertTrue(server.requests().stream().noneMatch(request -> "POST".equals(request.method())),
+                                                server.requests().toString()));
+    }
+
     /** Serves an epic held by one hold that offers the given act. */
     private FakeRuntimeServer serveEpicHold(String act) throws IOException {
         return fixture.start((request, response) -> {

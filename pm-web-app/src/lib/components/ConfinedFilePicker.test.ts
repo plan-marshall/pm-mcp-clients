@@ -48,14 +48,17 @@ describe('ConfinedFilePicker', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Documents' });
 
     expect(list).toHaveBeenCalledWith('p-1', 'checkout', '');
-    const roots = within(dialog)
-      .getAllByRole('button')
-      .filter((button) => button.dataset.testid?.startsWith('picker-root-'));
-    expect(roots.map((button) => button.dataset.testid)).toEqual([
-      'picker-root-checkout',
-      'picker-root-home',
+    // WR2-168: the two places are a switch, never a filled button that reads as the main act.
+    const roots = within(
+      within(dialog).getByRole('radiogroup', { name: 'Documents' }),
+    ).getAllByRole('radio');
+    expect(roots.map((root) => root.textContent?.trim())).toEqual([
+      'the checkout',
+      'your home directory',
     ]);
-    expect(roots[0]).toHaveAttribute('aria-pressed', 'true');
+    expect(roots[0]).toHaveAttribute('aria-checked', 'true');
+    expect(dialog.querySelectorAll('.btn--primary')).toHaveLength(1);
+    expect(dialog.querySelector('.btn--primary')).toBe(screen.getByTestId('picker-add'));
     // The path the listing shows is a TextField of the field system.
     expect(within(dialog).getByRole('textbox')).toHaveValue('/');
     // The listing is a CheckGroup whose legend says what the directory holds.
@@ -71,19 +74,49 @@ describe('ConfinedFilePicker', () => {
       .mockResolvedValue({ ...LISTING, root: 'home' } as ConfinedFileList);
     render(ConfinedFilePicker, { props: { open: true, projectId: 'p-1' } });
 
-    const checkout = await screen.findByTestId('picker-root-checkout');
-    const home = screen.getByTestId('picker-root-home');
-    expect(checkout).toHaveAttribute('aria-pressed', 'true');
-    expect(checkout.className).toContain('btn--primary');
-    expect(home.className).toContain('btn--secondary');
+    const checkout = await screen.findByRole('radio', { name: 'the checkout' });
+    const home = screen.getByRole('radio', { name: 'your home directory' });
+    expect(checkout).toHaveAttribute('aria-checked', 'true');
 
     await fireEvent.click(home);
 
     expect(list).toHaveBeenLastCalledWith('p-1', 'home', '');
-    expect(home).toHaveAttribute('aria-pressed', 'true');
-    expect(checkout).toHaveAttribute('aria-pressed', 'false');
-    expect(home.className).toContain('btn--primary');
-    expect(checkout.className).toContain('btn--secondary');
+    expect(home).toHaveAttribute('aria-checked', 'true');
+    expect(checkout).toHaveAttribute('aria-checked', 'false');
+  });
+
+  it('shows a folder once, in one row to tick and to open (WR2-168)', async () => {
+    vi.spyOn(apiClient, 'listProjectFiles').mockResolvedValue(LISTING);
+    const onAdd = vi.fn();
+    render(ConfinedFilePicker, { props: { open: true, projectId: 'p-1', onAdd } });
+
+    const open = await screen.findByRole('button', { name: 'Open docs' });
+    const row = open.closest('li') as HTMLElement;
+
+    expect(screen.getAllByText('docs')).toHaveLength(1);
+    expect(open).toHaveTextContent(/^\s*Open\s*$/);
+    const tick = within(row).getByRole('checkbox', { name: 'docs' });
+    // The files' group holds the files alone.
+    expect(
+      within(screen.getByTestId('picker-files'))
+        .getAllByRole('checkbox')
+        .map((box) => (box as HTMLInputElement).value),
+    ).toEqual(['README.md', 'GUIDE.adoc', 'huge.bin']);
+
+    await fireEvent.click(tick);
+    await fireEvent.click(screen.getByTestId('picker-add'));
+
+    expect(onAdd).toHaveBeenCalledWith(['docs'], false);
+  });
+
+  it('keeps the note of the other devices away from the machine itself (WR2-168)', async () => {
+    vi.spyOn(apiClient, 'listProjectFiles').mockResolvedValue(LISTING);
+    render(ConfinedFilePicker, { props: { open: true, projectId: 'p-1' } });
+
+    const dialog = await screen.findByRole('dialog', { name: 'Documents' });
+    await screen.findByTestId('picker-files');
+
+    expect(dialog).not.toHaveTextContent(/only on this machine/);
   });
 
   it('enters a directory and goes back up', async () => {
@@ -138,6 +171,10 @@ describe('ConfinedFilePicker', () => {
     expect(home).toHaveAttribute('aria-disabled', 'true');
     const reason = home.getAttribute('aria-describedby');
     expect(document.getElementById(reason as string)).toHaveTextContent(/only on this machine/);
+    // The note is the reason of the disabled place, said once; and there is nothing to switch.
+    expect(screen.getByRole('dialog').textContent?.split('only on this machine')).toHaveLength(2);
+    expect(screen.queryByRole('radiogroup')).toBeNull();
+    expect(screen.getByRole('textbox', { name: 'the checkout' })).toHaveValue('/');
   });
 
   it('closes on Escape and through its ghost act', async () => {
@@ -166,7 +203,12 @@ describe('ConfinedFilePicker', () => {
 
     const sheet = stylesheetOf(path.resolve(__dirname, 'ConfinedFilePicker.svelte'));
     const body = styleRulesOf(sheet)
-      .filter((rule) => rule.selector.split(',').map((part) => part.trim()).includes('.file-picker__dir'))
+      .filter((rule) =>
+        rule.selector
+          .split(',')
+          .map((part) => part.trim())
+          .includes('.file-picker__dir'),
+      )
       .map((rule) => rule.body)
       .join('\n');
     expect(body).toContain('border-block-end: 1px solid var(--color-border)');
