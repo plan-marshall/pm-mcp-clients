@@ -124,7 +124,7 @@ _Was plan-marshall selbst zwischen zwei Schritten tat, etwa Commits._
 |`unmeasured`
 |`?` `?`
 |a dashed circle
-|no word: an open wait always has its time
+|no word of its own: a wait nobody recorded is named by the sentence of its state (`common.time.state.unrecorded`)
 |not measured +
 _nicht gemessen_
 |The plan waited for something nobody recorded. The part has its own time and names what it was; it is never counted as plan-marshall itself. +
@@ -167,6 +167,7 @@ The first line of a running plan is what it does or waits for, how long that has
 * *A held plan in a row*: a hold that stops the plan is not always the wait its row carries, because the first open wait can be another one. The row's own activity (`phase_state`) then says `held, waits for you`, and its time is that of the hold's record in what needs the operator, not that of the wait in the row. Where the row's wait is the hold itself, the time is its `since`.
 * *Whose decision*: `waits for your decision` stands on the plan's own page and in the web app's Running Work, whose rows say what kind of item waits (`needs_operator`). Every other row, in an epic, in the list beside a page and in the terminal, says `waits for you`.
 * *Nothing waits*: then the plan does something itself, `plan-marshall works`, since `state_entered_at`, on its own page since `now.entered_at`. A wait that was over within that state is part of this time.
+* *A wait nobody recorded*: where the runtime says of the state that it waits for something no writer recorded (`unmeasured: true` in `now` and in the row), no wait names it, and the plan does not work: the sentence is `waits, not recorded for what` (`common.time.state.unrecorded`), with the time since `state_entered_at`. A wait that is open, a pause and a hold speak before it; it takes only the place of `plan-marshall works`.
 * *A new state* reaches a list with the event `plan.wait_changed`, which carries the same short form; the client reads nothing again for it. A time that runs needs no event, because the client computes it from its instant.
 * *Then, on the plan's own page*, come the phase, with its tasks while it is `execute` and with its round from `finalize` on, the start, the whole duration (`6 h 34 min in all`), and the pull request. When it is narrow, they give way in this order: the pull request, the start, the whole duration.
 * *Then, in a row*, come the phase with its tasks, that the plan is also paused, the pull request, the whole duration, and the epic. When it is narrow, they give way from the end: the epic, the whole duration, the pull request, that it is also paused, the tasks, the phase.
@@ -282,7 +283,7 @@ A plan that is paused and also waits for an answer says that it waits. The pause
 
 * *One second, one part*: When several things go on at once, a second counts for the first of these that applies: the machine slept, waited for you, paused, CI and reviews, builds by plan-marshall, another plan, models worked, plan-marshall itself. So the parts add up to the whole duration. The list has another order: what you can change stands first.
 * *“Blocked” is you*: Only the first part is time in which nothing could go on without you. No other part is called blocked.
-* *An open wait counts*: It is counted from its start up to now, in the state, in the parts and in the whole. It has its time even where nobody records it once it is over.
+* *An open wait counts*: A wait that has a record is counted from its start up to now, in the state, in the parts and in the whole. A wait nobody records is named by no open wait: its time counts as not measured from its first second, and the state says that it waits (_A wait nobody recorded_).
 * *A row and the plan’s own page*: A row of a list says what the plan does or waits for, and since when. How long that may take, what runs beside it and which round it is stand on the plan’s own page.
 * *Not measured is a part*: What nobody recorded has a time of its own and names what is missing. It is never 0, and never counted as plan-marshall itself. Today there is no record of the waits for CI, reviewers, the merge queue, another plan and the limit of a provider, nor of a stall that no read of the runtime found, so it can be the largest part of a small plan (<<not-measured>>).
 * *Nothing waits*: Then the plan does something itself: _plan-marshall works_, with the time it has been in its state. A wait that was over within that state is part of this time.
@@ -378,7 +379,7 @@ The runtime does not record every wait yet: CI, reviewers, the merge queue, anot
 ----
 
 * The line below the part names what is missing (`unmeasured.reasons[]`). The list of the longest waits says so too: `Only waits with a record can stand here.`
-* A wait that is still open has its time all the same. Once it is over, its time moves to the part that was not measured.
+* A wait that has a record counts in its group while it is open. A wait nobody recorded counts as not measured from its first second.
 * Where nothing at all was recorded, the whole duration stands alone with the line `where the time went was not recorded`, without a bar.
 
 [#epic]

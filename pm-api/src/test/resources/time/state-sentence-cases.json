@@ -474,6 +474,86 @@
       "pausing": false,
       "also_paused": false,
       "time_from": "wait"
+    },
+    {
+      "name": "the state waits for something nobody recorded",
+      "phase_state": "running",
+      "wait": null,
+      "decision_known": false,
+      "unmeasured": true,
+      "key": "common.time.state.unrecorded",
+      "pausing": false,
+      "also_paused": false,
+      "time_from": "state"
+    },
+    {
+      "name": "no activity served and the state waits unrecorded",
+      "phase_state": null,
+      "wait": null,
+      "decision_known": false,
+      "unmeasured": true,
+      "key": "common.time.state.unrecorded",
+      "pausing": false,
+      "also_paused": false,
+      "time_from": "state"
+    },
+    {
+      "name": "a pausing plan whose state waits unrecorded",
+      "phase_state": "pausing",
+      "wait": null,
+      "decision_known": false,
+      "unmeasured": true,
+      "key": "common.time.state.unrecorded",
+      "pausing": true,
+      "also_paused": false,
+      "time_from": "state"
+    },
+    {
+      "name": "a paused plan says that it is paused, also where its state waits unrecorded",
+      "phase_state": "paused",
+      "wait": null,
+      "decision_known": false,
+      "unmeasured": true,
+      "key": "common.time.now.paused",
+      "pausing": false,
+      "also_paused": false,
+      "time_from": "state"
+    },
+    {
+      "name": "a plan that waits for you says so, also where its state waits unrecorded",
+      "phase_state": "waiting_for_you",
+      "wait": null,
+      "decision_known": false,
+      "unmeasured": true,
+      "key": "common.time.now.operator",
+      "pausing": false,
+      "also_paused": false,
+      "time_from": "state"
+    },
+    {
+      "name": "a held plan says that it is held, also where its state waits unrecorded",
+      "phase_state": "held",
+      "wait": null,
+      "decision_known": false,
+      "unmeasured": true,
+      "key": "common.time.state.held",
+      "pausing": false,
+      "also_paused": false,
+      "time_from": "hold"
+    },
+    {
+      "name": "an open wait speaks before what nobody recorded",
+      "phase_state": "running",
+      "wait": {
+        "group": "models",
+        "reason": "model_job"
+      },
+      "decision_known": false,
+      "unmeasured": true,
+      "key": "common.time.now.models",
+      "pausing": false,
+      "also_paused": false,
+      "time_from": "wait"
     }
   ]
 }

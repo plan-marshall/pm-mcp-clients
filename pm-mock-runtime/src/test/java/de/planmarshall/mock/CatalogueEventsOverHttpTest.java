@@ -11,6 +11,7 @@ package de.planmarshall.mock;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -18,6 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -336,6 +338,34 @@ class CatalogueEventsOverHttpTest {
                 assertWaitChanged(next(events), "offline-queue", "2026-11-03T12:27:48Z", Map.of(
                         "group", "other_work", "reason", "merge_mutex", "since", "2026-11-03T12:27:48Z"));
                 assertWaitChanged(next(events), "conflict-rules", "2026-11-03T12:23:53Z", Map.of());
+            }
+        }
+
+        @Test
+        @DisplayName("says unmeasured, and names no wait, where the plan's state waits for something nobody recorded")
+        void unrecorded() throws Exception {
+            try (var runtime = new Runtime(StandardScenarios.TYPICAL_RUN + "#finalize.concurrent-wait");
+                 var exchange = runtime.stream()) {
+                var events = exchange.events();
+
+                assertEquals(200, runtime.act("POST", "/mock/goto/time.unmeasured-running", "{}"));
+
+                var changed = new LinkedHashMap<String, Map<String, Object>>();
+                for (var count = 0; count < 3; count++) {
+                    var event = next(events);
+                    assertEquals("plan.wait_changed", event.event());
+                    changed.put(JsonTree.string(dataOf(event), "plan_id"), dataOf(event));
+                }
+                var checks = changed.get("offline-queue");
+                assertAll(
+                        () -> assertEquals(Set.of("offline-queue", "conflict-rules", "sync-status-view"),
+                                changed.keySet()),
+                        () -> assertEquals(Boolean.TRUE, checks.get("unmeasured")),
+                        () -> assertEquals("2026-11-03T10:53:30Z", JsonTree.string(checks, "state_entered_at")),
+                        () -> assertEquals(Set.of("plan_id", "state_entered_at", "unmeasured"), payloadMembers(checks)),
+                        () -> assertEquals(Boolean.TRUE, changed.get("sync-status-view").get("unmeasured")),
+                        () -> assertFalse(changed.get("conflict-rules").containsKey("unmeasured"),
+                                "a plan whose wait has a record names the wait"));
             }
         }
 

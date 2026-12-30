@@ -18,7 +18,8 @@ from simulation import START, exact
 # PLAN-CL-111). The runtime's own time is what is left where nothing waits.
 GROUPS = ("asleep", "operator", "paused", "external", "build", "other_work", "models", "runtime")
 GROUP_OF = {
-    "asleep": "asleep", "operator_wait": "operator", "integrity_hold": "operator", "paused": "paused", "ci": "external",
+    "asleep": "asleep", "operator_wait": "operator", "integrity_hold": "operator", "condition_hold": "operator",
+    "stalled": "operator", "paused": "paused", "ci": "external",
     "merge_queue": "external", "review_bot_window": "external", "provider_rate_limit": "external", "build": "build",
     "merge_mutex": "other_work", "prerequisite": "other_work", "model_job": "models", "git": "runtime",
     "server_retry": "runtime",
@@ -26,8 +27,8 @@ GROUP_OF = {
 # The kinds the contract of the local API gives what a wait waits for, where the story names it otherwise:
 # the checks, the analysis and the merge queue are those of a pull request, and a review is its reviewer's.
 SUBJECT_KIND = {"checks": "pr", "analysis": "pr", "queue": "pr", "review": "reviewer"}
-# The reasons the runtime writes no record for yet: such a wait is known while it is open, and its time is unmeasured
-# once it is over.
+# The reasons the runtime writes no record for yet: no wait names such a one, also while it is open. The state then
+# says `unmeasured`, and its time is unmeasured from the first second.
 UNRECORDED = frozenset(("ci", "merge_queue", "merge_mutex", "provider_rate_limit", "prerequisite", "review_bot_window"))
 # Two more ways into the landing, for a plan that is given up before it, and the phases of the other lane, which stand
 # in the process until the lane is chosen: nothing below them is served before one is entered.
@@ -94,6 +95,15 @@ class Cut:
         return sorted((w for w in self.started(self.run.waits) if self.is_open(w)),
                       key=lambda w: (GROUPS.index(GROUP_OF[w["reason"]]), w["start"]))
 
+    def known_waits(self):
+        """The open waits a writer recorded: what `now` and a row name."""
+        return [w for w in self.open_waits() if w["reason"] not in self.unrecorded]
+
+    def waits_unrecorded(self):
+        """Whether the wait that counts the present second has no record: no wait then names it."""
+        waits = self.open_waits()
+        return bool(waits) and waits[0]["reason"] in self.unrecorded
+
     def operator_waits(self):
         return [w for w in self.open_waits() if GROUP_OF[w["reason"]] == "operator"]
 
@@ -128,8 +138,8 @@ class Cut:
                 for start, end in _without((w["start"], self._end(w)), nights if w["reason"] != "asleep" else [])]
 
     def is_recorded(self, row):
-        """A wait that is open is read from the state the plan stands in, whether or not a record will follow."""
-        return row["open"] or row["reason"] not in self.unrecorded
+        """A wait a writer recorded. One without a record counts as unmeasured from its first second."""
+        return row["reason"] not in self.unrecorded
 
     def divided(self, spans):
         """The spans in their parts: each instant counted once, in the first group that covers it.
@@ -184,7 +194,7 @@ class Cut:
         result |= {"as_of": instant(self.at), "total_seconds": self.total}
         if not self.ended:
             result["now"] = {"node_id": self.current["node"], "entered_at": instant(self.current["start"]),
-                             "waits": [self._wait(w) for w in self.open_waits()]}
+                             **self._unmeasured(), "waits": [self._wait(w) for w in self.known_waits()]}
         return result | self.divided([(self.run.start, self.at)]) | {"reasons": self._reasons(),
                                                                      "phases": self._phases()}
 
@@ -229,11 +239,14 @@ class Cut:
 
     def short_time(self):
         """The short form for a row of running work."""
-        waits, result = self.open_waits(), {"state_entered_at": instant(self.current["start"])}
+        waits, result = self.known_waits(), {"state_entered_at": instant(self.current["start"])}
         if waits:
             first = self._wait(waits[0])
             result["wait"] = {name: first[name] for name in ("group", "reason", "since")}
-        return result
+        return result | self._unmeasured()
+
+    def _unmeasured(self):
+        return {"unmeasured": True} if self.waits_unrecorded() else {}
 
     # --- the process
 
@@ -272,7 +285,7 @@ class Cut:
         jobs = [j for j in self.run.jobs if j["node"] == node_id and j["queued"] <= self.at and not j["beside"]]
         if jobs:
             node["leaf_job"] = self._leaf_job(jobs[-1])
-        subjects = [wait["subject"] or {} for wait in self.open_waits() if wait["node"] == node_id]
+        subjects = [wait["subject"] or {} for wait in self.known_waits() if wait["node"] == node_id]
         waits = [subject["title"] for subject in subjects if "title" in subject]
         if waits:
             node["waits_for"] = " · ".join(waits)
@@ -443,7 +456,7 @@ class Cut:
                 for job in self.running_jobs()]
         waits = [{"wait_id": wait["id"], "node_id": wait["node"], "reason": wait["reason"],
                   "elapsed_seconds": int(self.at - wait["start"]), "expected_seconds": wait["expected"]}
-                 for wait in self.open_waits() if wait["expected"]]
+                 for wait in self.known_waits() if wait["expected"]]
         return result | ({"running_jobs": jobs} if jobs else {}) | ({"open_waits": waits} if waits else {})
 
     # --- the timeline
@@ -507,7 +520,7 @@ class Cut:
             yield attempt["offered"], 3, f"{attempt['id']}#{attempt['re_offers'] + 1}", facts
 
     def _waits(self):
-        for wait in self.open_waits():
+        for wait in self.known_waits():
             yield wait["start"], 4, wait["id"], {
                 "at": instant(wait["start"]), "kind": "wait", "node_id": wait["node"], "reason": wait["reason"],
                 "open": True}

@@ -149,7 +149,8 @@ public enum EventName {
     PHASE_CHANGED("phase.changed", List.of(Member.PLAN_ID, "phase", "phase_entered_at"), RUNTIME, PLAN, EPIC),
 
     /** A wait of a plan opened or closed. */
-    PLAN_WAIT_CHANGED("plan.wait_changed", List.of(Member.PLAN_ID, "state_entered_at", "wait"), RUNTIME, PLAN, EPIC),
+    PLAN_WAIT_CHANGED("plan.wait_changed", List.of(Member.PLAN_ID, "state_entered_at", "wait", "unmeasured"), RUNTIME,
+            PLAN, EPIC),
 
     /** A plan's activity changed. */
     ACTIVITY_CHANGED("activity.changed", List.of(Member.PLAN_ID, "activity", "point"), RUNTIME, PLAN, EPIC),
