@@ -25,6 +25,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
@@ -212,7 +213,7 @@ class ReportsFullScreenTest {
     private final List<String> readIds = Collections.synchronizedList(new ArrayList<>());
     private final List<String> bulkReads = Collections.synchronizedList(new ArrayList<>());
     private final AtomicBoolean failReads = new AtomicBoolean(false);
-    private final List<String> requested = Collections.synchronizedList(new ArrayList<>());
+    private final List<String> requested = new CopyOnWriteArrayList<>();
 
     @BeforeEach
     void setUp() throws IOException {

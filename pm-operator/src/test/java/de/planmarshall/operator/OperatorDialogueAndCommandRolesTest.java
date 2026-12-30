@@ -748,8 +748,10 @@ class OperatorDialogueAndCommandRolesTest {
         assertAll(
                             () -> assertTrue(coloured.contains("\u001b[32m✓\u001b[0m Version check completed"),
                                                 "expected DONE on the check glyph: " + coloured),
-                            () -> assertFalse(coloured.contains("\u001b[31m"),
-                                                "danger text without a leading glyph stays default: " + coloured),
+                            () -> assertEquals(1, coloured.split("\u001b\\[31m", -1).length - 1,
+                                                "danger is on one glyph alone: " + coloured),
+                            () -> assertTrue(coloured.contains("\u001b[31m\u2717\u001b[0m --now cannot be combined"),
+                                                "the usage error's glyph carries the role, its words stay default: " + coloured),
                             () -> assertFalse(coloured.contains("\u001b[33m"),
                                                 "attention text without a leading glyph stays default: " + coloured),
                             () -> assertFalse(coloured.contains("\u001b[36m"),

@@ -390,7 +390,7 @@ class WebDevicesCommandTest {
         assertAll(
                             () -> assertEquals(0, code, err.toString()),
                             () -> assertTrue(out.toString().contains("Paired devices"), out.toString()),
-                            () -> assertTrue(out.toString().contains("act on one: web devices revoke <n>"), out.toString()));
+                            () -> assertTrue(out.toString().contains("act on one: pm-operator web devices revoke <n>"), out.toString()));
     }
 
     @Test

@@ -280,13 +280,15 @@ class RefusalCauseAndCommandTest {
         @Test
         @DisplayName("a local refusal prints its own line and no general lines below it (CR2-216)")
         void localRefusalIsOneLine() throws Exception {
-            serve((_, response) -> response.send(500, null, ""));
+            // An answer without candidates is a state this client finds itself: reports read without
+            // ids, the case this test had, is a usage error since the merge (CC-076).
+            serve((_, response) -> response.json(200, "{}"));
 
-            var code = execute("reports", "read");
+            var code = execute("sweep");
 
             assertAll(
                                 () -> assertEquals(1, code, errText()),
-                                () -> assertEquals("\u2717 Give the report ids, or --all.", errLine())
+                                () -> assertEquals("\u2717 The runtime did not report the sweep's candidates.", errLine())
             );
         }
 
