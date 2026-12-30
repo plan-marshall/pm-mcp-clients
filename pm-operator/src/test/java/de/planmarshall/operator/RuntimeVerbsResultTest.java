@@ -14,6 +14,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import de.cuioss.test.generator.Generators;
+import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
@@ -26,8 +28,11 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Objects;
 import java.util.stream.Stream;
-
 import org.jspecify.annotations.Nullable;
+
+import de.planmarshall.api.testsupport.FakeRuntimeServer;
+import de.planmarshall.api.testsupport.RuntimeFixture;
+
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -38,11 +43,7 @@ import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-
-import de.cuioss.test.generator.Generators;
-import de.cuioss.test.generator.junit.EnableGeneratorController;
-import de.planmarshall.api.testsupport.FakeRuntimeServer;
-import de.planmarshall.api.testsupport.RuntimeFixture;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * What the runtime verbs print when the runtime accepted an act ({@code 25-system.adoc}): a
@@ -278,11 +279,11 @@ class RuntimeVerbsResultTest {
 
     @ParameterizedTest(name = "runtime {0}")
     @CsvSource(delimiter = '|', value = {
-        "stop --withdraw --now | --withdraw takes no --when-done, --drain or --now.",
-        "upgrade --check --withdraw | Give one of <version>, --check, --withdraw or --notes.",
-        "upgrade --withdraw 1.2.3 | Give one of <version>, --check, --withdraw or --notes.",
-        "upgrade --notes 1.2.3 --now | --notes takes no --when-done, --drain or --now.",
-        "stop --now --when-done | --now cannot be combined with --drain or --when-done."})
+                        "stop --withdraw --now | --withdraw takes no --when-done, --drain or --now.",
+                        "upgrade --check --withdraw | Give one of <version>, --check, --withdraw or --notes.",
+                        "upgrade --withdraw 1.2.3 | Give one of <version>, --check, --withdraw or --notes.",
+                        "upgrade --notes 1.2.3 --now | --notes takes no --when-done, --drain or --now.",
+                        "stop --now --when-done | --now cannot be combined with --drain or --when-done."})
     @DisplayName("forms that exclude each other are a usage error that sends nothing")
     void formsThatExcludeEachOtherAreRefused(String line, String refusal) throws Exception {
         serve();
@@ -298,7 +299,7 @@ class RuntimeVerbsResultTest {
     }
 
     @ParameterizedTest(name = "runtime upgrade {0}")
-    @CsvSource({"--notes", "--withdraw"})
+    @ValueSource(strings = {"--notes", "--withdraw"})
     @DisplayName("without a runtime the verb starts one on demand, as every verb outside the closed list does")
     void withoutARuntimeTheVerbStartsOne(String option) throws Exception {
         Files.delete(fixture.paths().runtimeRecord());

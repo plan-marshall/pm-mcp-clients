@@ -21,6 +21,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import org.jline.reader.LineReader;
 import org.jline.terminal.impl.DumbTerminal;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -39,7 +40,7 @@ class LineReadersTest {
 
     @Test
     @DisplayName("a backslash stays in the line")
-    void keepsTheBackslash() throws IOException {
+    void keepsTheBackslash() throws Exception {
         var path = "C:\\temp\\" + word;
         var reader = LineReaders.on(typing("fix " + path + "\n"));
 
@@ -50,7 +51,7 @@ class LineReadersTest {
 
     @Test
     @DisplayName("!! is no reference to the line before")
-    void keepsTheExclamationMarks() throws IOException {
+    void keepsTheExclamationMarks() throws Exception {
         var reader = LineReaders.on(typing(first + "\n" + word + " !!\n"));
 
         var before = reader.readLine();
@@ -63,7 +64,7 @@ class LineReadersTest {
 
     @Test
     @DisplayName("the builder for the console carries the same rule")
-    void theBuilderCarriesTheRule() throws IOException {
+    void theBuilderCarriesTheRule() throws Exception {
         var reader = LineReaders.builder(typing("")).build();
 
         assertTrue(reader.isSet(LineReader.Option.DISABLE_EVENT_EXPANSION));

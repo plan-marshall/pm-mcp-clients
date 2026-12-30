@@ -123,7 +123,7 @@ final class ConsoleWebVerbs {
         var paired = pairedBrowser();
         var line = paired != null
                             ? MessageCatalogue.format(locale, "operator.entry.web_app_paired",
-                                                Map.of("url", appUrl(), "label", TerminalSanitizer.sanitizeLine(paired)))
+                            Map.of("url", appUrl(), "label", TerminalSanitizer.sanitizeLine(paired)))
                             : MessageCatalogue.format(locale, "operator.entry.web_access", Map.of("url", appUrl()));
         out.println(OperatorStyle.paintByLeadingGlyph(line, OperatorStyle.of(context)));
         var pairing = open.get();
@@ -197,7 +197,10 @@ final class ConsoleWebVerbs {
      * where none is sent, the line claims no copy (03-dialogues.adoc, <em>Copying</em>).
      */
     private void copyText(String text, PrintWriter out, Terminal terminal) {
-        out.println(text);
+        // What is selected above its line is one logical line: the writer never breaks it.
+        var whole = AsciiOutput.verbatim(out);
+        whole.println(text);
+        whole.flush();
         if (TerminalCapability.forEnvironment(context.isInteractiveTerminal(), context.environment(),
                             terminal.getType()).oscEnabled()) {
             out.print(OSC_52_START + Base64.getEncoder().encodeToString(text.getBytes(StandardCharsets.UTF_8))

@@ -2043,7 +2043,7 @@ public final class ConfigCommand implements Callable<Integer> {
             if (aspect != null) {
                 return MessageCatalogue.format(locale, "operator.consents.step_numbered", Map.of(
                                     "step", aspect.step(),
-                                    "total", OnboardingAspect.values().length,
+                                    "total", OnboardingAspect.FIRST_RUN_STEPS,
                                     "name", MessageCatalogue.format(locale, aspect.stepNameKey(), Map.of())));
             }
             return switch (kind) {

@@ -810,7 +810,7 @@ class ControlDialoguesTest {
 
     @ParameterizedTest(name = "plan named: {0}")
     @CsvSource({"true, 'Ends plan %s; it cannot be continued. The epic stays held until you unblock it.'",
-        "false, 'Ends the plan; it cannot be continued. The epic stays held until you unblock it.'"})
+                        "false, 'Ends the plan; it cannot be continued. The epic stays held until you unblock it.'"})
     @DisplayName("ending a plan through an epic's hold names the plan and what the epic does, before it asks")
     void epicHoldNamesWhatFollowsTheEndOfItsPlan(boolean named, String sentence) throws Exception {
         var plan = "p-" + Generators.letterStrings(4, 8).next().toLowerCase(Locale.ROOT);
@@ -856,9 +856,9 @@ class ControlDialoguesTest {
 
     @ParameterizedTest(name = "{0} / {1}")
     @CsvSource({"en, operator.actions.hold.confirm_accept, the epic goes on with it, the plan",
-        "en, operator.actions.hold.confirm_cancel_run, the epic takes the cancelled run, the plan",
-        "de, operator.actions.hold.consent_explain, das Epic bleibt aufgehalten, der Plan",
-        "de, operator.actions.hold.left_held, Es wird noch aufgehalten., ihn"})
+                        "en, operator.actions.hold.confirm_cancel_run, the epic takes the cancelled run, the plan",
+                        "de, operator.actions.hold.consent_explain, das Epic bleibt aufgehalten, der Plan",
+                        "de, operator.actions.hold.left_held, Es wird noch aufgehalten., ihn"})
     @DisplayName("the texts of a hold speak of the epic where an epic is held")
     void holdTextsSpeakOfTheEpic(String locale, String key, String expected, String absent) {
         var text = MessageCatalogue.format(locale, key, Map.of("kind", "epic", "plan", "e"));

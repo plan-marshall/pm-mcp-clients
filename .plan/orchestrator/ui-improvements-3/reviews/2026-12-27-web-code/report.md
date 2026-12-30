@@ -948,7 +948,7 @@ cluster none
 
 ## Baseline
 
-None: the call gave `baseline=none`, and this is the first run of the `WC-` series, so the ids run from `WC-001`. The older reports of the web client (the `UA-` report of the old skill directly in `.plan/temp/ui-audit/`, the `WR2-` findings in `.plan/orchestrator/ui-improvements-2/reviews/02-second-ui-review/findings.md`) were **not** reconciled id by id. Where a second-look reader met an old id on its own, it is named in the finding's `Old id` line: WR2-021 (failed settings read told as empty), WR2-014 and WR2-016 (the harness add screens), WR2-095 (the epic's empty workstreams text). They are still open at the pin. The next `WC-` run owes the reconciling of the rest.
+None: the call gave `baseline=none`, and this is the first run of the `WC-` series, so the ids run from `WC-001`. The older reports of the web client (the `UA-` report of the old skill directly in `.plan/temp/ui-audit/`, the `WR2-` findings in `.plan/archived-orchestrators/ui-improvements-2/reviews/02-second-ui-review/findings.md`) were **not** reconciled id by id. Where a second-look reader met an old id on its own, it is named in the finding's `Old id` line: WR2-021 (failed settings read told as empty), WR2-014 and WR2-016 (the harness add screens), WR2-095 (the epic's empty workstreams text). They are still open at the pin. The next `WC-` run owes the reconciling of the rest.
 
 ## Looked at and fine
 

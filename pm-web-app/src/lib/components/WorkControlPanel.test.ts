@@ -11,7 +11,9 @@ import {
   type WorkActions,
 } from '../api/client';
 import { PLAN_ACTS, EPIC_ACTS, handledActIds, tableActIds } from '../actions/byState';
-import { allowDictation } from '../test/voice';
+import { get } from 'svelte/store';
+import { runtimeStore } from '../stores/runtime';
+import { makeRuntimeState } from '../test/runtimeState';
 
 /**
  * `WorkControlPanel` (UC-CTL-1..5, UX-P-04): it draws the acts the state offers through
@@ -1150,416 +1152,85 @@ describe('WorkControlPanel component', () => {
     });
   });
 
-  it('opens the chat of a plan and sends a message', async () => {
-    vi.spyOn(apiClient, 'getChat').mockResolvedValue({
-      chat_id: 'C-0001',
-      subject_id: 'fix-relay',
-      subject_kind: 'plan',
-      role: 'replan',
-      scope: 'plan',
-      state: 'chat.turn',
-      turns: [],
-      proposal: null,
-    });
-    const turn = vi.spyOn(apiClient, 'chatWithSubject').mockResolvedValue({
-      chat_id: 'C-0001',
-      subject_id: 'fix-relay',
-      subject_kind: 'plan',
-      role: 'replan',
-      scope: 'plan',
-      state: 'chat.read-back',
-      turns: [
-        { role: 'operator', text: 'Can the test cover SSE?', at: 'now', untrusted: false },
-        { role: 'replan', text: 'Yes: a second test.', at: 'now', untrusted: false },
-      ],
-      proposal: {
-        turn_id: 'T-0003',
-        summary: 'a test per transport',
-        before: 'one transport',
-        after: 'websocket and SSE',
-        applies: 'chat.applies.after_task',
-      },
+  describe('the chat act', () => {
+    beforeEach(() => {
+      window.history.replaceState({}, '', '/');
+      runtimeStore.set(makeRuntimeState({ currentRoute: 'overview', chatOpen: false }));
     });
 
-    render(WorkControlPanel, { props: { subjectId: 'fix-relay', subjectKind: 'plan' } });
-
-    await fireEvent.click(await screen.findByTestId('action-chat'));
-    await fireEvent.input(await screen.findByTestId('chat-input'), {
-      target: { value: 'Can the test cover SSE?' },
-    });
-    await fireEvent.click(screen.getByTestId('chat-send'));
-
-    await waitFor(() => {
-      expect(turn).toHaveBeenCalledWith('fix-relay', 'Can the test cover SSE?');
-    });
-    // The reply the client read is drawn, and the proposal it made is the panel's own card.
-    expect(await screen.findByTestId('chat-transcript')).toHaveTextContent('Yes: a second test.');
-    expect(screen.getByTestId('chat-proposal-after')).toHaveTextContent('websocket and SSE');
-  });
-
-  it('answers the chat proposal after a message, by the proposal’s own turn', async () => {
-    vi.spyOn(apiClient, 'getChat').mockResolvedValue({
-      chat_id: 'C-0001',
-      subject_id: 'fix-relay',
-      subject_kind: 'plan',
-      role: 'replan',
-      scope: 'plan',
-      state: 'chat.read-back',
-      turns: [{ role: 'operator', text: 'Add SSE', at: 'now', untrusted: false }],
-      proposal: {
-        turn_id: 'T-0003',
-        summary: 'a test per transport',
-        after: 'websocket and SSE',
-      },
-    });
-    const accept = vi.spyOn(apiClient, 'answerSubjectChatProposal').mockResolvedValue({
-      chat_id: 'C-0001',
-      subject_id: 'fix-relay',
-      subject_kind: 'plan',
-      role: 'replan',
-      scope: 'plan',
-      state: 'chat.turn',
-      turns: [{ role: 'operator', text: 'Add SSE', at: 'now', untrusted: false }],
-      proposal: null,
-    });
-
-    render(WorkControlPanel, { props: { subjectId: 'fix-relay', subjectKind: 'plan' } });
-
-    await fireEvent.click(await screen.findByTestId('action-chat'));
-    await fireEvent.click(await screen.findByTestId('chat-accept'));
-
-    await waitFor(() => {
-      expect(accept).toHaveBeenCalledWith('fix-relay', 'T-0003', true);
-    });
-    // The answered proposal is gone with the answer: the runtime keeps it in the resource.
-    await waitFor(() => {
-      expect(screen.queryByTestId('chat-proposal')).not.toBeInTheDocument();
-    });
-  });
-
-  /**
-   * @param overrides fields the test names
-   * @returns the ended plan's chat as the mock serves it: scope `archive`, its transcript kept
-   */
-  function endedPlanChat(overrides: Record<string, unknown> = {}) {
-    const proposal = (overrides.proposal ?? null) as { turn_id?: string; summary?: string } | null;
-    const turns: Array<Record<string, unknown>> = [
+    it.each([
       {
-        turn_id: 'T-0206',
-        kind: 'message',
-        author: 'operator',
-        status: 'complete',
-        format: 'plain',
-        untrusted: false,
-        model: null,
-        text: 'Why was it cancelled?',
-        steps: [],
-        refs: [],
-        at: '2026-10-14T10:00:00Z',
-        reason: null,
-        lines: [],
+        name: 'a plan in a host without a chat column',
+        props: { subjectId: 'fix-relay', subjectKind: 'plan' as const },
+        address: '/plans/fix-relay?chat=open',
       },
       {
-        turn_id: 'T-0207',
-        kind: 'message',
-        author: 'replan',
-        status: 'complete',
-        format: 'markdown',
-        untrusted: false,
-        model: 'sonnet',
-        text: 'You cancelled it: replaced by relay-v2.',
-        steps: [],
-        refs: [],
-        at: '2026-10-14T10:00:00Z',
-        reason: null,
-        lines: [],
+        name: 'an epic in a host without a chat column',
+        props: { subjectId: 'relay-hardening', subjectKind: 'epic' as const },
+        address: '/epics/relay-hardening?chat=open',
       },
-    ];
-    if (proposal?.turn_id) {
-      turns.push({
-        turn_id: proposal.turn_id,
-        kind: 'proposal',
-        author: 'replan',
-        status: 'complete',
-        format: 'plain',
-        untrusted: false,
-        model: 'sonnet',
-        text: proposal.summary ?? '',
-        steps: [],
-        refs: [],
-        at: '2026-10-14T10:00:00Z',
-        reason: null,
-        lines: [],
+      {
+        name: 'an ended plan in a host without a chat column',
+        props: { subjectId: 'codeberg-issues', subjectKind: 'plan' as const, ended: true },
+        address: '/plans/codeberg-issues?chat=open',
+      },
+      {
+        name: 'an ended epic in a host without a chat column',
+        props: { subjectId: 'relay-hardening', subjectKind: 'epic' as const, ended: true },
+        address: '/epics/relay-hardening?chat=open',
+      },
+    ])('opens the page with its chat for $name, and draws no chat itself', async ({ props, address }) => {
+      const request = vi.spyOn(apiClient, 'request');
+
+      render(WorkControlPanel, { props: { ...props, projectId: 'pm-mcp-clients' } });
+      await fireEvent.click(await screen.findByTestId('action-chat'));
+
+      await waitFor(() =>
+        expect(window.location.pathname + window.location.search).toBe(address),
+      );
+      expect(get(runtimeStore).chatOpen).toBe(true);
+      // The chat stands beside its subject on that page: the panel reads none and draws none.
+      expect(screen.queryByTestId('chat')).toBeNull();
+      expect(request.mock.calls.filter(([, path]) => String(path).endsWith('/chat'))).toEqual([]);
+    });
+
+    it('keeps how the plan ended when the chat act opens the page of an ended plan', async () => {
+      const endedPlan = { plan_id: 'codeberg-issues', outcome: 'merged' } as NonNullable<
+        ReturnType<typeof makeRuntimeState>['selectedPlanEnded']
+      >;
+      runtimeStore.update((state) => ({ ...state, selectedPlanEnded: endedPlan }));
+
+      render(WorkControlPanel, {
+        props: {
+          subjectId: 'codeberg-issues',
+          subjectKind: 'plan',
+          ended: true,
+          projectId: 'pm-mcp-clients',
+        },
       });
-    }
-    return {
-      id: 'C-0003',
-      subject: { kind: 'plan', id: 'codeberg-issues' },
-      role: { name: 'replan', model: 'sonnet' },
-      scope: 'archive',
-      state: 'chat.turn',
-      context: { knows: [], as_of: '2026-10-14T10:00:00Z' },
-      proposal: null,
-      turns,
-      before: null,
-      ...overrides,
-    };
-  }
+      await fireEvent.click(await screen.findByTestId('action-chat'));
 
-  /**
-   * @param overrides fields the test names
-   * @returns the open follow-up proposal an ended work's chat carries
-   */
-  function followUpProposal(overrides: Record<string, unknown> = {}) {
-    return {
-      turn_id: 'T-0208',
-      reply_turn_id: 'T-0207',
-      kind: 'follow_up',
-      summary: 'A follow-up plan',
-      applies: null,
-      before: null,
-      after: 'Add the Codeberg issue provider on top of relay-v2.',
-      state: 'open',
-      finding: null,
-      ...overrides,
-    };
-  }
-
-  it('draws the shared chat of ended work, and answers a message in it', async () => {
-    let emit: (event: string, data: unknown) => void = () => {};
-    vi.spyOn(apiClient, 'subscribePathEvents').mockImplementation((_path, onEvent) => {
-      emit = onEvent as (event: string, data: unknown) => void;
-      return () => {};
-    });
-    const request = vi.spyOn(apiClient, 'request').mockImplementation((_method, path) => {
-      const target = String(path);
-      if (target === '/api/v1/plans/codeberg-issues/chat') {
-        return Promise.resolve(endedPlanChat()) as never;
-      }
-      if (target === '/api/v1/plans/codeberg-issues/chat/turns') {
-        return Promise.resolve({ turn_id: 'T-0209' }) as never;
-      }
-      return Promise.resolve({}) as never;
+      await waitFor(() => expect(get(runtimeStore).chatOpen).toBe(true));
+      expect(window.location.pathname).toBe('/plans/codeberg-issues');
+      expect(get(runtimeStore).selectedPlanEnded).toEqual(endedPlan);
     });
 
-    render(WorkControlPanel, {
-      props: {
-        subjectId: 'codeberg-issues',
-        subjectKind: 'plan',
-        projectId: 'pm-mcp-clients',
-        ended: true,
-      },
+    it.each([
+      { name: 'running work', ended: false },
+      { name: 'ended work', ended: true },
+    ])('hands the chat of $name to the page that hosts the panel', async ({ ended }) => {
+      const onChat = vi.fn();
+
+      render(WorkControlPanel, {
+        props: { subjectId: 'fix-relay', subjectKind: 'plan', ended, onChat },
+      });
+      await fireEvent.click(await screen.findByTestId('action-chat'));
+
+      expect(onChat).toHaveBeenCalledTimes(1);
+      // The page's own column shows the chat: the address is the page's to write.
+      expect(window.location.pathname + window.location.search).toBe('/');
+      expect(screen.queryByTestId('chat')).toBeNull();
     });
-
-    await fireEvent.click(await screen.findByTestId('action-chat'));
-
-    // The transcript the archive keeps stands in the shared chat, not an empty one-card dialogue.
-    expect(await screen.findByTestId('chat')).toBeInTheDocument();
-    expect(await screen.findByText('You cancelled it: replaced by relay-v2.')).toBeInTheDocument();
-
-    const composer = screen.getByRole('textbox', { name: 'Your message' });
-    await fireEvent.input(composer, { target: { value: 'What would a new attempt need?' } });
-    await fireEvent.click(screen.getByRole('button', { name: 'Send' }));
-    await waitFor(() =>
-      expect(request).toHaveBeenCalledWith(
-        'POST',
-        '/api/v1/plans/codeberg-issues/chat/turns',
-        expect.objectContaining({ text: 'What would a new attempt need?' }),
-      ),
-    );
-
-    // The reply arrives through the subject's stream and stands in the transcript.
-    emit('chat.turn.completed', {
-      chat_id: 'C-0003',
-      turn_id: 'T-0210',
-      kind: 'message',
-      status: 'complete',
-      untrusted: false,
-      text: 'A regression test for the Codeberg provider.',
-      refs: [],
-      lines: [],
-    });
-    expect(
-      await screen.findByText('A regression test for the Codeberg provider.'),
-    ).toBeInTheDocument();
-  });
-
-  it('accepts the follow-up, names the project and keeps the chat going', async () => {
-    const onChanged = vi.fn();
-    vi.spyOn(apiClient, 'subscribePathEvents').mockImplementation(() => () => {});
-    const request = vi.spyOn(apiClient, 'request').mockImplementation((method, path) => {
-      const target = String(path);
-      if (method === 'GET' && target === '/api/v1/plans/codeberg-issues/chat') {
-        return Promise.resolve(
-          endedPlanChat({ proposal: followUpProposal() }),
-        ) as never;
-      }
-      if (method === 'POST' && target === '/api/v1/plans/codeberg-issues/chat/proposal/accept') {
-        return Promise.resolve(
-          endedPlanChat({ proposal: followUpProposal({ state: 'applied' }) }),
-        ) as never;
-      }
-      return Promise.resolve({}) as never;
-    });
-
-    render(WorkControlPanel, {
-      props: {
-        subjectId: 'codeberg-issues',
-        subjectKind: 'plan',
-        projectId: 'pm-mcp-clients',
-        ended: true,
-        onChanged,
-      },
-    });
-
-    await fireEvent.click(await screen.findByTestId('action-chat'));
-    const accept = await screen.findByRole('button', { name: 'Start a plan with it' });
-    const { sentFrom } = allowDictation();
-    const field = screen.getByRole('textbox', { name: 'Your message' });
-    expect((await sentFrom(field)).project).toBe('pm-mcp-clients');
-    // The ended work's own words for the two acts of the follow-up card.
-    expect(screen.getByRole('button', { name: 'Discard' })).toBeInTheDocument();
-    await fireEvent.click(accept);
-
-    await waitFor(() =>
-      expect(request).toHaveBeenCalledWith(
-        'POST',
-        '/api/v1/plans/codeberg-issues/chat/proposal/accept',
-        { turn_id: 'T-0208' },
-      ),
-    );
-    // The card folds into the notice, naming the project the start opens in.
-    expect(await screen.findByTestId('proposal-folded')).toHaveTextContent(
-      'A new plan is being started in pm-mcp-clients with this description',
-    );
-    expect(onChanged).toHaveBeenCalledTimes(1);
-    // The chat does not end: the transcript stays and the composer stays enabled.
-    expect(screen.getByText('You cancelled it: replaced by relay-v2.')).toBeInTheDocument();
-    expect(screen.getByRole('textbox', { name: 'Your message' })).not.toBeDisabled();
-  });
-
-  it('returns the focus to the chat act when the ended chat is hidden with Escape', async () => {
-    vi.spyOn(apiClient, 'subscribePathEvents').mockReturnValue(() => {});
-    vi.spyOn(apiClient, 'request').mockImplementation((method, path) => {
-      if (method === 'GET' && String(path) === '/api/v1/plans/codeberg-issues/chat') {
-        return Promise.resolve(endedPlanChat()) as never;
-      }
-      return Promise.resolve({}) as never;
-    });
-
-    render(WorkControlPanel, {
-      props: {
-        subjectId: 'codeberg-issues',
-        subjectKind: 'plan',
-        projectId: 'pm-mcp-clients',
-        ended: true,
-      },
-    });
-
-    const act = await screen.findByTestId('action-chat');
-    act.focus();
-    await fireEvent.click(act);
-    const chat = await screen.findByTestId('chat');
-
-    await fireEvent.keyDown(chat, { key: 'Escape' });
-
-    await waitFor(() => expect(screen.queryByTestId('chat')).toBeNull());
-    expect(document.activeElement).toBe(act);
-  });
-
-  it('tells the view once, never again, of a follow-up applied before the chat opened', async () => {
-    const onChanged = vi.fn();
-    vi.spyOn(apiClient, 'subscribePathEvents').mockImplementation(() => () => {});
-    vi.spyOn(apiClient, 'request').mockImplementation((method, path) => {
-      const target = String(path);
-      if (method === 'GET' && target === '/api/v1/plans/codeberg-issues/chat') {
-        return Promise.resolve(
-          endedPlanChat({ proposal: followUpProposal({ state: 'applied' }) }),
-        ) as never;
-      }
-      return Promise.resolve({}) as never;
-    });
-
-    render(WorkControlPanel, {
-      props: {
-        subjectId: 'codeberg-issues',
-        subjectKind: 'plan',
-        projectId: 'pm-mcp-clients',
-        ended: true,
-        onChanged,
-      },
-    });
-
-    await fireEvent.click(await screen.findByTestId('action-chat'));
-    expect(await screen.findByTestId('proposal-folded')).toHaveTextContent(
-      'A new plan is being started in pm-mcp-clients with this description',
-    );
-    // The start was opened before this chat opened: the view is not refreshed again for it.
-    expect(onChanged).not.toHaveBeenCalled();
-  });
-
-  it('shows a refused follow-up and keeps the proposal open', async () => {
-    vi.spyOn(apiClient, 'subscribePathEvents').mockImplementation(() => () => {});
-    vi.spyOn(apiClient, 'request').mockImplementation((method, path) => {
-      const target = String(path);
-      if (method === 'GET' && target === '/api/v1/plans/codeberg-issues/chat') {
-        return Promise.resolve(
-          endedPlanChat({ proposal: followUpProposal() }),
-        ) as never;
-      }
-      if (method === 'POST' && target === '/api/v1/plans/codeberg-issues/chat/proposal/accept') {
-        return Promise.reject(new Error('conflict')) as never;
-      }
-      return Promise.resolve({}) as never;
-    });
-
-    render(WorkControlPanel, {
-      props: {
-        subjectId: 'codeberg-issues',
-        subjectKind: 'plan',
-        projectId: 'pm-mcp-clients',
-        ended: true,
-      },
-    });
-
-    await fireEvent.click(await screen.findByTestId('action-chat'));
-    await fireEvent.click(await screen.findByRole('button', { name: 'Start a plan with it' }));
-
-    // The shared chat's own failure line states the refusal, and the card stays open.
-    expect(await screen.findByTestId('chat-act-failure')).toHaveTextContent(
-      'Could not accept the proposal.',
-    );
-    expect(screen.getByTestId('proposal-card')).toBeInTheDocument();
-  });
-
-  it('reads the chat of an ended epic by the epic, not by its project', async () => {
-    vi.spyOn(apiClient, 'subscribePathEvents').mockReturnValue(() => {});
-    const request = vi.spyOn(apiClient, 'request').mockImplementation((_method, path) => {
-      if (String(path) === '/api/v1/epics/relay-hardening/chat') {
-        return Promise.resolve(
-          endedPlanChat({
-            subject: { kind: 'epic', id: 'relay-hardening' },
-            role: { name: 'decompose', model: 'sonnet' },
-          }),
-        ) as never;
-      }
-      return Promise.resolve({}) as never;
-    });
-
-    render(WorkControlPanel, {
-      props: {
-        subjectId: 'relay-hardening',
-        subjectKind: 'epic',
-        projectId: 'pm-mcp-clients',
-        ended: true,
-      },
-    });
-
-    await fireEvent.click(await screen.findByTestId('action-chat'));
-
-    await waitFor(() =>
-      expect(request).toHaveBeenCalledWith('GET', '/api/v1/epics/relay-hardening/chat'),
-    );
   });
 
   it('reloads the actions when the subject changes', async () => {

@@ -39,8 +39,6 @@ import org.jline.reader.LineReaderBuilder;
 import org.jline.terminal.impl.DumbTerminal;
 
 import de.planmarshall.api.MachineApiPaths;
-import de.planmarshall.api.testsupport.FakeRuntimeServer;
-import de.planmarshall.api.testsupport.RuntimeFixture;
 import de.planmarshall.api.MachinePaths;
 import de.planmarshall.api.http.HttpResponse;
 import de.planmarshall.api.message.MessageCatalogue;
@@ -48,14 +46,16 @@ import de.planmarshall.api.overview.FindKind;
 import de.planmarshall.api.overview.FindMatch;
 import de.planmarshall.api.overview.FindPage;
 import de.planmarshall.api.overview.WorkLocation;
+import de.planmarshall.api.testsupport.FakeRuntimeServer;
+import de.planmarshall.api.testsupport.RuntimeFixture;
 import de.planmarshall.mock.MockRuntime;
 import de.planmarshall.mock.MockRuntimeConfig;
 import de.planmarshall.mock.StandardScenarios;
 import de.planmarshall.mock.runtime.MockTiming;
 
-import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -492,8 +492,8 @@ class FindCommandTest {
 
         @ParameterizedTest(name = "{0} {1}")
         @CsvSource({"PROJECT, add, project -- add", "PROJECT, release, project -- release",
-            "EPIC, next, epic -- next", "PLAN, cancel, plan -- cancel", "PLAN, -x, plan -- -x",
-            "PLAN, added, plan added"})
+                            "EPIC, next, epic -- next", "PLAN, cancel, plan -- cancel", "PLAN, -x, plan -- -x",
+                            "PLAN, added, plan added"})
         @DisplayName("writes an id that equals a subcommand of its verb, or begins with a dash, after --")
         void writesASubcommandIdAfterTheSeparator(FindKind kind, String id, String expected) {
             var match = new FindMatch(kind, id, Generators.letterStrings(4, 12).next(), null, null, null, false, null);

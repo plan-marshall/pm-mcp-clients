@@ -43,18 +43,63 @@ class OnboardingRecordsTest {
     class AspectTests {
 
         @Test
-        @DisplayName("carries the seven aspects in the fixed order of the first run")
+        @DisplayName("carries the seven aspects at their steps of the eight-step first run")
         void shouldCarrySevenAspectsInOrder() {
             var aspects = OnboardingAspect.values();
             assertEquals(7, aspects.length);
-            for (int i = 0; i < aspects.length; i++) {
-                assertEquals(i + 1, aspects[i].step(), "aspect " + aspects[i] + " must keep its step");
+            assertEquals(8, OnboardingAspect.FIRST_RUN_STEPS);
+            assertEquals(1, OnboardingAspect.LANGUAGE.step());
+            for (int i = 1; i < aspects.length; i++) {
+                // Step 2 is the ecosystems, which this catalogue does not carry yet.
+                assertEquals(i + 2, aspects[i].step(), "aspect " + aspects[i] + " must keep its step");
                 assertTrue(aspects[i].stepNameKey().startsWith("onboard.step."));
             }
+            assertEquals(OnboardingAspect.FIRST_RUN_STEPS, OnboardingAspect.PLANS.step());
             assertEquals(OnboardingAspect.HARNESSES, OnboardingAspect.parse("harness"));
             assertEquals(OnboardingAspect.PLANS, OnboardingAspect.parse("PLANS"));
             assertNull(OnboardingAspect.fromWire("nope"));
             assertThrows(IllegalArgumentException.class, () -> OnboardingAspect.parse("nope"));
+        }
+
+        @ParameterizedTest
+        @CsvSource({
+                "1,onboard.step.language",
+                "2,onboard.step.ecosystems",
+                "3,onboard.step.harnesses",
+                "4,onboard.step.models",
+                "5,onboard.step.roles",
+                "6,onboard.step.credentials",
+                "7,onboard.step.providers",
+                "8,onboard.step.plans"
+        })
+        @DisplayName("names every step of the first run by the design's number, the ecosystems among them")
+        void shouldNameEveryStepOfTheFirstRun(int step, String key) {
+            assertEquals(key, OnboardingAspect.stepNameKeyOf(step));
+        }
+
+        @Test
+        @DisplayName("names no step outside the first run, and carries no aspect for the ecosystems")
+        void shouldNameNoStepOutsideTheRun() {
+            assertNull(OnboardingAspect.stepNameKeyOf(0));
+            assertNull(OnboardingAspect.stepNameKeyOf(OnboardingAspect.FIRST_RUN_STEPS + 1));
+            assertNull(OnboardingAspect.ofStep(2));
+            assertEquals(OnboardingAspect.HARNESSES, OnboardingAspect.ofStep(3));
+        }
+
+        // Step 2, the ecosystems, was asked of nobody: before the harnesses the language, step 1, is
+        // the last one done.
+        @ParameterizedTest
+        @CsvSource({"LANGUAGE,0", "HARNESSES,1", "MODELS,3", "PLANS,7"})
+        @DisplayName("counts as done before an aspect the step of the aspect before it, never a step nobody was asked")
+        void shouldCountTheStepBeforeAnAspect(OnboardingAspect aspect, int done) {
+            assertEquals(done, aspect.stepBefore());
+        }
+
+        @ParameterizedTest
+        @CsvSource({"0,1", "1,3", "2,3", "3,4", "7,8", "8,8"})
+        @DisplayName("finds the step a run goes on with after the last one done: the next one that has an aspect")
+        void shouldFindTheStepARunGoesOnWith(int done, int next) {
+            assertEquals(next, OnboardingAspect.stepAfter(done));
         }
     }
 
@@ -364,7 +409,9 @@ class OnboardingRecordsTest {
             var parsed = MachineOnboardingState.fromJson(state.toJson());
 
             assertEquals(state, parsed);
-            assertEquals(2, parsed.completedSteps());
+            // The design's number of the last step done: the harnesses are step 3.
+            assertEquals(3, parsed.completedSteps());
+            assertEquals(0, new MachineOnboardingState("onboard.mode", null, List.of(), false, 1).completedSteps());
             assertFalse(parsed.completed());
         }
 
@@ -375,6 +422,13 @@ class OnboardingRecordsTest {
             assertEquals(OnboardingAspect.PLANS, MachineOnboardingState.aspectOf("defaults.review"));
             assertNull(MachineOnboardingState.aspectOf("onboard.completed"));
             assertTrue(new MachineOnboardingState("onboard.completed", null, List.of(), false, 1).completed());
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"github.consent", "github.check", "sonar.key", "providers.select"})
+        @DisplayName("takes the checks of the providers, whose ids start with the provider's name, as the providers' step")
+        void shouldTakeTheProviderChecksAsTheProviders(String stateId) {
+            assertEquals(OnboardingAspect.PROVIDERS, MachineOnboardingState.aspectOf(stateId));
         }
     }
 

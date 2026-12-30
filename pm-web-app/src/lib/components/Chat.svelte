@@ -197,6 +197,9 @@
   function kindMarkOf(kind: ChatTarget['kind']): Kind {
     switch (kind) {
       case 'epic':
+      case 'decomposition':
+      case 'register':
+      case 'item':
         return 'epic';
       case 'decision':
         return 'decision';
@@ -213,6 +216,12 @@
       case 'entry':
       case 'decision':
         return { kind: target.kind, id: target.id };
+      // A chat a state of the epic calls is about the epic until its own read names its subject.
+      case 'decomposition':
+      case 'register':
+        return { kind: 'epic', id: target.id };
+      case 'item':
+        return { kind: 'epic', id: target.epicId };
     }
   }
 
@@ -250,7 +259,16 @@
   let roleName = $derived(chatState.chat?.role.name ?? '');
   let roleModel = $derived(chatState.chat?.role.model ?? '');
   let subjectTitle = $derived(subject.title ?? subject.id);
-  let chatSubject = $derived(chatState.chat?.subject ?? toChatSubject(subject));
+  /**
+   * The subject a reference of the chat is opened below. A chat a state of the epic calls names its
+   * own subject by the epic's id and the path below it, which is no object with a page: its
+   * references stay those of the epic.
+   */
+  let chatSubject = $derived(
+    subject.kind === 'decomposition' || subject.kind === 'register' || subject.kind === 'item'
+      ? toChatSubject(subject)
+      : (chatState.chat?.subject ?? toChatSubject(subject)),
+  );
 
   const ACT_FAILURE_KEYS: Record<ChatAct, string> = {
     accept: 'control.chat.failed.accept',
@@ -586,7 +604,8 @@
   $effect(() => {
     // Accepting a follow-up opens the start of a new plan: the view that mounts the chat refreshes
     // what it lists, once per applied proposal. The first snapshot of a chat seeds the guard, so a
-    // follow-up already applied when the chat opens is not told again.
+    // follow-up already applied when the chat opens is not told again. Any other applied proposal
+    // changed the chat's subject, which the page that holds the store watches (`watchApplied`).
     const chat = chatState.chat;
     if (!chat) return;
     const proposal = chat.proposal;
@@ -618,6 +637,7 @@
   data-testid="chat"
   aria-label={$t('control.chat.title', { subject: subjectTitle, role: roleName || 'planner' })}
   tabindex="-1"
+  data-keeps-escape={refMenuOpen ? '' : undefined}
   onkeydown={handleChatKeydown}
 >
   <header class="chat__head">

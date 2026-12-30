@@ -15,6 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -26,25 +27,24 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.stream.Stream;
 import org.jline.terminal.impl.DumbTerminal;
+import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.testsupport.FakeRuntimeServer;
 import de.planmarshall.api.testsupport.RuntimeFixture;
-import org.jspecify.annotations.Nullable;
-import org.junit.jupiter.params.provider.CsvSource;
-import java.util.Objects;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import de.cuioss.test.generator.Generators;
-import org.junit.jupiter.params.provider.MethodSource;
-import org.junit.jupiter.params.ParameterizedTest;
-import java.util.stream.Stream;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import picocli.CommandLine;
 
@@ -219,10 +219,10 @@ class WebDevicesD5Test {
 
     @ParameterizedTest(name = "web devices {0}")
     @CsvSource(delimiter = '|', value = {
-        "revok 3 | revok is no action of web devices; it takes list, rename, revoke or listener-off.",
-        "list --all --yes | --others and --all go with revoke only.",
-        "rename dev-2 phone --others | --others and --all go with revoke only.",
-        "revoke --others --all --yes | --others and --all are mutually exclusive."})
+                        "revok 3 | revok is no action of web devices; it takes list, rename, revoke or listener-off.",
+                        "list --all --yes | --others and --all go with revoke only.",
+                        "rename dev-2 phone --others | --others and --all go with revoke only.",
+                        "revoke --others --all --yes | --others and --all are mutually exclusive."})
     @DisplayName("an action outside the four, and a scope without revoke or twice, is a usage error that sends nothing")
     void theActionIsAClosedSet(String line, String refusal) throws Exception {
         seed();

@@ -1,6 +1,7 @@
 <script lang="ts">
   import Button from '../../components/Button.svelte';
   import WizardFooter from '../../templates/WizardFooter.svelte';
+  import ScreenBack from './ScreenBack.svelte';
   import type { OnboardingScreenContext } from './screens';
 
   /**
@@ -20,26 +21,23 @@
 
   let { view, links = view.links, label = view.linkLabel, testid }: Props = $props();
 
-  const backLinks = $derived(links.filter((link) => link.id === 'back'));
   const acts = $derived(links.filter((link) => link.id !== 'back'));
 </script>
-
-{#snippet act(link: OnboardingScreenContext['links'][number])}
-  <Button
-    variant={link.isPrimary ? 'primary' : 'secondary'}
-    loading={view.busy}
-    data-testid={testid?.(link)}
-    onclick={() => view.onLink(link.id)}
-  >
-    {label(link.id)}
-  </Button>
-{/snippet}
 
 {#if links.length > 0}
   <WizardFooter class="state-card__actions">
     {#snippet back()}
-      {#each backLinks as link (link.id)}{@render act(link)}{/each}
+      <ScreenBack {view} {links} {label} {testid} />
     {/snippet}
-    {#each acts as link (link.id)}{@render act(link)}{/each}
+    {#each acts as link (link.id)}
+      <Button
+        variant={link.isPrimary ? 'primary' : 'secondary'}
+        loading={view.busy}
+        data-testid={testid?.(link)}
+        onclick={() => view.onLink(link.id)}
+      >
+        {label(link.id)}
+      </Button>
+    {/each}
   </WizardFooter>
 {/if}

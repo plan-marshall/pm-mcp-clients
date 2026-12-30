@@ -901,10 +901,25 @@ export interface FindPage {
   matches: FindMatch[];
 }
 
+/** One link of a state's operator envelope, in the order the runtime offers them. */
+export interface OperatorLink {
+  id?: string;
+  rel?: string;
+  /** Whether the runtime marks the link as the one to take by default. */
+  preselected?: boolean;
+}
+
+/** The operator envelope of a state: what kind of state it is, and the links it offers. */
+export interface OperatorEnvelope {
+  state?: { state_id?: string; kind?: string };
+  links?: OperatorLink[];
+}
+
 export interface StateRepresentation {
   scope?: string;
   state?: string;
   summary?: string;
+  operator?: OperatorEnvelope;
   links?: Record<string, HypermediaLink | string>;
   _links?: Record<string, HypermediaLink | string>;
   [key: string]: unknown;
@@ -1117,18 +1132,6 @@ export interface ReviewResource {
   state: string;
   drafted_plan?: DraftedPlan | null;
   read_back?: ReviewReadBack | null;
-}
-
-/** One chat of the planning role, about a plan, an epic, a decision, or a register. */
-export interface ChatReadBack {
-  chat_id: string;
-  subject_id: string;
-  subject_kind: string;
-  role: string;
-  scope: string;
-  state: string;
-  turns: ChatTurn[];
-  proposal?: ChatProposal | null;
 }
 
 export interface HoldRecord {
@@ -1792,10 +1795,18 @@ export interface OnboardingState {
   scope?: string;
   state?: string;
   summary?: string;
+  /**
+   * The number of the last step that is done, counted as the design numbers the steps: 1 to 8,
+   * the ecosystems being step 2 (`onboarding.adoc`, Step bar).
+   */
   completed_steps?: number;
   auto?: boolean;
   links?: Record<string, OnboardingLink>;
-  /** The recorded summary of each done step, keyed by step number (1 to 7). */
+  operator?: OperatorEnvelope;
+  /**
+   * The recorded summary of each done step, keyed by the design's step number (1 to 8); a step
+   * nothing was recorded for has no member.
+   */
   step_summaries?: Record<string, string>;
   /** The enrolled harnesses, with the name the model screens group by. */
   harnesses?: Array<Record<string, unknown>>;
@@ -1830,6 +1841,7 @@ export interface SpeechRole {
 
 export interface MachineSettingsAspectSummary {
   aspect: string;
+  /** The design's number of the aspect's step, 1 to 8 (`onboarding.adoc`, Step bar). */
   step: number;
   summary: string;
   current?: string;
@@ -2100,141 +2112,6 @@ export interface StartReadyResource {
   epic_auto_start_origin?: string | null;
   parallelization_scope?: number | null;
   overlap_max_files?: number | null;
-}
-
-export interface ChatTurn {
-  role: string;
-  text: string;
-  at: string;
-  untrusted: boolean;
-}
-
-export interface ChatProposal {
-  /** The proposal's turn, which accept and reject name. */
-  turn_id?: string;
-  summary: string;
-  before?: string | null;
-  after: string;
-  applies?: string | null;
-}
-
-/** The message keys of a step, a reason, a finding, or what the role knows, as the runtime sends them. */
-interface WireMessageText {
-  key: string;
-  args?: Record<string, string>;
-}
-
-/** One turn of a chat as the runtime writes it (`ChatTurn` of the B1 contract). */
-interface WireChatTurn {
-  turn_id: string;
-  kind: string;
-  author: string;
-  status: string;
-  format: string;
-  untrusted: boolean;
-  model?: string | null;
-  text: string;
-  steps: WireMessageText[];
-  refs: unknown[];
-  at: string;
-  reason?: WireMessageText | null;
-  lines?: unknown[];
-}
-
-/** The change a chat's role proposes, as the runtime writes it (`ChatProposal` of the B1 contract). */
-interface WireChatProposal {
-  turn_id: string;
-  reply_turn_id: string;
-  kind: string;
-  summary: string;
-  applies?: WireMessageText | null;
-  before?: string | null;
-  after?: string | null;
-  state: string;
-  finding?: WireMessageText | null;
-}
-
-/** A chat as the runtime writes it (`ChatResource`): the answer of every chat route but a turn. */
-interface WireChatResource {
-  id: string;
-  subject: { kind: string; id: string };
-  role: { name: string; model: string };
-  scope: string;
-  state: string;
-  context: { knows: WireMessageText[]; as_of: string };
-  proposal?: WireChatProposal | null;
-  turns: WireChatTurn[];
-  before?: string | null;
-}
-
-/** The `202` answer of `POST …/chat/turns`: the id of the operator's recorded turn. */
-interface WireChatTurnAccepted {
-  turn_id: string;
-}
-
-/** The author of the operator's own turns, as the runtime writes it. */
-const CHAT_AUTHOR_OPERATOR = 'operator';
-
-/** The kinds a turn must have to be a line of the transcript; a proposal is the panel's own. */
-const CHAT_TRANSCRIPT_KINDS = new Set(['message', 'notice']);
-
-/** The proposal state at which the runtime still takes an accept or a reject. */
-const CHAT_PROPOSAL_OPEN = 'open';
-
-/**
- * Maps a `ChatResource` to the chat the views read. This is the one place a plan's, an epic's, an
- * entry's or ended work's chat resource is read: the subject and the routed role flatten to the
- * names the panels show, a turn that is not a message or a notice stays out of the transcript, and
- * only an OPEN proposal is carried — the runtime keeps an answered one in the resource, and a panel
- * that read it would offer an answer the runtime refuses.
- *
- * @param resource the chat as the runtime writes it
- * @returns the chat the views show
- */
-export function normaliseChat(resource: WireChatResource): ChatReadBack {
-  const proposal = resource.proposal?.state === CHAT_PROPOSAL_OPEN ? resource.proposal : null;
-  return {
-    chat_id: resource.id,
-    subject_id: resource.subject.id,
-    subject_kind: resource.subject.kind,
-    role: resource.role.name,
-    scope: resource.scope,
-    state: resource.state,
-    turns: resource.turns
-      .filter((turn) => CHAT_TRANSCRIPT_KINDS.has(turn.kind))
-      .map((turn) => ({
-        role: turn.author,
-        text: turn.text,
-        at: turn.at,
-        untrusted: turn.untrusted,
-      })),
-    proposal: proposal
-      ? {
-          turn_id: proposal.turn_id,
-          summary: proposal.summary,
-          before: proposal.before ?? null,
-          after: proposal.after ?? '',
-          applies: proposal.applies?.key ?? null,
-        }
-      : null,
-  };
-}
-
-/**
- * Tells whether the role's reply to the operator's turn has settled.
- *
- * @param resource the chat as read
- * @param operatorTurnId the operator's turn the reply answers
- * @returns `true` once a turn after it is no longer being written
- */
-function chatReplySettled(resource: WireChatResource, operatorTurnId: string): boolean {
-  const answered = resource.turns.findIndex((turn) => turn.turn_id === operatorTurnId);
-  if (answered < 0) {
-    return false;
-  }
-  return resource.turns
-    .slice(answered + 1)
-    .some((turn) => turn.author !== CHAT_AUTHOR_OPERATOR && turn.status !== 'streaming');
 }
 
 export interface StartRefusal {
@@ -3290,17 +3167,6 @@ export class ApiClient {
    * check — so it gets twice the plain limit and still ends in `timeout`.
    */
   private static readonly CHECK_TIMEOUT_MS = 30_000;
-
-  /**
-   * How long a chat turn waits for the role's reply before the chat is shown as it stands.
-   *
-   * A turn is answered `202` before the role writes, so the client reads the chat until the reply
-   * turn is complete; the bound keeps a reply that never completes from holding the view.
-   */
-  private static readonly CHAT_REPLY_BOUND_MS = 20_000;
-
-  /** The pause between two reads of a chat whose reply is still being written. */
-  private static readonly CHAT_READ_INTERVAL_MS = 250;
 
   private readonly baseUrl: string;
   private onRevokedCallback?: (info?: string | RevokedEventData) => void;
@@ -4947,167 +4813,6 @@ export class ApiClient {
       `/api/v1/epics/${encodeURIComponent(epicId)}/registers/${register}/actions/finish`,
       {},
     );
-  }
-
-  /**
-   * @param subjectId a plan or an epic
-   * @returns the planning role's chat about it
-   */
-  public async getChat(subjectId: string): Promise<ChatReadBack> {
-    return normaliseChat(
-      await this.request<WireChatResource>('GET', ApiClient.subjectChatPath(subjectId)),
-    );
-  }
-
-  /**
-   * Sends the operator's message and reads the chat on until the role's reply is complete.
-   *
-   * @param subjectId a plan or an epic
-   * @param text the operator's message
-   * @returns the chat, with the role's answer
-   */
-  public async chatWithSubject(subjectId: string, text: string): Promise<ChatReadBack> {
-    return this.sendChatTurn(ApiClient.subjectChatPath(subjectId), text);
-  }
-
-  /**
-   * Accepts or rejects the open proposal, named by the proposal's own turn.
-   *
-   * @param subjectId a plan or an epic
-   * @param turnId the turn of the proposal the operator saw
-   * @param accept `true` to apply the proposal, `false` to drop it
-   * @returns the chat after the answer
-   */
-  public async answerSubjectChatProposal(
-    subjectId: string,
-    turnId: string,
-    accept: boolean,
-  ): Promise<ChatReadBack> {
-    return this.answerChatProposalAt(ApiClient.subjectChatPath(subjectId), turnId, accept);
-  }
-
-  /**
-   * @param subjectId a plan or an epic
-   * @returns the chat after it was closed
-   */
-  public async endChat(subjectId: string): Promise<ChatReadBack> {
-    return normaliseChat(
-      await this.request<WireChatResource>('POST', `${ApiClient.subjectChatPath(subjectId)}/end`),
-    );
-  }
-
-  /**
-   * @param subjectId a plan, or an epic addressed as `epic:<id>`
-   * @returns the `ChatRoutes` address of its chat
-   */
-  private static subjectChatPath(subjectId: string): string {
-    if (subjectId.startsWith('epic:')) {
-      const epicId = subjectId.slice('epic:'.length);
-      return `/api/v1/epics/${encodeURIComponent(epicId)}/chat`;
-    }
-    return `/api/v1/plans/${encodeURIComponent(subjectId)}/chat`;
-  }
-
-  /**
-   * Sends a message on the chat's turns, then reads the chat until the reply turn is complete.
-   *
-   * The message carries the client's own `client_turn_id`, drawn once per send: the runtime
-   * answers `202 {turn_id}` at once, and a repeat with the same id records nothing again, so a
-   * retried send never posts the message twice. Progress follows the turn's id and status, never a
-   * count of turns, because the reply is written into the transcript as it streams.
-   *
-   * @param chatPath the chat's `ChatRoutes` address
-   * @param text the operator's message
-   * @returns the chat once the reply is complete, or as it stands at the bound
-   */
-  private async sendChatTurn(chatPath: string, text: string): Promise<ChatReadBack> {
-    const clientTurnId = crypto.randomUUID();
-    const accepted = await this.postChatTurn(chatPath, text, clientTurnId);
-    return this.readChatUntilReply(chatPath, accepted.turn_id);
-  }
-
-  /**
-   * @param chatPath the chat's `ChatRoutes` address
-   * @param text the operator's message
-   * @param clientTurnId the client's own id of this message, reused on the retry
-   * @returns the accepted turn
-   */
-  private async postChatTurn(
-    chatPath: string,
-    text: string,
-    clientTurnId: string,
-  ): Promise<WireChatTurnAccepted> {
-    const body = { text, client_turn_id: clientTurnId };
-    try {
-      return await this.request<WireChatTurnAccepted>('POST', `${chatPath}/turns`, body);
-    } catch (error) {
-      // A send whose answer was lost is retried with the same id: the runtime answers the turn it
-      // already recorded instead of recording the message again.
-      if (!runtimeWasMissed(error)) {
-        throw error;
-      }
-      return this.request<WireChatTurnAccepted>('POST', `${chatPath}/turns`, body);
-    }
-  }
-
-  /**
-   * @param chatPath the chat's `ChatRoutes` address
-   * @param turnId the proposal's turn
-   * @param accept whether to accept the proposal
-   * @returns the chat after the answer
-   */
-  private async answerChatProposalAt(
-    chatPath: string,
-    turnId: string,
-    accept: boolean,
-  ): Promise<ChatReadBack> {
-    const suffix = accept ? 'accept' : 'reject';
-    return normaliseChat(
-      await this.request<WireChatResource>('POST', `${chatPath}/proposal/${suffix}`, {
-        turn_id: turnId,
-      }),
-    );
-  }
-
-  /**
-   * @param chatPath the chat's `ChatRoutes` address
-   * @param operatorTurnId the operator's turn the reply answers
-   * @returns the chat once the reply turn is complete, or as it stands at the bound
-   */
-  private async readChatUntilReply(
-    chatPath: string,
-    operatorTurnId: string,
-  ): Promise<ChatReadBack> {
-    const bound = Date.now() + ApiClient.CHAT_REPLY_BOUND_MS;
-    let latest: WireChatResource | undefined;
-    // One read per call and the next read chained after the pause: each read spends only what is
-    // left of the bound, and a read that fails leaves the last snapshot to be shown as it stands.
-    const read = async (): Promise<ChatReadBack> => {
-      const remaining = bound - Date.now();
-      if (latest !== undefined && remaining <= 0) {
-        return normaliseChat(latest);
-      }
-      try {
-        latest = await this.request<WireChatResource>(
-          'GET',
-          chatPath,
-          undefined,
-          undefined,
-          Math.max(remaining, 1),
-        );
-      } catch (error) {
-        if (latest === undefined) {
-          throw error;
-        }
-        return normaliseChat(latest);
-      }
-      if (chatReplySettled(latest, operatorTurnId) || Date.now() >= bound) {
-        return normaliseChat(latest);
-      }
-      await new Promise((resolve) => setTimeout(resolve, ApiClient.CHAT_READ_INTERVAL_MS));
-      return read();
-    };
-    return read();
   }
 
   public async getPlanActions(planId: string): Promise<WorkActions> {

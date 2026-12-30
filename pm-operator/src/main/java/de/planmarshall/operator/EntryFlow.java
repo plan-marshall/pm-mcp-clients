@@ -83,13 +83,13 @@ public final class EntryFlow {
     private static final String VERSION = "version";
     private static final String PAIR_CODE = "/pair#code=";
     private static final String KEY_LABEL = "label";
+    private static final String STEP_NAME_PREFIX = "onboard.step.";
     private static final Pattern ENTRY_LINK = Pattern.compile("/entries/([^/?#]+)");
 
     private final OperatorContext context;
     private final List<OnboardingAspect> aspects;
     private boolean dialogueStopped;
     private boolean dialogueRan;
-    private final List<String> stepKeys;
 
     /**
      * @param context the operator context
@@ -105,7 +105,6 @@ public final class EntryFlow {
     public EntryFlow(OperatorContext context, List<OnboardingAspect> aspects) {
         this.context = Objects.requireNonNull(context, "context");
         this.aspects = List.copyOf(Objects.requireNonNull(aspects, "aspects"));
-        this.stepKeys = this.aspects.stream().map(OnboardingAspect::stepNameKey).toList();
     }
 
     /**
@@ -261,8 +260,7 @@ public final class EntryFlow {
                         PrintWriter out, LineReader reader, boolean isSsh, int webPort) throws IOException {
         int completedStep = getCompletedOnboardStep(status);
         var locale = context.clientEnvironment().locale();
-        int totalSteps = aspects.size();
-        printUnonboardedHeader(out, locale, completedStep, totalSteps);
+        printUnonboardedHeader(out, locale, completedStep);
 
         String promptKey;
         if (completedStep == 0) {
@@ -280,13 +278,13 @@ public final class EntryFlow {
             // Leaving the entry prompt keeps the block list and takes every badge the runtime
             // offers, the open project setups included.
             var cBadges = consoleBadges(locale, status,
-                                readProjectSetupConsoleBadgesQuiet(locale, runtime), totalSteps);
+                                readProjectSetupConsoleBadgesQuiet(locale, runtime));
             var strBadges = cBadges.stream().map(ConsoleBadge::text).toList();
             return new EntryResult(status, strBadges, null, null, cBadges);
         }
 
         var cBadges = new ArrayList<ConsoleBadge>();
-        cBadges.add(ConsoleBadge.machineSetup(ConsolePrompt.formatMachineSetupBadge(locale, completedStep, totalSteps)));
+        cBadges.add(machineSetupBadge(locale, completedStep));
         cBadges.addAll(readProjectSetupConsoleBadgesQuiet(locale, runtime));
         var badges = cBadges.stream().map(ConsoleBadge::text).toList();
 
@@ -362,16 +360,19 @@ public final class EntryFlow {
     /** The cells of a step's name in the list of the setup's steps, with the blank behind it. */
     private static final int STEP_NAME_COLUMNS = 13;
 
-    private void printUnonboardedHeader(PrintWriter out, String locale, int completedStep, int totalSteps) {
+    private void printUnonboardedHeader(PrintWriter out, String locale, int completedStep) {
         out.println();
         if (completedStep == 0) {
             out.println(MessageCatalogue.format(locale, "operator.entry.unonboarded.title", Map.of()));
             out.println();
-            out.println(MessageCatalogue.format(locale, "operator.entry.unonboarded.intro", Map.of("total", totalSteps)));
+            out.println(MessageCatalogue.format(locale, "operator.entry.unonboarded.intro",
+                                Map.of("total", OnboardingAspect.FIRST_RUN_STEPS)));
             out.println();
-            for (int step = 1; step <= totalSteps; step++) {
-                var name = MessageCatalogue.format(locale, stepKeys.get(step - 1), Map.of());
-                var whatKey = "operator.entry.step.what." + aspects.get(step - 1).name().toLowerCase(Locale.ROOT);
+            // One row for every step of the count, also for the one whose aspect is not served yet.
+            for (int step = 1; step <= OnboardingAspect.FIRST_RUN_STEPS; step++) {
+                var nameKey = Objects.requireNonNull(OnboardingAspect.stepNameKeyOf(step), "step name");
+                var name = MessageCatalogue.format(locale, nameKey, Map.of());
+                var whatKey = "operator.entry.step.what." + nameKey.substring(STEP_NAME_PREFIX.length());
                 // The name fills its column as it is written, and what the step does continues below
                 // its own column where the terminal is narrower than the row.
                 var head = MessageCatalogue.format(locale, "operator.entry.step_line", Map.of(
@@ -383,10 +384,13 @@ public final class EntryFlow {
             }
             out.println();
         } else {
-            int nextStep = Math.min(completedStep + 1, totalSteps);
+            // The run goes on with the next step that has an aspect: a step nobody is asked is not
+            // where it stopped.
+            int total = OnboardingAspect.FIRST_RUN_STEPS;
+            int nextStep = Math.min(OnboardingAspect.stepAfter(completedStep), total);
             out.println(MessageCatalogue.format(locale, "operator.entry.stopped_at", Map.of(
-                                "done", completedStep, "total", totalSteps,
-                                "step", "[" + nextStep + "/" + totalSteps + "] " + stepName(locale, nextStep))));
+                                "done", completedStep, "total", total,
+                                "step", "[" + nextStep + "/" + total + "] " + stepName(locale, nextStep))));
             out.println();
         }
         out.flush();
@@ -561,7 +565,7 @@ public final class EntryFlow {
             var refreshed = StatusCommand.fetch(runtime);
             var loc = context.clientEnvironment().locale();
             var projectBadges = readProjectBadgesOrFallback(loc, runtime, consoleBadges);
-            var cBadges = consoleBadges(loc, refreshed, projectBadges, aspects.size());
+            var cBadges = consoleBadges(loc, refreshed, projectBadges);
             return new EntryResult(refreshed, cBadges.stream().map(ConsoleBadge::text).toList(),
                                 null, null, cBadges);
         } catch (IOException _) {
@@ -616,7 +620,7 @@ public final class EntryFlow {
                         PrintWriter out, boolean isSsh, int webPort) throws IOException {
         var loc = context.clientEnvironment().locale();
         var cBadges = consoleBadges(loc, status,
-                            readProjectSetupConsoleBadgesQuiet(loc, runtime), aspects.size());
+                            readProjectSetupConsoleBadgesQuiet(loc, runtime));
         var badges = cBadges.stream().map(ConsoleBadge::text).toList();
         var result = context.gate().permits()
                             ? openWebAccess(runtime, status, out, loc, new WebTarget(isSsh, webPort),
@@ -736,7 +740,10 @@ public final class EntryFlow {
         var validUntil = pairing.validUntil(context.clock());
         out.println(MessageCatalogue.format(locale, "operator.entry.ways_in", Map.of()));
         out.println(MessageCatalogue.format(locale, "operator.entry.forward", Map.of()));
-        out.println(sshCommandLine(locale, port));
+        // A command the operator copies: the writer never breaks it, so the copy is one line.
+        var command = AsciiOutput.verbatim(out);
+        command.println(sshCommandLine(locale, port));
+        command.flush();
         out.println(MessageCatalogue.format(locale, "operator.entry.open", Map.of()));
         out.println(MessageCatalogue.format(locale, "operator.entry.open_url",
                             Map.of("url", LOOPBACK_URL_PREFIX + port + PAIR_CODE + code)));
@@ -954,8 +961,9 @@ public final class EntryFlow {
     }
 
     String stepName(String locale, int step) {
-        if (step >= 1 && step <= stepKeys.size()) {
-            return MessageCatalogue.format(locale, stepKeys.get(step - 1), Map.of());
+        var nameKey = OnboardingAspect.stepNameKeyOf(step);
+        if (nameKey != null) {
+            return MessageCatalogue.format(locale, nameKey, Map.of());
         }
         return MessageCatalogue.format(locale, "operator.entry.step_unknown", Map.of("step", step));
     }
@@ -1021,25 +1029,36 @@ public final class EntryFlow {
     }
 
     /**
-     * Builds structured prompt badges for console consumption.
+     * Builds structured prompt badges for console consumption. A machine that is set up carries no
+     * setup badge.
      *
      * @param locale        the interface locale
      * @param status        the runtime's status
      * @param projectBadges the structured project setup badges
-     * @param machineSteps  total machine onboarding steps
      * @return structured badges
      */
     static List<ConsoleBadge> consoleBadges(String locale, Map<String, Object> status,
-                        List<ConsoleBadge> projectBadges, int machineSteps) {
+                        List<ConsoleBadge> projectBadges) {
         var badges = new ArrayList<ConsoleBadge>();
         if (!isMachineOnboarded(status)) {
-            var text = ConsolePrompt.formatMachineSetupBadge(locale, getCompletedOnboardStep(status),
-                                machineSteps);
-            badges.add(ConsoleBadge.machineSetup(text));
+            badges.add(machineSetupBadge(locale, getCompletedOnboardStep(status)));
         }
         badges.addAll(projectBadges);
         badges.addAll(extractWaitingConsoleBadges(locale, status));
         return badges;
+    }
+
+    /**
+     * The badge of a machine whose setup is not complete: the step the run stopped at, which is the
+     * one it goes on with after the last step done ({@code setup 3/8} beside {@code [3/8] Harnesses}).
+     *
+     * @param locale    the interface locale
+     * @param completed the number of the last step done, {@code 0} before the first
+     * @return the badge
+     */
+    private static ConsoleBadge machineSetupBadge(String locale, int completed) {
+        return ConsoleBadge.machineSetup(ConsolePrompt.formatMachineSetupBadge(locale,
+                            OnboardingAspect.stepAfter(completed), OnboardingAspect.FIRST_RUN_STEPS));
     }
 
     static List<ConsoleBadge> readProjectSetupConsoleBadges(String locale, RuntimeClient runtime) throws IOException {

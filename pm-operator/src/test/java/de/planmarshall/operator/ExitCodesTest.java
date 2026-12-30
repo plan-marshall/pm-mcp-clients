@@ -259,7 +259,7 @@ class ExitCodesTest {
      */
     private static final Map<String, String> NO_REFUSAL = Map.of(
                         "completion", "it prints a script and asks neither the runtime nor the machine: a shell"
-                                            + " without a script is a wrong value and ends with 2");
+                        + " without a script is a wrong value and ends with 2");
 
     private static Map<String, VerbCases> registry() {
         var all = List.of(

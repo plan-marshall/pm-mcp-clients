@@ -34,9 +34,9 @@ import de.planmarshall.api.system.WorkerMetric;
 import de.planmarshall.api.system.WorkerState;
 import de.planmarshall.operator.OutputSafety;
 import de.planmarshall.operator.tui.Glyphs;
-import de.planmarshall.operator.tui.TuiLayout;
 import de.planmarshall.operator.tui.RowLayout;
 import de.planmarshall.operator.tui.Style;
+import de.planmarshall.operator.tui.TuiLayout;
 
 /**
  * The one formatter of the system view: it turns the snapshot the runtime served into the six
@@ -56,9 +56,10 @@ public final class SystemView {
     /** The separator between two facts of one line. */
     public static final String DOT = Glyphs.SEP;
 
-    /** The column of a figure's label in the printed view. */
     /** The least width of the label column of the model rows. */
     private static final int MODEL_LABEL_WIDTH = 22;
+
+    /** The column of a figure's label in the printed view. */
     private static final String LABEL_FORMAT = "%-9s ";
 
     /** The indent of a detail line in the printed view. */

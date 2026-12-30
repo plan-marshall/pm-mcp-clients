@@ -23,13 +23,13 @@ import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.http.HttpResponse;
-import de.planmarshall.api.resource.ApiErrorCode;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.report.ReadReportsRequest;
 import de.planmarshall.api.report.ReadReportsResponse;
 import de.planmarshall.api.report.ReportItem;
 import de.planmarshall.api.report.ReportsPage;
+import de.planmarshall.api.resource.ApiErrorCode;
 import de.planmarshall.operator.reports.ReportRoles;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.Style;
@@ -67,6 +67,8 @@ public final class ReportsCommand implements Callable<Integer> {
     private static final String STATUS = "status";
     private static final String VERB_PLAN = "plan";
     private static final String VERB_EPIC = "epic";
+    private static final String VERB_READ_ALL = "reports read --all";
+    private static final String VERB_OPEN = "reports open";
 
     private final OperatorContext context;
 
@@ -323,7 +325,7 @@ public final class ReportsCommand implements Callable<Integer> {
             // the ids alone; the removed "all" body is never sent.
             var listResponse = context.runtime(true).send(HttpRequest.get("/api/v1/reports"));
             if (listResponse.status() != 200) {
-                throw new OperatorRefusedException("reports read --all", listResponse);
+                throw new OperatorRefusedException(VERB_READ_ALL, listResponse);
             }
             var page = ReportsPage.fromJson(listResponse.bodyText());
             var ids = new ArrayList<String>(page.items().size());
@@ -354,7 +356,7 @@ public final class ReportsCommand implements Callable<Integer> {
                 out.flush();
                 return 0;
             }
-            throw new OperatorRefusedException("reports read --all", response);
+            throw new OperatorRefusedException(VERB_READ_ALL, response);
         }
 
         /**
@@ -370,7 +372,7 @@ public final class ReportsCommand implements Callable<Integer> {
             try {
                 return ReadReportsResponse.fromJson(response.bodyText()).markedCount();
             } catch (IOException _) {
-                throw new OperatorRefusedException("reports read --all", response);
+                throw new OperatorRefusedException(VERB_READ_ALL, response);
             }
         }
 
@@ -460,11 +462,11 @@ public final class ReportsCommand implements Callable<Integer> {
                 return openDetail(out, err, locale, safeId, response.bodyText().trim());
             }
             if (response.status() == 404) {
-                var refusal = new OperatorRefusedException("reports open", response);
+                var refusal = new OperatorRefusedException(VERB_OPEN, response);
                 var notFound = refusal.code() == ApiErrorCode.SCOPE_NOT_FOUND
                                     || refusal.code() == ApiErrorCode.TARGET_NOT_FOUND;
                 if (!notFound && (refusal.rawCode() != null || refusal.serverMessage() != null)) {
-                    return PlanCommand.refuseRead(err, locale, "reports open", response);
+                    return PlanCommand.refuseRead(err, locale, VERB_OPEN, response);
                 }
                 // A report the runtime does not hold is named, with the verb that lists the reports.
                 RefusalRenderer.local(err, context, REPORT_NOT_FOUND, Map.of("id", reportId));
@@ -576,7 +578,7 @@ public final class ReportsCommand implements Callable<Integer> {
             var response = context.runtime(true).send(
                                 HttpRequest.json("POST", REPORTS_API + safeId + READ_SUFFIX, EMPTY_JSON));
             if (response.status() != 200 && response.status() != 204) {
-                throw new OperatorRefusedException("reports open", response);
+                throw new OperatorRefusedException(VERB_OPEN, response);
             }
         }
 
