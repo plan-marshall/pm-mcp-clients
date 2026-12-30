@@ -699,6 +699,9 @@ describe('ProjectExplorerView component', () => {
   });
 
   it('says what a release ends and what stays in two labelled parts, and what comes afterwards (WR2-011)', async () => {
+    vi.mocked(apiClient.getProjectDetail).mockResolvedValue(
+      recordOf('pm-mcp-clients', ['One', 'Two', 'Three'], { epics: 1 }),
+    );
     render(ProjectExplorerView);
     await chooseRowAct('pm-mcp-clients', 'release');
 
@@ -719,6 +722,7 @@ describe('ProjectExplorerView component', () => {
   });
 
   it('leaves "What ends" out of the release of a project that runs nothing (WR2-011)', async () => {
+    vi.mocked(apiClient.getProjectDetail).mockResolvedValue(recordOf('API-Sheriff', []));
     render(ProjectExplorerView);
     await chooseRowAct('API-Sheriff', 'release');
 
@@ -1016,6 +1020,128 @@ describe('ProjectExplorerView component', () => {
     );
   });
 
+  /**
+   * @param plans the titles of the plans that run
+   * @param entries the starts not finished
+   * @returns the record of API-Sheriff, which the list counts with no running work
+   */
+  function sheriffWork(plans: string[], entries = 0) {
+    return recordOf('API-Sheriff', plans, { entries });
+  }
+
+  /**
+   * @param projectId the project the record is of
+   * @param plans the titles of the plans that run
+   * @param more the starts not finished and the epics that run, none where left out
+   * @returns the record the daemon serves for the project
+   */
+  function recordOf(
+    projectId: string,
+    plans: string[],
+    { entries = 0, epics = 0 }: { entries?: number; epics?: number } = {},
+  ) {
+    return {
+      project_id: projectId,
+      display_name: projectId,
+      plans: plans.map((title, place) => ({
+        plan_id: `plan-${place}-${title.replaceAll(' ', '-')}`,
+        title,
+        current_phase: 'execute',
+        phase_state: 'running',
+      })),
+      epics: Array.from({ length: epics }, (_unused, place) => ({
+        epic_id: `epic-${place}`,
+        title: `Epic ${place}`,
+        plans: [],
+        running_plans_count: 1,
+        staged_plans_count: 0,
+      })),
+      alongside_landings: [],
+      open_entries: Array.from({ length: entries }, (_unused, place) => ({
+        entry_id: `ent-${place}`,
+        kind: 'plan' as const,
+        source_count: 1,
+      })),
+    };
+  }
+
+  /**
+   * Lets every read of a project's record wait for the test's answer.
+   *
+   * @returns the answers of the reads, in the order they were asked
+   */
+  function heldRecords(): Array<(work: ReturnType<typeof sheriffWork>) => void> {
+    const answers: Array<(work: ReturnType<typeof sheriffWork>) => void> = [];
+    vi.mocked(apiClient.getProjectDetail).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          answers.push(resolve);
+        }),
+    );
+    return answers;
+  }
+
+  it('gives the refusal the work its own opening read: an answer for an opening that was closed is dropped (bot 2)', async () => {
+    const answers = heldRecords();
+    render(ProjectExplorerView);
+    await unenrolRefusedFor('API-Sheriff');
+    await press(screen.getByTestId('unenrol-refused-close'));
+    await waitFor(() => expect(screen.queryByTestId('unenrol-refused')).toBeNull());
+    await unenrolRefusedFor('API-Sheriff');
+    await waitFor(() => expect(answers).toHaveLength(2));
+
+    answers[1](sheriffWork(['The newer plan']));
+    expect(await screen.findByTestId('unenrol-refused-work')).toHaveTextContent('The newer plan');
+    answers[0](sheriffWork(['The older plan']));
+    await tick();
+    await tick();
+
+    expect(screen.getByTestId('unenrol-refused-work')).toHaveTextContent('The newer plan');
+    expect(screen.getByTestId('unenrol-refused-work')).not.toHaveTextContent('The older plan');
+  });
+
+  it('gives the release what its own opening read: an answer for an opening that was left is dropped (bot 2)', async () => {
+    const answers = heldRecords();
+    render(ProjectExplorerView);
+    await chooseRowAct('API-Sheriff', 'release');
+    await press(await screen.findByTestId('confirm-dialog-cancel'));
+    await waitFor(() => expect(screen.queryByTestId('release-modal')).toBeNull());
+    await chooseRowAct('API-Sheriff', 'release');
+    await waitFor(() => expect(answers).toHaveLength(2));
+
+    answers[1](sheriffWork([], 2));
+    expect(await screen.findByTestId('release-what-ends')).toHaveTextContent('2 entries not started yet');
+    answers[0](sheriffWork([], 0));
+    await tick();
+    await tick();
+
+    expect(screen.getByTestId('release-what-ends')).toHaveTextContent('2 entries not started yet');
+  });
+
+  it('keeps the act that opened the question as the place of the focus when the refusal could not read its work (bot 3)', async () => {
+    vi.mocked(apiClient.getProjectDetail).mockRejectedValue(new Error('unreadable'));
+    render(ProjectExplorerView);
+    const opener = await unenrolRefusedFor('pm-mcp-clients');
+
+    await press(screen.getByTestId('unenrol-refused-release'));
+    await screen.findByTestId('release-modal');
+    await press(screen.getByTestId('confirm-dialog-cancel'));
+
+    await waitFor(() => expect(screen.queryByTestId('release-modal')).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(opener));
+  });
+
+  it('names what a release ends from the record it reads, where the list still counts no running work (bot 4)', async () => {
+    vi.mocked(apiClient.getProjectDetail).mockResolvedValue(sheriffWork(['A late plan']));
+    render(ProjectExplorerView);
+
+    await chooseRowAct('API-Sheriff', 'release');
+
+    expect(await screen.findByTestId('release-what-ends')).toHaveTextContent(
+      '1 plan, ended as released and archived',
+    );
+  });
+
   it('gives the focus back to the act that opened the question when the refusal is closed (review 2)', async () => {
     render(ProjectExplorerView);
     const opener = await unenrolRefusedFor('pm-mcp-clients');
@@ -1076,6 +1202,7 @@ describe('ProjectExplorerView component', () => {
   });
 
   it('leaves the epics out of what a release ends where none runs (WC-198)', async () => {
+    vi.mocked(apiClient.getProjectDetail).mockResolvedValue(recordOf('pm-mcp-core', ['One', 'Two']));
     render(ProjectExplorerView);
 
     await chooseRowAct('pm-mcp-core', 'release');
@@ -2571,6 +2698,38 @@ describe('the one project page', () => {
 
     expect(screen.getByRole('tab', { name: 'Work' })).toHaveAttribute('aria-controls');
     expect(screen.getByRole('tab', { name: 'Setup' })).not.toHaveAttribute('aria-controls');
+  });
+
+  it('gives the kept value its field also when the read after Keep failed and is tried again, and keeps the other edits (bot 1)', async () => {
+    vi.mocked(apiClient.saveProjectSettings).mockResolvedValueOnce({
+      applied: false,
+      conflict: true,
+      revision: 9,
+      current_value: 'landing.pull-request',
+    });
+    vi.mocked(apiClient.getProjectSettings)
+      .mockResolvedValueOnce(twoValues('landing.main', 'feature/', 7))
+      .mockRejectedValueOnce(new Error('unreadable'))
+      .mockResolvedValueOnce(twoValues('landing.pull-request', 'feature/', 9));
+    onSetupTab();
+    render(ProjectExplorerView);
+    await fireEvent.input(await screen.findByTestId('setting-input-branch_prefix'), {
+      target: { value: 'fix/' },
+    });
+    await fireEvent.change(screen.getByTestId('setting-input-landing'), {
+      target: { value: 'landing.files' },
+    });
+    await fireEvent.click(screen.getByTestId('save-setting-landing'));
+    const conflict = await screen.findByTestId('project-conflict');
+    await fireEvent.click(within(conflict).getByTestId('project-conflict-keep'));
+
+    await fireEvent.click(await screen.findByTestId('setup-refresh-retry'));
+
+    // The text the operator gave up is gone from its field; the other field keeps what was typed.
+    await waitFor(() =>
+      expect(screen.getByTestId('setting-input-landing')).toHaveValue('landing.pull-request'),
+    );
+    expect(screen.getByTestId('setting-input-branch_prefix')).toHaveValue('fix/');
   });
 
   it('lets the column scroll the project page: the page is not sticky and has no scroll of its own (WR2-153, style source)', () => {

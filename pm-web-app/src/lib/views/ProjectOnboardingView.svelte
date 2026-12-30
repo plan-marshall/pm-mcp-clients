@@ -124,6 +124,11 @@
    * nothing.
    */
   let runNumber = 0;
+  /**
+   * Whether the person changed a field of the mark (letters, colour, glyph, a free pair taken by
+   * its button). The proposal the page writes into the fields raises no event and is no change.
+   */
+  let markTouched = $state(false);
   /** Whether the person typed the checkout path, and the page did not write it from a run. */
   let checkoutTyped = $state(false);
   /**
@@ -178,6 +183,11 @@
   let heldMarkReading = $state(false);
   /** Whether a press on the identity's save waits for the mark's proposal; a second press does nothing. */
   let awaitingMark = $state(false);
+  /**
+   * Whether the identity's fields are held still: while the act that records them runs, what the
+   * fields show is what was sent.
+   */
+  const identityHeld = $derived(isSubmitting || awaitingMark);
   /**
    * The marks of the other active projects, from the explorer the being-added run was found in;
    * `undefined` where the screen read no explorer, and the mark's fields read them.
@@ -257,6 +267,7 @@
     identityDraft = identityProposal(run);
     markRefusal = null;
     markErrors = false;
+    markTouched = false;
     readHeldMark();
   });
 
@@ -287,6 +298,7 @@
     markRefusal = null;
     markErrors = false;
     checkoutTyped = false;
+    markTouched = false;
     run = null;
     beingAdded = null;
     startedRunTarget = null;
@@ -456,11 +468,13 @@
    * The three actions of a project the ready card offers (`project-onboarding.adoc`, ✓ Ready): the
    * ones the project's row offers for a ready project, with the roles of that table.
    */
-  const READY_ACTS: ReadonlySet<string> = new Set(['open_running_work', 'add_plan', 'add_epic']);
+  const READY_ROLES: ReadonlySet<string> = new Set(['primary', 'secondary']);
 
   const readyActs = $derived<ActionBarAct[]>(
     actsFor('project', 'ready')
-      .filter((act) => READY_ACTS.has(act.id))
+      // The acts the table shows in the bar itself, never the ones behind its menu: the card names
+      // no act of its own, so it cannot drift from the table.
+      .filter((act) => READY_ROLES.has(act.role) && !act.destructive)
       .map((act) => ({
         id: act.id,
         label: $t(act.labelKey),
@@ -523,6 +537,7 @@
       !isComplete &&
       ((isNewRun && checkoutTyped && checkoutDraft.trim() !== '') ||
         identityChanged ||
+        (markTouched && currentStep === 2) ||
         chatDraft.trim() !== ''),
   );
 
@@ -561,11 +576,10 @@
       return;
     }
     markErrors = false;
-    const payload: Record<string, unknown> = {
-      id: identity.id,
-      name: identity.name,
-      pilot: identity.pilot,
-    };
+    // What is sent is what the answer is about: the fields are held still while the act runs, and
+    // the ready card names this identity, never one the fields took meanwhile.
+    const sent: IdentityDraft = { ...identity };
+    const payload: Record<string, unknown> = { id: sent.id, name: sent.name, pilot: sent.pilot };
     // The runtime assigns no mark by itself, so the step sends the one its fields show. A mark the
     // project holds and the fields show unchanged is left out: sent again, it would be written
     // over a change that was made elsewhere since the step was opened.
@@ -587,10 +601,13 @@
         const answer = await apiClient.actByHref<ProjectOnboardingState | null>(setHref, payload);
         if (!isShown()) return;
         if (answer?.state === COMPLETED_STATE) {
-          run = completedRunOf(answer, identity);
+          run = completedRunOf(answer, sent);
           beingAdded = null;
+          markTouched = false;
           return;
         }
+        // The mark was recorded with the identity: it is no unsent change any more.
+        markTouched = false;
         // The reload selects the same being-added run this screen shows, by its checkout, so a run
         // started from the checkout form (which has no `onboardingId`) stays on screen.
         await load(run?.checkout_path ?? undefined);
@@ -930,6 +947,8 @@
         };
         return;
       }
+      // A mark that was recorded with the step's values is no unsent change any more.
+      if (step === SET_ACT) markTouched = false;
       run = result;
     } catch (err: unknown) {
       if (isShown()) error = actFailureText(err, $t('project.settings.update_failed'));
@@ -1287,6 +1306,7 @@
               autocomplete="off"
               spellcheck={false}
               hint={$t('project.identity.id_hint')}
+              readonly={identityHeld}
               testid="project-identity-id"
               oninput={(event) =>
                 setIdentityField('id', (event.currentTarget as HTMLInputElement).value)}
@@ -1295,6 +1315,7 @@
               label={$t('project.identity.name')}
               value={identity.name}
               autocomplete="off"
+              readonly={identityHeld}
               testid="project-identity-name"
               oninput={(event) =>
                 setIdentityField('name', (event.currentTarget as HTMLInputElement).value)}
@@ -1304,6 +1325,7 @@
                 label={$t('project.identity.pilot')}
                 description={$t('project.identity.pilot_hint')}
                 checked={identity.pilot}
+                disabled={identityHeld}
                 testid="project-identity-pilot"
                 onchange={(checked) => setIdentityField('pilot', checked)}
               />
@@ -1324,17 +1346,26 @@
                 </Button>
               </div>
             {:else if heldMark !== undefined}
-              <IdentityMarkChoice
-                bind:this={markChoice}
-                subject="project"
-                projectId={identity.id}
-                current={heldMark}
-                others={otherMarks}
-                refusal={markRefusal}
-                showErrors={markErrors}
-                disabled={isSubmitting || awaitingMark}
-                testid="project-identity-mark"
-              />
+              <!-- A field of the mark the person changed is unsent text of this step. The proposal the
+                   page writes into the fields raises no event, so it is never counted as a change. -->
+              <div
+                class="identity__mark"
+                role="presentation"
+                oninput={() => (markTouched = true)}
+                onchange={() => (markTouched = true)}
+              >
+                <IdentityMarkChoice
+                  bind:this={markChoice}
+                  subject="project"
+                  projectId={identity.id}
+                  current={heldMark}
+                  others={otherMarks}
+                  refusal={markRefusal}
+                  showErrors={markErrors}
+                  disabled={identityHeld}
+                  testid="project-identity-mark"
+                />
+              </div>
             {/if}
           </form>
         {/if}

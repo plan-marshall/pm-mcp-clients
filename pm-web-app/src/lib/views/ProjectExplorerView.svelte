@@ -137,6 +137,10 @@
    * refusal and the release that follows it included, gives the focus back to it.
    */
   let questionOpener: HTMLElement | null = null;
+  /** The opening of the release's question whose read is awaited; a close or a new one moves it. */
+  let releaseOpening = 0;
+  /** The same for the refusal of an unenrolment. */
+  let refusalOpening = 0;
 
   let unenrolTarget = $state<EnrolledProject | null>(null);
   let isUnenrolling = $state(false);
@@ -189,6 +193,11 @@
   let settingsDrafts = $state<Record<string, string>>({});
   let savingAspects = $state<string[]>([]);
   let settingsConflict = $state<ProjectSettingsConflict | null>(null);
+  /**
+   * The value that was settled (saved, or given up for the other client's) while the read after it
+   * failed: its field still takes the stored value at the next read that succeeds.
+   */
+  let owedField: string | null = null;
   /** A write that landed while the panel could not read its values again: a refresh failure only. */
   let settingsRefreshError = $state<string | null>(null);
 
@@ -381,6 +390,7 @@
     showEnded = wantedEnded;
     pendingEnded = null;
     settings = null;
+    owedField = null;
     settingsDrafts = {};
     settingsConflict = null;
     settingsError = '';
@@ -449,8 +459,9 @@
       if (generation !== setupGeneration) return;
       // The fields first, against the record they were typed over: read the other way round, every
       // field would differ from the value just read and count as typed.
-      settingsDrafts = draftsOf(loaded, null);
+      settingsDrafts = draftsOf(loaded, owedField);
       settings = loaded;
+      owedField = null;
     } catch (err: unknown) {
       if (generation !== setupGeneration) return;
       settings = null;
@@ -590,7 +601,7 @@
     releaseError = null;
     try {
       await apiClient.releaseProject(releaseTarget.project_id, releaseReason.trim() || undefined);
-      releaseTarget = null;
+      closeRelease();
       releaseReason = '';
       await loadExplorer();
     } catch (err: unknown) {
@@ -631,23 +642,37 @@
    * @param project the project that keeps its enrolment
    */
   async function openUnenrolRefused(project: EnrolledProject): Promise<void> {
+    const opening = ++refusalOpening;
     unenrolRefused = project;
     refusedWork = null;
     try {
       const work = await apiClient.getProjectDetail(project.project_id);
-      // The answer belongs to the dialogue that asked: one closed or opened anew takes none.
-      if (unenrolRefused?.project_id === project.project_id) refusedWork = work;
+      // The answer belongs to the opening that asked: one closed, or opened anew also for the same
+      // project, takes none.
+      if (opening === refusalOpening) refusedWork = work;
     } catch {
       // The dialogue stands without the list: its sentence and Release the project… are the way out.
     }
+  }
+
+  /** Closes the refusal of an unenrolment; an answer still on its way belongs to nothing. */
+  function closeUnenrolRefused(): void {
+    refusalOpening += 1;
+    unenrolRefused = null;
+  }
+
+  /** Closes the question of a release; an answer still on its way belongs to nothing. */
+  function closeRelease(): void {
+    releaseOpening += 1;
+    releaseTarget = null;
   }
 
   /** Leaves the refusal for the release of the same project, which ends the work that runs. */
   function releaseRefusedProject(): void {
     const project = unenrolRefused;
     const work = refusedWork;
-    unenrolRefused = null;
-    if (project) askRelease(project, work);
+    closeUnenrolRefused();
+    if (project) askRelease(project, { seen: work });
   }
 
   /**
@@ -657,6 +682,9 @@
    */
   function askUnenrol(project: EnrolledProject): void {
     questionOpener = document.activeElement as HTMLElement | null;
+    // Another question opens: what an earlier dialogue still reads belongs to nothing.
+    refusalOpening += 1;
+    releaseOpening += 1;
     unenrolTarget = project;
     unenrolError = null;
   }
@@ -665,18 +693,31 @@
    * Opens the confirmation of a release.
    *
    * @param project the project to release
-   * @param seen the running work a refused unenrolment read just before, where the release follows
-   *   one: it is newer than the list's counts, and the question stays the one its act opened
+   * @param follows given where the release follows a refused unenrolment: the question stays the
+   *   one its act opened, whether the refusal could read the running work (`seen`) or not; what
+   *   it read is newer than the list's counts
    */
-  function askRelease(project: EnrolledProject, seen: ProjectDetailResponse | null = null): void {
-    if (seen === null) questionOpener = document.activeElement as HTMLElement | null;
+  function askRelease(
+    project: EnrolledProject,
+    follows?: { seen: ProjectDetailResponse | null },
+  ): void {
+    if (follows === undefined) questionOpener = document.activeElement as HTMLElement | null;
+    const seen = follows?.seen ?? null;
     releaseRunning = seen
-      ? { plans: seen.plans.length, epics: seen.epics.length }
+      ? runningOf(seen)
       : { plans: project.active_plans_count, epics: project.active_epics_count };
     releaseTarget = project;
     releaseReason = '';
     releaseError = null;
     void readReleaseWork(project);
+  }
+
+  /**
+   * @param work the record of a project as it was just read
+   * @returns the plans and epics that run in it
+   */
+  function runningOf(work: ProjectDetailResponse): { plans: number; epics: number } {
+    return { plans: work.plans.length, epics: work.epics.length };
   }
 
   /**
@@ -686,11 +727,16 @@
    * @param project the project to release
    */
   async function readReleaseWork(project: EnrolledProject): Promise<void> {
+    const opening = ++releaseOpening;
     releaseWork = detail?.project_id === project.project_id ? detail : null;
     try {
       const work = await apiClient.getProjectDetail(project.project_id);
-      // The answer belongs to the question that asked: one closed or opened anew takes none.
-      if (releaseTarget?.project_id === project.project_id) releaseWork = work;
+      // The answer belongs to the opening that asked: one closed, or opened anew also for the same
+      // project, takes none.
+      if (opening !== releaseOpening) return;
+      releaseWork = work;
+      // It is newer than the list's counts and than what a refusal read before it.
+      releaseRunning = runningOf(work);
     } catch {
       // The lines the list's own counts give still stand.
     }
@@ -920,11 +966,14 @@
    */
   async function readValuesAgain(projectId: string, settled: string | null): Promise<void> {
     const generation = pageGeneration;
+    // The settled value is owed its field until a read succeeds, also the one of Try again.
+    owedField = settled ?? owedField;
     try {
       const refreshed = await apiClient.getProjectSettings(projectId);
       if (generation !== pageGeneration) return;
-      settingsDrafts = draftsOf(refreshed, settled);
+      settingsDrafts = draftsOf(refreshed, owedField);
       settings = refreshed;
+      owedField = null;
     } catch {
       if (generation === pageGeneration) {
         settingsRefreshError = $t('project.settings.refresh_failed');
@@ -2247,9 +2296,7 @@
     testid="release-modal"
     returnFocusElement={questionOpener}
     onConfirm={handleConfirmRelease}
-    onClose={() => {
-      releaseTarget = null;
-    }}
+    onClose={closeRelease}
   >
     <!-- What ends and what stays are two labelled parts: only what ends is a consequence, so only
          it takes the danger colour (`project-explorer.adoc`, #release). -->
@@ -2329,9 +2376,7 @@
     title={$t('project.release.refused', { project: unenrolRefused.display_name })}
     testid="unenrol-refused"
     returnFocusElement={questionOpener}
-    onClose={() => {
-      unenrolRefused = null;
-    }}
+    onClose={closeUnenrolRefused}
   >
     {#if refusedWork && refusedWork.epics.length + refusedWork.plans.length > 0}
       <ul class="project-rows" data-testid="unenrol-refused-work">
@@ -2343,9 +2388,7 @@
     <svelte:fragment slot="footer">
       <Button
         variant="ghost"
-        on:click={() => {
-          unenrolRefused = null;
-        }}
+        on:click={closeUnenrolRefused}
         data-testid="unenrol-refused-close"
       >
         {$t('common.action.close')}

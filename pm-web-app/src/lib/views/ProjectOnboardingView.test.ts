@@ -1464,6 +1464,34 @@ describe('ProjectOnboardingView component', () => {
       await fireEvent.click(await screen.findByTestId('project-identity-save'));
     }
 
+    it('says the identity that was sent is ready, not what was typed while the act was under way', async () => {
+      vi.spyOn(apiClient, 'getProjectExplorer')
+        .mockResolvedValueOnce(BEING_ADDED)
+        .mockResolvedValue(EMPTY_EXPLORER);
+      let answerAct: ((answer: unknown) => void) | undefined;
+      vi.spyOn(apiClient, 'actByHref').mockReturnValue(
+        new Promise((resolve) => {
+          answerAct = resolve;
+        }) as never,
+      );
+      render(ProjectOnboardingView, { onboardingId: 'ent-cui' });
+      const name = await screen.findByTestId('project-identity-name');
+      await fireEvent.input(name, { target: { value: 'CUI Parent' } });
+      await fireEvent.click(screen.getByTestId('project-identity-save'));
+      await waitFor(() => expect(answerAct).toBeDefined());
+
+      // The fields are held still while the act runs; an input that reaches them all the same
+      // does not rename what was sent.
+      expect(name).toHaveAttribute('readonly');
+      expect(screen.getByTestId('project-identity-id')).toHaveAttribute('readonly');
+      await fireEvent.input(name, { target: { value: 'Something else' } });
+      answerAct?.(COMPLETED);
+
+      const card = await screen.findByTestId('project-onboarding-complete');
+      expect(card).toHaveTextContent('CUI Parent is ready');
+      expect(card).not.toHaveTextContent('Something else');
+    });
+
     it('ends with the card that says the project is ready, not with the form that starts a setup', async () => {
       await recordTheIdentity(COMPLETED);
 
@@ -2122,6 +2150,47 @@ describe('ProjectOnboardingView component', () => {
         pilot: false,
         mark: { letters: 'CP', colour: 'lagoon' },
       });
+    });
+
+    /** @returns whether leaving the page now is asked for first */
+    function leavingAsks(): boolean {
+      const leaving = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(leaving);
+      return leaving.defaultPrevented;
+    }
+
+    it('asks before a changed mark is lost, not for the proposal alone, and no longer once it is recorded', async () => {
+      vi.spyOn(apiClient, 'getProjectExplorer').mockResolvedValue(EXPLORER_WITH_MARKS);
+      vi.spyOn(apiClient, 'getIdentityMarkProposal').mockResolvedValue({
+        letters: 'CP',
+        colour: 'lagoon',
+      });
+      const byHref = vi.spyOn(apiClient, 'actByHref').mockResolvedValue({} as never);
+      render(ProjectOnboardingView, { onboardingId: 'ent-cui' });
+      // The proposal the page wrote into the fields is no change of the person.
+      await waitFor(() => expect(lettersField()).toHaveValue('CP'));
+      expect(leavingAsks()).toBe(false);
+
+      await fireEvent.click(screen.getByRole('radio', { name: 'Plum' }));
+      await waitFor(() => expect(leavingAsks()).toBe(true));
+
+      await fireEvent.click(screen.getByTestId('project-identity-save'));
+      await waitFor(() => expect(byHref).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(leavingAsks()).toBe(false));
+    });
+
+    it('asks before changed letters of the mark are lost', async () => {
+      vi.spyOn(apiClient, 'getProjectExplorer').mockResolvedValue(EXPLORER_WITH_MARKS);
+      vi.spyOn(apiClient, 'getIdentityMarkProposal').mockResolvedValue({
+        letters: 'CP',
+        colour: 'lagoon',
+      });
+      render(ProjectOnboardingView, { onboardingId: 'ent-cui' });
+      await waitFor(() => expect(lettersField()).toHaveValue('CP'));
+
+      await fireEvent.input(lettersField(), { target: { value: 'c2' } });
+
+      await waitFor(() => expect(leavingAsks()).toBe(true));
     });
 
     it('sends the letters, the glyph and the colour the operator chose', async () => {
