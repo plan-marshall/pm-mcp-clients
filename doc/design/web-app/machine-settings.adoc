@@ -96,7 +96,7 @@ The page is one view with a tab per part (`/settings?tab=…`): *Setup* carries 
 [#aspects]
 == A Later Run of One Aspect
 
-* *Change* runs the aspect's sub-workflow again as a later run (the link `reconfigure:<aspect>` of `settings.choose`, `onboard_run: reconfigure`): it opens in the frame of the onboarding (link:onboarding.adoc#frame[Onboarding, Frame]), the step bar showing only that aspect, the current values as the proposal. The screens are those of the first run, with the consents that are not remembered asked again; at its end, or when the operator leaves it (`stepped_out`, _Back to the settings_), the server returns to `settings.choose` and the app with it.
+* *Change* runs the aspect's sub-workflow again as a later run (the link `reconfigure:<aspect>` of `settings.choose`, `onboard_run: reconfigure`): it opens in the frame of the onboarding (link:onboarding.adoc#frame[Onboarding, Frame]), the step bar showing only that aspect, the current values as the proposal. The screens are those of the first run, with the consents that are not remembered asked again; at its end, or when the operator leaves it (`stepped_out`, _Back to the settings_), the server returns to `settings.choose` and the app with it. While one _Change_ is being opened its button shows that it is at work, and the others cannot be pressed and say why (`web.settings.aspects.change_waits`).
 * A later run of ② Ecosystems is designed in link:../shared/kit.adoc#ecosystems[The Kit, The Ecosystems].
 * A later run of the harnesses offers the new ones and removes the missing ones (<<harnesses>>).
 * A later change of the credential store moves the tokens (link:onboarding-steps-4-7.adoc#store-move[Onboarding, A Later Change Moves the Tokens]).
@@ -232,7 +232,7 @@ How long ended work is kept before the cleanup offers it, the machine's `cleanup
 ----
 
 * The machine's values, recorded and audited by `settings.record`; with a value changed the button reads _Keep these durations_. A changed duration deletes nothing; it applies at the next check.
-* *The wire form*: one record, `cleanup_durations`, matching `GET /api/v1/machine` and `GET`/`PUT /api/v1/config/machine/...` with the keys `plans_after_days`, `epics_after_days`, `logs_after_days`, `reports_after_days`, `unenrolled_after_days` and `remind_after_days`. A retention category is a number of days, at least `7`, or `-1` for *never*; the reminder is at least `1` day and never *never* (`CleanupDurations` in `pm-api`). A bare number of days is read as that value for the five retention categories and leaves the reminder as it was. *Open*: aligning the daemon's `/api/v1/machine` and `/api/v1/config` routes with the current `GET`/`PUT /api/v1/machine/settings` client calls (owner: `plan-marshall/plan-marshall-mcp` and `pm-mcp-clients`).
+* *The wire form*: one record, `cleanup_durations`, matching `GET /api/v1/machine` and `GET`/`PUT`/`DELETE /api/v1/config/{level}/{key}` (`machine` level; link:../../../../plan-marshall-documentation/doc/specification/runtime-model/01-processes-and-transport.adoc#local-api[Runtime Model, Local API]) with the keys `plans_after_days`, `epics_after_days`, `logs_after_days`, `reports_after_days`, `unenrolled_after_days` and `remind_after_days`. A retention category is a number of days, at least `7`, or `-1` for *never*; the reminder is at least `1` day and never *never* (`CleanupDurations` in `pm-api`). A bare number of days is read as that value for the five retention categories and leaves the reminder as it was. Clients migrate any provisional `GET`/`PUT /api/v1/machine/settings` calls to `/api/v1/machine` and `/api/v1/config/machine/{key}`.
 * *A project's own value* is listed by its project and changed in that project's setup, under ④ Own settings (link:../shared/project-onboarding.adoc#steps[Project Onboarding, Steps]); never here.
 * The cleanup view's _Durations_ opens the same.
 
@@ -303,6 +303,10 @@ Keys of the area `web`; the cleanup's durations use the shared `system.cleanup.d
 |`web.settings.aspects.change`
 |Change
 |Ändere
+
+|`web.settings.aspects.change_waits`
+|Another step is being opened. Wait until it is open.
+|Ein anderer Schritt wird gerade geöffnet. Warte, bis er offen ist.
 
 |`web.settings.aspects.ask_steward`
 |Ask the steward…

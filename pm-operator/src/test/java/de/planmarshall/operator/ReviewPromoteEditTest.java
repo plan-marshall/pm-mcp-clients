@@ -267,17 +267,31 @@ class ReviewPromoteEditTest {
     }
 
     @Test
-    @DisplayName("a draft that waited before this promote is named as such and staged for the item, without a new one")
+    @DisplayName("a draft that waited before is named, and no item is promoted while its own item is not known")
     void waitingDraftIsNamed() throws Exception {
         var server = serve(new AtomicReference<>("confirm-plan"));
 
-        run("en_US.UTF-8", "p\n\nn\n");
+        run("en_US.UTF-8", "p\nq\n");
 
         var text = out.toString();
         assertAll(
-                            () -> assertEquals(List.of(STAGE + NO_BODY), acts(server), text),
+                            () -> assertEquals(List.of(), acts(server), text),
                             () -> assertTrue(text.contains("A plan drafted before is still waiting: "), text),
-                            () -> assertTrue(text.contains("F-1 promoted: " + draftedPlan + " staged"), text));
+                            () -> assertTrue(text.contains("p is not offered here: k, d, b, e, h, r, f, q, ?"), text));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource({"en_US.UTF-8,b,q", "de_DE.UTF-8,z,v"})
+    @DisplayName("a draft that waited before can be given up, which stages nothing, and the item can be promoted again")
+    void waitingDraftIsGivenUp(String lang, String back, String leave) throws Exception {
+        var state = new AtomicReference<>("confirm-plan");
+        var server = serve(state);
+
+        run(lang, back + "\n" + leave + "\n");
+
+        assertAll(
+                            () -> assertEquals(List.of(BACK + NO_BODY), acts(server), out.toString()),
+                            () -> assertEquals("item", state.get(), out.toString()));
     }
 
     @ParameterizedTest(name = "{0} at the instruction prompt after {1}")
@@ -286,7 +300,7 @@ class ReviewPromoteEditTest {
     void leaveKeyAtTheInstructionPromptSendsNothing(String lang, String leave, String way) throws Exception {
         var server = serve();
 
-        assertEquals(0, run(lang, way.replace('|', '\n') + "\n" + leave + "\n"));
+        assertEquals(3, run(lang, way.replace('|', '\n') + "\n" + leave + "\n"));
 
         assertTrue(acts(server).stream().noneMatch(act -> act.startsWith(EDIT) || act.startsWith(INSTRUCT)), acts(server).toString());
     }
@@ -391,7 +405,7 @@ class ReviewPromoteEditTest {
         void promptNamesItsKeys() throws Exception {
             serve();
 
-            assertEquals(0, run("en_US.UTF-8", "q\n"));
+            assertEquals(3, run("en_US.UTF-8", "q\n"));
 
             assertTrue(out.toString().contains("k) keep   d) drop   p) promote ←   e) edit   h) chat   "
                                 + "r) accept the remaining 1   f) finish   q) leave   ?   › "), out.toString());
@@ -402,7 +416,7 @@ class ReviewPromoteEditTest {
         void germanPromptNamesItsKeys() throws Exception {
             serve();
 
-            assertEquals(0, run("de_DE.UTF-8", "v\n"));
+            assertEquals(3, run("de_DE.UTF-8", "v\n"));
 
             assertTrue(out.toString().contains("h) behalte   l) verwirf   p) mach einen Plan daraus ←   i) bearbeite   "
                                                     + "t) chatte   r) nimm den übrigen an   f) schließe ab   v) verlassen   ?   › "),
@@ -414,7 +428,7 @@ class ReviewPromoteEditTest {
         void itemLineNamesTheDisposition() throws Exception {
             serve();
 
-            assertEquals(0, run("de_DE.UTF-8", "v\n"));
+            assertEquals(3, run("de_DE.UTF-8", "v\n"));
 
             var lines = out.toString().lines().toList();
             assertAll(
@@ -429,7 +443,7 @@ class ReviewPromoteEditTest {
         void enterDoesNotLeave() throws Exception {
             var server = serve();
 
-            assertEquals(0, run("en_US.UTF-8", "\nq\n"));
+            assertEquals(3, run("en_US.UTF-8", "\nq\n"));
 
             assertAll(
                                 () -> assertTrue(out.toString().contains("Enter does nothing here; type one of the keys."),
@@ -442,7 +456,7 @@ class ReviewPromoteEditTest {
         void helpExplains() throws Exception {
             var server = serve();
 
-            assertEquals(0, run("en_US.UTF-8", "?\nq\n"));
+            assertEquals(3, run("en_US.UTF-8", "?\nq\n"));
 
             assertAll(
                                 () -> assertTrue(out.toString().contains("Each key decides this item; nothing is written to "
@@ -457,9 +471,9 @@ class ReviewPromoteEditTest {
         void notOffered() throws Exception {
             serve();
 
-            assertEquals(0, run("en_US.UTF-8", "z\nq\n"));
+            assertEquals(3, run("en_US.UTF-8", "z\nq\n"));
 
-            assertTrue(out.toString().contains("z is not offered here: k, d, p, e, h, r, f, ?, q"), out.toString());
+            assertTrue(out.toString().contains("z is not offered here: k, d, p, e, h, r, f, q, ?"), out.toString());
         }
 
     }
@@ -571,7 +585,7 @@ class ReviewPromoteEditTest {
             openOneOfEach();
             var server = serveItems("findings");
 
-            assertEquals(0, run("en_US.UTF-8", "r\ny\nq\n"));
+            assertEquals(3, run("en_US.UTF-8", "r\ny\nq\n"));
 
             var text = out.toString();
             assertAll(
@@ -595,7 +609,7 @@ class ReviewPromoteEditTest {
             openOneOfEach();
             var server = serveItems("findings");
 
-            assertEquals(0, run(lang, key + "\nn\n" + leave + "\n"));
+            assertEquals(3, run(lang, key + "\nn\n" + leave + "\n"));
 
             var lines = out.toString().lines().map(String::strip).toList();
             assertAll(
@@ -618,7 +632,7 @@ class ReviewPromoteEditTest {
             open("W-2", "move_to_watches");
             var server = serveItems("watches");
 
-            assertEquals(0, run("en_US.UTF-8", "watches", "r\ny\nq\n"));
+            assertEquals(3, run("en_US.UTF-8", "watches", "r\ny\nq\n"));
 
             assertAll(
                                 () -> assertEquals(List.of(acceptRemaining("watches", "W-1", "W-2")), acts(server)),
@@ -632,7 +646,7 @@ class ReviewPromoteEditTest {
             open("F-1", "promote");
             var server = serveItems("findings");
 
-            assertEquals(0, run("en_US.UTF-8", "r\nq\n"));
+            assertEquals(3, run("en_US.UTF-8", "r\nq\n"));
 
             assertAll(
                                 () -> assertFalse(out.toString().contains("Take the proposal"), out.toString()),
@@ -675,7 +689,8 @@ class ReviewPromoteEditTest {
 
             assertEquals(0, run("en_US.UTF-8", "y\nn\n"));
 
-            assertFalse(out.toString().contains("written to the ledger"), out.toString());
+            assertTrue(out.toString().contains("Nothing was written to the ledger. epic findings e opens the review again."),
+                                out.toString());
         }
 
         @ParameterizedTest(name = "{0}")
@@ -690,7 +705,7 @@ class ReviewPromoteEditTest {
             refusedRemaining.set(code);
             var server = serveItems("findings");
 
-            assertEquals(0, run("en_US.UTF-8", "r\ny\nq\n"));
+            assertEquals(3, run("en_US.UTF-8", "r\ny\nq\n"));
 
             var text = out.toString();
             assertAll(
@@ -710,7 +725,7 @@ class ReviewPromoteEditTest {
             versions.remove("F-1");
             var server = serveItems("findings");
 
-            assertEquals(0, run("en_US.UTF-8", "r\ny\nq\n"));
+            assertEquals(3, run("en_US.UTF-8", "r\ny\nq\n"));
 
             assertAll(
                                 () -> assertEquals(List.of(acceptRemaining("findings", "F-2")), acts(server)),
@@ -771,7 +786,7 @@ class ReviewPromoteEditTest {
                                 () -> assertEquals(List.of(PROMOTE + NO_BODY, STAGE + NO_BODY), acts(server)),
                                 () -> assertTrue(text.contains("the planning role drafts the plan"), text),
                                 () -> assertTrue(text.contains("Plan " + draftedPlan), text),
-                                () -> assertTrue(text.contains("Stage it? [Enter]   e) edit   b) back   ?   › "), text),
+                                () -> assertTrue(text.contains("Stage it? [Enter]   e) edit   b) back   q) leave   ?   › "), text),
                                 () -> assertTrue(text.contains("F-1 promoted: " + draftedPlan + " staged"), text));
         }
 
@@ -780,7 +795,7 @@ class ReviewPromoteEditTest {
         void backStagesNothing() throws Exception {
             var server = serve();
 
-            assertEquals(0, run("en_US.UTF-8", "p\nb\nq\n"));
+            assertEquals(3, run("en_US.UTF-8", "p\nb\nq\n"));
 
             assertEquals(List.of(PROMOTE + NO_BODY, BACK + NO_BODY), acts(server));
         }
@@ -801,7 +816,7 @@ class ReviewPromoteEditTest {
                                 () -> assertTrue(text.contains("the planning role drafts the plan again"), text),
                                 () -> assertTrue(text.contains("  - " + deliverable), text),
                                 () -> assertTrue(text.contains("  + " + deliverableAfter), text),
-                                () -> assertTrue(text.contains("Accept? [Enter]   i) instruct again   x) discard   ?   › "),
+                                () -> assertTrue(text.contains("Accept? [Enter]   i) instruct again   x) discard   q) leave   ?   › "),
                                                     text));
         }
 
@@ -812,7 +827,7 @@ class ReviewPromoteEditTest {
             var first = words();
             var second = words();
 
-            assertEquals(0, run("en_US.UTF-8", "p\ne\n" + first + "\ni\n" + second + "\nx\nb\nq\n"));
+            assertEquals(3, run("en_US.UTF-8", "p\ne\n" + first + "\ni\n" + second + "\nx\nb\nq\n"));
 
             assertEquals(List.of(PROMOTE + NO_BODY, EDIT + NO_BODY, INSTRUCT + text(first),
                                 INSTRUCT_AGAIN + NO_BODY, INSTRUCT + text(second), DISCARD + NO_BODY, BACK + NO_BODY), acts(server));
@@ -823,7 +838,7 @@ class ReviewPromoteEditTest {
         void emptyWordsSendNothing() throws Exception {
             var server = serve();
 
-            assertEquals(0, run("en_US.UTF-8", "p\ne\n\nb\nq\n"));
+            assertEquals(3, run("en_US.UTF-8", "p\ne\n\nb\nq\n"));
 
             assertEquals(List.of(PROMOTE + NO_BODY, BACK + NO_BODY), acts(server));
         }
@@ -839,7 +854,7 @@ class ReviewPromoteEditTest {
             var server = serve();
             var words = words();
 
-            assertEquals(0, run("en_US.UTF-8", "e\n" + words + "\n\nq\n"));
+            assertEquals(3, run("en_US.UTF-8", "e\n" + words + "\n\nq\n"));
 
             var text = out.toString();
             assertAll(
@@ -856,7 +871,7 @@ class ReviewPromoteEditTest {
             var server = serve();
             var words = words();
 
-            assertEquals(0, run("en_US.UTF-8", "e\n" + words + "\nx\nq\n"));
+            assertEquals(3, run("en_US.UTF-8", "e\n" + words + "\nx\nq\n"));
 
             assertEquals(List.of(EDIT + NO_BODY, INSTRUCT + text(words), DISCARD + NO_BODY), acts(server));
         }
@@ -872,7 +887,7 @@ class ReviewPromoteEditTest {
                 }
             });
 
-            assertEquals(0, run("en_US.UTF-8", "e\n" + words() + "\nq\n"));
+            assertEquals(3, run("en_US.UTF-8", "e\n" + words() + "\nq\n"));
 
             assertTrue(out.toString().contains("The review act did not go through: "), out.toString());
         }

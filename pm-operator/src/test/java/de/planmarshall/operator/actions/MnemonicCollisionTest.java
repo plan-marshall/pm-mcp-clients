@@ -56,7 +56,7 @@ class MnemonicCollisionTest {
     private static HoldRecord hold(String kind, List<String> acts) {
         return new HoldRecord("H-" + kind, name(), "plan", kind, name(), 1,
                             Instant.parse("2026-10-16T10:00:00Z"), null, null, null, null, null, acts, null, null,
-                            null);
+                            null, null);
     }
 
     /** The holds of a plan, each with the acts the runtime names for its kind. */
@@ -70,6 +70,22 @@ class MnemonicCollisionTest {
                             hold("landing_failed", List.of("retry", "show_pr", "give_up_removal", "end_plan")),
                             hold("held", List.of("retry"))
         );
+    }
+
+    /** The holds of an epic, one of every kind there is, each with the acts the design gives its kind. */
+    private static List<HoldRecord> epicHolds() {
+        return Arrays.stream(HoldKind.values()).map(kind -> hold(kind.value(), epicActs(kind))).toList();
+    }
+
+    private static List<String> epicActs(HoldKind kind) {
+        return switch (kind) {
+            case STALLED -> List.of("retry", "recycle", "cancel_epic");
+            case OVERDUE -> List.of("observe_now", "cancel_run", "cancel_epic");
+            case CONDITION -> List.of("retry", "grant", "add_credential", "raise_budget", "cancel_epic");
+            case INTEGRITY_HOLD -> List.of("retry", "accept", "cancel_epic");
+            case LANDING_FAILED -> List.of("retry", "show_pr", "cancel_epic");
+            case HELD -> List.of("retry", "cancel_epic");
+        };
     }
 
     private static WorkActions actions(String state, String holdKind, List<String> offered) {
@@ -140,7 +156,8 @@ class MnemonicCollisionTest {
     @DisplayName("an overdue epic offers the two acts of its wait beside its cancel")
     void overdueEpicOffersItsActs() {
         var labels = new ActionMenus.EpicLabels(name(), List.of(), true, 0, 1, 2);
-        var menu = ActionMenus.epic("en", actions("held", "overdue", EPIC_ACTIONS), labels, null);
+        var menu = ActionMenus.epic("en", actions("held", "overdue", EPIC_ACTIONS),
+                            hold("overdue", List.of("observe_now", "cancel_run", "cancel_epic")), labels, null);
         assertEquals(List.of("observe_now", "cancel_run", "cancel_epic"),
                             menu.entries().stream().map(TuiMenuEntry::action).toList().subList(0, 3));
     }
@@ -150,14 +167,14 @@ class MnemonicCollisionTest {
     void epicMenusNeverDropOrCollide() {
         var labels = new ActionMenus.EpicLabels("next", List.of(), true, 0, 1, 2);
         for (var locale : List.of("en", "de")) {
-            assertClean(ActionMenus.epic(locale, actions("running", null, EPIC_ACTIONS), labels, null),
+            assertClean(ActionMenus.epic(locale, actions("running", null, EPIC_ACTIONS), null, labels, null),
                                 locale + " running epic");
-            for (var holdKind : Arrays.stream(HoldKind.values()).map(HoldKind::value).toList()) {
-                assertClean(ActionMenus.epic(locale, actions("held", holdKind, EPIC_ACTIONS), labels, null),
-                                    locale + " epic hold " + holdKind);
+            for (var hold : epicHolds()) {
+                assertClean(ActionMenus.epic(locale, actions("held", hold.kind(), EPIC_ACTIONS), hold, labels, null),
+                                    locale + " epic hold " + hold.kind());
             }
             assertClean(ActionMenus.ended(locale, "p", "p", null), locale + " ended");
-            assertClean(ActionMenus.landing(locale, "l", "landing_failed", null), locale + " landing");
+            assertClean(ActionMenus.landing(locale, "l", "removal", null), locale + " landing");
         }
     }
 

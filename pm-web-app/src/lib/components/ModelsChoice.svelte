@@ -34,10 +34,13 @@
 </script>
 
 <script lang="ts">
+  import type { Snippet } from 'svelte';
   import { t, currentLocale, humanizeKey, type Locale } from '../i18n';
   import { formatTokens } from '../display/format';
   import { proposalDelta } from './choiceProposal';
   import Button from './Button.svelte';
+  import WizardFooter from '../templates/WizardFooter.svelte';
+  import { listRole } from '../views/onboarding/listRole';
   import Marker from './Marker.svelte';
   import TextField from './TextField.svelte';
 
@@ -47,7 +50,11 @@
   export let defaultHarness: string | undefined = undefined;
   export let recommendation: string | undefined = undefined;
   export let busy = false;
+  /** Why the act cannot be sent: the state offers no link for it. The act is then disabled with this reason. */
+  export let notOffered: string | undefined = undefined;
 
+  /** The way back of a later run, at the start of the act's row. */
+  export let wayBack: Snippet | undefined = undefined;
   export let onRecord: (allowed: ModelRow[], modified: boolean) => void = () => {};
 
   /**
@@ -84,6 +91,9 @@
     }
     return true;
   }
+
+  /** Why a model id cannot be added yet: none is typed. */
+  const ADD_EMPTY = 'onboard.catalogue.select.add_empty';
 
   let extraModels: ModelRow[] = [];
   let removedKeys: string[] = [];
@@ -261,9 +271,11 @@
   }
 
   function addOperatorModel(harnessId: string): void {
-    const modelId = (Object.hasOwn(draftByHarness, harnessId) ? draftByHarness[harnessId] : '').trim();
+    const modelId = (
+      Object.hasOwn(draftByHarness, harnessId) ? draftByHarness[harnessId] : ''
+    ).trim();
     if (!modelId) {
-      addNotice = { harnessId, key: 'onboard.catalogue.select.add_empty' };
+      addNotice = { harnessId, key: ADD_EMPTY };
       return;
     }
     const id = key({ harness_id: harnessId, model_id: modelId });
@@ -274,7 +286,10 @@
       addNotice = { harnessId, key: 'onboard.catalogue.select.add_duplicate' };
       return;
     } else {
-      extraModels = [...extraModels, { harness_id: harnessId, model_id: modelId, source: 'operator' }];
+      extraModels = [
+        ...extraModels,
+        { harness_id: harnessId, model_id: modelId, source: 'operator' },
+      ];
     }
     if (!selected.includes(id)) {
       selected = [...selected, id];
@@ -341,7 +356,7 @@
       <div class="model-group__header">
         <h3 class="choice-screen__label" id={`model-group-${harnessId}`}>{label}</h3>
         {#if defaultHarness === harnessId}
-          <Marker kind="default" label={label} />
+          <Marker kind="default" {label} />
         {/if}
         {#if listsNothing}
           <span class="choice-screen__row-meta" data-testid={`models-cannot-list-${harnessId}`}>
@@ -351,7 +366,7 @@
       </div>
 
       {#if rows.length > 0}
-        <ul class="choice-screen__list card-list">
+        <ul class="choice-screen__list card-list" {...listRole}>
           {#each rows as row (key(row))}
             {@const rowKey = key(row)}
             {@const isChecked = selected.includes(rowKey)}
@@ -423,10 +438,13 @@
               }}
             />
           </div>
+          <!-- The reason is drawn once: the notice under the field says the same after an empty add. -->
           <Button
             variant="secondary"
             size="md"
             disabled={!draft.trim()}
+            disabledReason={$t(ADD_EMPTY)}
+            showReason={!(addNotice?.harnessId === harnessId && addNotice.key === ADD_EMPTY)}
             on:click={() => addOperatorModel(harnessId)}
             data-testid={`models-add-${harnessId}`}
           >
@@ -446,17 +464,19 @@
     </div>
   {/each}
 
-  <div class="choice-screen__actions">
+  <WizardFooter class="choice-screen__actions">
+    {#snippet back()}{@render wayBack?.()}{/snippet}
     <Button
       variant="primary"
-      disabled={allowed.length === 0}
+      disabled={notOffered !== undefined || allowed.length === 0}
+      disabledReason={notOffered ?? $t('onboard.catalogue.select.none_allowed')}
       loading={busy}
       on:click={() => onRecord(allowed, modified)}
       data-testid="models-record"
     >
       {$t('onboard.catalogue.select.action', { count: allowed.length })}
     </Button>
-  </div>
+  </WizardFooter>
 </section>
 
 <style>

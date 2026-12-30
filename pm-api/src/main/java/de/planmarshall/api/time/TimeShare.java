@@ -29,16 +29,16 @@ import org.jspecify.annotations.Nullable;
 public record TimeShare(String group, Duration seconds, @Nullable Duration queued) {
 
     private static final String TYPE = "TimeShare";
-    private static final String GROUP = "group";
-    private static final String SECONDS = "seconds";
-    private static final String QUEUED_SECONDS = "queued_seconds";
+    private static final String FIELD_GROUP = "group";
+    private static final String FIELD_SECONDS = "seconds";
+    private static final String FIELD_QUEUED_SECONDS = "queued_seconds";
 
     /**
      * @throws NullPointerException if the group or its time is {@code null}
      */
     public TimeShare {
-        Objects.requireNonNull(group, GROUP);
-        Objects.requireNonNull(seconds, SECONDS);
+        Objects.requireNonNull(group, FIELD_GROUP);
+        Objects.requireNonNull(seconds, FIELD_SECONDS);
     }
 
     /**
@@ -53,10 +53,10 @@ public record TimeShare(String group, Duration seconds, @Nullable Duration queue
      */
     public Map<String, Object> toMap() {
         var map = new LinkedHashMap<String, Object>();
-        map.put(GROUP, group);
-        map.put(SECONDS, TimeJson.write(seconds));
+        map.put(FIELD_GROUP, group);
+        map.put(FIELD_SECONDS, TimeJson.write(seconds));
         if (queued != null) {
-            map.put(QUEUED_SECONDS, TimeJson.write(queued));
+            map.put(FIELD_QUEUED_SECONDS, TimeJson.write(queued));
         }
         return map;
     }
@@ -68,8 +68,8 @@ public record TimeShare(String group, Duration seconds, @Nullable Duration queue
      */
     public static TimeShare fromMap(Map<String, Object> map) throws IOException {
         Objects.requireNonNull(map, "map");
-        return new TimeShare(TimeJson.text(map, GROUP, TYPE), TimeJson.seconds(map, SECONDS, TYPE),
-                TimeJson.optionalSeconds(map, QUEUED_SECONDS, TYPE));
+        return new TimeShare(TimeJson.text(map, FIELD_GROUP, TYPE), TimeJson.seconds(map, FIELD_SECONDS, TYPE),
+                TimeJson.optionalSeconds(map, FIELD_QUEUED_SECONDS, TYPE));
     }
 
     /**

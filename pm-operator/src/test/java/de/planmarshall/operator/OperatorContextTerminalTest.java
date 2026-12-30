@@ -17,6 +17,8 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import de.cuioss.test.generator.Generators;
+import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.nio.file.Path;
@@ -38,6 +40,7 @@ import picocli.CommandLine;
  * asked, and only a terminal the context created counts as owned.
  */
 @DisplayName("OperatorContext terminal ownership")
+@EnableGeneratorController
 class OperatorContextTerminalTest {
 
     @TempDir
@@ -54,6 +57,33 @@ class OperatorContextTerminalTest {
                                                     "a non-interactive context builds a DumbTerminal"),
                                 () -> assertEquals(Terminal.TYPE_DUMB, terminal.getType(),
                                                     "the headless terminal is dumb"));
+        }
+    }
+
+    @Test
+    @DisplayName("the width of printed lines is measured without opening a terminal, whose reader would take the first key typed")
+    void theWidthIsMeasuredWithoutATerminal() throws Exception {
+        try (var provided = VirtualScreenTerminal.create(80, 24)) {
+            var creations = new AtomicInteger();
+            var named = Generators.integers(40, 90).next();
+            var reported = Generators.integers(91, 200).next();
+            var environment = Map.of("COLUMNS", String.valueOf(named));
+            var context = new OperatorContext(environment, tempDir, true,
+                                ClientEnvironment.capture(environment), () -> {
+                                    creations.incrementAndGet();
+                                    return provided.terminal();
+                                }, null);
+
+            context.measureTerminal();
+            var withoutATerminal = context.printedColumns();
+            context.measureTerminal(() -> reported);
+
+            assertAll(
+                                () -> assertEquals(0, creations.get(), "no terminal is opened to be measured"),
+                                () -> assertEquals(named, withoutATerminal,
+                                                    "a test run has no terminal behind its output: COLUMNS names the width"),
+                                () -> assertEquals(reported, context.printedColumns(),
+                                                    "the width the system reports wins over COLUMNS"));
         }
     }
 

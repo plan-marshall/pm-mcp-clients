@@ -30,7 +30,6 @@ import de.planmarshall.api.changes.PlanChangesAnswer;
 import de.planmarshall.api.changes.PlanChangesCaptured;
 import de.planmarshall.api.changes.PlanChangesRoutes;
 import de.planmarshall.api.changes.PlanChangesUnavailable;
-import de.planmarshall.api.control.HoldResolutionResult;
 import de.planmarshall.api.control.PausePoint;
 import de.planmarshall.api.control.PlanSettingsRecord;
 import de.planmarshall.api.control.PlanSettingsUpdateResult;
@@ -133,7 +132,6 @@ public final class PlanCommand implements Callable<Integer> {
     private static final String KEY_STATE_ROW = "state";
     private static final String KEY_ASPECT = "aspect";
     private static final String PHASE = "phase";
-    private static final String GLYPH_CHECK = Glyphs.CHECK + " ";
     private static final String NODE_ROW_WITH_INFO = "%s%s %s %-30s %s%n";
     private static final String NODE_ROW = "%s%s %s %s%n";
     private static final String SETTINGS_SUFFIX = "/settings";
@@ -387,18 +385,29 @@ public final class PlanCommand implements Callable<Integer> {
         // List running plans
         var response = runtime.send(HttpRequest.get("/api/v1/plans"));
         if (response.status() == 200) {
-            var parsed = JsonTree.parse(response.body());
-            if (parsed instanceof List<?> list && !list.isEmpty()) {
-                ActionSupport.printWorkList(out, MessageCatalogue.format(context.locale(),
-                                    "operator.plan.running_title", Map.of()), PHASE, list);
+            var locale = context.locale();
+            var rows = ActionSupport.served(response.bodyText(), "plans").stream()
+                                .map(plan -> listRow(locale, plan)).toList();
+            if (rows.isEmpty()) {
+                out.println(MessageCatalogue.format(locale, "operator.plan.none_running", Map.of()));
             } else {
-                out.println(MessageCatalogue.format(context.clientEnvironment().locale(),
-                                    "operator.plan.none_running", Map.of()));
+                ActionSupport.printWorkList(out, MessageCatalogue.format(locale, "operator.plan.running_title", Map.of()),
+                                    rows, OperatorStyle.of(context));
             }
             out.flush();
             return 0;
         }
         throw new OperatorRefusedException("plan list", response);
+    }
+
+    /** One running plan of the list: its id, its phase and its state in the operator's words, and its title. */
+    private static ActionSupport.WorkRow listRow(String locale, Map<String, Object> plan) {
+        var state = JsonTree.string(plan, KEY_STATE_ROW);
+        return new ActionSupport.WorkRow(
+                            OutputSafety.stripControlSequences(Objects.requireNonNullElse(JsonTree.string(plan, "id"), "")),
+                            List.of(EpicCommand.phaseWord(locale, JsonTree.string(plan, PHASE)),
+                                                EpicCommand.planStateWord(locale, state)),
+                            state, ActionSupport.markedTitle(plan));
     }
 
     /**
@@ -791,7 +800,7 @@ public final class PlanCommand implements Callable<Integer> {
             return;
         }
 
-        var runStr = node.runCount() > 1 && stateEnum == NodeState.DONE ? " ×" + node.runCount() : "";
+        var runStr = node.runCount() > 1 && stateEnum == NodeState.DONE ? " " + Glyphs.TIMES + node.runCount() : "";
         var stateCol = String.format("%-9s", stateName + runStr);
 
         var kindPrefix = kindPrefix(node.kind(), locale);
@@ -1072,72 +1081,24 @@ public final class PlanCommand implements Callable<Integer> {
 
         @Override
         public Integer call() throws IOException {
-            context.gate().verify();
-            var out = spec.commandLine().getOut();
-            String point;
-            try {
-                point = point(out);
-            } catch (StartPrompt.InterruptException interrupt) {
-                return interrupt.leave(out, context.locale(), MessageCatalogue.format(context.locale(),
-                                    "operator.dialogue.label.pause", Map.of()));
-            } catch (StartPrompt.StartLeftException _) {
-                return 0;
+            if (ActionSupport.contradicts(context, spec, now, afterTask, ActionSupport.FlagPair.NOW_OR_TASK)
+                                || ActionSupport.contradicts(context, spec, now, afterPhase, ActionSupport.FlagPair.NOW_OR_PHASE)
+                                || ActionSupport.contradicts(context, spec, afterTask, afterPhase, ActionSupport.FlagPair.TASK_OR_PHASE)) {
+                return ActionSupport.EXIT_USAGE;
             }
-            if (point == null) {
-                return 3;
-            }
-
-            var payload = Map.of("point", point);
-            var endpoint = PLANS_API + OperatorUrlUtil.encodePathSegment(planId) + "/pause";
-            var response = context.runtime(true).send(
-                                HttpRequest.json("POST", endpoint, JsonTree.write(payload)));
-            if (response.status() == 200 || response.status() == 202) {
-                if (PausePoint.NOW.value().equals(point)) {
-                    out.println(GLYPH_CHECK + MessageCatalogue.format(
-                                        context.clientEnvironment().locale(), "operator.actions.result.paused",
-                                        Map.of("plan", OutputSafety.stripControlSequences(planId))));
-                } else {
-                    out.println(GLYPH_CHECK + MessageCatalogue.format(
-                                        context.clientEnvironment().locale(), "operator.actions.result.pausing",
-                                        Map.of("plan", OutputSafety.stripControlSequences(planId),
-                                                            "point", PausePoint.AFTER_PHASE.value().equals(point) ? PHASE : "task")));
-                }
-                out.flush();
-                return 0;
-            }
-            throw new OperatorRefusedException("plan pause", response);
+            return WorkActionDialogue.verb(context, ActionSupport.prompt(context, spec, noInput), KIND, planId, "pause",
+                                WorkActionDialogue.Answers.pauseAt(point()));
         }
 
-        /**
-         * @param out the verb's output
-         * @return the point the pause takes, or {@code null} when nothing may be asked and no point
-         *         was given
-         */
-        private @Nullable String point(PrintWriter out) {
+        /** The point an option names, or {@code null} to ask. */
+        private @Nullable String point() {
             if (now) {
                 return PausePoint.NOW.value();
             }
             if (afterPhase) {
                 return PausePoint.AFTER_PHASE.value();
             }
-            if (afterTask) {
-                return PausePoint.AFTER_TASK.value();
-            }
-            if (noInput || !context.isInteractiveTerminal()) {
-                out.println(MessageCatalogue.format(context.clientEnvironment().locale(),
-                                    "operator.actions.pause.stopped", Map.of()));
-                out.flush();
-                return null;
-            }
-            return askedPoint(out);
-        }
-
-        private String askedPoint(PrintWriter out) {
-            var locale = context.clientEnvironment().locale();
-            var prompt = new StartPrompt(context, out, locale, false);
-            var choice = ActionSupport.pausePrompt(prompt, planId, null).ask();
-            var point = PausePoint.fromValue(choice.key());
-            return point != null ? point.value() : PausePoint.AFTER_TASK.value();
+            return afterTask ? PausePoint.AFTER_TASK.value() : null;
         }
     }
 
@@ -1157,19 +1118,8 @@ public final class PlanCommand implements Callable<Integer> {
 
         @Override
         public Integer call() throws IOException {
-            context.gate().verify();
-            var out = spec.commandLine().getOut();
-            var endpoint = PLANS_API + OperatorUrlUtil.encodePathSegment(planId) + "/start";
-            var response = context.runtime(true).send(
-                                HttpRequest.json("POST", endpoint, "{}"));
-            if (response.status() == 200 || response.status() == 202) {
-                out.println(GLYPH_CHECK + MessageCatalogue.format(context.clientEnvironment().locale(),
-                                    "operator.actions.result.started",
-                                    Map.of("plan", OutputSafety.stripControlSequences(planId))));
-                out.flush();
-                return 0;
-            }
-            throw new OperatorRefusedException("plan start", response);
+            return WorkActionDialogue.verb(context, ActionSupport.prompt(context, spec, true), KIND, planId, "start",
+                                WorkActionDialogue.Answers.NONE);
         }
     }
 
@@ -1241,13 +1191,16 @@ public final class PlanCommand implements Callable<Integer> {
         @Mixin
         ActionSupport.TerminationOptions options = new ActionSupport.TerminationOptions();
 
+        @Mixin
+        ActionSupport.PullRequestOptions pullRequest = new ActionSupport.PullRequestOptions();
+
         CancelCommand(OperatorContext context) {
             this.context = context;
         }
 
         @Override
         public Integer call() throws IOException {
-            return ActionSupport.endWork(context, spec, KIND, options, ActionSupport.CANCEL);
+            return ActionSupport.endPlan(context, spec, options, pullRequest, ActionSupport.CANCEL);
         }
     }
 
@@ -1261,13 +1214,16 @@ public final class PlanCommand implements Callable<Integer> {
         @Mixin
         ActionSupport.TerminationOptions options = new ActionSupport.TerminationOptions();
 
+        @Mixin
+        ActionSupport.PullRequestOptions pullRequest = new ActionSupport.PullRequestOptions();
+
         AbandonCommand(OperatorContext context) {
             this.context = context;
         }
 
         @Override
         public Integer call() throws IOException {
-            return ActionSupport.endWork(context, spec, KIND, options, "abandon");
+            return ActionSupport.endPlan(context, spec, options, pullRequest, "abandon");
         }
     }
 
@@ -1758,15 +1714,23 @@ public final class PlanCommand implements Callable<Integer> {
         @Parameters(index = "0", description = "Plan ID")
         String planId = "";
 
-        @Parameters(index = "1", description = "Hold ID")
-        String holdId = "";
+        @Parameters(index = "1", arity = "0..1", description = "Hold ID; needed only where several things hold the plan")
+        @Nullable
+        String holdId;
 
-        @Option(names = "--act", required = true, description = "The act that resolves the hold")
-        String act = "";
+        @Option(names = "--act", description = "The act that resolves the hold; asked when it is missing")
+        @Nullable
+        String act;
 
-        @Option(names = "--reason", description = "Reason for an act that cannot be undone")
+        @Option(names = "--reason", description = "Reason for an act that ends the plan")
         @Nullable
         String reason;
+
+        @Mixin
+        ActionSupport.PullRequestOptions pullRequest = new ActionSupport.PullRequestOptions();
+
+        @Option(names = "--no-input", description = "Ask nothing: stop at the first choice not given")
+        boolean noInput;
 
         ResolveCommand(OperatorContext context) {
             this.context = context;
@@ -1775,34 +1739,13 @@ public final class PlanCommand implements Callable<Integer> {
         @Override
         public Integer call() throws IOException {
             context.gate().verify();
-            var out = spec.commandLine().getOut();
-            var payload = new LinkedHashMap<String, Object>();
-            payload.put("act", act);
-            if (reason != null && !reason.isBlank()) {
-                payload.put(KEY_REASON, reason);
+            if (ActionSupport.contradicts(context, spec, pullRequest.closePr, pullRequest.keepPr,
+                                ActionSupport.FlagPair.PULL_REQUEST)) {
+                return ActionSupport.EXIT_USAGE;
             }
-            var endpoint = PLANS_API + OperatorUrlUtil.encodePathSegment(planId)
-                                + "/holds/" + OperatorUrlUtil.encodePathSegment(holdId) + "/resolve";
-            var response = context.runtime(true).send(HttpRequest.json("POST", endpoint, JsonTree.write(payload)));
-            if (response.status() == 200) {
-                try {
-                    var result = HoldResolutionResult.fromJson(response.bodyText());
-                    if (result.released()) {
-                        out.println(MessageCatalogue.format(context.locale(), "control.hold.released",
-                                            Map.of("subject", result.subject())));
-                    } else {
-                        out.println(MessageCatalogue.format(context.locale(), "control.hold.still_held",
-                                            Map.of("cause", result.cause() != null ? result.cause() : "")));
-                    }
-                    out.flush();
-                    return 0;
-                } catch (IOException _) {
-                    out.println(response.bodyText());
-                    out.flush();
-                    return 0;
-                }
-            }
-            throw new OperatorRefusedException("plan resolve", response);
+            return HoldDialogue.verb(context, ActionSupport.prompt(context, spec, noInput), planId, holdId, act,
+                                WorkActionDialogue.Answers.ending(reason,
+                                                    WorkActionDialogue.Answers.ofFlags(pullRequest.closePr, pullRequest.keepPr), null));
         }
     }
 
@@ -1883,8 +1826,9 @@ public final class PlanCommand implements Callable<Integer> {
             var outcome = put(settings.revision(), aspect, value);
             var result = outcome.result();
             if (result.applied()) {
-                out.println(MessageCatalogue.format(locale, "control.settings.applies",
-                                    Map.of("plan", planId, "version", result.revision())));
+                var before = settings.value(aspect);
+                out.println(PlanSettingsDialogue.changed(locale, planId, aspect, before != null ? before.value() : null,
+                                    value, result.revision()));
                 out.flush();
                 return 0;
             }
@@ -1893,8 +1837,8 @@ public final class PlanCommand implements Callable<Integer> {
                 if (yes) {
                     var again = put(result.revision(), aspect, value);
                     if (again.result().applied()) {
-                        out.println(MessageCatalogue.format(locale, "control.settings.applies",
-                                            Map.of("plan", planId, "version", again.result().revision())));
+                        out.println(PlanSettingsDialogue.changed(locale, planId, aspect, result.currentValue(), value,
+                                            again.result().revision()));
                         out.flush();
                         return 0;
                     }

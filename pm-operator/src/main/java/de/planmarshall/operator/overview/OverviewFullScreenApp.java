@@ -26,9 +26,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 import java.util.function.Predicate;
-import org.jline.reader.EndOfFileException;
-import org.jline.reader.LineReaderBuilder;
-import org.jline.reader.UserInterruptException;
 import org.jline.terminal.Terminal;
 import org.jspecify.annotations.Nullable;
 
@@ -86,6 +83,8 @@ import de.planmarshall.operator.StartPrompt;
 import de.planmarshall.operator.actions.ActionMenus;
 import de.planmarshall.operator.actions.ActionsMenu;
 import de.planmarshall.operator.actions.WorkActionsClient;
+import de.planmarshall.operator.dialogue.ChoicePrompt;
+import de.planmarshall.operator.dialogue.LineReaders;
 import de.planmarshall.operator.epicview.EpicViewLevel;
 import de.planmarshall.operator.planview.ActivityPages;
 import de.planmarshall.operator.planview.ChangesLevel;
@@ -1038,7 +1037,7 @@ public final class OverviewFullScreenApp {
             return null;
         }
         try {
-            return OverviewFormatting.holdText(locale, actionsClient().hold(planId));
+            return OverviewFormatting.holdText(locale, actionsClient().hold(PLAN_LEVEL, planId));
         } catch (IOException failure) {
             countUnanswered(failure);
             return null;
@@ -1268,7 +1267,7 @@ public final class OverviewFullScreenApp {
 
     /**
      * The writer a dialogue prints on: the console's own writer when it has one, else the process'
-     * standard output. This is the CLI writing its own output, which {@code CLAUDE.md} permits; the
+     * standard output. This is the CLI writing its own output, which {@code AGENTS.md} permits; the
      * suppression is the operator's selection (PLAN-186).
      *
      * @return the dialogue's output writer
@@ -1477,7 +1476,7 @@ public final class OverviewFullScreenApp {
         var actions = client.actions("plan", planId);
         HoldRecord hold = null;
         try {
-            hold = client.hold(planId);
+            hold = client.hold(PLAN_LEVEL, planId);
         } catch (IOException _) {
             // A plan without a readable hold list still offers its actions.
         }
@@ -1491,17 +1490,14 @@ public final class OverviewFullScreenApp {
                 decisionUnreadable = true;
             }
         }
-        if (actions.actions().isEmpty()) {
-            statusMessage = MessageCatalogue.format(locale, "operator.actions.none", Map.of("name", planId));
-            actionsMenu = null;
-            return;
-        }
         menuKind = "plan";
         menuHold = hold;
         menuEpic = null;
         menuDecision = openDecision;
         actionsMenu = ActionMenus.plan(locale, actions, hold, openDecision, rowId);
-        if (decisionUnreadable) {
+        if (actionsMenu == null) {
+            statusMessage = MessageCatalogue.format(locale, "operator.actions.none", Map.of("name", planId));
+        } else if (decisionUnreadable) {
             statusMessage = MessageCatalogue.format(locale, "operator.actions.decision_unreadable",
                                 Map.of("plan", planId));
         }
@@ -1516,13 +1512,16 @@ public final class OverviewFullScreenApp {
         } catch (IOException _) {
             // The actions still offer what the state allows; the head facts default.
         }
-        if (actions.actions().isEmpty()) {
-            statusMessage = MessageCatalogue.format(locale, "operator.actions.none", Map.of("name", epicId));
-            actionsMenu = null;
-            return;
+        HoldRecord hold = null;
+        if (actions.holdKind() != null) {
+            try {
+                hold = client.hold("epic", epicId);
+            } catch (IOException _) {
+                // An epic without a readable hold list still offers its actions, and no act of its own guess.
+            }
         }
         menuKind = "epic";
-        menuHold = null;
+        menuHold = hold;
         menuDecision = null;
         menuEpic = resource;
         var next = resource != null ? OperatorActions.nextLaunchable(resource) : null;
@@ -1531,13 +1530,16 @@ public final class OverviewFullScreenApp {
         // is opened on an epic's row of its project.
         var reasons = resource != null ? new EpicViewLevel(clock, resource).waitReasons(locale)
                             : List.<String>of();
-        actionsMenu = ActionMenus.epic(locale, actions,
+        actionsMenu = ActionMenus.epic(locale, actions, hold,
                             new ActionMenus.EpicLabels(next, reasons,
                                                 resource != null && resource.autoStart(),
                                                 resource != null ? resource.overlapMaxFiles() : 0,
                                                 resource != null ? resource.findings().newCount() : 0,
                                                 resource != null ? resource.watches().open() : 0),
                             rowId);
+        if (actionsMenu == null) {
+            statusMessage = MessageCatalogue.format(locale, "operator.actions.none", Map.of("name", epicId));
+        }
     }
 
     private void openLandingActions(String unit, String rowId) {
@@ -1554,7 +1556,7 @@ public final class OverviewFullScreenApp {
         menuDecision = null;
         menuEpic = null;
         actionsMenu = ActionMenus.landing(locale, unit,
-                            landing != null ? landing.holdKind() : null, rowId);
+                            landing != null ? landing.kind() : null, rowId);
     }
 
     /**
@@ -2915,10 +2917,8 @@ public final class OverviewFullScreenApp {
                 }
                 var project = currentProjectId();
                 if (project != null && menuLandingUnit != null) {
-                    runDialogue(() -> {
-                        actionsClient().performLanding(project, menuLandingUnit, entry.action());
-                        return 0;
-                    });
+                    var unit = menuLandingUnit;
+                    runDialogue(() -> OperatorActions.landing(context, dialogueOut(), project, unit, entry.action()));
                 }
                 return;
             }
@@ -2935,7 +2935,7 @@ public final class OverviewFullScreenApp {
                 }
                 return;
             }
-            var holdId = menuHold != null ? menuHold.holdId() : null;
+            var holdId = menuHold != null && menuHold.offers(entry.action()) ? menuHold.holdId() : null;
             var epic = menuEpic;
             runDialogue(() -> OperatorActions.run(context, dialogueOut(), kind, menu.subjectId(), entry.action(),
                                 epic, holdId));
@@ -3202,9 +3202,9 @@ public final class OverviewFullScreenApp {
 
         private void openPlanWaitAct(String planId) {
             try {
-                var hold = actionsClient().hold(planId);
+                var hold = actionsClient().hold(PLAN_LEVEL, planId);
                 if (hold != null) {
-                    runDialogue(() -> OperatorActions.runHold(context, dialogueOut(), planId, hold.holdId()));
+                    runDialogue(() -> OperatorActions.runHold(context, dialogueOut(), PLAN_LEVEL, planId, hold.holdId()));
                     return;
                 }
             } catch (IOException _) {
@@ -5109,11 +5109,13 @@ public final class OverviewFullScreenApp {
             // one the context owns may be closed (never the console's lent terminal).
             boolean owned = driver == null && context.ownsTerminal(confirmTerminal);
             try {
-                var reader = LineReaderBuilder.builder().terminal(confirmTerminal).build();
-                var answer = reader.readLine(AsciiOutput.text(context, prompt + "  " + Glyphs.CHEVRON + " "));
-                return answer != null && ("y".equalsIgnoreCase(answer.trim())
-                                    || "yes".equalsIgnoreCase(answer.trim()));
-            } catch (EndOfFileException | UserInterruptException _) {
+                var reader = LineReaders.on(confirmTerminal);
+                return new ChoicePrompt(reader, AsciiOutput.of(reader.getTerminal().writer(), context.environment()), locale,
+                                    "project.adding.abandon")
+                                    .title(prompt)
+                                    .leaveLabel(MessageCatalogue.format(locale, "operator.dialogue.label.act", Map.of()))
+                                    .askConsent();
+            } catch (StartPrompt.StartLeftException _) {
                 // The confirmation is one of the view's other dialogues
                 // (04-console.adoc#console-dialogue-handoff): q and Ctrl+C leave it back to the view.
                 return false;

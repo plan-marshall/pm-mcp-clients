@@ -14,6 +14,8 @@ import java.util.List;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
+import de.planmarshall.operator.tui.Glyphs;
+
 /**
  * Renders a QR code to the terminal using Unicode half-block characters ({@code ▀}, {@code ▄}, {@code █}, {@code  }).
  * Each terminal line renders two vertical modules, matching the normative terminal transcripts (05-transcripts-entry.adoc).
@@ -138,7 +140,7 @@ public final class QrCodeRenderer {
         boolean top = isModuleDark(qr, x, y, size);
         boolean bottom = isModuleDark(qr, x, y + 1, size);
         if (top && bottom) {
-            return '█';
+            return Glyphs.FULL_BLOCK;
         }
         if (top) {
             return '▀';

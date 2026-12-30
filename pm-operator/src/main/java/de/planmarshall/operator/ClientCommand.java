@@ -133,10 +133,9 @@ public final class ClientCommand implements Callable<Integer> {
                 var name = bundle.get("name") != null ? bundle.get("name") : bundle.get("harness_id");
                 var status = bundle.get("status") != null ? bundle.get("status") : "installed";
                 var version = bundle.get("version") != null ? bundle.get("version") : bundle.get("bundle_version");
-                out.printf("  %-16s %-10s %s%n",
-                                    name != null ? name : "",
-                                    status,
-                                    version != null ? version : "");
+                out.println("  " + AsciiOutput.pad(out, String.valueOf(name != null ? name : ""), 16) + " "
+                                    + AsciiOutput.pad(out, String.valueOf(status), 10) + " "
+                                    + (version != null ? version : ""));
             }
         }
     }
@@ -164,7 +163,7 @@ public final class ClientCommand implements Callable<Integer> {
         var locale = context.clientEnvironment().locale();
         var out = spec.commandLine().getOut();
         if (response.status() == 200 || response.status() == 201 || response.status() == 204) {
-            out.println(MessageCatalogue.format(locale, successKey, Map.of()));
+            out.println(OperatorStyle.done(MessageCatalogue.format(locale, successKey, Map.of()), OperatorStyle.of(context)));
             out.flush();
             return 0;
         }

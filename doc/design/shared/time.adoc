@@ -284,14 +284,14 @@ A plan that is paused and also waits for an answer says that it waits. The pause
 * *“Blocked” is you*: Only the first part is time in which nothing could go on without you. No other part is called blocked.
 * *An open wait counts*: It is counted from its start up to now, in the state, in the parts and in the whole. It has its time even where nobody records it once it is over.
 * *A row and the plan’s own page*: A row of a list says what the plan does or waits for, and since when. How long that may take, what runs beside it and which round it is stand on the plan’s own page.
-* *Not measured is a part*: What nobody recorded has a time of its own and names what is missing. It is never 0, and never counted as plan-marshall itself. Today there is no record of the waits for CI, reviewers, the merge queue, another plan and the limit of a provider, nor of a hold that is not about changed files, so it can be the largest part of a small plan (<<not-measured>>).
+* *Not measured is a part*: What nobody recorded has a time of its own and names what is missing. It is never 0, and never counted as plan-marshall itself. Today there is no record of the waits for CI, reviewers, the merge queue, another plan and the limit of a provider, nor of a stall that no read of the runtime found, so it can be the largest part of a small plan (<<not-measured>>).
 * *Nothing waits*: Then the plan does something itself: _plan-marshall works_, with the time it has been in its state. A wait that was over within that state is part of this time.
 * *Nothing was recorded*: The whole duration stays, and one line says _where the time went was not recorded_. No bar is drawn.
 * *Builds*: Only a build or test run that plan-marshall starts itself is a part of its own, with its wait for a free build slot. What a model builds or tests within its task is that model’s work, because the runtime sees no more of it.
 * *Waiting for a model*: The time a task waited for a free model slot is a figure inside “models worked”, from one minute on: _35 min of it waited for a free model slot_. It includes the wait for a usage limit, which the plan’s own page names while it lasts (link:plan-view.adoc#leaf[A Leaf]).
 * *The clock and the night*: An age counts by the clock: a question of yesterday afternoon has waited _14 h 2 min_ this morning. The parts count the 7 h 3 min in which the machine slept as sleep, not as waiting for you.
 * *Paused, and a question is open*: The plan waits for you: the question leads, and the pause stands beside it, because the answer alone does not start the plan.
-* *A hold*: A hold because files were changed from outside counts as waiting for you. Any other hold is shown with its age while it lasts; once it is over nothing records it, so its time stands in “not measured”. Only one kind stops nothing: when a wait takes too long, it goes on, and “! overdue” stands beside it.
+* *A hold*: A hold that stops the plan counts as waiting for you from the instant it opened, whatever it is about. Only a stall that no read of the runtime found leaves no record, so its time stands in “not measured”. Only one kind stops nothing: when a wait takes too long, it goes on, and “! overdue” stands beside it.
 * *An epic*: Its plans run side by side, so nothing is added up. It has its own duration, and the time in which at least one plan waited for you. After a plan was deleted that time says “at least”, because a deletion leaves no times.
 * *When a figure moves*: When a wait begins or ends, with every other event of the plan, and once a minute at the latest. Nothing counts by the second. What the terminal has printed does not move.
 * *A thin bar*: Beside a round, a phase or a plan of an epic a thin bar says by its length how long it took, and by its colours what the time went to. Its largest part is part of what a screen reader hears of the row, and all parts stand as a list one step deeper.
@@ -362,7 +362,7 @@ The completion report's section _Time_ (link:completion-report.adoc#time[Complet
 [#not-measured]
 === As It Is Recorded Today
 
-The runtime does not record every wait yet: CI, reviewers, the merge queue, another plan and the limit of a provider leave no entry once they are over, and neither does a hold that is not about changed files. Of such a wait only the entry is missing: the plan's history still says when the plan stood in a state that waits, and for what, so the runtime knows how long this part is and names it. The same plan then looks like this, and in a small plan the part that was not measured can be the largest:
+The runtime does not record every wait yet: CI, reviewers, the merge queue, another plan and the limit of a provider leave no entry once they are over, and neither does a stall that no read of the runtime found. Of such a wait only the entry is missing: the plan's history still says when the plan stood in a state that waits, and for what, so the runtime knows how long this part is and names it. The same plan then looks like this, and in a small plan the part that was not measured can be the largest:
 
 ----
   Ran            31 h 54 min, Mon 08:05 to Tue 15:59

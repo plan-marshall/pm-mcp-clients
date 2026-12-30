@@ -53,10 +53,12 @@ public final class OnboardingSource implements StateDialogue.Source {
     /**
      * @param runtime the runtime client
      * @param gate    the operator gate an answer is sent through
-     * @param aspects the machine onboarding aspects
+     * @param aspects the machine onboarding aspects whose states the dialogue names as a step; the
+     *                number of steps is the first run's own
+     *                ({@link OnboardingAspect#FIRST_RUN_STEPS}), whatever the list holds
      */
     public OnboardingSource(RuntimeClient runtime, OperatorGate gate, List<OnboardingAspect> aspects) {
-        this(runtime, gate, aspects, Objects.requireNonNull(aspects, "aspects").size());
+        this(runtime, gate, aspects, OnboardingAspect.FIRST_RUN_STEPS);
     }
 
     /**

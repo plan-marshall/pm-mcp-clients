@@ -39,6 +39,9 @@ import org.jline.terminal.impl.DumbTerminal;
 
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.onboarding.OnboardingAspect;
+import de.planmarshall.api.resource.ApiErrorCode;
+import de.planmarshall.operator.AsciiOutput;
+import de.planmarshall.operator.OperatorRefusedException;
 import de.planmarshall.operator.StartPrompt;
 
 import org.junit.jupiter.api.DisplayName;
@@ -88,20 +91,20 @@ class StateDialogueTest {
     }
 
     private static StateDialogue.Frame mode() {
-        return new StateDialogue.Frame(MODE, "operator_wait", 0, 7,
+        return new StateDialogue.Frame(MODE, "operator_wait", 0, 8,
                             "Set up this machine for plan-marshall", Map.of(),
                             List.of(new StateDialogue.Link("auto", "alt", false),
                                                 new StateDialogue.Link("begin", "next", true)));
     }
 
     private static StateDialogue.Frame language() {
-        return new StateDialogue.Frame(LANGUAGE, "operator_wait", 1, 7, "Choose your languages",
+        return new StateDialogue.Frame(LANGUAGE, "operator_wait", 1, 8, "Choose your languages",
                             Map.of("interface", "de", "model", "same"),
                             List.of(new StateDialogue.Link("set", "submit", true)));
     }
 
     private static StateDialogue.Frame completed() {
-        return new StateDialogue.Frame(COMPLETED, "completed", 7, 7, "This machine is ready",
+        return new StateDialogue.Frame(COMPLETED, "completed", 8, 8, "This machine is ready",
                             Map.of(), List.of());
     }
 
@@ -111,6 +114,25 @@ class StateDialogueTest {
         var reader = new BufferedReader(new StringReader(input));
         return new StateDialogue(source, out, "en",
                             stateId -> new ChoicePrompt(reader, out, "en", stateId));
+    }
+
+    @Test
+    @DisplayName("a narrow terminal breaks the completion line between its words and never inside its command (CRB-1)")
+    void aNarrowTerminalKeepsTheCommandWhole() throws Exception {
+        var writer = new StringWriter();
+        var out = AsciiOutput.of(new PrintWriter(writer, true), Map.of("COLUMNS", "40", "LANG", "en_US.UTF-8"));
+        var reader = new BufferedReader(new StringReader(""));
+        var dialogue = new StateDialogue(new FakeSource(completed()), out, "en",
+                            stateId -> new ChoicePrompt(reader, out, "en", stateId));
+
+        dialogue.run();
+        out.flush();
+
+        var rows = writer.toString().lines().map(String::strip).toList();
+        assertAll(
+                            () -> assertTrue(rows.contains("Next: add a project:"), rows.toString()),
+                            () -> assertTrue(rows.contains("pm-operator project add, in its"), rows.toString()),
+                            () -> assertTrue(rows.contains("checkout."), rows.toString()));
     }
 
     @Test
@@ -127,7 +149,7 @@ class StateDialogueTest {
         assertTrue(output.contains("Set up this machine for plan-marshall"), output);
         assertTrue(output.contains("a) Decide everything for me\u2026"), output);
         assertTrue(output.contains("Begin with step 1? [Enter]"), output);
-        assertTrue(output.contains("[1/7] Language \u00b7 Choose your languages"), output);
+        assertTrue(output.contains("[1/8] Language \u00b7 Choose your languages"), output);
         assertTrue(output.contains("Interface language: Deutsch"), output);
         assertTrue(output.contains("Model language: same as above"), output);
         assertTrue(output.contains("The web app asks each browser for its own language."), output);
@@ -210,16 +232,31 @@ class StateDialogueTest {
                              "operator":{"state":{"state_id":"harness.consent","kind":"operator_wait"},
                                "facts":{"summary":"Look for harnesses on this machine?","looks_for":"claude"},
                                "links":[{"id":"no","method":"POST"},{"id":"yes","method":"POST","preselected":true}]}}
-                            """, 7, false);
+                            """, 8, false);
 
         assertAll(
                             () -> assertEquals("harness.consent", frame.stateId()),
                             () -> assertEquals("operator_wait", frame.kind()),
-                            () -> assertEquals(2, frame.step()),
+                            // Step 1 is the last one done; the run stands on the next step that has an aspect.
+                            () -> assertEquals(3, frame.step()),
                             () -> assertEquals("Look for harnesses on this machine?", frame.summary()),
                             () -> assertEquals("claude", frame.facts().get("looks_for")),
                             () -> assertEquals("yes", frame.primary().id()),
                             () -> assertEquals(2, frame.links().size()));
+    }
+
+    @Test
+    @DisplayName("names a provider check as step 7 of 8 where six steps are reported as done")
+    void namesAProviderCheckAsTheProvidersStep() throws Exception {
+        var frame = StateDialogue.fromJson("""
+                            {"state":"github.consent","completed_steps":6,
+                             "operator":{"state":{"state_id":"github.consent","kind":"operator_wait"},
+                               "facts":{"summary":"Check the GitHub CLI?"},
+                               "links":[{"id":"no","method":"POST"},{"id":"yes","method":"POST","preselected":true}]}}
+                            """, 8, false);
+
+        assertEquals("[7/8] Providers \u00b7 Check the GitHub CLI?",
+                            dialogue(new FakeSource(frame), "", new StringWriter()).stepLine(frame));
     }
 
     @Test
@@ -253,12 +290,14 @@ class StateDialogueTest {
                              "operator":{"state":{"state_id":"harness.consent","kind":"operator_wait"},
                                "facts":{"summary":"Look for harnesses on this machine?"},
                                "links":[{"id":"yes","method":"POST","preselected":true}]}}
-                            """, 7, false);
+                            """, 8, false);
         var writer = new StringWriter();
         var dialogue = dialogue(new FakeSource(frame), "", writer);
 
         assertAll(
-                            () -> assertEquals("[2/7] Harnesses \u00b7 Look for harnesses on this machine?",
+                            // The language, step 1, is the last one done; the harnesses are step 3 of
+                            // the design's 8, and step 2, the ecosystems, was asked of nobody.
+                            () -> assertEquals("[3/8] Harnesses \u00b7 Look for harnesses on this machine?",
                                                 dialogue.stepLine(frame)),
                             () -> assertEquals("Look for harnesses on this machine?", dialogue.title(frame)),
                             () -> assertEquals("Yes", dialogue.label(frame, "yes")),
@@ -361,10 +400,10 @@ class StateDialogueTest {
     }
 
     @Test
-    @DisplayName("a dialogue over a two-aspect list shows 2 in intro and names exactly those two aspects in overview")
-    void dialogueFollowsInjectedAspectList() {
+    @DisplayName("a dialogue over a two-aspect list keeps the count and the overview of the first run")
+    void dialogueKeepsTheFirstRunOverAShorterAspectList() {
         var aspects = List.of(OnboardingAspect.LANGUAGE, OnboardingAspect.HARNESSES);
-        var frame = new StateDialogue.Frame(MODE, "operator_wait", 0, 2, null, Map.of(),
+        var frame = new StateDialogue.Frame(MODE, "operator_wait", 0, OnboardingAspect.FIRST_RUN_STEPS, null, Map.of(),
                             List.of(new StateDialogue.Link("begin", "next", true)));
         var dialogue = new StateDialogue(new FakeSource(frame), new PrintWriter(new StringWriter()), "en",
                             stateId -> new ChoicePrompt(new BufferedReader(new StringReader("")),
@@ -372,13 +411,14 @@ class StateDialogueTest {
 
         var content = dialogue.content(frame);
         assertAll(
-                            () -> assertTrue(content.getFirst().startsWith("2 steps."), "intro says 2 steps"),
-                            () -> assertEquals(3, content.size(), "intro plus exactly two aspect rows"),
+                            () -> assertTrue(content.getFirst().startsWith("8 steps."), "intro says 8 steps"),
+                            () -> assertEquals(9, content.size(), "intro plus one row for every step of the count"),
                             () -> assertTrue(content.get(1).contains(
                                                 MessageCatalogue.format("en", OnboardingAspect.LANGUAGE.stepNameKey(),
                                                                     Map.of())), content.toString()),
-                            () -> assertTrue(content.get(2).contains(
-                                                MessageCatalogue.format("en", OnboardingAspect.HARNESSES.stepNameKey(),
+                            () -> assertTrue(content.get(2).contains("Ecosystems"), content.toString()),
+                            () -> assertTrue(content.get(8).contains(
+                                                MessageCatalogue.format("en", OnboardingAspect.PLANS.stepNameKey(),
                                                                     Map.of())), content.toString()));
     }
 
@@ -413,6 +453,9 @@ class StateDialogueTest {
 
         assertTrue(content.getFirst().startsWith("8 steps."), content.getFirst());
         assertFalse(content.getFirst().contains("Seven"), content.getFirst());
+        // One row for every step of the count, the ecosystems among them.
+        assertEquals(8, content.stream().filter(line -> line.trim().matches("\\d  .*")).count(), content.toString());
+        assertTrue(content.stream().anyMatch(line -> line.trim().startsWith("2  Ecosystems")), content.toString());
     }
 
     @Test
@@ -831,6 +874,51 @@ class StateDialogueTest {
                             () -> assertEquals(List.of("claude"), body.get("harnesses")));
     }
 
+    @Test
+    @DisplayName("the providers are chosen by their ids, an unavailable one is no option, and one can be left out")
+    void providersAreToggledByTheirIds() throws Exception {
+        var frame = StateDialogue.fromJson("""
+                            {"state":"providers.select","operator":{"state":{"state_id":"providers.select",
+                              "kind":"operator_wait"},
+                              "facts":{"summary":"Choose what this machine works with",
+                                "providers":[{"provider":"github","name":"GitHub","available":true},
+                                  {"provider":"gitlab","name":"GitLab","available":false},
+                                  {"provider":"sonar","name":"SonarCloud","available":true}]},
+                              "links":[{"id":"set","rel":"next","method":"POST","preselected":true,
+                                "params":{"providers":"list<text>"}}]}}
+                            """, 7, false);
+        var source = new RecordingSource(frame, completed());
+        var writer = new StringWriter();
+
+        dialogue(source, "\n2\n", writer).run();
+
+        var drawn = writer.toString();
+        assertAll(
+                            // The second option is SonarCloud: GitLab, which is not available, is none.
+                            () -> assertEquals(List.of("github"), source.bodies.getFirst().get("providers")),
+                            () -> assertFalse(drawn.contains("gitlab"), drawn));
+    }
+
+    @Test
+    @DisplayName("Enter at the providers takes every available one")
+    void providersDefaultToTheAvailableOnes() throws Exception {
+        var frame = StateDialogue.fromJson("""
+                            {"state":"providers.select","operator":{"state":{"state_id":"providers.select",
+                              "kind":"operator_wait"},
+                              "facts":{"summary":"Choose what this machine works with",
+                                "providers":[{"provider":"github","name":"GitHub","available":true},
+                                  {"provider":"gitlab","name":"GitLab","available":false},
+                                  {"provider":"sonar","name":"SonarCloud","available":true}]},
+                              "links":[{"id":"set","rel":"next","method":"POST","preselected":true,
+                                "params":{"providers":"list<text>"}}]}}
+                            """, 7, false);
+        var source = new RecordingSource(frame, completed());
+
+        dialogue(source, "\n\n", new StringWriter()).run();
+
+        assertEquals(List.of("github", "sonar"), source.bodies.getFirst().get("providers"));
+    }
+
     @ParameterizedTest(name = "{0}")
     @CsvSource(delimiter = '|', value = {
                         "text                       | Name   q) leave   ?",
@@ -971,7 +1059,7 @@ class StateDialogueTest {
         assertEquals("de", dialogue.locale());
 
         var done = new StateDialogue.Frame("onboard.completed", "completed", 7, 7, null,
-                            Map.of("step_summaries", Map.of("1", "Deutsch, models English", "7", "Pull Request",
+                            Map.of("step_summaries", Map.of("1", "Deutsch, models English", "8", "Pull Request",
                                                 "x", "Odd", "2", "unknown.value", "99", "Other")),
                             List.of());
         var content = String.join("\n", dialogue(new FakeSource(done), "", new StringWriter()).content(done));
@@ -1008,7 +1096,7 @@ class StateDialogueTest {
     @DisplayName("state step labels name Plans without the plans aspect, keep unknown numbers, and refuse no prompts")
     void stepLabelsAndConstructorGuards() {
         var done = new StateDialogue.Frame("onboard.completed", "completed", 7, 7, null,
-                            Map.of("step_summaries", Map.of("7", "Summary", "42", "Other")), List.of());
+                            Map.of("step_summaries", Map.of("8", "Summary", "42", "Other")), List.of());
         var writer = new StringWriter();
         var out = new PrintWriter(writer, true);
         var aspects = List.of(OnboardingAspect.LANGUAGE);
@@ -1036,6 +1124,82 @@ class StateDialogueTest {
                             () -> assertTrue(content.contains("Language"), content),
                             () -> assertTrue(content.contains("you were asked"), content),
                             () -> assertTrue(content.contains("GitHub"), content));
+    }
+
+    @Test
+    @DisplayName("an answer the runtime refuses because the state moved on re-reads the state and shows the new one")
+    void refusedAnswerOfAMovedStateReReadsTheState() throws Exception {
+        var propose = StateDialogue.fromJson("""
+                            {"state":"roles.propose","operator":{"state":{"state_id":"roles.propose","kind":"job"},
+                              "facts":{"summary":"The steward proposes 2 departures"},
+                              "links":[{"id":"submitted","rel":"next","method":"POST","preselected":true}]}}
+                            """, 7, false);
+        var review = StateDialogue.fromJson("""
+                            {"state":"roles.review","operator":{"state":{"state_id":"roles.review","kind":"operator_wait"},
+                              "facts":{"summary":"Review the roles"},
+                              "links":[{"id":"accept","rel":"submit","method":"POST","preselected":true}]}}
+                            """, 7, false);
+        var sent = new ArrayList<String>();
+        var reads = new ArrayList<String>();
+        var source = new StateDialogue.Source() {
+            private boolean moved;
+
+            @Override
+            public StateDialogue.Frame fetch() {
+                var frame = moved ? review : propose;
+                reads.add(frame.stateId());
+                return frame;
+            }
+
+            @Override
+            public StateDialogue.Frame choose(String linkId) throws IOException {
+                sent.add(linkId);
+                if ("submitted".equals(linkId)) {
+                    // The automatic move left the state while its prompt was open.
+                    moved = true;
+                    throw new OperatorRefusedException("onboard", ApiErrorCode.ACT_NOT_AVAILABLE);
+                }
+                return completed();
+            }
+        };
+        var writer = new StringWriter();
+
+        dialogue(source, "\n\n", writer).run();
+
+        assertAll(
+                            () -> assertEquals(List.of("submitted", "accept"), sent,
+                                                "the refused answer is not sent to another link of the new state"),
+                            () -> assertEquals(List.of("roles.propose", "roles.review"), reads),
+                            // The new state is drawn with its own title of the catalogue.
+                            () -> assertTrue(writer.toString().contains("Give every role a harness and a model"),
+                                                writer.toString()));
+    }
+
+    @Test
+    @DisplayName("a refusal of a state that did not move ends the dialogue with the refusal")
+    void refusedAnswerOfTheSameStateIsNotSwallowed() throws Exception {
+        var review = StateDialogue.fromJson("""
+                            {"state":"roles.review","operator":{"state":{"state_id":"roles.review","kind":"operator_wait"},
+                              "facts":{"summary":"Review the roles"},
+                              "links":[{"id":"accept","rel":"submit","method":"POST","preselected":true}]}}
+                            """, 7, false);
+        var source = new StateDialogue.Source() {
+            @Override
+            public StateDialogue.Frame fetch() {
+                return review;
+            }
+
+            @Override
+            public StateDialogue.Frame choose(String linkId) throws IOException {
+                throw new OperatorRefusedException("onboard", ApiErrorCode.ACT_NOT_AVAILABLE);
+            }
+        };
+
+        var asked = dialogue(source, "\n", new StringWriter());
+
+        var refused = assertThrows(OperatorRefusedException.class, asked::run);
+
+        assertEquals(ApiErrorCode.ACT_NOT_AVAILABLE, refused.code());
     }
 
     @Test

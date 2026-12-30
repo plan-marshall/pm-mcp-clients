@@ -458,13 +458,7 @@ class PlanViewCommandTest {
                 response.send(404, null, "{\"error\": \"not_found\"}");
             } else if ("/api/v1/plans".equals(request.target())) {
                 response.json(200, """
-                                    [
-                                      {
-                                        "id": "build-plan",
-                                        "phase": "execute",
-                                        "status": "running"
-                                      }
-                                    ]
+                                    {"plans":[{"id":"build-plan","phase":"execute","state":"running"}]}
                                     """);
             } else {
                 response.send(404, null, "");

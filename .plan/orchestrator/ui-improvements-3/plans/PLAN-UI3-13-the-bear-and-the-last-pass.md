@@ -4,7 +4,7 @@ epic: ui-improvements-3
 workstream: WS-05
 
 > Staged plan spec for `/land-spec`, cut on 2026-12-27 on the operator's word ("yes" to cutting and staging the web and terminal plans).
-> Sources: the two reviews in `.plan/orchestrator/ui-improvements-2/reviews/`, the agreed design in `doc/design/`, the decisions in `.plan/orchestrator/ui-improvements-3/epic.md`. Where each finding sits in the code: `.plan/orchestrator/ui-improvements-3/located/`.
+> Sources: the two reviews in `.plan/archived-orchestrators/ui-improvements-2/reviews/`, the agreed design in `doc/design/`, the decisions in `.plan/orchestrator/ui-improvements-3/epic.md`. Where each finding sits in the code: `.plan/orchestrator/ui-improvements-3/located/`.
 
 ## Objective
 
@@ -40,6 +40,7 @@ Plan B of the design review, and the pass that needs everything else in place: t
      - `pm-web-e2e/tests/visual.spec.js` (VD-V-07) does not exist: one screenshot for each view and theme at 1440 and 390 px, and more than 0.5 % of changed pixels fails. The operator decided on 2026-12-15 that it comes after the web plans, so that its first pictures show the final screens. The pictures do not count into the 90 files; say so in the pull request.
      - Seen in pictures only, at 390 px in German: the tables _By role_ and _By model_ of the report crushed; `Erneuere` and `Ersetze` about 20 px high; the opener of the designer's units below 44 px; pages wider than the screen. Look first, then repair.
      - Not read again: the gutter line of the designer and the rename of a device have no test; `RadioGroup` and `Button` pass a style on to older callers; `TextArea` `onkeyup` and `ThemeChoice` `legendHidden` are missing in `components.adoc`.
+   - From the document review handed over by `ui-improvements-2` on 2026-12-29: UC-ONB-11, UC-PLN-7 and UC-PLN-8 are built and `not verified` in the review's matrix (#1041). This pass walks the three in Chrome against their use cases and writes the verdict into `doc/claude_review/use-cases/analysis.adoc`. With them it walks the paragraph _Don't ask again_ of UC-SYS-1 (documentation #308), built by PLAN-UI3-12.
    - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css
    - Persona: plan-marshall:persona-implementer
    - Done when: each finding above has a test that fails before its repair and passes after it, or one line in the landing that says why none can or that the finding is not true; the documents of the design say what the client shows (evidence order: `test-first`).
@@ -148,10 +149,11 @@ The unit test beside each named part belongs to it. New files are named in the d
 - HYPOTHESIS: `pm-web-app/src/lib/views/onboarding/ModeScreen.svelte`
 - HYPOTHESIS: `pm-web-e2e/tests/pairing.spec.js`
 - HYPOTHESIS: `pm-web-e2e/tests/visual.spec.js`
+- HYPOTHESIS: `doc/claude_review/use-cases/analysis.adoc`
 
 ## Dependencies and Sequencing
 
-- Depends on: PLAN-UI3-2, PLAN-UI3-5, PLAN-UI3-7, PLAN-UI3-8, PLAN-UI3-9, PLAN-UI3-10, PLAN-UI3-11, PLAN-UI3-12, PLAN-UI3-24
+- Depends on: PLAN-UI3-2, PLAN-UI3-5, PLAN-UI3-7, PLAN-UI3-8, PLAN-UI3-9, PLAN-UI3-10, PLAN-UI3-11, PLAN-UI3-12, PLAN-UI3-24, PLAN-UI3-25, PLAN-UI3-26
 - It runs last among the web plans that change what a person sees; PLAN-UI3-23 follows with the syntax: words and pictures touch every view. It then hands PLAN-UI3-3 the list of changed originals.
 
 ## Hand-Off Command

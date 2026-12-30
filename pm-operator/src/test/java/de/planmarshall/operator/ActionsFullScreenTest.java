@@ -241,8 +241,8 @@ class ActionsFullScreenTest {
             assertFalse(control.requests().stream().anyMatch(
                                                     request -> request.endsWith("/api/v1/plans/relay-metrics/actions/start")),
                                 control.requests().toString());
-            // The dialogue asked its reason; an empty one is refused and nothing is sent.
-            virtual.typeUntil("\r", () -> out.toString().contains("A reason is required."));
+            // The dialogue asks its reason first; leaving there sends nothing.
+            virtual.typeUntil("q\r", () -> out.toString().contains("Nothing was sent."));
             ControlFixture.await(virtual::alternateScreenActive);
             virtual.type("q");
             ControlFixture.join(thread);

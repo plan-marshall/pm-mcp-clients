@@ -32,6 +32,7 @@
     openProjectInExplorer,
     pushRoute,
   } from '../stores/runtime';
+  import { openStartWork } from '../stores/start';
   import { isConfirmingEnter } from '../utils/ime';
   import { stripControlSequences } from '../utils/outputSafety';
   import { uniqueId } from '../utils/uniqueId';
@@ -289,7 +290,8 @@
     navigated = true;
     close();
     if (row.kind === 'act') {
-      pushRoute('start', { projectId: row.projectId });
+      // The act starts a plan, whatever kind the tab started last.
+      openStartWork(row.projectId, 'plan');
       void focusOpenedHeading({ always: true });
       return;
     }

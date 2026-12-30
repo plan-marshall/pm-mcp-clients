@@ -13,6 +13,7 @@ import { scenario } from '../test/scenarioMockFetch';
 import { currentLocale, messagesStore } from '../i18n';
 import { loadMessages } from '../../test/catalogue-fixture';
 import { resetRoleEditSession } from './onboarding/RolesReview.svelte';
+import { headingTextsOf } from './onboarding/screens';
 
 /**
  * The onboarding as a view test against the states `pm-mock-runtime` reports.
@@ -84,8 +85,11 @@ function scenarioState(stateId: string): OnboardingState {
     state: representation.state?.state_id ?? stateId,
     ...(representation.facts ?? {}),
     links,
+    // The runtime serves the whole operator envelope beside the flat members: its links carry the
+    // mark of the preselected one.
+    operator: state.representation,
     completed_steps: 0,
-  });
+  } as Partial<OnboardingState>);
 }
 
 /**
@@ -310,7 +314,7 @@ describe('OnboardingView against the mock runtime states', () => {
     vi.restoreAllMocks();
   });
 
-  it('renders the seven steps of the start screen in the message catalogue', () => {
+  it('renders the steps of the start screen in the message catalogue', () => {
     arrange(
       onboardingState({
         state: 'onboard.mode',
@@ -402,7 +406,8 @@ describe('OnboardingView against the mock runtime states', () => {
 
     render(OnboardingView);
 
-    expect(screen.getByTestId('consent-remember')).toBeInTheDocument();
+    // The remembered answer is the only one: the act names it, and no lone choice is drawn.
+    expect(screen.queryAllByRole('radio')).toHaveLength(0);
     const primary = screen.getByRole('button', { name: "Yes, and don't ask again" });
     await fireEvent.click(primary);
     await waitFor(() =>
@@ -434,7 +439,7 @@ describe('OnboardingView against the mock runtime states', () => {
     expect(screen.getByText(/you can leave this page/i)).toBeInTheDocument();
   });
 
-  it('renders the language choice with both languages and records the choice', async () => {
+  it('renders the choice of the models’ language and records it with the terminal’s', async () => {
     arrange(
       onboardingState({
         state: 'language.choose',
@@ -453,13 +458,13 @@ describe('OnboardingView against the mock runtime states', () => {
     expect(screen.getByTestId('language-screen')).toBeInTheDocument();
     expect(screen.getAllByLabelText('English').length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByLabelText('Deutsch').length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByTestId('language-record')).toHaveTextContent('Use English for both');
+    expect(screen.getByTestId('language-record')).toHaveTextContent('Use English');
 
     await fireEvent.click(screen.getByTestId('language-record'));
     await waitFor(() =>
       expect(stepSpy).toHaveBeenCalledWith('set', {
         language_interface: 'en',
-        language_model: 'en',
+        language_model: 'same',
       }),
     );
   });
@@ -533,9 +538,9 @@ describe('OnboardingView against the mock runtime states', () => {
 
     render(OnboardingView);
 
-    // The state carries no `name` for the title's placeholder, so the runtime's summary is the
-    // heading (the terminal's order); the mock reports `harness`, not `name`.
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('OpenCode is not ready');
+    // The state carries no `name` for the title's placeholder (the mock reports `harness`, the
+    // id), so the title without the name is the heading; the rows below name the harness.
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('A harness is not ready');
     expect(screen.getByText('not logged in')).toBeInTheDocument();
     expect(screen.getByText('opencode auth login')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /leave it out/i })).toBeInTheDocument();
@@ -895,8 +900,9 @@ describe('OnboardingView against the mock runtime states', () => {
     );
     expect(screen.getByTestId('role-departure-accept-qgate')).toBeInTheDocument();
     expect(screen.getByTestId('role-departure-reject-qgate')).toBeInTheDocument();
-    // The overview counts the roles the default assignment covers.
-    expect(card).toHaveTextContent('The default assignment is applied to all 3 roles.');
+    // The overview counts the roles the default assignment covers, and never says all while one
+    // role departs and one stands open.
+    expect(card).toHaveTextContent('The default assignment is applied to 1 of 3 roles.');
     // The class of each role is a word, never the state's own enum.
     expect(screen.getByTestId('role-row-qgate')).toHaveTextContent('reads only');
     expect(card).not.toHaveTextContent('read_only');
@@ -1274,11 +1280,11 @@ describe('OnboardingView against the mock runtime states', () => {
 
     render(OnboardingView);
 
-    // The heading is the catalogue's, the runtime's summary stays a sentence under it.
+    // The heading is the catalogue's; the runtime's English sentence is not printed under it.
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('No harness found');
     expect(
-      screen.getByText('Looked for claude, opencode in your PATH. Nothing was found.'),
-    ).toBeInTheDocument();
+      screen.queryByText('Looked for claude, opencode in your PATH. Nothing was found.'),
+    ).toBeNull();
 
     // Each known profile's install hint, and only the two links the catalogue names.
     const install = screen.getByTestId('harness-none-install');
@@ -1425,7 +1431,7 @@ describe('OnboardingView against the mock runtime states', () => {
     const result = screen.getByTestId('auto-result');
     expect(result).toHaveTextContent('Deutsch, models too');
     expect(result).toHaveTextContent('every supported one, the first the default');
-    expect(screen.getByRole('button', { name: /continue/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Finish' })).toBeInTheDocument();
   });
 
   it('offers a Change per row of auto.result that opens that aspect again', async () => {
@@ -1519,7 +1525,7 @@ describe('OnboardingView against the mock runtime states', () => {
     await waitFor(() =>
       expect(stepSpy).toHaveBeenNthCalledWith(2, 'set', {
         language_interface: 'en',
-        language_model: 'en',
+        language_model: 'same',
       }),
     );
     // Its answer is the automatic run's result again.
@@ -1642,7 +1648,8 @@ describe('OnboardingView against the mock runtime states', () => {
       await waitFor(() => expect(stepSpy).toHaveBeenNthCalledWith(1, 'change:store', {}));
 
       await fireEvent.click(await screen.findByTestId('store-record'));
-      await waitFor(() => expect(stepSpy).toHaveBeenNthCalledWith(2, 'set', {}));
+      // The later run shows the stores, the present one chosen: the act records that store.
+      await waitFor(() => expect(stepSpy).toHaveBeenNthCalledWith(2, 'set', { current: 'os' }));
 
       await waitFor(() => expect(screen.getByTestId('auto-result')).toBeInTheDocument());
     });
@@ -1661,7 +1668,7 @@ describe('OnboardingView against the mock runtime states', () => {
       await fireEvent.click(
         within(screen.getByTestId('auto-result')).getByTestId('auto-result-change-store'),
       );
-      await fireEvent.click(await screen.findByTestId('store-action-back'));
+      await fireEvent.click(await screen.findByRole('button', { name: 'Back to the settings' }));
 
       await waitFor(() => expect(stepSpy).toHaveBeenNthCalledWith(2, 'back', {}));
       await waitFor(() => expect(get(runtimeStore).currentRoute).toBe('settings'));
@@ -1691,12 +1698,11 @@ describe('OnboardingView against the mock runtime states', () => {
       expect(document.querySelector('[role="alert"]')).toBeNull();
     });
 
-    it('opens the requested step of a Change even with a stale settings state', async () => {
+    it('opens the later run the runtime stands in even with a stale settings state', async () => {
       arrange(
         onboardingState({ state: 'settings.choose', summary: 'Machine settings', links: {} }),
       );
-      // A Change keeps the settings frame's state in the store while it opens its own step.
-      runtimeStore.update((s) => ({ ...s, onboardingStep: 2 }));
+      // The store still holds the settings frame's state while the later run is read.
       vi.spyOn(apiClient, 'getOnboardingState').mockResolvedValue(
         scenarioState('harness.reconfigure'),
       );
@@ -1733,6 +1739,32 @@ describe('OnboardingView against the mock runtime states', () => {
       expect(stepSpy).not.toHaveBeenCalled();
     });
 
+    it.each([
+      'language.reconfigure',
+      'harness.reconfigure',
+      'catalogue.reconfigure',
+      'roles.reconfigure',
+      'store.reconfigure',
+      'providers.reconfigure',
+      'defaults.reconfigure',
+    ])('sets the way back and the act of %s on one row (WR2-350)', async (stateId) => {
+      arrange(scenarioState(stateId));
+
+      render(OnboardingView);
+
+      const back = await screen.findByRole('button', { name: 'Back to the settings' });
+      const row = back.closest('[data-testid="wizard-page-footer"]');
+      // Way back at the start of the row, the act at its end: one row holds both.
+      expect(back.closest('.wizard-page__back')).not.toBeNull();
+      expect(row?.querySelector('.wizard-page__acts .btn--primary')).not.toBeNull();
+      // No act stands on a row of its own beside it.
+      const card = screen.getByTestId('wizard-page-card');
+      expect(card.querySelectorAll('.btn--primary')).toHaveLength(1);
+      expect(
+        card.querySelectorAll('[data-testid="wizard-page-footer"]:not([hidden])'),
+      ).toHaveLength(1);
+    });
+
     it('draws the Back of a catalogue Change, and it returns to the settings', async () => {
       arrange(scenarioState('catalogue.reconfigure'));
       const stepSpy = vi
@@ -1759,6 +1791,26 @@ describe('OnboardingView against the mock runtime states', () => {
       await waitFor(() => expect(stepSpy).toHaveBeenCalledWith('back', {}));
       await waitFor(() => expect(get(runtimeStore).currentRoute).toBe('settings'));
       expect(screen.queryByTestId('missing-screen')).toBeNull();
+    });
+
+    it('sets the way back of a store Change into the row of its act (WR2-350)', async () => {
+      arrange(
+        onboardingState({
+          state: 'store.reconfigure',
+          stores: [{ kind: 'file', name: 'File store', available: true, recommended: true }],
+          links: {
+            set: { href: '/api/v1/onboarding/store/set', next: 'settings.choose' },
+            back: { href: '/api/v1/onboarding/store/back', next: 'settings.choose' },
+          },
+        } as Partial<OnboardingState>),
+      );
+
+      render(OnboardingView);
+
+      const back = await screen.findByRole('button', { name: 'Back to the settings' });
+      const row = back.closest('[data-testid="wizard-page-footer"]');
+      expect(row).toContainElement(screen.getByTestId('store-record'));
+      expect(screen.getAllByTestId('wizard-page-footer')).toHaveLength(1);
     });
 
     it('records the store a Change picks through its set, and draws its Back', async () => {
@@ -1869,11 +1921,12 @@ describe('OnboardingView against the mock runtime states', () => {
 
     render(OnboardingView);
 
-    expect(screen.getByRole('button', { name: 'Change Foo' })).toBeInTheDocument();
+    // An aspect the catalogue does not know is named as the runtime reports it (WC-190).
+    expect(screen.getByRole('button', { name: 'Change foo' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /change:/i })).toBeNull();
   });
 
-  it('prints only the catalogue’s four reason words, and nothing for a missing reason', () => {
+  it('prints only the catalogue’s words for a reason, and nothing for a missing reason', () => {
     arrange(
       onboardingState({
         state: 'auto.result',
@@ -1890,9 +1943,9 @@ describe('OnboardingView against the mock runtime states', () => {
     render(OnboardingView);
 
     const table = screen.getByTestId('auto-result');
-    // A known reason reads its catalogue word; a missing one prints nothing rather than "the
+    // A known reason reads its catalogue words; a missing one prints nothing rather than "the
     // default", and an unknown one prints nothing rather than an English word on a German screen.
-    expect(table).toHaveTextContent('detected');
+    expect(table).toHaveTextContent('from your system');
     expect(table).not.toHaveTextContent('the default');
     expect(table).not.toHaveTextContent('Some new reason');
     expect(table).not.toHaveTextContent('some_new_reason');
@@ -1942,15 +1995,15 @@ describe('OnboardingView against the mock runtime states', () => {
       onboardingState({
         state: 'onboard.completed',
         summary: 'This machine is ready',
-        completed_steps: 7,
+        completed_steps: 8,
         step_summaries: {
           '1': 'Deutsch, models English',
-          '2': 'Claude Code 2.4.1 (default), OpenCode 1.9.0',
-          '3': '3 models on 2 harnesses',
+          '3': 'Claude Code 2.4.1 (default), OpenCode 1.9.0',
+          '4': '3 models on 2 harnesses',
         },
         links: { settings: { href: '/api/v1/onboarding/settings', next: 'settings.choose' } },
       }),
-      7,
+      8,
     );
 
     render(OnboardingView);
@@ -1959,6 +2012,8 @@ describe('OnboardingView against the mock runtime states', () => {
     const completed = screen.getByTestId('completed-steps');
     expect(completed).toHaveTextContent('Deutsch, models English');
     expect(completed).toHaveTextContent('Claude Code 2.4.1 (default), OpenCode 1.9.0');
+    // The ecosystems were passed, never recorded: the list of what is recorded leaves them out.
+    expect(completed).not.toHaveTextContent('Ecosystems');
 
     // A runtime that sends the card's own title as the summary does not print it twice.
     expect(screen.getByTestId('completed-summary')).toHaveTextContent('Machine setup is complete.');
@@ -1968,22 +2023,21 @@ describe('OnboardingView against the mock runtime states', () => {
     expect(screen.queryByRole('button', { name: /record this choice/i })).not.toBeInTheDocument();
   });
 
-  it('shows the runtime’s own sentence under the completed title when it differs from it', () => {
+  it('writes the sentence under the completed title from the catalogue, never the runtime’s', () => {
     arrange(
       onboardingState({
         state: 'onboard.completed',
-        summary: 'Seven steps taken on this machine',
-        completed_steps: 7,
+        summary: 'Eight steps taken on this machine',
+        completed_steps: 8,
         step_summaries: { '1': 'Deutsch, models English' },
       }),
-      7,
+      8,
     );
 
     render(OnboardingView);
 
-    expect(screen.getByTestId('completed-summary')).toHaveTextContent(
-      'Seven steps taken on this machine',
-    );
+    expect(screen.getByTestId('completed-summary')).toHaveTextContent('Machine setup is complete.');
+    expect(screen.queryByText('Eight steps taken on this machine')).toBeNull();
   });
 
   it('compares the completed summary with the title of the active language', () => {
@@ -1993,10 +2047,10 @@ describe('OnboardingView against the mock runtime states', () => {
       onboardingState({
         state: 'onboard.completed',
         summary: 'Diese Maschine ist bereit',
-        completed_steps: 7,
+        completed_steps: 8,
         step_summaries: { '1': 'Deutsch, Modelle Deutsch' },
       }),
-      7,
+      8,
     );
 
     try {
@@ -2013,6 +2067,47 @@ describe('OnboardingView against the mock runtime states', () => {
       messagesStore.set(loadMessages('en'));
       currentLocale.set('en');
     }
+  });
+
+  it('focuses the heading of the screen, not of an open summary, after the state is read again', async () => {
+    arrange(
+      onboardingState({
+        state: 'zzz.unknown',
+        summary: 'A state this app draws no screen for',
+        step_summaries: { '1': 'Deutsch, models English' },
+        links: {},
+      }),
+      1,
+    );
+    render(OnboardingView);
+    await fireEvent.click(screen.getByTestId('step-button-1'));
+    await waitFor(() => expect(screen.getByTestId('step-summary')).toBeInTheDocument());
+    // The read fails once, so the card is drawn anew by the read that succeeds: no screen was
+    // there before it whose own rule could set the focus.
+    vi.spyOn(apiClient, 'getOnboardingState')
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValue(
+        onboardingState({
+          state: 'harness.consent',
+          summary: 'Look for harnesses on this machine?',
+          kind: 'scan_harnesses',
+          step_summaries: { '1': 'Deutsch, models English' },
+          links: { yes: { href: '/yes' } },
+        }),
+      );
+
+    await fireEvent.click(
+      within(screen.getByTestId('missing-screen')).getByRole('button', { name: 'Back' }),
+    );
+    await fireEvent.click(await screen.findByRole('button', { name: 'Load it again' }));
+
+    // The summary of the done step stays open, and its heading stands before the card's.
+    await waitFor(() => {
+      const heading = within(screen.getByTestId('wizard-page-card')).getByRole('heading');
+      expect(heading).toHaveTextContent('Look for harnesses on this machine?');
+      expect(document.activeElement).toBe(heading);
+    });
+    expect(screen.getByTestId('step-summary')).toBeInTheDocument();
   });
 
   it('opens a done step from the step bar as a read-only summary', async () => {
@@ -2033,8 +2128,53 @@ describe('OnboardingView against the mock runtime states', () => {
     expect(screen.getByTestId('step-summary')).toHaveTextContent('Deutsch, models English');
     expect(screen.getByTestId('step-summary')).toHaveTextContent('Recorded.');
 
-    // The bar never navigates ahead: step 2 is not yet done and offers no button.
-    expect(screen.queryByTestId('step-button-2')).not.toBeInTheDocument();
+    // The bar never navigates ahead: the step the run stands on is not yet done and offers no
+    // button. (Step 2 never has one: nothing serves the ecosystems.)
+    expect(screen.queryByTestId('step-button-3')).not.toBeInTheDocument();
+  });
+
+  // Review F9: a screen's own act the state neither names nor preselects is not an enabled button
+  // without effect: it is disabled, and it says why.
+  it.each([
+    ['language.choose', 'language-record'],
+    ['harness.choose', 'harness-check'],
+    ['catalogue.select', 'models-record'],
+    ['providers.select', 'providers-record'],
+    ['defaults.review', 'defaults-record'],
+    ['roles.review', 'roles-record'],
+    ['harness.consent', 'consent-accept'],
+  ])(
+    'disables the own act of %s with its reason where the state offers no link for it',
+    async (state, act) => {
+      const step = vi.spyOn(apiClient, 'stepOnboarding');
+      arrange(onboardingState({ state, links: { later: { href: '/x' } } }));
+
+      render(OnboardingView);
+
+      const button = await screen.findByTestId(act);
+      expect(button).toHaveAttribute('aria-disabled', 'true');
+      expect(button).toHaveAccessibleDescription(
+        'The runtime does not offer this in the state it is in.',
+      );
+      await fireEvent.click(button);
+      expect(step).not.toHaveBeenCalled();
+    },
+  );
+
+  it('leaves the own act of a screen enabled where the state preselects a link for it (review F9)', async () => {
+    arrange(
+      onboardingState({
+        state: 'language.choose',
+        links: { later: { href: '/x' } },
+        operator: { links: [{ id: 'later', preselected: true }] },
+      }),
+    );
+
+    render(OnboardingView);
+
+    const button = await screen.findByTestId('language-record');
+    expect(button).not.toHaveAttribute('aria-disabled');
+    expect(button).not.toHaveAccessibleDescription();
   });
 
   it('renders every string through the message catalogue, in English and in German', async () => {
@@ -2618,14 +2758,15 @@ describe('store.choose protection lines per option (D9)', () => {
     expect(stepSpy).not.toHaveBeenCalled();
   });
 
-  it('keeps the store reconfiguration action enabled when store.reconfigure carries no stores array', async () => {
+  it('shows the recorded store, and no act on a choice that is not there, when store.reconfigure carries no stores array (WR2-019)', async () => {
     arrange(
       onboardingState({
         state: 'store.reconfigure',
         summary: 'Where should this machine keep its tokens?',
         current: 'keychain',
         links: { os: { href: '/api/v1/onboarding/store/record', next: 'auto.result' } },
-      }),
+        operator: { links: [{ id: 'os', preselected: true }] },
+      } as Partial<OnboardingState>),
     );
     const stepSpy = vi
       .spyOn(apiClient, 'stepOnboarding')
@@ -2633,10 +2774,17 @@ describe('store.choose protection lines per option (D9)', () => {
 
     render(OnboardingView);
 
-    const recordBtn = screen.getByTestId('store-record');
-    expect(recordBtn).toBeEnabled();
-    await fireEvent.click(recordBtn);
-    await waitFor(() => expect(stepSpy).toHaveBeenCalledWith('os', {}));
+    // The recorded store arrived, the stores to choose from did not: the page shows what is
+    // recorded and claims neither that it could not be read nor that it can be changed here.
+    const card = screen.getByTestId('later-run-recorded');
+    expect(card).toHaveTextContent('keychain');
+    expect(screen.queryByTestId('later-run-unread')).toBeNull();
+    expect(screen.queryByTestId('store-record')).toBeNull();
+    await tick();
+    expect(stepSpy).not.toHaveBeenCalled();
+    // The one act keeps what is recorded, by the link the runtime preselects.
+    await fireEvent.click(screen.getByRole('button', { name: 'Keep the tokens in keychain' }));
+    await waitFor(() => expect(stepSpy).toHaveBeenCalledWith('os', { current: 'keychain' }));
   });
 });
 
@@ -2880,7 +3028,7 @@ describe('the focus of a new step (D1)', () => {
 
     await waitFor(() => {
       const heading = screen.getByRole('heading', { level: 1 });
-      expect(heading).toHaveTextContent('Choose your languages');
+      expect(heading).toHaveTextContent('Choose the language of the models');
       expect(document.activeElement).toBe(heading);
     });
   });
@@ -2957,7 +3105,7 @@ describe('the focus of a new step (D1)', () => {
     await fireEvent.click(screen.getByRole('button', { name: /begin with step 1/i }));
     await waitFor(() => {
       const next = screen.getByRole('heading', { level: 1 });
-      expect(next).toHaveTextContent('Choose your languages');
+      expect(next).toHaveTextContent('Choose the language of the models');
       expect(document.activeElement).toBe(next);
     });
   });
@@ -2992,7 +3140,7 @@ describe('the focus of a new step (D1)', () => {
     await fireEvent.click(button);
     await waitFor(() => {
       const heading = screen.getByRole('heading', { level: 1 });
-      expect(heading).toHaveTextContent('Choose your languages');
+      expect(heading).toHaveTextContent('Choose the language of the models');
       expect(document.activeElement).toBe(heading);
     });
   });
@@ -3001,7 +3149,7 @@ describe('the focus of a new step (D1)', () => {
 /**
  * One heading order for both clients (D2). The heading is the catalogue's title of the state; where
  * that title is unusable the runtime's summary is the heading; the untitled line stands last. The
- * summary is the sentence beneath the heading whenever it is not the heading itself.
+ * summary is never the sentence beneath a heading: the runtime writes it in English.
  */
 describe('one heading order for both clients (D2)', () => {
   /** One screen's representative state and the German title it must show. */
@@ -3012,7 +3160,11 @@ describe('one heading order for both clients (D2)', () => {
     level?: 1 | 2;
     facts?: Record<string, unknown>;
   }> = [
-    { state: 'language.choose', summary: 'English summary', title: 'Wähle deine Sprachen' },
+    {
+      state: 'language.choose',
+      summary: 'English summary',
+      title: 'Wähle die Sprache der Modelle',
+    },
     {
       state: 'harness.consent',
       summary: 'English summary',
@@ -3024,16 +3176,20 @@ describe('one heading order for both clients (D2)', () => {
       summary: 'English summary',
       title: 'Wähle die Harnesses zum Eintragen',
     },
-    // `harness.blocked` needs `name` and `harness.confirm` needs `count`; the state reports neither
-    // in the mock (re-grounding 2026-11-30), so the runtime's summary is the heading, as it is in
-    // the terminal, and the untitled line would stand only if the summary were unusable too.
-    { state: 'harness.blocked', summary: 'English summary', title: 'English summary' },
-    { state: 'harness.confirm', summary: 'English summary', title: 'English summary' },
+    // `harness.blocked` needs `name` and `harness.confirm` needs `count`; where the state reports
+    // neither, the title without the figure is the heading, in the page's language, never the
+    // runtime's summary (review H4).
+    {
+      state: 'harness.blocked',
+      summary: 'English summary',
+      title: 'Ein Harness ist nicht bereit',
+    },
+    { state: 'harness.confirm', summary: 'English summary', title: 'Die Harnesses eintragen' },
     { state: 'harness.add', summary: 'English summary', title: 'Ein Harness hinzufügen' },
     {
       state: 'harness.probe-failed',
       summary: 'English summary',
-      title: 'Die Harnesses konnten nicht geprüft werden',
+      title: 'Kein Harness hat seine Prüfung bestanden',
     },
     {
       state: 'harness.tokens-complete',
@@ -3095,7 +3251,7 @@ describe('one heading order for both clients (D2)', () => {
   });
 
   it.each(CASES)(
-    'shows the heading of $state in the one order, and the summary once',
+    'shows the heading of $state in the one order, and no summary of the runtime under it',
     ({ state, summary, title, level, facts }) => {
       messagesStore.set(loadMessages('de'));
       currentLocale.set('de');
@@ -3106,7 +3262,7 @@ describe('one heading order for both clients (D2)', () => {
 
         const heading = screen.getByRole('heading', { level: level ?? 1 });
         expect(heading).toHaveTextContent(title);
-        expect(screen.getByText(summary)).toBeInTheDocument();
+        expect(screen.queryAllByText(summary)).toHaveLength(0);
       } finally {
         messagesStore.set(loadMessages('en'));
         currentLocale.set('en');
@@ -3117,29 +3273,31 @@ describe('one heading order for both clients (D2)', () => {
   it('prints a summary equal to the title once, and falls back when a placeholder is unfilled', () => {
     messagesStore.set(loadMessages('de'));
     currentLocale.set('de');
-    arrange(onboardingState({ state: 'language.choose', summary: 'Wähle deine Sprachen' }));
+    arrange(
+      onboardingState({ state: 'language.choose', summary: 'Wähle die Sprache der Modelle' }),
+    );
 
     try {
       render(OnboardingView);
-      expect(screen.getAllByText('Wähle deine Sprachen')).toHaveLength(1);
+      expect(screen.getAllByText('Wähle die Sprache der Modelle')).toHaveLength(1);
     } finally {
       messagesStore.set(loadMessages('en'));
       currentLocale.set('en');
     }
   });
 
-  it('uses the runtime summary as the heading when the title placeholder stays unfilled', () => {
+  it('uses the title without its figure when the title placeholder stays unfilled', () => {
     messagesStore.set(loadMessages('de'));
     currentLocale.set('de');
-    arrange(onboardingState({ state: 'harness.probe', summary: 'Prüfe 2 Harnesses' }));
+    arrange(onboardingState({ state: 'harness.probe', summary: 'Checking 2 harnesses' }));
 
     try {
       render(OnboardingView);
-      // `onboard.harness.probe.title` names `{count}`, and the state reports none, so the runtime's
-      // summary is the heading — the terminal's order — and is not repeated as the sentence under it.
+      // `onboard.harness.probe.title` names `{count}`, and the state reports none, so the title
+      // without the figure is the heading, and the runtime's sentence stands nowhere.
       const heading = screen.getByRole('heading', { level: 1 });
-      expect(heading).toHaveTextContent('Prüfe 2 Harnesses');
-      expect(screen.getAllByText('Prüfe 2 Harnesses')).toHaveLength(1);
+      expect(heading).toHaveTextContent('Prüfe die Harnesses');
+      expect(screen.queryByText('Checking 2 harnesses')).toBeNull();
     } finally {
       messagesStore.set(loadMessages('en'));
       currentLocale.set('en');
@@ -3147,18 +3305,20 @@ describe('one heading order for both clients (D2)', () => {
   });
 
   it('prints the untitled line when neither the title nor the summary is usable', () => {
-    messagesStore.set(loadMessages('de'));
-    currentLocale.set('de');
-    // The title needs `name` and the summary is blank: neither can stand as the heading.
-    arrange(onboardingState({ state: 'harness.blocked', summary: '   ' }));
+    const german = loadMessages('de');
+    // The title needs `count`, the catalogue has no form without it, and the summary is blank:
+    // none of the three can stand as the heading.
+    const state = onboardingState({ state: 'harness.fetch-icons', summary: '   ' });
 
-    try {
-      render(OnboardingView);
-      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Dieser Schritt');
-    } finally {
-      messagesStore.set(loadMessages('en'));
-      currentLocale.set('en');
-    }
+    const texts = headingTextsOf(
+      state,
+      '   ',
+      (key) => german[key] ?? key,
+      (key) => key in german,
+    );
+
+    expect(german['onboard.harness.fetch-icons.title']).toContain('{count}');
+    expect(texts.title).toBe('Dieser Schritt');
   });
 });
 

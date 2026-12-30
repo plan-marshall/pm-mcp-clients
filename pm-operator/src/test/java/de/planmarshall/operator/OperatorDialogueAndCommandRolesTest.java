@@ -131,7 +131,7 @@ class OperatorDialogueAndCommandRolesTest {
                                                 "expected DONE on the check glyph: " + coloured),
                             () -> assertTrue(coloured.contains("\u001b[33m!\u001b[0m"),
                                                 "expected ATTENTION on the warning glyph: " + coloured),
-                            () -> assertTrue(coloured.contains("Question   \u203a "),
+                            () -> assertTrue(TestText.plain(coloured).contains("Question   \u203a "),
                                                 "the question stands before the prompt mark: " + coloured),
                             () -> assertFalse(coloured.contains("\u001b[31m"),
                                                 "refusal text without a leading glyph stays default: " + coloured),

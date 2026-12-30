@@ -42,6 +42,8 @@ import de.planmarshall.api.json.JsonTree;
  * @param since           since when the hold stands, or {@code null} where the runtime names none
  * @param awaited         what the held scope awaits (an overdue wait), or {@code null} where it
  *                        awaits nothing
+ * @param planId          the plan the act {@code end_plan} of an epic's hold ends, or {@code null}
+ *                        where the hold names none
  */
 public record HoldRecord(
         String holdId,
@@ -59,7 +61,8 @@ public record HoldRecord(
         List<String> acts,
         @Nullable String pullRequestUrl,
         @Nullable Instant since,
-        @Nullable AwaitedRecord awaited
+        @Nullable AwaitedRecord awaited,
+        @Nullable String planId
 ) {
     private static final String RECORDED_SIZE = "recorded_size";
     private static final String CURRENT_SIZE = "current_size";
@@ -67,6 +70,7 @@ public record HoldRecord(
     private static final String KEY_SINCE = "since";
     private static final String LAST_TRIED_AT = "last_tried_at";
     private static final String KEY_AWAITED = "awaited";
+    private static final String KEY_PLAN_ID = "plan_id";
 
     public HoldRecord {
         Objects.requireNonNull(holdId, "holdId");
@@ -125,6 +129,9 @@ public record HoldRecord(
         if (awaited != null) {
             map.put(KEY_AWAITED, awaited.toMap());
         }
+        if (planId != null) {
+            map.put(KEY_PLAN_ID, planId);
+        }
         return map;
     }
 
@@ -155,7 +162,7 @@ public record HoldRecord(
         }
         var subjectId = JsonTree.string(map, "subject_id");
         if (subjectId == null) {
-            subjectId = JsonTree.string(map, "plan_id");
+            subjectId = JsonTree.string(map, KEY_PLAN_ID);
         }
         if (subjectId == null) {
             subjectId = JsonTree.string(map, "epic_id");
@@ -187,7 +194,8 @@ public record HoldRecord(
                 acts,
                 JsonTree.string(map, "pull_request_url"),
                 instant(map, KEY_SINCE),
-                awaited != null ? AwaitedRecord.fromMap(awaited) : null
+                awaited != null ? AwaitedRecord.fromMap(awaited) : null,
+                JsonTree.string(map, KEY_PLAN_ID)
         );
     }
 

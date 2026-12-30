@@ -4,7 +4,7 @@ epic: ui-improvements-3
 workstream: WS-06
 
 > Staged plan spec for `/land-spec`, cut on 2026-12-27 on the operator's word ("yes" to cutting and staging the web and terminal plans).
-> Sources: the two reviews in `.plan/orchestrator/ui-improvements-2/reviews/`, the agreed design in `doc/design/`, the decisions in `.plan/orchestrator/ui-improvements-3/epic.md`. Where each finding sits in the code: `.plan/orchestrator/ui-improvements-3/located/`.
+> Sources: the two reviews in `.plan/archived-orchestrators/ui-improvements-2/reviews/`, the agreed design in `doc/design/`, the decisions in `.plan/orchestrator/ui-improvements-3/epic.md`. Where each finding sits in the code: `.plan/orchestrator/ui-improvements-3/located/`.
 
 ## Objective
 
@@ -99,6 +99,7 @@ All setup runs through one dialogue that prints what it is served: raw keys, joi
      - CR2-242 (minor): `plan settings` ends in four equal lines "Change a value:"
      - CR2-374 (polish): Documents, devices and cleanup stand under the heading Tokens
      - CR2-258 (minor): Ctrl+D in the settings is reported as a failure
+   - From #1044, read at `150e2a6f0`: `config consents` names the step of each consent, and `consentStep` (`ConfigCommand.java:1775`) gives every kind it does not name the step "check for updates". That is wrong for `update_kit_skill`, `update_kit_server`, `update_project_skill` and `check_kit_updates`: they get a step of their own for the kit (a new text in both languages, in `08-transcripts-later.adoc#t-consents` too), and the title of `update_project_skill` gets its project. The kinds come from PLAN-UI3-12. A test goes through every `ConsentKind`, so a new kind without a step fails. A consent of a kind the terminal does not know is a row with its technical name that can be withdrawn (the operator, 2026-12-29; `consents.adoc#remembered`, written by PLAN-UI3-12), with a test of its own.
    - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
    - Persona: plan-marshall:persona-implementer
    - Done when: each finding above has a test that fails before its repair and passes after it, or one line in the landing that says why none can or that the finding is not true; the documents of the design say what the client shows (evidence order: `test-first`).
@@ -147,6 +148,7 @@ All setup runs through one dialogue that prints what it is served: raw keys, joi
 
 ### Settle first
 
+- Since PLAN-UI3-14 every prompt goes through `ChoicePrompt` and `StartPrompt`, with one end for every dialogue: `q` or the end of the input 3, Ctrl+C 130. Build no second form.
 - The client writes the sentences, never the served summary (CR2-029, CR2-030).
 - Causes per stage of a check, two consents apart and an accept beside a reject are not served by a real runtime: built against the mock, listed in the landing as an ask.
 - **`--no-input` passes a state the server is working on** and stops at the first choice without an answer (CC-040); the test that says otherwise follows.
@@ -235,10 +237,12 @@ The unit test beside each named part belongs to it. New files are named in the d
 - HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/dialogue/OnboardingSource.java`
 - OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/SpeechRoleWalkTest.java`
 - OBSERVED: `doc/design/terminal-client/07-transcripts-steps-4-7.adoc`
+- OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/ConsentWithdrawTest.java`
 
 ## Dependencies and Sequencing
 
-- Depends on: PLAN-UI3-9, PLAN-UI3-15
+- Depends on: PLAN-UI3-9, PLAN-UI3-12, PLAN-UI3-15
+- PLAN-UI3-12 brings the kinds of the consents to updates (its deliverable 10).
 - PLAN-UI3-9 brings the record and the mock of the recording limit (its deliverable 11).
 
 ## Hand-Off Command

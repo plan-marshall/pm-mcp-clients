@@ -25,6 +25,7 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import de.planmarshall.api.overview.ActivePlanSummary;
@@ -41,6 +42,7 @@ import de.planmarshall.operator.tui.RowLayout;
 import de.planmarshall.operator.tui.TuiLayout;
 import de.planmarshall.operator.tui.TuiLevel;
 import de.planmarshall.operator.tui.TuiRow;
+import de.planmarshall.operator.tui.TuiScreen;
 import de.planmarshall.operator.tui.TuiSegment;
 
 import org.junit.jupiter.api.DisplayName;
@@ -49,6 +51,9 @@ import org.junit.jupiter.api.Test;
 @EnableGeneratorController
 @DisplayName("ProjectsOverviewLevel")
 class ProjectsOverviewLevelTest {
+
+    /** A folded group's row: the selection cell, its number, its name and, right-aligned, its count. */
+    private static final Pattern GROUP_LINE = Pattern.compile("^.\\s+[1-3] \\p{L}+\\s+(\\d+) ");
 
     private final Instant baseInstant = Instant.parse("2026-10-20T12:00:00Z");
     private final Clock clock = Clock.fixed(baseInstant, ZoneOffset.UTC);
@@ -154,6 +159,45 @@ class ProjectsOverviewLevelTest {
                             () -> assertTrue(lines.stream().anyMatch(line -> line.contains("Relay fails")
                                                 && line.contains("failed 11:00")), lines.toString())
         );
+    }
+
+    @Test
+    @DisplayName("CR2-334: with LANG=C the German group rows keep one column grid, measured as they are written")
+    void germanGroupRowsKeepTheirColumnsInPlainSigns() {
+        var decision = decisionItem("Q-001", "Plan Eins", 60);
+        var findings = new NeedsOperatorItem(NeedsOperatorKind.FINDINGS, null, null, null,
+                            new WorkLocation("plan-zwei", "Plan Zwei", null), baseInstant.minusSeconds(120), "plan");
+        var held = conditionItem("plan-drei", "Plan Drei", 180);
+        var level = level(needsPage(decision, findings, held), List.of(), List.of());
+        var rows = level.rows("de", clock, 80, 24, Set.of());
+        var screen = new TuiScreen("plan-marshall", TuiLevel.Kind.OVERVIEW, rows, 0, "", false, true, 0);
+
+        var utf8 = groupLines(new TuiLayout("de", false), screen);
+        var plain = groupLines(new TuiLayout("de", true), screen);
+
+        assertAll(
+                            () -> assertEquals(3, utf8.size(), utf8.toString()),
+                            () -> assertEquals(3, plain.size(), plain.toString()),
+                            () -> assertTrue(plain.get(1).contains("Pruefen"), plain.toString()),
+                            () -> assertTrue(plain.get(2).contains("Loesen"), plain.toString()),
+                            () -> assertEquals(1, utf8.stream().map(ProjectsOverviewLevelTest::countColumn).distinct().count(),
+                                                utf8.toString()),
+                            () -> assertEquals(1, plain.stream().map(ProjectsOverviewLevelTest::countColumn).distinct().count(),
+                                                "the count stands in one column: " + plain),
+                            () -> assertEquals(1, plain.stream().map(line -> line.stripTrailing().length()).distinct().count(),
+                                                "the age ends in one column: " + plain));
+    }
+
+    /** The drawn lines of the folded groups: a number, the group's name, its count. */
+    private static List<String> groupLines(TuiLayout layout, TuiScreen screen) {
+        return layout.render(screen, 80, 24).stream().map(Object::toString)
+                            .filter(line -> GROUP_LINE.matcher(line).find()).toList();
+    }
+
+    private static int countColumn(String line) {
+        var matcher = GROUP_LINE.matcher(line);
+        assertTrue(matcher.find(), line);
+        return matcher.end(1);
     }
 
     @Test

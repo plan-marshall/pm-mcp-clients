@@ -4,7 +4,7 @@ epic: ui-improvements-3
 workstream: WS-05
 
 > Staged plan spec for `/land-spec`, cut on 2026-12-27 on the operator's word ("yes" to cutting and staging the web and terminal plans).
-> Sources: the two reviews in `.plan/orchestrator/ui-improvements-2/reviews/`, the agreed design in `doc/design/`, the decisions in `.plan/orchestrator/ui-improvements-3/epic.md`. Where each finding sits in the code: `.plan/orchestrator/ui-improvements-3/located/`.
+> Sources: the two reviews in `.plan/archived-orchestrators/ui-improvements-2/reviews/`, the agreed design in `doc/design/`, the decisions in `.plan/orchestrator/ui-improvements-3/epic.md`. Where each finding sits in the code: `.plan/orchestrator/ui-improvements-3/located/`.
 
 ## Objective
 
@@ -160,7 +160,7 @@ The runtime serves the facts, the screens leave them out: who asked for a stop, 
    - Persona: plan-marshall:persona-implementer
    - Done when: each blocker, major and minor finding with a visible or reachable effect has a test that fails before its repair and passes after it; one of pure form is repaired where the plan changes the file; each one not repaired stands in the landing with its reason (evidence order: `test-first`).
 8. **A disk that is almost full**
-   - What: Follow-up 3 of the T3 Code comparison (#1028): the kind `disk_short` in `pm-api` and the mock, and the web app's side; `needs-and-find.adoc#reasons` and `system.adoc`. `NeedsOperatorKind` has no such kind, and `RuntimeMetrics` knows one disk. The terminal's side is in PLAN-UI3-17.
+   - What: Follow-up 3 of the T3 Code comparison (#1028): the kind `disk_short` in `pm-api` and the mock, and the web app's side; `needs-and-find.adoc#reasons` and `system.adoc`. `NeedsOperatorKind` has no such kind, and `RuntimeMetrics` knows one disk. With it the kind `kit_refused`, which the documents have since #1041 and no client knows: contract, mock, and the web app's row and words (`overview.needs.kit_refused`). The page it leads to waits for the plan of `kit`; until then the row says the command. The terminal's side is in PLAN-UI3-17.
    - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing, pm-dev-frontend:javascript
    - Persona: plan-marshall:persona-implementer
    - Done when: against a mock scenario with a short disk that recovers: the item stands in the list of what waits with the machine's mark and leads to the disk, changes no count of a plan, an epic or a project, and goes when the disk recovers; the system view shows each other disk with an enrolled project and, on a short disk, how many jobs wait, with _Clean up_ beside it (evidence order: `test-first`).
@@ -169,9 +169,24 @@ The runtime serves the facts, the screens leave them out: who asked for a stop, 
    - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing, pm-dev-frontend:javascript
    - Persona: plan-marshall:persona-implementer
    - Done when: exactly the marked ids are unread again in a second client; a report that arrived meanwhile is untouched; the act is still in the list's head after the toast is gone and leaves with the list or the next marking; opening a detail offers no undo (evidence order: `test-first`).
+10. **Consents to updates: the contract, the mock and the web app**
+   - What: #1044 and core's `01-startup-recovery-drain.adoc#unattended-upgrade`, read at `150e2a6f0`; the design is `consents.adoc#updates`, `system.adoc#upgrade-remember`, `reports.adoc#kinds`. No code knows any of it yet.
+     - `ConsentKind`: `update_kit_skill`, `update_kit_server`, `update_project_skill`, `check_kit_updates`, `install_release`, each only remembered (`Remembering.ONLY`), with the five titles of `consents.adoc#texts` in both languages.
+     - `ReportKind`: `kit.updated` and `system.upgraded`, with the two subjects of `reports.adoc`; the mock serves both, and the failed upgrade.
+     - The confirmation of an upgrade carries the unchecked choice `system.upgrade.remember` and sends `remember: true`; without the consent `check_updates` it says `system.upgrade.remember_needs_check`. Today `client.ts:4451` sends `when` and `version` only, and the mock's `handlePostUpgradeRuntime` reads `version` only.
+     - The report `system.upgraded` opens the system view: `viewOfDetail` (`reportDetail.ts:34`) answers null for the system itself. `kit.updated` is shown and leads nowhere until `kit` is built.
+     - `SettingsView.svelte:1607` calls a consent's title without values; the title of `update_project_skill` needs `project`. PLAN-UI3-10 works in this file and lands first.
+     - One consent of an unknown kind makes the whole settings record unreadable for the terminal: `ConsentRecord.fromMap` throws, and `MachineSettingsRecord.fromMap` reads its list through it. The record stays readable with such a consent in it.
+   - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing, pm-dev-frontend:javascript
+   - Persona: plan-marshall:persona-implementer
+   - Done when: against the mock, an upgrade confirmed with the choice leaves `install_release` in the list of remembered consents and withdrawing it removes it; without the choice nothing is remembered; without `check_updates` the choice says what it needs; both reports and the failed upgrade with its reason are shown in both languages, and `system.upgraded` opens the system view; a settings record with a consent of an unknown kind is read with all its other values, and the web app lists that consent with its technical name and can withdraw it (evidence order: `test-first`).
 
 ### Settle first
 
+- **Order of the parts:** deliverable 10 goes into the first pull request, or one of its own before the others: its kinds should be on `main` before the engine sends them.
+- **A consent of an unknown kind in the list** is decided (the operator, 2026-12-29, in the session of `ui-improvements-2`: "agreed: a row with its technical name"): it is a row with its wire name that can be withdrawn, in both clients. Leaving it out would hide a permission that was given. Deliverable 10 writes the rule into `consents.adoc#remembered` and builds the web app's row; the terminal's is in PLAN-UI3-18, deliverable 6.
+- The parameters of the two report subjects (`item`, `release`, `result`, `version`, `reason`) stand in the design only, `02-local-api-resources.adoc#reports` names none; `remember` stands in core only, not in the documents of the local API. Built against the mock, listed in the landing as asks.
+- Workers in the system view are busy, idle **or waiting on a harness's usage limit, with its reset time** (UC-SYS-2, documentation #303); `system.adoc#workers` knows the first two only and gets the line in the same change, in the words of `common.time.state.usage_limit`. The record and its mock come from PLAN-UI3-4. The terminal shows it with PLAN-UI3-17.
 - The step names of `system.cleanup.residue.step` differ from the design (from the document review, open at `2319826aa`): they follow it.
 - Kept items are no longer "released" (WR2-235, WR2-254): "let go" / "loslassen", in `cleanup-texts.adoc`.
 - The upgrade stands in one place (WR2-364): the row _Update_ in `system.adoc:62`; the banner goes.
@@ -180,11 +195,12 @@ The runtime serves the facts, the screens leave them out: who asked for a stop, 
 - **_Delete_ on the cleanup page stays on the page, plain,** red only in the confirmation: the operator's answer of 2026-12-27 wins over the proposal in WC-148. The width is the template's 1440.
 - Since PLAN-UI3-6 `SystemView` has no table of tones of its own.
 - Already repaired by PLAN-UI3-5 (#1032), read at `fea1e09e3`: WC-165 (`StoppedView.svelte` uses `CopyCommand`) and WC-166 (`StoppedView.svelte:17-22`). WC-149 is open and also in the hand-over: `CleanupView.svelte:58-64` follows neither `cleanup.decided` nor `cleanup.done`.
+- Left by PLAN-UI3-11 (2026-12-30, read at `b2952754c`): the cleanup leaves for the system view by a timer of 1.5 seconds after a decision (`CleanupView.svelte:96`), without the head of the leaving guard; an opened report marks its item for the cleanup before the change of the page is decided (`ReportsView.svelte:1165`), so _Stay_ leaves the mark behind. Both go through the guard as other changes of the page do.
 
 ## Standing Constraints
 
 - **Runner:** `/land-spec`; `.claude/skills/land-spec/SKILL.md` governs setup, builds, gates, reviews, merge and landing.
-- **At most 90 changed files** in a pull request; the estimate is 75, and about 108 with deliverable 7: then deliverable 7 is a pull request of its own, and deliverables 8 and 9 (about 15 files more) go with it. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
+- **At most 90 changed files** in a pull request; the estimate is 75, and about 108 with deliverable 7: then deliverable 7 is a pull request of its own, and deliverables 8 and 9 (about 15 files more) go with it; deliverable 10 adds about 12. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
 - **The located lines are leads.** They were read at `a279b859f`, before other plans of this epic landed: read each place again, and look at the screen in both languages before repairing what was only read. A finding that is already repaired is named in the landing with the line that proves it.
 - **A decision wins over a finding's proposal:** _The collected questions, answered_ and _From the landing of PLAN-43_ in `epic.md`. What the design does not say is a question to the operator, not a choice of the run.
 - **The client writes the words,** the runtime serves a key with its values. Where only the mock was changed because a real runtime does not serve it yet, the landing lists the member as an ask to core or the daemon; nothing is filed there without the operator's word.
@@ -287,10 +303,20 @@ The unit test beside each named part belongs to it. New files are named in the d
 - OBSERVED: `pm-api/src/main/java/de/planmarshall/api/report/ReadReportsRequest.java`
 - OBSERVED: `pm-api/src/main/java/de/planmarshall/api/report/ReadReportsResponse.java`
 - OBSERVED: `pm-api/src/test/java/de/planmarshall/api/report/ReportRecordsTest.java`
+- OBSERVED: `pm-api/src/main/java/de/planmarshall/api/onboarding/ConsentKind.java`
+- OBSERVED: `pm-api/src/main/java/de/planmarshall/api/onboarding/ConsentRecord.java`
+- OBSERVED: `pm-api/src/main/java/de/planmarshall/api/onboarding/MachineSettingsRecord.java`
+- OBSERVED: `pm-api/src/test/java/de/planmarshall/api/onboarding/OnboardingRecordsTest.java`
+- OBSERVED: `pm-api/src/main/java/de/planmarshall/api/report/ReportKind.java`
+- OBSERVED: `pm-api/src/test/java/de/planmarshall/api/message/ReportCatalogueTest.java`
+- OBSERVED: `pm-api/src/main/resources/messages/common.en.properties`
+- OBSERVED: `pm-api/src/main/resources/messages/common.de.properties`
+- OBSERVED: `pm-web-app/src/lib/utils/reportDetail.ts`
 
 ## Dependencies and Sequencing
 
-- Depends on: PLAN-UI3-6
+- Depends on: PLAN-UI3-6, PLAN-UI3-10
+- PLAN-UI3-10 changes `SettingsView.svelte`, whose list of consents deliverable 10 needs.
 - PLAN-UI3-7 builds the same list of steps for a plan and changes `FlowRail`: the later of the two uses the other's part.
 
 ## Hand-Off Command

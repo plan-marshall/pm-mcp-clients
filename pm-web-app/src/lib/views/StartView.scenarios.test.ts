@@ -2,7 +2,13 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { get } from 'svelte/store';
 import { render, screen, fireEvent, waitFor, within, act } from '@testing-library/svelte';
 import StartView from './StartView.svelte';
-import { apiClient, type ConfinedFileList, type ProjectExplorer } from '../api/client';
+import {
+  apiClient,
+  type ConfinedFileList,
+  type ProjectExplorer,
+  type RecipeRef,
+} from '../api/client';
+import { ClientError } from '../api/errors';
 import { resetChatStores } from '../chat/registry';
 import { runtimeStore } from '../stores/runtime';
 import { makeRuntimeState } from '../test/runtimeState';
@@ -80,7 +86,9 @@ function readyRepresentation(overrides: Record<string, unknown> = {}) {
 
 describe('start-sources: a plan from a description and from an issue of another repository', () => {
   it('keeps the focus off the page when a step replaces the act that had it (WR2-265)', async () => {
-    arrangeOpen(sources({ sources: [source({ title: 'Add a Codeberg provider' })], can_continue: true }));
+    arrangeOpen(
+      sources({ sources: [source({ title: 'Add a Codeberg provider' })], can_continue: true }),
+    );
     vi.spyOn(apiClient, 'actEntry').mockResolvedValue(readyRepresentation());
 
     render(StartView, { props: { projectId: PROJECT, kind: 'plan' } });
@@ -163,7 +171,131 @@ describe('start-sources: a plan from a description and from an issue of another 
     );
   });
 
-  it('asks for the grant of another repository and fails the source when it is refused', async () => {
+  it('shows one form at a time, under its name, with Add and Not now (WR2-165)', async () => {
+    arrangeOpen(sources());
+    vi.spyOn(apiClient, 'listProjectFiles').mockResolvedValue({
+      project_id: PROJECT,
+      root: 'checkout',
+      path: '',
+      entries: [{ name: 'pom.xml', path: 'pom.xml', directory: false, size: 100, readable: true }],
+      truncated: false,
+    });
+    // The picked document waits for the answer to copy or move.
+    vi.spyOn(apiClient, 'actEntry').mockResolvedValue(
+      sources({
+        sources: [source({ source_id: 'src-docs-1', kind: 'documents', state: 'checking' })],
+      }),
+    );
+    render(StartView, { props: { projectId: PROJECT, kind: 'plan' } });
+    await screen.findByTestId('source-list');
+    // Without a source the description is the form that stands open.
+    expect(screen.getByTestId('description-editor')).toBeInTheDocument();
+
+    await pickSource('issue');
+
+    const issue = screen.getByTestId('issue-panel');
+    expect(screen.queryByTestId('description-editor')).toBeNull();
+    expect(within(issue).getByRole('heading', { level: 3 })).toHaveTextContent('Issue');
+    expect(screen.getByRole('button', { name: 'Add Issue' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add Description' })).toBeNull();
+
+    await pickSource('pull_request');
+
+    expect(screen.queryByTestId('issue-panel')).toBeNull();
+    const pullRequest = screen.getByTestId('pr-panel');
+    expect(within(pullRequest).getByRole('heading', { level: 3 })).toHaveTextContent(
+      'Pull request',
+    );
+
+    await fireEvent.click(within(pullRequest).getByRole('button', { name: 'Not now' }));
+
+    // Nothing was chosen any more: the description stands open again.
+    expect(screen.queryByTestId('pr-panel')).toBeNull();
+    expect(screen.getByTestId('description-editor')).toBeInTheDocument();
+
+    // The question of the documents, copy or move, is a form like the others: another kind chosen
+    // while it is asked takes its place, and it returns once that form is left.
+    await pickSource('documents');
+    await fireEvent.click(await screen.findByRole('checkbox', { name: 'pom.xml' }));
+    await fireEvent.click(screen.getByTestId('picker-add'));
+    await screen.findByTestId('documents-mode');
+    expect(screen.queryByTestId('description-editor')).toBeNull();
+
+    await pickSource('issue');
+
+    expect(screen.queryByTestId('documents-mode')).toBeNull();
+    expect(screen.getAllByRole('button', { name: /^Add (Issue|documents)$/ })).toHaveLength(1);
+
+    await fireEvent.click(
+      within(screen.getByTestId('issue-panel')).getByRole('button', { name: 'Not now' }),
+    );
+
+    expect(screen.queryByTestId('issue-panel')).toBeNull();
+    expect(screen.getByTestId('documents-mode')).toBeInTheDocument();
+    expect(screen.queryByTestId('description-editor')).toBeNull();
+  });
+
+  it.each([
+    [
+      'issue',
+      'issue-submit',
+      'issue-input',
+      'https://github.com/plan-marshall/pm-mcp-clients/pull/12',
+      'This is a pull request. Add it as a pull request.',
+    ],
+    [
+      'pull_request',
+      'pr-submit',
+      'pr-input',
+      'https://github.com/plan-marshall/pm-mcp-clients/issues/12',
+      'This is an issue. Add it as an issue.',
+    ],
+  ])(
+    'says what an address typed into the field of the %s is, where it names the other kind',
+    async (kind, submit, input, address, sentence) => {
+      arrangeOpen(sources());
+      const posted = vi.spyOn(apiClient, 'actEntry');
+      render(StartView, { props: { projectId: PROJECT, kind: 'plan' } });
+      await screen.findByTestId('source-list');
+      await pickSource(kind);
+      await fireEvent.input(screen.getByTestId(input), { target: { value: address } });
+
+      await fireEvent.click(screen.getByTestId(submit));
+
+      expect(await screen.findByText(sentence)).toBeInTheDocument();
+      expect(screen.queryByText('not a forge this machine knows')).toBeNull();
+      expect(posted).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ['issue', 'issue-submit', 'issue-input'],
+    ['pull_request', 'pr-submit', 'pr-input'],
+  ])(
+    'keeps Add of the %s waiting while its field is empty, and says what to type (WR2-269)',
+    async (kind, submit, input) => {
+      arrangeOpen(sources());
+      const posted = vi.spyOn(apiClient, 'actEntry');
+      render(StartView, { props: { projectId: PROJECT, kind: 'plan' } });
+      await screen.findByTestId('source-list');
+      await pickSource(kind);
+
+      const add = screen.getByTestId(submit);
+      expect(add).toHaveAttribute('aria-disabled', 'true');
+      expect(document.getElementById(add.getAttribute('aria-describedby')!)).toHaveTextContent(
+        'Type a number or an address',
+      );
+      // Enter in the empty field names no fault that is not there.
+      await fireEvent.keyDown(screen.getByTestId(input), { key: 'Enter' });
+      expect(screen.queryByText('not a forge this machine knows')).toBeNull();
+      expect(posted).not.toHaveBeenCalled();
+
+      await fireEvent.input(screen.getByTestId(input), { target: { value: '12' } });
+      expect(screen.getByTestId(submit)).not.toHaveAttribute('aria-disabled', 'true');
+    },
+  );
+
+  it('asks for the grant of another repository and says what follows from the answer No, without an error', async () => {
     arrangeOpen(sources());
     vi.spyOn(apiClient, 'actEntry');
 
@@ -186,7 +318,18 @@ describe('start-sources: a plan from a description and from an issue of another 
     ).toBeInTheDocument();
 
     await fireEvent.click(screen.getByTestId('grant-no'));
-    expect(await screen.findByRole('alert')).toHaveTextContent('not granted');
+
+    // The answer No is the person's own: the field says what follows from it, and reports no error
+    // (WR2-340).
+    const field = screen.getByTestId('issue-input');
+    await vi.waitFor(() =>
+      expect(document.getElementById(field.getAttribute('aria-describedby')!)).toHaveTextContent(
+        'You did not allow reading forgejo/forgejo.',
+      ),
+    );
+    expect(field).not.toHaveAttribute('aria-invalid');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(apiClient.actEntry).not.toHaveBeenCalled();
   });
 });
 
@@ -399,9 +542,8 @@ describe('start-rate-limited: a rate limit is not retried by itself', () => {
     await screen.findByTestId('source-list');
 
     expect(screen.getByTestId('state-src-issue-1')).toHaveTextContent('rate limited until');
-    expect(screen.getByTestId('rate-limit-src-issue-1').getAttribute('data-remaining')).toMatch(
-      /^\d+:\d{2}$/,
-    );
+    // The reset time is printed once, in the state of the row (WR2-338).
+    expect(screen.queryByTestId('rate-limit-src-issue-1')).toBeNull();
     expect(screen.getByTestId('state-src-issue-2')).toHaveTextContent(
       'no credential for GitHub; add one to read it',
     );
@@ -460,9 +602,10 @@ describe('start-unscreened: accepted as untrusted and a pull request with untrus
     render(StartView, { props: { projectId: PROJECT, kind: 'plan' } });
     await screen.findByTestId('source-list');
 
-    expect(screen.getByTestId('disposition-src-issue-1')).toHaveTextContent(
-      'the screener has no configuration; read as data',
+    expect(screen.getByTestId('state-src-issue-1')).toHaveTextContent(
+      'accepted as untrusted: the screener has no configuration; read as data',
     );
+    expect(screen.queryByTestId('disposition-src-issue-1')).toBeNull();
     expect(screen.getByTestId('untrusted-src-issue-1')).toHaveTextContent('untrusted');
     expect(screen.getByTestId('state-src-pr-1')).toHaveTextContent(
       'the screening failed: the screener timed out',
@@ -529,7 +672,12 @@ describe('start-local-changes: offered only with a landing that commits', () => 
     await pickSource('local_changes');
 
     expect(await screen.findByTestId('local-changes-panel')).toBeInTheDocument();
-    expect(screen.getByTestId('local-changes-summary')).toHaveTextContent('main');
+    // WR2-170: the heading of the list says what the numbers are.
+    expect(screen.getByTestId('local-preview')).toHaveTextContent('1 file changed against main');
+    // Rest of WR2-265: the act that opened the panel moves the focus into it.
+    expect(within(screen.getByTestId('local-changes-panel')).getByRole('heading')).toHaveFocus();
+    // WC-130: the preview of the system draws the files, each count with its sign.
+    expect(screen.getByTestId('local-file')).toHaveTextContent('+4');
     // WR2-160: a changed file's path is shortened in its middle and keeps the file name.
     const changedFile = screen.getByTestId('local-changes-panel').querySelector('.path-text');
     expect(changedFile?.querySelector('.path-text__name')).toHaveTextContent('/A.java');
@@ -558,10 +706,40 @@ describe('start-local-changes: offered only with a landing that commits', () => 
     await screen.findByTestId('source-list');
     await pickSource('local_changes');
 
-    expect(await screen.findByTestId('local-changes-ineligible')).toHaveTextContent(
+    expect(await screen.findByTestId('local-ineligible')).toHaveTextContent(
       "this project's landing is Files in the checkout",
     );
-    expect(screen.getByTestId('local-changes-add')).toBeDisabled();
+    // The act stays reachable and is described by the one sentence.
+    const add = screen.getByTestId('local-changes-add');
+    expect(add).toHaveAttribute('aria-disabled', 'true');
+    expect(
+      document.getElementById(add.getAttribute('aria-describedby') as string),
+    ).toHaveTextContent("this project's landing is Files in the checkout");
+    expect(screen.getByTestId('local-changes-panel').querySelector('.btn-reason')).toBeNull();
+  });
+
+  it('says that the preview could not be read, reads it again, and can be left (WC-130)', async () => {
+    arrangeOpen(sources());
+    const read = vi
+      .spyOn(apiClient, 'previewLocalChanges')
+      .mockRejectedValue(new ClientError('timeout'));
+
+    render(StartView, { props: { projectId: PROJECT, kind: 'plan' } });
+    await screen.findByTestId('source-list');
+    await pickSource('local_changes');
+
+    const panel = await screen.findByTestId('local-changes-panel');
+    const failure = await within(panel).findByRole('alert');
+    expect(failure).toHaveTextContent('The request took too long');
+    // The failure of the read is the panel's, not a failed start beside it.
+    expect(screen.queryByTestId('start-action-error')).toBeNull();
+    expect(screen.queryByTestId('local-changes-add')).toBeNull();
+
+    await fireEvent.click(within(failure).getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
+
+    await fireEvent.click(screen.getByTestId('local-changes-close'));
+    expect(screen.queryByTestId('local-changes-panel')).toBeNull();
   });
 });
 
@@ -683,7 +861,7 @@ describe('start-pull-request: the changed files stay untrusted', () => {
 
     await waitFor(() =>
       expect(add).toHaveBeenCalledWith('ent-3f9a2c41', 'add_pull_request', {
-        reference: 'https://github.com/plan-marshall/pm-mcp-clients/issues/12',
+        reference: 'https://github.com/plan-marshall/pm-mcp-clients/pull/12',
       }),
     );
   });
@@ -724,7 +902,9 @@ describe('start-lesson: a claimed, retired and usable lesson', () => {
         lesson_id: 'les-0009',
         title: 'Keep the lesson store append-only',
         summary: 'the ledger is append-only',
-        recorded_at: '2026-10-01T10:00:00Z',
+        // The day is drawn in the machine's own time zone, so the fixture names a local morning:
+        // the row reads 1 Oct wherever the test runs.
+        recorded_at: new Date(2026, 9, 1, 10).toISOString(),
         symbols_cited: ['LessonStore'],
       },
     ]);
@@ -737,10 +917,90 @@ describe('start-lesson: a claimed, retired and usable lesson', () => {
     expect(screen.getByTestId('state-src-lesson-3')).toHaveTextContent('retired');
 
     await pickSource('lesson');
-    await fireEvent.click(await screen.findByTestId('lesson-select-les-0009'));
+    // WR2-171: the list says what it lists and when each lesson was recorded, with the act at the
+    // end of the row.
+    const select = await screen.findByTestId('lesson-select-les-0009');
+    const panel = screen.getByTestId('lessons-panel');
+    expect(within(panel).getByRole('heading', { level: 3 })).toHaveTextContent(
+      'Lessons no plan has taken yet',
+    );
+    const row = select.closest('li') as HTMLElement;
+    expect(row).toHaveTextContent('Keep the lesson store append-only');
+    expect(row).toHaveTextContent('recorded 1 Oct');
+    expect(row.lastElementChild).toContainElement(select);
+    // Rest of WR2-265: the act that opened the panel moves the focus into it.
+    expect(within(panel).getByRole('heading', { level: 3 })).toHaveFocus();
+    await fireEvent.click(select);
     expect(add).toHaveBeenCalledWith('ent-3f9a2c41', 'add_lesson', {
       lesson_id: 'les-0009',
     });
+  });
+
+  it('says that the lessons could not be read and reads them again, never that there is none (WC-130)', async () => {
+    arrangeOpen(sources());
+    const read = vi
+      .spyOn(apiClient, 'getUnclaimedLessons')
+      .mockRejectedValueOnce(new ClientError('timeout'))
+      .mockResolvedValue([
+        {
+          lesson_id: 'les-0009',
+          title: 'Keep the lesson store append-only',
+          summary: 'the ledger is append-only',
+          recorded_at: '2026-10-01T10:00:00Z',
+          symbols_cited: [],
+        },
+      ]);
+
+    render(StartView, { props: { projectId: PROJECT, kind: 'plan' } });
+    await screen.findByTestId('source-list');
+    await pickSource('lesson');
+
+    const panel = await screen.findByTestId('lessons-panel');
+    const failure = await within(panel).findByRole('alert');
+    expect(failure).toHaveTextContent('The request took too long');
+    expect(panel).not.toHaveTextContent('the project has no unclaimed lessons');
+    expect(screen.queryByTestId('start-action-error')).toBeNull();
+
+    await fireEvent.click(within(failure).getByRole('button', { name: 'Try again' }));
+
+    expect(await screen.findByTestId('lesson-select-les-0009')).toBeInTheDocument();
+    expect(read).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows no lesson of the entry before when its read is answered on another entry (WC-130)', async () => {
+    arrangeOpen(sources());
+    let answer: (lessons: never[]) => void = () => {};
+    const read = vi.spyOn(apiClient, 'getUnclaimedLessons').mockReturnValueOnce(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    const rendered = render(StartView, { props: { projectId: PROJECT, kind: 'plan' } });
+    await screen.findByTestId('source-list');
+    await pickSource('lesson');
+    vi.mocked(apiClient.getEntry).mockResolvedValue(
+      sources({ entry_id: 'ent-other', title: 'Other entry' }),
+    );
+    await rendered.rerender({ entryId: 'ent-other', projectId: null, kind: 'plan' });
+    await waitFor(() => expect(apiClient.getEntry).toHaveBeenCalledWith('ent-other'));
+    await waitFor(() => expect(screen.queryByTestId('lessons-panel')).toBeNull());
+    read.mockReturnValue(new Promise(() => {}));
+    await pickSource('lesson');
+
+    answer([
+      {
+        lesson_id: 'les-0001',
+        title: 'Of the entry before',
+        summary: '',
+        recorded_at: '2026-10-01T10:00:00Z',
+        symbols_cited: [],
+      } as never,
+    ]);
+
+    await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
+    await act(async () => {});
+    expect(screen.queryByTestId('lesson-select-les-0001')).toBeNull();
+    expect(screen.getByTestId('lesson-picker-loading')).toBeInTheDocument();
   });
 });
 
@@ -795,7 +1055,10 @@ describe('start-epic: ready shows epic.auto_start and never asks the scope', () 
     expect(await screen.findByTestId('epic-auto-start')).toHaveTextContent(
       'Starts its plans: by itself (from the project)',
     );
-    expect(screen.queryByText(/parallel/i)).not.toBeInTheDocument();
+    // The three values in force stand together; none is asked (WR2-175).
+    expect(screen.getByTestId('epic-scope')).toHaveTextContent('Plans at once: 2');
+    expect(screen.getByTestId('epic-overlap')).toHaveTextContent('Common files allowed: 3');
+    expect(screen.queryByRole('spinbutton')).toBeNull();
     expect(screen.getByTestId('ready-start')).toHaveTextContent('Start the epic');
   });
 });
@@ -838,7 +1101,7 @@ describe('start-epic-adopt: adopting an epic and its failure', () => {
     );
   });
 
-  it('never announces an adoption that failed: the ledger\'s failure is shown', async () => {
+  it("never announces an adoption that failed: the ledger's failure is shown", async () => {
     const adoptable = {
       entry_id: 'ent-7a2e4f01',
       kind: 'epic',
@@ -938,13 +1201,41 @@ describe('start-refused: the setup gate', () => {
     expect(screen.getByTestId('start-refused')).toHaveTextContent(
       'pm-mcp-clients is not ready: credential sonar.',
     );
-    expect(screen.getByTestId('refusal-action')).toHaveTextContent(
-      "Continue the project's onboarding",
-    );
+    expect(screen.getByTestId('refusal-action')).toHaveTextContent('Continue the setup');
   });
 });
 
 describe('start-recipe: parameters, the derived id and its run', () => {
+  it('says only for the parameter without an option why the recipe cannot run (WC-127)', async () => {
+    const recipe: RecipeRef = {
+      ...RECIPES[1]!,
+      key: 'two-missing',
+      name: 'two-missing',
+      parameters: [
+        { name: 'depth', value: 'standard', options: ['quick'], proposed: true, available: true },
+        { ...RECIPES[1]!.parameters[0]! },
+        {
+          name: 'branch',
+          options: [],
+          proposed: false,
+          available: false,
+          reason: 'no branch but the base',
+        },
+      ],
+    };
+    arrangeOpen(representation({ entry: entry({ state: 'recipe.choose' }), recipes: [recipe] }));
+
+    render(StartView, { props: { projectId: PROJECT, kind: 'plan' } });
+
+    const reasons = await screen.findByTestId('recipe-unavailable-two-missing');
+    expect(reasons).not.toHaveTextContent('depth');
+    const lines = Array.from(reasons.children, (line) => line.textContent?.trim());
+    expect(lines).toEqual([
+      'modules: none the recipe can work on; the recipe cannot run',
+      'branch: no branch but the base; the recipe cannot run',
+    ]);
+  });
+
   it('chooses a recipe, sets its parameters and shows the derived read-only id', async () => {
     arrangeOpen(
       representation({
@@ -1034,9 +1325,7 @@ describe('start-chat: the chat in the wizard’s side column', () => {
   beforeEach(() => {
     resetChatStores();
     window.history.replaceState({}, '', '/start');
-    runtimeStore.set(
-      makeRuntimeState({ currentRoute: 'start', chatOpen: false, chatTurn: null }),
-    );
+    runtimeStore.set(makeRuntimeState({ currentRoute: 'start', chatOpen: false, chatTurn: null }));
   });
 
   it('opens the start chat in the wizard’s side column from chat=open and hides it by replacing the address', async () => {
@@ -1266,7 +1555,12 @@ describe('start-chat: the chat in the wizard’s side column', () => {
     vi.spyOn(apiClient, 'getEntry').mockResolvedValue(
       sources({
         sources: [
-          source({ source_id: 'src-issue-2', kind: 'issue', state: 'screening', trust: 'untrusted' }),
+          source({
+            source_id: 'src-issue-2',
+            kind: 'issue',
+            state: 'screening',
+            trust: 'untrusted',
+          }),
         ],
         chat_available: false,
         chat_disabled_reason: 'start.chat.waits',
@@ -1434,24 +1728,30 @@ describe('start-chat: the chat in the wizard’s side column', () => {
       refs: [],
       at: '2026-10-19T10:00:30Z',
     };
-    const request = arrangeChat(
-      chat({ state: 'chat.read-back', proposal, turns: [proposalTurn] }),
-    );
+    const request = arrangeChat(chat({ state: 'chat.read-back', proposal, turns: [proposalTurn] }));
     request.mockImplementation((_method, path) => {
       const target = String(path);
       if (target.endsWith('/proposal/accept')) {
         return Promise.resolve(
-          chat({ state: 'chat.turn', proposal: { ...proposal, state: 'applied' }, turns: [proposalTurn] }),
+          chat({
+            state: 'chat.turn',
+            proposal: { ...proposal, state: 'applied' },
+            turns: [proposalTurn],
+          }),
         ) as never;
       }
       if (target.endsWith('/chat')) {
-        return Promise.resolve(chat({ state: 'chat.read-back', proposal, turns: [proposalTurn] })) as never;
+        return Promise.resolve(
+          chat({ state: 'chat.read-back', proposal, turns: [proposalTurn] }),
+        ) as never;
       }
       return Promise.resolve({}) as never;
     });
     const reread = vi.spyOn(apiClient, 'getEntry').mockResolvedValue(
       sources({
-        sources: [source({ title: 'Fix the relay’s reconnect: keep the cursor across a restart.' })],
+        sources: [
+          source({ title: 'Fix the relay’s reconnect: keep the cursor across a restart.' }),
+        ],
         can_continue: true,
         chat_available: true,
         chat_disabled_reason: null,

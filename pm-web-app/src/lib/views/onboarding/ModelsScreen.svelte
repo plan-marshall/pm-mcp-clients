@@ -3,20 +3,35 @@
     type ModelHarnessInfo,
     type ModelRow,
   } from '../../components/ModelsChoice.svelte';
-  import ScreenActs from './ScreenActs.svelte';
-  import type { ScreenProps } from './screens';
+  import { t } from '../../i18n';
+  import LaterRunRecorded from './LaterRunRecorded.svelte';
+  import LaterRunUnread from './LaterRunUnread.svelte';
+  import { isLaterRunState, recordedList } from './laterRun';
+  import ScreenBack from './ScreenBack.svelte';
+  import { ownActOf, ownActReasonKey, type ScreenProps } from './screens';
   import StateHeading from './StateHeading.svelte';
 
   /** The models a plan may use (`catalogue.select`, `catalogue.reconfigure`). */
   let { view }: ScreenProps = $props();
 
-  /** The later run's step out, when the state offers one. */
-  const backLinks = $derived(view.links.filter((link) => link.id === 'back'));
-
   // The row names the recommendation ("the recommendation preselected"), and nothing more: the
   // screen reads no `reason`, `rationale` or advice object a state might carry, because no row and
   // no pm-api type publishes them.
   let recommendationText = $derived(view.field('recommendation'));
+
+  let models = $derived(view.arrayField<ModelRow>('models'));
+  let harnesses = $derived(view.arrayField<ModelHarnessInfo>('harnesses'));
+
+  /** A later run that serves neither a model nor a harness to type one for: nothing to choose. */
+  let noChoice = $derived(
+    isLaterRunState(view.state) && models.length === 0 && harnesses.length === 0,
+  );
+
+  /** The models the machine allows now, as a later run names them (`allow`). */
+  let allowed = $derived(recordedList(view.state, 'allow'));
+
+  /** Why the record act cannot be sent, as a catalogue key. */
+  const notOffered = $derived(ownActReasonKey(view, 'set', 'record'));
 
   /**
    * The recorded entry is the one `catalogue.record` states (`19-…:58-64`: "the allowed models per
@@ -37,21 +52,34 @@
   }
 </script>
 
-<div class="state-card">
-  <div class="state-card__header">
-    <StateHeading {view} />
-  </div>
-  <ModelsChoice
-    models={view.arrayField<ModelRow>('models')}
-    harnesses={view.arrayField<ModelHarnessInfo>('harnesses')}
-    harnessNames={view.harnessNames}
-    defaultHarness={view.field('default')}
-    recommendation={recommendationText}
-    busy={view.busy}
-    onRecord={(allowed, modified) => {
-      const target = view.linkBy('set', 'record') ?? view.links[view.links.length - 1];
-      if (target) view.onLink(target.id, modified ? { models: recordedModels(allowed) } : {});
-    }}
+{#if noChoice && allowed}
+  <!-- The allowed models arrived without the rows to choose from: they are shown, and kept. -->
+  <LaterRunRecorded
+    {view}
+    values={allowed}
+    keepLabel={$t('onboard.catalogue.select.action', { count: allowed.length })}
   />
-  <ScreenActs {view} links={backLinks} />
-</div>
+{:else if noChoice}
+  <LaterRunUnread {view} />
+{:else}
+  <div class="state-card">
+    <div class="state-card__header">
+      <StateHeading {view} />
+    </div>
+    <ModelsChoice
+      {models}
+      {harnesses}
+      harnessNames={view.harnessNames}
+      defaultHarness={view.field('default')}
+      recommendation={recommendationText}
+      busy={view.busy}
+      notOffered={notOffered ? $t(notOffered) : undefined}
+      onRecord={(allowed, modified) => {
+        const target = ownActOf(view, 'set', 'record');
+        if (target) view.onLink(target.id, modified ? { models: recordedModels(allowed) } : {});
+      }}
+    >
+      {#snippet wayBack()}<ScreenBack {view} />{/snippet}
+    </ModelsChoice>
+  </div>
+{/if}

@@ -4,7 +4,7 @@ epic: ui-improvements-3
 workstream: WS-06
 
 > Staged plan spec for `/land-spec`, cut on 2026-12-27 on the operator's word ("yes" to cutting and staging the web and terminal plans).
-> Sources: the two reviews in `.plan/orchestrator/ui-improvements-2/reviews/`, the agreed design in `doc/design/`, the decisions in `.plan/orchestrator/ui-improvements-3/epic.md`. Where each finding sits in the code: `.plan/orchestrator/ui-improvements-3/located/`.
+> Sources: the two reviews in `.plan/archived-orchestrators/ui-improvements-2/reviews/`, the agreed design in `doc/design/`, the decisions in `.plan/orchestrator/ui-improvements-3/epic.md`. Where each finding sits in the code: `.plan/orchestrator/ui-improvements-3/located/`.
 
 ## Objective
 
@@ -108,6 +108,7 @@ The prompt a person lives in: Tab lists what fits here with its title, the histo
 
 ### Settle first
 
+- Since PLAN-UI3-14 every prompt goes through `ChoicePrompt` and `StartPrompt`, with one end for every dialogue: `q` or the end of the input 3, Ctrl+C 130. Build no second form.
 - Tab on a terminal without cursor control prints one line (CR2-316): a sentence in `04-console.adoc`.
 - In the help box only the keys that close it act (CR2-401); it lists the acts of the state (CR2-355).
 - **History keeps `answer <id>` only:** options, positions and own words behind the id are dropped (CC-024); the design follows the specification.

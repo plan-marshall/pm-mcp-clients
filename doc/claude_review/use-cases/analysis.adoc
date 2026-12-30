@@ -51,8 +51,8 @@ production (link:proposals.adoc#documents[Proposals, Changes to the Use-Case Doc
 |link:{uc}/01-onboarding.adoc#UC-ONB-3[UC-ONB-3]
 |Choose the Languages
 |`conforms`
-|Choice correct; after the record step the next screen is German, and a browser's own choice still overrides it
-(UC-V-05).
+|Choice correct; `language.record` sets the terminal client and runtime language while `pm-web-app` keeps each
+browser's own choice (UC-V-05).
 
 |link:{uc}/01-onboarding.adoc#UC-ONB-4[UC-ONB-4]
 |Enrol the Harnesses
@@ -97,6 +97,11 @@ so the "variants that need a missing provider disabled with the reason" clause i
 |Aspects and consents present; one settings place with its tabs (UC-F-11). The conflict notice is drawn on that page
 when a save conflicts (UC-F-12); the mock's `settings.conflict` state does not feed it, so the clause is
 `not verified`.
+
+|link:{uc}/01-onboarding.adoc#UC-ONB-11[UC-ONB-11]
+|Choose the Machine's Ecosystems
+|`not verified`
+|Not walked in Chrome against the mock.
 
 |link:{uc}/02-entry.adoc#UC-ENT-1[UC-ENT-1]
 |Enter and Connect
@@ -147,6 +152,16 @@ present (UC-V-08).
 |`conforms`
 |List, detail, mark read, completion report present; raw time (UC-F-42).
 
+|link:{uc}/03-plans.adoc#UC-PLN-7[UC-PLN-7]
+|See What Needs You
+|`not verified`
+|Shared design agreed (`shared/needs-and-find.adoc`); web view not walked in Chrome against the agreed use case.
+
+|link:{uc}/03-plans.adoc#UC-PLN-8[UC-PLN-8]
+|Go to Work by Name
+|`not verified`
+|Shared design agreed (`shared/needs-and-find.adoc`); web view not walked in Chrome against the agreed use case.
+
 |link:{uc}/04-projects.adoc#UC-PRJ-1[UC-PRJ-1]
 |Onboard a Project
 |`not verified`
@@ -165,9 +180,9 @@ the 20 s gate are `not verified` in the mock, so those clauses of the use case a
 |The release dialog was not opened, to keep the mock state; `projects.spec.js` covers it.
 
 |link:{uc}/04-projects.adoc#UC-PRJ-4[UC-PRJ-4]
-|Allow an Upstream MCP Server
+|Manage the Kit of Skills and MCP Servers
 |`missing`
-|No view. The use case is `DRAFT` and has no design (UC-F-33).
+|Use case is `AGREED` with shared design (`shared/kit.adoc`); no web view implemented yet (UC-F-33).
 
 |link:{uc}/05-starting-work.adoc#UC-STA-1[UC-STA-1]
 |Start a Plan
@@ -223,9 +238,14 @@ runtime event's remaining items, so "1 left" matches the state at capture (UC-V-
 |Clean Up
 |`conforms`
 |Summary, details, selection, three answers present; raw kinds and duplicated words (UC-F-41).
+
+|link:{uc}/07-system.adoc#UC-SYS-4[UC-SYS-4]
+|Teach the System from Decisions
+|`not verified`
+|Terminal-only use case per `UseCases.adoc`; `pm-web-app` intentionally offers no view.
 |===
 
-Totals: 14 `conforms`, 7 `partial`, 1 `missing`, 17 `not verified` (39 use cases in 32 rows).
+Totals: 14 `conforms`, 7 `partial`, 1 `missing`, 21 `not verified` (43 use cases in 36 rows).
 
 One counting rule, stated once here and applied to every row (PLAN-253): a row is `conforms` only when the evidence
 covers every clause the use case names; a row with a clause no run could read, and no contradicted clause, is
@@ -289,4 +309,4 @@ The mock is good enough for the main flows. For conformance work it has two limi
   that do not exist (`UC-CTL-6`, `UC-CTL-7`, `UC-DEC-1` to `UC-DEC-3`).
 
 link:proposals.adoc#UC-P-08[UC-P-08] makes every state of a scenario visible in the views it concerns, so that a
-conformance walk in Chrome is possible for all 39 use cases.
+conformance walk in Chrome is possible for all web-relevant use cases.

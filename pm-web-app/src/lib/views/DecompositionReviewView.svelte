@@ -3,6 +3,7 @@
   import Icon from '../components/Icon.svelte';
   import Button from '../components/Button.svelte';
   import Compose from '../components/Compose.svelte';
+  import CountBadge from '../components/CountBadge.svelte';
   import VoiceInput from '../components/VoiceInput.svelte';
   import KeyValueList, { type KeyValueItem } from '../components/KeyValueList.svelte';
   import type {
@@ -12,6 +13,7 @@
     WorkstreamRecord,
   } from '../api/client';
   import { uniqueId } from '../utils/uniqueId';
+  import UnsavedChangesGuard from '../forms/UnsavedChangesGuard.svelte';
 
   export let decomposition: EpicDecomposition | null = null;
   export let readBack: {
@@ -29,6 +31,8 @@
   export let onDraftAgain: (instruction: string) => void = () => {};
   export let onAgree: () => void = () => {};
   export let onChat: () => void = () => {};
+  /** The replies that arrived while the draft's chat was hidden, counted on its act. */
+  export let chatCount = 0;
 
   let editing: string | null = null;
   let adding = false;
@@ -41,6 +45,8 @@
     (finding: DecompositionCheckFinding) => finding.severity === 'error',
   );
   $: plans = (decomposition?.workstreams ?? []).flatMap((stream) => stream.staged_plans);
+  /** Whether an open form holds an instruction that was typed and not sent. */
+  $: instructionTyped = (editing !== null || adding || drafting) && instruction.trim().length > 0;
 
   /**
    * Sends the instruction the person typed, and nothing else: the objective is the plan's own and
@@ -114,6 +120,8 @@
 {#snippet microphone(field: HTMLTextAreaElement | undefined)}
   <VoiceInput target={field} {project} subject={editing ?? ''} />
 {/snippet}
+
+<UnsavedChangesGuard dirty={instructionTyped} />
 
 <section class="decomposition-review" data-testid="decomposition-review">
   <h2 class="decomposition-review__title" data-testid="decomposition-title">
@@ -206,6 +214,15 @@
                       {$t('start.decomposition.change', { change: plan.status })}
                     </span>
                   {/if}
+                  {#if plan.origin && decomposition?.status !== 'commit'}
+                    <!-- The chat changed the row: it says so until the draft is committed. -->
+                    <span
+                      class="decomposition-review__status"
+                      data-testid={`plan-chat-changed-${plan.plan_id}`}
+                    >
+                      {$t('control.chat.changed_in_chat')}
+                    </span>
+                  {/if}
                   <span
                     class="decomposition-review__surface"
                     data-testid={`plan-surface-${plan.plan_id}`}
@@ -254,9 +271,9 @@
     {#if editing || adding}
       <section class="decomposition-review__instruction" data-testid="decomposition-instruction">
         <h3>
-          {$t('start.decomposition.instruct.title', {
-            plan: editing ?? $t('start.decomposition.new_plan'),
-          })}
+          {editing
+            ? $t('start.decomposition.instruct.title', { plan: editing })
+            : $t('decomposition.instruct.add.title')}
         </h3>
         {#if editing}
           <p class="decomposition-review__plan-title">{editing}</p>
@@ -328,9 +345,23 @@
       >
         {$t('start.decomposition.add')}
       </Button>
-      <Button variant="secondary" data-testid="decomposition-chat" disabled={busy} onclick={onChat}>
-        {$t('start.decomposition.chat')}
-      </Button>
+      {#if decomposition?.status !== 'commit'}
+        <!-- A cut that is committed is no draft: it has no chat. -->
+        <Button
+          variant="secondary"
+          data-testid="decomposition-chat"
+          disabled={busy}
+          onclick={onChat}
+        >
+          {$t('start.decomposition.chat')}
+          {#if chatCount > 0}
+            <CountBadge
+              count={chatCount}
+              label={$t('control.chat.replies', { count: chatCount })}
+            />
+          {/if}
+        </Button>
+      {/if}
       <Button
         variant="secondary"
         data-testid="decomposition-draft-again"

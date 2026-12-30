@@ -26,6 +26,7 @@ import java.time.ZoneOffset;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 import de.planmarshall.api.control.HoldResolutionResult;
 import de.planmarshall.api.testsupport.FakeRuntimeServer;
@@ -136,15 +137,24 @@ class HoldFrameTest {
         assertAll(
                             () -> assertTrue(acts.size() > 1, "the acts stand on more than one row: " + lines()),
                             () -> assertTrue(acts.stream().allMatch(line -> line.length() <= 80), acts.toString()),
-                            () -> assertTrue(acts.stream().allMatch(line -> line.startsWith("  ")
-                                                && line.strip().matches("^(\\S\\) |\\?).*")), acts.toString()),
-                            () -> assertTrue(acts.getLast().endsWith("?   › "), acts.toString()));
+                            () -> assertTrue(acts.stream().allMatch(line -> line.matches("^(\\S\\) |\\?).*")),
+                                                acts.toString()),
+                            () -> assertTrue(acts.getLast().contains("?   › "), acts.toString()));
     }
 
-    /** The lines of the verb and of its prompt, without what was typed. */
     private List<String> lines() {
-        return out.toString().lines().map(line -> line.replaceFirst("(?<=\u203a ).*", ""))
-                            .filter(line -> !line.matches("[a-z]?")).toList();
+        return out.toString().lines().toList();
+    }
+
+    /** Asserts the frame the hold is shown in, and the rows of the prompt below it. */
+    private void assertFrame(List<String> frame, String... prompt) {
+        var lines = lines();
+        assertEquals(frame, lines.subList(0, frame.size()));
+        var first = lines.indexOf(prompt[0]);
+        assertTrue(first >= frame.size(), lines.toString());
+        for (var row = 1; row < prompt.length; row++) {
+            assertTrue(lines.get(first + row).startsWith(prompt[row]), lines.toString());
+        }
     }
 
     private static List<String> resolveBodies(FakeRuntimeServer server) {
@@ -203,17 +213,16 @@ class HoldFrameTest {
             var current = digest();
             serve(integrity(path, recorded, current), true);
 
-            assertEquals(0, run(ENGLISH, "q\n"));
+            assertEquals(3, run(ENGLISH, "q\n"));
 
-            assertEquals(List.of(
+            assertFrame(List.of(
                                                     plan + " holds: an integrity hold since 10:31",
                                                     "  cause   " + cause,
                                                     "  file    " + path,
                                                     "  recorded  4,812 bytes   sha256 " + shortened(recorded),
                                                     "  current   5,034 bytes   sha256 " + shortened(current),
-                                                    "  The earlier content is not kept: accept the change as it is, or abort.",
-                                                    "  r) Retry now   i) Accept the change…   x) Abort the plan…   ?   › "),
-                                lines());
+                                                    "  The earlier content is not kept: accept the change as it is, or abort."),
+                                "r) Retry now   i) Accept the change…   x) Abort the plan…   q) leave", "?   › ");
         }
 
         @Test
@@ -223,7 +232,7 @@ class HoldFrameTest {
             var recorded = digest();
             serve(integrity(path, recorded, recorded), true);
 
-            assertEquals(0, run(GERMAN, "v\n"));
+            assertEquals(3, run(GERMAN, "v\n"));
 
             var lines = lines();
             assertAll(
@@ -232,7 +241,10 @@ class HoldFrameTest {
                                 () -> assertEquals("  Datei      " + path, lines.get(2)),
                                 () -> assertEquals("  aufgezeichnet  4.812 Bytes   sha256 " + shortened(recorded),
                                                     lines.get(3)),
-                                () -> assertTrue(lines.getLast().endsWith("   ?   › "), lines.getLast()));
+                                () -> assertTrue(lines.stream().anyMatch(line -> line.contains("?   › ")),
+                                                    lines.toString()),
+                                () -> assertEquals("Verlassen: Was " + plan + " hält. Es wurde nichts gesendet.",
+                                                    lines.getLast()));
         }
 
         @Test
@@ -242,7 +254,7 @@ class HoldFrameTest {
             serve(integrity(file, digest, digest).replace("\"since\":\"2026-10-16T10:31:00Z\",", ""),
                                 true);
 
-            assertEquals(0, run(ENGLISH, "q\n"));
+            assertEquals(3, run(ENGLISH, "q\n"));
 
             assertAll(
                                 () -> assertEquals(plan + " holds: an integrity hold", lines().getFirst()),
@@ -254,12 +266,12 @@ class HoldFrameTest {
         void helpExplains() throws Exception {
             var server = serve(integrity(file, digest(), digest()), true);
 
-            assertEquals(0, run(ENGLISH, "?\nq\n"));
+            assertEquals(3, run(ENGLISH, "?\nq\n"));
 
             var text = out.toString();
             assertAll(
                                 () -> assertFalse(text.contains("? is not offered here"), text),
-                                () -> assertTrue(text.contains(
+                                () -> assertTrue(unwrapped(text).contains(
                                                                         "An act that cannot be undone asks before it is sent; q leaves and sends nothing."),
                                                     text),
                                 () -> assertEquals(List.of(), resolveBodies(server)));
@@ -271,10 +283,28 @@ class HoldFrameTest {
             serve(integrity(file, digest(), digest()), true);
             var input = Generators.letterStrings(8, 12).next();
 
-            assertEquals(0, run(ENGLISH, input + "\nq\n"));
+            assertEquals(3, run(ENGLISH, input + "\nq\n"));
 
-            assertTrue(out.toString().contains(input + " is not offered here: r, i, x, ?, q"), out.toString());
+            assertTrue(out.toString().contains(input + " is not offered here: r, i, x, q, ?"), out.toString());
         }
+    }
+
+    @Test
+    @DisplayName("CC-130: two acts whose own key is the same get two keys, and the second can be chosen")
+    void twoActsWithOneKey() throws Exception {
+        var server = serve(integrity(file, digest(), digest()).replaceFirst("\"acts\":\\s*\\[[^]]*]",
+                            "\"acts\":[\"end_plan\",\"abort\"]"), true);
+
+        var input = Generators.letterStrings(8, 12).next();
+
+        assertEquals(3, run(ENGLISH, input + "\nq\n"));
+
+        var offered = out.toString().lines().filter(line -> line.contains(input + " is not offered here: ")).findFirst().orElseThrow();
+        var keys = List.of(offered.substring(offered.indexOf(": ") + 2).strip().split(", "));
+        assertAll(
+                            () -> assertEquals(4, keys.size(), offered),
+                            () -> assertEquals(4, Set.copyOf(keys).size(), offered),
+                            () -> assertEquals(List.of(), resolveBodies(server)));
     }
 
     @Nested
@@ -286,15 +316,14 @@ class HoldFrameTest {
         void namesWhatItAwaits() throws Exception {
             serve(overdue(ciWait(), pullRequest()), true);
 
-            assertEquals(0, run(ENGLISH, "q\n"));
+            assertEquals(3, run(ENGLISH, "q\n"));
 
-            assertEquals(List.of(
+            assertFrame(List.of(
                                                     plan + " holds: its CI wait is overdue since 14:49",
                                                     "  cause   " + cause,
                                                     "  awaits  the checks of #" + pullRequestNumber
-                                                                        + " · no change for 47 min · expected 15 min",
-                                                    "  c) Check again now   i) Cancel the CI run…   x) End the plan…   ?   › "),
-                                lines());
+                                                                        + " · no change for 47 min · expected 15 min"),
+                                "c) Check again now   i) Cancel the CI run…   x) End the plan…   q) leave", "?   › ");
         }
 
         @Test
@@ -302,15 +331,15 @@ class HoldFrameTest {
         void namesWhatItAwaitsInGerman() throws Exception {
             serve(overdue(ciWait(), pullRequest()), true);
 
-            assertEquals(0, run(GERMAN, "v\n"));
+            assertEquals(3, run(GERMAN, "v\n"));
 
-            assertEquals(List.of(
+            assertFrame(List.of(
                                                     plan + " wird aufgehalten: das Warten auf die CI ist überfällig seit 14:49",
                                                     "  Ursache    " + cause,
                                                     "  erwartet   die Prüfungen von #" + pullRequestNumber
-                                                                        + " · keine Änderung seit 47 min · erwartet 15 min",
-                                                    "  j) Prüfe jetzt erneut   l) Brich den CI-Lauf ab…   x) Beende den Plan…   ?   › "),
-                                lines());
+                                                                        + " · keine Änderung seit 47 min · erwartet 15 min"),
+                                "j) Prüfe jetzt erneut   l) Brich den CI-Lauf ab…   x) Beende den Plan…",
+                                "v) verlassen   ?   › ");
         }
 
         @ParameterizedTest(name = "{0}")
@@ -325,7 +354,7 @@ class HoldFrameTest {
             serve(overdue("{\"kind\":\"" + kind + "\",\"id\":\"" + awaitedId
                                 + "\",\"since\":\"2026-10-16T13:30:00Z\"}", ""), true);
 
-            assertEquals(0, run(ENGLISH, "q\n"));
+            assertEquals(3, run(ENGLISH, "q\n"));
 
             assertAll(
                                 () -> assertEquals(plan + " " + title, lines().getFirst()),
@@ -355,10 +384,10 @@ class HoldFrameTest {
 
             var text = out.toString();
             assertAll(
-                                () -> assertTrue(text.contains("  The runs of the head are cancelled on the provider, and the "
+                                () -> assertTrue(unwrapped(text).contains("Cancel the CI run?   The runs of the head are cancelled on the provider, and the "
                                                                         + "plan takes the cancelled run as a failed one. This cannot be undone."),
                                                     text),
-                                () -> assertTrue(text.contains("Cancel the CI run…?   y) yes   n) no"), text),
+                                () -> assertTrue(text.contains("y) yes   n) no   q) leave   ?   › "), text),
                                 () -> assertEquals(1, resolveBodies(server).size()),
                                 () -> assertTrue(resolveBodies(server).getFirst().contains("\"act\":\"cancel_run\""),
                                                     resolveBodies(server).toString()));
@@ -383,11 +412,16 @@ class HoldFrameTest {
 
             var text = out.toString();
             assertAll(
-                                () -> assertTrue(text.contains("  Die Läufe des Heads werden beim Anbieter abgebrochen, und der "
+                                () -> assertTrue(unwrapped(text).contains("Die Läufe des Heads werden beim Anbieter abgebrochen, und der "
                                                     + "Plan nimmt den abgebrochenen Lauf als fehlgeschlagenen. Das lässt sich "
                                                     + "nicht rückgängig machen."), text),
                                 () -> assertTrue(resolveBodies(server).getFirst().contains("\"act\":\"cancel_run\""),
                                                     resolveBodies(server).toString()));
         }
+    }
+
+    /** The printed text with the breaks between its words taken back, so a sentence matches at any width. */
+    private static String unwrapped(String text) {
+        return text.replaceAll("\\u001B\\[[0-9;]*m", "").replaceAll("\\R\\s*", " ");
     }
 }

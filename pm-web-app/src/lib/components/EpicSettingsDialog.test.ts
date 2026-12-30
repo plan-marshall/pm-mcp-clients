@@ -89,7 +89,7 @@ describe('EpicSettingsDialog component', () => {
     expect(within(scopeRow).queryByRole('checkbox')).toBeNull();
     expect(within(scopeRow).queryByRole('combobox')).toBeNull();
     expect(within(scopeRow).queryByRole('button')).toBeNull();
-    expect(screen.getByTestId('epic-settings-scope-ways')).toHaveTextContent('Next plan');
+    expect(screen.getByTestId('epic-settings-scope-ways')).toHaveTextContent('a plan started over it leaves it as it is');
     expect(screen.getByTestId('epic-settings-scope-ways')).toHaveTextContent("project's settings");
   });
 
@@ -327,6 +327,30 @@ describe('EpicSettingsDialog component', () => {
       expect(within(group).getByTestId('epic-settings-mark-editor-field-epic-back')).toHaveTextContent(
         "The tile behind always takes the project's colour.",
       );
+    });
+
+    it('says what is missing for the tile once the project is read without a mark, and nothing before (WR2-132)', async () => {
+      vi.spyOn(apiClient, 'getIdentityMarkProposal').mockResolvedValue({
+        letters: 'RH',
+        colour: 'tone:1',
+      });
+      vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue({
+        project_id: 'pm-mcp-clients',
+        display_name: 'pm-mcp-clients',
+        epics: [],
+      } as never);
+
+      render(EpicSettingsDialog, { props: PROPS });
+
+      const group = screen.getByTestId('epic-settings-mark');
+      // Before the project is read nothing is known to be missing.
+      expect(
+        within(group).queryByTestId('epic-settings-mark-editor-field-preview-missing'),
+      ).toBeNull();
+      expect(
+        await within(group).findByTestId('epic-settings-mark-editor-field-preview-missing'),
+      ).toHaveTextContent('The project holds no mark yet');
+      expect(within(group).queryByText('Other colours')).toBeNull();
     });
 
     it('applies a changed colour with the mark’s own act, never with the settings’ Save', async () => {

@@ -15,7 +15,7 @@ Every finding of the terminal review and the agreed design of PLAN-43 is built i
 
 | Plan | Status | Notes |
 |------|--------|-------|
-| PLAN-UI3-14-what-is-done-is-what-was-chosen | staged | What is done is what the person chose: acts, answers, reviews and the chat |
+| PLAN-UI3-14-what-is-done-is-what-was-chosen | shipped | What is done is what the person chose: acts, answers, reviews and the chat |
 | PLAN-UI3-15-printed-output-and-refusals | staged | Printed output holds together, and a refusal says what to do |
 | PLAN-UI3-16-overview-and-plan-page | staged | The overview, and the page of a plan: its state and its process |
 | PLAN-UI3-17-time-epics-reports-and-system | staged | Where the time went: epics, reports, system and cleanup in the terminal |

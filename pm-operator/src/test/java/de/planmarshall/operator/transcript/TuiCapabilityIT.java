@@ -41,6 +41,7 @@ import de.planmarshall.mock.MockRuntimeConfig;
 import de.planmarshall.mock.StandardScenarios;
 import de.planmarshall.mock.runtime.MockTiming;
 import de.planmarshall.operator.PmOperator;
+import de.planmarshall.operator.TestText;
 import de.planmarshall.operator.tui.AnsiScreen;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.TuiKeyAction;
@@ -57,6 +58,7 @@ import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import com.fasterxml.jackson.core.JsonFactory;
 
@@ -413,8 +415,34 @@ class TuiCapabilityIT {
 
             assertEquals(0, session.exitCode(), session.rawOutput());
             assertEquals(0, session.alternateScreenEntries(), session.rawOutput());
-            assertTrue(session.rawOutput().contains("needs 60 columns, this terminal has 50"), session.rawOutput());
+            // The sentence is wider than the 50 columns: the writer of printed lines breaks it between two
+            // words, at the width the terminal of this process reports, so no row holds the whole of it.
+            var sentence = "The overview needs 60 columns, this terminal has 50; here is the tree instead.";
+            assertTrue(TestText.unwrapped(session.rawOutput()).contains(sentence), session.rawOutput());
+            assertFalse(session.rawOutput().contains(sentence), session.rawOutput());
             assertTrue(session.rawOutput().contains("pm-mcp-clients"), session.rawOutput());
+        }
+    }
+
+    @Test
+    @DisplayName("a printed verb is broken at the width its terminal reports, and opens no terminal to learn it")
+    void printedVerbIsBrokenAtTheTerminalsWidth() throws Exception {
+        var columns = 40;
+        try (var session = start(List.of("status"), Map.of(), columns, 20)) {
+            assertTrue(session.awaitExit(TIMEOUT), session.rawOutput());
+
+            var rows = TestText.plain(session.rawOutput()).lines().map(String::stripTrailing)
+                                .filter(row -> !row.isBlank()).toList();
+            assertAll(
+                                () -> assertEquals(0, session.exitCode(), session.rawOutput()),
+                                () -> assertTrue(rows.size() > 3, session.rawOutput()),
+                                // A row is as wide as the terminal at most; only a single word may be wider.
+                                () -> assertEquals(List.of(), rows.stream()
+                                                    .filter(row -> row.codePointCount(0, row.length()) > columns
+                                                                        && row.strip().contains(" "))
+                                                    .toList(), session.rawOutput()),
+                                // The mode queries of a terminal that was opened: none is sent to print.
+                                () -> assertFalse(session.rawOutput().contains("$p"), session.rawOutput()));
         }
     }
 
@@ -630,6 +658,23 @@ class TuiCapabilityIT {
             assertTrue(session.awaitConsolePrompt(TIMEOUT), session.rawOutput());
 
             assertTrue(session.leaveConsole(TIMEOUT), session.rawOutput());
+        }
+    }
+
+    @ParameterizedTest(name = "NO_COLOR={0}")
+    @ValueSource(strings = {"", "1"})
+    @DisplayName("--help on a colour terminal: option names bold, no colour, with and without NO_COLOR")
+    void helpIsBoldAndNeverColoured(String noColor) throws Exception {
+        var environment = noColor.isEmpty() ? Map.of(TERM, "xterm-256color")
+                            : Map.of(TERM, "xterm-256color", "NO_COLOR", noColor);
+        try (var session = start(List.of("roles", "qualify", "--help"), environment, 120, 30)) {
+            assertTrue(session.awaitExit(TIMEOUT), session.rawOutput());
+            assertEquals(0, session.exitCode(), session.rawOutput());
+            var raw = session.rawOutput();
+            assertAll(
+                                () -> assertTrue(raw.contains("\u001b[1m--project"), raw),
+                                () -> assertFalse(TestText.coloured(raw), raw)
+            );
         }
     }
 

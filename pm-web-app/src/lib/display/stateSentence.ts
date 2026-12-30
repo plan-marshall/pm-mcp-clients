@@ -60,7 +60,7 @@ export interface StateSentence {
 }
 
 /** The reasons of a wait for the operator that are a hold, not a question. */
-const HOLD_REASONS: readonly string[] = ['integrity_hold', 'condition_hold', 'stalled'];
+export const HOLD_REASONS: ReadonlySet<string> = new Set(['integrity_hold', 'condition_hold', 'stalled']);
 const KEY_HELD = 'common.time.state.held';
 
 /**
@@ -117,7 +117,7 @@ export function stateSentenceOf(
 ): StateSentence {
   const state = phaseState ?? null;
   const open = wait ?? null;
-  const hold = open !== null && open.group === 'operator' && HOLD_REASONS.includes(open.reason ?? '');
+  const hold = open !== null && open.group === 'operator' && HOLD_REASONS.has(open.reason ?? '');
   if (state === 'held') {
     return { key: KEY_HELD, pausing: false, also_paused: false, time_from: hold ? 'wait' : 'hold' };
   }

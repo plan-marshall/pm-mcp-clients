@@ -10,7 +10,7 @@ allowed-tools: Bash, Read, Edit, Write, Agent, Skill, AskUserQuestion
 
 Implement one staged spec until it has landed. For a capable model working in one session. The call names the spec and
 the effort: `/land-spec <spec> effort=<level>`. `<spec>` is the path of the spec file. These are outcomes and gates; the
-way there is yours. `CLAUDE.md` and `AGENTS.md` apply. Do not load `/plan-marshall` or the runbook lane skill; the
+way there is yours. `AGENTS.md` and `CLAUDE.md` apply. Do not load `/plan-marshall` or the runbook lane skill; the
 runbook-lane scripts named below are tools, not a workflow to follow.
 
 Started by the user only. The spec is `plans/PLAN-NN-<slug>.md` of an orchestrator epic: objective, numbered
@@ -20,7 +20,7 @@ deliverables with `Skills:` and `Persona:` lines, "Done when", claim labels and 
 ## Run on your own
 
 Work until the pull request is merged and the landing message is filed. Do not ask for confirmation, not before
-merging either: a `/land-spec` run merges its own pull request once its gates hold (`CLAUDE.md`, _Git Workflow_). An approval the spec records counts; do not ask for it again. Decide
+merging either: a `/land-spec` run merges its own pull request once its gates hold (`AGENTS.md`, _Git Workflow_). An approval the spec records counts; do not ask for it again. Decide
 what you can, and put each such decision in the landing.
 
 Pause and ask the user only for a real problem:
@@ -86,6 +86,10 @@ although every step succeeded, and the command after it is then not run: read th
      `main`; keep their list and their diff in the progress directory.
    - Cut along commits, one per deliverable, and not along files when the parts share classes: parts cut by file did not
      compile on their own. Compile the first part with its tests before the push.
+   - Where the deliverables share files, so that no commit holds one of them alone, cut by groups of files, and prove
+     the cut before the gate build: on the first part, run the unit tests and the type check of every module it
+     touches. A test that stays in the first part can need a file of the second. One cut of 87 files failed there in
+     13 tests, and the cut that held was the third.
    - Before the first push, search the first part for what only the second one brings: links to its new files and its
      rows in a register or a traceability table. Two such leftovers have cost a commit of their own.
    - The first pull request passes every gate and merges. Its body lists each "Done when" it does not yet meet as
@@ -113,149 +117,27 @@ although every step succeeded, and the command after it is then not run: read th
 
 ## Builds
 
-`plan-marshall:build-maven:maven run --command-args "<goals>" --project-dir <worktree>`, with a Bash timeout of 600000.
-
-- Before the first build, record both:
-  `plan-marshall:build-server-client:build_server preflight --project-path <worktree>` (`ready|disabled|down`) and
-  `plan-marshall:runbook-lane:runbook_lane build-routing --worktree <worktree>`.
-- Pass no `--execution-mode`: the default sends the build to the build server when it is `ready`, else runs it
-  in-process. Only if `build-routing` answers `in_process`, pass `--execution-mode in_process`.
-- Pass no `--timeout` but where this section names one. The build then runs under the bound the project has learned for
-  that command (the measured duration with a margin, kept for all worktrees in the run configuration of the main
-  checkout), which fits the long `verify -Ppre-commit` as well as a short one. An explicit `--timeout` replaces the
-  learned bound, also with a lower one: the one number `resolve` gives is below the duration of `verify -Ppre-commit`
-  and ends it as `timeout`.
-- `running` or `queued` with a `job_id` is the normal answer for a build longer than 300 s, not a failure: the call is a
-  bounded wait. Re-attach with `plan-marshall:build-server-client:build_server wait --job-id <id> --bound 540`, again
-  until `job_status` is terminal. Never background a routed build and never start it a second time.
-- Keep the line `job_id` in what you print of a build call. A filter (`grep`, `tail`) that drops it leaves a queued
-  build you can neither wait for nor start a second time. One run lost the id that way; it is then the newest file in
-  `~/.plan-marshall/marshalld/journal/` whose content names the worktree.
-- A terminal `timeout` means the build ran past its bound. That happens for a command the project has not measured (the
-  default is 300 s), for a measured one the plan has made longer, as a new module does, and for any command while other
-  builds load the machine, as a second session does: the bound comes from a measured duration, which a loaded machine
-  exceeds (`verify -Ppre-commit` was ended at 597 s that way). When you know before the start that other builds are
-  running, give `verify -Ppre-commit` `--timeout 1800` at once. After a `timeout`, run it once more with an explicit
-  higher `--timeout`; the end of the log says whether a test had failed by then: a failed test is a failure to fix
-  before the retry, never one a green retry passes over. Never blindly retry a `killed` one.
-- One wait per Bash call: a build, a `build_server wait`, a `ci checks wait` or a `wait-for-queue-settle` is the only
-  waiting command of its call. Two of them in one call run past the Bash timeout of 600000, and the call goes to the
-  background.
-- Every full build can wait in the queue behind builds of other sessions: ten of them waited up to 15 minutes each in
-  one run, over an hour together. So make each one count: collect the fixes you already know of into one commit before
-  you submit it, and use the tests of one module (below) in between. The client has no verb to cancel a build, queued or
-  running. Do not edit the worktree while one runs: its result would belong to no commit, and the gate's rewrites would
-  mix with your edits. Reading, and a reviewing agent that edits nothing, can go on beside it.
-- The build server orders every build of the machine, of all repositories, routed or in process: agree no order of
-  builds by message, and watch neither processes nor the free memory. Before a long build, and before you wait for one,
-  read `plan-marshall:build-server-client:build_server queue`. It lists every build with its `state`, `waiting_reason`
-  and `waiting_on`, its `eta` and its expected and latest end (`expected_end_at`, `latest_end_at`); `no_parallel_state`
-  says whether a build that runs alone runs or goes next. The answer of a build call, of `submit` and of a `wait` that
-  returns `running` or `queued` holds the same fields for your own build. `n/a` means that nothing is known, never zero.
-  A build started outside `maven run`, by hand or by a script, takes no part in that order: start every build through
-  it. Never stop a build you did not start.
-- Pass `--no-parallel` to `maven run` for every native-image build: it then starts only when no other build runs, and no
-  other build starts while it runs, over all repositories and both routes. Parallel heavy builds have exhausted the
-  memory of the machine, and the kernel then killed one. While it waits it holds no slot, and the wait does not count
-  against `--timeout`; in process it waits at most 30 minutes and then reports `run_alone_wait_expired`. Its result
-  reads `no_parallel: true` when the flag applied. In process, run such a build as a background command of Bash, since
-  its wait and its build pass the Bash timeout of 600000; a routed one returns within its bound.
-- `timeout_source: floor` in a result says that the measured duration was short and the least bound applied, 300 s for
-  Maven: a `verify -Ppre-commit` measured at 80 s ended there at a load of 58. An in-process retry with a bound above
-  540 runs as a background command of Bash, because the Bash timeout of 600000 ends it in the foreground; a routed build
-  is never backgrounded.
-- A run of the tests of one module takes a `--timeout` from the start too:
-  `"test -pl <module> -am -Dsurefire.failIfNoSpecifiedTests=false -Dtest=<pattern>" --timeout 900`. Without `-am` the
-  modules below come from `~/.m2`, stale or missing, and the build does not compile; with it, the surefire flag lets
-  their tests pass without a match. `-Dtest` applies to every module of the reactor: name the classes of this module by
-  its package (`<package as path>/**/*Test`), not by a bare class name a module below may match too. The flag also lets
-  the module itself pass without a match: read the test count at the end of the log, and a run that ran no test of the
-  module tested nothing. The command is not measured, so the default bound of 300 s ends it as `timeout`. In-process,
-  the Bash timeout of 600000 ends it first: give it `--timeout 540` there. Before a commit, name the module's whole base
-  package, not only the package you work on: tests that check the whole module, as of assertion messages, builders or
-  test doubles, can lie in another package, and tests green in their own package have failed there, which cost three
-  more runs. When a green log shows no count, read it in `<module>/target/surefire-reports/`. Several patterns are
-  separated by commas; a list separated otherwise ran no test.
-- The Playwright build with a port block (gate 1) takes `--timeout 1800` from the start: the port arguments make it a
-  command the project has not measured, and it runs for 12 to 14 minutes. Ended at the default bound, it has left its
-  dev server on the assigned port. Before you stop such a server, check by its working directory and its start time that
-  this run started it.
-- The exit code of a build call is no result. A call whose output goes through a filter (`| grep …`) ends with the exit
-  code of the filter, and the note of the harness on a background command then reads "exit code 0" for a build that was
-  killed or that Maven ended with `BUILD FAILURE`: both were seen in one run. The result is `status`, or `job_status`
-  for a routed build, and the lines `BUILD SUCCESS` and `Tests run:` at the end of the log.
-- Read `status` in process or `job_status` for a routed build, `errors` and `log_file`, of every result. The answer of
-  `build_server wait` holds no test count: it is at the end of the log `log_file` names. For the Playwright build it
-  reads "unknown test(s) executed" there: the `log_file` line in that log names the Maven log, whose end has the counts
-  (`passed`, `skipped`, `failed`). There, `status: success` says only that the wait worked: the result of the build is
-  `job_status`. Wait for a build by its job id and take the log from its own answer, not the newest log of the
-  directory: while a build is queued, that one belongs to the build before it, and was taken for the result twice.
-- Indent a wrapped line of Java as the gate does, 8 columns from the start of its statement and no deeper. The two lines
-  it moved in one run stood deeper: the `:` of a wrapped conditional, and a chained call inside an argument. Each cost a
-  commit of its own and a gate run whose result belonged to the commit before.
+Read `references/builds.md` before the first build and follow it: how a build is submitted, waited for and read, and
+which timeouts it gets. _Builds_ below means that file. A build call gets a Bash timeout of 600000, its exit code is no
+result, and you never stop a build you did not start.
 
 ## Rules
+
+Read `references/evidence.md` before you write the first test or fix, and again before you fix a review or Sonar finding:
+when a test counts as evidence, what the pull request body and a reply may claim, and how a defect is searched for in
+the other modules. Evidence is something you ran and read.
 
 - Meet every "Done when" as written by the time the plan has landed; a split (Setup 1) defers one to a later part,
   never drops it. Do not merge, narrow or reword one.
 - Confirm or refute every HYPOTHESIS by reading code, and record `file:line`. A premise of the spec that is false is
   corrected in your work and named in the landing; it is not a reason to stop.
-- A hypothesis about what the JDK or a library does is confirmed by a run, not by reading, and by a run on every Java
-  version the CI builds, not on the local one alone. The same holds for a test that asserts such behaviour. A test of
-  the module that runs on each version is such a run. The request timeout of the JDK client bounds a stalled response
-  body from Java 26 and not on Java 25: a run found that before the fix was written. A second such difference was found
-  only by a later Java version in CI, which cost a push and a round of the gates.
-- Evidence is something you ran and read. Where a fix needs a test, see the test fail without it first: write the test
-  and run it before the fix. Read why each test fails: only the assertion the fix is to meet counts, not an error of the
-  test itself (a wrong cast, a wrong literal), which is corrected and run again before the fix. This holds for the
-  browser tests of a "Done when" too. When the fix is there already and you disable it for that run, note in the
-  progress file which files you are about to put in that state before you change them, and remove the note when they are
-  restored: after a compaction or a restart nothing else says that the sources are not the ones to commit. A restart
-  that finds the note restores those files before anything is committed. Restore them only when that build has a
-  terminal result: a call that returned `running` has a build behind it that may still wait in the queue, and it then
-  tests the restored sources. One such run proved nothing and was made again.
-- When a "Done when" compares durations, measure the base and the head one after the other, on the same machine under
-  the same load, and not the base at the start of the run and the head at its end: the same build of the same commit
-  took 131 s in the afternoon and 91 s in the evening, so the base had to be measured again.
-- A test that asserts that something does not happen (no further retry, no second request) waits for a signal that comes
-  after the point where it would have happened, tied to the code under test. A log record is no such signal for what the
-  code does after it: the record of a retry is written before its pause is scheduled, and a test that took it as the
-  proof could pass too early. It cost a commit and another round of builds and checks. To test the signal, put a stall
-  between the two steps, remove the guard and see the test fail.
-- When a test stays green although you disabled or changed what it guards, check first that the change alters the
-  behaviour at all, before you call the test too weak: a first change of the code under test had no effect, which cost a
-  run of the tests. A guard whose removal changes nothing a caller can see is named as such in the landing.
-- A value a test expects from a library or a tool, such as the class of an exception or the number of calls it makes, is
-  read from a run before it is asserted: write the assertion, run the test, and take the value the run shows when it is
-  the right behaviour. Two guessed values have cost a run of the tests each.
-- Evidence holds for the pull request body and for every reply too: check a commit id against `git log` and a statement
-  about behaviour against the code before you post it, one about a tool outside the repository against a run of that
-  tool, and bring the body up to date after every push. A count is such a statement: take the number of keys, routes or
-  tests from a command that counts them, not from memory.
-- A document that must name the pull request before it exists, as a line that names the fix does, takes the next free
-  number: the highest number among issues and pull requests plus one
-  (`gh api "repos/plan-marshall/pm-mcp-clients/issues?state=all&per_page=1" --jq '.[0].number'`). Compare it with the
-  number `ci pr create` returns, and correct it in the next push when another pull request took it.
-- A defect you fix, your own find or a reviewer's, is searched for in the rest of the spec's modules. Fix every place
-  with the same pattern in the same pull request; leave one as residue only when it would break the file limit.
 - A result shape the spec fixes is closed: when a reviewer asks for a member it does not have, do not add it. Answer the
   finding with that reason and name it in the landing's Residue; the shape changes in the specification first.
-- A lock order, stated by the spec, an ADR or you, is checked against every place that takes one of the locks, also in
-  the classes called while a lock is held. A deadlock fix and its ADR rested on an order another class broke at every
-  start: it cost a major review finding, a second design and another round of all gates.
-- A fix that adds a path of its own is new code: test it as you test the first version, with a repeated call, a write
-  that stopped half way and a neighbour it cannot read. A lookup added for one finding answered a half-written entry as
-  complete and failed on an unreadable one: it cost a further review and another round of all gates.
-- A fix for a review finding is held against the sentences of the spec and the specification that govern the lines it
-  changes, before it is committed, with a test for the case they name. When it changes behaviour, search the Javadoc,
-  the ADRs, the developer documentation and the specification for the old rule and correct every place in the same
-  commit. One fix broke a rule of the spec, and another left the old order in a Javadoc comment and an ADR: each cost a
-  further push with all gates.
 - Keep the progress file current: decisions, evidence, what is done. After a restart or a compaction, read it.
 - Before a deliverable, load the skills and the persona its `Skills:` and `Persona:` lines name
   (`plan-marshall:persona-<name>`). Note in the progress file which are loaded and which are still to load: after a
   compaction the rest is easily forgotten.
-- Every concrete implementation follows the project skill `traced-implementation` (`CLAUDE.md`, _Project_): update
+- Every concrete implementation follows the project skill `traced-implementation` (`AGENTS.md`, _Specifications and Documentation_): update
   the specification, implementation watch and traceability of `doc/` with the code, and the documents it names
   elsewhere in their own pull request. That pull request is made in its repository's own checkout, passes that
   repository's gates and merges before the landing, which lists it under Deliverables. If that skill's target cannot
@@ -266,7 +148,7 @@ although every step succeeded, and the command after it is then not run: read th
 1. Build with `"verify -Ppre-commit"` (the canonical `quality-gate` of `resolve` omits the profile). A green run that
    rewrote nothing is the gate: the profile adds the license headers, OpenRewrite and a Javadoc check to `verify` and
    skips no test, so it compiled and tested the head. When it rewrote a file, review it and commit it, then build with
-   `"verify"`, the full verify `CLAUDE.md`, _Build_ asks for after a resulting diff: OpenRewrite runs after the compiler
+   `"verify"`, the full verify `AGENTS.md`, _Build_ asks for after a resulting diff: OpenRewrite runs after the compiler
    (phase `process-test-classes`), so the rewritten sources were not compiled or tested. Commit your change before each
    run, so that `git status` shows only what the gate rewrote. Whether it rewrote one is read from `git status` in the
    worktree, after every run of this gate and before the push: a green run has reindented a single wrapped line of a
@@ -292,7 +174,8 @@ although every step succeeded, and the command after it is then not run: read th
      two classes. Write `Double.isNaN(x) || x <= 0.0`, which keeps the meaning of the original, with a test for NaN.
    - Fetch and read `git log --oneline HEAD..origin/main` in a call of its own, merge it when it moved, and submit the
      build in a later call: a call that fetched, counted and built in one chain started a build of 11 minutes on a head
-     already behind.
+     already behind. The same holds before every push: a chain of fetch, log and push sent out a head that `main` had
+     passed in between, and the merge after it cost one more round of the gates, about 50 minutes.
 2. Have one fresh agent, with `plan-marshall:persona-code-reviewer` loaded, check the diff against every "Done when" and
    against the Sonar rules gate 5 lists as shown by no local build. When the change adds state that is kept from one
    call to the next, ask it also for every place that state is dropped or rebuilt, and for what each leaves behind when
@@ -405,10 +288,11 @@ although every step succeeded, and the command after it is then not run: read th
      committed: have a fresh agent compare every step with the code that does the same, and check the corrected text
      once more. Two reviews in a row named one gap each, and each cost a round of all gates; the comparison then found
      24.
-   - The fixes of a review are new code that nobody has read as a whole. When they change behaviour in more than a few
+   - The fixes of a review are new code that nobody has read as a whole. When they change behaviour, however few the
      lines, have one fresh agent review the commits since the last full review, as in gate 2, once the tests of their
-     modules are green and before the build of gate 1. Eight hundred lines of fixes, reviewed only after that build had
-     started, held three major findings: they cost another round of all gates.
+     modules are green and before the build of gate 1 and the push. Eight hundred lines of fixes, reviewed only after
+     that build had started, held three major findings: they cost another round of all gates. The fixes of seven minor
+     findings, 350 lines read in two minutes before the push, held three more cases of one of them.
 5. At the final head, with all checks green:
    - `runbook_lane review-gate --pr-number <N> --required-reviewer <bot>` (once per required bot, one `--disposition`
      per review-body finding) reports `merge_allowed: true`.
@@ -532,7 +416,7 @@ although every step succeeded, and the command after it is then not run: read th
      Say how long it takes, let an urgent change of theirs go first, and write to them when yours is merged. Three
      merges in one evening each cost a round of the gates.
 7. This repository has no release workflow: the merge deploys SNAPSHOT versions to the organisation's registry.
-   Never change the `release` block of `.github/project.yml`, a deployment target or the registry (`CLAUDE.md`,
+   Never change the `release` block of `.github/project.yml`, a deployment target or the registry (`AGENTS.md`,
    _Publishing Only to the Organisation's Registry_).
 
 ## After the merge
@@ -581,5 +465,5 @@ sonar_open_new_issues=<measured count|n/a without code (gate 5)|unknown>
 4. Validate it: `plan-marshall:plan-orchestrator:orchestrator inbox landing-check --slug <slug> --message <name>`.
    The check counts `unknown` as missing: only `total_tokens` may be reported (the user reads the usage before and
    after the run). A `surface_delta` of `unmeasured` in its answer is no missing key.
-5. Last, tell the user what the run taught that would improve this runbook, `CLAUDE.md` or `AGENTS.md`: each point with
+5. Last, tell the user what the run taught that would improve this runbook, `AGENTS.md` or `CLAUDE.md`: each point with
    what it cost. Apply it only when the user asks, on a `chore/` branch.

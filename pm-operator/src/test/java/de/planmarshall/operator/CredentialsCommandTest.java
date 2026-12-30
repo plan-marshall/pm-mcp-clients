@@ -229,7 +229,7 @@ class CredentialsCommandTest {
 
         assertEquals(0, code, text + " | " + err);
         assertTrue(text.contains("Consent remembered: check the providers with their tokens"), text);
-        assertTrue(text.contains("\u2713 github verified. 1 plan that waited for it goes on: fix-relay"), text);
+        assertTrue(TestText.plain(text).contains("\u2713 github verified. 1 plan that waited for it goes on: fix-relay"), text);
         assertAll(
                             () -> assertEquals(5, steps.size(), steps.toString()),
                             () -> assertTrue(steps.get(0).contains("\"link\":\"reconfigure:credentials\""),

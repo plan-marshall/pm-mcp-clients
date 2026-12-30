@@ -23,6 +23,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -125,8 +126,7 @@ class ControlRecordsTest {
                 holdId, "relay-cursor-order", "plan", "integrity_hold",
                 cause, 0, null,
                 "references.json", recordedSize, previousDigest, 5034L, currentDigest,
-                List.of("retry", "accept", "abort"), null, null, null
-        );
+                List.of("retry", "accept", "abort"), null, null, null, null);
         var parsedHold = HoldRecord.fromJson(hold.toJson());
         assertEquals(holdId, parsedHold.holdId());
         assertEquals("integrity_hold", parsedHold.kind());
@@ -238,8 +238,9 @@ class ControlRecordsTest {
         var empty = PlanActionRequest.empty();
         assertEquals(0, empty.toMap().size());
 
-        var epicRequest = PlanActionRequest.fromJson("{\"raise_scope\":true,\"with_plans\":false,\"custom\":7}");
-        assertEquals(Boolean.TRUE, epicRequest.raiseScope());
+        var epicRequest = PlanActionRequest.fromJson("{\"over_scope\":true,\"with_plans\":false,\"custom\":7}");
+        assertEquals(Set.of("custom"), epicRequest.extra().keySet(), "over_scope is a member of the act");
+        assertEquals(Boolean.TRUE, epicRequest.overScope());
         assertEquals(Boolean.FALSE, epicRequest.withPlans());
         assertEquals(7L, JsonTree.number(epicRequest.extra(), "custom").longValue());
     }
@@ -280,7 +281,7 @@ class ControlRecordsTest {
                 () -> new ActionAvailability(null, true, null));
         assertThrows(NullPointerException.class,
                 () -> new HoldRecord(null, "p", "plan", "stalled", "c", 0, null, null, null, null, null, null, null, null,
-                        null, null));
+                        null, null, null));
         assertThrows(NullPointerException.class,
                 () -> new PlanSettingsRecord(null, 0, null));
         assertThrows(JsonFormatException.class, () -> WorkActions.fromJson("[]"));
@@ -300,7 +301,7 @@ class ControlRecordsTest {
         var waitId = Generators.letterStrings(4, 12).next();
         var hold = new HoldRecord(someHoldId(), somePlanId(), "plan", "overdue", "no_change", 0, null,
                 null, null, null, null, null, List.of("observe_now", "cancel_run", "end_plan"), null,
-                since, new AwaitedRecord("wait", waitId, waitSince, expected, lastChange));
+                since, new AwaitedRecord("wait", waitId, waitSince, expected, lastChange), null);
 
         var parsed = HoldRecord.fromJson(hold.toJson());
 
@@ -326,7 +327,7 @@ class ControlRecordsTest {
         var jobId = Generators.letterStrings(4, 12).next();
         var hold = new HoldRecord(someHoldId(), somePlanId(), "plan", "overdue", "long_running", 0, null,
                 null, null, null, null, null, List.of("observe_now"), null, null,
-                new AwaitedRecord("job", jobId, waitSince, null, null));
+                new AwaitedRecord("job", jobId, waitSince, null, null), null);
 
         var written = Objects.requireNonNull(JsonTree.object(hold.toMap(), "awaited"));
         var parsed = HoldRecord.fromJson(hold.toJson());
@@ -337,6 +338,27 @@ class ControlRecordsTest {
                 () -> assertEquals(hold, parsed),
                 () -> assertNull(Objects.requireNonNull(parsed.awaited()).duration()),
                 () -> assertNull(Objects.requireNonNull(parsed.awaited()).lastChange())
+        );
+    }
+
+    @Test
+    @DisplayName("an epic's hold carries the plan its end_plan ends, and a hold without one writes none")
+    void holdNamesThePlanItsEndEnds() throws Exception {
+        var plan = somePlanId();
+        var epic = "e-" + somePlanId();
+        var document = JsonTree.write(Map.of("hold_id", someHoldId(), "subject_id", epic, "subject_kind", "epic",
+                "kind", "held", "cause", "plan_held", "attempts", 0, "acts", List.of("retry", "end_plan"),
+                "plan_id", plan));
+        var without = JsonTree.write(Map.of("hold_id", someHoldId(), "subject_id", epic, "subject_kind", "epic",
+                "kind", "held", "cause", "plan_held", "attempts", 0, "acts", List.of("retry")));
+
+        var parsed = HoldRecord.fromJson(document);
+
+        assertAll(
+                () -> assertEquals(epic, parsed.subjectId()),
+                () -> assertEquals(plan, parsed.toMap().get("plan_id")),
+                () -> assertEquals(parsed, HoldRecord.fromJson(parsed.toJson())),
+                () -> assertFalse(HoldRecord.fromJson(without).toMap().containsKey("plan_id"))
         );
     }
 
@@ -401,7 +423,7 @@ class ControlRecordsTest {
         var at = Instant.ofEpochMilli(Generators.integers(0, 1_000_000).next());
         var attempts = Generators.integers(1, 10).next();
         var hold = new HoldRecord("H-1", "fix-relay", "plan", "condition", "reads cui-http", attempts, at,
-                null, null, null, null, null, List.of("retry", "grant", "end_plan"), null, null, null);
+                null, null, null, null, null, List.of("retry", "grant", "end_plan"), null, null, null, null);
         var parsed = HoldRecord.fromJson(hold.toJson());
         assertEquals(at, parsed.lastTriedAt());
         assertEquals(attempts, parsed.attempts());

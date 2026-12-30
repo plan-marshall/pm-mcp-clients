@@ -4,7 +4,7 @@ epic: ui-improvements-3
 workstream: WS-06
 
 > Staged plan spec for `/land-spec`, cut on 2026-12-27 on the operator's word ("yes" to cutting and staging the web and terminal plans).
-> Sources: the two reviews in `.plan/orchestrator/ui-improvements-2/reviews/`, the agreed design in `doc/design/`, the decisions in `.plan/orchestrator/ui-improvements-3/epic.md`. Where each finding sits in the code: `.plan/orchestrator/ui-improvements-3/located/`.
+> Sources: the two reviews in `.plan/archived-orchestrators/ui-improvements-2/reviews/`, the agreed design in `doc/design/`, the decisions in `.plan/orchestrator/ui-improvements-3/epic.md`. Where each finding sits in the code: `.plan/orchestrator/ui-improvements-3/located/`.
 
 ## Objective
 
@@ -171,6 +171,8 @@ Plan D of the design review joined with the findings on the overview: the head o
 
 ### Settle first
 
+- Changes by commit: a commit that is none of the plan's is refused with `target_not_found`, no longer `not_found` (documentation #304); so a client notices that a rebase replaced the chosen commit.
+- Since PLAN-UI3-14 every prompt goes through `ChoicePrompt` and `StartPrompt`, with one end for every dialogue: `q` or the end of the input 3, Ctrl+C 130. Build no second form.
 - Below 100 columns an ended plan shows its reason in the row, as `plan-overview.adoc:149` draws it (CR2-054).
 - "off track" stands in the state column at 80 columns and in a task's row (CR2-072, CR2-074): one sentence in `15-overview.adoc` and `16-plan-view.adoc`.
 - `! aufgehalten, wartet auf dich` needs 30 columns, the design gives 29.

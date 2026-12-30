@@ -27,16 +27,16 @@ import org.jspecify.annotations.Nullable;
 public record ReasonTime(String reason, Duration seconds, long count) {
 
     private static final String TYPE = "ReasonTime";
-    private static final String REASON = "reason";
-    private static final String SECONDS = "seconds";
-    private static final String COUNT = "count";
+    private static final String FIELD_REASON = "reason";
+    private static final String FIELD_SECONDS = "seconds";
+    private static final String FIELD_COUNT = "count";
 
     /**
      * @throws NullPointerException if the reason or its time is {@code null}
      */
     public ReasonTime {
-        Objects.requireNonNull(reason, REASON);
-        Objects.requireNonNull(seconds, SECONDS);
+        Objects.requireNonNull(reason, FIELD_REASON);
+        Objects.requireNonNull(seconds, FIELD_SECONDS);
     }
 
     /**
@@ -51,9 +51,9 @@ public record ReasonTime(String reason, Duration seconds, long count) {
      */
     public Map<String, Object> toMap() {
         var map = new LinkedHashMap<String, Object>();
-        map.put(REASON, reason);
-        map.put(SECONDS, TimeJson.write(seconds));
-        map.put(COUNT, count);
+        map.put(FIELD_REASON, reason);
+        map.put(FIELD_SECONDS, TimeJson.write(seconds));
+        map.put(FIELD_COUNT, count);
         return map;
     }
 
@@ -64,7 +64,7 @@ public record ReasonTime(String reason, Duration seconds, long count) {
      */
     public static ReasonTime fromMap(Map<String, Object> map) throws IOException {
         Objects.requireNonNull(map, "map");
-        return new ReasonTime(TimeJson.text(map, REASON, TYPE), TimeJson.seconds(map, SECONDS, TYPE),
-                TimeJson.count(map, COUNT, TYPE));
+        return new ReasonTime(TimeJson.text(map, FIELD_REASON, TYPE), TimeJson.seconds(map, FIELD_SECONDS, TYPE),
+                TimeJson.count(map, FIELD_COUNT, TYPE));
     }
 }

@@ -11,6 +11,7 @@ package de.planmarshall.api.overview;
 
 import java.io.IOException;
 import java.time.Instant;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -216,7 +217,7 @@ public record ActivePlanSummary(
                 change,
                 queuedRevision,
                 IdentityMark.fromValue(map.get(IdentityMark.EPIC_MEMBER)),
-                instantOrNull(JsonTree.string(map, STATE_ENTERED_AT)),
+                stateEnteredAtOf(map),
                 waitMap.isPresent() ? OpenWait.fromMap(waitMap.get()).shortForm() : null
         );
     }
@@ -230,6 +231,26 @@ public record ActivePlanSummary(
     private static @Nullable Integer optInt(Map<String, Object> map, String key) {
         var number = JsonTree.number(map, key);
         return number != null ? number.intValue() : null;
+    }
+
+    /**
+     * @param map the row
+     * @return when the plan entered its state, or {@code null} where the row names no such time
+     * @throws JsonFormatException if the member is no instant
+     */
+    private static @Nullable Instant stateEnteredAtOf(Map<String, Object> map) throws JsonFormatException {
+        var value = map.get(STATE_ENTERED_AT);
+        if (value == null) {
+            return null;
+        }
+        if (!(value instanceof String text)) {
+            throw new JsonFormatException("Member " + STATE_ENTERED_AT + " must be an instant in ActivePlanSummary");
+        }
+        try {
+            return Instant.parse(text);
+        } catch (DateTimeParseException _) {
+            throw new JsonFormatException("Member " + STATE_ENTERED_AT + " is no instant in ActivePlanSummary");
+        }
     }
 
     private static @Nullable Instant instantOrNull(@Nullable String text) {

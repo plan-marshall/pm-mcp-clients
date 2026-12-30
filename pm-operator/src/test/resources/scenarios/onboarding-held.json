@@ -13,7 +13,7 @@
         "onboard": {
           "state": "onboard.mode",
           "step": 0,
-          "steps": 7,
+          "steps": 8,
           "completed_steps": 0,
           "completed": false
         },

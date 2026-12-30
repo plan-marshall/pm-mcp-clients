@@ -3,6 +3,7 @@
   import { registerShortcut } from '../components/shortcuts';
   import { CHAT_SUBJECT_KINDS, type ChatSubjectKind } from '../chat/types';
   import { chatStoreFor, releaseChatStoreByKey } from '../chat/registry';
+  import { chatActIn, focusedControl, returnFocusAfterChat } from '../chat/focus';
   import { subjectKeyFor } from '../chat/routes';
   import type { ChatStore } from '../chat/store';
   import Chat from '../components/Chat.svelte';
@@ -182,7 +183,7 @@
   let chatConnected: ChatStore | null = null;
 
   $effect(() => {
-    if (!chatDocked) {
+    if (!liveChatDocked) {
       return;
     }
     const key = subjectKeyFor(chatTarget);
@@ -211,7 +212,7 @@
 
   $effect(() => {
     const store = chatStore;
-    if (store === null || !chatDocked || store === chatConnected) {
+    if (store === null || !liveChatDocked || store === chatConnected) {
       return;
     }
     chatConnected = store;
@@ -232,11 +233,11 @@
   });
 
   $effect(() => {
-    chatStore?.setVisible(chatDocked);
-    // A plan that ends releases the live chat the page held: the ended follow-up card replaces the
-    // live panel, and the stream serves no visible purpose any more. A running plan keeps its store
-    // while its chat is hidden.
-    if (!chatDocked && ended !== null && chatStore !== null) {
+    chatStore?.setVisible(liveChatDocked);
+    // A plan that ends releases the live chat the page held: the chat about the ended work takes
+    // its place in the side column, and the stream the running plan opened serves no visible
+    // purpose any more. A running plan keeps its store while its chat is hidden.
+    if (!liveChatDocked && ended !== null && chatStore !== null) {
       releaseChatStoreByKey(chatStoreKey, chatStore);
       chatStore = null;
       chatStoreKey = '';
@@ -251,14 +252,22 @@
     }
   });
 
+  /** The act that opened the chat, which takes the focus back when the chat is hidden. */
+  let chatOpener: HTMLElement | null = null;
+  /** The acts of the plan on its own page, never those of a list column beside it. */
+  let ownActs = $state<HTMLElement | null>(null);
+
   /** Opens the plan's chat in the page's side column. */
   function openPlanChat(): void {
+    chatOpener = focusedControl();
     setChatOpen(true);
   }
 
-  /** Hides the plan's chat, replacing the address without `chat`. */
+  /** Hides the plan's chat, replacing the address without `chat`; the focus returns to its act. */
   function hidePlanChat(): void {
     setChatOpen(false);
+    void returnFocusAfterChat(chatOpener, () => chatActIn(ownActs));
+    chatOpener = null;
   }
 
   /**
@@ -392,11 +401,13 @@
   );
 
   /**
-   * Whether the live chat docks beside the page. An ended plan never docks it: its chat act opens
-   * the ended follow-up card instead, which the plan page's own control panel draws
-   * (`chat.adoc#placement`). Before the shown plan's own read answers, nothing docks either.
+   * Whether the plan's chat docks beside the page: the live chat of a running plan, and the chat
+   * about the archived record of an ended one (`chat.adoc#placement`). Before the shown plan's own
+   * read answers, nothing docks.
    */
-  const chatDocked = $derived(chatOpen && shownPlan !== null && ended === null);
+  const chatDocked = $derived(chatOpen && shownPlan !== null);
+  /** Whether the docked chat is the live one, whose store the page holds; an ended plan has none. */
+  const liveChatDocked = $derived(chatDocked && ended === null);
 
   /** The plan waits for the operator: the strip and the decision head link belong to that state. */
   const waiting = $derived(
@@ -632,6 +643,14 @@
   /** Whether the column is at least `720 px` wide, so Process and Changes stand side by side. */
   const wideColumn = $derived(columnWidth >= 720);
 
+  /** The element whose width `columnObserver` reports. */
+  let measuredColumn: HTMLElement | null = null;
+  /** The one observer of the column's width, for as long as the view lives. */
+  const columnObserver = new ResizeObserver((entries) => {
+    columnWidth = entries.at(-1)?.contentRect.width ?? columnWidth;
+  });
+  onDestroy(() => columnObserver.disconnect());
+
   $effect(() => {
     // Re-observe when the page reaches the screen: its main region is the measured host, and it
     // only exists once the process has loaded.
@@ -645,11 +664,16 @@
     // The side column is inside this view: the main region is what actually narrows when the chat
     // docks, so the side-by-side layout is measured on the main, not on the outer column.
     const target = host.querySelector<HTMLElement>('[data-testid="object-page-main"]') ?? host;
-    const observer = new ResizeObserver((entries) => {
-      columnWidth = entries[entries.length - 1].contentRect.width;
-    });
-    observer.observe(target);
-    return () => observer.disconnect();
+    // A read of the process replaces `plan` and leaves the element as it is: the element is
+    // observed once, and only another element is observed anew.
+    if (target === measuredColumn) {
+      return;
+    }
+    if (measuredColumn !== null) {
+      columnObserver.unobserve(measuredColumn);
+    }
+    measuredColumn = target;
+    columnObserver.observe(target);
   });
 
   /** The intent record the tab draws, and the outline it reads beside it. */
@@ -2782,7 +2806,22 @@
 {/snippet}
 
 {#snippet planChatSide()}
-  {#if chatStore}
+  {#if ended}
+    <!-- Ended work's chat stands beside it like any other: the archived record is read-only, the
+         chat acts, and its one proposal is the follow-up plan (`chat.adoc#everywhere`,
+         `#proposals`). -->
+    <Chat
+      subject={{ kind: 'plan' as const, id: planId, title: plan?.title ?? planId }}
+      project={plan?.project?.project_id}
+      followUpProject={plan?.project?.project_id}
+      scope="archive"
+      archive={true}
+      turnId={$runtimeStore.chatTurn}
+      hideAct={false}
+      onfollowupopened={() => void loadPlanProcess(false)}
+      onhide={hidePlanChat}
+    />
+  {:else if chatStore}
     <Chat
       subject={{ kind: 'plan' as const, id: planId, title: plan?.title ?? planId }}
       project={plan?.project?.project_id}
@@ -2885,17 +2924,15 @@
             {/if}
           </span>
 
-          <div slot="primary" class="plan-acts">
-            <!-- The plan's own actions, settings, holds, and chats -->
+          <div slot="primary" class="plan-acts" bind:this={ownActs}>
+            <!-- The plan's own actions, settings and holds; its chat is the page's side column -->
             <WorkControlPanel
               subjectId={plan.plan_id}
               subjectKind="plan"
               projectId={plan.project.project_id}
               ended={Boolean(ended)}
-              endedChatOpen={chatOpen && ended !== null}
-              onChatClosed={hidePlanChat}
               pullRequestNumber={plan.pull_request_number ?? null}
-              onChat={ended ? null : openPlanChat}
+              onChat={openPlanChat}
               chatCount={chatHiddenReplies}
               onChanged={() => void loadPlanProcess(false)}
             />

@@ -6,6 +6,7 @@ import { makeRuntimeState } from '../test/runtimeState';
 import { apiClient, type OnboardingState } from '../api/client';
 import { scenario } from '../test/scenarioMockFetch';
 import { screenNameFor } from './onboarding/screens';
+import { JOB_OUTCOMES } from './onboarding/working';
 
 /**
  * The machine onboarding on the wizard template (UX-P-03): the step bar, the one card and the footer
@@ -16,17 +17,6 @@ import { screenNameFor } from './onboarding/screens';
 const STATES = Object.keys(scenario('onboarding').states).filter(
   (id) => screenNameFor(id) !== 'missing',
 );
-
-/** The states whose acts wait for facts or a read this test does not give; their screens' own tests do. */
-const ACTS_FOLLOW_A_READ = [
-  'language.choose',
-  'harness.choose',
-  'harness.not-logged-in',
-  'harness.all-failed',
-  'catalogue.select',
-  'store.choose',
-  'providers.select',
-];
 
 /**
  * @param stateId a state of the scenario
@@ -61,6 +51,8 @@ function renderAt(state: OnboardingState | null): void {
     makeRuntimeState({
       isInitialized: true,
       isPaired: true,
+      // The first run: a machine that is set up shows one aspect alone, or no bar at all.
+      isOnboarded: false,
       currentRoute: 'onboarding',
       currentState: state,
       onboarding: state,
@@ -91,10 +83,11 @@ describe('the machine onboarding on the wizard template', () => {
     const footers = within(card).queryAllByTestId('wizard-page-footer');
     const acts = footers.flatMap((footer) => within(footer).queryAllByRole('button'));
     expect(footers.length).toBeLessThanOrEqual(1);
+    // The outcome of a job is a step the engine reports, no act of the operator.
     const { links } = scenario('onboarding').states[stateId];
-    expect(acts.length > 0).toBe(
-      Object.keys(links ?? {}).length > 0 && !ACTS_FOLLOW_A_READ.includes(stateId),
-    );
+    const offered = Object.keys(links ?? {}).filter((id) => !JOB_OUTCOMES.has(id));
+    // Every act of a state stands in the card's one footer, a choice's own act among them.
+    expect(acts.length > 0).toBe(offered.length > 0);
     // No screen draws a second surface or an act row of its own.
     const rows = document.querySelectorAll('.state-card__actions, .consent-box__actions');
     for (const row of rows) expect(row).toHaveAttribute('data-testid', 'wizard-page-footer');

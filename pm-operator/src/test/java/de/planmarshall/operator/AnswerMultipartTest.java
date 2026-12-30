@@ -99,6 +99,24 @@ class AnswerMultipartTest {
     }
 
     @Test
+    @DisplayName("an option with a trade-off and a consequence shows both, the trade-off first")
+    void optionShowsTradeOffAndConsequence() throws Exception {
+        var tradeOff = words();
+        var consequence = words();
+        serve("Q-001", costlyEnvelope().replace("\"consequences\": \"Old clients break\"",
+                                                "\"tradeoff_description\": \"" + tradeOff + "\", \"consequences\": \"" + consequence + "\""),
+                            false);
+
+        run("2\n\n", "answer", "Q-001", "-i");
+
+        var rendered = out.toString();
+        var traded = rendered.indexOf(tradeOff);
+        var follows = rendered.indexOf("Follows: " + consequence);
+        assertTrue(traded >= 0, rendered);
+        assertTrue(follows > traded, rendered);
+    }
+
+    @Test
     @DisplayName("back keeps the earlier answer and Enter re-confirms it")
     void backKeepsEarlierAnswer() throws Exception {
         serve("Q-012", threePartEnvelope(), true);
@@ -259,10 +277,26 @@ class AnswerMultipartTest {
         var code = run("w\n" + typed + "\nzz\n\n", "answer", "Q-001", "-i");
 
         assertEquals(0, code);
-        assertTrue(out.toString().contains("zz is not offered here: Enter, e, o, ?"), out.toString());
+        assertTrue(out.toString().contains("zz is not offered here: Enter, e, o, q, ?"), out.toString());
         assertEquals(1, postedBodies.size(), postedBodies.toString());
         var body = JsonTree.asObject(JsonTree.parse(postedBodies.get(0)));
         assertEquals(typed, body.get("words"), postedBodies.get(0));
+    }
+
+    @Test
+    @DisplayName("CR2-137: the read-back names leave, and leaving there sends nothing")
+    void readBackIsLeft() throws Exception {
+        var reading = words();
+        serveOwnWords(new ArrayList<>(), words -> readBackJson(reading));
+
+        // The Enter behind q would agree the reading and send it, had q not left: the end of the input alone ends with 3 too.
+        var code = run("w\n" + words() + "\nq\n\n", "answer", "Q-001", "-i");
+
+        assertEquals(3, code, err.toString());
+        // The read-back's own prompt, a wrapped row read as one: the part's prompt names leave too.
+        assertTrue(terminalText.toString().replaceAll("\\s+", " ").contains("o) choose an option instead q) leave ?"),
+                            terminalText.toString());
+        assertTrue(postedBodies.isEmpty(), postedBodies.toString());
     }
 
     @Test
@@ -303,7 +337,7 @@ class AnswerMultipartTest {
 
         var code = run("1\n", "answer", "Q-012", "-i");
 
-        assertEquals(0, code);
+        assertEquals(3, code);
         assertTrue(out.toString().contains("Left Q-012. Nothing was sent."), out.toString());
         assertTrue(postedBodies.isEmpty(), postedBodies.toString());
     }
@@ -440,7 +474,7 @@ class AnswerMultipartTest {
         var unmarked = lines.stream().filter(line -> !line.contains("<-")).findFirst().orElseThrow();
         // The longest label of the part sets the column; an option nobody recommends says nothing.
         assertEquals("    2) One database for the machine", unmarked, out.toString());
-        assertEquals(unmarked.length() + 2, marked.indexOf("recommended by outline"), out.toString());
+        assertEquals(unmarked.length() + 2, marked.indexOf("<- recommended by outline"), out.toString());
     }
 
     private int runAscii(String input, String... args) {

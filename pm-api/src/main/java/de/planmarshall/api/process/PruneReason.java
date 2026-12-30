@@ -10,7 +10,6 @@
 package de.planmarshall.api.process;
 
 import java.util.Objects;
-
 import org.jspecify.annotations.Nullable;
 
 /**

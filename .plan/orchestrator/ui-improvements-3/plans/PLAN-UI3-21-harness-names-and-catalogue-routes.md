@@ -4,7 +4,7 @@ epic: ui-improvements-3
 workstream: WS-06
 
 > Staged plan spec for `/land-spec`, cut on 2026-12-27 on the operator's word ("yes" to cutting and staging the web and terminal plans).
-> Sources: the two reviews in `.plan/orchestrator/ui-improvements-2/reviews/`, the agreed design in `doc/design/`, the decisions in `.plan/orchestrator/ui-improvements-3/epic.md`. Where each finding sits in the code: `.plan/orchestrator/ui-improvements-3/located/`.
+> Sources: the two reviews in `.plan/archived-orchestrators/ui-improvements-2/reviews/`, the agreed design in `doc/design/`, the decisions in `.plan/orchestrator/ui-improvements-3/epic.md`. Where each finding sits in the code: `.plan/orchestrator/ui-improvements-3/located/`.
 
 ## Objective
 
@@ -28,9 +28,11 @@ The command is registered as `client` and has to be `harness`; `doc/plans/harnes
    - What: One revision for each file, `PUT` and `DELETE` of a record with its members, `enabled` as a member; terminal and mock in the same change (K-1, `#catalogue-bodies`).
    - Findings:
      - CR2-214 (minor): Catalogue members are not set under their record in English
+   - From the document review of 2026-12-29 (#1041, `machine-settings.adoc`): the clients leave the provisional `GET`/`PUT /api/v1/machine/settings` for `GET /api/v1/machine` and `/api/v1/config/machine/{key}`: `ConfigCommand.java`, `client.ts`, the mock and their tests in one change. Look first whether PLAN-UI3-10 has done it.
+   - A level file that is refused as a whole (documentation #309, `02-local-api-resources.adoc#catalogue-bodies`; the operator, 2026-12-29; inbox `doc-review-2026-12-29-001`): reading a catalogue says `file: read | absent | refused`, with `revision` for `read` only. A change of a refused file is answered `409` `catalogue_file_refused` with `findings[]` and `rewritable`. Where `rewritable` is true, a `PUT` with `rewrite_refused_file: true` and no `revision` writes the file again with this one record, and the answer carries `rewrote_refused_file: true`; `DELETE` does not take the member. The answer of a change names in `dropped[]` the members that went with a refused entry. `pm-api`, the mock and the terminal together: the terminal shows what was found, offers the rewrite only where `rewritable` is true, after a confirmation that says the other records of the file are lost, and names the dropped members. The web app has no view of the catalogues yet and gets the words of the code only.
    - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
    - Persona: plan-marshall:persona-implementer
-   - Done when: each finding above has a test that fails before its repair and passes after it, or one line in the landing that says why none can or that the finding is not true; the documents of the design say what the client shows (evidence order: `test-first`).
+   - Done when: each finding above has a test that fails before its repair and passes after it, or one line in the landing that says why none can or that the finding is not true; the mock serves a refused file, rewritable and not, and against it the terminal shows the findings, rewrites only after the confirmation, never offers it where `rewritable` is false, and names the dropped members; the documents of the design say what the client shows (evidence order: `test-first`).
 4. **A finding of the check has a `code`**
    - What: In `pm-api`, the mock and the terminal, which writes words for each class.
    - Findings:
@@ -53,9 +55,15 @@ The command is registered as `client` and has to be `harness`; `doc/plans/harnes
 
 ### Settle first
 
+- From the document review handed over by `ui-improvements-2` on 2026-12-29:
+  - `antigravity` and `codex` reach `["command"]` only (`01-harness-detection.adoc`, #1036); `antigravity.json:84`, `codex.json:88` and `HarnessIntegrationTableTest.java:45,47` still say `serve` too. `claude` and `opencode` keep both.
+  - Deliverable 3, `unset` of a record: at the project level, unsetting a member that decides about a host sends `expected_overrides`, and `409 conflict` shows the new value and asks again (`02-operator-channel.adoc:174`, #1036); contract, mock and terminal together.
+  - `AspectOwnedKeys.java:41` holds `harness.`, the key is `harnesses.default` (`01-commands.adoc:187`): the client does not see that an aspect owns it.
+  - CC-004: `epic-worktree`, `kit`, `harness` and `workflows validate|catalogue` are on the design's list of open verbs now (#1036); the finding keeps what stands outside it.
 - The package names `pm-relay` and `pm-web-e2e`, where no hit was found: search again.
 - `FIELD_DECISIONS` of `PlanCompletionReport` is the report's own name and stays.
 - The web app's catalogue settings wait for a design.
+- The words for a refused catalogue file, its rewrite with the loss of the other records, and the dropped members stand in no design document: propose them in `01-commands.adoc` and ask the operator before the texts are built.
 - **The probe of a harness's version belongs to the runtime** (`02-operator-channel.adoc:164`). Until it serves one, the deviation stands in the implementation watch and the landing lists the ask (CC-087).
 - CC-004 names verbs of the specification that no command has. `waive`, `decline`, `unwaive` and `waivers` are not built (the operator, 2026-12-27), `kit` and the export of the log of decisions wait for a plan of their own.
 - **The profiles map no tool call of a real line** (`claude.json:69-72`, `opencode.json:67-70`; L3-6 of PLAN-40), so in a run both clients would show no tool row. A call inside a message cannot be selected by the top-level kind: core has to answer first, and the question is not filed. If the answer is there when this plan starts, the mapping and a test on a recorded line belong to it.
@@ -135,6 +143,11 @@ The unit test beside each named part belongs to it. New files are named in the d
 - OBSERVED: `pm-api/src/test/java/de/planmarshall/api/resource/ErrorTextsTest.java`
 - OBSERVED: `pm-api/src/main/resources/messages/error.en.properties`
 - OBSERVED: `pm-api/src/main/resources/messages/error.de.properties`
+- HYPOTHESIS: `pm-mock-runtime/src/main/java/de/planmarshall/mock/runtime/MockRuntimeEngine.java`
+- HYPOTHESIS: `pm-web-e2e/tests/entry.spec.js`
+- HYPOTHESIS: `pm-api/src/main/java/de/planmarshall/api/config/AspectOwnedKeys.java`
+- HYPOTHESIS: `pm-api/src/main/resources/profiles/antigravity.json`
+- HYPOTHESIS: `pm-api/src/main/resources/profiles/codex.json`
 
 ## Dependencies and Sequencing
 

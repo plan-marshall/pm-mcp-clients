@@ -79,14 +79,21 @@ class AsciiOutputTest {
     }
 
     @Test
-    @DisplayName("keeps a UTF-8 terminal's writer untouched")
+    @DisplayName("keeps the glyphs of a UTF-8 terminal, and takes a writer of printed lines as it is")
     void keepsUtf8() {
         var buffer = new StringWriter();
-        var writer = new PrintWriter(buffer, true);
+        var environment = Map.of("LANG", "en_US.UTF-8");
 
-        var out = AsciiOutput.of(writer, Map.of("LANG", "en_US.UTF-8"));
+        var out = AsciiOutput.of(new PrintWriter(buffer, true), environment);
+        out.println(Glyphs.CHECK + " done" + Glyphs.SEP + "runtime " + Glyphs.CHEVRON);
+        out.flush();
 
-        assertSame(writer, out);
+        assertAll(
+                            () -> assertEquals(Glyphs.CHECK + " done" + Glyphs.SEP + "runtime " + Glyphs.CHEVRON + "\n",
+                                                buffer.toString()),
+                            () -> assertFalse(AsciiOutput.isConverting(out)),
+                            () -> assertSame(out, AsciiOutput.of(out, environment))
+        );
     }
 
     @Test
@@ -260,7 +267,7 @@ class AsciiOutputTest {
         assertAll(
                             () -> assertEquals("ok", answer),
                             () -> assertFalse(hasHighByte(combined), combined),
-                            () -> assertTrue(combined.contains("| working +"), combined),
+                            () -> assertTrue(combined.contains(">> working +"), combined),
                             () -> assertTrue(combined.contains("+ saved - ready"), combined),
                             () -> assertTrue(combined.contains("Choice   > "), combined));
     }

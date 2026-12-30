@@ -4,7 +4,7 @@ epic: ui-improvements-3
 workstream: WS-06
 
 > Staged plan spec for `/land-spec`, cut on 2026-12-27 on the operator's word ("yes" to cutting and staging the web and terminal plans).
-> Sources: the two reviews in `.plan/orchestrator/ui-improvements-2/reviews/`, the agreed design in `doc/design/`, the decisions in `.plan/orchestrator/ui-improvements-3/epic.md`. Where each finding sits in the code: `.plan/orchestrator/ui-improvements-3/located/`.
+> Sources: the two reviews in `.plan/archived-orchestrators/ui-improvements-2/reviews/`, the agreed design in `doc/design/`, the decisions in `.plan/orchestrator/ui-improvements-3/epic.md`. Where each finding sits in the code: `.plan/orchestrator/ui-improvements-3/located/`.
 
 ## Objective
 
@@ -172,9 +172,21 @@ Every line a verb prints is written without a width, so it breaks in the middle 
    - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
    - Persona: plan-marshall:persona-implementer
    - Done when: each blocker, major and minor finding with a visible or reachable effect has a test that fails before its repair and passes after it; one of pure form is repaired where the plan changes the file; each one not repaired stands in the landing with its reason (evidence order: `test-first`).
+8. **What the landing of PLAN-UI3-14 left** (`landings/PLAN-UI3-14.md`, 2026-12-29)
+   - What: What is typed arrives as it was typed, and four gaps in the dialogues that plan rebuilt.
+     - (major, older) No line reader of `pm-operator` sets `DISABLE_EVENT_EXPANSION`, so JLine drops every backslash and replaces `!!`: a chat message, a reason or a description `fix C:\temp\new` is sent as `fix C:tempnew`, without a word. Readers are built in about ten places (`StartPrompt.java:628,649`, `PmConsole.java:234` and others): one factory builds them all.
+     - (CR2-014, reported as met) An option with a trade-off and a consequence shows the trade-off only; `decisions.adoc` wants both (`AnswerCommand.optionDetail`).
+     - `plan resolve <plan> --act show_pr --no-input` prints the pull request and then stops with "Needs a choice" and exit code 3, although the act was done (`HoldDialogue.applyAct` gives the same hold back).
+     - An act of a hold that cannot be undone asks "<act>?" and no more: `end_plan` of an epic's hold names neither the plan nor what follows, and epic holds speak of "the plan" (`HoldDialogue.openQuestion`). `19-actions.adoc` says each "confirms first and names what follows".
+     - A decision answered elsewhere can stay open on the screen: an event that arrives while a check runs starts no second one (`HeldPrompt.startCheck`). One more check follows then.
+     - `find` prints `project <id>`, `plan <id>` or `epic <id>`; an id that equals a subcommand (`add`, `setup`, `release` …) runs that subcommand. Decided on 2026-12-29: ids stay free, and `find` prints `project -- <id>` for such an id; a test proves that picocli opens it.
+   - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
+   - Persona: plan-marshall:persona-implementer
+   - Done when: each point above has a test that fails before its repair and passes after it; for the first, a message with a backslash and one with `!!` arrive unchanged in the console, in a direct verb and in the chat (evidence order: `test-first`).
 
 ### Settle first
 
+- Since PLAN-UI3-14 (#1030, #1033, #1038) every prompt goes through `ChoicePrompt` and `StartPrompt`. Leaving with `q` or the end of the input ends with exit code 3, Ctrl+C with 130, and `n` at a consent is an answer and ends with 0. Look first which findings of deliverable 7 that has settled (CC-173 among them).
 - The writer converts to ASCII first and wraps by cells then. It leaves alone: `--json`, QR codes, prompts without a line end, the full-screen views. The candidate seam is `AsciiOutput.of` in `PmOperator` and `PmConsole`.
 - The plain signs for running, paused, plan and check stand for two things each (CR2-101, CR2-393): new signs in `03-dialogues.adoc:350-462` first, then the table in `Glyphs`.
 - **Exit codes:** `2` for a value the verb can refuse when it reads the line (closed sets, counts, options that exclude each other), `1` for a state the runtime or the machine is in; the table in `01-commands.adoc` says so. This replaces "each local refusal has exit code 2" where the two differ.
@@ -182,7 +194,7 @@ Every line a verb prints is written without a width, so it breaks in the middle 
 ## Standing Constraints
 
 - **Runner:** `/land-spec`; `.claude/skills/land-spec/SKILL.md` governs setup, builds, gates, reviews, merge and landing.
-- **At most 90 changed files** in a pull request; the estimate is 80, and about 115 with deliverable 7: then deliverable 7 is a pull request of its own. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
+- **At most 90 changed files** in a pull request; the estimate is 80, and about 115 with deliverable 7, 125 with deliverable 8: then deliverables 7 and 8 are a pull request of their own. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
 - **The located lines are leads.** They were read at `a279b859f`, before other plans of this epic landed: read each place again, and look at the screen in both languages before repairing what was only read. A finding that is already repaired is named in the landing with the line that proves it.
 - **A decision wins over a finding's proposal:** _The collected questions, answered_ and _From the landing of PLAN-43_ in `epic.md`. What the design does not say is a question to the operator, not a choice of the run.
 - **The client writes the words,** the runtime serves a key with its values. Where only the mock was changed because a real runtime does not serve it yet, the landing lists the member as an ask to core or the daemon; nothing is filed there without the operator's word.
@@ -287,6 +299,10 @@ The unit test beside each named part belongs to it. New files are named in the d
 - HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/StartPrompt.java`
 - HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/SweepCommand.java`
 - HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/overview/OverviewFullScreenApp.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/HoldDialogue.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/HeldPrompt.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/ConfigAspectRun.java`
+- HYPOTHESIS: `doc/design/terminal-client/19-actions.adoc`
 
 ## Dependencies and Sequencing
 

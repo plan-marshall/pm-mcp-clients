@@ -4,7 +4,7 @@ epic: ui-improvements-3
 workstream: WS-05
 
 > Staged plan spec for `/land-spec`, cut on 2026-12-27 on the operator's word ("yes" to cutting and staging the web and terminal plans).
-> Sources: the two reviews in `.plan/orchestrator/ui-improvements-2/reviews/`, the agreed design in `doc/design/`, the decisions in `.plan/orchestrator/ui-improvements-3/epic.md`. Where each finding sits in the code: `.plan/orchestrator/ui-improvements-3/located/`.
+> Sources: the two reviews in `.plan/archived-orchestrators/ui-improvements-2/reviews/`, the agreed design in `doc/design/`, the decisions in `.plan/orchestrator/ui-improvements-3/epic.md`. Where each finding sits in the code: `.plan/orchestrator/ui-improvements-3/located/`.
 
 ## Objective
 
@@ -61,7 +61,12 @@ The screens where a person answers. Today the question can change under the hand
      - WR2-131 (minor): "Edit" of a finding, its field: The field opens at the end of the scrolling part, under the always open "Why do you drop it?".
      - WR2-327 (polish): review of the watches: With everything decided one item says "watch", the other "kept".
      - WR2-329 (polish): facts of a finding: The text of "Rules" starts 8 px lower than its label and has a line under it, "Origin" and "Proposal" have neither.
-     - WR2-382 (major): "Chat" in a review opens behind the dialog: Nothing visible happens on the press.
+     - WR2-382 (major): "Chat" in a review opens behind the dialog: Nothing visible happens on the press. Built by PLAN-3 (#1040); only the proof is left.
+   - From the landing of PLAN-3 of `ui-improvements-2` (#1040, read there at `f1ad6ba00`, not run):
+     - (minor) Replies that arrive while the chat of a review is hidden are not counted on its act, against `chat.adoc:72`: `FindingsReviewModal.svelte` never calls `setVisible`, and its act has no `CountBadge`.
+     - (minor) A read of the review after _Accept_ in the chat has no order against an act (`EpicView.svelte:987-990`, `:826-835`): _Keep_ or _Drop_ pressed meanwhile shows as open again until the next read.
+     - (minor) The mark `changed in the chat` is lost when the review is closed (`FindingsReviewModal.svelte:177-178`, `:278`), against `chat.adoc:168`. The wire has no member for it: the landing lists the ask.
+     - (minor) The mock: the third reply of every chat of an epic proposes a change of the draft, in a review too; the chat of an item proposes `watch` without a trigger, against `work-actions.adoc:375`.
    - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css
    - Persona: plan-marshall:persona-implementer
    - Done when: each finding above has a test that fails before its repair and passes after it, or one line in the landing that says why none can or that the finding is not true; the documents of the design say what the client shows (evidence order: `test-first`).
@@ -113,7 +118,12 @@ The screens where a person answers. Today the question can change under the hand
      - WC-214 (minor): Values that bypass the tokens
      - WC-215 (minor): Words that do not come from the catalogue
      - WC-216 (minor): Scroll areas of a reply's code block and table are no keyboard stop
-     - WC-217 (minor): Escape hides the chat without checking for an open composition
+     - WC-217 (minor): Escape hides the chat without checking for an open composition. Left for `Chat.svelte`; the review dialog checks `isComposing` already.
+   - From the landing of PLAN-3 of `ui-improvements-2` (#1040, read there at `f1ad6ba00`, not run):
+     - (minor) `Chat.svelte:577-598`: when another item is chosen whose chat has an open proposal, it is announced as new, because `proposalSeeded` is not reset with the store.
+     - (polish) `proposalAcceptLabel` and `proposalRejectLabel` have no caller; `acceptProposal` reads `/plans/{item id}` in vain (`chat/store.ts:383-391`, `:1455`); each item chosen with the chat open opens a chat on the server; `components-chat.adoc:32` lists `store` twice, names a `microphone` that does not exist and leaves out `project`; the comment at `EpicView.svelte:242-247` is stale; at 390 px the notice of a failed read lies under the chat.
+     - To look at on the screen, with WC-049: the chips of a reply in the chat of a review or a draft; the chip of a plan may open behind the dialog.
+   - The code audit, continued:
      - WC-218 (minor): An applied snapshot drops the older pages of a chat already loaded
      - WC-219 (minor): `loadOlder` repeats `fetchOlderPage` with a different end rule
      - WC-273 (polish): Small things in markup and words
@@ -121,7 +131,7 @@ The screens where a person answers. Today the question can change under the hand
      - WC-283 (polish): Smaller deviations, one line each
      - WC-284 (polish): Two generators of the client turn id, one without the fallback the other documents
    - Handed over by `ui-improvements-2` on 2026-12-29, read again in the code at `fea1e09e3`:
-     - Nine message keys of the decisions are read by no code and go: the list is finding L2-5 in `.plan/orchestrator/ui-improvements-2/landings/PLAN-40.md` and the message it names. `decision.outcome.withdrawn` is read and stays. Search each in both clients first.
+     - Nine message keys of the decisions are read by no code and go: the list is finding L2-5 in `.plan/archived-orchestrators/ui-improvements-2/landings/PLAN-40.md` and the message it names. `decision.outcome.withdrawn` is read and stays. Search each in both clients first.
    - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css
    - Persona: plan-marshall:persona-implementer
    - Done when: each blocker, major and minor finding with a visible or reachable effect has a test that fails before its repair and passes after it; one of pure form is repaired where the plan changes the file; each one not repaired stands in the landing with its reason (evidence order: `test-first`).
@@ -147,21 +157,28 @@ The screens where a person answers. Today the question can change under the hand
    - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing, pm-dev-frontend:javascript
    - Persona: plan-marshall:persona-implementer
    - Done when: a contract test reads the real-time factor and the longest recording in time, and an answer without them; against the slow model of the mock the check line names the limit, the time shows it from the start, and the recording ends at it with its text; the fast model's recording runs to two minutes and shows no limit (evidence order: `test-first`).
+12. **The planning role at work in an epic's review**
+   - What: `work-actions.adoc:357`: before the first item, the view shows the planning role at work on its proposals for the open items (`review.propose`; core, `state-catalogue/17-epic-decomposition-and-review.adoc:109-116`, the job `review-proposals`). The web app and the terminal show it, the mock serves a review whose proposals arrive one after the other, and an item whose proposal has arrived shows it without a new opening of the review.
+   - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing, pm-dev-frontend:javascript, pm-dev-frontend:css
+   - Persona: plan-marshall:persona-implementer
+   - Done when: against the mock a review opens while proposals are missing and both clients say that the role is at work; each proposal appears on its item when it arrives, and what the operator is typing stays; with the last one the line goes; a role that is lost or finds nothing is said in words, and the items can be decided without a proposal (evidence order: `test-first`).
 
 ### Settle first
 
+- **How a client learns that the role is still at work** (deliverable 12): `GET …/registers/{register}` names per item `proposal`, `disposition` and `version`, and no member for the work itself. Read `02-local-api-resources.adoc#register-review` again; if it still names none, an open item without a proposal is all a client knows, which does not tell "at work" from "failed": the plan proposes a member, builds it against the mock, and the landing lists it as an ask. `epic.register_changed` announces a change on the epic's stream, which the clients follow with PLAN-UI3-25; until then the mock sends it on both.
 - The catalogue lacks `web.voice.recording_limit` (`chat.adoc`; from the document review, open at `2319826aa`): it comes with deliverable 11.
-- Whether a closed decision can be read is asked as D-1 in the documentation: until then the page shows the question and the answer it still knows, else the id.
+- **A closed decision can be read** (D-1, answered by documentation #303, `01-processes-and-transport.adoc`): `GET` of a decision goes on answering `200`, read only, with `status` (`answered`, `withdrawn`, `cancelled`), its parts, options, closure reason and closing `answer`. The page shows the question, the answer, who answered and when; the id alone only after `target_not_found` (deleted by cleanup) or `scope_not_found` (an entry no longer pending). The mock serves closed decisions.
+- **The machine has no decision any more** (#303): `/api/v1/machine/decisions` goes from the mock (`MockRuntimeEngine.java:3288`, `running-work.json:173,9330`) and from `client.test.ts:452` and `attention.test.ts:144`; deliverable 1 loses "the machine's". `reports.adoc:202` and `04-console.adoc:167` follow. A chat below `/machine` stays refused.
 - Which item a drafted plan belongs to is not served (L3-2 of PLAN-39): the act is off where the client does not know it.
 - The address of a decision does not name the kind of its scope, so a plan and an epic of one id share it: the web app's own address gets the kind.
 - **A chip for a task or file without its plan is plain text;** the runtime sends the subject with it, which is listed in the landing as an ask. The link to `/plans?open=task:` goes with its test (WC-049).
 - Since PLAN-UI3-6 `SideColumn` no longer scrolls: its content needs `flex: 1 1 auto; min-block-size: 0`.
-- **The chat of a review, `ChatPanel` and WC-220 belong to PLAN-3 of `ui-improvements-2`** (the operator, 2026-12-28 and 2026-12-29), which lands first. WR2-382 is settled there: check it, build nothing twice.
+- **The chat of a review, `ChatPanel` and WC-220 are done** by PLAN-3 of `ui-improvements-2` (#1040). WR2-382 is settled there: check it, build nothing twice.
 
 ## Standing Constraints
 
 - **Runner:** `/land-spec`; `.claude/skills/land-spec/SKILL.md` governs setup, builds, gates, reviews, merge and landing.
-- **At most 90 changed files** in a pull request; the estimate is 65, and about 98 with deliverable 7: then deliverable 7 is a pull request of its own, and deliverables 8 to 11 (about 25 files more) go with it. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
+- **At most 90 changed files** in a pull request; the estimate is 65, and about 98 with deliverable 7: then deliverable 7 is a pull request of its own, and deliverables 8 to 12 (about 35 files more) go with it, or are a third one if that passes 90. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
 - **The located lines are leads.** They were read at `a279b859f`, before other plans of this epic landed: read each place again, and look at the screen in both languages before repairing what was only read. A finding that is already repaired is named in the landing with the line that proves it.
 - **A decision wins over a finding's proposal:** _The collected questions, answered_ and _From the landing of PLAN-43_ in `epic.md`. What the design does not say is a question to the operator, not a choice of the run.
 - **The client writes the words,** the runtime serves a key with its values. Where only the mock was changed because a real runtime does not serve it yet, the landing lists the member as an ask to core or the daemon; nothing is filed there without the operator's word.
@@ -285,12 +302,16 @@ The unit test beside each named part belongs to it. New files are named in the d
 - OBSERVED: `pm-web-app/src/lib/voice/dictation.ts`
 - OBSERVED: `pm-web-app/src/lib/stores/projectSpeech.ts`
 - OBSERVED: `pm-web-e2e/tests/speech-role.spec.js`
+- OBSERVED: `pm-api/src/main/java/de/planmarshall/api/control/ReviewResource.java`
+- OBSERVED: `pm-api/src/main/java/de/planmarshall/api/control/ReviewItemResource.java`
+- OBSERVED: `pm-api/src/test/java/de/planmarshall/api/control/ReviewResourceTest.java`
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/ReviewDialogue.java`
 
 ## Dependencies and Sequencing
 
 - Depends on: PLAN-UI3-4, PLAN-UI3-6
 - It may run beside PLAN-UI3-7: they share five common files (`PlanView.svelte`, `client.ts`, `runtime.ts`, `routes.ts`, the mock engine), each in other places. Shares `DecisionView` and `runtime.ts` with PLAN-40, which has landed before PLAN-UI3-4 starts.
-- Starts after PLAN-3 of `ui-improvements-2` has landed, which changes the same views. The line above cannot name a plan of another epic.
+- PLAN-3 of `ui-improvements-2`, which changed the same views, has landed (#1040).
 
 ## Hand-Off Command
 

@@ -92,11 +92,9 @@ class StartCatalogueTest {
                 "start.chat.subject",
                 "start.chat.waits",
                 "start.chat.proposed",
-                "start.chat.field",
                 "start.chat.stored",
                 "start.chat.role_unqualified",
                 "start.chat.waits_title",
-                "start.chat.start_follow_up",
                 "start.ready.starts_from",
                 "start.ready.title",
                 "start.ready.id",
@@ -147,7 +145,9 @@ class StartCatalogueTest {
                 "start.pr.files_untrusted",
                 "start.lesson.premise",
                 "start.local_changes.add",
-                "start.local_changes.not_now"
+                "start.local_changes.changed_files",
+                "start.issue.is_pull_request",
+                "start.pr.is_issue"
         };
 
         for (var key : requiredKeys) {

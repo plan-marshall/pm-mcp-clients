@@ -38,16 +38,16 @@ import de.planmarshall.api.json.JsonTree;
  * @param phases     the time per phase
  */
 public record PlanTime(Instant startedAt, @Nullable Instant endedAt, Instant asOf, Duration total,
-        @Nullable TimeNow now, List<TimeShare> split, @Nullable Unmeasured unmeasured, List<ReasonTime> reasons,
-        List<PhaseTime> phases) {
+                       @Nullable TimeNow now, List<TimeShare> split, @Nullable Unmeasured unmeasured, List<ReasonTime> reasons,
+                       List<PhaseTime> phases) {
 
     /** The member of a plan's resource and of a completion report that carries the object. */
     public static final String MEMBER = "time";
 
     private static final String TYPE = "PlanTime";
-    private static final String NOW = "now";
-    private static final String REASONS = "reasons";
-    private static final String PHASES = "phases";
+    private static final String FIELD_NOW = "now";
+    private static final String FIELD_REASONS = "reasons";
+    private static final String FIELD_PHASES = "phases";
 
     /**
      * @throws NullPointerException if a required member is {@code null}
@@ -81,14 +81,14 @@ public record PlanTime(Instant startedAt, @Nullable Instant endedAt, Instant asO
         map.put(TimeJson.AS_OF, asOf.toString());
         map.put(TimeJson.TOTAL_SECONDS, TimeJson.write(total));
         if (now != null) {
-            map.put(NOW, now.toMap());
+            map.put(FIELD_NOW, now.toMap());
         }
         map.put(TimeJson.SPLIT, TimeShare.write(split));
         if (unmeasured != null) {
             map.put(Unmeasured.MEMBER, unmeasured.toMap());
         }
-        map.put(REASONS, reasons.stream().map(ReasonTime::toMap).toList());
-        map.put(PHASES, phases.stream().map(PhaseTime::toMap).toList());
+        map.put(FIELD_REASONS, reasons.stream().map(ReasonTime::toMap).toList());
+        map.put(FIELD_PHASES, phases.stream().map(PhaseTime::toMap).toList());
         return map;
     }
 
@@ -110,13 +110,13 @@ public record PlanTime(Instant startedAt, @Nullable Instant endedAt, Instant asO
      */
     public static PlanTime fromMap(Map<String, Object> map) throws IOException {
         Objects.requireNonNull(map, "map");
-        var now = TimeJson.optionalObject(map, NOW, TYPE);
+        var now = TimeJson.optionalObject(map, FIELD_NOW, TYPE);
         var reasons = new ArrayList<ReasonTime>();
-        for (var reason : TimeJson.objects(map, REASONS, TYPE)) {
+        for (var reason : TimeJson.objects(map, FIELD_REASONS, TYPE)) {
             reasons.add(ReasonTime.fromMap(reason));
         }
         var phases = new ArrayList<PhaseTime>();
-        for (var phase : TimeJson.objects(map, PHASES, TYPE)) {
+        for (var phase : TimeJson.objects(map, FIELD_PHASES, TYPE)) {
             phases.add(PhaseTime.fromMap(phase));
         }
         return new PlanTime(TimeJson.instant(map, TimeJson.STARTED_AT, TYPE),

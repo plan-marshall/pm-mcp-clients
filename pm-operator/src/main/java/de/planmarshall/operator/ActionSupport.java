@@ -11,9 +11,7 @@ package de.planmarshall.operator;
 
 import java.io.IOException;
 import java.io.PrintWriter;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.Callable;
@@ -21,14 +19,11 @@ import org.jline.terminal.Terminal;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.control.PausePoint;
-import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.identity.IdentityMark;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
-import de.planmarshall.operator.actions.WorkActionsClient;
 import de.planmarshall.operator.dialogue.ChoicePrompt;
 import de.planmarshall.operator.overview.OverviewFormatting;
-import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.Style;
 
 import picocli.CommandLine.Model.CommandSpec;
@@ -43,23 +38,26 @@ final class ActionSupport {
     private ActionSupport() {
     }
 
+    /** The options every end takes: its subject, its reason, and whether it may ask. */
     static class TerminationOptions {
-        @Parameters(index = "0", arity = "0..1", description = "Work item ID")
-        @Nullable
-        String id;
+        @Parameters(index = "0", description = "Work item ID")
+        String id = "";
 
-        @Option(names = "--reason", description = "Reason for termination")
+        @Option(names = "--reason", description = "Reason for the end; asked when it is missing")
         @Nullable
         String reason;
 
-        @Option(names = "--close-pr", description = "Close open pull request")
+        @Option(names = "--no-input", description = HelpTexts.NO_INPUT)
+        boolean noInput;
+    }
+
+    /** What becomes of the open pull request of a plan that ends. */
+    static class PullRequestOptions {
+        @Option(names = "--close-pr", description = "Close the plan's open pull request; asked when neither this nor --keep-pr is given")
         boolean closePr;
 
-        @Option(names = "--keep-pr", description = "Keep open pull request")
+        @Option(names = "--keep-pr", description = "Leave the plan's open pull request open")
         boolean keepPr;
-
-        @Option(names = "--no-input", description = "Non-interactive mode")
-        boolean noInput;
     }
 
     static class CommonAddOptions {
@@ -108,8 +106,13 @@ final class ActionSupport {
         /** What happens to the running plans of a cancelled epic. */
         static final FlagPair PLANS = new FlagPair("--with-plans", "--without-plans");
 
-        /** The answer to raising a full epic scope by one. */
-        static final FlagPair RAISE = new FlagPair("--raise-scope", "--no-raise");
+        /** The answer to starting one plan over a full epic scope. */
+        static final FlagPair OVER_SCOPE = new FlagPair("--over-scope", "--no-over-scope");
+
+        /** Two of the three points at which a plan pauses. */
+        static final FlagPair NOW_OR_TASK = new FlagPair("--now", "--after-task");
+        static final FlagPair NOW_OR_PHASE = new FlagPair("--now", "--after-phase");
+        static final FlagPair TASK_OR_PHASE = new FlagPair("--after-task", "--after-phase");
     }
 
     /**
@@ -149,7 +152,8 @@ final class ActionSupport {
     static ChoicePrompt pausePrompt(StartPrompt prompt, String planId, @Nullable String epicId) {
         var locale = prompt.locale();
         var pause = new ChoicePrompt(prompt, "control.pause").leaveLabel(
-                            MessageCatalogue.format(locale, "operator.dialogue.label.pause", Map.of()));
+                            MessageCatalogue.format(locale, "operator.dialogue.label.pause", Map.of()))
+                            .option("--now|--after-task|--after-phase");
         pause.title(MessageCatalogue.format(locale, "operator.actions.pause.where", Map.of("plan", planId)));
         pause.explanation(MessageCatalogue.format(locale, "operator.actions.pause.explain", Map.of()));
         for (var point : PausePoint.values()) {
@@ -168,213 +172,61 @@ final class ActionSupport {
     }
 
     /**
-     * Asks the reason of an act that cannot be undone, echoes it, and lets {@code q}/{@code v} leave
-     * the dialogue with nothing sent. A blank answer is reported and answered with {@code null}, so
-     * the caller stops without sending; the reading goes through the prompt, which stops a
-     * {@code --no-input} run instead of blocking on a terminal nobody watches.
+     * Asks the reason of an end until one is given: {@code ?} says where the reason goes and asks again,
+     * an empty line is answered with one line, and {@code q}/{@code v} leaves with nothing sent.
      *
      * @param prompt     the dialogue's prompt
      * @param state      the state id named when {@code --no-input} stops the run
      * @param leaveLabel the human label of the dialogue
+     * @param kind       {@code plan} or {@code epic}: what the reason is kept with
      * @param entryId    the entry named when {@code --no-input} stops the run
-     * @return the trimmed reason, or {@code null} when it was blank
+     * @return the trimmed reason
      * @throws StartPrompt.StartLeftException when the operator left the dialogue
      */
-    static @Nullable String askEndReason(StartPrompt prompt, String state, String leaveLabel,
+    static String askEndReason(StartPrompt prompt, String state, String leaveLabel, String kind,
                         @Nullable String entryId) {
-        var question = MessageCatalogue.format(prompt.locale(), "operator.actions.end.reason", Map.of());
-        var reason = prompt.askRaw(question, state, question, entryId);
-        if (ChoicePrompt.isLeave(prompt.locale(), reason)) {
-            prompt.raw(MessageCatalogue.format(prompt.locale(), "operator.dialogue.left",
-                                Map.of("state", leaveLabel)));
-            throw new StartPrompt.StartLeftException();
-        }
-        if (reason.isBlank()) {
-            prompt.line("operator.actions.end.reason_required", Map.of());
-            return null;
-        }
-        return reason;
-    }
-
-    /**
-     * Names the act the runtime performs in the subject's state: a plan held by an integrity hold is
-     * aborted, not cancelled. The act resource is read first, and the verb the operator typed stands
-     * in only where the runtime does not answer it.
-     *
-     * @param context    the operator context
-     * @param kind       {@code plan} or {@code epic}
-     * @param id         the subject
-     * @param actionVerb the verb the operator typed
-     * @return {@code abort}, or the typed verb
-     */
-    static String endOutcome(OperatorContext context, String kind, String id, String actionVerb) {
-        try {
-            var actions = new WorkActionsClient(context).actions(kind, id);
-            return "integrity_hold".equals(actions.holdKind()) ? "abort" : actionVerb;
-        } catch (IOException _) {
-            return actionVerb;
+        var question = prompt.fieldLine(MessageCatalogue.format(prompt.locale(), "operator.actions.end.reason", Map.of()));
+        while (true) {
+            var reason = prompt.askRaw(question, state, "--reason <text>", entryId);
+            if (ChoicePrompt.isLeave(prompt.locale(), reason)) {
+                if (prompt.leavesQuietly()) {
+                    throw new StartPrompt.StartLeftException();
+                }
+                prompt.raw(MessageCatalogue.format(prompt.locale(), "operator.dialogue.left",
+                                    Map.of("state", leaveLabel)));
+                throw new StartPrompt.StartLeftException(true);
+            }
+            if ("?".equals(reason)) {
+                prompt.line("operator.actions.end.reason_explain", Map.of("kind", kind));
+            } else if (reason.isBlank()) {
+                prompt.line(Style.Role.ATTENTION, "operator.actions.end.reason_required", Map.of());
+            } else {
+                return reason;
+            }
         }
     }
 
     /**
-     * Executes work cancellation or abandonment (plan, epic).
+     * Ends a plan as one shell command: {@code plan cancel} and {@code plan abandon} take the dialogue of
+     * the menu, their options answering what they stand for ({@code 19-actions.adoc#plan}).
      *
-     * @param context    the operator context
-     * @param spec       the picocli command specification
-     * @param kind       "plan" or "epic"
-     * @param options    the termination options
-     * @param actionVerb "cancel" or "abandon"
-     * @return exit code (0 on success, 2 for {@code --close-pr} with {@code --keep-pr}, 3 on missing
-     *         input, 130 when the operator interrupted)
+     * @param context     the operator context
+     * @param spec        the picocli command specification
+     * @param options     the subject, the reason and whether the verb may ask
+     * @param pullRequest what becomes of the plan's open pull request
+     * @param action      {@code cancel} or {@code abandon}
+     * @return the exit code
      * @throws IOException on network or runtime error
      */
-    static int endWork(OperatorContext context, CommandSpec spec, String kind,
-                        TerminationOptions options, String actionVerb) throws IOException {
+    static int endPlan(OperatorContext context, CommandSpec spec, TerminationOptions options,
+                        PullRequestOptions pullRequest, String action) throws IOException {
         context.gate().verify();
-        if (contradicts(context, spec, options.closePr, options.keepPr, FlagPair.PULL_REQUEST)) {
+        if (contradicts(context, spec, pullRequest.closePr, pullRequest.keepPr, FlagPair.PULL_REQUEST)) {
             return EXIT_USAGE;
         }
-        var out = spec.commandLine().getOut();
-        var id = options.id != null ? options.id : "";
-        String effectiveReason = options.reason;
-        @Nullable String act = null;
-        if (effectiveReason == null || effectiveReason.isBlank()) {
-            var asked = askForReason(context, out, kind, id, actionVerb, options.noInput);
-            if (asked.exitCode() != EndAnswer.GO_ON) {
-                return asked.exitCode();
-            }
-            effectiveReason = asked.reason();
-            act = asked.act();
-        }
-
-        if (act == null) {
-            // Without the dialogue the act is still the one the runtime performs in the plan's state,
-            // read before the plan ends and its hold is gone: only a plan's cancel can be an abort.
-            act = "plan".equals(kind) && CANCEL.equalsIgnoreCase(actionVerb)
-                                ? endOutcome(context, kind, id, actionVerb)
-                                : actionVerb;
-        }
-
-        var payload = new LinkedHashMap<String, Object>();
-        payload.put("reason", effectiveReason);
-        payload.put("close_pr", !options.keepPr);
-
-        var endpoint = "/api/v1/" + kind + "s/" + OperatorUrlUtil.encodePathSegment(id) + "/" + actionVerb;
-        var response = context.runtime(true).send(HttpRequest.json("POST", endpoint, JsonTree.write(payload)));
-        if (response.status() == 200 || response.status() == 202) {
-            out.println(OperatorStyle.of(context).paint(Style.Role.DONE,
-                                Glyphs.CHECK + " " + MessageCatalogue.format(context.clientEnvironment().locale(),
-                                                    "operator.actions.result.ended",
-                                                    Map.of("plan", id,
-                                                                        "outcome", endedOutcome(response.bodyText(), act)))));
-            out.flush();
-            return 0;
-        }
-        throw new OperatorRefusedException(kind + " " + actionVerb, response);
-    }
-
-    /**
-     * Asks the reason an end needs, when the verb carried none.
-     *
-     * @param context    the operator context
-     * @param out        the verb's output
-     * @param kind       {@code plan} or {@code epic}
-     * @param id         the subject
-     * @param actionVerb the verb the operator typed
-     * @param noInput    whether the verb may ask nothing
-     * @return the reason to send, or the exit code that ends the verb
-     */
-    private static EndAnswer askForReason(OperatorContext context, PrintWriter out, String kind, String id,
-                        String actionVerb, boolean noInput) {
-        if (noInput) {
-            out.println(OperatorStyle.of(context).paint(Style.Role.ATTENTION,
-                                MessageCatalogue.format(context.locale(), "operator.actions.end.reason_missing",
-                                                    Map.of("action", actionVerb.toLowerCase(Locale.ROOT)))));
-            out.flush();
-            return new EndAnswer(3, null, null);
-        }
-        if (!context.isInteractiveTerminal()) {
-            return new EndAnswer(EndAnswer.GO_ON, (CANCEL.equalsIgnoreCase(actionVerb) ? "Cancelled" : "Abandoned")
-                                + " by operator", null);
-        }
-        var locale = context.clientEnvironment().locale();
-        var prompt = new StartPrompt(context, out, locale, false);
-        var leaveLabel = MessageCatalogue.format(locale,
-                            "operator.dialogue.label." + actionVerb.toLowerCase(Locale.ROOT), Map.of());
-        try {
-            var reason = askEndReason(prompt, "control.action", leaveLabel, id);
-            if (reason == null) {
-                return new EndAnswer(1, null, null);
-            }
-            var act = endOutcome(context, kind, id, actionVerb);
-            if (!confirmEnd(prompt, act, leaveLabel)) {
-                return new EndAnswer(0, null, null);
-            }
-            return new EndAnswer(EndAnswer.GO_ON, reason, act);
-        } catch (StartPrompt.InterruptException interrupt) {
-            return new EndAnswer(interrupt.leave(out, locale, leaveLabel), null, null);
-        } catch (StartPrompt.StartLeftException _) {
-            return new EndAnswer(0, null, null);
-        }
-    }
-
-    /**
-     * The answer to the reason question: the exit code that ends the verb, or the reason and the act
-     * that go on with it.
-     *
-     * @param exitCode the exit code to return, or {@link #GO_ON} to go on
-     * @param reason   the reason to send, or {@code null} when the verb ends
-     * @param act      the act the runtime performs, or {@code null} when it is not read yet
-     */
-    private record EndAnswer(int exitCode, @Nullable String reason, @Nullable String act) {
-
-        /** The exit code of an answer that lets the verb go on. */
-        private static final int GO_ON = -1;
-    }
-
-    /**
-     * The outcome the ended work has: the runtime's answer names it where it carries an
-     * {@code outcome}; otherwise it is the outcome of the act the runtime performed in the subject's
-     * state ({@link #endOutcome}), never only the verb the operator typed.
-     *
-     * @param answer the runtime's answer to the act
-     * @param act    the act the runtime performs in the subject's state
-     * @return {@code cancelled}, {@code abandoned} or {@code aborted}
-     */
-    static String endedOutcome(String answer, String act) {
-        if (!answer.isBlank()) {
-            try {
-                var body = JsonTree.asObject(JsonTree.parse(answer));
-                var outcome = body != null ? JsonTree.string(body, "outcome") : null;
-                if (outcome != null && ENDED_OUTCOMES.contains(outcome)) {
-                    return outcome;
-                }
-            } catch (IOException | IllegalArgumentException _) {
-                // an answer that is no JSON object names no outcome; the act names it
-            }
-        }
-        return switch (act.toLowerCase(Locale.ROOT)) {
-            case CANCEL -> "cancelled";
-            case "abandon" -> "abandoned";
-            default -> "aborted";
-        };
-    }
-
-    private static final List<String> ENDED_OUTCOMES = List.of("cancelled", "abandoned", "aborted");
-
-    private static boolean confirmEnd(StartPrompt prompt, String act, String leaveLabel) {
-        var consent = new ChoicePrompt(prompt, "control.action").leaveLabel(leaveLabel);
-        consent.title(MessageCatalogue.format(prompt.locale(), "operator.actions.cancel.confirm",
-                            Map.of("action", act)) + "?");
-        consent.explanation(MessageCatalogue.format(prompt.locale(), "operator.actions.end.consent_explain",
-                            Map.of()));
-        try {
-            return consent.askConsent();
-        } catch (StartPrompt.InterruptException interrupt) {
-            throw interrupt;
-        } catch (StartPrompt.StartLeftException _) {
-            return false;
-        }
+        return WorkActionDialogue.verb(context, prompt(context, spec, options.noInput), "plan", options.id, action,
+                            WorkActionDialogue.Answers.ending(options.reason,
+                                                WorkActionDialogue.Answers.ofFlags(pullRequest.closePr, pullRequest.keepPr), null));
     }
 
     /**
@@ -401,8 +253,13 @@ final class ActionSupport {
      */
     static int chat(OperatorContext context, CommandSpec spec, String kind, String id,
                         boolean noInput) throws IOException {
-        context.gate().verify();
-        return WorkChatDialogue.run(context, spec.commandLine().getOut(), kind, id, false, noInput);
+        if (noInput) {
+            // A chat is a dialogue: without input it stops before anything is read.
+            context.gate().verify();
+            return WorkChatDialogue.run(context, spec.commandLine().getOut(), kind, id, false, true);
+        }
+        return WorkActionDialogue.verb(context, prompt(context, spec, false), kind, id, "chat",
+                            WorkActionDialogue.Answers.NONE);
     }
 
     /**
@@ -410,10 +267,11 @@ final class ActionSupport {
      * ({@code 28-chat.adoc#status-lines}): a decision its answer dialogue, a hold its dialogue, the
      * plan view for a queued revision, and an act the view of the subject that owns it.
      *
-     * @param context  the operator context
-     * @param out      the chat's output, which the target's dialogue writes on
-     * @param terminal the terminal of the dialogue that opens it, which the target's dialogue asks on
-     * @param target   the target, as the chat named it
+     * @param context the operator context
+     * @param out     the chat's output, which the target's dialogue writes on
+     * @param terminal the terminal the chat read on, which the target's dialogue draws and reads on too: a
+     *                 second one of the process is no terminal an operator can type at
+     * @param target  the target, as the chat named it
      * @throws IOException on transport failure
      */
     static void open(OperatorContext context, PrintWriter out, Terminal terminal, WorkChatDialogue.OpenTarget target)
@@ -429,10 +287,11 @@ final class ActionSupport {
     private static void openOn(OperatorContext context, PrintWriter out, WorkChatDialogue.OpenTarget target)
                         throws IOException {
         switch (target.kind()) {
-            case "hold" -> OperatorActions.runHold(context, out, target.id(), target.subId());
+            case "hold" -> OperatorActions.runHold(context, out, "plan", target.id(), target.subId());
+            case "epic-hold" -> OperatorActions.runHold(context, out, "epic", target.id(), target.subId());
             case "decision" -> runInProcess(context, out, new AnswerCommand(context), target.id());
             case "plan" -> runInProcess(context, out, new PlanCommand(context), target.id());
-            case "epic", "epic-hold" -> runInProcess(context, out, new EpicCommand(context), target.id());
+            case "epic" -> runInProcess(context, out, new EpicCommand(context), target.id());
             case "project" -> runInProcess(context, out, new ProjectsCommand(context, target.id()));
             default -> {
                 // A kind the chat does not open leaves nothing to do.
@@ -462,49 +321,64 @@ final class ActionSupport {
     }
 
     /**
-     * Renders a list of running work items (plans, epics). An empty list is the caller's to say, in
-     * its own catalogue text.
+     * One row of a list of running work.
      *
-     * @param out      the output writer
-     * @param heading  the list header, in the operator's locale
-     * @param stateKey the property name for state/phase
-     * @param list     the list of work item maps
+     * @param id    the id the commands take
+     * @param facts what stands between the id and the title, in the operator's words: a plan's phase and state, an
+     *              epic's plans
+     * @param state the wire state that colours the row, or {@code null} for none
+     * @param title the title with its identity mark, or empty
      */
-    static void printWorkList(PrintWriter out, String heading, String stateKey, List<?> list) {
-        printWorkList(out, heading, stateKey, list, new Style(false, false));
+    record WorkRow(String id, List<String> facts, @Nullable String state, String title) {
     }
 
     /**
-     * Renders a list of running work items (plans, epics) with design roles.
+     * Reads a list the runtime answers below one member, {@code {"plans":[…]}} or {@code {"epics":[…]}}.
      *
-     * @param out      the output writer
-     * @param heading  the list header, in the operator's locale
-     * @param stateKey the property name for state/phase
-     * @param list     the list of work item maps
-     * @param style    the colour roles and weights the terminal allows
+     * @param body   the answer
+     * @param member the member that holds the list
+     * @return its objects, empty when it names none
+     * @throws IOException when the answer is no JSON
      */
-    static void printWorkList(PrintWriter out, String heading, String stateKey, List<?> list, Style style) {
-        Objects.requireNonNull(out, "out");
-        Objects.requireNonNull(heading, "heading");
-        Objects.requireNonNull(stateKey, "stateKey");
-        Objects.requireNonNull(style, "style");
+    static List<Map<String, Object>> served(String body, String member) throws IOException {
+        var root = JsonTree.asObject(JsonTree.parse(body));
+        if (root == null || !(root.get(member) instanceof List<?> list)) {
+            return List.of();
+        }
+        return list.stream().map(JsonTree::asObject).filter(Objects::nonNull).toList();
+    }
+
+    /** @return the title a list prints for one served object, with its mark, or empty when it has none */
+    static String markedTitle(Map<String, Object> work) {
+        var title = JsonTree.string(work, "title");
+        return title == null ? "" : OverviewFormatting.marked(IdentityMark.fromValue(work.get(IdentityMark.MEMBER)),
+                            OutputSafety.stripControlSequences(title));
+    }
+
+    /**
+     * Renders a list of running work (plans, epics) with design roles, its columns as wide as what stands in them. An
+     * empty list is the caller's to say, in its own catalogue text.
+     *
+     * @param out     the output writer
+     * @param heading the list header, in the operator's locale
+     * @param rows    the rows
+     * @param style   the colour roles and weights the terminal allows
+     */
+    static void printWorkList(PrintWriter out, String heading, List<WorkRow> rows, Style style) {
         out.println(style.paint(Style.Role.PLACE, heading));
-        for (var item : list) {
-            if (item instanceof Map<?, ?> work) {
-                var title = work.get("title");
-                var state = String.valueOf(work.get(stateKey));
-                var row = String.format("  %-20s %-12s %s",
-                                    work.get("id"),
-                                    state,
-                                    title != null
-                                                        ? OverviewFormatting.marked(
-                                                        IdentityMark.fromValue(work.get(IdentityMark.MEMBER)),
-                                                        String.valueOf(title))
-                                                        : "");
-                out.println(OperatorStyle.highlight(row, state, OperatorStyle.stateRole(state), style, 0));
-            } else {
-                out.println("  " + item);
+        // Every column is as wide as what stands in it as it is written: plain letters are wider.
+        var ids = rows.stream().mapToInt(row -> AsciiOutput.cells(out, row.id())).max().orElse(0);
+        for (var row : rows) {
+            var line = new StringBuilder("  ").append(AsciiOutput.pad(out, row.id(), ids));
+            for (int column = 0; column < row.facts().size(); column++) {
+                var at = column;
+                var width = rows.stream().mapToInt(other -> AsciiOutput.cells(out, other.facts().get(at))).max().orElse(0);
+                line.append("  ").append(AsciiOutput.pad(out, row.facts().get(column), width));
             }
+            line.append("  ").append(row.title());
+            var last = row.facts().getLast();
+            out.println(OperatorStyle.highlight(line.toString().stripTrailing(), last,
+                                OperatorStyle.stateRole(row.state()), style, ids));
         }
     }
 }

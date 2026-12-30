@@ -213,7 +213,7 @@ class RolesCommandTest {
         var output = out.toString();
         assertTrue(output.contains("Qualify role implementer"), output);
         assertTrue(output.contains("Corpus topics: java, testing"), output);
-        assertTrue(output.contains("✓ Qualification of implementer finished"), output);
+        assertTrue(TestText.plain(output).contains("✓ Qualification of implementer finished"), output);
         assertTrue(output.contains("Fresh agreement: 0.86"), output);
         assertTrue(output.contains("Warm-fresh gap: 5"), output);
         assertTrue(output.contains("Record: /base/projects/my-service/roles/qualification/implementer.json"),

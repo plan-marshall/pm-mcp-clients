@@ -13,6 +13,14 @@ export interface ResolvedChatRoutes {
   streamPath: string;
 }
 
+/**
+ * @param epicId an epic's id
+ * @returns the epic's address, below which the chats its states call are addressed
+ */
+function epicPath(epicId: string): string {
+  return `/api/v1/epics/${encodeURIComponent(epicId)}`;
+}
+
 function resolveSubjectAndStream(target: ChatTarget): {
   subjectPath: string;
   streamPath: string;
@@ -23,7 +31,7 @@ function resolveSubjectAndStream(target: ChatTarget): {
       return { subjectPath: base, streamPath: `${base}/events` };
     }
     case 'epic': {
-      const base = `/api/v1/epics/${encodeURIComponent(target.id)}`;
+      const base = epicPath(target.id);
       return { subjectPath: base, streamPath: `${base}/events` };
     }
     case 'entry': {
@@ -35,6 +43,25 @@ function resolveSubjectAndStream(target: ChatTarget): {
       return {
         subjectPath: `${scopeBase}/decisions/${encodeURIComponent(target.id)}`,
         streamPath: `${scopeBase}/events`,
+      };
+    }
+    case 'decomposition': {
+      const epic = epicPath(target.id);
+      return { subjectPath: `${epic}/decomposition`, streamPath: `${epic}/events` };
+    }
+    case 'register': {
+      const epic = epicPath(target.id);
+      return {
+        subjectPath: `${epic}/registers/${encodeURIComponent(target.register)}`,
+        streamPath: `${epic}/events`,
+      };
+    }
+    case 'item': {
+      const epic = epicPath(target.epicId);
+      const register = `${epic}/registers/${encodeURIComponent(target.register)}`;
+      return {
+        subjectPath: `${register}/items/${encodeURIComponent(target.id)}`,
+        streamPath: `${epic}/events`,
       };
     }
   }
@@ -73,10 +100,16 @@ function decisionDraftScopeSegment(scope: DecisionScopeTarget): string {
  * @returns stable key for that subject's chat, one key per subject
  */
 export function subjectKeyFor(target: ChatTarget): string {
-  if (target.kind === 'decision') {
-    return `decision:${decisionDraftScopeSegment(target.scope)}:${target.id}`;
+  switch (target.kind) {
+    case 'decision':
+      return `decision:${decisionDraftScopeSegment(target.scope)}:${target.id}`;
+    case 'register':
+      return `register:${target.id}:${target.register}`;
+    case 'item':
+      return `item:${target.epicId}:${target.register}:${target.id}`;
+    default:
+      return `${target.kind}:${target.id}`;
   }
-  return `${target.kind}:${target.id}`;
 }
 
 /**
@@ -84,9 +117,5 @@ export function subjectKeyFor(target: ChatTarget): string {
  * @returns stable `localStorage` key for holding unsent drafts for that subject's chat
  */
 export function storageKeyForDraft(target: ChatTarget): string {
-  if (target.kind === 'decision') {
-    const scopePart = decisionDraftScopeSegment(target.scope);
-    return `pm_chat_draft:decision:${scopePart}:${target.id}`;
-  }
-  return `pm_chat_draft:${target.kind}:${target.id}`;
+  return `pm_chat_draft:${subjectKeyFor(target)}`;
 }

@@ -50,8 +50,13 @@ public class Glyphs {
     public static final String SELECTION = CHEVRON;
     /** The needs-you glyph ({@code !}). */
     public static final String NEEDS = "!";
-    /** A collapsed tree node ({@code ▸}). */
-    public static final String PLAN = "\u25b8";
+    /** A collapsed tree node ({@code ▸}, ASCII {@code >}): a branch that {@code Space} opens, and nothing else. */
+    public static final String COLLAPSED = "\u25b8";
+    /**
+     * A plan in a list that shows only its name ({@code ▫}, ASCII {@code []}), beside the epic's
+     * {@code ◇}; where the word {@code plan} stands beside the name, the plan carries no sign.
+     */
+    public static final String PLAN = "\u25ab";
     /** An expanded tree node ({@code ▾}). */
     public static final String EXPANDED = "\u25be";
     /** A decision node ({@code ◇}). */
@@ -82,6 +87,8 @@ public class Glyphs {
     public static final String ARROW_UP = "\u2191";
     /** Down arrow ({@code ↓}). */
     public static final String ARROW_DOWN = "\u2193";
+    /** The two arrow keys as the name of a key ({@code ↑↓}, ASCII {@code Up/Down}). */
+    public static final String ARROW_KEYS = ARROW_UP + ARROW_DOWN;
     /** En dash ({@code –}). */
     public static final String DASH = "\u2013";
     /** Em dash ({@code —}). */
@@ -120,6 +127,10 @@ public class Glyphs {
     public static final String TREE_BRANCH = "\u251c\u2500";
     /** The last tree branch ({@code └─}). */
     public static final String TREE_LAST = "\u2514\u2500";
+    /** The times sign before a count of runs ({@code ×}, ASCII {@code x}). */
+    public static final String TIMES = "\u00d7";
+    /** A full block, the dark module pair of a drawn code ({@code █}, ASCII {@code #}). */
+    public static final char FULL_BLOCK = '\u2588';
 
     /**
      * @param codePoint a code point
@@ -180,7 +191,7 @@ public class Glyphs {
         }
         return switch (state) {
             case DONE -> "+";
-            case RUNNING -> "|";
+            case RUNNING -> ">>";
             case WAITING_FOR_OPERATOR -> "!";
             case FAILED -> "x";
             case PLANNED -> "o";
@@ -239,9 +250,13 @@ public class Glyphs {
     public static String ascii(String text) {
         Objects.requireNonNull(text, "text");
         var rendered = new StringBuilder(text.length());
-        text.codePoints().forEach(codePoint -> rendered.append(fallback(codePoint)));
+        // The pair names two keys; a single arrow is the mark of rows above or below.
+        text.replace(ARROW_KEYS, ARROW_KEYS_ASCII).codePoints().forEach(codePoint -> rendered.append(fallback(codePoint)));
         return rendered.toString();
     }
+
+    /** The arrow keys by their names: {@code ^v} reads as {@code Ctrl+V}. */
+    private static final String ARROW_KEYS_ASCII = "Up/Down";
 
     /** The ASCII fallback of every glyph of the UTF-8 table. */
     private static final Map<Integer, String> FALLBACK = Map.ofEntries(
@@ -250,16 +265,17 @@ public class Glyphs {
                         Map.entry((int) '\u2026', "..."),
                         Map.entry((int) '\u2713', "+"),
                         Map.entry((int) '\u2717', "x"),
-                        Map.entry((int) '\u25b8', "+"),
+                        Map.entry((int) '\u25b8', ">"),
+                        Map.entry((int) '\u25ab', "[]"),
                         Map.entry((int) '\u25be', "v"),
                         Map.entry((int) '\u25c7', "<>"),
                         Map.entry((int) '\u270e', "*"),
-                        Map.entry((int) '\u25b6', "|"),
+                        Map.entry((int) '\u25b6', ">>"),
                         Map.entry((int) '\u25cb', "o"),
                         Map.entry((int) '\u2605', "*"),
                         Map.entry((int) '\u26a0', "!"),
                         Map.entry((int) '\u2265', ">="),
-                        Map.entry((int) '\u21b3', "\\->"),
+                        Map.entry((int) '\u21b3', "->"),
                         Map.entry((int) '\u25cf', "*"),
                         Map.entry((int) '\u2191', "^"),
                         Map.entry((int) '\u2193', "v"),
@@ -285,7 +301,19 @@ public class Glyphs {
                         Map.entry((int) '\u2524', "+"),
                         Map.entry((int) '\u252c', "+"),
                         Map.entry((int) '\u2534', "+"),
-                        Map.entry((int) '\u253c', "+"));
+                        Map.entry((int) '\u253c', "+"),
+                        Map.entry((int) '\u00d7', "x"),
+                        Map.entry((int) '\u201c', "\""),
+                        Map.entry((int) '\u201d', "\""),
+                        Map.entry((int) '\u201e', "\""),
+                        Map.entry((int) '\u2018', "'"),
+                        Map.entry((int) '\u2019', "'"),
+                        Map.entry((int) '\u201a', "'"),
+                        Map.entry((int) '\u2261', "="),
+                        Map.entry((int) '\u2197', "@"),
+                        Map.entry((int) '\u00bb', "&"),
+                        Map.entry((int) '\u2588', "#"),
+                        Map.entry((int) '\u2591', "."));
 
     private static final Map<Integer, String> TRANSLITERATION = Map.ofEntries(
                         Map.entry((int) '\u00e4', "ae"),

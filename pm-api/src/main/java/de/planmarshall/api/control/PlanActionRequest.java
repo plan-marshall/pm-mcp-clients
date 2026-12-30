@@ -25,7 +25,8 @@ import de.planmarshall.api.json.JsonTree;
  *                otherwise {@code null}
  * @param reason  the reason of a cancel or an abandon, or {@code null}
  * @param closePr whether an open pull request is closed with the end, or {@code null} to leave it
- * @param raiseScope for an epic's {@code next}, whether the scope is raised by one, or {@code null}
+ * @param overScope for an epic's {@code next}, whether the plan starts although the scope is full; the
+ *                  scope itself stays as it is, or {@code null}
  * @param withPlans  for an epic's {@code cancel}, whether its plans are cancelled too, or {@code null}
  * @param extra   any further named parameters of the action, never {@code null}
  */
@@ -33,14 +34,14 @@ public record PlanActionRequest(
         @Nullable String point,
         @Nullable String reason,
         @Nullable Boolean closePr,
-        @Nullable Boolean raiseScope,
+        @Nullable Boolean overScope,
         @Nullable Boolean withPlans,
         Map<String, Object> extra
 ) {
     private static final String POINT_KEY = "point";
     private static final String REASON_KEY = "reason";
     private static final String CLOSE_PR = "close_pr";
-    private static final String RAISE_SCOPE = "raise_scope";
+    private static final String OVER_SCOPE = "over_scope";
     private static final String WITH_PLANS = "with_plans";
 
     public PlanActionRequest {
@@ -87,8 +88,8 @@ public record PlanActionRequest(
         if (closePr != null) {
             map.put(CLOSE_PR, closePr);
         }
-        if (raiseScope != null) {
-            map.put(RAISE_SCOPE, raiseScope);
+        if (overScope != null) {
+            map.put(OVER_SCOPE, overScope);
         }
         if (withPlans != null) {
             map.put(WITH_PLANS, withPlans);
@@ -117,7 +118,7 @@ public record PlanActionRequest(
         var known = new LinkedHashMap<String, Object>();
         for (var entry : source.entrySet()) {
             switch (entry.getKey()) {
-                case POINT_KEY, REASON_KEY, CLOSE_PR, RAISE_SCOPE, WITH_PLANS -> {
+                case POINT_KEY, REASON_KEY, CLOSE_PR, OVER_SCOPE, WITH_PLANS -> {
                     // handled below
                 }
                 default -> known.put(entry.getKey(), entry.getValue());
@@ -127,7 +128,7 @@ public record PlanActionRequest(
                 JsonTree.string(source, POINT_KEY),
                 JsonTree.string(source, REASON_KEY),
                 JsonTree.bool(source, CLOSE_PR),
-                JsonTree.bool(source, RAISE_SCOPE),
+                JsonTree.bool(source, OVER_SCOPE),
                 JsonTree.bool(source, WITH_PLANS),
                 known
         );

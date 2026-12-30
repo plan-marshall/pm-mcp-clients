@@ -4,13 +4,13 @@
   import { get } from 'svelte/store';
   import { t } from '../i18n';
   import { displayUnit } from '../display';
+  import { focusedControl, returnFocusAfterChat } from '../chat/focus';
   import {
     apiClient,
     identityMarkRefusalOf,
     type EpicDecomposition,
     type IdentityMarkRecord,
     type IdentityMarkRefusal,
-    type LocalChangesPreview,
     type RecipeRef,
     type StagedPlanRecord,
     type StartReadyResource,
@@ -33,20 +33,22 @@
   import Chat from '../components/Chat.svelte';
   import { chatStoreFor, releaseChatStoreByKey } from '../chat/registry';
   import { subjectKeyFor } from '../chat/routes';
+  import { createCutOrder, sameCutPlans } from '../display/cutFreshness';
+  import { whatFollowsTheCommit, type WhatFollows } from '../display/decompositionThen';
   import type { ChatStore } from '../chat/store';
   import { isChatEndedState, type ChatTarget } from '../chat/types';
   import RecipeReadyView from './RecipeReadyView.svelte';
   import IdentityMarkChoice from '../components/IdentityMarkChoice.svelte';
-  import IdentityMarkEditor from '../components/IdentityMarkEditor.svelte';
   import EpicAdoptView from './EpicAdoptView.svelte';
   import DecompositionReviewView from './DecompositionReviewView.svelte';
   import { changedPlan, planOf, type ChangedPlan } from './decompositionDiff';
-  import { commitRefusalCause, committedWork, isReady, isRefusal, refusesId } from './startAnswer';
+  import { commitRefusalCause, committedWork, isReady, refusesId } from './startAnswer';
   import ErrorState from '../components/ErrorState.svelte';
   import EmptyState from '../components/EmptyState.svelte';
   import Spinner from '../components/Spinner.svelte';
   import Button from '../components/Button.svelte';
-  import PathText from '../components/PathText.svelte';
+  import LessonPicker from '../components/LessonPicker.svelte';
+  import LocalChangesDiffPreview from '../components/LocalChangesDiffPreview.svelte';
   import ConfirmDialog from '../components/ConfirmDialog.svelte';
   import RowMenu from '../components/RowMenu.svelte';
   import TextArea from '../components/TextArea.svelte';
@@ -56,10 +58,14 @@
   import WizardPage from '../templates/WizardPage.svelte';
   import { actFailureText, errorCodeOf } from '../api/errors';
   import { createFormKeyboard, handleTextAreaKeyDown } from '../forms';
+  import UnsavedChangesGuard from '../forms/UnsavedChangesGuard.svelte';
   import {
     remoteInfo,
+    acceptedSource,
+    forgeUrlKind,
     readForgeReference,
     settledSource,
+    type ForgeReferenceKind,
     type RemoteInfo,
   } from '../start/sourceLabels';
 
@@ -72,6 +78,11 @@
    * not arrive within this limit is the gate's slow case, shown with its cause and _Try again_.
    */
   const GATE_BOUND_MS = 20_000;
+
+  /** The card that holds the step, whose heading takes a focus that fell to the page. */
+  const STEP_CARD = '[data-testid="wizard-page-card"]';
+  /** The chat act of the step: the one of the sources, or the one of the draft. */
+  const CHAT_ACT = ':is([data-testid="source-chat"], [data-testid="decomposition-chat"])';
 
   /** One step of the wizard, as the view draws it. */
   type StartStep =
@@ -127,6 +138,8 @@
   let issueOpen = false;
   let issueReference = '';
   let issueError = '';
+  /** The repository whose issues the person answered No for, while the field still names it. */
+  let issueDeclined = '';
   /** Whether a submission is waiting for the project's forge read, so a second click is ignored. */
   let issueSubmitting = false;
   let prOpen = false;
@@ -140,12 +153,14 @@
   let grantReference = '';
 
   let localOpen = false;
-  let localPreview: LocalChangesPreview | null = null;
-  let localLoading = false;
 
   let lessonsOpen = false;
   let lessonsLoading = false;
   let lessons: UnclaimedLessonSummary[] = [];
+  /** The code of the failed read of the lessons, or `null`: a failed read is not "none". */
+  let lessonsFailure: string | null = null;
+  /** The reads of the lessons that were sent: only the last one's answer is the list. */
+  let lessonsRead = 0;
 
   /**
    * The chat belongs to the entry, held by the page: the side column docks `Chat`, and hiding it
@@ -172,6 +187,8 @@
   let readyTitle = '';
   let readyId = '';
   let readyTouched = false;
+  /** Whether the list of sources holds a typed reason for accepting one, which it reports. */
+  let acceptReasonTyped = false;
   let parameters: Record<string, string> = {};
 
   /** Whether the runtime answered a creation with a state that is neither a start nor a refusal. */
@@ -185,31 +202,12 @@
   let markChoice: IdentityMarkChoice | undefined;
   /** Whether a start was held back for the mark's letters, which the field then names. */
   let epicMarkErrors = false;
-  /** The mark ② Ready chose for an epic, from the press that starts it until the runtime keeps it. */
-  interface EpicMark {
-    mark: IdentityMarkRecord;
-    /**
-     * The id the start asked for, while no answer named the epic it created: an epic of another id
-     * came from another start, and the mark is not its.
-     */
-    askedId?: string;
-    /** Why the runtime did not take it, where the pair was in use. */
-    refusal: IdentityMarkRefusal | null;
-    /** `sending` while the start or the mark's write is on its way, `saved` once it was retried. */
-    progress: 'sending' | 'owed' | 'saved';
-  }
-
   /**
-   * The marks by the entry they were chosen for: the epic exists without its mark until the mark's
-   * own act is taken, also when the answer to the start was lost, and the started step of that entry
-   * alone offers the fields again.
+   * Why the runtime did not take the pair the start asked for. The mark travels with the start
+   * (`mark` of the entry's `create` link), so a pair in use creates nothing: ② Ready stands, and its
+   * field names the holder and the free pairs.
    */
-  let epicMarks: Record<string, EpicMark> = {};
-  $: epicMark = epicMarks[entry?.entry_id ?? ''];
-  $: epicMarkOffered =
-    epicMark !== undefined &&
-    epicMark.progress !== 'sending' &&
-    (!epicMark.askedId || epicMark.askedId === createdId);
+  let epicMarkRefusal: IdentityMarkRefusal | null = null;
   /** Why the last act of the entry brought no answer, or `null` where it brought one. */
   let actFailure: unknown = null;
 
@@ -224,7 +222,15 @@
     after: StagedPlanRecord | null;
   } | null = null;
   let decompositionCommitted = false;
+  /** Whether an agreement met another draft than the one shown: nothing was committed then. */
+  let decompositionAgreeChanged = false;
   let decompositionError = '';
+  /**
+   * What follows the agreed cut, by the mode of the epic: the plans it started or the ones that can
+   * start now. `null` until the epic was read after the commit, and where that read failed: the
+   * line then says nothing, never a mode that was not read.
+   */
+  let decompositionThen: WhatFollows | null = null;
 
   let lastState = '';
   let unsubscribeEntry: (() => void) | null = null;
@@ -240,12 +246,40 @@
   $: ready = state?.ready ?? null;
   $: recipes = state?.recipes ?? [];
   $: currentProject = entry?.project_id ?? projectId ?? '';
+  /** Whether ② still waits for a title: a recipe's run is named by its key and the time. */
+  $: readyTitleMissing = !readyTitle.trim() && !ready?.recipe;
+  /** Whether the entry has no source yet: the description then stands open without being chosen. */
+  $: noSourceYet = (entry?.sources.length ?? 0) === 0;
+  /** Whether the form of another kind than the description is open. */
+  /** Whether the form of a kind the operator chose stands open, beside the description. */
+  $: kindFormOpen = issueOpen || prOpen || localOpen || lessonsOpen;
+  $: otherFormOpen = kindFormOpen || documentModeOpen;
+  /**
+   * Whether the question of the picked documents, copy or move, is shown: it is a form like the
+   * others, so a kind chosen while it is asked takes its place, and it returns once that form is
+   * left. The documents wait for its answer, so no other form closes the question itself.
+   */
+  $: documentsQuestionShown = documentModeOpen && !kindFormOpen && !addDescriptionOpen;
   $: epic = (entry?.kind ?? kind) === 'epic';
   /** The sources that still owe a state, which is why Continue is held back. */
   $: waitingSources =
     (entry?.sources.length ?? 0) === 0
       ? 1
       : (entry?.sources ?? []).filter((candidate) => !settledSource(candidate)).length;
+  /**
+   * The flagged and the unscreened sources the operator has not accepted. Continue waits for them
+   * whatever the runtime offers: work never starts on such a source without its acceptance.
+   */
+  $: unacceptedSources = (entry?.sources ?? []).filter(
+    (candidate) =>
+      (candidate.state === 'flagged' || candidate.state === 'unscreened') &&
+      !acceptedSource(candidate),
+  ).length;
+  $: canContinue = (entry?.can_continue ?? false) && unacceptedSources === 0;
+  $: continueWaits =
+    unacceptedSources > 0
+      ? $t('start.sources.waits_acceptance', { count: unacceptedSources })
+      : $t('start.sources.waits', { count: waitingSources });
   $: step = stepOf(
     projectId,
     entryId,
@@ -267,12 +301,29 @@
     const first = previousStep === null || previousStep === 'checking';
     previousStep = step;
     if (!first && step !== 'checking') {
-      void keepFocusOffThePage(pageRoot, '[data-testid="wizard-page-card"]');
+      void keepFocusOffThePage(pageRoot, STEP_CARD);
     }
   }
 
-  /** The chat's subject: the entry the start opened. */
-  $: chatTarget = chatTargetOf(entry?.entry_id);
+  /**
+   * Whether a draft of the decomposition is shown that can still change. The epic exists by then
+   * (`createdId`): the draft was read for it.
+   */
+  $: draftShown =
+    step === 'decomposition' &&
+    decomposition !== null &&
+    !decompositionCommitted &&
+    // A cut that was committed before it was read here, on another device or before a reload, is
+    // no draft either.
+    decomposition.status !== 'commit' &&
+    createdId !== '';
+  /**
+   * The chat's subject: the draft while one is shown, else the entry the start opened; while the
+   * sources are collected the chat is the entry's.
+   */
+  $: chatTarget = draftShown
+    ? ({ kind: 'decomposition', id: createdId } as const)
+    : chatTargetOf(entry?.entry_id);
   /** `chat=open` opens the chat; the wizard owns the act that hides it (`navigation.adoc#side-columns`). */
   $: chatOpen = $runtimeStore.chatOpen ?? false;
   /**
@@ -280,7 +331,9 @@
    * already docked stays docked when a later source is screened (`entry.chat_available`).
    */
   $: chatDocked =
-    chatOpen && chatTarget !== null && (chatKeptDocked || (entry?.chat_available ?? false));
+    chatOpen &&
+    chatTarget !== null &&
+    (draftShown || chatKeptDocked || (entry?.chat_available ?? false));
   // Latch the continuous session as soon as the rule allows it, so an availability change cannot
   // hide a chat that is open; a hide or a new entry ends the latch.
   $: if (chatOpen && !chatKeptDocked && (entry?.chat_available ?? false)) {
@@ -301,8 +354,12 @@
   $: if (mounted) chatStore?.setVisible(chatDocked);
 
   /** The forge and repository the typed issue reference names, for the field's hint. */
-  $: issueParsed = referenceOf(issueReference, projectRemote);
-  $: issueHint = issueParsed ? `${issueParsed.forge} · ${issueParsed.repository}` : undefined;
+  $: issueParsed = referenceOf(issueReference, 'issue', projectRemote);
+  $: issueForge = issueParsed ? `${issueParsed.forge} · ${issueParsed.repository}` : undefined;
+  $: issueHint =
+    issueDeclined && issueDeclined === issueParsed?.repository
+      ? $t('start.issue.grant.declined', { repository: issueDeclined })
+      : issueForge;
 
   /** The two choices of the copy-or-move form; _Copy_ is the preselected one. */
   $: documentModeOptions = [
@@ -313,6 +370,20 @@
     },
     { value: 'move', label: $t('start.documents.mode.move') },
   ] satisfies RadioOption[];
+
+  /**
+   * Whether a form of the page holds text that was typed and not sent: a description, a reference
+   * of an open form, the reason for accepting a source, or a title, an id or the mark at ② Ready.
+   * A reference whose add is under way is being sent and is not counted. Leaving then asks first;
+   * the entry and its sources wait in the runtime and are never what would be lost.
+   */
+  $: typedAndNotSent =
+    (step === 'sources' &&
+      (descriptionText.trim().length > 0 ||
+        (issueOpen && !issueSubmitting && issueReference.trim().length > 0) ||
+        (prOpen && !prSubmitting && prReference.trim().length > 0) ||
+        acceptReasonTyped)) ||
+    (step === 'ready' && readyTouched);
 
   const descriptionKeyboard = createFormKeyboard(() => void addDescription());
   const issueKeyboard = createFormKeyboard(() => void submitIssue());
@@ -427,9 +498,7 @@
       Array.isArray(links) &&
       links.some(
         (link) =>
-          typeof link === 'object' &&
-          link !== null &&
-          (link as { id?: unknown }).id === 'back',
+          typeof link === 'object' && link !== null && (link as { id?: unknown }).id === 'back',
       )
     );
   }
@@ -450,7 +519,7 @@
    * @returns the subject's identity, so a new entry is seen as a new session
    */
   function chatTargetIdOf(target: ChatTarget | null): string {
-    return target === null ? '' : target.id;
+    return target === null ? '' : subjectKeyFor(target);
   }
 
   /**
@@ -473,7 +542,7 @@
       chatConnecting = null;
       unsubscribeChat?.();
       unsubscribeChat = null;
-      watchAppliedProposal(chatStore);
+      watchAppliedProposal(chatStore, target.kind === 'decomposition');
     }
     const store = chatStore;
     if (store === null || store === chatConnected) return;
@@ -482,12 +551,14 @@
   }
 
   /**
-   * Reads the entry again once the chat applied a description proposal, and keeps the count of the
-   * replies that arrived while the chat was hidden (`chat.adoc#placement`).
+   * Reads what the chat changed once it applied a proposal — the entry for a description, the draft
+   * with its checks for a change to the decomposition — and keeps the count of the replies that
+   * arrived while the chat was hidden (`chat.adoc#placement`).
    *
-   * @param store the entry's chat store
+   * @param store the chat store the page holds
+   * @param ofDraft whether the chat is about the draft of the decomposition
    */
-  function watchAppliedProposal(store: ChatStore): void {
+  function watchAppliedProposal(store: ChatStore, ofDraft: boolean): void {
     unsubscribeChat?.();
     unsubscribeChat = store.subscribe((value) => {
       chatHiddenReplies = value.hiddenReplies;
@@ -503,20 +574,58 @@
         return;
       }
       appliedProposal = proposal.turn_id;
-      void refresh();
+      if (ofDraft) {
+        // Only the draft on screen is read again: a store still held for a draft the page left
+        // never brings its step back.
+        if (draftShown) void loadDecomposition();
+      } else {
+        void refresh();
+      }
     });
   }
 
-  /** Opens the start's chat in the wizard's side column, replacing the address. */
-  function openStartChat(): void {
+  /** Releases the chat store the page holds, with its stream and its subscription. */
+  function dropChatStore(): void {
+    if (chatStore !== null) {
+      releaseChatStoreByKey(chatStoreKey, chatStore);
+      chatStore = null;
+      chatStoreKey = '';
+      chatConnected = null;
+      appliedProposal = null;
+      chatHiddenReplies = 0;
+    }
+    unsubscribeChat?.();
+    unsubscribeChat = null;
+  }
+
+  /** The act that opened the chat, which takes the focus back when the chat is hidden. */
+  let chatOpener: HTMLElement | null = null;
+
+  /** Opens the chat of the step in the wizard's side column, replacing the address. */
+  function openChat(): void {
+    chatOpener = focusedControl();
     setChatOpen(true);
+  }
+
+  /** Opens the start's chat, which begins anew. */
+  function openStartChat(): void {
+    openChat();
     startFreshChat = true;
   }
 
-  /** Hides the chat, replacing the address without `chat`. */
+  /**
+   * Hides the chat, replacing the address without `chat`. The act that hid it leaves with it, so
+   * the focus returns to the act that opened the chat, or to the chat act of the step where the
+   * address opened it; on a narrow window the wizard has returned it already.
+   */
   function hideStartChat(): void {
     setChatOpen(false);
     startFreshChat = false;
+    void returnFocusAfterChat(
+      chatOpener,
+      () => pageRoot?.querySelector<HTMLElement>(CHAT_ACT) ?? null,
+    );
+    chatOpener = null;
   }
 
   onMount(() => {
@@ -535,21 +644,51 @@
     unsubscribeEntry = null;
     // The chat belongs to the entry it was read for: a new entry never reuses the old store, or a
     // cached transcript or proposal turn could travel to it.
-    if (chatStore !== null) {
-      releaseChatStoreByKey(chatStoreKey, chatStore);
-      chatStore = null;
-      chatStoreKey = '';
-      chatConnected = null;
-      appliedProposal = null;
-      chatHiddenReplies = 0;
-    }
-    unsubscribeChat?.();
-    unsubscribeChat = null;
+    dropChatStore();
     // What the last creation answered belongs to the entry it was sent for.
     createUnknown = false;
+    epicMarkRefusal = null;
+    epicMarkErrors = false;
     // A confirmation opened for the entry that was shown does not carry to the one now addressed.
     abandonOpen = false;
+    // Nor does its draft: the cut, its read-back and its commit belong to the entry that was shown.
+    decomposition = null;
+    showDecomposition = false;
+    decompositionReadBack = null;
+    decompositionError = '';
+    decompositionCommitted = false;
+    decompositionAgreeChanged = false;
+    decompositionThen = null;
+    forgetEntryInput();
     void load(++entryGeneration);
+  }
+
+  /**
+   * Forgets what was typed, opened and answered for the entry that was shown: the forms of its
+   * sources, a question about a repository, the work it created and the last failure.
+   */
+  function forgetEntryInput(): void {
+    closeSourceForms();
+    pickerOpen = false;
+    documentModeOpen = false;
+    grantOpen = false;
+    grantRepository = '';
+    grantReference = '';
+    descriptionText = '';
+    issueReference = '';
+    issueError = '';
+    issueDeclined = '';
+    prReference = '';
+    prError = '';
+    lessons = [];
+    lessonsFailure = null;
+    actionError = '';
+    actFailure = null;
+    createdId = '';
+    createdTitle = '';
+    // The state and what was typed at ② Ready: the next entry is applied as a new one.
+    lastState = '';
+    readyTouched = false;
   }
 
   onDestroy(() => {
@@ -569,10 +708,6 @@
 
   async function load(generation: number): Promise<void> {
     const requestedEntryId = entryId;
-    // A mark saved by its retry says so where it was saved, not when an entry is opened again.
-    epicMarks = Object.fromEntries(
-      Object.entries(epicMarks).filter(([, mark]) => mark.progress !== 'saved'),
-    );
     loading = true;
     loadError = null;
     gateTimedOut = false;
@@ -586,8 +721,15 @@
         loadedEntryId = requestedEntryId;
         apply(resource);
         const project = resource.start.entry?.project_id ?? '';
-        if (project) {
-          runtimeStore.update((current) => ({ ...current, startProjectId: project }));
+        // The top bar titles the start from the store: it follows the entry, whatever kind the tab
+        // started last.
+        const entryKind = resource.start.entry?.kind;
+        if (project || entryKind) {
+          runtimeStore.update((current) => ({
+            ...current,
+            startProjectId: project || current.startProjectId,
+            startKind: entryKind ?? current.startKind,
+          }));
         }
         subscribeEntry(requestedEntryId);
       } else if (projectId) {
@@ -701,13 +843,19 @@
     }
   }
 
-  /** Asks for the entry's stream again on the person's word, with one more try of its own. */
+  /**
+   * Asks for the entry's stream again on the person's word, with one more try of its own, and reads
+   * the entry: what changed while no stream reported it is shown, and a read that fails says so.
+   * The act leaves with its notice, so the focus goes to the heading of the step.
+   */
   function retryEntryStream(): void {
     const id = entry?.entry_id;
     if (!id) return;
     streamLost = false;
     streamReopened = false;
     subscribeEntry(id);
+    void refresh(true);
+    void keepFocusOffThePage(pageRoot, STEP_CARD);
   }
 
   /**
@@ -847,13 +995,22 @@
    */
   async function focusNewField(panel: string): Promise<void> {
     await tick();
-    document
-      .querySelector<HTMLElement>(`[data-testid="${panel}"] :is(textarea, input)`)
-      ?.focus();
+    document.querySelector<HTMLElement>(`[data-testid="${panel}"] :is(textarea, input)`)?.focus();
+  }
+
+  /** Closes the form of every kind: one form is open at a time, the one chosen last. */
+  function closeSourceForms(): void {
+    addDescriptionOpen = false;
+    issueOpen = false;
+    prOpen = false;
+    localOpen = false;
+    lessonsOpen = false;
   }
 
   function addSource(sourceKind: string): void {
     actionError = '';
+    // The picker of documents is a dialog over the step, so the form under it stays.
+    if (sourceKind !== 'documents') closeSourceForms();
     switch (sourceKind) {
       case 'description':
         addDescriptionOpen = true;
@@ -871,10 +1028,10 @@
         void focusNewField('pr-panel');
         break;
       case 'local_changes':
-        void openLocalChanges();
+        openLocalChanges();
         break;
       case 'lesson':
-        void openLessons();
+        openLessons();
         break;
       default:
         break;
@@ -882,7 +1039,8 @@
   }
 
   async function addDescription(): Promise<void> {
-    if (!descriptionText.trim()) return;
+    // The key follows the button: neither sends while an act of the entry is on its way.
+    if (busy || !descriptionText.trim()) return;
     const result = await act('add_description', { text: descriptionText.trim() });
     if (result) {
       descriptionText = '';
@@ -898,11 +1056,22 @@
     await act(`retry:${sourceId}`);
   }
 
-  async function acceptSource(sourceId: string, reason: string): Promise<void> {
-    await act(`accept:${sourceId}`, { reason });
+  /**
+   * Accepts a flagged or an unscreened source with the person's reason.
+   *
+   * @param sourceId the source
+   * @param reason the reason typed for it
+   * @returns whether the source is accepted now: `false` where the act failed or the entry it
+   *   answered with still holds the source unaccepted, so the list keeps the reason in its form
+   */
+  async function acceptSource(sourceId: string, reason: string): Promise<boolean> {
+    const result = await act(`accept:${sourceId}`, { reason });
+    const accepted = result?.entry?.sources.find((source) => source.source_id === sourceId);
+    return accepted !== undefined && acceptedSource(accepted);
   }
 
   async function continueToReady(): Promise<void> {
+    if (!canContinue) return;
     await act('start');
   }
 
@@ -921,10 +1090,14 @@
     ) {
       documentsMode = 'copy';
       documentModeOpen = true;
+      // The documents wait for this answer: a form that stood open under the picker gives way to
+      // the question. What was typed in it stays and is there when its kind is chosen again.
+      closeSourceForms();
     }
   }
 
   async function chooseDocumentsMode(mode: 'copy' | 'move'): Promise<void> {
+    if (busy) return;
     const suffix = alwaysDocumentsMode ? '_always' : '';
     documentModeOpen = false;
     await act(`documents_mode:${mode}${suffix}`);
@@ -932,15 +1105,18 @@
 
   /**
    * @param reference the typed reference
+   * @param kind what the field it was typed in reads, which a bare number is taken for
    * @param remote the project's forge read, named so the caller's reactivity tracks it
    * @returns the reference's parts, or `null` where it names none
    */
   function referenceOf(
     reference: string,
+    kind: ForgeReferenceKind,
     remote: RemoteInfo | null = projectRemote,
   ): ReturnType<typeof readForgeReference> {
     return readForgeReference(
       reference,
+      kind,
       remote?.repository ?? '',
       remote?.forge ?? 'GitHub',
       remote?.baseUrl ?? 'https://github.com',
@@ -948,21 +1124,28 @@
   }
 
   async function submitIssue(): Promise<void> {
-    if (issueSubmitting) return;
+    if (busy || issueSubmitting || !issueReference.trim()) return;
     // The reference and the entry belong to the moment the operator submitted: a read that
     // answers later must neither take an edited reference nor post to an entry the view left.
     const target = entry?.entry_id ?? null;
     const reference = issueReference;
     issueSubmitting = true;
     issueError = '';
+    issueDeclined = '';
     try {
       // The comparison needs the project's own repository, so a read still in flight is awaited
       // rather than guessed from the project id.
       await (projectRemoteRead ?? Promise.resolve());
       if (target === null || entry?.entry_id !== target) return;
-      const parsed = referenceOf(reference, projectRemote);
+      // An act that started during the wait goes first: the reference stays in its form.
+      if (busy) return;
+      const parsed = referenceOf(reference, 'issue', projectRemote);
       if (!parsed) {
-        issueError = $t('start.cause.unknown_forge');
+        // An address of a pull request is no unknown forge: the field says what it is.
+        issueError =
+          forgeUrlKind(reference) === 'pull_request'
+            ? $t('start.issue.is_pull_request')
+            : $t('start.cause.unknown_forge');
         return;
       }
       if (!isOwnRepository(parsed.repository)) {
@@ -987,14 +1170,26 @@
   }
 
   async function addIssue(reference: string): Promise<void> {
-    issueOpen = false;
     issueError = '';
-    await act('add_issue', { reference });
+    // While the act is under way the reference is being sent: its field is held still, and leaving
+    // asks nothing about it.
+    issueSubmitting = true;
+    try {
+      // The form goes once the issue is in the entry, and its reference with it; after an act that
+      // failed it stays with its reference, which leaving then asks about again.
+      if (await act('add_issue', { reference })) {
+        issueOpen = false;
+        issueReference = '';
+      }
+    } finally {
+      issueSubmitting = false;
+    }
   }
 
   function refuseGrant(): void {
     grantOpen = false;
-    issueError = $t('start.cause.not_granted');
+    // The answer is the person's own, so the field says what follows from it and reports no error.
+    issueDeclined = grantRepository;
   }
 
   function grantIssue(): void {
@@ -1003,7 +1198,7 @@
   }
 
   async function submitPullRequest(): Promise<void> {
-    if (prSubmitting) return;
+    if (busy || prSubmitting || !prReference.trim()) return;
     prSubmitting = true;
     prError = '';
     // The reference and the entry belong to the moment the person submitted: a read that answers
@@ -1015,45 +1210,71 @@
       // rather than read as a forge this machine does not know.
       await (projectRemoteRead ?? Promise.resolve());
       if (target === null || entry?.entry_id !== target) return;
-      const parsed = referenceOf(reference, projectRemote);
+      // An act that started during the wait goes first: the reference stays in its form.
+      if (busy) return;
+      const parsed = referenceOf(reference, 'pull_request', projectRemote);
       if (!parsed) {
-        prError = $t('start.cause.unknown_forge');
+        // An address of an issue is no unknown forge: the field says what it is.
+        prError =
+          forgeUrlKind(reference) === 'issue'
+            ? $t('start.pr.is_issue')
+            : $t('start.cause.unknown_forge');
         return;
       }
-      prOpen = false;
-      await act('add_pull_request', { reference: parsed.url });
+      // The form goes once the pull request is in the entry: after an act that failed it stays
+      // with its reference, which leaving then still asks about.
+      if (await act('add_pull_request', { reference: parsed.url })) {
+        prOpen = false;
+        prReference = '';
+      }
     } finally {
       prSubmitting = false;
     }
   }
 
-  async function openLocalChanges(): Promise<void> {
+  /**
+   * Puts the focus on the heading of the panel a kind opened, whose content is still being read:
+   * the menu that had the focus closed, and the panel is where the person goes on.
+   *
+   * @param panel the test id of the panel
+   */
+  async function focusPanel(panel: string): Promise<void> {
+    await tick();
+    document.querySelector<HTMLElement>(`[data-testid="${panel}"] h3`)?.focus();
+  }
+
+  function openLocalChanges(): void {
     localOpen = true;
-    localLoading = true;
-    localPreview = null;
-    try {
-      localPreview = await apiClient.previewLocalChanges(currentProject);
-    } catch (e) {
-      actionError = messageOf(e);
-    } finally {
-      localLoading = false;
-    }
+    void focusPanel('local-changes-panel');
   }
 
-  async function addLocalChanges(): Promise<void> {
+  async function addLocalChanges(previewId: string | undefined): Promise<void> {
     localOpen = false;
-    await act('add_local_changes', { preview_id: localPreview?.preview_id });
+    await act('add_local_changes', { preview_id: previewId });
   }
 
-  async function openLessons(): Promise<void> {
+  function openLessons(): void {
     lessonsOpen = true;
+    void focusPanel('lessons-panel');
+    void readLessons();
+  }
+
+  /** Reads the lessons no plan has taken yet, for the entry that is addressed now. */
+  async function readLessons(): Promise<void> {
+    // The entry the read is for: an answer that returns to another entry is not its list.
+    const generation = entryGeneration;
+    const read = ++lessonsRead;
+    const current = (): boolean =>
+      !destroyed && generation === entryGeneration && read === lessonsRead;
     lessonsLoading = true;
+    lessonsFailure = null;
     try {
-      lessons = await apiClient.getUnclaimedLessons(currentProject);
+      const list = await apiClient.getUnclaimedLessons(currentProject);
+      if (current()) lessons = list;
     } catch (e) {
-      actionError = messageOf(e);
+      if (current()) lessonsFailure = errorCodeOf(e);
     } finally {
-      lessonsLoading = false;
+      if (current()) lessonsLoading = false;
     }
   }
 
@@ -1085,7 +1306,8 @@
   }
 
   async function create(): Promise<void> {
-    if (!entry?.entry_id || busy) return;
+    // Nothing starts without a title: Enter in the empty field is the same press as the act.
+    if (!entry?.entry_id || busy || readyTitleMissing) return;
     // The entry the press was made on: the waits below can outlast it, and a start that waited
     // for one entry's proposal is never sent to the entry that was opened meanwhile.
     const pressedOn = entry.entry_id;
@@ -1114,94 +1336,28 @@
     if (ready?.id_editable) {
       body[epic ? 'epic_slug' : 'plan_slug'] = readyId;
     }
-    const askedId = (ready?.id_editable ? readyId : (ready?.plan_id ?? '')).trim();
-    const before = epicMarks[pressedOn] ?? null;
-    if (mark) noteEpicMark(pressedOn, { mark, refusal: null, progress: 'sending' });
+    // The mark travels with the start: `create` takes it as `mark`, and no second act sets it.
+    if (mark) body.mark = mark;
+    epicMarkRefusal = null;
     const result = await act('create', body);
     if (!result) {
-      // The epic may exist although no answer came: the mark stays with its entry. A start the
-      // runtime refused created none, which leaves what an earlier start of the entry still owes.
-      if (mark) {
-        noteEpicMark(
-          pressedOn,
-          isRefusal(actFailure) ? before : { mark, askedId, refusal: null, progress: 'owed' },
-        );
+      const refusal = identityMarkRefusalOf(actFailure);
+      if (refusal && stillPressedOn()) {
+        // Nothing was created. The field names the holder and the free pairs, in place of the line
+        // of a failed act.
+        epicMarkRefusal = refusal;
+        actionError = '';
       }
       return;
     }
     if (result.commit_refused) {
-      noteEpicMark(pressedOn, null);
       // Nothing was created: the step stands with the cause. What was typed stays, but an id that was
       // itself refused gives way to the free one the runtime proposes.
       if (refusesId(result.commit_refused)) readyId = result.ready?.plan_id ?? readyId;
       return;
     }
-    const work = committedWork(result);
-    if (work === null) {
-      // The epic may exist here too: the mark is offered once the entry reads as started.
-      if (mark) noteEpicMark(pressedOn, { mark, askedId, refusal: null, progress: 'owed' });
+    if (committedWork(result) === null) {
       createUnknown = true;
-      return;
-    }
-    // The mark's write can outlast the entry too: what is still owed is noted for the entry the epic
-    // was started on, never for the one that was opened meanwhile.
-    if (mark) noteEpicMark(pressedOn, await setStartedEpicMark(work.id, mark));
-  }
-
-  /**
-   * @param id the entry a mark was chosen for
-   * @param mark the mark and how far it is, or `null` once nothing is left to do
-   */
-  function noteEpicMark(id: string, mark: EpicMark | null): void {
-    const { [id]: _, ...others } = epicMarks;
-    epicMarks = mark ? { ...others, [id]: mark } : others;
-  }
-
-  /** The opening of each entry's started step in which its mark was sent last, by the entry. */
-  const epicMarkSentIn = new Map<string, number>();
-
-  /**
-   * @param id the entry the started step stands on
-   * @returns takes the mark the runtime keeps after that step's retry, whichever entry is open then.
-   *   The step the retry was pressed on says that it is saved; one opened since offers no mark more,
-   *   unless a mark was sent from there too: that later save says itself how it ends
-   */
-  function epicMarkSavedOn(id: string): (mark: IdentityMarkRecord) => void {
-    const generation = entryGeneration;
-    return (mark) => {
-      if (epicMarkSentIn.get(id) !== generation) return;
-      noteEpicMark(
-        id,
-        generation === entryGeneration ? { mark, refusal: null, progress: 'saved' } : null,
-      );
-    };
-  }
-
-  /**
-   * Sets the mark of the epic the start created. The entry's `create` link carries no mark, so the
-   * mark follows with its own act; the runtime assigns none by itself. A mark it does not take
-   * leaves the epic started, and the started step offers the fields again.
-   *
-   * The write is addressed to the epic that was created and is never repeated as a start. It
-   * changes nothing of what the view shows: its caller notes what is owed, for the entry the start
-   * was pressed on only.
-   *
-   * @param epicId the epic the start created
-   * @param mark the mark ② Ready showed
-   * @returns the mark that is still owed with the refusal it met, or `null` once it is written
-   */
-  async function setStartedEpicMark(
-    epicId: string,
-    mark: IdentityMarkRecord,
-  ): Promise<EpicMark | null> {
-    busy = true;
-    try {
-      await apiClient.setEpicMark(epicId, mark);
-      return null;
-    } catch (e) {
-      return { mark, refusal: identityMarkRefusalOf(e), progress: 'owed' };
-    } finally {
-      busy = false;
     }
   }
 
@@ -1212,6 +1368,9 @@
     // and the operator stays where the entry still is.
     const result = await act('abandon');
     if (result) {
+      // The entry is gone and what was typed for it with it: this leave is meant and asks nothing.
+      forgetEntryInput();
+      await tick();
       navigateTo('projects');
     }
   }
@@ -1230,12 +1389,66 @@
     await act(`adopt:${epicId}`);
   }
 
+  /**
+   * The order of the answers that bring the draft: of the reads and of the instructions alike.
+   * A revision orders two cuts; within one revision, which an instruction keeps, only a request
+   * sent after the shown cut had arrived is the later one.
+   */
+  const cutOrder = createCutOrder();
+  /** Counts the cuts that were shown: a read that fails after a newer one says nothing of it. */
+  let cutsShown = 0;
+
+  /**
+   * Shows the cut an answer brought where it is the later one. Where nothing orders it against
+   * the cut that is shown, the page keeps what it shows and reads the cut again: that read is sent
+   * after both.
+   *
+   * @param arrived the cut the answer brought
+   * @param sent the mark the request took when it was sent
+   * @returns whether the cut is shown now
+   */
+  function takeCut(arrived: EpicDecomposition, sent: number): boolean {
+    const verdict = cutOrder.judge(decomposition, arrived, sent);
+    if (verdict === 'replace') {
+      decomposition = arrived;
+      cutsShown += 1;
+      return true;
+    }
+    if (verdict === 'read-again') void loadDecomposition();
+    return false;
+  }
+
   async function loadDecomposition(): Promise<void> {
     showDecomposition = true;
     decompositionError = '';
+    // The epic and the entry the read is for: an answer that returns to another one is dropped.
+    // The entry is the addressed one, by its generation: the entry that is shown still names the
+    // one before while the read of the addressed one is on its way.
+    const forEpic = createdId;
+    const generation = entryGeneration;
+    const current = (): boolean =>
+      !destroyed && generation === entryGeneration && createdId === forEpic;
+    const sent = cutOrder.sent();
+    const shownBefore = cutsShown;
     try {
-      decomposition = await apiClient.getDecomposition(currentProject, createdId);
+      const read = await apiClient.getDecomposition(currentProject, forEpic);
+      if (!current()) return;
+      // An older cut than the one shown is dropped, whichever answer arrived first; one that
+      // nothing orders against the shown one is read again.
+      if (!takeCut(read, sent)) return;
+      if (
+        read.status === 'commit' &&
+        chatStoreKey === subjectKeyFor({ kind: 'decomposition', id: createdId })
+      ) {
+        // The cut is committed and no draft any more: the store of its chat goes before the
+        // page turns to another one, and the address stops naming the chat that was the draft's.
+        dropChatStore();
+        if (!destroyed && chatOpen) setChatOpen(false);
+      }
     } catch (e) {
+      // A read that fails after a newer answer brought the draft is overtaken: its failure says
+      // nothing about the draft that is shown.
+      if (!current() || cutsShown !== shownBefore) return;
       decompositionError = messageOf(e);
     }
   }
@@ -1247,16 +1460,22 @@
   ): Promise<void> {
     busy = true;
     decompositionError = '';
+    // The entry the instruction is for: an answer that returns to another entry changes nothing
+    // there.
+    const generation = entryGeneration;
     try {
       // The cut the instruction starts from: a removal or an addition is found by walking it and
       // the answer, so a null-plan instruction reads its changed plan back too.
       const beforeCut = decomposition;
+      const sent = cutOrder.sent();
       const result = await apiClient.instructDecomposition(currentProject, createdId, {
         plan_id: planId,
         instruction,
         action,
       });
-      decomposition = result;
+      if (destroyed || generation !== entryGeneration) return;
+      // The answer of an instruction that a newer cut overtook does not replace that cut.
+      takeCut(result, sent);
       let changed: ChangedPlan | null = null;
       if (planId) {
         changed = {
@@ -1271,6 +1490,7 @@
         decompositionReadBack = changed;
       }
     } catch (e) {
+      if (destroyed || generation !== entryGeneration) return;
       decompositionError = messageOf(e);
     } finally {
       busy = false;
@@ -1282,16 +1502,63 @@
     void loadDecomposition();
   }
 
+  /**
+   * Agrees to the draft on screen. Only the draft the person sees is committed
+   * (`starting-work.adoc#decomposition`): the draft is checked first, and where the checked draft
+   * holds other plans than the one shown at the click, it is shown, one line says so, and nothing
+   * is committed until the person agrees to what is shown now.
+   */
   async function commitDecomposition(): Promise<void> {
+    const agreedTo = decomposition;
+    if (agreedTo === null) return;
     busy = true;
     decompositionError = '';
+    decompositionAgreeChanged = false;
+    // The entry the commit is for: an answer that returns to another entry changes nothing there.
+    const generation = entryGeneration;
     try {
+      const sent = cutOrder.sent();
+      const checked = await apiClient.checkDecomposition(currentProject, createdId);
+      if (destroyed || generation !== entryGeneration) return;
+      const shown = takeCut(checked, sent);
+      if (!shown || !sameCutPlans(agreedTo, checked)) {
+        decompositionAgreeChanged = true;
+        return;
+      }
+      // A check that fails now holds the act back as the draft's own checks do: it is on screen.
+      if (checked.findings.some((finding) => finding.severity === 'error')) return;
       await apiClient.commitDecomposition(currentProject, createdId);
+      if (destroyed || generation !== entryGeneration) return;
       decompositionCommitted = true;
+      void readWhatFollows(generation, decomposition);
+      // A committed draft has no chat: its store and its stream go, and the address stops naming
+      // a chat.
+      dropChatStore();
+      if (chatOpen) setChatOpen(false);
     } catch (e) {
+      if (destroyed || generation !== entryGeneration) return;
       decompositionError = messageOf(e);
     } finally {
       busy = false;
+    }
+  }
+
+  /**
+   * Reads the epic whose cut was agreed, for the line after `committed`; what the line says is the
+   * one rule of `whatFollowsTheCommit`, which the decomposition's own page reads too. A failed read
+   * leaves the line out.
+   *
+   * @param generation the entry the commit was for
+   * @param cut the agreed draft
+   */
+  async function readWhatFollows(generation: number, cut: EpicDecomposition | null): Promise<void> {
+    if (cut === null) return;
+    try {
+      const epic = await apiClient.getEpicResource(createdId);
+      if (destroyed || generation !== entryGeneration) return;
+      decompositionThen = whatFollowsTheCommit(epic, cut);
+    } catch {
+      // The cut is committed; what the epic does next is said on the epic.
     }
   }
 
@@ -1326,22 +1593,25 @@
   function recipeUnavailable(recipe: RecipeRef): boolean {
     return recipe.parameters.some((parameter) => !parameter.available);
   }
-
-  /** The recipe the step's one primary act chooses: the first the project can run. */
-  $: primaryRecipeKey = recipes.find((candidate) => !recipeUnavailable(candidate))?.key ?? '';
 </script>
 
 {#snippet sidePane()}
   <div class="start-view__chat" data-testid="start-chat">
     {#if chatStore}
       <Chat
-        subject={{
-          kind: 'entry' as const,
-          id: entry?.entry_id ?? '',
-          title: entry?.title || entry?.entry_id || '',
-        }}
+        subject={draftShown
+          ? {
+              kind: 'decomposition' as const,
+              id: createdId,
+              title: createdTitle || createdId,
+            }
+          : {
+              kind: 'entry' as const,
+              id: entry?.entry_id ?? '',
+              title: entry?.title || entry?.entry_id || '',
+            }}
         project={currentProject || null}
-        scope="entry"
+        scope={draftShown ? 'draft' : 'entry'}
         archive={false}
         store={chatStore}
         turnId={$runtimeStore.chatTurn}
@@ -1352,6 +1622,8 @@
   </div>
 {/snippet}
 
+<UnsavedChangesGuard dirty={typedAndNotSent} />
+
 <div
   class="start-view"
   class:start-view--chat={chatDocked}
@@ -1360,7 +1632,7 @@
 >
   {#if streamLost && step !== 'error'}
     <ErrorState
-      code="stream_offline"
+      code="entry_stream_offline"
       actionLabel={$t('web.stream.retry')}
       onAct={retryEntryStream}
       compact
@@ -1373,7 +1645,7 @@
     side={entry !== null ? sidePane : undefined}
   >
     <div slot="steps" class="start-view__steps" data-testid="start-step-trail">
-      <h1 class="sr-only">
+      <h1 class="start-view__title">
         {$t(
           currentProject
             ? epic
@@ -1403,8 +1675,7 @@
               >
               <span
                 class="start-view__step"
-                data-testid={trailStep.current ? 'start-step' : undefined}
-                >{$t(trailStep.key)}</span
+                data-testid={trailStep.current ? 'start-step' : undefined}>{$t(trailStep.key)}</span
               >
             </span>
           {/each}
@@ -1439,6 +1710,7 @@
         {/if}
         <ErrorState
           code={loadError}
+          params={{ project_id: currentProject || '…' }}
           titleLevel={2}
           announce={loadError === 'timeout' || completedReads > 0 || retried}
         />
@@ -1446,23 +1718,20 @@
     {:else if step === 'refused' && state?.refusal}
       {@const refusal = state.refusal}
       <section class="start-view__panel" data-testid="start-refused">
-        <h2 class="start-view__subtitle">{$t('start.step.sources')}</h2>
+        <h2 class="start-view__subtitle">
+          {$t('start.gate.title', {
+            scope: refusal.reason === 'machine_not_onboarded' ? 'machine' : 'project',
+          })}
+        </h2>
         <p class="start-view__gate">{refusalText(refusal)}</p>
       </section>
     {:else if step === 'choose'}
       <section class="start-view__panel" data-testid="start-choose">
         <h2 class="start-view__subtitle">{$t('start.choose.title')}</h2>
         <div class="start-view__choices">
+          <!-- The two ways on stand in the foot of the card, as every way on from a step does. -->
           <div class="start-view__choice" data-testid="choice-sources">
             <h3 class="start-view__card-title">{$t('start.mode.sources')}</h3>
-            <Button
-              variant="primary"
-              data-testid="choose-sources"
-              disabled={busy}
-              on:click={() => void act('sources')}
-            >
-              {$t('start.choose.sources_act')}
-            </Button>
           </div>
           <div class="start-view__choice" data-testid="choice-recipe">
             <h3 class="start-view__card-title">{$t('start.mode.recipe')}</h3>
@@ -1471,18 +1740,6 @@
                 {$t('start.choose.no_recipe', { project: currentProject })}
               </p>
             {/if}
-            <Button
-              variant="secondary"
-              data-testid="choose-recipe"
-              disabled={busy || recipes.length === 0}
-              showReason={false}
-              disabledReason={recipes.length === 0
-                ? $t('start.choose.no_recipe', { project: currentProject })
-                : undefined}
-              on:click={() => void act('recipe')}
-            >
-              {$t('start.choose.recipe_act')}
-            </Button>
           </div>
         </div>
       </section>
@@ -1499,26 +1756,31 @@
               <li class="start-view__recipe list-row" data-testid={`recipe-${recipe.key}`}>
                 <span class="start-view__recipe-name">{recipe.name}</span>
                 <span class="start-view__recipe-description">{recipe.description}</span>
-                <span class="start-view__recipe-origin">{recipe.origin}</span>
+                <span class="start-view__recipe-origin">
+                  {$t('start.recipe.from', { origin: recipe.origin })}
+                </span>
                 {#if recipeUnavailable(recipe)}
                   <span class="start-view__error" data-testid={`recipe-unavailable-${recipe.key}`}>
-                    {#each recipe.parameters as parameter}
-                      {$t('start.recipe.no_option', {
-                        parameter: parameter.name,
-                        reason: parameter.reason ?? $t('start.recipe.no_module'),
-                      })}
+                    {#each recipe.parameters.filter((one) => !one.available) as parameter (parameter.name)}
+                      <span class="start-view__recipe-reason">
+                        {$t('start.recipe.no_option', {
+                          parameter: parameter.name,
+                          reason: parameter.reason ?? $t('start.recipe.no_module'),
+                        })}
+                      </span>
                     {/each}
                   </span>
                 {/if}
-                <Button
-                  variant={recipe.key === primaryRecipeKey ? 'primary' : 'secondary'}
-                  data-testid={`recipe-choose-${recipe.key}`}
-                  aria-label={`${$t('start.choose.recipe_act')} ${recipe.name}`}
-                  disabled={busy || recipeUnavailable(recipe)}
-                  on:click={() => void chooseRecipe(recipe)}
-                >
-                  {$t('start.choose.recipe_act')}
-                </Button>
+                <span class="start-view__recipe-act">
+                  <Button
+                    variant="secondary"
+                    data-testid={`recipe-choose-${recipe.key}`}
+                    disabled={busy || recipeUnavailable(recipe)}
+                    on:click={() => void chooseRecipe(recipe)}
+                  >
+                    {$t('start.recipe.use', { recipe: recipe.name })}
+                  </Button>
+                </span>
               </li>
             {/each}
           </ul>
@@ -1546,6 +1808,8 @@
         kind={epic ? 'epic' : 'plan'}
         epicAutoStart={ready?.epic_auto_start ?? null}
         epicAutoStartOrigin={ready?.epic_auto_start_origin ?? null}
+        parallelizationScope={ready?.parallelization_scope ?? null}
+        overlapMaxFiles={ready?.overlap_max_files ?? null}
         {busy}
         onTitle={(value) => {
           readyTouched = true;
@@ -1558,13 +1822,21 @@
         onSubmit={create}
       />
       {#if epic && currentProject}
-        <section class="start-view__identity" data-testid="ready-mark">
+        <!-- A field of the mark the person changed is unsaved text of this step. The proposal the
+             page writes into the fields raises no event, so it is never counted as an edit. -->
+        <section
+          class="start-view__identity"
+          data-testid="ready-mark"
+          on:input={() => (readyTouched = true)}
+          on:change={() => (readyTouched = true)}
+        >
           <h3 class="start-view__identity-title">{$t('common.mark.title')}</h3>
           <IdentityMarkChoice
             bind:this={markChoice}
             subject="epic"
             projectId={currentProject}
             title={readyTitle}
+            refusal={epicMarkRefusal}
             showErrors={epicMarkErrors}
             disabled={busy}
             testid="ready-mark-field"
@@ -1581,38 +1853,16 @@
         <p class="start-view__started" data-testid="started-title">
           {$t('start.started.title', { name: createdTitle || createdId })}
         </p>
-        {#if epic && epicMark && epicMarkOffered}
-          <section class="start-view__identity" data-testid="started-mark">
-            <h3 class="start-view__identity-title">{$t('common.mark.title')}</h3>
-            {#key entry?.entry_id}
-              <IdentityMarkEditor
-                subject="epic"
-                projectId={currentProject}
-                epicId={createdId}
-                title={createdTitle}
-                current={epicMark.mark}
-                refused={epicMark.refusal}
-                failed={!epicMark.refusal && epicMark.progress === 'owed'}
-                onsaving={() => epicMarkSentIn.set(entry?.entry_id ?? '', entryGeneration)}
-                onsaved={epicMarkSavedOn(entry?.entry_id ?? '')}
-                testid="started-mark-editor"
-              />
-            {/key}
-          </section>
-        {/if}
       </section>
     {:else if step === 'decomposition'}
       {#if decompositionCommitted}
         <section class="start-view__panel" data-testid="decomposition-committed">
           <p>{$t('start.decomposition.committed')}</p>
-          <p class="start-view__hint" data-testid="decomposition-then">
-            {$t('start.decomposition.then', {
-              mode: 'manual',
-              plans: createdTitle,
-              running: 0,
-              scope: ready?.parallelization_scope ?? 1,
-            })}
-          </p>
+          {#if decompositionThen}
+            <p class="start-view__hint" data-testid="decomposition-then">
+              {$t('start.decomposition.then', { ...decompositionThen })}
+            </p>
+          {/if}
         </section>
       {:else if decomposition}
         <DecompositionReviewView
@@ -1631,14 +1881,22 @@
           onDiscard={discardReadBack}
           onDraftAgain={(instruction) => void instructDecomposition(null, instruction, 'rewrite')}
           onAgree={commitDecomposition}
-          onChat={() => setChatOpen(true)}
+          onChat={openChat}
+          chatCount={chatHiddenReplies}
         />
+        {#if decompositionAgreeChanged}
+          <p class="start-view__hint" role="status" data-testid="decomposition-agree-changed">
+            {$t('decomposition.agree_changed')}
+          </p>
+        {/if}
         {#if decompositionError}
-          <p class="start-view__error" data-testid="decomposition-error">{decompositionError}</p>
+          <p class="start-view__error" role="alert" data-testid="decomposition-error">
+            {decompositionError}
+          </p>
         {/if}
       {:else if decompositionError}
         <div class="start-view__error" data-testid="decomposition-error">
-          <p>{decompositionError}</p>
+          <p role="alert">{decompositionError}</p>
           <Button
             variant="secondary"
             data-testid="decomposition-retry"
@@ -1684,9 +1942,10 @@
           onRetry={retrySource}
           onAccept={acceptSource}
           onChat={openStartChat}
+          onUnsentChange={(hasText) => (acceptReasonTyped = hasText)}
         />
 
-        {#if addDescriptionOpen || (entry?.sources.length ?? 0) === 0}
+        {#if addDescriptionOpen || (noSourceYet && !otherFormOpen)}
           <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
           <form
             class="start-view__panel"
@@ -1696,6 +1955,7 @@
             on:keyup={descriptionKeyboard.keyup}
             on:compositionend={descriptionKeyboard.compositionend}
           >
+            <h3 class="start-view__card-title">{$t('start.source.description')}</h3>
             <TextArea
               label={$t('start.field.prompt')}
               bind:value={descriptionText}
@@ -1715,6 +1975,11 @@
               >
                 {$t('start.source.add_act')}
               </Button>
+              {#if !noSourceYet}
+                <Button variant="ghost" on:click={closeSourceForms}>
+                  {$t('start.source.not_now')}
+                </Button>
+              {/if}
             </div>
           </form>
         {/if}
@@ -1729,11 +1994,13 @@
             on:keyup={issueKeyboard.keyup}
             on:compositionend={issueKeyboard.compositionend}
           >
+            <h3 class="start-view__card-title">{$t('start.source.issue')}</h3>
             <TextField
               label={$t('start.issue.field')}
               bind:value={issueReference}
               hint={issueHint}
               error={issueError}
+              readonly={issueSubmitting}
               testid="issue-input"
             />
             <div class="start-view__actions">
@@ -1742,9 +2009,15 @@
                 variant="secondary"
                 data-testid="issue-submit"
                 aria-label={`${$t('start.source.add_act')} ${$t('start.source.issue')}`}
-                disabled={busy || issueSubmitting}
+                disabled={busy || issueSubmitting || !issueReference.trim()}
+                disabledReason={issueReference.trim()
+                  ? undefined
+                  : $t('start.source.type_reference')}
               >
                 {$t('start.source.add_act')}
+              </Button>
+              <Button variant="ghost" on:click={closeSourceForms}>
+                {$t('start.source.not_now')}
               </Button>
             </div>
           </form>
@@ -1760,10 +2033,12 @@
             on:keyup={prKeyboard.keyup}
             on:compositionend={prKeyboard.compositionend}
           >
+            <h3 class="start-view__card-title">{$t('start.source.pull_request')}</h3>
             <TextField
               label={$t('start.pr.field')}
               bind:value={prReference}
               error={prError}
+              readonly={prSubmitting}
               testid="pr-input"
             />
             <div class="start-view__actions">
@@ -1772,15 +2047,19 @@
                 variant="secondary"
                 data-testid="pr-submit"
                 aria-label={`${$t('start.source.add_act')} ${$t('start.source.pull_request')}`}
-                disabled={busy}
+                disabled={busy || prSubmitting || !prReference.trim()}
+                disabledReason={prReference.trim() ? undefined : $t('start.source.type_reference')}
               >
                 {$t('start.source.add_act')}
+              </Button>
+              <Button variant="ghost" on:click={closeSourceForms}>
+                {$t('start.source.not_now')}
               </Button>
             </div>
           </form>
         {/if}
 
-        {#if documentModeOpen}
+        {#if documentsQuestionShown}
           <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
           <form
             class="start-view__panel"
@@ -1814,72 +2093,51 @@
 
         {#if localOpen}
           <section class="start-view__panel" data-testid="local-changes-panel">
-            {#if localLoading}
-              <p class="start-view__status">{$t('start.state.checking')}</p>
-            {:else if localPreview}
-              <p class="start-view__hint" data-testid="local-changes-summary">
-                {localPreview.changed_files.length} · {localPreview.branch}
-              </p>
-              <ul class="start-view__files list-rows">
-                {#each localPreview.changed_files as file}
-                  <li class="list-row start-view__file">
-                    <PathText path={file.path} />
-                    <span class="start-view__file-size">· +{file.additions} −{file.deletions}</span>
-                  </li>
-                {/each}
-              </ul>
-              {#if !localPreview.eligible}
-                <p class="start-view__error" data-testid="local-changes-ineligible">
-                  {$t('start.sources.local_changes_landing', {
-                    landing: displayUnit(localPreview.landing, $t),
-                  })}
-                </p>
-              {/if}
-              <div class="start-view__actions">
-                <Button
-                  variant="secondary"
-                  data-testid="local-changes-add"
-                  disabled={busy || !localPreview.eligible}
-                  on:click={addLocalChanges}
-                >
-                  {$t('start.local_changes.add')}
-                </Button>
+            <h3 class="start-view__card-title" tabindex="-1">
+              {$t('start.source.local_changes')}
+            </h3>
+            <LocalChangesDiffPreview projectId={currentProject}>
+              <div class="start-view__actions" slot="acts" let:preview let:ineligibleSentence>
+                {#if preview}
+                  <Button
+                    variant="secondary"
+                    data-testid="local-changes-add"
+                    disabled={busy || !preview.eligible}
+                    disabledReason={preview.eligible ? undefined : ineligibleSentence}
+                    showReason={false}
+                    on:click={() => void addLocalChanges(preview.preview_id)}
+                  >
+                    {$t('start.local_changes.add')}
+                  </Button>
+                {/if}
                 <Button
                   variant="ghost"
                   data-testid="local-changes-close"
                   on:click={() => (localOpen = false)}
                 >
-                  {$t('start.local_changes.not_now')}
+                  {$t('start.source.not_now')}
                 </Button>
               </div>
-            {/if}
+            </LocalChangesDiffPreview>
           </section>
         {/if}
 
         {#if lessonsOpen}
           <section class="start-view__panel" data-testid="lessons-panel">
-            {#if lessonsLoading}
-              <p class="start-view__status">{$t('start.state.checking')}</p>
-            {:else if lessons.length === 0}
-              <p class="start-view__hint">{$t('start.sources.no_lessons')}</p>
-            {:else}
-              <ul class="start-view__lessons list-rows">
-                {#each lessons as lesson (lesson.lesson_id)}
-                  <li>
-                    <span>{lesson.title}</span>
-                    <Button
-                      variant="secondary"
-                      data-testid={`lesson-select-${lesson.lesson_id}`}
-                      aria-label={`${$t('start.source.add_act')} ${lesson.title}`}
-                      disabled={busy}
-                      on:click={() => void chooseLesson(lesson)}
-                    >
-                      {$t('start.source.add_act')}
-                    </Button>
-                  </li>
-                {/each}
-              </ul>
-            {/if}
+            <h3 class="start-view__card-title" tabindex="-1">{$t('start.lesson.open')}</h3>
+            <LessonPicker
+              {lessons}
+              loading={lessonsLoading}
+              failure={lessonsFailure}
+              {busy}
+              onSelect={(lesson) => void chooseLesson(lesson)}
+              onRetry={() => void readLessons()}
+            />
+            <div class="start-view__actions">
+              <Button variant="ghost" on:click={closeSourceForms}>
+                {$t('start.source.not_now')}
+              </Button>
+            </div>
           </section>
         {/if}
       </section>
@@ -1901,7 +2159,7 @@
     {/if}
 
     {#if actionError}
-      <p class="start-view__error" data-testid="start-action-error">
+      <p class="start-view__error" role="alert" data-testid="start-action-error">
         {$t('start.error', { cause: actionError })}
       </p>
     {/if}
@@ -1935,6 +2193,20 @@
             },
           ]}
         />
+        {#if step === 'choose'}
+          <Button
+            variant="secondary"
+            data-testid="choose-recipe"
+            disabled={busy || recipes.length === 0}
+            showReason={false}
+            disabledReason={recipes.length === 0
+              ? $t('start.choose.no_recipe', { project: currentProject })
+              : undefined}
+            on:click={() => void act('recipe')}
+          >
+            {$t('start.choose.recipe_act')}
+          </Button>
+        {/if}
       {:else if step === 'started'}
         <!-- Every way on from the started work stands in the card's foot, beside "Follow it". -->
         <Button
@@ -1970,14 +2242,21 @@
         >
           {$t('common.action.retry')}
         </Button>
+      {:else if step === 'choose'}
+        <Button
+          variant="primary"
+          data-testid="choose-sources"
+          disabled={busy}
+          on:click={() => void act('sources')}
+        >
+          {$t('start.choose.sources_act')}
+        </Button>
       {:else if step === 'sources'}
         <Button
           variant="primary"
           data-testid="source-continue"
-          disabled={busy || !(entry?.can_continue ?? false)}
-          disabledReason={(entry?.can_continue ?? false)
-            ? undefined
-            : $t('start.sources.waits', { count: waitingSources })}
+          disabled={busy || !canContinue}
+          disabledReason={canContinue ? undefined : continueWaits}
           on:click={continueToReady}
         >
           {$t('start.sources.continue')}
@@ -1993,7 +2272,15 @@
           {$t('start.sources.continue')}
         </Button>
       {:else if step === 'ready'}
-        <Button variant="primary" data-testid="ready-start" disabled={busy} on:click={create}>
+        <Button
+          variant="primary"
+          data-testid="ready-start"
+          disabled={busy || readyTitleMissing}
+          disabledReason={readyTitleMissing
+            ? $t('start.ready.title_missing', { kind: epic ? 'epic' : 'plan' })
+            : undefined}
+          on:click={create}
+        >
           {$t(
             ready?.recipe
               ? 'start.recipe.run'
@@ -2003,12 +2290,7 @@
           )}
         </Button>
       {:else if step === 'started'}
-        <Button
-          variant="primary"
-          data-testid="started-follow"
-          disabled={busy}
-          on:click={follow}
-        >
+        <Button variant="primary" data-testid="started-follow" disabled={busy} on:click={follow}>
           {$t('start.started.follow')}
         </Button>
       {:else if step === 'refused' && state?.refusal}
@@ -2071,6 +2353,16 @@
     gap: var(--space-2);
     font-size: var(--text-sm);
     color: var(--color-text-muted);
+  }
+
+  /* The title stands above the steps, on a line of its own, and breaks rather than being cut. */
+  .start-view__title {
+    flex-basis: 100%;
+    margin: 0;
+    font-size: var(--text-xl);
+    font-weight: var(--weight-semibold);
+    color: var(--color-text-primary);
+    overflow-wrap: anywhere;
   }
 
   .start-view__step {
@@ -2224,9 +2516,7 @@
     overflow-wrap: anywhere;
   }
 
-  .start-view__recipes,
-  .start-view__lessons,
-  .start-view__files {
+  .start-view__recipes {
     list-style: none;
     margin: 0;
     padding: 0;
@@ -2235,9 +2525,7 @@
     gap: 0;
   }
 
-  .start-view__recipe,
-  .start-view__lessons li,
-  .start-view__files li {
+  .start-view__recipe {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -2248,15 +2536,9 @@
     border-radius: 0;
   }
 
-  /* A changed file stays on one line: its path gives way in the middle, its size keeps its width. */
-  .start-view__files li.start-view__file {
-    flex-wrap: nowrap;
-    min-inline-size: 0;
-  }
-
-  .start-view__file-size {
-    flex: 0 0 auto;
-    white-space: nowrap;
+  /* The act of a row stands at its end, at the same place in every row. */
+  .start-view__recipe-act {
+    margin-inline-start: auto;
   }
 
   .start-view__recipe-name {
@@ -2267,6 +2549,10 @@
   .start-view__recipe-origin {
     color: var(--color-text-muted);
     font-size: var(--text-sm);
+  }
+
+  .start-view__recipe-reason {
+    display: block;
   }
 
   .start-view__gate {

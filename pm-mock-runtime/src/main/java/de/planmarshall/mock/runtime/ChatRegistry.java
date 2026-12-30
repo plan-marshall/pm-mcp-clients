@@ -309,14 +309,20 @@ final class ChatRegistry {
 
     /**
      * A proposal applied in a chat, handed to the hook that changes its subject's resource: an entry's
-     * description, or an epic's staged rows or decomposition draft. The start a follow-up plan of ended
-     * work opens is not the hook's: {@link ChatFacts#openFollowUp} opens it.
+     * description, an epic's staged rows or decomposition draft, or one item of a register of its review.
+     * The start a follow-up plan of ended work opens is not the hook's: {@link ChatFacts#openFollowUp}
+     * opens it.
      *
      * @param subject what the chat is about
+     * @param below   the path below the epic of what a chat a state of the epic calls is about (its
+     *                decomposition, a register, or a register and one of its items), or {@code null} for
+     *                a chat about the subject itself
      * @param kind    the kind of change
      * @param after   the text after the change, or {@code null}
+     * @param origin  the chat and the turn of the proposal, which the change records as its origin
      */
-    record AppliedProposal(ChatSubject subject, ProposalKind kind, @Nullable String after) {
+    record AppliedProposal(ChatSubject subject, @Nullable String below, ProposalKind kind, @Nullable String after,
+    ChatOrigin origin) {
     }
 
     /**
@@ -425,6 +431,9 @@ final class ChatRegistry {
         };
         if (outcome == null) {
             return false;
+        }
+        if (outcome.first() != null) {
+            outcome.first().run();
         }
         publishEvents(outcome.events());
         if (outcome.then() != null) {
@@ -1878,8 +1887,8 @@ final class ChatRegistry {
         if (chat.state != ChatStatus.REPLY) {
             chat.state = ChatStatus.TURN;
         }
-        return new Outcome(200, chat.toResource(chat.turns.size()).toMap(), List.of(answered),
-                applyHook(owner(chat.subject, chat.stream), chat.proposal));
+        return new Outcome(200, chat.toResource(chat.turns.size()).toMap(), List.of(answered), null,
+                applyHook(chat, chat.proposal));
     }
 
     /**
@@ -2024,12 +2033,17 @@ final class ChatRegistry {
      * @return the call of the hook that changes the subject's resource when the proposal is applied, or
      *         {@code null} when it is not, or when it is a follow-up, which {@link #openFollowUp} applies
      */
-    private @Nullable Runnable applyHook(ChatSubject subject, ChatProposal proposal) {
+    private @Nullable Runnable applyHook(Chat chat, ChatProposal proposal) {
+        var subject = owner(chat.subject, chat.stream);
         if (proposal.state() != ProposalState.APPLIED || subject.kind() == ChatSubjectKind.DECISION
                 || proposal.kind() == ProposalKind.FOLLOW_UP) {
             return null;
         }
-        var change = new AppliedProposal(subject, proposal.kind(), proposal.after());
+        // A chat a state of the epic calls is named by the epic's id and the path below it.
+        var prefix = subject.id() + "/";
+        var below = chat.subject.id().startsWith(prefix) ? chat.subject.id().substring(prefix.length()) : null;
+        var change = new AppliedProposal(subject, below, proposal.kind(), proposal.after(),
+                new ChatOrigin(chat.id, proposal.turnId()));
         return () -> applied.accept(change);
     }
 
@@ -2062,6 +2076,9 @@ final class ChatRegistry {
                     : playBroadcast(event, payload);
         } catch (IOException | IllegalArgumentException e) {
             outcome = refused(ApiErrorCode.INVALID_ARGUMENTS, e.getMessage());
+        }
+        if (outcome.first() != null) {
+            outcome.first().run();
         }
         outcome.events().forEach(broadcaster);
         if (outcome.then() != null) {
@@ -2167,7 +2184,7 @@ final class ChatRegistry {
         if (chat.proposal.entryId() != null) {
             sent.put(ChatProposalEvent.FIELD_ENTRY_ID, chat.proposal.entryId());
         }
-        var outcome = broadcasted(chat, event, sent, applyHook(owner(chat.subject, chat.stream), chat.proposal));
+        var outcome = broadcasted(chat, event, sent, applyHook(chat, chat.proposal));
         if (chat.proposal.state() == ProposalState.ACCEPTED && chat.proposal.kind() == ProposalKind.REVISION
                 && chat.planId != null) {
             // Another device accepted a revision: it is queued exactly as a local accept queues it.
@@ -2184,7 +2201,8 @@ final class ChatRegistry {
             var events = new ArrayList<>(outcome.events());
             events.add(revisionQueued(planId, revision));
             events.add(activityChanged(planId, facts.activity(planId), null));
-            return new Outcome(outcome.status(), outcome.body(), List.copyOf(events), outcome.then());
+            return new Outcome(outcome.status(), outcome.body(), List.copyOf(events), outcome.then(),
+                    outcome.first());
         }
         return outcome;
     }
@@ -2204,9 +2222,10 @@ final class ChatRegistry {
     }
 
     /** The answer to a broadcast chat event that was applied: the event goes on the chat's stream. */
-    private static Outcome broadcasted(Chat chat, String event, Map<String, Object> payload, @Nullable Runnable then) {
+    private static Outcome broadcasted(Chat chat, String event, Map<String, Object> payload,
+            @Nullable Runnable first) {
         return new Outcome(200, Map.of(KEY_STATUS, "broadcasted", KEY_EVENT, event),
-                List.of(new ChatEvent(event, streamOf(chat), payload)), then);
+                List.of(new ChatEvent(event, streamOf(chat), payload)), null, first);
     }
 
     /**
@@ -2576,8 +2595,15 @@ final class ChatRegistry {
      * @param body   the JSON body
      * @param events the events, in order
      * @param then   what plays after the events, before the answer is written, or {@code null}
+     * @param first  what changes the subject's resource before the events are sent, or {@code null}: a
+     *               client that reads the resource on the event that tells of the change finds it
      */
-    private record Outcome(int status, Map<String, Object> body, List<ChatEvent> events, @Nullable Runnable then) {
+    private record Outcome(int status, Map<String, Object> body, List<ChatEvent> events, @Nullable Runnable then,
+    @Nullable Runnable first) {
+
+        Outcome(int status, Map<String, Object> body, List<ChatEvent> events, @Nullable Runnable then) {
+            this(status, body, events, then, null);
+        }
 
         static Outcome of(int status, Map<String, Object> body) {
             return new Outcome(status, body, List.of(), null);

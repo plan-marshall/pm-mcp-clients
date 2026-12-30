@@ -90,7 +90,7 @@ class PairingValidityTest {
         var text = entry(fixture.environment(), opened::set);
 
         assertAll(
-                            () -> assertTrue(text.contains("\u2713 Browser opened with a pairing code, valid for 2 minutes"),
+                            () -> assertTrue(TestText.plain(text).contains("\u2713 Browser opened with a pairing code, valid for 2 minutes"),
                                                 text),
                             () -> assertTrue(text.contains("Code   " + code + "   " + VALID_UNTIL), text),
                             () -> assertEquals(URI.create(pairingUrl()), opened.get())

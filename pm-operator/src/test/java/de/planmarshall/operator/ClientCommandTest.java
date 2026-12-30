@@ -166,7 +166,7 @@ class ClientCommandTest {
         int code = execute("client", action, "codex");
         assertAll(
                             () -> assertEquals(0, code),
-                            () -> assertTrue(out.toString().contains(expectedOutput), out.toString())
+                            () -> assertTrue(TestText.plain(out.toString()).contains(expectedOutput), out.toString())
         );
     }
 
@@ -194,7 +194,7 @@ class ClientCommandTest {
 
         assertAll(
                             () -> assertEquals(0, code, err.toString()),
-                            () -> assertTrue(out.toString().contains(german), out.toString()),
+                            () -> assertTrue(TestText.plain(out.toString()).contains(german), out.toString()),
                             () -> assertFalse(out.toString().contains(english), out.toString()),
                             () -> assertEquals("", err.toString()));
     }

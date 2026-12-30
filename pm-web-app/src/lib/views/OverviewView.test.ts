@@ -284,6 +284,63 @@ describe('OverviewView component', () => {
     expect(await screen.findByTestId('control-dialog-pause')).toBeInTheDocument();
   });
 
+  it('opens the page of the plan with its chat from the row menu', async () => {
+    vi.spyOn(apiClient, 'getPlanActions').mockResolvedValue({
+      subject_id: 'pln-console-history',
+      subject_kind: 'plan',
+      state: 'running',
+      pausing_point: 'task',
+      actions: [
+        { action: 'pause', available: true },
+        { action: 'chat', available: true },
+      ],
+    });
+    vi.spyOn(apiClient, 'getPlanHolds').mockResolvedValue([]);
+    const request = vi.spyOn(apiClient, 'request');
+
+    render(OverviewView);
+    await waitFor(() => expect(screen.getAllByTestId('plan-card')).toHaveLength(3));
+    const row = screen.getAllByTestId('plan-card')[0];
+    await fireEvent.click(
+      within(row).getByRole('button', { name: /Console history of answers/ }),
+    );
+    await fireEvent.click(await screen.findByRole('menuitem', { name: 'Chat' }));
+
+    // The list has no side column for a chat: the act opens the plan's page, which has one.
+    await waitFor(() => expect(window.location.pathname).toBe('/plans/pln-console-history'));
+    expect(window.location.search).toContain('chat=open');
+    expect(get(runtimeStore).currentRoute).toBe('plan');
+    expect(get(runtimeStore).selectedPlanId).toBe('pln-console-history');
+    expect(get(runtimeStore).chatOpen).toBe(true);
+
+    // No chat is read or drawn in the list.
+    expect(screen.queryByTestId('chat')).toBeNull();
+    expect(request.mock.calls.filter(([, path]) => String(path).endsWith('/chat'))).toEqual([]);
+  });
+
+  it('opens the page of the epic with its chat from the row menu, in the lens of the list', async () => {
+    vi.spyOn(apiClient, 'getEpicActions').mockResolvedValue({
+      subject_id: 'epc-client-work',
+      subject_kind: 'epic',
+      state: 'running',
+      auto_enabled: true,
+      actions: [{ action: 'chat', available: true }],
+    });
+    runtimeStore.update((s) => ({ ...s, lensGroup: 'epic' }));
+    render(OverviewView);
+    const epicCard = await screen.findByTestId('epic-card');
+    await fireEvent.click(within(epicCard).getByRole('button', { name: /client work/ }));
+
+    await fireEvent.click(await screen.findByTestId('action-chat'));
+
+    await waitFor(() => expect(window.location.pathname).toBe('/epics/epc-client-work'));
+    expect(window.location.search).toContain('chat=open');
+    expect(get(runtimeStore).chatOpen).toBe(true);
+    // The page is opened as the row opens it: the lens stays the list's, grouped by epic.
+    expect(get(runtimeStore).lensGroup).toBe('epic');
+    expect(window.location.search).toContain('group=epic');
+  });
+
   it('keeps the dialog of a row act while the window narrows to the list alone', async () => {
     vi.spyOn(apiClient, 'getPlanActions').mockResolvedValue({
       subject_id: 'pln-console-history',
@@ -550,6 +607,24 @@ describe('OverviewView component', () => {
 
     const error = await screen.findByTestId('overview-detail-error');
     expect(error).toHaveTextContent('The request took too long');
+  });
+
+  it('puts the id of the project into the command a failed detail read offers to copy (WR2-031)', async () => {
+    vi.spyOn(apiClient, 'getProjectDetail').mockRejectedValue(new Error('enrolment_tampered'));
+
+    render(OverviewView);
+
+    const error = await screen.findByTestId('overview-detail-error');
+    expect(error).toHaveTextContent('pm-operator accept-edit enrolment pm-mcp-clients.');
+  });
+
+  it('puts the id of the project into the command a failed ended-work read offers to copy (WR2-031)', async () => {
+    vi.spyOn(apiClient, 'getEndedWork').mockRejectedValue(new Error('enrolment_tampered'));
+    render(OverviewView);
+    await fireEvent.click(await screen.findByText('Ended work'));
+
+    const error = await screen.findByTestId('overview-ended-error');
+    expect(error).toHaveTextContent('pm-operator accept-edit enrolment pm-mcp-clients.');
   });
 
   it('renders plans by default with progress, attention badges, and off-track warning', async () => {
@@ -2363,6 +2438,100 @@ describe('OverviewView component', () => {
         '0 running · 0 staged',
       );
       expect(within(updatedCard).queryByText('Task')).toBeNull();
+    });
+  });
+
+  describe('Decompose again of an epic row asks for the instruction first (WR2-139)', () => {
+    /** Opens the epic row's menu with the act offered and chooses it. */
+    async function chooseDecomposeAgain(): Promise<HTMLElement> {
+      vi.spyOn(apiClient, 'getEpicActions').mockResolvedValue({
+        subject_id: 'epc-client-work',
+        subject_kind: 'epic',
+        state: 'running',
+        actions: [
+          { action: 'next', available: true },
+          { action: 'decompose', available: true },
+        ],
+      });
+      runtimeStore.update((s) => ({ ...s, lensGroup: 'epic' }));
+      render(OverviewView);
+      const epicCard = await screen.findByTestId('epic-card');
+      await fireEvent.click(within(epicCard).getByRole('button', { name: /client work/ }));
+      await fireEvent.click(
+        within(await screen.findByRole('menu')).getByTestId('action-decompose'),
+      );
+      return screen.findByTestId('decompose-again-dialog');
+    }
+
+    it('asks first, stays on the overview, and sends for the row’s epic and its project', async () => {
+      const instruct = vi.spyOn(apiClient, 'instructDecomposition').mockResolvedValue({
+        epic_id: 'epc-client-work',
+        status: 'read_back',
+        revision: 4,
+        workstreams: [],
+        findings: [],
+      });
+
+      const dialog = await chooseDecomposeAgain();
+
+      expect(get(runtimeStore).currentRoute).toBe('overview');
+      expect(instruct).not.toHaveBeenCalled();
+      const field = within(dialog).getByRole('textbox');
+      await fireEvent.input(field, { target: { value: 'split the auth workstream' } });
+      await fireEvent.keyDown(field, { key: 'Enter' });
+      await waitFor(() => expect(get(runtimeStore).currentRoute).toBe('decomposition'));
+      expect(instruct).toHaveBeenCalledWith(
+        'pm-mcp-clients',
+        'epc-client-work',
+        expect.objectContaining({ instruction: 'split the auth workstream' }),
+      );
+      expect(get(runtimeStore).selectedEpicId).toBe('epc-client-work');
+    });
+
+    it('takes the question away when the project changes, so no other project gets this epic’s instruction', async () => {
+      const instruct = vi.spyOn(apiClient, 'instructDecomposition');
+      const dialog = await chooseDecomposeAgain();
+      await fireEvent.input(within(dialog).getByRole('textbox'), {
+        target: { value: 'split the auth workstream' },
+      });
+
+      // The address names another project in place, as Back or a link of another view does.
+      runtimeStore.update((s) => ({ ...s, lensProject: 'pm-mcp-core' }));
+
+      await waitFor(() => expect(screen.queryByTestId('decompose-again-dialog')).toBeNull());
+      expect(instruct).not.toHaveBeenCalled();
+    });
+
+    it('opens nothing when the answer arrives after the project changed', async () => {
+      let answer: (() => void) | undefined;
+      const instruct = vi.spyOn(apiClient, 'instructDecomposition').mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            answer = () =>
+              resolve({
+                epic_id: 'epc-client-work',
+                status: 'read_back',
+                revision: 4,
+                workstreams: [],
+                findings: [],
+              });
+          }),
+      );
+      const dialog = await chooseDecomposeAgain();
+      const field = within(dialog).getByRole('textbox');
+      await fireEvent.input(field, { target: { value: 'split the auth workstream' } });
+      await fireEvent.keyDown(field, { key: 'Enter' });
+      await waitFor(() => expect(answer).toBeDefined());
+
+      // The address names another project in place, as Back or a link of another view does.
+      runtimeStore.update((s) => ({ ...s, lensProject: 'pm-mcp-core' }));
+
+      await waitFor(() => expect(screen.queryByTestId('decompose-again-dialog')).toBeNull());
+      answer?.();
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(instruct).toHaveBeenCalledWith('pm-mcp-clients', 'epc-client-work', expect.anything());
+      expect(get(runtimeStore).currentRoute).toBe('overview');
     });
   });
 });

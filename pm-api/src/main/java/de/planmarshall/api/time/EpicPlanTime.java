@@ -29,7 +29,7 @@ import org.jspecify.annotations.Nullable;
 public record EpicPlanTime(String planId, Duration total, List<TimeShare> split, @Nullable Unmeasured unmeasured) {
 
     private static final String TYPE = "EpicPlanTime";
-    private static final String PLAN_ID = "plan_id";
+    private static final String FIELD_PLAN_ID = "plan_id";
 
     /**
      * @throws NullPointerException if the plan, its time or the split is {@code null}
@@ -45,7 +45,7 @@ public record EpicPlanTime(String planId, Duration total, List<TimeShare> split,
      */
     public Map<String, Object> toMap() {
         var map = new LinkedHashMap<String, Object>();
-        map.put(PLAN_ID, planId);
+        map.put(FIELD_PLAN_ID, planId);
         map.put(TimeJson.TOTAL_SECONDS, TimeJson.write(total));
         map.put(TimeJson.SPLIT, TimeShare.write(split));
         if (unmeasured != null) {
@@ -61,7 +61,8 @@ public record EpicPlanTime(String planId, Duration total, List<TimeShare> split,
      */
     public static EpicPlanTime fromMap(Map<String, Object> map) throws IOException {
         Objects.requireNonNull(map, "map");
-        return new EpicPlanTime(TimeJson.text(map, PLAN_ID, TYPE), TimeJson.seconds(map, TimeJson.TOTAL_SECONDS, TYPE),
-                TimeShare.splitOf(map, TYPE), Unmeasured.of(map, TYPE));
+        return new EpicPlanTime(TimeJson.text(map, FIELD_PLAN_ID, TYPE),
+                TimeJson.seconds(map, TimeJson.TOTAL_SECONDS, TYPE), TimeShare.splitOf(map, TYPE),
+                Unmeasured.of(map, TYPE));
     }
 }

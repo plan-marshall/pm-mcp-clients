@@ -99,8 +99,12 @@ class ControlCommandTest {
     void resolveReleases() throws Exception {
         var plan = planId();
         var hold = holdId();
+        var cause = Generators.letterStrings(6, 12).next();
         var server = fixture.start((request, response) -> {
-            if (("/api/v1/plans/" + plan + "/holds/" + hold + "/resolve").equals(request.target())
+            if (("/api/v1/plans/" + plan + "/holds").equals(request.target())) {
+                response.json(200, "[{\"hold_id\":\"" + hold + "\",\"subject_id\":\"" + plan + "\",\"subject_kind\":\"plan\","
+                                    + "\"kind\":\"stalled\",\"cause\":\"" + cause + "\",\"attempts\":2,\"acts\":[\"retry\"]}]");
+            } else if (("/api/v1/plans/" + plan + "/holds/" + hold + "/resolve").equals(request.target())
                                 && "POST".equals(request.method())) {
                 response.json(200, "{\"hold_id\":\"" + hold + "\",\"released\":true,\"subject\":\"" + plan + "\"}");
             } else {
@@ -108,14 +112,14 @@ class ControlCommandTest {
             }
         });
 
-        int code = execute("plan", "resolve", plan, hold, "--act", "accept");
+        int code = execute("plan", "resolve", plan, hold, "--act", "retry");
         assertAll(
                             () -> assertEquals(0, code),
                             () -> assertTrue(out.toString().contains(plan + " goes on"))
         );
 
-        var req = server.awaitRequest(Duration.ofSeconds(1));
-        assertTrue(req.bodyText().contains("\"act\":\"accept\""));
+        var req = server.requests().getLast();
+        assertTrue(req.bodyText().contains("\"act\":\"retry\""));
     }
 
     @Test
@@ -123,8 +127,12 @@ class ControlCommandTest {
     void resolveStillHeld() throws Exception {
         var plan = planId();
         var hold = holdId();
+        var cause = Generators.letterStrings(6, 12).next();
         fixture.start((request, response) -> {
-            if (("/api/v1/plans/" + plan + "/holds/" + hold + "/resolve").equals(request.target())) {
+            if (("/api/v1/plans/" + plan + "/holds").equals(request.target())) {
+                response.json(200, "[{\"hold_id\":\"" + hold + "\",\"subject_id\":\"" + plan + "\",\"subject_kind\":\"plan\","
+                                    + "\"kind\":\"stalled\",\"cause\":\"" + cause + "\",\"attempts\":2,\"acts\":[\"retry\"]}]");
+            } else if (("/api/v1/plans/" + plan + "/holds/" + hold + "/resolve").equals(request.target())) {
                 response.json(200, """
                                     {"hold_id":"%s","released":false,
                                      "subject":"%s","cause":"the plan reads cui-http, which this project may not read"}
@@ -134,11 +142,71 @@ class ControlCommandTest {
             }
         });
 
-        int code = execute("plan", "resolve", plan, hold, "--act", "retry");
+        int code = execute("plan", "resolve", plan, hold, "--act", "retry", "--no-input");
         assertAll(
-                            () -> assertEquals(0, code),
+                            () -> assertEquals(3, code),
                             () -> assertTrue(out.toString().contains(
                                                 "Still held: the plan reads cui-http, which this project may not read"))
+        );
+    }
+
+    @Test
+    @DisplayName("plan resolve --act show_pr --no-input prints the pull request and is done: nothing is sent, nothing is asked")
+    void showPullRequestWithoutInputIsDone() throws Exception {
+        var plan = planId();
+        var hold = holdId();
+        var number = Generators.integers(1, 9999).next();
+        var server = fixture.start((request, response) -> {
+            if (("/api/v1/plans/" + plan + "/holds").equals(request.target())) {
+                response.json(200, """
+                                    [{"hold_id":"%s","subject_id":"%s","subject_kind":"plan","kind":"landing_failed",
+                                      "cause":"checks failed","attempts":1,
+                                      "pull_request_url":"https://example.org/o/r/pull/%d","acts":["show_pr","end_plan"]}]
+                                    """.formatted(hold, plan, number));
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        int code = execute("plan", "resolve", plan, hold, "--act", "show_pr", "--no-input");
+
+        var shown = out.toString() + err;
+        assertAll(
+                            () -> assertEquals(0, code, shown),
+                            () -> assertTrue(out.toString().contains(
+                                                "#" + number + " https://example.org/o/r/pull/" + number + " is open"), shown),
+                            () -> assertFalse(shown.contains("Needs a choice"), shown),
+                            () -> assertTrue(server.requests().stream().allMatch(request -> "GET".equals(request.method())),
+                                                server.requests().toString())
+        );
+    }
+
+    @Test
+    @DisplayName("plan resolve --act show_pr --no-input of a hold that names no pull request has shown none: it stops at the choice")
+    void showPullRequestWithoutOneStopsAtTheChoice() throws Exception {
+        var plan = planId();
+        var hold = holdId();
+        var cause = Generators.letterStrings(6, 12).next();
+        var server = fixture.start((request, response) -> {
+            if (("/api/v1/plans/" + plan + "/holds").equals(request.target())) {
+                response.json(200, """
+                                    [{"hold_id":"%s","subject_id":"%s","subject_kind":"plan","kind":"landing_failed",
+                                      "cause":"%s","attempts":1,"acts":["show_pr","end_plan"]}]
+                                    """.formatted(hold, plan, cause));
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        int code = execute("plan", "resolve", plan, hold, "--act", "show_pr", "--no-input");
+
+        var shown = out.toString() + err;
+        assertAll(
+                            () -> assertEquals(3, code, shown),
+                            () -> assertTrue(shown.contains("Needs a choice"), shown),
+                            () -> assertFalse(shown.contains(" is open"), shown),
+                            () -> assertTrue(server.requests().stream().allMatch(request -> "GET".equals(request.method())),
+                                                server.requests().toString())
         );
     }
 
@@ -199,8 +267,8 @@ class ControlCommandTest {
         int code = execute("plan", "settings", plan, "--set", "method=method.tests-after");
         assertAll(
                             () -> assertEquals(0, code),
-                            () -> assertTrue(out.toString().contains("Applies where " + plan
-                                                + " next reads it; the plan's version becomes " + (revision + 1) + "."))
+                            () -> assertTrue(out.toString().contains("applies where " + plan
+                                                + " next reads it, as version " + (revision + 1)))
         );
 
         server.awaitRequest(Duration.ofSeconds(1));
@@ -237,7 +305,7 @@ class ControlCommandTest {
         int code = execute("plan", "settings", plan, "--set", "method=method.tests-after", "--yes");
         assertAll(
                             () -> assertEquals(0, code),
-                            () -> assertTrue(out.toString().contains("the plan's version becomes " + (revision + 2))),
+                            () -> assertTrue(out.toString().contains("next reads it, as version " + (revision + 2))),
                             () -> assertEquals(2, puts.get())
         );
     }

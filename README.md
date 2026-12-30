@@ -38,7 +38,7 @@ specifications of the client modules, their implementation watch, traceability a
 ## Build
 
 The build is Maven through the wrapper; the module-level commands are in the "Build" section of
-[CLAUDE.md](CLAUDE.md#build). The mandatory path before a pull request is:
+[AGENTS.md](AGENTS.md#build). The mandatory path before a pull request is:
 
 ```bash
 ./mvnw verify -Ppre-commit   # Quality gate: rewrites licence headers and OpenRewrite recipes (review and commit the diff)

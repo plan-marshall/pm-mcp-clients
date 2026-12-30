@@ -192,16 +192,15 @@ class AnswerDirectFormTest {
 
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"l", "s", "x"})
-        @DisplayName("a dialogue key is no act of the command line: it is sent as the option it names")
+        @DisplayName("a dialogue key is no act of the command line: as an option the decision does not have, it is refused")
         void dialogueKeyIsNoAct(String key) throws Exception {
             serve("Q-33", decision("Q-33"));
 
             var code = run("de", "", "answer", "Q-33", key);
 
-            assertEquals(0, code, err.toString());
-            assertEquals(1, acts.size(), acts.toString());
-            assertTrue(acts.get(0).startsWith("/api/v1/plans/fix-relay/decisions/Q-33/answer"), acts.toString());
-            assertEquals(key, body(0).get("option"), acts.toString());
+            assertEquals(1, code, err.toString());
+            assertTrue(err.toString().contains(key + " wird hier nicht angeboten: 1, 2, later"), err.toString());
+            assertTrue(acts.isEmpty(), acts.toString());
             assertFalse(out.toString().contains("bleibt offen"), out.toString());
         }
 
@@ -219,15 +218,15 @@ class AnswerDirectFormTest {
 
         @ParameterizedTest(name = "--action {0}")
         @ValueSource(strings = {"waive", "decline", "bogus"})
-        @DisplayName("an act a decision does not offer is answered with one line, exit 3, and nothing is sent")
+        @DisplayName("an act a decision does not offer is refused with what it offers, and nothing is sent")
         void actNotOfferedOnADecision(String act) throws Exception {
             serve("Q-33", decision("Q-33"));
 
             var code = run("en", "", "answer", "Q-33", "--action", act, "--reason",
                                 Generators.letterStrings(4, 12).next());
 
-            assertEquals(3, code, err.toString());
-            assertTrue(out.toString().contains("Please choose a valid option or action."), out.toString());
+            assertEquals(1, code, err.toString());
+            assertTrue(err.toString().contains(act + " is not offered here: 1, 2, later"), err.toString());
             assertTrue(acts.isEmpty(), acts.toString());
         }
 
@@ -238,8 +237,8 @@ class AnswerDirectFormTest {
 
             var code = run("en", "", "answer", "Q-33", "--action", "answer");
 
-            assertEquals(3, code, err.toString());
-            assertTrue(out.toString().contains("Please choose a valid option or action."), out.toString());
+            assertEquals(1, code, err.toString());
+            assertTrue(err.toString().contains("answer is not offered here: 1, 2, later"), err.toString());
             assertTrue(acts.isEmpty(), acts.toString());
         }
 
@@ -268,10 +267,11 @@ class AnswerDirectFormTest {
 
             var code = run(locale, "", "answer", "WR-9", value, "--reason", Generators.letterStrings(4, 12).next());
 
-            var expected = "de".equals(locale) ? "Gib waive, decline oder later ein." : "Type waive, decline or later.";
+            var expected = value + ("de".equals(locale) ? " wird hier nicht angeboten: " : " is not offered here: ")
+                                + "waive, decline, later";
             assertAll(
-                                () -> assertEquals(3, code, err.toString()),
-                                () -> assertTrue(out.toString().contains(expected), out.toString()),
+                                () -> assertEquals(1, code, err.toString()),
+                                () -> assertTrue(err.toString().contains(expected), err.toString()),
                                 () -> assertTrue(acts.isEmpty(), acts.toString()));
         }
 
@@ -282,8 +282,8 @@ class AnswerDirectFormTest {
 
             var code = run("en", "", "answer", "WR-9", "--words", Generators.letterStrings(4, 12).next());
 
-            assertEquals(3, code, err.toString());
-            assertTrue(out.toString().contains("Type waive, decline or later."), out.toString());
+            assertEquals(1, code, err.toString());
+            assertTrue(err.toString().contains(" is not offered here: waive, decline, later"), err.toString());
             assertTrue(acts.isEmpty(), acts.toString());
         }
 
@@ -396,7 +396,7 @@ class AnswerDirectFormTest {
     }
 
     @Test
-    @DisplayName("an asking phase with no catalogue word reads as unknown, never as the wire token")
+    @DisplayName("an asking phase with no catalogue word is left out: no wire token and no unknown")
     void unknownAskingPhaseIsNotPrintedAsWireToken() throws Exception {
         serve("Q-31", """
                             {"id": "Q-31", "title": "Strategy", "subject": "plan fix-relay", "scope": "plan",
@@ -409,8 +409,9 @@ class AnswerDirectFormTest {
         var code = run("de", "1\n", "answer", "Q-31", "-i");
 
         assertEquals(0, code, err.toString());
-        assertTrue(out.toString().contains("Frage Q-31 \u00b7 Plan fix-relay \u00b7 unbekannt"),
+        assertTrue(out.toString().lines().anyMatch(line -> line.contains("Frage Q-31 \u00b7 Plan fix-relay \u00b7 blockiert den Plan")),
                             out.toString());
+        assertFalse(out.toString().contains("unbekannt"), out.toString());
         assertFalse(out.toString().contains("phase-9"), out.toString());
     }
 

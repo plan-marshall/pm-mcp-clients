@@ -151,11 +151,11 @@ class AnswerRefusalTest {
                             "/api/v1/entries/ent-41/decisions/Q-ENTRY"));
 
         assertGerman("der Plan wartet darauf.", "answer", "Q-PLAN", "later");
-        assertGerman("du hast den Plan gebeten, neu zu \u00fcberlegen.", "answer", "Q-PLAN", "withdraw");
+        assertGerman("du hast den Plan gebeten, neu zu \u00fcberlegen.", "answer", "Q-PLAN", "withdraw", "--no-input");
         assertGerman("das Epic wartet darauf.", "answer", "Q-EPIC", "later");
-        assertGerman("du hast das Epic gebeten, neu zu \u00fcberlegen.", "answer", "Q-EPIC", "withdraw");
+        assertGerman("du hast das Epic gebeten, neu zu \u00fcberlegen.", "answer", "Q-EPIC", "withdraw", "--no-input");
         assertGerman("der Start in " + project + " wartet darauf.", "answer", "Q-ENTRY", "later");
-        assertGerman("du hast den Start in " + project + " gebeten, neu zu \u00fcberlegen.", "answer", "Q-ENTRY", "withdraw");
+        assertGerman("du hast den Start in " + project + " gebeten, neu zu \u00fcberlegen.", "answer", "Q-ENTRY", "withdraw", "--no-input");
     }
 
     @Test
@@ -219,7 +219,7 @@ class AnswerRefusalTest {
         var code = run("en", new byte[0], "answer", "Q-001", "1", "--plan", planId);
 
         assertEquals(1, code);
-        assertTrue(err.toString().contains("This entry does not exist"), err.toString());
+        assertTrue(err.toString().contains("Q-001 is closed. Nothing was sent."), err.toString());
         assertTrue(targets.stream().allMatch(t -> t.contains(" /api/v1/plans/" + planId + "/decisions/Q-001")), targets.toString());
     }
 
@@ -350,7 +350,7 @@ class AnswerRefusalTest {
         var code = run("en", new byte[0], "answer", "Q-001", "--no-input");
 
         assertEquals(3, code, err.toString());
-        assertTrue(out.toString().contains("Choose: 9999999999, 2"), out.toString());
+        assertTrue(out.toString().contains("Needs a choice: answer Q-001 9999999999|2|later|withdraw"), out.toString());
     }
 
     @ParameterizedTest(name = "{0} refused as {1}")
@@ -371,7 +371,7 @@ class AnswerRefusalTest {
             }
         }, "/api/v1/plans/fix-relay/decisions/Q-001"));
 
-        var exit = run("en", new byte[0], "answer", "Q-001", act);
+        var exit = run("en", new byte[0], "answer", "Q-001", act, "--no-input");
 
         assertAll(
                             () -> assertEquals(1, exit, err.toString()),
@@ -531,7 +531,7 @@ class AnswerRefusalTest {
             }
         }, "/api/v1/plans/fix-relay/decisions/Q-001"));
 
-        var exit = run("de", new byte[0], "answer", "Q-001", act);
+        var exit = run("de", new byte[0], "answer", "Q-001", act, "--no-input");
 
         assertAll(
                             () -> assertEquals(1, exit, err.toString()),

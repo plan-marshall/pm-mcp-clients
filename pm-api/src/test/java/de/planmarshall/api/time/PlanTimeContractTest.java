@@ -18,20 +18,24 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.List;
-
+import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
 import de.planmarshall.api.control.EpicResource;
 import de.planmarshall.api.json.JsonFormatException;
+import de.planmarshall.api.json.JsonNumber;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.overview.ActivePlanSummary;
 import de.planmarshall.api.report.PlanCompletionReport;
@@ -74,7 +78,7 @@ class PlanTimeContractTest {
 
         @Test
         @DisplayName("reads the span, with the total to the millisecond")
-        void readsTheSpan() throws IOException {
+        void readsTheSpan() throws Exception {
             var time = PlanTime.fromJson(RUNNING);
 
             assertAll(() -> assertEquals(Instant.parse("2026-12-01T08:00:00Z"), time.startedAt()),
@@ -85,7 +89,7 @@ class PlanTimeContractTest {
 
         @Test
         @DisplayName("reads where the plan stands and every open wait in the order served")
-        void readsTheOpenWaits() throws IOException {
+        void readsTheOpenWaits() throws Exception {
             var now = PlanTime.fromJson(RUNNING).now();
 
             assertNotNull(now, "a running plan carries now");
@@ -106,8 +110,34 @@ class PlanTimeContractTest {
         }
 
         @Test
+        @DisplayName("keeps the order the runtime serves: a hold, then one wait for each awaited reviewer")
+        void keepsTheOrderServed() throws Exception {
+            var first = Generators.letterStrings(4, 12).next();
+            var second = Generators.letterStrings(4, 12).next();
+            var served = JsonTree.asObject(JsonTree.parse("{\"node_id\":\"finalize\","
+                    + "\"entered_at\":\"2026-12-01T09:40:00Z\",\"waits\":["
+                    + "{\"group\":\"operator\",\"reason\":\"condition_hold\",\"since\":\"2026-12-01T09:50:00Z\","
+                    + "\"subject\":{\"kind\":\"hold\",\"address\":null}},"
+                    + "{\"group\":\"external\",\"reason\":\"review_bot_window\",\"since\":\"2026-12-01T09:42:00Z\","
+                    + "\"subject\":{\"kind\":\"reviewer\",\"address\":null,\"label\":\"" + second + "\"}},"
+                    + "{\"group\":\"external\",\"reason\":\"review_bot_window\",\"since\":\"2026-12-01T09:41:00Z\","
+                    + "\"subject\":{\"kind\":\"reviewer\",\"address\":null,\"label\":\"" + first + "\"}}]}"));
+            assertNotNull(served);
+
+            var waits = TimeNow.fromMap(served).waits();
+
+            assertAll(() -> assertEquals(3, waits.size()),
+                    () -> assertEquals(WaitReason.CONDITION_HOLD, waits.getFirst().knownReason()),
+                    () -> assertEquals(WaitSubjectKind.HOLD, waits.getFirst().subject().knownKind()),
+                    () -> assertEquals(List.of(second, first),
+                            waits.stream().skip(1).map(wait -> wait.subject().label()).toList(),
+                            "a client reads the order and never sorts, also where a later wait is older"),
+                    () -> assertEquals(WaitSubjectKind.REVIEWER, waits.get(1).subject().knownKind()));
+        }
+
+        @Test
         @DisplayName("reads a wait without an expectation, with a subject that has no address, and its usage limit")
-        void readsTheSparseWait() throws IOException {
+        void readsTheSparseWait() throws Exception {
             var second = PlanTime.fromJson(RUNNING).now().waits().get(1);
 
             assertAll(() -> assertNull(second.expected()), () -> assertNull(second.lastChange()),
@@ -120,13 +150,13 @@ class PlanTimeContractTest {
 
         @Test
         @DisplayName("names the first wait as the one the present second counts in")
-        void namesTheFirstWait() throws IOException {
+        void namesTheFirstWait() throws Exception {
             assertEquals("operator_wait", PlanTime.fromJson(RUNNING).firstWait().reason());
         }
 
         @Test
         @DisplayName("reads the split with the queued part of the models")
-        void readsTheSplit() throws IOException {
+        void readsTheSplit() throws Exception {
             var split = PlanTime.fromJson(RUNNING).split();
 
             assertEquals(List.of(new TimeShare("operator", Duration.ofSeconds(900), null),
@@ -136,35 +166,35 @@ class PlanTimeContractTest {
 
         @Test
         @DisplayName("reads what was not measured with its reasons")
-        void readsUnmeasured() throws IOException {
+        void readsUnmeasured() throws Exception {
             assertEquals(new Unmeasured(Duration.ofSeconds(300), List.of("ci", "review_bot_window")),
                     PlanTime.fromJson(RUNNING).unmeasured());
         }
 
         @Test
         @DisplayName("reads the time and the count of each reason, a millisecond included")
-        void readsTheReasons() throws IOException {
+        void readsTheReasons() throws Exception {
             assertEquals(List.of(new ReasonTime("operator_wait", Duration.ofSeconds(900), 2),
                     new ReasonTime("ci", Duration.ofMillis(4), 1)), PlanTime.fromJson(RUNNING).reasons());
         }
 
         @Test
         @DisplayName("reads each phase with its runs, its split and what was not measured")
-        void readsThePhases() throws IOException {
+        void readsThePhases() throws Exception {
             var phases = PlanTime.fromJson(RUNNING).phases();
 
             assertEquals(List.of(
-                    new PhaseTime("execute", 2, Duration.ofMillis(6_000_125),
-                            List.of(new TimeShare("models", Duration.ofMillis(5_400_125), null)),
-                            new Unmeasured(Duration.ofSeconds(300), List.of("ci"))),
-                    new PhaseTime("outline", 1, Duration.ofSeconds(1200),
-                            List.of(new TimeShare("operator", Duration.ofSeconds(900), null)), null)),
+                            new PhaseTime("execute", 2, Duration.ofMillis(6_000_125),
+                                    List.of(new TimeShare("models", Duration.ofMillis(5_400_125), null)),
+                                    new Unmeasured(Duration.ofSeconds(300), List.of("ci"))),
+                            new PhaseTime("outline", 1, Duration.ofSeconds(1200),
+                                    List.of(new TimeShare("operator", Duration.ofSeconds(900), null)), null)),
                     phases);
         }
 
         @Test
         @DisplayName("writes what it read, figure for figure")
-        void roundTrips() throws IOException {
+        void roundTrips() throws Exception {
             var written = PlanTime.fromJson(RUNNING).toJson();
 
             assertEquals(JsonTree.write(JsonTree.parse(RUNNING)), written);
@@ -177,7 +207,7 @@ class PlanTimeContractTest {
 
         @Test
         @DisplayName("has its end and neither now nor an unmeasured part")
-        void readsTheEnd() throws IOException {
+        void readsTheEnd() throws Exception {
             var time = PlanTime.fromJson(ENDED);
 
             assertAll(() -> assertEquals(Instant.parse("2026-12-01T09:00:00Z"), time.endedAt()),
@@ -189,7 +219,7 @@ class PlanTimeContractTest {
 
         @Test
         @DisplayName("writes what it read")
-        void roundTrips() throws IOException {
+        void roundTrips() throws Exception {
             assertEquals(JsonTree.write(JsonTree.parse(ENDED)), PlanTime.fromJson(ENDED).toJson());
         }
     }
@@ -200,7 +230,7 @@ class PlanTimeContractTest {
 
         @Test
         @DisplayName("keeps an unknown group as text")
-        void keepsTheGroup() throws IOException {
+        void keepsTheGroup() throws Exception {
             var group = Generators.letterStrings(13, 20).next();
 
             var share = TimeShare.fromMap(JsonTree.asObject(
@@ -213,7 +243,7 @@ class PlanTimeContractTest {
 
         @Test
         @DisplayName("keeps an unknown reason and an unknown kind of subject as text")
-        void keepsReasonAndKind() throws IOException {
+        void keepsReasonAndKind() throws Exception {
             var reason = Generators.letterStrings(13, 20).next();
             var kind = Generators.letterStrings(13, 20).next();
 
@@ -228,7 +258,7 @@ class PlanTimeContractTest {
 
         @Test
         @DisplayName("keeps an unknown reason of the time and of what was not measured")
-        void keepsTheReasonOfATime() throws IOException {
+        void keepsTheReasonOfATime() throws Exception {
             var reason = Generators.letterStrings(13, 20).next();
 
             var time = PlanTime.fromJson(ENDED.replace("\"reasons\":[]", "\"reasons\":[{\"reason\":\"" + reason
@@ -247,10 +277,10 @@ class PlanTimeContractTest {
 
         @Test
         @DisplayName("is read to the millisecond and written with the decimals it has")
-        void keepsThreeDecimals() throws IOException {
+        void keepsThreeDecimals() throws Exception {
             var millis = Generators.integers(1, 999).next();
             var seconds = Generators.integers(0, 1_000_000).next();
-            var text = "%d.%03d".formatted(seconds, millis).replaceAll("0+$", "");
+            var text = new BigDecimal("%d.%03d".formatted(seconds, millis)).stripTrailingZeros().toPlainString();
 
             var share = TimeShare.fromMap(JsonTree.asObject(
                     JsonTree.parse("{\"group\":\"build\",\"seconds\":" + text + "}")));
@@ -278,7 +308,7 @@ class PlanTimeContractTest {
             assertThrows(JsonFormatException.class, () -> TimeShare.fromMap(map));
         }
 
-        private java.util.Map<String, Object> assertDoesParse(String json) {
+        private Map<String, Object> assertDoesParse(String json) {
             try {
                 return JsonTree.asObject(JsonTree.parse(json));
             } catch (IOException e) {
@@ -294,8 +324,8 @@ class PlanTimeContractTest {
         @ParameterizedTest
         @ValueSource(strings = {"started_at", "as_of", "total_seconds"})
         @DisplayName("is refused without a member the contract requires")
-        void refusesAMissingMember(String member) throws IOException {
-            var map = new java.util.LinkedHashMap<>(JsonTree.asObject(JsonTree.parse(ENDED)));
+        void refusesAMissingMember(String member) throws Exception {
+            var map = new LinkedHashMap<>(JsonTree.asObject(JsonTree.parse(ENDED)));
             map.remove(member);
 
             var refusal = assertThrows(JsonFormatException.class, () -> PlanTime.fromMap(map));
@@ -316,12 +346,129 @@ class PlanTimeContractTest {
                     () -> PlanTime.fromJson(ENDED.replace("[{\"group\":\"models\",\"seconds\":3600}]", "[7]")));
         }
 
-        @Test
-        @DisplayName("is refused when a wait lacks its group, its reason or its start")
-        void refusesABrokenWait() throws IOException {
-            var wait = JsonTree.asObject(JsonTree.parse("{\"group\":\"build\",\"reason\":\"build\"}"));
+        @ParameterizedTest(name = "{0}: {1}")
+        @CsvSource(delimiter = '|', textBlock = """
+                wait | {"reason":"build","since":"2026-12-01T09:45:00Z"}
+                wait | {"group":"build","since":"2026-12-01T09:45:00Z"}
+                wait | {"group":"build","reason":"build"}
+                wait | {"group":"build","reason":"build","since":5}
+                wait | {"group":"build","reason":"build","since":"2026-12-01T09:45:00Z","subject":7}
+                wait | {"group":"build","reason":"build","since":"2026-12-01T09:45:00Z","usage_limit":"soon"}
+                wait | {"group":"build","reason":"build","since":"2026-12-01T09:45:00Z","subject":{"kind":"task","label":7}}
+                wait | {"group":"build","reason":"build","since":"2026-12-01T09:45:00Z","subject":{"kind":"task","address":7}}
+                reason | {"reason":"ci","seconds":5}
+                reason | {"reason":"ci","seconds":5,"count":1.5}
+                reason | {"reason":"ci","seconds":5,"count":"two"}
+                phase | {"phase":"execute","total_seconds":1,"split":[]}
+                unmeasured | {"seconds":5,"reasons":[7]}
+                unmeasured | {"seconds":5,"reasons":"ci"}
+                now | {"entered_at":"2026-12-01T09:40:00Z","waits":[]}
+                now | {"node_id":"execute","waits":[]}
+                now | {"node_id":"execute","entered_at":"2026-12-01T09:40:00Z","waits":{}}
+                plan of an epic | {"total_seconds":5,"split":[]}
+                usage limit | {"resets_at":"2026-12-01T12:00:00Z"}
+                usage limit | {"harness":"claude"}
+                epic | {"started_at":"2026-12-01T09:00:00Z","as_of":"2026-12-01T10:00:00Z","total_seconds":5,"operator_seconds":1,"at_least":"yes","plans":[]}
+                plan | {"plan_id":"p","title":7}
+                """)
+        @DisplayName("is refused when a part lacks a member the contract names, or holds one of another kind")
+        void refusesABrokenPart(String part, String json) throws Exception {
+            var map = JsonTree.asObject(JsonTree.parse(json));
 
-            assertThrows(JsonFormatException.class, () -> OpenWait.fromMap(wait));
+            assertNotNull(map, json);
+            assertThrows(JsonFormatException.class, () -> readPart(part, map));
+        }
+
+        @ParameterizedTest(name = "{0}: {1}")
+        @CsvSource(delimiter = '|', textBlock = """
+                wait | {"group":"build","reason":"build","since":"2026-12-01T09:45:00Z"}
+                reason | {"reason":"ci","seconds":5,"count":2}
+                phase | {"phase":"execute","runs":1,"total_seconds":1,"split":[]}
+                unmeasured | {"seconds":5,"reasons":["ci"]}
+                now | {"node_id":"execute","entered_at":"2026-12-01T09:40:00Z","waits":[]}
+                plan of an epic | {"plan_id":"p","total_seconds":5,"split":[]}
+                usage limit | {"harness":"claude","resets_at":"2026-12-01T12:00:00Z","text":"Limit reached"}
+                epic | {"started_at":"2026-12-01T09:00:00Z","as_of":"2026-12-01T10:00:00Z","total_seconds":5,"operator_seconds":1,"at_least":true,"plans":[]}
+                plan | {"plan_id":"p","title":"Fix"}
+                """)
+        @DisplayName("is read when each of those parts is whole, so a refusal above is the one of its member")
+        void readsEachWholePart(String part, String json) throws Exception {
+            var map = JsonTree.asObject(JsonTree.parse(json));
+
+            assertNotNull(map, json);
+            assertNotNull(readPart(part, map));
+        }
+
+        private static Object readPart(String part, Map<String, Object> map) throws IOException {
+            return switch (part) {
+                case "wait" -> OpenWait.fromMap(map);
+                case "reason" -> ReasonTime.fromMap(map);
+                case "phase" -> PhaseTime.fromMap(map);
+                case "unmeasured" -> Unmeasured.fromMap(map);
+                case "now" -> TimeNow.fromMap(map);
+                case "plan of an epic" -> EpicPlanTime.fromMap(map);
+                case "usage limit" -> UsageLimit.fromMap(map);
+                case "epic" -> EpicTime.fromMap(map);
+                case "plan" -> PlanResource.fromMap(map);
+                default -> throw new IllegalArgumentException(part);
+            };
+        }
+
+        @Test
+        @DisplayName("reads back the longest duration it writes, and refuses the millisecond after it")
+        void readsBackTheLongestDuration() {
+            var longest = new TimeShare(Generators.letterStrings(2, 12).next(), Duration.ofMillis(Long.MAX_VALUE),
+                    null);
+            var beyond = new LinkedHashMap<>(longest.toMap());
+            beyond.put("seconds", new JsonNumber("9223372036854775.808"));
+
+            assertAll(() -> assertEquals(longest, TimeShare.fromMap(longest.toMap())),
+                    () -> assertThrows(JsonFormatException.class, () -> TimeShare.fromMap(beyond)));
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @ValueSource(strings = {"100e2147483647", "1e400", "1e19", "1.5", "0.5e-2147483000", "0.5e-2147483647",
+                "-1"})
+        @DisplayName("refuses a count that is no whole number a long holds, whatever its exponent")
+        void refusesACountOutOfRange(String count) {
+            var reason = new LinkedHashMap<String, Object>();
+            reason.put("reason", Generators.letterStrings(2, 12).next());
+            reason.put("seconds", new JsonNumber("5"));
+            reason.put("count", new JsonNumber(count));
+
+            assertThrows(JsonFormatException.class, () -> ReasonTime.fromMap(reason));
+        }
+
+        @ParameterizedTest(name = "{0} is {1} ms")
+        @CsvSource({"1e-2147483647, 0", "0.0004, 0", "0.0005, 1", "0.001, 1", "1e2, 100000", "100, 100000"})
+        @DisplayName("reads a figure of any exponent: below half a millisecond it is no time, else it is rounded")
+        void readsAFigureOfAnyExponent(String seconds, long millis) throws Exception {
+            var share = new LinkedHashMap<String, Object>();
+            share.put("group", Generators.letterStrings(2, 12).next());
+            share.put("seconds", new JsonNumber(seconds));
+
+            assertEquals(Duration.ofMillis(millis), TimeShare.fromMap(share).seconds());
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @ValueSource(strings = {"1e2147483647", "1e400", "-0.001"})
+        @DisplayName("refuses a figure of seconds no duration holds")
+        void refusesAFigureOutOfRange(String seconds) {
+            var share = new LinkedHashMap<String, Object>();
+            share.put("group", Generators.letterStrings(2, 12).next());
+            share.put("seconds", new JsonNumber(seconds));
+
+            assertThrows(JsonFormatException.class, () -> TimeShare.fromMap(share));
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @ValueSource(strings = {"\"yesterday\"", "5", "true"})
+        @DisplayName("refuses a row whose state_entered_at is no instant")
+        void refusesARowWithABrokenInstant(String value) {
+            var planId = Generators.letterStrings(4, 12).next();
+
+            assertThrows(JsonFormatException.class, () -> ActivePlanSummary
+                    .fromJson("{\"plan_id\":\"" + planId + "\",\"state_entered_at\":" + value + "}"));
         }
 
         @Test
@@ -338,7 +485,7 @@ class PlanTimeContractTest {
 
         @Test
         @DisplayName("carries the plan, its state and its time")
-        void carriesTheTime() throws IOException {
+        void carriesTheTime() throws Exception {
             var planId = Generators.letterStrings(4, 12).next();
 
             var plan = PlanResource.fromJson("{\"plan_id\":\"" + planId + "\",\"title\":\"Fix\","
@@ -357,7 +504,7 @@ class PlanTimeContractTest {
 
         @Test
         @DisplayName("is read without a time")
-        void isReadWithoutATime() throws IOException {
+        void isReadWithoutATime() throws Exception {
             var planId = Generators.letterStrings(4, 12).next();
 
             var plan = PlanResource.fromJson("{\"plan_id\":\"" + planId + "\"}");
@@ -385,8 +532,9 @@ class PlanTimeContractTest {
 
         @Test
         @DisplayName("carries when the plan entered its state and the short form of its first wait")
-        void carriesTheShortForm() throws IOException {
-            var row = ActivePlanSummary.fromJson("{\"plan_id\":\"fix-relay\",\"phase_state\":\"waiting_for_you\","
+        void carriesTheShortForm() throws Exception {
+            var planId = Generators.letterStrings(4, 12).next();
+            var row = ActivePlanSummary.fromJson("{\"plan_id\":\"" + planId + "\",\"phase_state\":\"waiting_for_you\","
                     + "\"state_entered_at\":\"2026-12-01T09:40:00Z\",\"wait\":{\"group\":\"operator\","
                     + "\"reason\":\"operator_wait\",\"since\":\"2026-12-01T09:45:00Z\"}}");
 
@@ -398,8 +546,9 @@ class PlanTimeContractTest {
 
         @Test
         @DisplayName("has no wait while nothing waits")
-        void hasNoWait() throws IOException {
-            var row = ActivePlanSummary.fromJson("{\"plan_id\":\"fix-relay\",\"phase_state\":\"running\"}");
+        void hasNoWait() throws Exception {
+            var planId = Generators.letterStrings(4, 12).next();
+            var row = ActivePlanSummary.fromJson("{\"plan_id\":\"" + planId + "\",\"phase_state\":\"running\"}");
 
             assertNull(row.openWait());
             assertNull(row.stateEnteredAt());
@@ -409,11 +558,12 @@ class PlanTimeContractTest {
 
         @Test
         @DisplayName("keeps a group and a reason this client does not know")
-        void keepsWhatItDoesNotKnow() throws IOException {
+        void keepsWhatItDoesNotKnow() throws Exception {
+            var planId = Generators.letterStrings(4, 12).next();
             var group = Generators.letterStrings(13, 20).next();
             var reason = Generators.letterStrings(13, 20).next();
 
-            var row = ActivePlanSummary.fromJson("{\"plan_id\":\"fix-relay\",\"wait\":{\"group\":\"" + group
+            var row = ActivePlanSummary.fromJson("{\"plan_id\":\"" + planId + "\",\"wait\":{\"group\":\"" + group
                     + "\",\"reason\":\"" + reason + "\",\"since\":\"2026-12-01T09:45:00Z\"}}");
 
             assertEquals(group, row.openWait().group());
@@ -422,7 +572,7 @@ class PlanTimeContractTest {
 
         @Test
         @DisplayName("gives the short form of a full wait")
-        void shortensAFullWait() throws IOException {
+        void shortensAFullWait() throws Exception {
             var full = PlanTime.fromJson(RUNNING).firstWait();
 
             assertEquals(new OpenWait("operator", "operator_wait", Instant.parse("2026-12-01T09:45:00Z")),
@@ -444,7 +594,7 @@ class PlanTimeContractTest {
 
         @Test
         @DisplayName("has its own span, the operator's time and each plan's time")
-        void readsTheEpicTime() throws IOException {
+        void readsTheEpicTime() throws Exception {
             var time = EpicTime.fromMap(JsonTree.asObject(JsonTree.parse(EPIC_TIME)));
 
             assertAll(() -> assertEquals(Instant.parse("2026-12-01T08:00:00Z"), time.startedAt()),
@@ -462,7 +612,7 @@ class PlanTimeContractTest {
 
         @Test
         @DisplayName("is carried by the epic's resource")
-        void isCarriedByTheEpic() throws IOException {
+        void isCarriedByTheEpic() throws Exception {
             var epic = EpicResource.fromJson("{\"epic_id\":\"e-1\",\"project_id\":\"p\",\"title\":\"E\","
                     + "\"time\":" + EPIC_TIME + "}");
 
@@ -472,7 +622,7 @@ class PlanTimeContractTest {
 
         @Test
         @DisplayName("is absent on an epic that carries none")
-        void isAbsent() throws IOException {
+        void isAbsent() throws Exception {
             var epic = EpicResource.fromJson("{\"epic_id\":\"e-1\",\"project_id\":\"p\",\"title\":\"E\"}");
 
             assertNull(epic.time());
@@ -481,8 +631,8 @@ class PlanTimeContractTest {
 
         @Test
         @DisplayName("is refused without the operator's time")
-        void refusedWithoutOperatorTime() throws IOException {
-            var map = new java.util.LinkedHashMap<>(JsonTree.asObject(JsonTree.parse(EPIC_TIME)));
+        void refusedWithoutOperatorTime() throws Exception {
+            var map = new LinkedHashMap<>(JsonTree.asObject(JsonTree.parse(EPIC_TIME)));
             map.remove("operator_seconds");
 
             assertThrows(JsonFormatException.class, () -> EpicTime.fromMap(map));
@@ -495,8 +645,9 @@ class PlanTimeContractTest {
 
         @Test
         @DisplayName("carries the time of its plan")
-        void carriesTheTime() throws IOException {
-            var report = PlanCompletionReport.fromJson("{\"plan_id\":\"fix-relay\",\"time\":" + ENDED + "}");
+        void carriesTheTime() throws Exception {
+            var planId = Generators.letterStrings(4, 12).next();
+            var report = PlanCompletionReport.fromJson("{\"plan_id\":\"" + planId + "\",\"time\":" + ENDED + "}");
 
             assertEquals(PlanTime.fromJson(ENDED), report.time());
             assertEquals(JsonTree.parse(ENDED), JsonTree.parse(JsonTree.write(report.toMap().get("time"))));
@@ -504,8 +655,9 @@ class PlanTimeContractTest {
 
         @Test
         @DisplayName("is read without a time")
-        void isReadWithoutATime() throws IOException {
-            var report = PlanCompletionReport.fromJson("{\"plan_id\":\"fix-relay\"}");
+        void isReadWithoutATime() throws Exception {
+            var planId = Generators.letterStrings(4, 12).next();
+            var report = PlanCompletionReport.fromJson("{\"plan_id\":\"" + planId + "\"}");
 
             assertNull(report.time());
             assertFalse(report.toMap().containsKey("time"));

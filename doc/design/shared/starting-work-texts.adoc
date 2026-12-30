@@ -24,10 +24,6 @@ source of these texts, and this design does not repeat them.
 |===
 |Key |English |German
 
-|`start.decomposition.claims`
-|From the sources
-|Aus den Quellen
-
 |`start.decomposition.not_committed`
 |The draft was not committed: it changed, or a check fails again. It is shown as it stands now.
 |Der Entwurf wurde nicht festgeschrieben: Er hat sich geändert, oder eine Prüfung schlägt wieder fehl. Hier steht er, wie er jetzt ist.

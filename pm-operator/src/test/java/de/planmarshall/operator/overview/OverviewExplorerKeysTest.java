@@ -656,11 +656,11 @@ class OverviewExplorerKeysTest {
         void refused() {
             statusOf.put("/api/v1/entries/ent-1/abandon", 500);
             selectBeingAdded();
-            virtual.type("yes\n");
+            virtual.type("y\n");
 
             keys.handle(TuiKeyAction.ABANDON);
 
-            assertEquals("Failed to abandon onboarding", statusLine());
+            assertEquals("The setup could not be abandoned", statusLine());
         }
 
         @Test
@@ -692,7 +692,7 @@ class OverviewExplorerKeysTest {
                 assertTrue(value < 0x80,
                                     () -> "non-ASCII byte 0x%02X at %d: %s".formatted(value, offset, written));
             }
-            assertTrue(written.contains("  > "), written);
+            assertTrue(written.contains("?   > "), written);
         }
     }
 

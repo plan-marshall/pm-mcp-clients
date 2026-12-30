@@ -123,6 +123,11 @@ A notice is one line: `!`, the act verb the kind asks for, the id of a decision 
 |`1 disk almost full` (`operator.console.badge.disk_short`)
 |`system`
 
+|`kit_refused`
+|`! Confirm  github · tools_changed  →  kit`
+|`1 kit item refused` (`operator.console.badge.kit_refused`)
+|`kit` (machine item) or `kit --project <id>` (project item)
+
 |`other`
 |`! Open  <scope> · <detail>  →  plans`; never the wire word a newer runtime sent
 |`1 another reason` (`operator.console.badge.fallback`)

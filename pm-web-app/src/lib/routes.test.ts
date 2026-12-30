@@ -140,42 +140,66 @@ describe('the routes of the app', () => {
         chat: true,
       }),
     ).toBe('/designer?project=pm-mcp-clients&unit=phase-6-finalize&level=project&chat=open');
-    expect(canonicalAddress('/designer?project=pm-mcp-clients&unit=phase-6-finalize&chat=open')).toBe(
-      '/designer?project=pm-mcp-clients&unit=phase-6-finalize&chat=open',
-    );
+    expect(
+      canonicalAddress('/designer?project=pm-mcp-clients&unit=phase-6-finalize&chat=open'),
+    ).toBe('/designer?project=pm-mcp-clients&unit=phase-6-finalize&chat=open');
   });
 
-  it('carries the onboarding step in the query', () => {
-    expect(pathForRoute('onboarding', { onboardingStep: 6 })).toBe('/onboarding?step=6');
-    expect(matchPath('/onboarding')).toEqual({ route: 'onboarding' });
+  it('heads a later run with the settings’ word, and the first run with its own (WR2-207)', () => {
+    expect(ROUTE_TITLES.onboarding({})).toEqual({ key: 'onboard.entry.title' });
+    expect(
+      ROUTE_TITLES.onboarding({ isOnboarded: false, onboarding: { state: 'store.choose' } }),
+    ).toEqual({ key: 'onboard.entry.title' });
+    expect(
+      ROUTE_TITLES.onboarding({ isOnboarded: true, onboarding: { state: 'store.reconfigure' } }),
+    ).toEqual({ key: 'web.settings.page.title' });
+    // The done screen of the first run is still the first run's.
+    expect(
+      ROUTE_TITLES.onboarding({ isOnboarded: true, onboarding: { state: 'onboard.completed' } }),
+    ).toEqual({ key: 'onboard.entry.title' });
   });
 
-  it('reads the onboarding step it writes, so the address has one spelling both ways (WC-078)', () => {
-    expect(parseAddress('/onboarding?step=3')).toEqual({ route: 'onboarding', onboardingStep: 3 });
-    expect(canonicalAddress('/onboarding?step=3')).toBe('/onboarding?step=3');
-    expect(formatAddress({ route: 'onboarding', onboardingStep: 3 })).toBe('/onboarding?step=3');
-    // A step is a whole number from one on, and no other route has one.
-    expect(canonicalAddress('/onboarding?step=0')).toBe('/onboarding');
-    expect(canonicalAddress('/onboarding?step=2.5')).toBe('/onboarding');
-    expect(canonicalAddress('/onboarding?step=two')).toBe('/onboarding');
-    expect(canonicalAddress('/overview?step=3')).toBe('/overview');
-  });
+  it.each(['entry.ready', 'wait.choose', 'showroom.active', 'auto.scan'])(
+    'keeps the setup’s own title for %s on a machine that is set up: no later run (review F12)',
+    (state) => {
+      expect(ROUTE_TITLES.onboarding({ isOnboarded: true, onboarding: { state } })).toEqual({
+        key: 'onboard.entry.title',
+      });
+    },
+  );
 
   it.each([
-    ['more digits than a whole number holds exactly', '1000000000000000000000'],
-    ['the first number that is no safe one', '9007199254740992'],
-    ['so many digits that the number is infinite', '9'.repeat(309)],
-  ])('reads a step of %s as none, so the address it writes is one it reads', (_case, step) => {
-    expect(parseAddress(`/onboarding?step=${step}`)?.onboardingStep).toBeUndefined();
-    expect(canonicalAddress(`/onboarding?step=${step}`)).toBe('/onboarding');
+    ['showroom.active', 'language'],
+    ['roles.speech-write', 'language'],
+    ['onboard.completed', 'ecosystems'],
+  ])(
+    'heads a Change that did not open from %s with the settings’ word (second reading G3)',
+    (state, aspect) => {
+      expect(
+        ROUTE_TITLES.onboarding({
+          isOnboarded: true,
+          onboarding: { state },
+          onboardingUnopened: aspect,
+        }),
+      ).toEqual({ key: 'web.settings.page.title' });
+    },
+  );
+
+  it('heads a state of the settings’ own frame with their word on a machine that is set up (G3)', () => {
+    expect(
+      ROUTE_TITLES.onboarding({ isOnboarded: true, onboarding: { state: 'settings.withdraw' } }),
+    ).toEqual({ key: 'web.settings.page.title' });
+    expect(
+      ROUTE_TITLES.onboarding({ isOnboarded: false, onboarding: { state: 'settings.withdraw' } }),
+    ).toEqual({ key: 'onboard.entry.title' });
   });
 
-  it('keeps a step that is a whole number', () => {
-    expect(parseAddress('/onboarding?step=3')?.onboardingStep).toBe(3);
-    expect(canonicalAddress('/onboarding?step=3')).toBe('/onboarding?step=3');
-    expect(canonicalAddress('/onboarding?step=9007199254740991')).toBe(
-      '/onboarding?step=9007199254740991',
-    );
+  it('names no step of the onboarding: a later run is the runtime’s state (WR2-207)', () => {
+    expect(pathForRoute('onboarding')).toBe('/onboarding');
+    expect(matchPath('/onboarding')).toEqual({ route: 'onboarding' });
+    // An address of the time the step travelled in the query still opens the onboarding.
+    expect(parseAddress('/onboarding?step=3')).toEqual({ route: 'onboarding' });
+    expect(canonicalAddress('/onboarding?step=3')).toBe('/onboarding');
   });
 
   it('writes none of the old addresses of the moved views (WC-080)', () => {
@@ -324,7 +348,9 @@ describe('the address model', () => {
   });
 
   it('reads the query vocabulary into typed fields', () => {
-    expect(parseAddress('/overview?project=pm-mcp-clients&mode=ended&group=epic&follow=on')).toEqual({
+    expect(
+      parseAddress('/overview?project=pm-mcp-clients&mode=ended&group=epic&follow=on'),
+    ).toEqual({
       route: 'overview',
       project: 'pm-mcp-clients',
       mode: 'ended',
@@ -394,9 +420,7 @@ describe('the address model', () => {
     expect(canonicalAddress('/projects/pm-mcp-clients?tab=setup')).toBe(
       '/projects/pm-mcp-clients?tab=setup',
     );
-    expect(canonicalAddress('/projects/pm-mcp-clients?tab=bogus')).toBe(
-      '/projects/pm-mcp-clients',
-    );
+    expect(canonicalAddress('/projects/pm-mcp-clients?tab=bogus')).toBe('/projects/pm-mcp-clients');
   });
 
   it('names every tab of the settings, and writes every one of them', () => {
@@ -434,7 +458,12 @@ describe('the address model', () => {
       '/plans/fix-relay',
     );
     expect(
-      formatAddress({ route: 'plan', planId: 'fix-relay', tab: 'changes', file: 'pm-relay/pom.xml' }),
+      formatAddress({
+        route: 'plan',
+        planId: 'fix-relay',
+        tab: 'changes',
+        file: 'pm-relay/pom.xml',
+      }),
     ).toBe('/plans/fix-relay?tab=changes&file=pm-relay/pom.xml');
   });
 
