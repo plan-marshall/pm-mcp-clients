@@ -18,12 +18,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.io.IOException;
+import java.time.Instant;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
@@ -49,8 +51,8 @@ import org.junit.jupiter.api.Timeout;
 @DisplayName("HeldPrompt")
 class HeldPromptTest {
 
-    /** How long the first check waits to see that the prompt took the event; a bound, never the proof. */
-    private static final long TAKEN_BOUND_NANOS = TimeUnit.SECONDS.toNanos(2);
+    /** The changes the prompt takes up before the first check may answer: the opened stream, and the event. */
+    private static final int CHANGES_BEFORE_THE_ANSWER = 2;
 
     private final String plan = "plan-" + Generators.letterStrings(4, 8).next().toLowerCase(Locale.ROOT);
     private final String address = plan + "/Q-" + Generators.integers(100, 999).next();
@@ -90,14 +92,16 @@ class HeldPromptTest {
             }
         });
         var closing = new AtomicReference<@Nullable Map<String, Object>>();
-        var asking = new AtomicReference<Thread>();
         var checks = new AtomicInteger();
+        // The prompt acknowledges each change it takes up: the opened stream first, then the event.
+        var taken = new CountDownLatch(CHANGES_BEFORE_THE_ANSWER);
+        var eventTaken = new AtomicBoolean();
         BooleanSupplier released = () -> {
             if (checks.getAndIncrement() == 0) {
                 // The first check is still asked when the event arrives: it answers only once the
-                // prompt has taken the event, and it answers that the decision is still open.
+                // prompt has acknowledged the event, and it answers that the decision is still open.
                 firstCheckRunning.countDown();
-                awaitTaken(closing, asking.get());
+                eventTaken.set(awaitQuietly(taken));
                 return false;
             }
             secondCheck.countDown();
@@ -113,12 +117,11 @@ class HeldPromptTest {
             var runner = Thread.ofPlatform().unstarted(() -> {
                 try {
                     outcome.set(HeldPrompt.askWhileOpen(new WorkActionsClient(context), "plan-decision", address,
-                                        new HeldPrompt.Row(reader, "> ", ""), closing, released));
+                                        new HeldPrompt.Row(reader, "> ", ""), closing, released, taken::countDown));
                 } catch (StartPrompt.StartLeftException e) {
                     left.set(e);
                 }
             });
-            asking.set(runner);
             runner.start();
 
             var checkedAgain = secondCheck.await(15, TimeUnit.SECONDS);
@@ -132,6 +135,9 @@ class HeldPromptTest {
 
             var ended = outcome.get();
             assertAll(
+                                () -> assertTrue(eventTaken.get(),
+                                                    "the prompt took the event up while the first check was still asked"),
+                                () -> assertNotNull(closing.get(), "the event that ended the decision was read"),
                                 () -> assertTrue(checkedAgain, "one more check follows the event; checks: " + checks.get()),
                                 () -> assertFalse(runner.isAlive(), "the prompt ended"),
                                 () -> assertNull(left.get(), "the prompt was not left"),
@@ -140,31 +146,20 @@ class HeldPromptTest {
         }
     }
 
-    /**
-     * Waits until the thread that asks has taken the event: it is seen awake and then waiting again.
-     * Where that is missed, the bound ends the wait; the prompt has taken the event long before.
-     */
-    private static void awaitTaken(AtomicReference<@Nullable Map<String, Object>> closing, Thread asking) {
-        var deadline = System.nanoTime() + TAKEN_BOUND_NANOS * 5;
-        while (closing.get() == null && System.nanoTime() < deadline) {
-            Thread.onSpinWait();
-        }
-        var bound = System.nanoTime() + TAKEN_BOUND_NANOS;
-        var awake = false;
-        while (System.nanoTime() < bound) {
-            var waiting = asking.getState() == Thread.State.WAITING;
-            if (awake && waiting) {
-                return;
-            }
-            awake = awake || !waiting;
-            Thread.onSpinWait();
+    /** @return whether the latch was released in time; a check that is interrupted answers that it was not */
+    private static boolean awaitQuietly(CountDownLatch latch) {
+        try {
+            return latch.await(15, TimeUnit.SECONDS);
+        } catch (InterruptedException _) {
+            Thread.currentThread().interrupt();
+            return false;
         }
     }
 
     private String answered() {
         var map = new LinkedHashMap<String, Object>();
         map.put("event", "decision.answered");
-        map.put("at", "2026-10-16T10:00:01Z");
+        map.put("at", Instant.ofEpochSecond(Generators.integers(0, Integer.MAX_VALUE).next()).toString());
         map.put("scope", Map.of("kind", "plan", "id", plan));
         map.put("address", address);
         return JsonTree.write(map);
