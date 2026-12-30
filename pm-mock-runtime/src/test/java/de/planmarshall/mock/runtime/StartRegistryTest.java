@@ -508,18 +508,73 @@ class StartRegistryTest {
             assertEquals(taken + "-2", created.entry().planId());
         }
 
+        @ParameterizedTest(name = "of a {0}")
+        @CsvSource({"plan,plan_slug", "epic,epic_slug"})
+        @DisplayName("derives the id from a title changed after a taken id, never from the title before")
+        void derivesTheIdFromTheTitleChangedAfterARefusal(String kind, String argument) throws Exception {
+            var taken = lowerLetters();
+            var first = lowerLetters();
+            var second = lowerLetters();
+            var entryId = seedEntry(Map.of("kind", kind, "state", "start.ready", "title", lowerLetters(),
+                    "create_refusal", Map.of("reason", "plan_id_taken")));
+            registry.act(entryId, "create", Map.of("title", lowerLetters(), argument, taken));
+
+            var created = registry.act(entryId, "create", Map.of("title", first + " " + second));
+
+            assertNotNull(created);
+            assertEquals(first + " " + second, created.entry().title());
+            assertEquals(first + "-" + second, created.entry().planId(),
+                    "the free id belonged to the title that was refused");
+        }
+
         @Test
-        @DisplayName("a refusal for another reason keeps the id, and any later act drops the cause")
-        void refusalForAnotherReasonKeepsTheId() throws Exception {
+        @DisplayName("keeps the free id of a refusal for the title it was refused under")
+        void keepsTheFreeIdForTheSameTitle() throws Exception {
+            var taken = lowerLetters();
+            var title = lowerLetters() + " " + lowerLetters();
+            var entryId = seedEntry(Map.of("kind", "plan", "state", "start.ready", "title", lowerLetters(),
+                    "create_refusal", Map.of("reason", "plan_id_taken")));
+            var refused = registry.act(entryId, "create", Map.of("title", title, "plan_slug", taken));
+
+            var created = registry.act(entryId, "create", Map.of("title", " " + title + " "));
+
+            assertNotNull(refused);
+            assertNotNull(created);
+            assertEquals(taken + "-2", refused.ready().planId());
+            assertEquals(taken + "-2", created.entry().planId(), "the free id shown is the one the work gets");
+        }
+
+        @Test
+        @DisplayName("a refusal for another reason keeps no typed id: the next creation without one follows the title")
+        void refusalForAnotherReasonKeepsNoTypedId() throws Exception {
             var id = lowerLetters();
+            var first = lowerLetters();
+            var second = lowerLetters();
+            var title = first + " " + second;
             var entryId = seedEntry(Map.of("kind", "plan", "state", "start.ready", "title", lowerLetters(),
                     "create_refusal", Map.of("reason", "config_dirty")));
 
-            var refused = registry.act(entryId, "create", Map.of("plan_slug", id));
+            var refused = registry.act(entryId, "create", Map.of("title", title, "plan_slug", id));
+            var created = registry.act(entryId, "create", Map.of("title", title));
 
             assertNotNull(refused);
+            assertNotNull(created);
             assertEquals(CommitRefusal.of(CommitRefusalReason.CONFIG_DIRTY, Map.of()), refused.commitRefused());
-            assertEquals(id, refused.ready().planId());
+            assertEquals(first + "-" + second, refused.ready().planId(),
+                    "the step proposes the id of the title, and the client sends a typed one again itself");
+            assertEquals(first + "-" + second, created.entry().planId());
+        }
+
+        @Test
+        @DisplayName("any later act drops the cause of a refusal")
+        void laterActDropsTheCause() throws Exception {
+            var entryId = seedEntry(Map.of("kind", "plan", "state", "start.ready", "title", lowerLetters(),
+                    "create_refusal", Map.of("reason", "config_dirty")));
+
+            var refused = registry.act(entryId, "create", Map.of());
+
+            assertNotNull(refused);
+            assertNotNull(refused.commitRefused());
             assertNull(registry.act(entryId, "back", Map.of()).commitRefused());
         }
     }
@@ -813,6 +868,29 @@ class StartRegistryTest {
             assertNotNull(ready);
             assertEquals(described, ready.title());
             assertEquals(described, ready.planId(), "the id is derived from the proposed title");
+        }
+
+        @Test
+        @DisplayName("proposes the id the creation uses once the first source changed after a taken id")
+        void followsTheFirstSourceAfterATakenId() throws Exception {
+            var first = source("description", lowerLetters(), null);
+            var second = lowerLetters();
+            var taken = lowerLetters();
+            var entryId = seedEntry(Map.of("state", "start.ready",
+                    "sources", List.of(first, source("description", second, null)),
+                    "create_refusal", Map.of("reason", "plan_id_taken")));
+            var refused = registry.act(entryId, "create", Map.of("plan_slug", taken));
+
+            var changed = registry.act(entryId, "remove:" + first.get("source_id"), Map.of());
+            var created = registry.act(entryId, "create", Map.of());
+
+            assertNotNull(refused);
+            assertNotNull(changed);
+            assertNotNull(created);
+            assertEquals(taken + "-2", refused.ready().planId());
+            assertEquals(second, changed.ready().title());
+            assertEquals(second, changed.ready().planId(), "the free id belonged to the title before");
+            assertEquals(second, created.entry().planId(), "the step showed the id the work gets");
         }
 
         @Test

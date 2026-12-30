@@ -1,4 +1,5 @@
 import type { EpicDecomposition, EpicResource } from '../api/client';
+import { isDroppedPlan, isLockedPlan } from './decompositionPlans';
 
 /** The parameters of the line after `committed` (`start.decomposition.then`). */
 export interface WhatFollows {
@@ -16,7 +17,9 @@ export interface WhatFollows {
  * What follows a committed decomposition, as the epic's mode decides it: an automatic epic starts
  * its plans by itself, and since no answer says which plans started the line names none and gives
  * a running count only where the epic reported one; a manual epic starts none, and the line names
- * the plans that wait for no other plan.
+ * the plans that can start: those that wait for no other plan and are neither dropped by the cut
+ * nor locked (shipped, running, pausing or paused), by the rule the plan's card reads its state
+ * with.
  *
  * @param epic the epic as its resource reads after the commit
  * @param cut the committed cut
@@ -38,7 +41,9 @@ export function whatFollowsTheCommit(
   }
   const canStart = cut.workstreams.flatMap((workstream) =>
     workstream.staged_plans
-      .filter((plan) => plan.dependencies.length === 0)
+      .filter(
+        (plan) => plan.dependencies.length === 0 && !isDroppedPlan(plan) && !isLockedPlan(plan),
+      )
       .map((plan) => plan.plan_id),
   );
   if (canStart.length === 0) return null;

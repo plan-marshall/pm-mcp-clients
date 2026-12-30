@@ -1571,7 +1571,7 @@ public final class ConfigCommand implements Callable<Integer> {
             if (interfaceLocale != null) facts.put("interface", interfaceLocale);
             if (modelLocale != null) facts.put("model", modelLocale);
             return ConfigAspectRun.run(context, spec.commandLine().getOut(), spec.commandLine().getErr(), LANGUAGE,
-                                project, common.answers(facts, false, noInput));
+                                project, common.answers(facts, false, noInput).offering(spec));
         }
     }
 
@@ -1631,7 +1631,7 @@ public final class ConfigCommand implements Callable<Integer> {
             }
             if (defaultHarness != null) facts.put("default", defaultHarness);
             var answers = new ConfigAspectRun.Answers(facts,
-                                consent != null ? consent : List.of(), noIcons, false, yes, noInput);
+                                consent != null ? consent : List.of(), noIcons, false, yes, noInput).offering(spec);
             return ConfigAspectRun.run(context, spec.commandLine().getOut(), spec.commandLine().getErr(), HARNESSES,
                                 answers);
         }
@@ -1672,7 +1672,7 @@ public final class ConfigCommand implements Callable<Integer> {
             if (allow != null && !allow.isEmpty()) {
                 facts.put("allow", String.join(",", allow));
             }
-            var answers = common.answers(facts, noAdvice, noInput);
+            var answers = common.answers(facts, noAdvice, noInput).offering(spec);
             return ConfigAspectRun.run(context, spec.commandLine().getOut(), spec.commandLine().getErr(), MODELS,
                                 project, answers);
         }
@@ -1728,7 +1728,7 @@ public final class ConfigCommand implements Callable<Integer> {
                 if (defaults || set != null || reset != null || resetAll) {
                     throw exclusive(context, spec);
                 }
-                return PlanSettingsDialogue.run(context, ActionSupport.prompt(context, spec, false), plan, ROLES);
+                return PlanSettingsDialogue.run(context, ActionSupport.prompt(context, spec, noInput), plan, ROLES);
             }
             var facts = new LinkedHashMap<String, String>();
             if (defaults) facts.put("defaults", "true");
@@ -1736,7 +1736,7 @@ public final class ConfigCommand implements Callable<Integer> {
             if (reset != null) facts.put("reset", reset);
             if (resetAll) facts.put("reset_all", "true");
             return ConfigAspectRun.run(context, out, spec.commandLine().getErr(), ROLES, project,
-                                common.answers(facts, false, noInput));
+                                common.answers(facts, false, noInput).offering(spec));
         }
     }
 
@@ -1776,7 +1776,7 @@ public final class ConfigCommand implements Callable<Integer> {
             var facts = new LinkedHashMap<String, String>();
             if (store != null) facts.put("current", store);
             return ConfigAspectRun.run(context, spec.commandLine().getOut(), spec.commandLine().getErr(), CREDENTIALS,
-                                common.answers(facts, false, noInput));
+                                common.answers(facts, false, noInput).offering(spec));
         }
     }
 
@@ -1827,14 +1827,14 @@ public final class ConfigCommand implements Callable<Integer> {
                 if (use != null || without != null || verify) {
                     throw exclusive(context, spec);
                 }
-                return PlanSettingsDialogue.run(context, ActionSupport.prompt(context, spec, false), plan, PROVIDERS);
+                return PlanSettingsDialogue.run(context, ActionSupport.prompt(context, spec, noInput), plan, PROVIDERS);
             }
             var facts = new LinkedHashMap<String, String>();
             if (use != null && !use.isEmpty()) facts.put("use", String.join(",", use));
             if (without != null && !without.isEmpty()) facts.put("without", String.join(",", without));
             if (verify) facts.put("verify", "true");
             return ConfigAspectRun.run(context, out, spec.commandLine().getErr(), PROVIDERS, project,
-                                common.answers(facts, false, noInput));
+                                common.answers(facts, false, noInput).offering(spec));
         }
     }
 
@@ -1890,14 +1890,14 @@ public final class ConfigCommand implements Callable<Integer> {
                 if (landing != null || method != null || asking != null || posture != null || common.yes) {
                     throw exclusive(context, spec);
                 }
-                return PlanSettingsDialogue.run(context, ActionSupport.prompt(context, spec, false), plan, PLAN_DEFAULTS);
+                return PlanSettingsDialogue.run(context, ActionSupport.prompt(context, spec, noInput), plan, PLAN_DEFAULTS);
             }
             var facts = new LinkedHashMap<String, String>();
             if (landing != null) facts.put("landing", landing);
             if (method != null) facts.put("method", method);
             if (asking != null) facts.put("asking", asking);
             if (posture != null) facts.put("posture", posture);
-            var answers = common.answers(facts, false, noInput);
+            var answers = common.answers(facts, false, noInput).offering(spec);
             return ConfigAspectRun.run(context, out, spec.commandLine().getErr(), PLAN_DEFAULTS, project,
                                 answers);
         }
@@ -2015,6 +2015,10 @@ public final class ConfigCommand implements Callable<Integer> {
                                 Map.of("step", consentStep(locale, consent.kind()))));
             out.println(MessageCatalogue.format(locale, "operator.consents.withdraw_consequence", Map.of()));
             out.flush();
+            if (!yes && noInput) {
+                // Nothing may be asked, and only --yes answers a confirmation (03-dialogues.adoc#no-input).
+                return needsYes(out, locale);
+            }
             if (!yes && context.isInteractiveTerminal() && !confirmWithdraw(out, locale)) {
                 return 0;
             }
@@ -2198,7 +2202,11 @@ public final class ConfigCommand implements Callable<Integer> {
                     return 0;
                 }
             }
-            if (!yes && !noInput && context.isInteractiveTerminal() && !confirmApply(out, locale, chosen)) {
+            if (!yes && noInput) {
+                // --mode answers the mode, not its confirmation: only --yes does (03-dialogues.adoc#no-input).
+                return needsYes(out, locale);
+            }
+            if (!yes && context.isInteractiveTerminal() && !confirmApply(out, locale, chosen)) {
                 out.println(MessageCatalogue.format(locale, "operator.config.documents_unchanged", Map.of()));
                 out.flush();
                 return 0;
@@ -2327,6 +2335,18 @@ public final class ConfigCommand implements Callable<Integer> {
     }
 
     /**
+     * Ends a run that may ask nothing at a confirmation the line did not give.
+     *
+     * @param out the verb's output
+     * @return the exit code of a run that stopped at a choice
+     */
+    private static int needsYes(PrintWriter out, String locale) {
+        out.println(MessageCatalogue.format(locale, "operator.common.needs_choice", Map.of("option", "--yes")));
+        out.flush();
+        return StartPrompt.EXIT_NOT_FINISHED;
+    }
+
+    /**
      * @param err the verb's error output
      * @return the exit code of a verb that named a blank {@code --plan}
      */
@@ -2339,7 +2359,7 @@ public final class ConfigCommand implements Callable<Integer> {
      * @param spec the verb
      * @return the usage error of a verb that combined {@code --plan} with other options
      */
-    private static Usage.Refusal exclusive(OperatorContext context, CommandSpec spec) {
+    private static CommandLine.ParameterException exclusive(OperatorContext context, CommandSpec spec) {
         return Usage.refuse(spec, context.clientEnvironment().locale(), "operator.actions.plan_option_exclusive",
                             Map.of());
     }

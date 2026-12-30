@@ -252,7 +252,7 @@ public final class WorkerActivityLevel {
     private static TaskActivity withEntries(TaskActivity activity, List<ActivityEntry> entries) {
         return new TaskActivity(activity.taskId(), activity.role(), activity.harness(), activity.model(),
                             activity.attempt(), activity.durationSeconds(), activity.tokensSoFar(), entries,
-                            activity.offTrack(), activity.serverOnly(), activity.gapCount());
+                            activity.offTrack(), activity.serverOnly(), activity.nextCursor(), activity.hasMore());
     }
 
     private void replaceActivity(TaskActivity fresh) {
@@ -377,9 +377,10 @@ public final class WorkerActivityLevel {
             rows.add(offTrackRow(PlanViewFormatting.offTrack(locale, offTrack.signal(), offTrack.action(),
                                 offTrack.value(), offTrack.threshold())));
         }
-        if (activity.gapCount() > 0) {
+        long gap = ActivityPages.gap(activity);
+        if (gap > 0) {
             rows.add(TuiRow.leaf("activity:gap", MessageCatalogue.format(locale, "plan.activity.gap",
-                                Map.of("count", activity.gapCount()))));
+                                Map.of("count", gap))));
         }
         if (activity.serverOnly()) {
             rows.add(TuiRow.leaf("activity:server_only",

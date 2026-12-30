@@ -398,8 +398,8 @@ class ProcessTreeTest {
         var harness = Generators.nonBlankStrings().next();
         var content = Generators.nonBlankStrings().next();
         var resultBytes = (long) Generators.integers(0, 1_000_000).next();
-        var gapCount = Generators.integers(0, 20).next();
         var firstSeq = Generators.integers(1, 100_000).next();
+        var nextCursor = (long) firstSeq + 3;
         var entryAttempt = Generators.integers(1, 9).next();
         var at = Instant.ofEpochSecond(Generators.integers(0, Integer.MAX_VALUE).next()).toString();
         var changedPath = Generators.letterStrings(3, 12).next() + ".java";
@@ -428,7 +428,8 @@ class ProcessTreeTest {
                 List.of(entry1, entry2, entry3, entry4),
                 offTrack,
                 false,
-                gapCount
+                nextCursor,
+                true
         );
 
         // Act
@@ -440,7 +441,8 @@ class ProcessTreeTest {
         assertEquals("implement", parsed.role());
         assertEquals(harness, parsed.harness());
         assertEquals(4, parsed.entries().size());
-        assertEquals(gapCount, parsed.gapCount());
+        assertEquals(nextCursor, parsed.nextCursor());
+        assertTrue(parsed.hasMore());
         assertFalse(parsed.serverOnly());
 
         assertEquals(List.of(entry1, entry2, entry3, entry4), parsed.entries());

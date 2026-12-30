@@ -12,9 +12,11 @@ package de.planmarshall.operator;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import org.jline.terminal.Terminal;
 import org.jspecify.annotations.Nullable;
 
@@ -26,6 +28,8 @@ import de.planmarshall.operator.dialogue.AspectRunSource;
 import de.planmarshall.operator.dialogue.ChoicePrompt;
 import de.planmarshall.operator.dialogue.LineReaders;
 import de.planmarshall.operator.dialogue.StateDialogue;
+
+import picocli.CommandLine.Model.CommandSpec;
 
 /**
  * One aspect of the machine's onboarding as a later run: the verb {@code config <aspect>} walks the
@@ -47,6 +51,9 @@ final class ConfigAspectRun {
     /** The store step names its fact {@code current}; the operator types {@code --store}. */
     private static final String STORE_FACT = "current";
     private static final String STORE_OPTION = "store";
+    /** The options that answer no fact of a state: the level, the consents, how the run asks, and the help. */
+    private static final Set<String> NO_FACT_OPTIONS = Set.of("--project", "--plan", "--no-input", "--consent",
+                        "--no-icons", "--no-advice", "--help");
 
     /**
      * The answers a verb carries before the run asks.
@@ -57,13 +64,49 @@ final class ConfigAspectRun {
      * @param noAdvice whether the model advice consent is answered with no
      * @param yes      whether a displayed change is confirmed
      * @param noInput  whether the run stops at a state it may not be asked about
+     * @param options  the options the verb takes as they are typed, by the fact each one answers; empty
+     *                 for a verb that named none
      */
     record Answers(Map<String, String> facts, List<String> consents, boolean noIcons, boolean noAdvice,
-    boolean yes, boolean noInput) {
+    boolean yes, boolean noInput, Map<String, String> options) {
 
         Answers {
             facts = Map.copyOf(Objects.requireNonNull(facts, "facts"));
             consents = List.copyOf(Objects.requireNonNull(consents, "consents"));
+            Objects.requireNonNull(options, "options");
+        }
+
+        Answers(Map<String, String> facts, List<String> consents, boolean noIcons, boolean noAdvice, boolean yes,
+                            boolean noInput) {
+            this(facts, consents, noIcons, noAdvice, yes, noInput, Map.of());
+        }
+
+        /**
+         * Names the options of the verb, so a run that stops at a state of the aspect can say which of
+         * them answer it ({@code 03-dialogues.adoc#no-input}). They are read from what the verb
+         * registers, never written a second time.
+         *
+         * @param verb the verb's command
+         * @return these answers with the verb's options
+         */
+        Answers offering(CommandSpec verb) {
+            var offered = new LinkedHashMap<String, String>();
+            for (var option : verb.options()) {
+                var name = option.longestName();
+                if (!option.hidden() && !NO_FACT_OPTIONS.contains(name)) {
+                    offered.put(factOf(name), name);
+                }
+            }
+            return new Answers(facts, consents, noIcons, noAdvice, yes, noInput, offered);
+        }
+
+        /**
+         * @param option an option of a verb as it is typed
+         * @return the fact of a state it answers, the reverse of the option a fact is named by
+         */
+        private static String factOf(String option) {
+            var name = option.substring(VALUE_FLAG.length());
+            return STORE_OPTION.equals(name) ? STORE_FACT : name.replace('-', '_');
         }
 
         /**
@@ -214,7 +257,8 @@ final class ConfigAspectRun {
 
     private Outcome execute(String aspect, @Nullable Terminal terminal) throws IOException {
         var source = new AspectRunSource(context.runtime(true), context.gate(),
-                            new AspectRunSource.Scope(AspectRunSource.reconfigureLink(aspect), locale, project),
+                            new AspectRunSource.Scope(AspectRunSource.reconfigureLink(aspect), locale, project,
+                                                answers.options()),
                             answers.facts(), answers.consents(),
                             new AspectRunSource.Flags(answers.noIcons(), answers.noAdvice(), answers.yes(),
                                                 answers.noInput()));

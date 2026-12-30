@@ -54,7 +54,7 @@ By the profile `default` a minor stays in this record. The ones that go to a pla
 
 ## Residue
 
-Cleanup owed on the operator's word: the worktrees `ui3-14-what-is-done-is-what-was-chosen` and `ui3-14-red`, the local branch `fix/ui3-14-part-3-answers-acts-and-reviews` and the local tags `ui3-14-*`. Nothing in them is unmerged, by the message.
+Cleanup done on 2026-12-30 on the operator's word: both worktrees, the local branch `fix/ui3-14-part-3-answers-acts-and-reviews` (its head was the merged head of #1038) and the five local tags `ui3-14-*` are deleted.
 
 No test: the two "already" lines of `epic auto`; `--plan` kept in the printed answer command; `later` in the waiver line; "still held" after a declined consent; the chat's `sent` on the polling path; the mock's paths for an epic's hold. No request timeout in `RuntimeClient`; misaligned columns of `config documents`; the `accept-edit` table wraps at 80 (CR2-166, PLAN-UI3-15). `InterruptDialogueIT#reviewInterrupt` failed once locally and passed in CI.
 

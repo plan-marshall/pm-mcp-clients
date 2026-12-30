@@ -18,7 +18,14 @@
   import { chatStoreFor, releaseChatStore } from '../chat/registry';
   import type { ChatStore } from '../chat/store';
   import type { ChatTarget } from '../chat/types';
-  import { createCutOrder, sameCutPlans } from '../display/cutFreshness';
+  import { agreedCutStands, createCutOrder } from '../display/cutFreshness';
+  import {
+    checkReason,
+    failingChecks,
+    isDroppedPlan,
+    isLockedPlan,
+    unplacedChecks,
+  } from '../display/decompositionPlans';
   import { whatFollowsTheCommit, type WhatFollows } from '../display/decompositionThen';
   import { errorCodeOf, missingObjectCodeOf } from '../api/errors';
   import {
@@ -85,6 +92,25 @@
   let instruction = $state('');
   /** The code of a failed instruct submit, drawn inside the dialog the person is still in. */
   let dialogError = $state('');
+  /**
+   * Counts the questions the instruct dialog asked: an answer belongs to the question that sent
+   * its instruction, and closes or fails no other one.
+   */
+  let instructAsked = $state(0);
+  /**
+   * The question whose instruction is under way, or `null`: the page's `busy` covers every act,
+   * while only the dialog that sent the request holds its words still.
+   */
+  let instructSent = $state<number | null>(null);
+  /** Whether the open dialog is the one whose instruction is under way. */
+  let sending = $derived(instructOpen && instructSent === instructAsked);
+  /**
+   * The words of an instruction that was refused while another dialog was open, with the dialog
+   * they were typed in: they stand again the next time that dialog is opened.
+   */
+  let refusedWords: InstructedWords | null = null;
+  /** The guard of the dialog's leaving: it asks while words are typed and not sent. */
+  let instructGuard = $state<UnsavedChangesGuard>();
   /**
    * The read-back of an instruction: the cut before and after it, the plan it was about (`null`
    * for one about the whole draft), captured with the answer because the dialog's own plan changes
@@ -240,6 +266,8 @@
     actionGeneration += 1;
     dialogError = '';
     instructOpen = false;
+    instructSent = null;
+    refusedWords = null;
     instructPlanId = null;
     instructAction = 'edit';
     instruction = '';
@@ -287,11 +315,26 @@
   function takeCut(arrived: EpicDecomposition, sent: number): boolean {
     const verdict = cutOrder.judge(cut, arrived, sent);
     if (verdict === 'replace') {
-      cut = arrived;
+      showCut(arrived);
       return true;
     }
     if (verdict === 'read-again') readAgain();
     return false;
+  }
+
+  /** Counts the cuts that were shown: a read that fails after a newer one says nothing of it. */
+  let cutsShown = 0;
+
+  /**
+   * Shows a cut the order of the answers let in. The failure of a read that stood above the draft
+   * goes with it: it was about a draft the page no longer shows.
+   *
+   * @param arrived the cut to show
+   */
+  function showCut(arrived: EpicDecomposition): void {
+    cut = arrived;
+    cutsShown += 1;
+    readError = null;
   }
 
   /** Reads the cut again behind the page, without the skeleton. */
@@ -311,6 +354,7 @@
     const visited = visit;
     if (initial) isLoading = true;
     loadError = null;
+    const shownBefore = cutsShown;
     try {
       // The epic's own resource names its project; read once per epic. While it is unresolved the
       // view stays in its loading state, and a failed read shows the error pattern without ever
@@ -358,7 +402,9 @@
         projectResolvedFor === targetId ? errorCodeOf(err) : missingObjectCodeOf(err, 'epic');
       // A draft that is shown stays with its chat; only an epic that is gone takes the page.
       if (cut !== null && code !== 'epic_not_found') {
-        readError = code;
+        // A read that fails after a newer answer brought the draft is overtaken: its failure says
+        // nothing about the draft that is shown.
+        if (cutsShown === shownBefore) readError = code;
       } else {
         loadError = code;
       }
@@ -371,33 +417,18 @@
   }
 
   function everyCheckPasses(value: EpicDecomposition | null): boolean {
-    if (!value) return false;
-    return !value.findings.some((finding) => finding.severity === 'error');
+    return value !== null && failingChecks(value).length === 0;
   }
 
-  let errorFindings = $derived(cut ? cut.findings.filter((f) => f.severity === 'error') : []);
-
-  /** The ids of the plans whose card says the reason of a failed check (`checkStateOf`). */
-  let shownPlanIds = $derived(
-    new Set(
-      (cut?.workstreams ?? []).flatMap((workstream) =>
-        workstream.staged_plans
-          .filter((plan) => plan.status !== 'dropped')
-          .map((plan) => plan.plan_id),
-      ),
-    ),
-  );
+  let errorFindings = $derived(failingChecks(cut));
 
   /**
    * The failing checks no card carries: a check says its reason once, on the plans it concerns,
    * and only one whose reason no card says stands above them. A dropped plan's card says
-   * `dropped` and no reason, so a check that concerns dropped plans alone stands above as well.
+   * `dropped` and no reason (`checkStateOf`), so a check that concerns dropped plans alone stands
+   * above as well.
    */
-  let unplacedFindings = $derived(
-    errorFindings.filter(
-      (finding) => !finding.affected_plans.some((planId) => shownPlanIds.has(planId)),
-    ),
-  );
+  let unplacedFindings = $derived(unplacedChecks(cut, (plan) => !isDroppedPlan(plan)));
 
   /**
    * The word of the cut's state. The catalogue is the list of the states that have a word: a state
@@ -424,10 +455,7 @@
   });
 
   function conflictsFor(planId: string) {
-    if (!cut) return [];
-    return cut.findings.filter(
-      (finding) => finding.severity === 'error' && finding.affected_plans.includes(planId),
-    );
+    return errorFindings.filter((finding) => finding.affected_plans.includes(planId));
   }
 
   function surfaceOf(plan: StagedPlanRecord): string {
@@ -441,8 +469,8 @@
     if (
       plan.status === 'staged' ||
       plan.status === 'committed' ||
-      plan.status === 'locked' ||
-      plan.status === 'dropped'
+      isLockedPlan(plan) ||
+      isDroppedPlan(plan)
     ) {
       return null;
     }
@@ -456,20 +484,20 @@
 
   function checkStateOf(plan: StagedPlanRecord): PlanCheckState {
     const conflicts = conflictsFor(plan.plan_id);
-    if (plan.status === 'dropped') {
+    if (isDroppedPlan(plan)) {
       return {
         tone: 'neutral',
         label: $t('decomposition.check.dropped'),
       };
     }
     if (conflicts.length > 0) {
-      const reason = conflicts.map((c) => c.message).join('; ');
+      const reason = conflicts.map((c) => checkReason(c, plan.plan_id, $t)).join('; ');
       return {
         tone: 'danger',
         label: $t('decomposition.check.failed', { reason }),
       };
     }
-    if (plan.status === 'locked') {
+    if (isLockedPlan(plan)) {
       return {
         tone: 'neutral',
         label: $t('decomposition.check.locked'),
@@ -495,12 +523,93 @@
     };
   }
 
-  function openInstruct(planId: string | null, action: 'edit' | 'add' | 'rewrite') {
-    instructPlanId = planId;
-    instructAction = action;
-    instruction = '';
-    dialogError = '';
+  /** The words of one instruction and the dialog they were typed in. */
+  interface InstructedWords {
+    planId: string | null;
+    action: 'edit' | 'add' | 'rewrite';
+    words: string;
+  }
+
+  /**
+   * Opens the dialog of one question as a new one.
+   *
+   * @param asked the dialog and the words it opens on
+   * @param failure the code of the refusal it opens on, or none
+   */
+  function showInstruct(asked: InstructedWords, failure = ''): void {
+    instructPlanId = asked.planId;
+    instructAction = asked.action;
+    instruction = asked.words;
+    dialogError = failure;
+    instructAsked += 1;
     instructOpen = true;
+  }
+
+  function openInstruct(planId: string | null, action: 'edit' | 'add' | 'rewrite') {
+    // Words of this dialog that a refusal left behind stand again, once.
+    const kept = refusedWords !== null && isDialogOf(refusedWords, planId, action);
+    const words = kept ? (refusedWords?.words ?? '') : '';
+    if (kept) refusedWords = null;
+    showInstruct({ planId, action, words });
+  }
+
+  /**
+   * @param asked the words of an instruction with their dialog
+   * @param planId the plan a dialog asks about, or none
+   * @param action what that dialog asks for
+   * @returns whether the words were typed in that dialog
+   */
+  function isDialogOf(
+    asked: InstructedWords,
+    planId: string | null,
+    action: InstructedWords['action'],
+  ): boolean {
+    return asked.planId === planId && asked.action === action;
+  }
+
+  /**
+   * Says the refusal of an instruction where the person is. In the dialog that sent it, if that is
+   * still the open one, and in the same dialog opened anew while it holds no words yet. Else that
+   * dialog opens again with its words and the refusal, unless another one is open or the same one
+   * holds new words: then the page says it, and the words wait for their dialog.
+   *
+   * @param sent the instruction that was refused
+   * @param asked the question that sent it
+   * @param code the code of the refusal
+   */
+  function instructRefused(sent: InstructedWords, asked: number, code: string): void {
+    if (asked === instructAsked) {
+      dialogError = code;
+    } else if (
+      instructOpen &&
+      isDialogOf(sent, instructPlanId, instructAction) &&
+      instruction.trim().length === 0
+    ) {
+      instruction = sent.words;
+      dialogError = code;
+    } else if (instructOpen) {
+      errorMessage = code;
+      refusedWords = sent;
+    } else {
+      showInstruct(sent, code);
+    }
+  }
+
+  /**
+   * Closes the instruct dialog as Escape asks for it. Words that were typed and not sent are asked
+   * about first, as leaving every changed form is (`components-fields.adoc#submit`); the question
+   * names the dialogue that closes, not a page.
+   */
+  async function closeInstruct(): Promise<void> {
+    const leave = (await instructGuard?.canLeave()) ?? true;
+    if (leave) discardInstruct();
+  }
+
+  /** Closes the instruct dialog without its words: _Discard_ names what it loses. */
+  function discardInstruct(): void {
+    instructOpen = false;
+    // The question is over: an answer to its instruction finds no dialog of its own.
+    instructAsked += 1;
   }
 
   async function submitInstruct() {
@@ -510,27 +619,46 @@
     const before = cut;
     const targetId = epicId;
     const generation = actionGeneration;
+    // The question that sends the instruction: the person may close it and ask another one while
+    // the instruction is under way, and the answer then leaves that other one and its words alone.
+    const asked = instructAsked;
+    // The words are kept until the instruction is answered: a dialog closed meanwhile loses none.
+    const instructed: InstructedWords = {
+      planId: instructPlanId,
+      action: instructAction,
+      words: instruction,
+    };
     busy = true;
+    instructSent = asked;
     errorMessage = null;
     dialogError = '';
     try {
       const request: DecompositionInstructRequest = {
-        plan_id: instructPlanId,
-        instruction: instruction.trim(),
-        action: instructAction,
+        plan_id: instructed.planId,
+        instruction: instructed.words.trim(),
+        action: instructed.action,
       };
       const sent = cutOrder.sent();
       const after = await apiClient.instructDecomposition(projectId, targetId, request);
       if (generation !== actionGeneration) return;
       readBack = { before, after, planId: request.plan_id ?? null, sent };
-      instructOpen = false;
+      if (asked === instructAsked) instructOpen = false;
+      // Words an earlier refusal kept for this dialog are older than the instruction just taken.
+      if (refusedWords !== null && isDialogOf(refusedWords, instructed.planId, instructed.action)) {
+        refusedWords = null;
+      }
     } catch (err: unknown) {
-      // The person is still in the dialog, so its failure is drawn there, not behind its backdrop.
-      if (generation === actionGeneration) dialogError = errorCodeOf(err);
+      if (generation !== actionGeneration) return;
+      // The failure is drawn where the person is, never behind a backdrop and never in a dialog
+      // that asks something else.
+      instructRefused(instructed, asked, errorCodeOf(err));
     } finally {
-      // Only the generation that started this act clears the flag: an answer of the epic left behind
-      // never opens the new epic's acts while its own request still waits.
-      if (generation === actionGeneration) busy = false;
+      // Only the generation that started this act clears the flags: an answer of the epic left
+      // behind never opens the new epic's acts while its own request still waits.
+      if (generation === actionGeneration) {
+        busy = false;
+        instructSent = null;
+      }
     }
   }
 
@@ -538,7 +666,7 @@
     if (!readBack) return;
     // A cut read meanwhile may be later than the one the read-back was made from; the check below
     // brings the cut in either case.
-    if (cutOrder.judge(cut, readBack.after, readBack.sent) === 'replace') cut = readBack.after;
+    if (cutOrder.judge(cut, readBack.after, readBack.sent) === 'replace') showCut(readBack.after);
     readBack = null;
     // An edit can resolve a check: re-run the server's checks so the commit gate follows the
     // changed plan instead of the findings of the cut before the edit. The epic this check serves
@@ -599,12 +727,15 @@
       const sent = cutOrder.sent();
       const checked = await apiClient.checkDecomposition(projectId, targetId);
       if (generation !== actionGeneration) return;
-      // Only the draft the person saw is committed. A check that did not become the shown draft
-      // (the page kept another draft of the revision and reads again) agrees to nothing seen, and
-      // a check that brings other plans than the page showed at the click is shown, not committed.
-      const shown = takeCut(checked, sent) && sameCutPlans(agreedTo, checked);
-      agreeChanged = !shown;
-      if (shown && everyCheckPasses(checked)) {
+      // Only the draft the person saw is committed: the checked plans are those of the click and
+      // those on the page now, whichever answer the page shows (a read that answered while the
+      // check was under way keeps the page, and its plans decide). A check that brings other plans
+      // is shown, not committed, and a failing check on the page holds the act back as it does
+      // before the click.
+      takeCut(checked, sent);
+      const stands = agreedCutStands(agreedTo, checked, cut);
+      agreeChanged = !stands;
+      if (stands && everyCheckPasses(checked) && everyCheckPasses(cut)) {
         const committedCut = await apiClient.commitDecomposition(projectId, targetId);
         if (generation !== actionGeneration) return;
         committed = committedCut;
@@ -667,8 +798,14 @@
   }
 </script>
 
+<!-- While the instruction is sent its words are the request: what is heard then waits for the field. -->
 {#snippet microphone(field: HTMLTextAreaElement | undefined)}
-  <VoiceInput target={field} project={projectId || undefined} subject={instructPlanId ?? ''} />
+  <VoiceInput
+    target={field}
+    disabled={sending}
+    project={projectId || undefined}
+    subject={instructPlanId ?? ''}
+  />
 {/snippet}
 
 {#snippet draftChat()}
@@ -921,13 +1058,12 @@
 </div>
 </WizardPage>
 
-<UnsavedChangesGuard dirty={instructOpen && instruction.trim().length > 0} />
-<Dialog
-  open={instructOpen}
-  title={instructTitle}
-  onClose={() => (instructOpen = false)}
-  testid="instruct-modal"
->
+<UnsavedChangesGuard
+  bind:this={instructGuard}
+  closes="dialogue"
+  dirty={instructOpen && !sending && instruction.trim().length > 0}
+/>
+<Dialog open={instructOpen} title={instructTitle} onClose={closeInstruct} testid="instruct-modal">
   {#if dialogError}
     <div data-testid="instruct-error">
       <ErrorState code={dialogError} titleLevel={3} />
@@ -941,11 +1077,12 @@
     inputTestid="instruct-input"
     submitTestid="instruct-submit"
     disabled={busy || instruction.trim().length === 0}
+    readonly={sending}
     tools={microphone}
     onsend={submitInstruct}
   />
   <svelte:fragment slot="footer">
-    <Button variant="ghost" data-testid="instruct-cancel" onclick={() => (instructOpen = false)}>
+    <Button variant="ghost" data-testid="instruct-cancel" onclick={discardInstruct}>
       {$t('decomposition.discard')}
     </Button>
   </svelte:fragment>

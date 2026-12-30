@@ -28,6 +28,7 @@ public final class PlanChangesRoutes {
     private static final String CHANGES = "/changes";
     private static final String FILE = "/file";
     private static final String PATH_QUERY = "path=";
+    private static final String COMMIT_QUERY = "commit=";
 
     private final String planPath;
 
@@ -56,6 +57,35 @@ public final class PlanChangesRoutes {
      */
     public String list() {
         return planPath + CHANGES;
+    }
+
+    /**
+     * @param commit one of the plan's own commits
+     * @return the path of the list of that commit's changes against its parent
+     */
+    public String list(String commit) {
+        return list() + "?" + COMMIT_QUERY + commitOf(commit);
+    }
+
+    /**
+     * @param path   the file's path in the commit
+     * @param commit one of the plan's own commits
+     * @return the path of that file's hunks in that commit, against its parent
+     */
+    public String file(String path, String commit) {
+        return file(path) + "&" + COMMIT_QUERY + commitOf(commit);
+    }
+
+    /**
+     * @param commit the id of a commit
+     * @return the id as a query value
+     */
+    private static String commitOf(String commit) {
+        var sha = Objects.requireNonNull(commit, "commit");
+        if (sha.isBlank()) {
+            throw new IllegalArgumentException("commit must not be blank");
+        }
+        return URLEncoder.encode(sha, StandardCharsets.UTF_8).replace("+", "%20");
     }
 
     /**

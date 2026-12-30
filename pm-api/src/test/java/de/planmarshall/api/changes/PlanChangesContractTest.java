@@ -18,10 +18,14 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
+import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
@@ -490,6 +494,87 @@ class PlanChangesContractTest {
             assertEquals("sonnet", entry.launchModel());
             assertEquals("sonnet-5.5", entry.servedModel());
             assertEquals(json, JsonTree.write(entry.toMap()));
+        }
+    }
+
+    @Nested
+    @DisplayName("By commit")
+    class ByCommit {
+
+        private static final String COMMITS = "\"commits\":[{\"sha\":\"9f3c2ab41d7e\",\"title\":\"fix: " + CONTROL_JSON
+                + "close the frame\",\"at\":\"2026-12-28T17:41:00Z\",\"remediation\":\"R-2\",\"files\":1,"
+                + "\"added\":3,\"removed\":1},{\"sha\":\"1b2c3d4e5f60\",\"title\":\"feat: the frame\","
+                + "\"deliverable\":\"D-1\",\"files\":2,\"added\":142,\"removed\":7}]";
+
+        private static final String LIST_WITH_COMMITS = LIST.substring(0, LIST.length() - 1) + "," + COMMITS + "}";
+
+        @Test
+        @DisplayName("the list names the plan's commits, newest first, each with its title, its time, what it belongs to and its size")
+        void namesTheCommits() throws Exception {
+            var captured = assertInstanceOf(PlanChangesCaptured.class, PlanChangesAnswer.fromJson(LIST_WITH_COMMITS));
+
+            assertEquals(List.of(
+                            new PlanCommit("9f3c2ab41d7e", "fix: " + CONTROL + "close the frame",
+                                    Instant.parse("2026-12-28T17:41:00Z"), null, "R-2", 1, 3, 1),
+                            new PlanCommit("1b2c3d4e5f60", "feat: the frame", null, "D-1", null, 2, 142, 7)),
+                    captured.commits());
+        }
+
+        @Test
+        @DisplayName("round-trips the list with its commits literally")
+        void roundTrips() throws Exception {
+            assertEquals(LIST_WITH_COMMITS, wireJson(PlanChangesAnswer.fromJson(LIST_WITH_COMMITS)));
+        }
+
+        @Test
+        @DisplayName("reads an answer without commits as a list that names none, and writes no member for it")
+        void readsAnAnswerWithoutCommits() throws Exception {
+            var captured = assertInstanceOf(PlanChangesCaptured.class, PlanChangesAnswer.fromJson(LIST));
+
+            assertTrue(captured.commits().isEmpty());
+            assertFalse(captured.toMap().containsKey("commits"));
+        }
+
+        @Test
+        @DisplayName("refuses commits that are no array, a commit without its sha and a commit named twice")
+        void refusesMalformedCommits() {
+            var noArray = LIST.substring(0, LIST.length() - 1) + ",\"commits\":{}}";
+            var noSha = LIST.substring(0, LIST.length() - 1) + ",\"commits\":[{\"title\":\"x\"}]}";
+            var commit = "{\"sha\":\"a1\",\"files\":1,\"added\":2,\"removed\":0}";
+            var twice = LIST.substring(0, LIST.length() - 1) + ",\"commits\":[" + commit + "," + commit + "]}";
+            var noObject = LIST.substring(0, LIST.length() - 1) + ",\"commits\":[\"a1\"]}";
+
+            assertAll(() -> assertThrows(IOException.class, () -> PlanChangesAnswer.fromJson(noArray)),
+                    () -> assertThrows(IOException.class, () -> PlanChangesAnswer.fromJson(noSha)),
+                    () -> assertThrows(IOException.class, () -> PlanChangesAnswer.fromJson(noObject)),
+                    () -> assertEquals("The list names the commit a1 twice",
+                            assertThrows(IOException.class, () -> PlanChangesAnswer.fromJson(twice)).getMessage()));
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @ValueSource(strings = {"\"sha\":\" \",\"files\":1,\"added\":0,\"removed\":0",
+                "\"sha\":\"a1\",\"at\":\"yesterday\",\"files\":1,\"added\":0,\"removed\":0",
+                "\"sha\":\"a1\",\"files\":-1,\"added\":0,\"removed\":0",
+                "\"sha\":\"a1\",\"files\":1,\"added\":0"})
+        @DisplayName("refuses a commit with a blank sha, a time that is no instant, a negative size and a missing size")
+        void refusesAMalformedCommit(String members) throws Exception {
+            var json = "{" + members + "}";
+
+            var commit = Objects.requireNonNull(JsonTree.asObject(JsonTree.parse(json)));
+
+            assertThrows(IOException.class, () -> PlanCommit.fromMap(commit));
+        }
+
+        @Test
+        @DisplayName("both requests take the commit as a query value")
+        void routesOfACommit() {
+            var routes = PlanChangesRoutes.plan("fix-relay");
+            var sha = Generators.letterStrings(7, 12).next();
+
+            assertEquals("/api/v1/plans/fix-relay/changes?commit=" + sha, routes.list(sha));
+            assertEquals("/api/v1/plans/fix-relay/changes/file?path=pm-api%2Fsrc%2FA.java&commit=" + sha,
+                    routes.file("pm-api/src/A.java", sha));
+            assertThrows(IllegalArgumentException.class, () -> routes.list(" "));
         }
     }
 

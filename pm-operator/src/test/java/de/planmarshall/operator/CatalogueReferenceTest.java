@@ -130,6 +130,7 @@ class CatalogueReferenceTest {
         }
         assertFalse(literals().isEmpty());
         assertFalse(settingsStates().isEmpty());
+        assertFalse(localFixKeys().isEmpty());
     }
 
     private static Set<String> locales() {
@@ -144,9 +145,42 @@ class CatalogueReferenceTest {
             keys.add("onboard.settings.documents." + mode.wireValue());
             keys.add("onboard.settings.documents." + mode.wireValue() + "_text");
         }
-        // RefusalRenderer.local composes the fix line of a refusal from the refusal's own key
-        keys.add("operator.credentials.not_present.fix");
+        keys.addAll(localFixKeys());
         return keys;
+    }
+
+    /** A call of {@code RefusalRenderer.local}: its third argument is the key, a text or a constant of the file. */
+    private static final Pattern LOCAL_REFUSAL = Pattern.compile(
+                        "RefusalRenderer\\.local\\([^,;]+,[^,;]+,\\s*(\"[^\"]+\"|[A-Z][A-Z0-9_]*)\\s*,");
+
+    /**
+     * @return the fix lines {@code RefusalRenderer.local} composes: {@code <key>.fix} for the key of
+     *         every call production code makes, where the packs hold that text, as the renderer asks
+     */
+    private static Set<String> localFixKeys() throws IOException {
+        var packed = packed("en");
+        var keys = new TreeSet<String>();
+        for (var source : productionFiles()) {
+            var text = Files.readString(source);
+            var calls = LOCAL_REFUSAL.matcher(text);
+            while (calls.find()) {
+                var fix = keyOf(calls.group(1), text, source) + ".fix";
+                if (packed.contains(fix) && FAMILIES.matcher(fix).matches()) {
+                    keys.add(fix);
+                }
+            }
+        }
+        return keys;
+    }
+
+    /** @return the key an argument names: the text itself, or the text of the constant the file declares */
+    private static String keyOf(String argument, String text, Path source) {
+        if (argument.startsWith("\"")) {
+            return argument.substring(1, argument.length() - 1);
+        }
+        var constant = Pattern.compile("String\\s+" + argument + "\\s*=\\s*\"([^\"]+)\"").matcher(text);
+        assertTrue(constant.find(), () -> source + " declares no text for " + argument);
+        return constant.group(1);
     }
 
     /** @return the ids of the settings' states, from which a client composes {@code onboard.<state>.title} */

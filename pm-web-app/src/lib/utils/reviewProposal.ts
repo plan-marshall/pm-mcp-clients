@@ -46,7 +46,7 @@ export function isDecidedByItsProposal(item: ReviewItem): boolean {
 /** @param review a review @returns every undecided item with a proposal, as the operator sees it */
 export function proposalsAsSeen(review: ReviewResource): SeenProposal[] {
   return review.items.flatMap((item) =>
-    item.state === 'open' && hasProposalToAnswer(item) && item.proposal && item.version
+    item.disposition === 'open' && hasProposalToAnswer(item) && item.proposal && item.version
       ? [{ item_id: item.item_id, proposal: item.proposal, version: item.version }]
       : [],
   );
