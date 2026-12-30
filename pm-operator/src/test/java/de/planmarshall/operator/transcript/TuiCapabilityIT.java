@@ -58,6 +58,7 @@ import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import com.fasterxml.jackson.core.JsonFactory;
 
@@ -657,6 +658,23 @@ class TuiCapabilityIT {
             assertTrue(session.awaitConsolePrompt(TIMEOUT), session.rawOutput());
 
             assertTrue(session.leaveConsole(TIMEOUT), session.rawOutput());
+        }
+    }
+
+    @ParameterizedTest(name = "NO_COLOR={0}")
+    @ValueSource(strings = {"", "1"})
+    @DisplayName("--help on a colour terminal: option names bold, no colour, with and without NO_COLOR")
+    void helpIsBoldAndNeverColoured(String noColor) throws Exception {
+        var environment = noColor.isEmpty() ? Map.of(TERM, "xterm-256color")
+                            : Map.of(TERM, "xterm-256color", "NO_COLOR", noColor);
+        try (var session = start(List.of("roles", "qualify", "--help"), environment, 120, 30)) {
+            assertTrue(session.awaitExit(TIMEOUT), session.rawOutput());
+            assertEquals(0, session.exitCode(), session.rawOutput());
+            var raw = session.rawOutput();
+            assertAll(
+                                () -> assertTrue(raw.contains("\u001b[1m--project"), raw),
+                                () -> assertFalse(TestText.coloured(raw), raw)
+            );
         }
     }
 

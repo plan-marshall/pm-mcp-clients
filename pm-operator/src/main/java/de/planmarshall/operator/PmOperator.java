@@ -407,8 +407,11 @@ public final class PmOperator implements Callable<Integer> {
     }
 
     /**
-     * Picocli's usage colours follow the one shared terminal-capability decision: under the dumb
-     * or pipe rule the help and usage render with no SGR sequence at all.
+     * The help and the usage are drawn by one explicit scheme that follows the one shared
+     * terminal-capability decision, never by picocli's own reading of the process: under the dumb or
+     * pipe rule they render with no SGR sequence at all; elsewhere the names of commands and options
+     * are bold and every text run stays in the default foreground, so that {@code NO_COLOR} has
+     * nothing to drop and keeps the bold ({@code 03-dialogues.adoc}, The Terminal Itself).
      *
      * @param commandLine the command line
      * @param context     the operator context
@@ -416,11 +419,12 @@ public final class PmOperator implements Callable<Integer> {
     private static void applyTerminalCapability(CommandLine commandLine, OperatorContext context) {
         var capability = TerminalCapability.forEnvironment(context.isInteractiveTerminal(),
                             context.environment());
-        if (capability.attributesEnabled()) {
-            return;
-        }
-        applyColorScheme(commandLine, CommandLine.Help.defaultColorScheme(
-                            CommandLine.Help.Ansi.OFF));
+        applyColorScheme(commandLine, capability.attributesEnabled()
+                            ? new CommandLine.Help.ColorScheme.Builder(CommandLine.Help.Ansi.ON)
+                            .commands(CommandLine.Help.Ansi.Style.bold)
+                            .options(CommandLine.Help.Ansi.Style.bold)
+                            .build()
+                            : CommandLine.Help.defaultColorScheme(CommandLine.Help.Ansi.OFF));
     }
 
     private static void applyColorScheme(CommandLine commandLine, CommandLine.Help.ColorScheme scheme) {

@@ -318,6 +318,70 @@ class ConfigCommandTest {
     }
 
     @Test
+    @DisplayName("config show of an aspect: its title with the level, labels, values in words, what is overridden, and the command that changes it")
+    void configShowDrawsAnAspect() throws Exception {
+        var project = "pr-" + Generators.letterStrings(4, 8).next().toLowerCase(Locale.ROOT);
+        fixture.start((request, response) -> {
+            if (("/api/v1/config?project=" + project).equals(request.target())) {
+                response.json(200, "[" + PORT_VALUE + "," + OVERRIDDEN_VALUE + ","
+                                    + "{\"key\":\"plan_defaults.method\",\"value\":\"method.test-first\",\"origin\":\"machine\",\"revision\":1},"
+                                    + "{\"key\":\"plan_defaults.asking\",\"value\":\"ask.key-points\",\"origin\":\"default\",\"revision\":0}]");
+            } else if ("/api/v1/config".equals(request.target())) {
+                response.json(200, "[{\"key\":\"plan_defaults.landing\",\"value\":\"landing.main\",\"origin\":\"machine\",\"revision\":2}]");
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        int code = execute("config", "show", "plan-defaults", "--project", project);
+
+        var text = out.toString();
+        var lines = text.lines().toList();
+        var landing = rowOf(text, "Landing");
+        var method = rowOf(text, "Method");
+        assertAll(
+                            () -> assertEquals(0, code, text + err),
+                            () -> assertEquals("Plan defaults \u00b7 project " + project, lines.getFirst(), text),
+                            () -> assertNotNull(landing, text),
+                            () -> assertNotNull(method, text),
+                            () -> assertTrue(landing.startsWith("  Landing   Pull request"), text),
+                            () -> assertTrue(landing.endsWith("team      overrides machine: Main branch"), text),
+                            () -> assertEquals(landing.indexOf("Pull request"), method.indexOf("Test first"), text),
+                            () -> assertTrue(text.contains("  Asking    Ask at key points   default"), text),
+                            () -> assertTrue(lines.contains("Change: pm-operator config plan-defaults --project " + project), text),
+                            () -> assertTrue(text.contains("  Landing is set by the project's team (.marshall/config/); change it in the project setup."), text),
+                            () -> assertFalse(text.contains("plan_defaults."), text),
+                            () -> assertFalse(text.contains("web.port"), text));
+    }
+
+    @Test
+    @DisplayName("config show names the store as config does, and a key no aspect owns keeps its key and names config set")
+    void configShowNamesTheStoreAndKeepsAPlainKey() throws Exception {
+        fixture.start((request, response) -> {
+            if ("/api/v1/config".equals(request.target())) {
+                response.json(200, "[" + PORT_VALUE + ","
+                                    + "{\"key\":\"credentials.store\",\"value\":\"os\",\"origin\":\"machine\",\"revision\":1}]");
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        int code = execute("config", "show");
+
+        var text = out.toString();
+        var lines = text.lines().toList();
+        assertAll(
+                            () -> assertEquals(0, code, text + err),
+                            () -> assertTrue(lines.contains("Credentials \u00b7 machine"), text),
+                            () -> assertTrue(lines.contains("  Store   the system keychain   machine"), text),
+                            () -> assertTrue(lines.contains("Change: pm-operator config credentials"), text),
+                            () -> assertTrue(lines.contains("Configuration \u00b7 machine"), text),
+                            () -> assertTrue(lines.contains("  web.port   7420   machine"), text),
+                            () -> assertTrue(lines.contains("Change: pm-operator config set <key> <value>"), text),
+                            () -> assertFalse(text.contains("credentials.store"), text));
+    }
+
+    @Test
     @DisplayName("config show selects one key and leaves with 1 when it is not set")
     void configShowSelectsOneKey() throws Exception {
         fixture.start((request, response) -> {
@@ -356,7 +420,7 @@ class ConfigCommandTest {
         int code = execute("config", "set", "custom.timeout", "60");
         assertAll(
                             () -> assertEquals(0, code, out.toString()),
-                            () -> assertTrue(out.toString().contains("✓ Config custom.timeout set to 60"),
+                            () -> assertTrue(TestText.plain(out.toString()).contains("✓ Config custom.timeout set to 60"),
                                                 out.toString()),
                             () -> assertTrue(requests.contains("PUT /api/v1/config/machine/custom.timeout"),
                                                 requests.toString()));
@@ -600,7 +664,7 @@ class ConfigCommandTest {
         int code = execute("config", "unset", "custom.flag");
         assertAll(
                             () -> assertEquals(0, code, out.toString()),
-                            () -> assertTrue(out.toString().contains("✓ Config custom.flag unset"), out.toString()),
+                            () -> assertTrue(TestText.plain(out.toString()).contains("✓ Config custom.flag unset"), out.toString()),
                             () -> assertTrue(requests.contains("DELETE /api/v1/config/machine/custom.flag"),
                                                 requests.toString()));
     }
@@ -785,7 +849,7 @@ class ConfigCommandTest {
                                                 steps.toString()),
                             () -> assertTrue(steps.get(2).contains("\"link\":\"set\""), steps.toString()),
                             () -> assertTrue(steps.get(2).contains("\"interface\":\"de\""), steps.toString()),
-                            () -> assertTrue(text.contains("✓ language run again"), text));
+                            () -> assertTrue(TestText.plain(text).contains("✓ language run again"), text));
     }
 
     @Test
@@ -858,7 +922,7 @@ class ConfigCommandTest {
                             () -> assertTrue(steps.get(1).contains("\"link\":\"reconfigure:harnesses\""),
                                                 steps.toString()),
                             () -> assertTrue(steps.get(2).contains("\"link\":\"yes\""), steps.toString()),
-                            () -> assertTrue(text.contains("✓ harnesses run again"), text));
+                            () -> assertTrue(TestText.plain(text).contains("✓ harnesses run again"), text));
     }
 
     @Test
@@ -1529,7 +1593,7 @@ class ConfigCommandTest {
         var text = out.toString();
         assertAll(
                             () -> assertEquals(0, code, text),
-                            () -> assertTrue(text.contains("plan_defaults.landing"), text),
+                            () -> assertTrue(text.contains("  Landing   Pull request   team   overrides machine"), text),
                             () -> assertFalse(text.contains("web.port"), text));
 
         out.getBuffer().setLength(0);

@@ -329,7 +329,7 @@ class DialogueRepairTest {
             assertAll(
                                 () -> assertEquals(3, code, text() + err),
                                 () -> assertTrue(text().replaceAll("\\s+", " ").contains(
-                                                                        "Yes sends the act, and it cannot be taken back; no sends nothing, and the hold stays."),
+                                                                        "Yes sends the act, and it cannot be taken back; no sends nothing, and the plan stays held."),
                                                     text()),
                                 () -> assertEquals(2, text().split("n\\) no   q\\) leave   \\?", -1).length - 1, text()),
                                 () -> assertEquals(List.of(), bodies(server, "POST", "/resolve")));
@@ -509,6 +509,20 @@ class DialogueRepairTest {
                                 () -> assertFalse((text() + err).contains("This part takes several options"), text() + err),
                                 () -> assertEquals(0, code, text() + err),
                                 () -> assertEquals(1, bodies(server, "POST", "/withdraw").size(), server.requests().toString()));
+        }
+
+        @Test
+        @DisplayName("CR2-359: the line of a withdrawal carries its mark in the done role, past the writer that removes sequences")
+        void withdrawalPaintsItsMark() throws Exception {
+            serve(oneOf("", "1", "2"));
+
+            var code = runAsked("\n", "answer", "Q-1", "withdraw");
+
+            assertAll(
+                                () -> assertEquals(0, code, text() + err),
+                                () -> assertTrue(out.toString().contains(
+                                                                        "\u001b[32m\u2713\u001b[0m Q-1: you asked the plan to think again."),
+                                                    out.toString()));
         }
 
         @ParameterizedTest(name = "answer Q-1 {0} is sent as {0}")

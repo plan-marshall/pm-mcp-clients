@@ -16,7 +16,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.Callable;
-import org.jline.reader.LineReaderBuilder;
 
 import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.message.MessageCatalogue;
@@ -25,6 +24,7 @@ import de.planmarshall.api.resource.AcceptEditResult;
 import de.planmarshall.api.resource.ApiErrorCode;
 import de.planmarshall.api.resource.StoreDigestComparison;
 import de.planmarshall.operator.dialogue.ChoicePrompt;
+import de.planmarshall.operator.dialogue.LineReaders;
 
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Model.CommandSpec;
@@ -82,7 +82,7 @@ public final class AcceptEditCommand implements Callable<Integer> {
     private static final String PROJECT_OPTION = "--project";
     private static final String PROJECT_DESCRIPTION = "Project that owns the scope";
     private static final String NO_INPUT_OPTION = "--no-input";
-    private static final String NO_INPUT_DESCRIPTION = "Non-interactive mode: stop at the confirmation";
+    private static final String NO_INPUT_DESCRIPTION = HelpTexts.NO_INPUT_CONFIRMATION;
     private static final String CONTEXT = "context";
 
     /** The indentation of the recorded and the current value below the name of what is compared. */
@@ -143,7 +143,7 @@ public final class AcceptEditCommand implements Callable<Integer> {
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
 
-        @Parameters(index = "0", paramLabel = "<plan_id>", description = "The plan")
+        @Parameters(index = "0", paramLabel = "<plan_id>", description = "Plan whose edit is accepted, by its id")
         String planId = "";
 
         @Parameters(index = "1", paramLabel = "<store>", description = "The store, relative to the plan's scope directory")
@@ -173,7 +173,7 @@ public final class AcceptEditCommand implements Callable<Integer> {
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
 
-        @Parameters(index = "0", paramLabel = "<epic_id>", description = "The epic")
+        @Parameters(index = "0", paramLabel = "<epic_id>", description = "Epic whose edit is accepted, by its id")
         String epicId = "";
 
         @Parameters(index = "1", paramLabel = "<store>", description = "The store, relative to the epic's scope directory")
@@ -233,7 +233,7 @@ public final class AcceptEditCommand implements Callable<Integer> {
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
 
-        @Parameters(index = "0", paramLabel = "<lesson_id>", description = "The lesson")
+        @Parameters(index = "0", paramLabel = "<lesson_id>", description = "Lesson whose edit is accepted, by its id")
         String lessonId = "";
 
         @Option(names = PROJECT_OPTION, required = true, paramLabel = "<project_id>", description = PROJECT_DESCRIPTION)
@@ -289,7 +289,7 @@ public final class AcceptEditCommand implements Callable<Integer> {
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
 
-        @Parameters(index = "0", paramLabel = "<project_id>", description = "The project")
+        @Parameters(index = "0", paramLabel = "<project_id>", description = "Project whose enrolment edit is accepted, by its id")
         String project = "";
 
         @Option(names = NO_INPUT_OPTION, description = NO_INPUT_DESCRIPTION)
@@ -362,8 +362,8 @@ public final class AcceptEditCommand implements Callable<Integer> {
         var response = context.runtime(true).send(HttpRequest.json("POST", target.accept(), request.toJson()));
         if (response.status() == 200) {
             var result = AcceptEditResult.fromJson(response.bodyText());
-            out.println(MessageCatalogue.format(locale, "enrolment.accept.done",
-                                Map.of("sha", OutputSafety.stripControlSequences(result.newSha256()))));
+            out.println(OperatorStyle.done(MessageCatalogue.format(locale, "enrolment.accept.done",
+                                Map.of("sha", OutputSafety.stripControlSequences(result.newSha256()))), OperatorStyle.of(context)));
             out.flush();
             return 0;
         }
@@ -417,7 +417,7 @@ public final class AcceptEditCommand implements Callable<Integer> {
      */
     private static boolean confirm(OperatorContext context, PrintWriter out, String locale) throws IOException {
         try (var lease = context.openTerminal()) {
-            var reader = LineReaderBuilder.builder().terminal(lease.terminal()).build();
+            var reader = LineReaders.on(lease.terminal());
             return new ChoicePrompt(reader, out, locale, "accept-edit")
                                 .title(MessageCatalogue.format(locale, "enrolment.accept.what_follows", Map.of()) + "\n"
                                                     + MessageCatalogue.format(locale, "enrolment.accept.confirm", Map.of()))

@@ -16,6 +16,7 @@ import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -49,6 +50,7 @@ import de.planmarshall.operator.dialogue.PromptKeys;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.Style;
 
+import picocli.CommandLine;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Model.CommandSpec;
 import picocli.CommandLine.Option;
@@ -101,12 +103,25 @@ public final class ConfigCommand implements Callable<Integer> {
     private static final String SHOW = "show";
     private static final String ROTATE = "rotate";
     private static final String VALUE = "value";
+    private static final String ID = "id";
+
+    /** The key of the credential store, whose value {@code os} has a name of its own. */
+    private static final String STORE_KEY = "credentials.store";
+
+    private static final String PROJECT_OPTION = "--project";
+    private static final String PLAN_OPTION = "--plan";
+    /** The verb that writes a key no aspect owns. */
+    private static final String SET_VERB = "set";
     private static final String INDEX = "index";
     private static final String TITLE = "title";
     private static final String ASPECT = "aspect";
     private static final String REASON = "reason";
     private static final String CONFLICT = "conflict";
     private static final String ERROR = "error";
+    private static final String CHANGE = "change";
+    private static final String CHANGE_AT = "change_at";
+    private static final String COMMAND = "command";
+    private static final String LEVEL = "level";
     private static final String SHOW_UNREADABLE = "operator.config.show.unreadable";
     private static final String CHECK_UNREADABLE = "operator.config.check.unreadable";
     static final String NO_SETTING = "operator.settings.no_setting";
@@ -584,28 +599,207 @@ public final class ConfigCommand implements Callable<Integer> {
     }
 
     /**
-     * Renders the effective values: the key in one column, the value in the next, and the origin in a
-     * column of its own so it survives a copy into an issue ({@code 02-levels.adoc#origins}).
+     * What {@code config show} was asked for: the level, and whether the console prints the answer.
+     *
+     * @param locale  the interface locale
+     * @param project the project level's id, or {@code null}
+     * @param plan    the plan level's id, or {@code null}
+     * @param console whether the verb runs in the console, where a command is named without the binary
+     * @param config  the {@code config} verb with its registered sub-verbs, which say the levels each takes;
+     *                {@code null} where the verb was built without it, so that no level is known
      */
-    private static void printValues(PrintWriter out, String locale, List<ConfigValueResource> values) {
-        out.println(MessageCatalogue.format(locale, "operator.config.show.title", Map.of()));
-        int keyWidth = 0;
-        int valueWidth = 0;
-        for (var value : values) {
-            keyWidth = Math.max(keyWidth, AsciiOutput.cells(out, TerminalSanitizer.sanitizeLine(value.key())));
-            valueWidth = Math.max(valueWidth, AsciiOutput.cells(out, renderedValue(locale, value)));
-        }
-        for (var value : values) {
-            var line = MessageCatalogue.format(locale, "operator.config.show.row", Map.of(
-                                "key", AsciiOutput.pad(out, TerminalSanitizer.sanitizeLine(value.key()), keyWidth),
-                                VALUE, AsciiOutput.pad(out, renderedValue(locale, value), valueWidth),
-                                "origin", levelText(locale, value.origin())));
-            if (value.overrides() != null) {
-                line += "   " + MessageCatalogue.format(locale, "operator.config.show.overrides",
-                                    Map.of("overridden", levelText(locale, value.overrides())));
+    private record Shown(String locale, @Nullable String project, @Nullable String plan, boolean console,
+    @Nullable CommandLine config) {
+
+        String level() {
+            if (plan != null) {
+                return showText(locale, "level.plan", Map.of(ID, TerminalSanitizer.sanitizeLine(plan)));
             }
-            out.println(line);
+            if (project != null) {
+                return showText(locale, "level.project", Map.of(ID, TerminalSanitizer.sanitizeLine(project)));
+            }
+            return showText(locale, "level.machine", Map.of());
         }
+
+        /**
+         * The line that names the command which changes what a block shows. The command addresses the
+         * level that was asked for where its verb takes that level; otherwise the nearest level the
+         * verb takes, which the line then names: a plan's block the project level (the project is not
+         * known here, so its id is a placeholder), and every block the machine level. Which levels a
+         * verb takes is read from its registered options, so the line never names one the verb refuses.
+         *
+         * @param aspect the aspect, or {@code null} for the keys no aspect owns
+         * @return the line with the command
+         */
+        String changeLine(@Nullable String aspect) {
+            var verb = aspect == null ? SET_VERB : aspect;
+            var words = new StringBuilder(console ? "" : "pm-operator ").append(CONFIG_VERB).append(' ')
+                                .append(aspect == null ? SET_VERB + " <key> <value>" : aspect);
+            if (plan == null && project == null) {
+                return showText(locale, CHANGE, Map.of(COMMAND, words.toString()));
+            }
+            if (plan != null && takes(verb, PLAN_OPTION)) {
+                words.append(' ').append(PLAN_OPTION).append(' ').append(TerminalSanitizer.sanitizeLine(plan));
+                return showText(locale, CHANGE, Map.of(COMMAND, words.toString()));
+            }
+            if (!takes(verb, PROJECT_OPTION)) {
+                return showText(locale, CHANGE_AT, Map.of(COMMAND, words.toString(), LEVEL, "machine"));
+            }
+            words.append(' ').append(PROJECT_OPTION).append(' ');
+            if (project != null) {
+                words.append(TerminalSanitizer.sanitizeLine(project));
+                return showText(locale, CHANGE, Map.of(COMMAND, words.toString()));
+            }
+            words.append("<project_id>");
+            return showText(locale, CHANGE_AT, Map.of(COMMAND, words.toString(), LEVEL, "project"));
+        }
+
+        /**
+         * @param verb   a sub-verb of {@code config}
+         * @param option a level's option
+         * @return whether the verb is registered and offers the option; one it reads only to refuse it is hidden
+         */
+        private boolean takes(String verb, String option) {
+            var registered = config == null ? null : config.getSubcommands().get(verb);
+            if (registered == null) {
+                return false;
+            }
+            var found = registered.getCommandSpec().findOption(option);
+            return found != null && !found.hidden();
+        }
+    }
+
+    private static String showText(String locale, String name, Map<String, Object> arguments) {
+        return MessageCatalogue.format(locale, "operator.config.show." + name, arguments);
+    }
+
+    /**
+     * Renders the effective values as the design draws them ({@code 02-levels.adoc#origins}): one
+     * block for each aspect in the order the runtime served them, then the keys no aspect owns. A
+     * block is its title with the level, the rows with the setting's label, the value in words and
+     * the origin in a column of its own (so it survives a copy into an issue), and the command that
+     * changes it.
+     *
+     * @param out     the output
+     * @param shown   the level that was asked for
+     * @param values  the values to show
+     * @param machine the machine's values by key where a row overrides the machine's, otherwise empty
+     */
+    private static void printValues(PrintWriter out, Shown shown, List<ConfigValueResource> values,
+                        Map<String, ConfigValueResource> machine) {
+        var blocks = new LinkedHashMap<String, List<ConfigValueResource>>();
+        var plain = new ArrayList<ConfigValueResource>();
+        for (var value : values) {
+            var aspect = AspectOwnedKeys.owningAspect(value.key());
+            if (aspect.isPresent()) {
+                blocks.computeIfAbsent(aspect.get(), _ -> new ArrayList<>()).add(value);
+            } else {
+                plain.add(value);
+            }
+        }
+        var first = true;
+        for (var block : blocks.entrySet()) {
+            printBlock(out, shown, block.getKey(), block.getValue(), machine, first);
+            first = false;
+        }
+        if (!plain.isEmpty()) {
+            printBlock(out, shown, null, plain, machine, first);
+        }
+    }
+
+    private static void printBlock(PrintWriter out, Shown shown, @Nullable String aspect,
+                        List<ConfigValueResource> values, Map<String, ConfigValueResource> machine, boolean first) {
+        var locale = shown.locale();
+        if (!first) {
+            out.println();
+        }
+        out.println(showText(locale, "title_level", Map.of(
+                            TITLE, aspect == null ? showText(locale, TITLE, Map.of()) : aspectTitle(locale, aspect),
+                            LEVEL, shown.level())));
+        out.println();
+        int labelWidth = 0;
+        int valueWidth = 0;
+        int originWidth = 0;
+        for (var value : values) {
+            labelWidth = Math.max(labelWidth, AsciiOutput.cells(out, label(locale, aspect, value.key())));
+            valueWidth = Math.max(valueWidth, AsciiOutput.cells(out, shownValue(locale, value)));
+            originWidth = Math.max(originWidth, AsciiOutput.cells(out, levelText(locale, value.origin())));
+        }
+        for (var value : values) {
+            var origin = levelText(locale, value.origin());
+            var overrides = overridesText(locale, value, machine);
+            var line = showText(locale, "row", Map.of(
+                                "key", AsciiOutput.pad(out, label(locale, aspect, value.key()), labelWidth),
+                                VALUE, AsciiOutput.pad(out, shownValue(locale, value), valueWidth),
+                                "origin", overrides.isEmpty() ? origin : AsciiOutput.pad(out, origin, originWidth)));
+            out.println(overrides.isEmpty() ? line : line + "   " + overrides);
+        }
+        out.println();
+        out.println(shown.changeLine(aspect));
+        for (var value : values) {
+            if (value.origin() == ConfigOrigin.TEAM) {
+                out.println(showText(locale, "team_owned", Map.of("label", label(locale, aspect, value.key()))));
+            }
+        }
+    }
+
+    /**
+     * @param locale the interface locale
+     * @param aspect an aspect's name
+     * @return the aspect's title, or its name where the catalogue has none
+     */
+    private static String aspectTitle(String locale, String aspect) {
+        var key = "operator.config.show.aspect." + aspect;
+        return MessageCatalogue.hasKey(locale, key) ? MessageCatalogue.format(locale, key, Map.of()) : aspect;
+    }
+
+    /**
+     * @param locale the interface locale
+     * @param aspect the aspect that owns the key, or {@code null}
+     * @param key    a configuration key
+     * @return the setting's label as the aspect's dialogue names it; the key itself where no aspect
+     *         owns it or the catalogue has no label for it
+     */
+    private static String label(String locale, @Nullable String aspect, String key) {
+        var safe = TerminalSanitizer.sanitizeLine(key);
+        if (aspect == null) {
+            return safe;
+        }
+        var field = "onboard.field." + key.substring(key.lastIndexOf('.') + 1);
+        return MessageCatalogue.hasKey(locale, field) ? MessageCatalogue.format(locale, field, Map.of()) : safe;
+    }
+
+    /**
+     * @param locale the interface locale
+     * @param value  a value
+     * @return the value in the words the aspect's dialogue uses for it
+     */
+    private static String shownValue(String locale, ConfigValueResource value) {
+        if (STORE_KEY.equals(value.key()) && "os".equals(value.value())) {
+            return MessageCatalogue.format(locale, "operator.credentials.store_os", Map.of());
+        }
+        return renderedValue(locale, value);
+    }
+
+    /**
+     * @param locale  the interface locale
+     * @param value   a value
+     * @param machine the machine's values by key
+     * @return what the value overrides: the level, and the overridden value where it is known; empty
+     *         where the value overrides nothing
+     */
+    private static String overridesText(String locale, ConfigValueResource value,
+                        Map<String, ConfigValueResource> machine) {
+        if (value.overrides() == null) {
+            return "";
+        }
+        var level = levelText(locale, value.overrides());
+        var overridden = value.overrides() == ConfigOrigin.MACHINE ? machine.get(value.key()) : null;
+        if (overridden == null || overridden.origin() != ConfigOrigin.MACHINE
+                            || shownValue(locale, overridden).isEmpty()) {
+            return showText(locale, "overrides", Map.of("overridden", level));
+        }
+        return showText(locale, "overrides_value", Map.of("overridden", level, VALUE, shownValue(locale, overridden)));
     }
 
     /**
@@ -725,8 +919,8 @@ public final class ConfigCommand implements Callable<Integer> {
             return null;
         }
         boolean machine = level.matchedOptionValue(MACHINE_OPTION, Boolean.FALSE);
-        var project = ProjectSelector.namesProject(args) || level.hasMatchedOption("--project");
-        var plan = ProjectSelector.asksForPlan(args) || level.hasMatchedOption("--plan");
+        var project = ProjectSelector.namesProject(args) || level.hasMatchedOption(PROJECT_OPTION);
+        var plan = ProjectSelector.asksForPlan(args) || level.hasMatchedOption(PLAN_OPTION);
         if (oneLevel(machine, project ? "" : null, plan ? "" : null)) {
             return null;
         }
@@ -754,7 +948,7 @@ public final class ConfigCommand implements Callable<Integer> {
                                                 : "operator.command.pm_operator_config_aspect",
                             Map.of(ASPECT, aspect));
         RefusalRenderer.renderParts(err, locale, OperatorStyle.of(context), "operator.config.set_refused",
-                            Map.of("key", key, ASPECT, aspect, "command", command));
+                            Map.of("key", key, ASPECT, aspect, COMMAND, command));
         return PmOperator.EXIT_FAILURE;
     }
 
@@ -834,7 +1028,7 @@ public final class ConfigCommand implements Callable<Integer> {
         }
         var response = sendChange(context, deletion, change.writePath(), value, revision);
         if (response.status() == 200 || response.status() == 204) {
-            change.out().println(change.doneLine());
+            change.out().println(OperatorStyle.done(change.doneLine(), OperatorStyle.of(context)));
             change.out().flush();
             return WriteOutcome.APPLIED;
         }
@@ -915,7 +1109,7 @@ public final class ConfigCommand implements Callable<Integer> {
             }
             var retry = sendChange(context, deletion, change.writePath(), value, targetRevision);
             if (retry.status() == 200 || retry.status() == 204) {
-                change.out().println(change.doneLine());
+                change.out().println(OperatorStyle.done(change.doneLine(), OperatorStyle.of(context)));
                 change.out().flush();
                 return WriteOutcome.APPLIED;
             }
@@ -1008,16 +1202,44 @@ public final class ConfigCommand implements Callable<Integer> {
         @Option(names = "--machine", description = "The effective values without a project or a plan (the default)")
         boolean machine;
 
-        @Option(names = "--project", description = "Project scope")
+        @Option(names = "--project", description = "Show what holds in this project, by its id as `projects` shows it")
         @Nullable
         String project;
 
-        @Option(names = "--plan", description = "Plan scope")
+        @Option(names = "--plan", description = "Show what holds in this plan, by its id as `plans` shows it")
         @Nullable
         String plan;
 
         ShowCommand(OperatorContext context) {
             this.context = context;
+        }
+
+        /**
+         * The machine's values, read only where a value of a project or a plan overrides the
+         * machine's: the row then names the value it replaces, as the design draws it. The runtime
+         * reports the overridden level alone, so a read that fails leaves the level without a value:
+         * the values of the level that was asked for are read already, and are printed in any case.
+         *
+         * @param selected the values to show
+         * @return the machine's values by key, or none where nothing overrides the machine's or the
+         *         read failed, be it the transport, the status or the body
+         */
+        private Map<String, ConfigValueResource> machineValues(List<ConfigValueResource> selected) {
+            if ((project == null && plan == null)
+                                || selected.stream().noneMatch(value -> value.overrides() == ConfigOrigin.MACHINE)) {
+                return Map.of();
+            }
+            try {
+                var response = context.runtime(true).send(HttpRequest.get(CONFIG_PATH));
+                if (response.status() != 200) {
+                    return Map.of();
+                }
+                var byKey = new HashMap<String, ConfigValueResource>();
+                ConfigCommand.parseValues(response.bodyText()).forEach(value -> byKey.put(value.key(), value));
+                return byKey;
+            } catch (IOException _) {
+                return Map.of();
+            }
         }
 
         @Override
@@ -1043,7 +1265,8 @@ public final class ConfigCommand implements Callable<Integer> {
                 return refuse(spec.commandLine().getErr(), MessageCatalogue.format(locale,
                                     "operator.config.show.unknown", Map.of("key", Objects.toString(key, ""))));
             }
-            ConfigCommand.printValues(out, locale, selected);
+            ConfigCommand.printValues(out, new Shown(locale, project, plan, context.isConsoleActive(),
+                                spec.commandLine().getParent()), selected, machineValues(selected));
             out.flush();
             return 0;
         }
@@ -1181,7 +1404,7 @@ public final class ConfigCommand implements Callable<Integer> {
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
 
-        @Parameters(index = "0", description = "Configuration key")
+        @Parameters(index = "0", description = HelpTexts.CONFIG_KEY)
         String key = "";
 
         @Parameters(index = "1", description = "Value to set")
@@ -1198,7 +1421,7 @@ public final class ConfigCommand implements Callable<Integer> {
         @Nullable
         String plan;
 
-        @Option(names = "--no-input", description = "Stop at a conflict instead of asking")
+        @Option(names = "--no-input", description = HelpTexts.NO_INPUT_CONFLICT)
         boolean noInput;
 
         SetCommand(OperatorContext context) {
@@ -1241,7 +1464,7 @@ public final class ConfigCommand implements Callable<Integer> {
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
 
-        @Parameters(index = "0", description = "Configuration key")
+        @Parameters(index = "0", description = HelpTexts.CONFIG_KEY)
         String key = "";
 
         @Option(names = "--machine", description = "Remove the machine level's value (the default)")
@@ -1255,7 +1478,7 @@ public final class ConfigCommand implements Callable<Integer> {
         @Nullable
         String plan;
 
-        @Option(names = "--no-input", description = "Stop at a conflict instead of asking")
+        @Option(names = "--no-input", description = HelpTexts.NO_INPUT_CONFLICT)
         boolean noInput;
 
         UnsetCommand(OperatorContext context) {
@@ -1297,11 +1520,11 @@ public final class ConfigCommand implements Callable<Integer> {
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
 
-        @Option(names = "--interface", description = "Interface locale")
+        @Option(names = "--interface", description = "Language of the interface: en or de")
         @Nullable
         String interfaceLocale;
 
-        @Option(names = "--model", description = "Model text locale or 'same'")
+        @Option(names = "--model", description = "Language of the texts the models write: same, or a locale such as en or de")
         @Nullable
         String modelLocale;
 
@@ -1331,32 +1554,33 @@ public final class ConfigCommand implements Callable<Integer> {
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
 
-        @Option(names = "--add", description = "Harness client ID to add")
+        @Option(names = "--add", description = "Harness to add: claude, opencode, codex or antigravity")
         @Nullable
         List<String> add;
 
-        @Option(names = "--remove", description = "Harness client ID to remove")
+        @Option(names = "--remove", description = "Harness to remove, by its id as `config harnesses` lists it")
         @Nullable
         List<String> remove;
 
-        @Option(names = "--default", description = "Default harness client ID")
+        @Option(names = "--default", description = "Harness new work starts with, by its id as `config harnesses` lists it")
         @Nullable
         String defaultHarness;
 
         @Option(names = "--no-icons", description = "Disable harness icon fetching")
         boolean noIcons;
 
-        @Option(names = "--no-input", description = "Do not prompt if choices needed")
+        @Option(names = "--no-input", description = HelpTexts.NO_INPUT)
         boolean noInput;
 
         @Option(names = {"-y", "--yes"}, description = "Confirm the displayed change")
         boolean yes;
 
-        @Option(names = "--consent", description = "Grant consent for operation")
+        @Option(names = "--consent", description = "Consent for this run only: the kind the stopped run names, such as scan_harnesses")
         @Nullable
         List<String> consent;
 
-        @Option(names = "--project", description = "The project whose own level is shown and changed")
+        // Read only to refuse it in words: the aspect has the machine level alone, so the help does not offer it.
+        @Option(names = "--project", hidden = true, description = "Refused: this aspect has the machine level only")
         @Nullable
         String project;
 
@@ -1392,7 +1616,7 @@ public final class ConfigCommand implements Callable<Integer> {
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
 
-        @Option(names = "--allow", description = "Allow client_id:model")
+        @Option(names = "--allow", description = "Model to allow, as <harness>:<model>, as `config models` lists them")
         @Nullable
         List<String> allow;
 
@@ -1438,7 +1662,7 @@ public final class ConfigCommand implements Callable<Integer> {
         @Nullable
         String project;
 
-        @Option(names = "--set", description = "Set role=client:model[:effort]")
+        @Option(names = "--set", description = "Assign a role, as <role>=<harness>:<model>[:<effort>]")
         @Nullable
         List<String> set;
 
@@ -1487,7 +1711,8 @@ public final class ConfigCommand implements Callable<Integer> {
         @Nullable
         String store;
 
-        @Option(names = "--project", description = "The project whose own level is shown and changed")
+        // Read only to refuse it in words: the aspect has the machine level alone, so the help does not offer it.
+        @Option(names = "--project", hidden = true, description = "Refused: this aspect has the machine level only")
         @Nullable
         String project;
 
@@ -1519,11 +1744,11 @@ public final class ConfigCommand implements Callable<Integer> {
         @Nullable
         String plan;
 
-        @Option(names = "--use", description = "Providers to use")
+        @Option(names = "--use", description = "Provider to use, by its id as `config providers` lists it")
         @Nullable
         List<String> use;
 
-        @Option(names = "--without", description = "Providers to exclude")
+        @Option(names = "--without", description = "Provider to leave out, by its id as `config providers` lists it")
         @Nullable
         List<String> without;
 
@@ -1591,7 +1816,7 @@ public final class ConfigCommand implements Callable<Integer> {
         @Nullable
         String posture;
 
-        @Option(names = "--yes", description = "Confirm changes")
+        @Option(names = "--yes", description = "Write the changes without the confirmation")
         boolean yes;
 
         PlanDefaultsCommand(OperatorContext context) {
@@ -1644,7 +1869,7 @@ public final class ConfigCommand implements Callable<Integer> {
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
 
-        @Option(names = "--withdraw", description = "Withdraw the remembered consent of this kind")
+        @Option(names = "--withdraw", description = "Withdraw the remembered consent of this kind, as `config consents` lists it")
         @Nullable
         String withdraw;
 

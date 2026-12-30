@@ -15,13 +15,13 @@ import java.util.Map;
 import java.util.Objects;
 import org.jline.reader.EndOfFileException;
 import org.jline.reader.LineReader;
-import org.jline.reader.LineReaderBuilder;
 import org.jline.reader.UserInterruptException;
 import org.jline.terminal.Terminal;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.operator.dialogue.ChoicePrompt;
+import de.planmarshall.operator.dialogue.LineReaders;
 import de.planmarshall.operator.dialogue.PromptKeys;
 import de.planmarshall.operator.dialogue.PromptWrap;
 import de.planmarshall.operator.tui.Glyphs;
@@ -625,7 +625,7 @@ public final class StartPrompt {
      * @return the prompt of a verb on that terminal
      */
     static StartPrompt on(OperatorContext context, PrintWriter out, Terminal terminal, String locale) {
-        return sharing(context, out, LineReaderBuilder.builder().terminal(terminal).build(), locale);
+        return sharing(context, out, LineReaders.on(terminal), locale);
     }
 
     /** @return whether the verb may ask nothing ({@code --no-input}) */
@@ -646,7 +646,7 @@ public final class StartPrompt {
         synchronized (this) {
             if (reader == null) {
                 try {
-                    reader = LineReaderBuilder.builder().terminal(context.createTerminal()).build();
+                    reader = LineReaders.on(context.createTerminal());
                 } catch (IOException e) {
                     throw new IllegalStateException(MessageCatalogue.format(locale, "operator.dialogue.no_terminal",
                                         Map.of("reason", OutputSafety.stripControlSequences(OperatorRefusedException.screenText(e, locale)))), e);

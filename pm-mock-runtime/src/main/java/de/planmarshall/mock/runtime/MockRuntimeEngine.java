@@ -7883,7 +7883,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         var updated = new HoldRecord(hold.holdId(), hold.subjectId(), hold.subjectKind(), hold.kind(),
                 hold.cause(), hold.attempts() + 1, Instant.now(), hold.filePath(), hold.recordedSize(),
                 hold.recordedDigest(), hold.currentSize(), hold.currentDigest(), hold.acts(),
-                hold.pullRequestUrl(), hold.since(), hold.awaited());
+                hold.pullRequestUrl(), hold.since(), hold.awaited(), hold.planId());
         controlHolds.put(holdKey(planId, holdId), updated);
         var changed = holdEvent(EventName.HOLD_CHANGED, updated);
         published.add(() -> broadcastEvent(HoldChangedEvent.EVENT_CHANGED, changed));

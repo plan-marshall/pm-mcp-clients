@@ -49,9 +49,14 @@ class DecisionText {
      *
      * @param label   the row up to its support: the key, the label and its marks
      * @param support what stands beside it, empty where nothing does
-     * @param detail  what the option trades or what follows from it, below both; empty where neither is said
+     * @param details what the option trades and, below it, what follows from it, each below both;
+     *                empty where neither is said
      */
-    record OptionRow(String label, String support, String detail) {
+    record OptionRow(String label, String support, List<String> details) {
+
+        OptionRow {
+            details = List.copyOf(details);
+        }
     }
 
     /**
@@ -206,7 +211,7 @@ class DecisionText {
                 rows.add(option.label());
                 addWrapped(rows, option.support(), columns);
             }
-            addWrapped(rows, option.detail(), columns);
+            option.details().forEach(detail -> addWrapped(rows, detail, columns));
         }
         return rows;
     }
