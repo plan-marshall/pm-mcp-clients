@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { tick } from 'svelte';
+import { actSettled } from '../test/settled';
 import { get } from 'svelte/store';
 import path from 'node:path';
 import { readFileSync } from 'node:fs';
@@ -1040,9 +1041,7 @@ describe('ProjectOnboardingView component', () => {
       await fireEvent.click(screen.getByTestId(testid));
       await waitFor(() => expect(screen.getByTestId(testid)).toHaveAttribute('aria-busy', 'true'));
       answerFirst?.(TWO_RUNS);
-      await Promise.resolve();
-      await tick();
-      await tick();
+      await actSettled(vi.mocked(apiClient.getProjectExplorer).mock.results[1]?.value);
 
       expect(screen.getByTestId(testid)).toHaveAttribute('aria-busy', 'true');
     });
@@ -1506,9 +1505,7 @@ describe('ProjectOnboardingView component', () => {
       unmount();
       runtimeStore.update((state) => ({ ...state, currentRoute: 'decisions' }));
       abandoned();
-      await abandon.mock.results[0]?.value;
-      await tick();
-      await tick();
+      await actSettled(abandon.mock.results[0]?.value);
 
       expect(get(runtimeStore).currentRoute).toBe('decisions');
     });
@@ -1539,9 +1536,7 @@ describe('ProjectOnboardingView component', () => {
       );
       // The slow read answers with the step the run stood at before the act.
       answerRead(waiting);
-      await vi.mocked(apiClient.getProjectOnboarding).mock.results[1]?.value;
-      await tick();
-      await tick();
+      await actSettled(vi.mocked(apiClient.getProjectOnboarding).mock.results[1]?.value);
 
       expect(screen.getByTestId('project-step-4')).toHaveAttribute('aria-current', 'step');
       expect(screen.queryByTestId('project-needs-terminal')).toBeNull();

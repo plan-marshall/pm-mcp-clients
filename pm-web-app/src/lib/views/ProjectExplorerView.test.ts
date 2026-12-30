@@ -4,6 +4,7 @@ import { get } from 'svelte/store';
 import { render, screen, fireEvent, waitFor, within, cleanup } from '@testing-library/svelte';
 import ProjectExplorerView from './ProjectExplorerView.svelte';
 import { tick } from 'svelte';
+import { actSettled } from '../test/settled';
 import { currentLocale, messagesStore } from '../i18n';
 import { loadMessages } from '../../test/catalogue-fixture';
 import { blockOf, ruleOf, stylesheetOf } from '../test/stylesheet';
@@ -3039,8 +3040,7 @@ describe('the one project page', () => {
 
       // The first project's save is answered: the save of the project shown now still runs.
       land({ applied: true, conflict: false, revision: 8 });
-      await tick();
-      await tick();
+      await actSettled(save.mock.results[0]?.value);
 
       expect(other).toHaveAttribute('readonly');
     });
@@ -3077,7 +3077,7 @@ describe('the one project page', () => {
       await fireEvent.click(screen.getByTestId('save-setting-landing'));
       expect(await screen.findByTestId('setup-notice')).toBeInTheDocument();
       await waitFor(() => expect(apiClient.getProjectSettings).toHaveBeenCalledTimes(2));
-      await tick();
+      await actSettled(vi.mocked(apiClient.getProjectSettings).mock.results[1]?.value);
 
       expect(field).toHaveValue('feature/');
       // It is still text the person typed and did not save.

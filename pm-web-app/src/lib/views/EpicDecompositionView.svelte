@@ -96,7 +96,19 @@
    * Counts the questions the instruct dialog asked: an answer belongs to the question that sent
    * its instruction, and closes or fails no other one.
    */
-  let instructAsked = 0;
+  let instructAsked = $state(0);
+  /**
+   * The question whose instruction is under way, or `null`: the page's `busy` covers every act,
+   * while only the dialog that sent the request holds its words still.
+   */
+  let instructSent = $state<number | null>(null);
+  /** Whether the open dialog is the one whose instruction is under way. */
+  let sending = $derived(instructOpen && instructSent === instructAsked);
+  /**
+   * The words of an instruction that was refused while another dialog was open, with the dialog
+   * they were typed in: they stand again the next time that dialog is opened.
+   */
+  let refusedWords: InstructedWords | null = null;
   /** The guard of the dialog's leaving: it asks while words are typed and not sent. */
   let instructGuard = $state<UnsavedChangesGuard>();
   /**
@@ -254,6 +266,8 @@
     actionGeneration += 1;
     dialogError = '';
     instructOpen = false;
+    instructSent = null;
+    refusedWords = null;
     instructPlanId = null;
     instructAction = 'edit';
     instruction = '';
@@ -509,13 +523,54 @@
     };
   }
 
-  function openInstruct(planId: string | null, action: 'edit' | 'add' | 'rewrite') {
-    instructPlanId = planId;
-    instructAction = action;
-    instruction = '';
-    dialogError = '';
+  /** The words of one instruction and the dialog they were typed in. */
+  interface InstructedWords {
+    planId: string | null;
+    action: 'edit' | 'add' | 'rewrite';
+    words: string;
+  }
+
+  /**
+   * Opens the dialog of one question as a new one.
+   *
+   * @param asked the dialog and the words it opens on
+   * @param failure the code of the refusal it opens on, or none
+   */
+  function showInstruct(asked: InstructedWords, failure = ''): void {
+    instructPlanId = asked.planId;
+    instructAction = asked.action;
+    instruction = asked.words;
+    dialogError = failure;
     instructAsked += 1;
     instructOpen = true;
+  }
+
+  function openInstruct(planId: string | null, action: 'edit' | 'add' | 'rewrite') {
+    // Words of this dialog that a refusal left behind stand again, once.
+    const kept = refusedWords?.planId === planId && refusedWords.action === action;
+    const words = kept ? (refusedWords?.words ?? '') : '';
+    if (kept) refusedWords = null;
+    showInstruct({ planId, action, words });
+  }
+
+  /**
+   * Says the refusal of an instruction where the person is. In the dialog that sent it, if that is
+   * still the open one. Else that dialog opens again with its words and the refusal, unless
+   * another one is open: then the page says it, and the words wait for their dialog.
+   *
+   * @param sent the instruction that was refused
+   * @param asked the question that sent it
+   * @param code the code of the refusal
+   */
+  function instructRefused(sent: InstructedWords, asked: number, code: string): void {
+    if (asked === instructAsked) {
+      dialogError = code;
+    } else if (instructOpen) {
+      errorMessage = code;
+      refusedWords = sent;
+    } else {
+      showInstruct(sent, code);
+    }
   }
 
   /**
@@ -545,14 +600,21 @@
     // The question that sends the instruction: the person may close it and ask another one while
     // the instruction is under way, and the answer then leaves that other one and its words alone.
     const asked = instructAsked;
+    // The words are kept until the instruction is answered: a dialog closed meanwhile loses none.
+    const instructed: InstructedWords = {
+      planId: instructPlanId,
+      action: instructAction,
+      words: instruction,
+    };
     busy = true;
+    instructSent = asked;
     errorMessage = null;
     dialogError = '';
     try {
       const request: DecompositionInstructRequest = {
-        plan_id: instructPlanId,
-        instruction: instruction.trim(),
-        action: instructAction,
+        plan_id: instructed.planId,
+        instruction: instructed.words.trim(),
+        action: instructed.action,
       };
       const sent = cutOrder.sent();
       const after = await apiClient.instructDecomposition(projectId, targetId, request);
@@ -561,14 +623,16 @@
       if (asked === instructAsked) instructOpen = false;
     } catch (err: unknown) {
       if (generation !== actionGeneration) return;
-      // The person is still in the dialog, so its failure is drawn there, not behind its backdrop;
-      // where they closed it meanwhile, the page says it, never a dialog that asks something else.
-      if (asked === instructAsked) dialogError = errorCodeOf(err);
-      else errorMessage = errorCodeOf(err);
+      // The failure is drawn where the person is, never behind a backdrop and never in a dialog
+      // that asks something else.
+      instructRefused(instructed, asked, errorCodeOf(err));
     } finally {
-      // Only the generation that started this act clears the flag: an answer of the epic left behind
-      // never opens the new epic's acts while its own request still waits.
-      if (generation === actionGeneration) busy = false;
+      // Only the generation that started this act clears the flags: an answer of the epic left
+      // behind never opens the new epic's acts while its own request still waits.
+      if (generation === actionGeneration) {
+        busy = false;
+        instructSent = null;
+      }
     }
   }
 
@@ -965,7 +1029,7 @@
 <UnsavedChangesGuard
   bind:this={instructGuard}
   closes="dialogue"
-  dirty={instructOpen && !busy && instruction.trim().length > 0}
+  dirty={instructOpen && !sending && instruction.trim().length > 0}
 />
 <Dialog open={instructOpen} title={instructTitle} onClose={closeInstruct} testid="instruct-modal">
   {#if dialogError}
@@ -981,7 +1045,7 @@
     inputTestid="instruct-input"
     submitTestid="instruct-submit"
     disabled={busy || instruction.trim().length === 0}
-    readonly={busy}
+    readonly={sending}
     tools={microphone}
     onsend={submitInstruct}
   />

@@ -10,6 +10,7 @@ import { ClientError } from '../api/errors';
 import { navigateTo, runtimeStore, setChatOpen } from '../stores/runtime';
 import { resetChatStores } from '../chat/registry';
 import { ENTRY_REFRESH_EVENTS } from '../stores/refreshEvents';
+import { actSettled } from '../test/settled';
 import { makeRuntimeState } from '../test/runtimeState';
 import { messagesStore } from '../i18n';
 import { loadMessages } from '../../test/catalogue-fixture';
@@ -43,28 +44,6 @@ function arrangeOpen(repr = sources()): void {
     all_projects: [],
     being_added: [],
   });
-}
-
-/**
- * Waits until the act that awaited an answer has run to its end. The answer reaches the act as
- * the settled promise of its request, and everything the act does with it is a continuation of
- * that promise; the message below is delivered as a task of its own, which the loop takes up
- * only once no continuation is left. So the page is looked at after the point where the late
- * answer would have acted, however many steps the act takes to get there.
- *
- * @param request the promise the request of the act returned, settled by now
- */
-async function actSettled(request: Promise<unknown> | undefined): Promise<void> {
-  await request?.catch(() => undefined);
-  await new Promise<void>((resolve) => {
-    const channel = new MessageChannel();
-    channel.port1.onmessage = () => {
-      channel.port1.close();
-      resolve();
-    };
-    channel.port2.postMessage(null);
-  });
-  await tick();
 }
 
 /**
@@ -2842,6 +2821,18 @@ describe('the answer to a creation', () => {
     return act;
   }
 
+  /** The line that says an id comes from the title, wherever the page draws it. */
+  const FROM_TITLE = '← from the title';
+
+  /** @returns the hint of the id's field, which has to be there to be read */
+  function idHint(): HTMLElement {
+    const described = screen.getByTestId('ready-id').getAttribute('aria-describedby');
+    expect(described).toBeTruthy();
+    const hint = document.getElementById(described ?? '');
+    expect(hint).not.toBeNull();
+    return hint as HTMLElement;
+  }
+
   it('tells a plan whose edited id is taken as refused, on ② Ready with the free id, then starts it', async () => {
     const act = arrange(
       'plan',
@@ -2855,7 +2846,10 @@ describe('the answer to a creation', () => {
       }),
     );
     render(StartView, { projectId: PROJECT, kind: 'plan' });
-    await fireEvent.input(await screen.findByTestId('ready-id'), {
+    await screen.findByTestId('ready-id');
+    // The proposed id carries the line, in the hint of its field: what is asserted gone below.
+    expect(idHint()).toHaveTextContent(FROM_TITLE);
+    await fireEvent.input(screen.getByTestId('ready-id'), {
       target: { value: 'relay-auth' },
     });
 
@@ -2865,12 +2859,9 @@ describe('the answer to a creation', () => {
       'Relay Hardening could not be created: the id relay-auth was taken meanwhile; relay-auth-2 is free. Nothing was created.',
     );
     expect(screen.queryByTestId('start-started')).toBeNull();
-    const id = screen.getByTestId('ready-id');
-    expect(id).toHaveValue('relay-auth-2');
+    expect(screen.getByTestId('ready-id')).toHaveValue('relay-auth-2');
     // The free id is the runtime's answer to a taken one: nothing made it from the title.
-    expect(
-      document.getElementById(id.getAttribute('aria-describedby') ?? '')?.textContent ?? '',
-    ).not.toContain('← from the title');
+    expect(screen.queryByText(FROM_TITLE)).toBeNull();
     expect(act).toHaveBeenLastCalledWith('ent-3f9a2c41', 'create', {
       title: 'Relay Hardening',
       plan_slug: 'relay-auth',
@@ -2882,6 +2873,46 @@ describe('the answer to a creation', () => {
     expect(screen.queryByTestId('start-create-refused')).toBeNull();
     // The refused id gave way to the runtime's free one, which nobody typed: it is not sent.
     expect(act).toHaveBeenLastCalledWith('ent-3f9a2c41', 'create', { title: 'Relay Hardening' });
+  });
+
+  it('says of the free id never that it is from the title once a later answer dropped the cause, and says it of another proposal', async () => {
+    arrange('plan', refusedAnswer('plan'));
+    let announce: (event: string, data: unknown) => void = () => {};
+    vi.mocked(apiClient.subscribeEntryEvents).mockImplementation((_id, callback) => {
+      announce = callback as typeof announce;
+      return () => {};
+    });
+    /** The ready step as a later read answers it: without a cause, proposing `planId`. */
+    const later = (planId: string): ReturnType<typeof representation> =>
+      representation({
+        entry: entry({ state: 'start.ready', plan_id: planId }),
+        ready: { ...READY, plan_id: planId },
+      });
+    render(StartView, { projectId: PROJECT, kind: 'plan' });
+    const id = await screen.findByTestId('ready-id');
+    await fireEvent.input(id, { target: { value: 'relay-auth' } });
+    await fireEvent.click(screen.getByTestId('ready-start'));
+    await screen.findByTestId('start-create-refused');
+
+    // The runtime drops the cause with the next act and keeps proposing the free id.
+    vi.mocked(apiClient.getEntry).mockResolvedValue(later('relay-auth-2'));
+    announce(ENTRY_REFRESH_EVENTS[0], {});
+    await vi.waitFor(() => expect(screen.queryByTestId('start-create-refused')).toBeNull());
+
+    expect(id).toHaveValue('relay-auth-2');
+    expect(screen.queryByText(FROM_TITLE)).toBeNull();
+
+    // Another proposal is one the title gives again.
+    vi.mocked(apiClient.getEntry).mockResolvedValue(later('relay-hardening'));
+    announce(ENTRY_REFRESH_EVENTS[0], {});
+    await vi.waitFor(() => expect(id).toHaveValue('relay-hardening'));
+
+    expect(idHint()).toHaveTextContent(FROM_TITLE);
+    // The remembered id is forgotten: proposed once more by a later read, it is no refusal's.
+    vi.mocked(apiClient.getEntry).mockResolvedValue(later('relay-auth-2'));
+    announce(ENTRY_REFRESH_EVENTS[0], {});
+    await vi.waitFor(() => expect(id).toHaveValue('relay-auth-2'));
+    expect(idHint()).toHaveTextContent(FROM_TITLE);
   });
 
   it('starts under no id of the title before, once the title was changed after a taken id', async () => {
@@ -2898,13 +2929,12 @@ describe('the answer to a creation', () => {
     );
     render(StartView, { projectId: PROJECT, kind: 'plan' });
     const id = await screen.findByTestId('ready-id');
-    const hint = (): string =>
-      document.getElementById(id.getAttribute('aria-describedby') ?? '')?.textContent ?? '';
+    expect(idHint()).toHaveTextContent(FROM_TITLE);
     await fireEvent.input(id, { target: { value: 'relay-auth' } });
     await fireEvent.click(screen.getByTestId('ready-start'));
     await screen.findByTestId('start-create-refused');
     expect(id).toHaveValue('relay-auth-2');
-    expect(hint()).not.toContain('← from the title');
+    expect(screen.queryByText(FROM_TITLE)).toBeNull();
 
     await fireEvent.input(screen.getByTestId('ready-title'), {
       target: { value: 'Relay, hardened' },
@@ -2913,7 +2943,7 @@ describe('the answer to a creation', () => {
     // The free id belonged to the title that was refused: beside another one the field is empty
     // and the runtime makes the id from the title that is sent.
     expect(id).toHaveValue('');
-    expect(hint()).toContain('← from the title');
+    expect(idHint()).toHaveTextContent(FROM_TITLE);
 
     await fireEvent.click(screen.getByTestId('ready-start'));
 
@@ -3893,8 +3923,7 @@ describe('nothing typed is passed over, and an act belongs to its entry (PLAN-UI
       expect(screen.getByTestId('description-add')).toBeDisabled();
 
       first.answer(sources({ sources: [source()] }) as never);
-      await tick();
-      await tick();
+      await actSettled(first.promise);
 
       // The other entry's act is still under way: the first entry's answer frees nothing here.
       expect(screen.getByTestId('description-add')).toBeDisabled();
@@ -3967,8 +3996,7 @@ describe('nothing typed is passed over, and an act belongs to its entry (PLAN-UI
       read.mockClear();
 
       first.fail(new ClientError('timeout'));
-      await tick();
-      await tick();
+      await actSettled(first.promise);
 
       expect(screen.queryByTestId('start-action-error')).toBeNull();
       // Nor does it read the other entry again for a failure that was not its own.
@@ -4315,7 +4343,7 @@ describe('the draft of an epic says what holds', () => {
 
     await fireEvent.click(await screen.findByTestId('started-decompose'));
     await screen.findByTestId('decomposition-title');
-    await tick();
+    await actSettled();
 
     // The draft's chat was never opened: no reply of it can have arrived.
     expect(

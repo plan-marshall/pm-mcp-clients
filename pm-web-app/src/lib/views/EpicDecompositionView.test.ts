@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import path from 'node:path';
 import { render, screen, fireEvent, within } from '@testing-library/svelte';
+import userEvent from '@testing-library/user-event';
 import { tick } from 'svelte';
 import { get } from 'svelte/store';
 import EpicDecompositionView from './EpicDecompositionView.svelte';
@@ -12,6 +13,7 @@ import { makeRuntimeState } from '../test/runtimeState';
 import { messagesStore } from '../i18n';
 import { loadMessages } from '../../test/catalogue-fixture';
 import { allowDictation } from '../test/voice';
+import { actSettled } from '../test/settled';
 
 function cut(overrides: Partial<EpicDecomposition> = {}): EpicDecomposition {
   return {
@@ -1248,6 +1250,98 @@ describe('EpicDecompositionView', () => {
       expect(screen.queryByTestId('unsaved-changes-dialog')).toBeNull();
     });
 
+    /**
+     * Sends an instruction about one plan whose answer the test brings, and closes its dialog with
+     * Escape while it is under way.
+     *
+     * @returns the two ways to answer the instruction
+     */
+    async function sendAndClose(): Promise<{
+      take: (value: EpicDecomposition) => void;
+      refuse: (error: Error) => void;
+    }> {
+      vi.spyOn(apiClient, 'getDecomposition').mockResolvedValue(cut());
+      let take: (value: EpicDecomposition) => void = () => {};
+      let refuse: (error: Error) => void = () => {};
+      const instruct = vi.spyOn(apiClient, 'instructDecomposition').mockImplementation(
+        () =>
+          new Promise((resolve, reject) => {
+            take = resolve;
+            refuse = reject;
+          }),
+      );
+      render(EpicDecompositionView);
+      const field = await typeAnInstruction('the exchange belongs into pm-relay');
+      await fireEvent.keyDown(field, { key: 'Enter' });
+      await vi.waitFor(() => expect(instruct).toHaveBeenCalledTimes(1));
+      await vi.waitFor(() => expect(field).toHaveAttribute('readonly'));
+      await fireEvent.keyDown(window, { key: 'Escape' });
+      await vi.waitFor(() => expect(screen.queryByTestId('instruct-modal')).toBeNull());
+      return { take: (value) => take(value), refuse: (error) => refuse(error) };
+    }
+
+    it('takes words into another dialog while the instruction of a closed one runs, and asks before Escape loses them', async () => {
+      await sendAndClose();
+      const user = userEvent.setup();
+
+      await fireEvent.click(screen.getByTestId('add-plan'));
+      const second = within(screen.getByTestId('instruct-modal')).getByRole('textbox');
+
+      // The request under way is another dialog's: this one's field is the person's to type in.
+      expect(second).not.toHaveAttribute('readonly');
+      await user.type(second, 'a plan for the token rotation');
+      expect(second).toHaveValue('a plan for the token rotation');
+      await user.keyboard('{Escape}');
+      const question = await screen.findByTestId('unsaved-changes-dialog');
+      await fireEvent.click(within(question).getByRole('button', { name: 'Keep editing' }));
+      await vi.waitFor(() => expect(screen.queryByTestId('unsaved-changes-dialog')).toBeNull());
+      expect(within(screen.getByTestId('instruct-modal')).getByRole('textbox')).toHaveValue(
+        'a plan for the token rotation',
+      );
+    });
+
+    it('opens the dialog again with its words and the refusal when the instruction it sent is refused after it was closed', async () => {
+      const sent = await sendAndClose();
+
+      sent.refuse(new ClientError('timeout'));
+
+      const modal = await screen.findByTestId('instruct-modal');
+      expect(modal).toHaveTextContent('What should change in relay-auth-v2?');
+      expect(within(modal).getByRole('textbox')).toHaveValue('the exchange belongs into pm-relay');
+      expect(within(modal).getByRole('textbox')).not.toHaveAttribute('readonly');
+      expect(within(modal).getByTestId('instruct-error')).toHaveTextContent(
+        'if it keeps taking this long',
+      );
+      expect(screen.queryByTestId('decomposition-action-error')).toBeNull();
+    });
+
+    it('keeps the words of a refused instruction for its dialog while another one is open, and shows them when it is opened again', async () => {
+      const sent = await sendAndClose();
+      await fireEvent.click(screen.getByTestId('add-plan'));
+      await screen.findByTestId('instruct-modal');
+
+      sent.refuse(new ClientError('timeout'));
+
+      // Another dialog is open: the refusal is said on the page, and that dialog stays as it is.
+      await screen.findByTestId('decomposition-action-error');
+      const other = screen.getByTestId('instruct-modal');
+      expect(other).toHaveTextContent('What should the new plan do?');
+      expect(within(other).getByRole('textbox')).toHaveValue('');
+      await fireEvent.click(screen.getByTestId('instruct-cancel'));
+      await vi.waitFor(() => expect(screen.queryByTestId('instruct-modal')).toBeNull());
+
+      await fireEvent.click(screen.getByTestId('plan-edit-relay-auth-v2'));
+
+      expect(within(screen.getByTestId('instruct-modal')).getByRole('textbox')).toHaveValue(
+        'the exchange belongs into pm-relay',
+      );
+      // The words stand once: a dialog that was discarded opens empty the next time.
+      await fireEvent.click(screen.getByTestId('instruct-cancel'));
+      await vi.waitFor(() => expect(screen.queryByTestId('instruct-modal')).toBeNull());
+      await fireEvent.click(screen.getByTestId('plan-edit-relay-auth-v2'));
+      expect(within(screen.getByTestId('instruct-modal')).getByRole('textbox')).toHaveValue('');
+    });
+
     it('leaves another dialog and its words as they are when the instruction of a closed one is answered late', async () => {
       vi.spyOn(apiClient, 'getDecomposition').mockResolvedValue(cut());
       let answer: ((value: EpicDecomposition) => void) | undefined;
@@ -1860,8 +1954,7 @@ describe('EpicDecompositionView', () => {
       deliver?.('epic.decomposition_changed', cutChangedOf('relay-hardening'));
       await vi.waitFor(() => expect(answerRead).toBeDefined());
       answerRead?.(readBrings);
-      await read.mock.results.at(-1)?.value;
-      await tick();
+      await actSettled(read.mock.results.at(-1)?.value);
       const readsBefore = read.mock.calls.length;
       answerCheck?.(passing);
       // The page keeps what it shows and reads again, whatever it commits.
@@ -2168,8 +2261,7 @@ describe('EpicDecompositionView', () => {
         expect(screen.getByTestId('decomposition-checks')).toHaveTextContent('every check passes'),
       );
       failRead?.(new ClientError('network_offline'));
-      await read.mock.results.at(-1)?.value.catch(() => {});
-      await tick();
+      await actSettled(read.mock.results.at(-1)?.value);
 
       // The draft on the page is newer than the read that failed: its failure says nothing of it.
       expect(screen.queryByTestId('decomposition-read-error')).toBeNull();

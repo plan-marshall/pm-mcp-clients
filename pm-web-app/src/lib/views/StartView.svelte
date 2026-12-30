@@ -203,6 +203,11 @@
    * field is untouched: only a typed id is sent, and without one the runtime makes it from the title.
    */
   let readyTypedId: string | null = null;
+  /**
+   * The free id the runtime answered a refused id with, while it is still what the runtime
+   * proposes: it was made from no title, also once a later answer no longer carries the cause.
+   */
+  let refusedFreeId: string | null = null;
   let readyTouched = false;
   /** Whether the list of sources holds a typed reason for accepting one, which it reports. */
   let acceptReasonTyped = false;
@@ -790,6 +795,7 @@
     lastState = '';
     readyTouched = false;
     readyTypedId = null;
+    refusedFreeId = null;
     // The reason typed for accepting a source goes with the entry too: its list reports only a
     // change, and the entry that is gone brings none.
     acceptReasonTyped = false;
@@ -997,9 +1003,25 @@
     }
   }
 
+  /**
+   * Follows the free id of a refused id: remembered from the answer that refused, and forgotten
+   * once the runtime proposes another id.
+   *
+   * @param start the start the runtime answered
+   */
+  function followFreeId(start: StartState): void {
+    const proposed = start.ready?.plan_id ?? null;
+    if (start.commit_refused && refusesId(start.commit_refused)) {
+      refusedFreeId = proposed;
+    } else if (proposed !== refusedFreeId) {
+      refusedFreeId = null;
+    }
+  }
+
   function apply(resource: StartStateResource): void {
     state = resource.start;
     operatorLinks = resource.links ?? null;
+    followFreeId(resource.start);
     const work = committedWork(resource.start);
     if (work !== null) {
       createUnknown = false;
@@ -2010,7 +2032,7 @@
         idFromTitle={ready?.id_from_title ?? false}
         title={readyTitle}
         proposedTitle={ready?.title ?? ''}
-        proposedIdFree={state?.commit_refused ? refusesId(state.commit_refused) : false}
+        proposedIdFree={refusedFreeId !== null && ready?.plan_id === refusedFreeId}
         kind={epic ? 'epic' : 'plan'}
         epicAutoStart={ready?.epic_auto_start ?? null}
         epicAutoStartOrigin={ready?.epic_auto_start_origin ?? null}
