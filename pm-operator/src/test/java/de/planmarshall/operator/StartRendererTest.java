@@ -201,7 +201,8 @@ class StartRendererTest {
 
     /** @return the column the text starts at in the first line that holds it */
     private static int offset(List<String> lines, String text) {
-        return lines.stream().filter(line -> line.contains(text)).findFirst().orElseThrow().indexOf(text);
+        return lines.stream().filter(line -> line.contains(text)).findFirst()
+                            .orElseThrow(() -> new AssertionError(text + " is missing in " + lines)).indexOf(text);
     }
 
     private static final OperatorContext CONTEXT =

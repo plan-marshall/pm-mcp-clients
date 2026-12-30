@@ -9,11 +9,6 @@
  */
 package de.planmarshall.operator.transcript;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
@@ -26,7 +21,6 @@ import de.planmarshall.mock.MockRuntimeConfig;
 import de.planmarshall.mock.StandardScenarios;
 import de.planmarshall.mock.runtime.MockTiming;
 import de.planmarshall.operator.PmConsole;
-import de.planmarshall.operator.TestText;
 import de.planmarshall.operator.TranscriptVerbRunner;
 
 /**
@@ -62,16 +56,11 @@ final class TranscriptDialogues {
 
         /**
          * Compares a buffer rendered with another clock than the recorded one, without its times. It
-         * never records: the transcript belongs to the run with the recorded clock. Both sides are
-         * compared as one line, because an age of another length breaks a row that is wider than
-         * the terminal at another word, and a broken age is none the normalizer knows.
+         * never records: the transcript belongs to the run with the recorded clock.
          */
-        void assertRecordedApartFromTimes() throws IOException {
-            var normalizer = new TranscriptNormalizer().replacing(machineRoot, "<machine-root>");
-            var recorded = Files.readString(TranscriptAssert.fixture(name), StandardCharsets.UTF_8);
-            assertEquals(TestText.unwrapped(normalizer.normalize(TestText.unwrapped(recorded))),
-                                TestText.unwrapped(normalizer.normalize(TestText.unwrapped(rendered))),
-                                "the rendered terminal differs from " + name + " in more than its times");
+        void assertRecordedApartFromTimes() {
+            TranscriptAssert.assertMatches(TranscriptAssert.fixture(name), rendered,
+                                new TranscriptNormalizer().replacing(machineRoot, "<machine-root>"), false);
         }
 
         /**

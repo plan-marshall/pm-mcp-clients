@@ -215,14 +215,18 @@ class CleanupCommandTest {
 
         int code = execute("cleanup");
         var output = out.toString();
+        // The step and the count are columns as wide as their longest cell (CR2-044).
+        int countWidth = Math.max(String.valueOf(temp).length(), String.valueOf(rows).length());
         assertAll(
                             () -> assertEquals(0, code),
                             () -> assertTrue(output.contains("Cleanup · Nothing is due. The next check is tomorrow 03:00."), output),
                             () -> assertTrue(output.contains("Kept for good " + kept
                                                 + " (cleanup --kept) · durations 30 days, reminder 3 days"), output),
                             () -> assertTrue(output.contains("Removed by itself · last sweep today 03:00"), output),
-                            () -> assertTrue(output.contains(String.format("  %-37s %3d · 340 MB", "temporary files", temp)), output),
-                            () -> assertTrue(output.contains(String.format("  %-37s %3d%n", "old rows of the workspace", rows)), output)
+                            () -> assertTrue(output.contains(String.format("  %-25s  %" + countWidth + "d · 340 MB",
+                                                "temporary files", temp)), output),
+                            () -> assertTrue(output.contains(String.format("  %-25s  %" + countWidth + "d%n",
+                                                "old rows of the workspace", rows)), output)
         );
     }
 
@@ -235,6 +239,8 @@ class CleanupCommandTest {
 
         int code = execute("cleanup");
         var output = out.toString();
+        // The step and the count are columns as wide as their longest cell (CR2-044).
+        int countWidth = Math.max(String.valueOf(temp).length(), String.valueOf(rows).length());
         assertAll(
                             () -> assertEquals(0, code),
                             () -> assertTrue(output.contains("Cleanup · Nothing is due. The next check is tomorrow 03:00."), output),
@@ -2256,7 +2262,10 @@ class CleanupCommandTest {
             var context = new OperatorContext(environment, tempDir, true,
                                 new ClientEnvironment(locale, false, List.of(), Map.of()));
             var writer = new StringWriter();
-            new CleanupCommand(context).printJob(new PrintWriter(writer), job, Set.of("x"));
+            // The one writer breaks the line at the width; the verb cuts nothing itself.
+            var printed = AsciiOutput.of(new PrintWriter(writer), environment, () -> 80);
+            new CleanupCommand(context).printJob(printed, job, Set.of("x"));
+            printed.flush();
             var output = writer.toString();
             assertAll(
                                 () -> assertTrue(output.contains("✎"), output),
