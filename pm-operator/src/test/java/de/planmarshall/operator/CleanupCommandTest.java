@@ -281,8 +281,9 @@ class CleanupCommandTest {
         var output = writer.toString();
         assertAll(
                             () -> assertTrue(output.startsWith("Removed by itself" + System.lineSeparator()), output),
-                            () -> assertTrue(output.contains(String.format("  %-37s %3d · last sweep today 03:00",
-                                                "stale locks and leases, fenced generations", count)), output),
+                            // The count column is as wide as its longest count, which is this one.
+                            () -> assertTrue(output.contains("  stale locks and leases, fenced generations  " + count
+                                                + " · last sweep today 03:00"), output),
                             () -> assertTrue(output.contains("retired lesson bodies") && output.contains("not run yet"), output)
         );
     }
