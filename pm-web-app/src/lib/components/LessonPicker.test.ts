@@ -13,14 +13,15 @@ const LESSONS: UnclaimedLessonSummary[] = [
     lesson_id: 'les-0007',
     title: 'Order the relay cursor by revision',
     summary: 'a cursor ordered by arrival loses events',
-    recorded_at: '2026-10-03T10:00:00Z',
+    // A local morning: the day shown is the local calendar day, whatever the machine's zone.
+    recorded_at: new Date(2026, 9, 3, 10).toISOString(),
     symbols_cited: ['RelayCursor'],
   },
   {
     lesson_id: 'les-0009',
     title: 'Keep the lesson store append-only',
     summary: 'the ledger is append-only',
-    recorded_at: '2026-10-01T10:00:00Z',
+    recorded_at: new Date(2026, 9, 1, 10).toISOString(),
     citing_plan_id: 'relay-auth',
     symbols_cited: [],
   },
