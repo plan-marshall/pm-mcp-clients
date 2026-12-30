@@ -89,11 +89,11 @@ _Ein anderer Plan musste erst mergen oder enden._
 |`‖` `\|\|`
 |two bars
 |paused by you +
-_von dir angehalten_
+_von dir pausiert_
 |paused +
-_angehalten_
+_pausiert_
 |The plan was paused and nothing waited for you. In older records the sleep of the machine is counted here too. +
-_Der Plan war angehalten, und nichts wartete auf dich. In älteren Aufzeichnungen zählt auch der Schlaf der Maschine hierher._
+_Der Plan war pausiert, und nichts wartete auf dich. In älteren Aufzeichnungen zählt auch der Schlaf der Maschine hierher._
 |`--color-time-paused` +
 `#5f6672 / #aeb6c4`
 
@@ -164,6 +164,7 @@ The first line of a running plan is what it does or waits for, how long that has
 * *Which wait speaks*: the one whose part counts the present second (<<rules>>), so the sentence and the parts never disagree. What is open beside it is named after it: a build or a pause in the head itself, every other wait (CI, a reviewer, another plan) where the plan is in its process, on a line of its own below the one that speaks.
 * *Several waits of one part*: the time is that of the oldest, the expected time that of the one that may take longest. One step deeper each stands on a line of its own with its time, its expected time and its last change.
 * *A row of a list* says the same sentence with its time and no more. It is drawn from what its row carries: `wait` with its `group`, its `reason` and its `since`; `state_entered_at` where nothing waits; and the plan's activity, which alone says `also paused`. So it names no expected time and nothing that runs beside a question, an external wait is always `waits for CI and reviews`, and a build is known only as a wait (`waits for a build`). The plan's own page says the rest.
+* *A held plan in a row*: a hold that stops the plan is not always the wait its row carries, because the first open wait can be another one. The row's own activity (`phase_state`) then says `held, waits for you`, and its time is that of the hold's record in what needs the operator, not that of the wait in the row. Where the row's wait is the hold itself, the time is its `since`.
 * *Whose decision*: `waits for your decision` stands on the plan's own page and in the web app's Running Work, whose rows say what kind of item waits (`needs_operator`). Every other row, in an epic, in the list beside a page and in the terminal, says `waits for you`.
 * *Nothing waits*: then the plan does something itself, `plan-marshall works`, since `state_entered_at`, on its own page since `now.entered_at`. A wait that was over within that state is part of this time.
 * *A new state* reaches a list with the event `plan.wait_changed`, which carries the same short form; the client reads nothing again for it. A time that runs needs no event, because the client computes it from its instant.
@@ -208,7 +209,7 @@ A more exact word is used where the place knows the case:
 
 |A decision, and the plan is paused as well
 |waits for your decision; beside it “also paused”
-|wartet auf deine Entscheidung; daneben „auch angehalten“
+|wartet auf deine Entscheidung; daneben „auch pausiert“
 
 |A hold that stops the plan; in the narrow list beside a page only “waits for you”
 |held, waits for you
@@ -283,14 +284,14 @@ A plan that is paused and also waits for an answer says that it waits. The pause
 * *“Blocked” is you*: Only the first part is time in which nothing could go on without you. No other part is called blocked.
 * *An open wait counts*: It is counted from its start up to now, in the state, in the parts and in the whole. It has its time even where nobody records it once it is over.
 * *A row and the plan’s own page*: A row of a list says what the plan does or waits for, and since when. How long that may take, what runs beside it and which round it is stand on the plan’s own page.
-* *Not measured is a part*: What nobody recorded has a time of its own and names what is missing. It is never 0, and never counted as plan-marshall itself. Today there is no record of the waits for CI, reviewers, the merge queue, another plan and the limit of a provider, nor of a hold that is not about changed files, so it can be the largest part of a small plan (<<not-measured>>).
+* *Not measured is a part*: What nobody recorded has a time of its own and names what is missing. It is never 0, and never counted as plan-marshall itself. Today there is no record of the waits for CI, reviewers, the merge queue, another plan and the limit of a provider, nor of a stall that no read of the runtime found, so it can be the largest part of a small plan (<<not-measured>>).
 * *Nothing waits*: Then the plan does something itself: _plan-marshall works_, with the time it has been in its state. A wait that was over within that state is part of this time.
 * *Nothing was recorded*: The whole duration stays, and one line says _where the time went was not recorded_. No bar is drawn.
 * *Builds*: Only a build or test run that plan-marshall starts itself is a part of its own, with its wait for a free build slot. What a model builds or tests within its task is that model’s work, because the runtime sees no more of it.
 * *Waiting for a model*: The time a task waited for a free model slot is a figure inside “models worked”, from one minute on: _35 min of it waited for a free model slot_. It includes the wait for a usage limit, which the plan’s own page names while it lasts (link:plan-view.adoc#leaf[A Leaf]).
 * *The clock and the night*: An age counts by the clock: a question of yesterday afternoon has waited _14 h 2 min_ this morning. The parts count the 7 h 3 min in which the machine slept as sleep, not as waiting for you.
 * *Paused, and a question is open*: The plan waits for you: the question leads, and the pause stands beside it, because the answer alone does not start the plan.
-* *A hold*: A hold because files were changed from outside counts as waiting for you. Any other hold is shown with its age while it lasts; once it is over nothing records it, so its time stands in “not measured”. Only one kind stops nothing: when a wait takes too long, it goes on, and “! overdue” stands beside it.
+* *A hold*: A hold that stops the plan counts as waiting for you from the instant it opened, whatever it is about. Only a stall that no read of the runtime found leaves no record, so its time stands in “not measured”. Only one kind stops nothing: when a wait takes too long, it goes on, and “! overdue” stands beside it.
 * *An epic*: Its plans run side by side, so nothing is added up. It has its own duration, and the time in which at least one plan waited for you. After a plan was deleted that time says “at least”, because a deletion leaves no times.
 * *When a figure moves*: When a wait begins or ends, with every other event of the plan, and once a minute at the latest. Nothing counts by the second. What the terminal has printed does not move.
 * *A thin bar*: Beside a round, a phase or a plan of an epic a thin bar says by its length how long it took, and by its colours what the time went to. Its largest part is part of what a screen reader hears of the row, and all parts stand as a list one step deeper.
@@ -361,7 +362,7 @@ The completion report's section _Time_ (link:completion-report.adoc#time[Complet
 [#not-measured]
 === As It Is Recorded Today
 
-The runtime does not record every wait yet: CI, reviewers, the merge queue, another plan and the limit of a provider leave no entry once they are over, and neither does a hold that is not about changed files. Of such a wait only the entry is missing: the plan's history still says when the plan stood in a state that waits, and for what, so the runtime knows how long this part is and names it. The same plan then looks like this, and in a small plan the part that was not measured can be the largest:
+The runtime does not record every wait yet: CI, reviewers, the merge queue, another plan and the limit of a provider leave no entry once they are over, and neither does a stall that no read of the runtime found. Of such a wait only the entry is missing: the plan's history still says when the plan stood in a state that waits, and for what, so the runtime knows how long this part is and names it. The same plan then looks like this, and in a small plan the part that was not measured can be the largest:
 
 ----
   Ran            31 h 54 min, Mon 08:05 to Tue 15:59

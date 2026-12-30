@@ -94,9 +94,19 @@ describe('displayState', () => {
 
 describe('displayPruneReason', () => {
   it.each([
-    ['lane_choice', 'the land lane', 'die Land-Lane'],
-    ['unneeded_step', 'step not needed', 'Schritt nicht benötigt'],
-    ['not_in_plan', 'not in this plan', 'nicht in diesem Plan'],
+    ['other_lane', 'the planning lane this plan did not take', 'die Lane, die dieser Plan nicht nahm'],
+    ['land_lane', 'landing finished work', 'das Landen fertiger Arbeit'],
+    ['adopt', 'taking over an existing pull request', 'die Übernahme eines vorhandenen Pull Requests'],
+    ['plan_default', 'a way of working this plan did not choose', 'eine Arbeitsweise, die dieser Plan nicht wählte'],
+    ['posture', 'only in plans with more checks and documents', 'nur in Plänen mit mehr Prüfungen und Dokumenten'],
+    ['provider_unconfigured', 'no code analysis is connected', 'keine Code-Analyse ist verbunden'],
+    ['local_only', 'this project has no remote repository', 'dieses Projekt hat kein entferntes Repository'],
+    ['merge_by_operator', 'you merge this plan yourself', 'du mergst diesen Plan selbst'],
+    ['returned', 'the plan was given back', 'der Plan wurde zurückgegeben'],
+    ['handed_back', 'the plan was handed back to you', 'der Plan wurde an dich übergeben'],
+    ['empty_harvest', 'nothing was found to change', 'es wurde nichts zu ändern gefunden'],
+    ['no_code_delta', 'the plan changed no code', 'der Plan änderte keinen Code'],
+    ['no_production_delta', 'the plan changed no production code', 'der Plan änderte keinen Produktivcode'],
   ])('names the closed reason %s through plan.prune.*', (reason, english, german) => {
     useCatalogue('en');
     expect(displayPruneReason(reason)).toBe(english);
@@ -107,13 +117,17 @@ describe('displayPruneReason', () => {
 
   it('reads a reason without regard to its case', () => {
     useCatalogue('en');
-    expect(displayPruneReason('LANE_CHOICE')).toBe('the land lane');
+    expect(displayPruneReason('OTHER_LANE')).toBe('the planning lane this plan did not take');
   });
 
   it('answers a reason outside the closed list with the unknown word, never the raw value', () => {
     useCatalogue('en');
     expect(displayPruneReason('the land lane')).toBe('unknown');
     expect(displayPruneReason('hyperdrive')).toBe('unknown');
+    // The three reasons the thirteen replaced are no reasons any more.
+    expect(displayPruneReason('lane_choice')).toBe('unknown');
+    expect(displayPruneReason('unneeded_step')).toBe('unknown');
+    expect(displayPruneReason('not_in_plan')).toBe('unknown');
 
     useCatalogue('de');
     expect(displayPruneReason('hyperdrive')).toBe('unbekannt');

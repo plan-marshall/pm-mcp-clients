@@ -186,8 +186,7 @@ class OverviewRecordsTest {
                 needsOperatorCount,
                 null,
                 null,
-                null
-        );
+                null, null, null);
 
         var json = plan.toJson();
         var parsed = ActivePlanSummary.fromJson(json);
@@ -219,7 +218,7 @@ class OverviewRecordsTest {
         var revision = new QueuedRevision(Generators.nonBlankStrings().next(), Generators.nonBlankStrings().next(),
                 new ChatSubject(ChatSubjectKind.PLAN, planId), Generators.booleans().next(), applies);
         var plan = new ActivePlanSummary(planId, Generators.nonBlankStrings().next(), "execute", "running", null,
-                null, null, 0, 0, null, null, null, null, null, null, null, null, revision, null);
+                null, null, 0, 0, null, null, null, null, null, null, null, null, revision, null, null, null);
 
         var parsed = ActivePlanSummary.fromJson(plan.toJson());
         var malformed = new LinkedHashMap<>(plan.toMap());
@@ -259,8 +258,7 @@ class OverviewRecordsTest {
                 null,
                 null,
                 null,
-                null
-        );
+                null, null, null);
 
         var epic = new ActiveEpicSummary(
                 epicId,
@@ -442,7 +440,7 @@ class OverviewRecordsTest {
         assertThrows(NullPointerException.class, () -> new ProjectSummary(null, "Name", 0, 0, 0, null, false, null,
                 null));
         assertThrows(NullPointerException.class, () -> new ActivePlanSummary(null, "T", "p", "s", null, null, null, 0,
-                0, null, null, null, null, null, null, null, null, null, null));
+                0, null, null, null, null, null, null, null, null, null, null, null, null));
         assertThrows(NullPointerException.class, () -> new ActiveEpicSummary(null, "T", null, 0, 0, 0, 0, null, null,
                 null, null));
         assertThrows(NullPointerException.class, () -> new ProjectDetailResponse(null, "D", null, null, null, null));

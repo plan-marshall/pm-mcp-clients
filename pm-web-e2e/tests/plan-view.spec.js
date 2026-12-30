@@ -279,8 +279,8 @@ test.describe('Plan and Epic Views (UC-PLN-1, UC-PLN-5)', () => {
     expect(pruned.ok()).toBeTruthy();
     await page.goto('/plans/docs-typo');
     const box = page.getByTestId('not-in-plan-box');
-    await expect(box).toContainText('the land lane');
-    await expect(box).not.toContainText('lane_choice');
+    await expect(box).toContainText('the planning lane this plan did not take');
+    await expect(box).not.toContainText('other_lane');
   });
 
   test('keeps the selected node in the address across the tabs and a fresh load', async ({

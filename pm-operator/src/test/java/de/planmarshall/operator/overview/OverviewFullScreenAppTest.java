@@ -1285,10 +1285,10 @@ class OverviewFullScreenAppTest {
         var detail = new ProjectDetailResponse("p1", "Project One",
                             List.of(new ActivePlanSummary("plan-1", "Run", "execute", "running", null,
                                                                     Instant.now(), Instant.now(), 0, 0, null, null, null, null, null,
-                                                                    null, null, null, null, null),
+                                                                    null, null, null, null, null, null, null),
                                                 new ActivePlanSummary("plan-2", "Pause", "execute", "paused", null,
                                                                     Instant.now(), Instant.now(), 0, 0, null, null, null,
-                                                                    null, null, null, null, null, null, null)),
+                                                                    null, null, null, null, null, null, null, null, null)),
                             List.of(), List.of(), null);
         var overview = new ProjectsOverviewLevel(List.of(), new NeedsOperatorPage(1, 1, false, false, 4,
                                                 List.of(new NeedsOperatorItem(NeedsOperatorKind.CREDENTIAL, null, null, null, null,
