@@ -28,8 +28,92 @@ const FORGES: ReadonlyArray<{ host: RegExp; forge: string; pullRequestPath: stri
   { host: /(^|\.)codeberg\.org$/i, forge: 'Codeberg', pullRequestPath: 'pulls' },
 ];
 
-/** The path segments that stand before the number of an issue or a pull request. */
-const NUMBER_MARKERS: ReadonlySet<string> = new Set(['issues', 'pull', 'pulls', 'merge_requests']);
+/** The path segments that stand before a number, each with the kind of thing the number names. */
+const NUMBER_MARKERS: ReadonlyMap<string, ForgeReferenceKind> = new Map([
+  ['issues', 'issue'],
+  ['pull', 'pull_request'],
+  ['pulls', 'pull_request'],
+  ['merge_requests', 'pull_request'],
+]);
+
+/** The forge of GitLab, whose repositories may lie in nested groups and whose paths may carry `/-/`. */
+const GITLAB = 'GitLab';
+
+/** What the path of a forge URL names. */
+interface ForgePath {
+  repository: string;
+  number: string;
+  /** The kind its marker names, or `null` for a path that carries the number without a marker. */
+  kind: ForgeReferenceKind | null;
+}
+
+/**
+ * @param parts the path's segments
+ * @param forge the forge's display name
+ * @returns the place of the marker: right after owner and repository, which may themselves be named
+ *   like a marker; on GitLab the last marker a number follows, because groups may be nested
+ */
+function markerIndex(parts: string[], forge: string): number {
+  const marks = (index: number): boolean =>
+    NUMBER_MARKERS.has(parts[index] ?? '') && /^\d+$/.test(parts[index + 1] ?? '');
+  if (forge !== GITLAB) {
+    return marks(2) ? 2 : -1;
+  }
+  return parts.findLastIndex((_part, index) => index >= 2 && marks(index));
+}
+
+/**
+ * @param pathname the path of a URL of a known forge
+ * @param forge the forge's display name
+ * @returns the repository, the number and the kind the path names, or `null` where it names none
+ */
+function readForgePath(pathname: string, forge: string): ForgePath | null {
+  const parts = pathname.split('/').filter(Boolean);
+  const marker = markerIndex(parts, forge);
+  if (marker < 0) {
+    // The short form without a marker: owner, repository, number.
+    const number = /^\d+$/.exec(parts[2] ?? '');
+    return number ? { repository: `${parts[0]}/${parts[1]}`, number: number[0], kind: null } : null;
+  }
+  const owners = parts.slice(0, parts[marker - 1] === '-' ? marker - 1 : marker);
+  if (owners.length < 2) {
+    return null;
+  }
+  return {
+    repository: owners.join('/'),
+    number: parts[marker + 1] ?? '',
+    kind: NUMBER_MARKERS.get(parts[marker] ?? '') ?? null,
+  };
+}
+
+/**
+ * @param reference what the operator typed
+ * @returns the URL of a forge this machine knows with what its path names, or `null`
+ */
+function readForgeUrl(reference: string): (ForgePath & { forge: string }) | null {
+  let url: URL;
+  try {
+    url = new URL(reference);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') {
+    return null;
+  }
+  const known = FORGES.find((candidate) => candidate.host.test(url.hostname));
+  const path = known ? readForgePath(url.pathname, known.forge) : null;
+  return known && path ? { ...path, forge: known.forge } : null;
+}
+
+/**
+ * The kind of thing a typed URL names, so a field can say that it holds the other kind.
+ *
+ * @param reference what the operator typed
+ * @returns `issue` or `pull_request` for a URL of a known forge whose path says so, else `null`
+ */
+export function forgeUrlKind(reference: string): ForgeReferenceKind | null {
+  return readForgeUrl(reference.trim())?.kind ?? null;
+}
 
 /**
  * @param kind what the number names
@@ -46,8 +130,13 @@ function numberPath(kind: ForgeReferenceKind, forge: string): string {
 /**
  * Reads the forge and repository of an issue or pull-request URL.
  *
+ * A URL that names the other kind is no reference of this kind: the issue field takes no pull
+ * request and the pull-request field no issue, so neither is ever sent as the other
+ * (`starting-work.adoc#issue`, `#pull-request`).
+ *
  * @param reference a URL, or a bare number when `repository` is given
- * @param kind what a bare number names, which decides the address built for it
+ * @param kind what the field takes: it decides the address built for a bare number, and a URL of
+ *   the other kind is refused
  * @param repository the project's own repository, for a bare number
  * @param forge the forge's display name, for a bare number
  * @param baseUrl the forge's base URL, for a bare number
@@ -76,31 +165,11 @@ export function readForgeReference(
       url: `${baseUrl}/${repository}/${numberPath(kind, forge)}/${bare[1]}`,
     };
   }
-  let url: URL;
-  try {
-    url = new URL(trimmed);
-  } catch {
+  const named = readForgeUrl(trimmed);
+  if (!named || (named.kind !== null && named.kind !== kind)) {
     return null;
   }
-  if (url.protocol !== 'https:' && url.protocol !== 'http:') {
-    return null;
-  }
-  const known = FORGES.find((candidate) => candidate.host.test(url.hostname));
-  if (!known) {
-    return null;
-  }
-  const parts = url.pathname.split('/').filter(Boolean);
-  const marker = parts.findIndex((part) => NUMBER_MARKERS.has(part));
-  const number = /^\d+$/.exec((marker >= 0 ? parts[marker + 1] : parts[2]) ?? '');
-  if (parts.length < 3 || !number?.[0]) {
-    return null;
-  }
-  return {
-    forge: known.forge,
-    repository: `${parts[0]}/${parts[1]}`,
-    number: number[0],
-    url: trimmed,
-  };
+  return { forge: named.forge, repository: named.repository, number: named.number, url: trimmed };
 }
 
 /** The forge and repository a git remote names. */

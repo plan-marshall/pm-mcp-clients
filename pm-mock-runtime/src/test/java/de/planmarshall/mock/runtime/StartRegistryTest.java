@@ -765,6 +765,21 @@ class StartRegistryTest {
                     () -> assertTrue(accepted.entry().canContinue(), "the accepted source is stored"));
         }
 
+        @ParameterizedTest(name = "a {1} {0}")
+        @CsvSource({"issue, flagged", "pull_request, flagged", "issue, unscreened", "pull_request, unscreened"})
+        @DisplayName("waits while the disposition of a flagged or an unscreened source is not its acceptance")
+        void waitsOnAnotherDisposition(String kind, String state) {
+            var entryId = seedPlanEntryWith(List.of(Map.of("source_id", "src-" + lowerLetters(), "kind", kind,
+                    "state", state, "verdict", state, "trust", "untrusted", "reference", lowerLetters(),
+                    "disposition", "try_again")));
+
+            var open = registry.find(entryId).entry();
+
+            assertAll(
+                    () -> assertTrue(open.sources().getFirst().blocksContinue(), "the contract's rule"),
+                    () -> assertFalse(open.canContinue(), "only the acceptance lets the source pass"));
+        }
+
         @Test
         @DisplayName("refuses the act while a flagged source is not accepted")
         void refusesTheActOnAnOpenVerdict() {
@@ -805,6 +820,34 @@ class StartRegistryTest {
             var issueTitle = lowerLetters();
             var entryId = seedEntry(Map.of("state", "start.ready", "title", "name " + lowerLetters(),
                     "sources", List.of(source("documents", lowerLetters(), null),
+                            source("issue", lowerLetters(), issueTitle))));
+
+            var ready = registry.find(entryId).ready();
+
+            assertNotNull(ready);
+            assertEquals(issueTitle, ready.title());
+        }
+
+        @Test
+        @DisplayName("comes from the first lesson's title where neither a description nor an issue is a source")
+        void comesFromTheFirstLesson() {
+            var lessonTitle = lowerLetters();
+            var entryId = seedEntry(Map.of("state", "start.ready", "title", "name " + lowerLetters(),
+                    "sources", List.of(source("documents", lowerLetters(), null),
+                            source("lesson", "les-" + lowerLetters(), lessonTitle))));
+
+            var ready = registry.find(entryId).ready();
+
+            assertNotNull(ready);
+            assertEquals(lessonTitle, ready.title());
+        }
+
+        @Test
+        @DisplayName("comes from the issue's title before a lesson's")
+        void comesFromTheIssueBeforeALesson() {
+            var issueTitle = lowerLetters();
+            var entryId = seedEntry(Map.of("state", "start.ready", "title", "name " + lowerLetters(),
+                    "sources", List.of(source("lesson", "les-" + lowerLetters(), lowerLetters()),
                             source("issue", lowerLetters(), issueTitle))));
 
             var ready = registry.find(entryId).ready();

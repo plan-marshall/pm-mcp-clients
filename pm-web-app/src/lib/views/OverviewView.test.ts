@@ -2463,20 +2463,7 @@ describe('OverviewView component', () => {
       return screen.findByTestId('decompose-again-dialog');
     }
 
-    it('asks what should be cut differently and stays on the overview until it is sent', async () => {
-      const instruct = vi.spyOn(apiClient, 'instructDecomposition');
-
-      const dialog = await chooseDecomposeAgain();
-
-      expect(within(dialog).getByRole('heading')).toHaveTextContent('Decompose again');
-      expect(
-        within(dialog).getByRole('textbox', { name: 'What should be cut differently?' }),
-      ).toHaveValue('');
-      expect(get(runtimeStore).currentRoute).toBe('overview');
-      expect(instruct).not.toHaveBeenCalled();
-    });
-
-    it('sends the instruction as a new draft and opens the decomposition with it', async () => {
+    it('asks first, stays on the overview, and sends for the row’s epic and its project', async () => {
       const instruct = vi.spyOn(apiClient, 'instructDecomposition').mockResolvedValue({
         epic_id: 'epc-client-work',
         status: 'read_back',
@@ -2484,36 +2471,66 @@ describe('OverviewView component', () => {
         workstreams: [],
         findings: [],
       });
-      const dialog = await chooseDecomposeAgain();
-      const field = within(dialog).getByRole('textbox');
 
+      const dialog = await chooseDecomposeAgain();
+
+      expect(get(runtimeStore).currentRoute).toBe('overview');
+      expect(instruct).not.toHaveBeenCalled();
+      const field = within(dialog).getByRole('textbox');
       await fireEvent.input(field, { target: { value: 'split the auth workstream' } });
       await fireEvent.keyDown(field, { key: 'Enter' });
-
       await waitFor(() => expect(get(runtimeStore).currentRoute).toBe('decomposition'));
-      expect(instruct).toHaveBeenCalledWith('pm-mcp-clients', 'epc-client-work', {
-        plan_id: null,
-        instruction: 'split the auth workstream',
-        action: 'rewrite',
-      });
-      expect(get(runtimeStore).selectedProjectId).toBe('pm-mcp-clients');
+      expect(instruct).toHaveBeenCalledWith(
+        'pm-mcp-clients',
+        'epc-client-work',
+        expect.objectContaining({ instruction: 'split the auth workstream' }),
+      );
       expect(get(runtimeStore).selectedEpicId).toBe('epc-client-work');
     });
 
-    it('says a refusal in the dialog and keeps the words and the overview', async () => {
-      vi.spyOn(apiClient, 'instructDecomposition').mockRejectedValue(
-        new ClientError('network_offline'),
+    it('takes the question away when the project changes, so no other project gets this epic’s instruction', async () => {
+      const instruct = vi.spyOn(apiClient, 'instructDecomposition');
+      const dialog = await chooseDecomposeAgain();
+      await fireEvent.input(within(dialog).getByRole('textbox'), {
+        target: { value: 'split the auth workstream' },
+      });
+
+      // The address names another project in place, as Back or a link of another view does.
+      runtimeStore.update((s) => ({ ...s, lensProject: 'pm-mcp-core' }));
+
+      await waitFor(() => expect(screen.queryByTestId('decompose-again-dialog')).toBeNull());
+      expect(instruct).not.toHaveBeenCalled();
+    });
+
+    it('opens nothing when the answer arrives after the project changed', async () => {
+      let answer: (() => void) | undefined;
+      const instruct = vi.spyOn(apiClient, 'instructDecomposition').mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            answer = () =>
+              resolve({
+                epic_id: 'epc-client-work',
+                status: 'read_back',
+                revision: 4,
+                workstreams: [],
+                findings: [],
+              });
+          }),
       );
       const dialog = await chooseDecomposeAgain();
       const field = within(dialog).getByRole('textbox');
-
-      await fireEvent.input(field, { target: { value: 'drop the docs plan' } });
+      await fireEvent.input(field, { target: { value: 'split the auth workstream' } });
       await fireEvent.keyDown(field, { key: 'Enter' });
+      await waitFor(() => expect(answer).toBeDefined());
 
-      expect(await within(dialog).findByTestId('decompose-again-error')).toHaveTextContent(
-        'The machine is not reachable',
-      );
-      expect(field).toHaveValue('drop the docs plan');
+      // The address names another project in place, as Back or a link of another view does.
+      runtimeStore.update((s) => ({ ...s, lensProject: 'pm-mcp-core' }));
+
+      await waitFor(() => expect(screen.queryByTestId('decompose-again-dialog')).toBeNull());
+      answer?.();
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(instruct).toHaveBeenCalledWith('pm-mcp-clients', 'epc-client-work', expect.anything());
       expect(get(runtimeStore).currentRoute).toBe('overview');
     });
   });

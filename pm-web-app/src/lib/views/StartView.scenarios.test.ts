@@ -173,6 +173,19 @@ describe('start-sources: a plan from a description and from an issue of another 
 
   it('shows one form at a time, under its name, with Add and Not now (WR2-165)', async () => {
     arrangeOpen(sources());
+    vi.spyOn(apiClient, 'listProjectFiles').mockResolvedValue({
+      project_id: PROJECT,
+      root: 'checkout',
+      path: '',
+      entries: [{ name: 'pom.xml', path: 'pom.xml', directory: false, size: 100, readable: true }],
+      truncated: false,
+    });
+    // The picked document waits for the answer to copy or move.
+    vi.spyOn(apiClient, 'actEntry').mockResolvedValue(
+      sources({
+        sources: [source({ source_id: 'src-docs-1', kind: 'documents', state: 'checking' })],
+      }),
+    );
     render(StartView, { props: { projectId: PROJECT, kind: 'plan' } });
     await screen.findByTestId('source-list');
     // Without a source the description is the form that stands open.
@@ -199,7 +212,61 @@ describe('start-sources: a plan from a description and from an issue of another 
     // Nothing was chosen any more: the description stands open again.
     expect(screen.queryByTestId('pr-panel')).toBeNull();
     expect(screen.getByTestId('description-editor')).toBeInTheDocument();
+
+    // The question of the documents, copy or move, is a form like the others: another kind chosen
+    // while it is asked takes its place, and it returns once that form is left.
+    await pickSource('documents');
+    await fireEvent.click(await screen.findByRole('checkbox', { name: 'pom.xml' }));
+    await fireEvent.click(screen.getByTestId('picker-add'));
+    await screen.findByTestId('documents-mode');
+    expect(screen.queryByTestId('description-editor')).toBeNull();
+
+    await pickSource('issue');
+
+    expect(screen.queryByTestId('documents-mode')).toBeNull();
+    expect(screen.getAllByRole('button', { name: /^Add (Issue|documents)$/ })).toHaveLength(1);
+
+    await fireEvent.click(
+      within(screen.getByTestId('issue-panel')).getByRole('button', { name: 'Not now' }),
+    );
+
+    expect(screen.queryByTestId('issue-panel')).toBeNull();
+    expect(screen.getByTestId('documents-mode')).toBeInTheDocument();
+    expect(screen.queryByTestId('description-editor')).toBeNull();
   });
+
+  it.each([
+    [
+      'issue',
+      'issue-submit',
+      'issue-input',
+      'https://github.com/plan-marshall/pm-mcp-clients/pull/12',
+      'This is a pull request. Add it as a pull request.',
+    ],
+    [
+      'pull_request',
+      'pr-submit',
+      'pr-input',
+      'https://github.com/plan-marshall/pm-mcp-clients/issues/12',
+      'This is an issue. Add it as an issue.',
+    ],
+  ])(
+    'says what an address typed into the field of the %s is, where it names the other kind',
+    async (kind, submit, input, address, sentence) => {
+      arrangeOpen(sources());
+      const posted = vi.spyOn(apiClient, 'actEntry');
+      render(StartView, { props: { projectId: PROJECT, kind: 'plan' } });
+      await screen.findByTestId('source-list');
+      await pickSource(kind);
+      await fireEvent.input(screen.getByTestId(input), { target: { value: address } });
+
+      await fireEvent.click(screen.getByTestId(submit));
+
+      expect(await screen.findByText(sentence)).toBeInTheDocument();
+      expect(screen.queryByText('not a forge this machine knows')).toBeNull();
+      expect(posted).not.toHaveBeenCalled();
+    },
+  );
 
   it.each([
     ['issue', 'issue-submit', 'issue-input'],
@@ -228,7 +295,7 @@ describe('start-sources: a plan from a description and from an issue of another 
     },
   );
 
-  it('asks for the grant of another repository and fails the source when it is refused', async () => {
+  it('asks for the grant of another repository and says what follows from the answer No, without an error', async () => {
     arrangeOpen(sources());
     vi.spyOn(apiClient, 'actEntry');
 

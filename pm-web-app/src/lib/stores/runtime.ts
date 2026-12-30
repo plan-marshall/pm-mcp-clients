@@ -2500,6 +2500,8 @@ function applyRoute(route: AppRoute, params: RouteParams): void {
       ? {
           startProjectId: params.projectId ?? s.startProjectId ?? null,
           startEntryId: params.entryId ?? null,
+          // The kind a push names (`pushRoute`); an address shown again keeps the kind in force.
+          ...(params.startKind ? { startKind: params.startKind } : {}),
         }
       : {}),
     // The plan and the task: a task is a level of its own and carries the plan with it.
@@ -2579,7 +2581,11 @@ export function addressOfState(state: RuntimeState): Address {
  * @param how the intent of a caller that knows it; left out, the two addresses decide
  */
 export function pushRoute(route: AppRoute, params: RouteParams = {}, how?: WriteIntent): void {
-  applyRoute(route, params);
+  // A start addressed by its project is a plan's unless the caller names the kind: the address
+  // carries none, and the kind of the entry that was open last is not the caller's. It goes into
+  // the store with the route, in one update, so no state between asks for the kind before.
+  const startsAnew = route === 'start' && !params.entryId;
+  applyRoute(route, startsAnew ? { ...params, startKind: params.startKind ?? 'plan' } : params);
   const next = addressOfState(get(runtimeStore));
   const intent = how ?? intentFor(currentAddress(), next);
   // A change of depth or of lens replaces what the content shows: the focus goes to its heading

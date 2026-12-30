@@ -61,6 +61,7 @@
   import {
     remoteInfo,
     acceptedSource,
+    forgeUrlKind,
     readForgeReference,
     settledSource,
     type ForgeReferenceKind,
@@ -246,7 +247,15 @@
   /** Whether the entry has no source yet: the description then stands open without being chosen. */
   $: noSourceYet = (entry?.sources.length ?? 0) === 0;
   /** Whether the form of another kind than the description is open. */
-  $: otherFormOpen = issueOpen || prOpen || localOpen || lessonsOpen || documentModeOpen;
+  /** Whether the form of a kind the operator chose stands open, beside the description. */
+  $: kindFormOpen = issueOpen || prOpen || localOpen || lessonsOpen;
+  $: otherFormOpen = kindFormOpen || documentModeOpen;
+  /**
+   * Whether the question of the picked documents, copy or move, is shown: it is a form like the
+   * others, so a kind chosen while it is asked takes its place, and it returns once that form is
+   * left. The documents wait for its answer, so no other form closes the question itself.
+   */
+  $: documentsQuestionShown = documentModeOpen && !kindFormOpen && !addDescriptionOpen;
   $: epic = (entry?.kind ?? kind) === 'epic';
   /** The sources that still owe a state, which is why Continue is held back. */
   $: waitingSources =
@@ -1110,7 +1119,11 @@
       if (target === null || entry?.entry_id !== target) return;
       const parsed = referenceOf(reference, 'issue', projectRemote);
       if (!parsed) {
-        issueError = $t('start.cause.unknown_forge');
+        // An address of a pull request is no unknown forge: the field says what it is.
+        issueError =
+          forgeUrlKind(reference) === 'pull_request'
+            ? $t('start.issue.is_pull_request')
+            : $t('start.cause.unknown_forge');
         return;
       }
       if (!isOwnRepository(parsed.repository)) {
@@ -1166,7 +1179,11 @@
       if (target === null || entry?.entry_id !== target) return;
       const parsed = referenceOf(reference, 'pull_request', projectRemote);
       if (!parsed) {
-        prError = $t('start.cause.unknown_forge');
+        // An address of an issue is no unknown forge: the field says what it is.
+        prError =
+          forgeUrlKind(reference) === 'issue'
+            ? $t('start.pr.is_issue')
+            : $t('start.cause.unknown_forge');
         return;
       }
       prOpen = false;
@@ -1988,7 +2005,7 @@
           </form>
         {/if}
 
-        {#if documentModeOpen}
+        {#if documentsQuestionShown}
           <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
           <form
             class="start-view__panel"
@@ -2044,7 +2061,7 @@
                   data-testid="local-changes-close"
                   on:click={() => (localOpen = false)}
                 >
-                  {$t('start.local_changes.not_now')}
+                  {$t('start.source.not_now')}
                 </Button>
               </div>
             </LocalChangesDiffPreview>

@@ -1117,9 +1117,8 @@
               {$t('project.ready.title', { project: readyName })}
             {/if}
           </h2>
-          {#if run?.summary}
-            <p class="state-card__summary">{run.summary}</p>
-          {/if}
+          <!-- The run's `summary` is the runtime's own sentence and is not printed: a run that was
+               read draws the card a run answered by its last act draws. -->
         </div>
         {#if skippedSteps.length > 0}
           <!-- What the run skipped, each with the reason the runtime gives. -->

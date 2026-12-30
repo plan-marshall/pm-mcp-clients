@@ -71,6 +71,8 @@
       review = null;
       reviewOpen = false;
       reviewNotice = '';
+      // The question of _Decompose again_ was asked for the epic left behind.
+      decomposeOpen = false;
       void loadEpic(true);
     } else if (current && lastLoadedEpicId === null) {
       lastLoadedEpicId = current;
@@ -1519,12 +1521,13 @@
   onClose={() => (reviewOpen = false)}
 />
 
-<DecomposeAgainDialog
-  open={decomposeOpen}
-  {epicId}
-  projectId={resource?.project_id ?? epic?.project ?? ''}
-  onClose={() => (decomposeOpen = false)}
-/>
+{#if decomposeOpen}
+  <DecomposeAgainDialog
+    {epicId}
+    projectId={resource?.project_id ?? epic?.project ?? ''}
+    onClose={() => (decomposeOpen = false)}
+  />
+{/if}
 
 <style>
   /*

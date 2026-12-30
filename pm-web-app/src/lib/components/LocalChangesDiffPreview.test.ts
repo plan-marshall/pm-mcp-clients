@@ -110,6 +110,15 @@ describe('LocalChangesDiffPreview', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
+  it('says how many files changed without a branch where the checkout names none', async () => {
+    vi.spyOn(apiClient, 'previewLocalChanges').mockResolvedValue({ ...PREVIEW, branch: undefined });
+    render(LocalChangesDiffPreview, { props: { projectId: 'pm-mcp-clients' } });
+
+    const summary = await screen.findByTestId('local-preview');
+
+    expect(summary.textContent?.trim()).toBe('1 file changed');
+  });
+
   it('says that the preview is being read while it is', () => {
     vi.spyOn(apiClient, 'previewLocalChanges').mockReturnValue(new Promise(() => {}));
     render(LocalChangesDiffPreview, { props: { projectId: 'pm-mcp-clients' } });

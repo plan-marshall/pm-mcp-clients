@@ -241,8 +241,10 @@ class IdentityMarkScenarioTest {
         try (var mock = Mock.start()) {
             var entryId = openEpicEntry(mock);
             var request = new LinkedHashMap<String, Object>();
-            request.put("title", "Xq " + Generators.letterStrings(6, 12).next());
-            request.put("mark", mark("x", "orange"));
+            request.put("title", Generators.letterStrings(6, 12).next());
+            // One letter is no pair, and a generated word is no hue: neither is a mark the runtime keeps.
+            request.put("mark", mark(Generators.letterStrings(1, 1).next().toLowerCase(),
+                    "hue-" + Generators.letterStrings(4, 8).next().toLowerCase()));
 
             var refused = mock.send("POST", "/api/v1/entries/" + entryId + "/links/create", request);
 

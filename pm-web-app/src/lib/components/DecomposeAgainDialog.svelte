@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onDestroy } from 'svelte';
   import Button from './Button.svelte';
   import Compose from './Compose.svelte';
   import Dialog from './Dialog.svelte';
@@ -16,10 +17,15 @@
    * It sends the instruction as a new draft of the epic's cut, as `epic decompose --instruction`
    * does, and opens the decomposition, which shows the draft made with it. A refusal is said in
    * the dialog, and the words stay.
+   *
+   * The page draws it only while the question is asked, so one question is one instance: its words
+   * start empty, and an answer counts only while the question that sent it stands. While the
+   * instruction is under way the dialog is a guard, as a confirmation is: Cancel is held and Escape
+   * does not close it, because a sent instruction cannot be taken back by leaving. A page that
+   * takes the question away meanwhile (another epic, another project, another page) has left its
+   * subject: the answer then opens nothing and says nothing.
    */
   interface Props {
-    /** Whether the question is asked. */
-    open: boolean;
     /** The epic to cut again. */
     epicId: string;
     /** The epic's project. */
@@ -28,7 +34,7 @@
     onClose: () => void;
   }
 
-  let { open, epicId, projectId, onClose }: Props = $props();
+  let { epicId, projectId, onClose }: Props = $props();
 
   /** What the person wrote about how the epic should be cut differently. */
   let instruction = $state('');
@@ -37,19 +43,26 @@
   /** The code of a refused instruction, drawn in the dialog the person is still in. */
   let error = $state('');
 
-  /** Leaves the question: its words and its refusal go with it, so the next one starts empty. */
+  /** Whether the page still asks this question; a late answer reads it. */
+  let asked = true;
+  onDestroy(() => {
+    asked = false;
+  });
+
+  /** Leaves the question, unless its instruction is under way. */
   function close(): void {
-    instruction = '';
-    error = '';
+    if (busy) return;
     onClose();
   }
 
   async function send(): Promise<void> {
     const text = instruction.trim();
     if (text.length === 0 || busy) return;
-    // The epic the instruction is for, captured before the await: its answer opens no other epic.
+    // The epic and the project the instruction is for, captured before the await.
     const targetId = epicId;
     const targetProject = projectId;
+    /** Whether the question that sent the instruction still stands, for the same epic. */
+    const stands = (): boolean => asked && targetId === epicId && targetProject === projectId;
     busy = true;
     error = '';
     try {
@@ -58,20 +71,21 @@
         instruction: text,
         action: 'rewrite',
       });
-      if (targetId !== epicId) return;
-      close();
+      if (!stands()) return;
+      busy = false;
+      onClose();
       openEpicDecomposition(targetId, targetProject);
     } catch (err: unknown) {
-      if (targetId === epicId) error = errorCodeOf(err);
+      if (stands()) error = errorCodeOf(err);
     } finally {
       busy = false;
     }
   }
 </script>
 
-<UnsavedChangesGuard dirty={open && instruction.trim().length > 0} />
+<UnsavedChangesGuard dirty={instruction.trim().length > 0} />
 <Dialog
-  {open}
+  open={true}
   title={$t('control.epic.decompose_again')}
   onClose={close}
   testid="decompose-again-dialog"
@@ -86,14 +100,14 @@
     label={$t('decomposition.again.prompt')}
     placeholder={$t('decomposition.again.example')}
     sendLabel={$t('decomposition.instruct.send')}
-    disabledReason={$t('decomposition.instruct.required')}
+    disabledReason={busy ? undefined : $t('decomposition.instruct.required')}
     inputTestid="decompose-again-input"
     submitTestid="decompose-again-send"
     disabled={busy || instruction.trim().length === 0}
     onsend={send}
   />
   <svelte:fragment slot="footer">
-    <Button variant="ghost" data-testid="decompose-again-cancel" onclick={close}>
+    <Button variant="ghost" data-testid="decompose-again-cancel" disabled={busy} onclick={close}>
       {$t('common.action.cancel')}
     </Button>
   </svelte:fragment>

@@ -445,7 +445,7 @@ final class StartDialogue {
         }
         printPreview(preview);
         var keys = PromptKeys.of(prompt.locale()).enter(text("start.local_changes.add", Map.of()))
-                            .key(renderer.key(KEY_NOT_NOW), text("start.local_changes.not_now", Map.of()));
+                            .key(renderer.key(KEY_NOT_NOW), text("start.source.not_now", Map.of()));
         var answer = prompt.askKeys(keys, KEY_STATE_SOURCES, text("start.local_changes.add", Map.of()),
                             entry().entryId(), text("start.local_changes.explain", Map.of()));
         if (PromptKeys.BY_ENTER.equals(answer)) {

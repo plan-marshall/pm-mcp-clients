@@ -1,11 +1,11 @@
 import { describe, it, expect, vi } from 'vitest';
 import path from 'node:path';
-import { render, screen, fireEvent } from '@testing-library/svelte';
+import { render, screen, fireEvent, within } from '@testing-library/svelte';
 import EpicAdoptView from './EpicAdoptView.svelte';
 import { ruleOf, stylesheetOf } from '../test/stylesheet';
 
 describe('EpicAdoptView', () => {
-  it('renders adoptable epics with primary Adopt button and secondary Start a new epic button (acts by role)', async () => {
+  it('offers adopting and starting anew as two equal ways, neither of them the primary act (WR2-341)', async () => {
     const onAdopt = vi.fn();
     const onNew = vi.fn();
 
@@ -24,7 +24,8 @@ describe('EpicAdoptView', () => {
     });
 
     const adoptBtn = screen.getByRole('button', { name: 'Adopt relay-hardening' });
-    expect(adoptBtn).toHaveClass('btn--primary');
+    expect(adoptBtn).toHaveClass('btn--secondary');
+    expect(screen.getByTestId('epic-adopt').querySelector('.btn--primary')).toBeNull();
     await fireEvent.click(adoptBtn);
     expect(onAdopt).toHaveBeenCalledWith('relay-hardening');
 
@@ -34,7 +35,7 @@ describe('EpicAdoptView', () => {
     expect(onNew).toHaveBeenCalled();
   });
 
-  it('shows one primary for the step with two adoptable epics', async () => {
+  it('prefers none of two adoptable epics: every Adopt is a secondary act (WR2-341)', async () => {
     const onAdopt = vi.fn();
 
     render(EpicAdoptView, {
@@ -48,9 +49,9 @@ describe('EpicAdoptView', () => {
       },
     });
 
-    expect(screen.getByTestId('epic-adopt').querySelectorAll('.btn--primary')).toHaveLength(1);
+    expect(screen.getByTestId('epic-adopt').querySelectorAll('.btn--primary')).toHaveLength(0);
     const first = screen.getByRole('button', { name: 'Adopt relay-hardening' });
-    expect(first).toHaveClass('btn--primary');
+    expect(first).toHaveClass('btn--secondary');
     const second = screen.getByRole('button', { name: 'Adopt storage-migration' });
     expect(second).toHaveClass('btn--secondary');
 
@@ -70,12 +71,28 @@ describe('EpicAdoptView', () => {
     });
     const stylesheet = stylesheetOf(path.resolve(__dirname, 'EpicAdoptView.svelte'));
 
-    const row = screen.getByTestId('adoptable-relay-hardening');
-    expect(row).toHaveClass('list-row');
-    expect(row.closest('ul')).toHaveClass('list-rows');
-    expect(row.closest('ul')).not.toHaveClass('card-list');
+    // The epics are the rows of one list, in the order served.
+    const list = screen.getByRole('list');
+    const rows = within(list).getAllByRole('listitem');
+    expect(rows.map((row) => row.dataset.testid)).toEqual([
+      'adoptable-relay-hardening',
+      'adoptable-storage-migration',
+    ]);
+    expect(list).toHaveClass('list-rows');
+    expect(list).not.toHaveClass('card-list');
+    for (const row of rows) {
+      // A row, never a surface of its own: no card, and no class that draws a box.
+      expect(row).toHaveClass('list-row');
+      expect(row.className).not.toMatch(/card/);
+      expect(row.querySelector('[data-card], .card')).toBeNull();
+      // What it says and its one act, which is preferred over no other row's.
+      expect(row).toHaveTextContent('is in the ledger of pm-mcp-clients');
+      const acts = within(row).getAllByRole('button');
+      expect(acts).toHaveLength(1);
+      expect(acts[0]).toHaveClass('btn--secondary');
+    }
     const rule = ruleOf(stylesheet, '.epic-adopt__item');
-    expect(rule).not.toMatch(/border(-radius)?:/);
+    expect(rule).not.toMatch(/(^|[\s;])(border|border-radius|background(-color)?|box-shadow)\s*:/);
     expect(rule).toContain('border-block-end: 1px solid var(--color-border)');
   });
 

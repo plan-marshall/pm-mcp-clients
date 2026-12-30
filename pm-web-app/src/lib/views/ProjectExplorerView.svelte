@@ -126,6 +126,17 @@
   /** What the project to release holds beside its running work: its starts not finished. */
   let releaseWork = $state<ProjectDetailResponse | null>(null);
 
+  /**
+   * The plans and epics a release ends: what the list counts for the project, or what the refusal of
+   * its unenrolment has just read, which is newer than the list.
+   */
+  let releaseRunning = $state({ plans: 0, epics: 0 });
+  /**
+   * The act that opened a question of release or unenrolment. Every dialogue of that question, the
+   * refusal and the release that follows it included, gives the focus back to it.
+   */
+  let questionOpener: HTMLElement | null = null;
+
   let unenrolTarget = $state<EnrolledProject | null>(null);
   let isUnenrolling = $state(false);
   let unenrolError = $state<string | null>(null);
@@ -621,16 +632,34 @@
   /** Leaves the refusal for the release of the same project, which ends the work that runs. */
   function releaseRefusedProject(): void {
     const project = unenrolRefused;
+    const work = refusedWork;
     unenrolRefused = null;
-    if (project) askRelease(project);
+    if (project) askRelease(project, work);
+  }
+
+  /**
+   * Opens the confirmation of an unenrolment.
+   *
+   * @param project the project to unenrol
+   */
+  function askUnenrol(project: EnrolledProject): void {
+    questionOpener = document.activeElement as HTMLElement | null;
+    unenrolTarget = project;
+    unenrolError = null;
   }
 
   /**
    * Opens the confirmation of a release.
    *
    * @param project the project to release
+   * @param seen the running work a refused unenrolment read just before, where the release follows
+   *   one: it is newer than the list's counts, and the question stays the one its act opened
    */
-  function askRelease(project: EnrolledProject): void {
+  function askRelease(project: EnrolledProject, seen: ProjectDetailResponse | null = null): void {
+    if (seen === null) questionOpener = document.activeElement as HTMLElement | null;
+    releaseRunning = seen
+      ? { plans: seen.plans.length, epics: seen.epics.length }
+      : { plans: project.active_plans_count, epics: project.active_epics_count };
     releaseTarget = project;
     releaseReason = '';
     releaseError = null;
@@ -1013,8 +1042,7 @@
         askRelease(project);
         return;
       case 'unenrol':
-        unenrolTarget = project;
-        unenrolError = null;
+        askUnenrol(project);
         return;
       default:
         return;
@@ -2153,10 +2181,7 @@
               {/if}
               <Button
                 variant="secondary"
-                on:click={() => {
-                  unenrolTarget = selectedProject;
-                  unenrolError = null;
-                }}
+                on:click={() => askUnenrol(selectedProject)}
                 data-testid="setup-unenrol-btn"
               >
                 {$t('project.release.offer_unenrol')}
@@ -2169,7 +2194,7 @@
 {/snippet}
 
 {#if releaseTarget}
-  {@const running = releaseTarget.active_plans_count + releaseTarget.active_epics_count}
+  {@const running = releaseRunning.plans + releaseRunning.epics}
   {@const entries = releaseWork?.open_entries?.length ?? 0}
   <ConfirmDialog
     open={true}
@@ -2183,6 +2208,7 @@
     confirmDisabled={releaseReason.trim().length === 0}
     confirmDisabledReason={$t('common.field.reason_required')}
     testid="release-modal"
+    returnFocusElement={questionOpener}
     onConfirm={handleConfirmRelease}
     onClose={() => {
       releaseTarget = null;
@@ -2197,11 +2223,9 @@
           {#if running > 0}
             <dd class="release-facts__value release-facts__value--ends">
               {$t('project.release.ends', {
-                plans: releaseTarget.active_plans_count,
-                epics: releaseTarget.active_epics_count,
-                both: releaseTarget.active_plans_count > 0 && releaseTarget.active_epics_count > 0
-                  ? 'yes'
-                  : 'no',
+                plans: releaseRunning.plans,
+                epics: releaseRunning.epics,
+                both: releaseRunning.plans > 0 && releaseRunning.epics > 0 ? 'yes' : 'no',
               })}
             </dd>
           {/if}
@@ -2248,6 +2272,7 @@
     cancelLabel={$t('common.action.cancel')}
     busy={isUnenrolling}
     testid="unenrol-modal"
+    returnFocusElement={questionOpener}
     onConfirm={handleConfirmUnenrol}
     onClose={() => {
       unenrolTarget = null;
@@ -2266,6 +2291,7 @@
     open={true}
     title={$t('project.release.refused', { project: unenrolRefused.display_name })}
     testid="unenrol-refused"
+    returnFocusElement={questionOpener}
     onClose={() => {
       unenrolRefused = null;
     }}
@@ -2302,7 +2328,7 @@
   <ConfirmDialog
     open={true}
     title={$t('project.adding.abandon_title', { path: abandonTarget.checkout_path })}
-    consequences={[$t('project.adding.abandon_confirm', { path: abandonTarget.checkout_path })]}
+    consequences={[$t('project.adding.abandon_confirm')]}
     actionLabel={$t('project.adding.abandon')}
     cancelLabel={$t('common.action.cancel')}
     busy={isAbandoning}

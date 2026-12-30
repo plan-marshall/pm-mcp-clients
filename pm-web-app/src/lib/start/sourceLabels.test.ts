@@ -3,6 +3,7 @@ import { formatString } from '../i18n';
 import { source } from '../test/startFixtures';
 import {
   failureMessage,
+  forgeUrlKind,
   readForgeReference,
   remoteInfo,
   resetTime,
@@ -72,6 +73,66 @@ describe('reading an issue or pull-request reference', () => {
     expect(
       readForgeReference('https://gitlab.com/group/project/-/merge_requests/7', 'pull_request'),
     ).toMatchObject({ repository: 'group/project', number: '7' });
+  });
+
+  it.each([
+    ['https://github.com/issues/tracker/issues/7', 'issue', 'GitHub', 'issues/tracker', '7'],
+    ['https://github.com/pull/pulls/pull/8', 'pull_request', 'GitHub', 'pull/pulls', '8'],
+    ['https://github.com/acme/issues/pull/9/files', 'pull_request', 'GitHub', 'acme/issues', '9'],
+    ['https://codeberg.org/pulls/issues/issues/3', 'issue', 'Codeberg', 'pulls/issues', '3'],
+    ['https://codeberg.org/issues/pulls/pulls/4', 'pull_request', 'Codeberg', 'issues/pulls', '4'],
+    [
+      'https://gitlab.com/issues/merge_requests/-/issues/5',
+      'issue',
+      'GitLab',
+      'issues/merge_requests',
+      '5',
+    ],
+    [
+      'https://gitlab.com/merge_requests/issues/-/merge_requests/6',
+      'pull_request',
+      'GitLab',
+      'merge_requests/issues',
+      '6',
+    ],
+    [
+      'https://gitlab.com/group/issues/project/-/issues/11',
+      'issue',
+      'GitLab',
+      'group/issues/project',
+      '11',
+    ],
+    [
+      'https://gitlab.com/group/sub/project/issues/12',
+      'issue',
+      'GitLab',
+      'group/sub/project',
+      '12',
+    ],
+  ] as const)(
+    'reads %s although an owner or a repository is named like a path marker',
+    (url, kind, forge, repository, number) => {
+      expect(readForgeReference(url, kind)).toEqual({ forge, repository, number, url });
+    },
+  );
+
+  it.each([
+    ['https://github.com/plan-marshall/pm-mcp-clients/issues/212', 'pull_request'],
+    ['https://codeberg.org/forgejo/forgejo/issues/4711', 'pull_request'],
+    ['https://gitlab.com/group/project/-/issues/7', 'pull_request'],
+    ['https://github.com/plan-marshall/pm-mcp-clients/pull/214', 'issue'],
+    ['https://codeberg.org/forgejo/forgejo/pulls/5', 'issue'],
+    ['https://gitlab.com/group/project/-/merge_requests/7', 'issue'],
+  ] as const)('takes %s not as a reference of the kind %s (WR2-271)', (url, kind) => {
+    expect(readForgeReference(url, kind)).toBeNull();
+    expect(forgeUrlKind(url)).not.toBe(kind);
+    expect(forgeUrlKind(url)).not.toBeNull();
+  });
+
+  it('names no kind for a number, a word or a URL without a marker', () => {
+    expect(forgeUrlKind('214')).toBeNull();
+    expect(forgeUrlKind('not a reference')).toBeNull();
+    expect(forgeUrlKind('https://example.com/a/b/issues/1')).toBeNull();
   });
 
   it('names no reference for an unknown forge or a plain word', () => {

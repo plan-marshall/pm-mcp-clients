@@ -93,10 +93,12 @@
 <div class="local-changes" data-testid="local-changes">
   {#if preview}
     <p class="local-changes__summary" data-testid="local-preview">
-      {$t('git_sources.local.preview', {
-        count: preview.changed_files.length,
-        branch: preview.branch || '?',
-      })}
+      {preview.branch
+        ? $t('git_sources.local.preview', {
+            count: preview.changed_files.length,
+            branch: preview.branch,
+          })
+        : $t('start.local_changes.changed_files', { count: preview.changed_files.length })}
     </p>
 
     <ul class="local-changes__files list-rows" data-testid="local-files">

@@ -481,6 +481,25 @@ describe('EpicDecompositionView', () => {
     },
   );
 
+  it('gives the held Send no reason that asks for words while the written instruction is under way', async () => {
+    vi.spyOn(apiClient, 'getDecomposition').mockResolvedValue(cut());
+    const instruct = vi
+      .spyOn(apiClient, 'instructDecomposition')
+      .mockReturnValue(new Promise<EpicDecomposition>(() => {}));
+    render(EpicDecompositionView);
+    await fireEvent.click(await screen.findByTestId('plan-edit-relay-auth-v2'));
+    const modal = screen.getByTestId('instruct-modal');
+    const input = within(modal).getByRole('textbox');
+    expect(modal).toHaveTextContent('Type what should change');
+
+    await fireEvent.input(input, { target: { value: 'the exchange belongs into pm-relay' } });
+    await fireEvent.keyDown(input, { key: 'Enter' });
+
+    await vi.waitFor(() => expect(instruct).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(within(modal).getByTestId('instruct-submit')).toBeDisabled());
+    expect(modal).not.toHaveTextContent('Type what should change');
+  });
+
   it('closes the read-back as Close, while the instruct dialog keeps its Discard', async () => {
     vi.spyOn(apiClient, 'getDecomposition').mockResolvedValue(cut());
     const rewritten = cut({
@@ -1612,6 +1631,45 @@ describe('EpicDecompositionView', () => {
       await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(readsBefore + 1));
       expect(screen.getByTestId('decomposition-checks')).toHaveTextContent('every check passes');
       expect(screen.getByTestId('agree-commit')).not.toBeDisabled();
+    });
+
+    it('commits nothing where the check Agree asked for did not become the draft the page shows', async () => {
+      let deliver: ((event: string, data: unknown) => void) | undefined;
+      vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
+        deliver = callback;
+        return () => {};
+      });
+      const passing = cut({ status: 'review', findings: [] });
+      const read = vi.spyOn(apiClient, 'getDecomposition').mockResolvedValue(passing);
+      let answerCheck: ((value: EpicDecomposition) => void) | undefined;
+      vi.spyOn(apiClient, 'checkDecomposition').mockImplementation(
+        () => new Promise((resolve) => (answerCheck = resolve)),
+      );
+      const commit = vi.spyOn(apiClient, 'commitDecomposition');
+      render(EpicDecompositionView);
+      const agree = await screen.findByTestId('agree-commit');
+      await vi.waitFor(() => expect(agree).not.toBeDisabled());
+      let answerRead: ((value: EpicDecomposition) => void) | undefined;
+      read.mockImplementationOnce(() => new Promise((resolve) => (answerRead = resolve)));
+
+      // The check of Agree and the read of an event are under way together: one revision, no order.
+      await fireEvent.click(agree);
+      await vi.waitFor(() => expect(answerCheck).toBeDefined());
+      deliver?.('epic.decomposition_changed', cutChangedOf('relay-hardening'));
+      await vi.waitFor(() => expect(answerRead).toBeDefined());
+      // The read brings a draft of the same revision whose check fails, and the page shows it.
+      answerRead?.(cut());
+      await screen.findByTestId('plan-status-relay-auth-v2');
+      await vi.waitFor(() =>
+        expect(screen.getByTestId('plan-status-relay-auth-v2')).toHaveTextContent('check failed'),
+      );
+      const readsBefore = read.mock.calls.length;
+      answerCheck?.(passing);
+
+      // The page keeps what it shows and reads again; it commits no draft it does not show.
+      await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(readsBefore + 1));
+      expect(commit).not.toHaveBeenCalled();
+      expect(screen.queryByTestId('decomposition-committed')).toBeNull();
     });
   });
 

@@ -145,7 +145,7 @@ The project's setup offers, after its aspects, _Release the project…_ and _Une
                                                   [Close]  [Release the project…]
 ----
 
-The web app opens this dialogue in place of the question once the runtime has refused the unenrolment, and reads the running work for it; where that read fails, the dialogue stands without the rows. Each listed plan or epic is a row that opens it, where its acts are; the footer holds _Close_ (ghost, left; `common.action.close`) and _Release the project…_ (secondary, right), which opens the release's own confirmation.
+The web app opens this dialogue in place of the question once the runtime has refused the unenrolment, and reads the running work for it; where that read fails, the dialogue stands without the rows. Each listed plan or epic is a row that opens it, where its acts are; the footer holds _Close_ (ghost, left; `common.action.close`) and _Release the project…_ (secondary, right), which opens the release's own confirmation. That confirmation names what ends from the work the dialogue has just read, not from the list's older counts. The question, its refusal and the release that follows are one question: whichever of them is left gives the focus back to the act that opened it.
 
 * *The reason*: the release asks it, and it goes to every archive; unenrolling asks none.
 * *Afterwards*: a released project stays listed with `released` and offers _Enrol again_; an unenrolled one leaves the list, and a client that shows it says so and moves to the list.

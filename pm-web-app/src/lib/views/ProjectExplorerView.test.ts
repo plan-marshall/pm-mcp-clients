@@ -883,6 +883,88 @@ describe('ProjectExplorerView component', () => {
     ).toBeInTheDocument();
   });
 
+  /**
+   * Presses a button as a person does: the button holds the focus when its click arrives.
+   *
+   * @param button the button to press
+   */
+  async function press(button: HTMLElement): Promise<void> {
+    button.focus();
+    await fireEvent.click(button);
+  }
+
+  /**
+   * Asks for the unenrolment of a project from its row menu and lets the runtime refuse it because
+   * work runs.
+   *
+   * @param projectId the project of the row
+   * @returns the button of the row's menu, which opened the question
+   */
+  async function unenrolRefusedFor(projectId: string): Promise<HTMLElement> {
+    vi.spyOn(apiClient, 'unenrolProject').mockRejectedValue(
+      Object.assign(new Error('scope_active'), { status: 409, code: 'scope_active' }),
+    );
+    const row = await screen.findByTestId(`project-row-${projectId}`);
+    const opener = within(row).getByRole('button', { name: `Actions for ${projectId}` });
+    await fireEvent.click(opener);
+    await fireEvent.click(await within(row).findByTestId('action-unenrol'));
+    await press(await screen.findByTestId('confirm-dialog-confirm'));
+    await screen.findByTestId('unenrol-refused');
+    return opener;
+  }
+
+  it('says what the release ends from the work the refusal read, where the list still counts none (review 1)', async () => {
+    // The list's snapshot of API-Sheriff counts no plan and no epic; the refusal has just read one of each.
+    vi.mocked(apiClient.getProjectDetail).mockResolvedValue({
+      project_id: 'API-Sheriff',
+      display_name: 'API-Sheriff',
+      plans: [
+        { plan_id: 'late-plan', title: 'A late plan', current_phase: 'execute', phase_state: 'running' },
+      ],
+      epics: [
+        {
+          epic_id: 'late-epic',
+          title: 'A late epic',
+          plans: [],
+          running_plans_count: 0,
+          staged_plans_count: 1,
+        },
+      ],
+      alongside_landings: [],
+    });
+    render(ProjectExplorerView);
+    await unenrolRefusedFor('API-Sheriff');
+    await screen.findByTestId('unenrol-refused-work');
+
+    await fireEvent.click(screen.getByTestId('unenrol-refused-release'));
+
+    expect(await screen.findByTestId('release-what-ends')).toHaveTextContent(
+      '1 plan, ended as released and archived; 1 epic, released with its plans and archived',
+    );
+  });
+
+  it('gives the focus back to the act that opened the question when the refusal is closed (review 2)', async () => {
+    render(ProjectExplorerView);
+    const opener = await unenrolRefusedFor('pm-mcp-clients');
+
+    await press(screen.getByTestId('unenrol-refused-close'));
+
+    await waitFor(() => expect(screen.queryByTestId('unenrol-refused')).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(opener));
+  });
+
+  it('gives the focus back to the act that opened the question when the release that followed the refusal is left (review 2)', async () => {
+    render(ProjectExplorerView);
+    const opener = await unenrolRefusedFor('pm-mcp-clients');
+
+    await press(screen.getByTestId('unenrol-refused-release'));
+    await screen.findByTestId('release-modal');
+    await press(screen.getByTestId('confirm-dialog-cancel'));
+
+    await waitFor(() => expect(screen.queryByTestId('release-modal')).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(opener));
+  });
+
   it('offers Enrol again on a released row in the place of a grey Add a plan (WR2-148)', async () => {
     render(ProjectExplorerView);
 

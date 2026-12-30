@@ -560,8 +560,9 @@
       const sent = cutOrder.sent();
       const checked = await apiClient.checkDecomposition(projectId, targetId);
       if (generation !== actionGeneration) return;
-      takeCut(checked, sent);
-      if (everyCheckPasses(checked)) {
+      // Only the draft the page shows is committed: a check that did not become it (the page kept
+      // another draft of the revision and reads again) agrees to nothing the person has seen.
+      if (takeCut(checked, sent) && everyCheckPasses(checked)) {
         const committedCut = await apiClient.commitDecomposition(projectId, targetId);
         if (generation !== actionGeneration) return;
         committed = committedCut;
@@ -896,7 +897,7 @@
     bind:value={instruction}
     label={$t('decomposition.instruct.prompt')}
     sendLabel={$t('decomposition.instruct.send')}
-    disabledReason={$t('decomposition.instruct.required')}
+    disabledReason={busy ? undefined : $t('decomposition.instruct.required')}
     inputTestid="instruct-input"
     submitTestid="instruct-submit"
     disabled={busy || instruction.trim().length === 0}

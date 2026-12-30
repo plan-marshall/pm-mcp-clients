@@ -121,8 +121,12 @@
   let controlSubject: { kind: 'plan' | 'epic'; id: string } | null = null;
   /** The mounted headless panel, whose exported `runAct` is the one act runner. */
   let controlPanel: { runAct: (id: string) => Promise<void> } | null = null;
-  /** The epic whose _Decompose again_ asks for its instruction; `null` while nothing is asked. */
-  let decomposeEpicId: string | null = null;
+  /**
+   * The epic whose _Decompose again_ asks for its instruction, with the project it was chosen in;
+   * `null` while nothing is asked. The two are kept together from the choice on: the question of
+   * one project's epic is never sent with the project selected later.
+   */
+  let decomposeTarget: { epicId: string; projectId: string } | null = null;
 
   /** The filter of the running-work lists; the project tiles are navigation, not list items. */
   let runningQuery = '';
@@ -385,6 +389,7 @@
         pinnedProject = null;
         runningQuery = '';
         controlSubject = null;
+        decomposeTarget = null;
         void loadProjectDetail(storeProject);
       } else if (!storeProject) {
         lastStoreProject = null;
@@ -912,6 +917,7 @@
     // The filter belongs to the project it was typed for.
     runningQuery = '';
     controlSubject = null;
+    decomposeTarget = null;
     showEnded = false;
     endedPage = null;
     endedError = null;
@@ -1903,19 +1909,20 @@
       }}
       onDecompose={() => {
         if (controlSubject?.kind === 'epic') {
-          decomposeEpicId = controlSubject.id;
+          decomposeTarget = { epicId: controlSubject.id, projectId: selectedProjectId ?? '' };
         }
       }}
       onChanged={refreshAll}
     />
   {/if}
   <!-- Beside the runner, not inside it: the runner leaves with its subject, the question stays. -->
-  <DecomposeAgainDialog
-    open={decomposeEpicId !== null}
-    epicId={decomposeEpicId ?? ''}
-    projectId={selectedProjectId ?? ''}
-    onClose={() => (decomposeEpicId = null)}
-  />
+  {#if decomposeTarget}
+    <DecomposeAgainDialog
+      epicId={decomposeTarget.epicId}
+      projectId={decomposeTarget.projectId}
+      onClose={() => (decomposeTarget = null)}
+    />
+  {/if}
 </div>
 
 <style>

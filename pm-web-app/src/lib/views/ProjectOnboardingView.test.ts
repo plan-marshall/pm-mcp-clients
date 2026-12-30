@@ -1049,6 +1049,30 @@ describe('ProjectOnboardingView component', () => {
       }
     });
 
+    it('draws the same card for a completed run it reads: the German title and no served sentence', async () => {
+      messagesStore.set(loadMessages('de'));
+      currentLocale.set('de');
+      try {
+        vi.spyOn(apiClient, 'getProjectOnboarding').mockResolvedValue({
+          ...RUN,
+          step: 10,
+          state: 'project.completed',
+          summary: 'pm-mcp-clients is ready',
+        });
+
+        render(ProjectOnboardingView, { projectId: 'pm-mcp-clients' });
+
+        const card = await screen.findByTestId('project-onboarding-complete');
+        expect(card).toHaveTextContent('pm-mcp-clients ist bereit');
+        // The runtime's own sentence is not printed: the client writes the words.
+        expect(card).not.toHaveTextContent('is ready');
+        expect(card.querySelector('.state-card__summary')).toBeNull();
+      } finally {
+        currentLocale.set('en');
+        messagesStore.set(loadMessages('en'));
+      }
+    });
+
     it('marks every step done and names no step the run would wait at', async () => {
       await recordTheIdentity(COMPLETED);
 

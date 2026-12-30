@@ -1379,7 +1379,8 @@ final class StartRegistry {
     private static boolean passes(SourceResource source) {
         var awaitsAcceptance = source.state() == SourceState.FLAGGED || source.state() == SourceState.UNSCREENED;
         if (awaitsAcceptance) {
-            return source.disposition() != null;
+            // The contract's rule: only the acceptance as untrusted lets it pass, no other disposition.
+            return !source.blocksContinue();
         }
         return source.state().settled()
                 && (!source.kind().external() || source.verdict() != null || source.disposition() != null);
@@ -1388,8 +1389,8 @@ final class StartRegistry {
     /**
      * @param entry an entry
      * @return the title of its work: the one given, else the one proposed from the first
-     *         description, else from the first issue's title, else from a pull request's, else from
-     *         the first document's name;
+     *         description, else from the first issue's title, else from the first lesson's, else from
+     *         a pull request's, else from the first document's name;
      *         {@code null} where no source gives one
      */
     private static @Nullable String workTitle(StartEntry entry) {
@@ -1403,6 +1404,11 @@ final class StartRegistry {
         var issue = firstOf(entry, SourceKind.ISSUE);
         if (issue != null && issue.title() != null) {
             return issue.title();
+        }
+        // A lesson has a title of its own, so a plan from a lesson alone needs none typed.
+        var lesson = firstOf(entry, SourceKind.LESSON);
+        if (lesson != null && lesson.title() != null) {
+            return lesson.title();
         }
         // A pull request's title is read like an issue's.
         var pullRequest = firstOf(entry, SourceKind.PULL_REQUEST);
