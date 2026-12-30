@@ -32,6 +32,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
@@ -799,7 +800,7 @@ class StartRegistryTest {
     class ProposedTitle {
 
         @ParameterizedTest(name = "of a {0}")
-        @CsvSource({"plan", "epic"})
+        @ValueSource(strings = {"plan", "epic"})
         @DisplayName("comes from the first description, never from the name the entry was seeded with")
         void comesFromTheFirstDescription(String kind) {
             var described = lowerLetters();

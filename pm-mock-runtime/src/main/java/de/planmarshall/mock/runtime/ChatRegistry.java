@@ -322,7 +322,7 @@ final class ChatRegistry {
      * @param origin  the chat and the turn of the proposal, which the change records as its origin
      */
     record AppliedProposal(ChatSubject subject, @Nullable String below, ProposalKind kind, @Nullable String after,
-            ChatOrigin origin) {
+    ChatOrigin origin) {
     }
 
     /**
