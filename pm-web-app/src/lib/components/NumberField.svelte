@@ -11,7 +11,10 @@
    * commit (blur, Enter, step), and offers an explicit never choice where a design offers one
    * (value becomes null, never -1). Emptying the field leaves it editable; only the never checkbox
    * and a null the parent assigns (initially or later) turn never on, and a number the parent
-   * assigns turns it off again.
+   * assigns turns it off again. A parent that keeps never apart from an emptied field says which
+   * of the two a null is (`never`): the field then follows that, also when it is mounted again,
+   * and unticking never where no figure stood before leaves the field empty instead of making
+   * one up.
    */
   interface Props {
     /** The numeric value or null when never/empty (bindable). */
@@ -40,6 +43,11 @@
     step?: number;
     /** Whether to offer an explicit never choice. */
     allowNever?: boolean;
+    /**
+     * Whether never is chosen, from a parent that keeps it apart from an emptied field. Omitted, a
+     * null the parent assigns means never.
+     */
+    never?: boolean;
     /** Placeholder example value. */
     placeholder?: string;
     /** Name attribute. */
@@ -72,6 +80,7 @@
     max,
     step,
     allowNever = false,
+    never,
     placeholder,
     name,
     testid,
@@ -90,7 +99,9 @@
 
   // Typing never changes the never choice; its checkbox does, and so does a value the parent assigns:
   // null from outside (and an initial null) turns a never field to never, a number turns it off.
-  let isNever = $state(untrack(() => allowNever && (value === null || value === undefined)));
+  let isNever = $state(
+    untrack(() => allowNever && (never ?? (value === null || value === undefined))),
+  );
   let lastNumericValue = $state<number | null>(null);
   // The value this field wrote last, so a value differing from it is known to come from outside.
   let ownValue: number | null | undefined = untrack(() => value);
@@ -105,7 +116,17 @@
     }
     if (current !== ownValue) {
       ownValue = current;
-      isNever = allowNever && empty;
+      // A parent that says itself whether never is chosen is followed below, not guessed here.
+      if (untrack(() => never) === undefined) {
+        isNever = allowNever && empty;
+      }
+    }
+  });
+
+  // The never a parent keeps apart from an emptied field: the box follows what the parent says.
+  $effect(() => {
+    if (never !== undefined) {
+      isNever = allowNever && never;
     }
   });
 
@@ -209,7 +230,9 @@
       setOwn(null);
       onchange?.(null);
     } else {
-      const restored = lastNumericValue ?? min ?? 0;
+      // Where the parent tells never from an emptied field, no figure is made up for a field that
+      // held none: it is left empty for the operator.
+      const restored = lastNumericValue ?? min ?? (never === undefined ? 0 : null);
       setOwn(restored);
       onchange?.(restored);
     }

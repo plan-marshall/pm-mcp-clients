@@ -4,6 +4,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/svelte';
 import PlanSettingsModal from './PlanSettingsModal.svelte';
 import { blockOf, ruleOf, stylesheetOf } from '../test/stylesheet';
 import type { PlanSettingsRecord } from '../api/client';
+import { passesLeaveGuards } from '../forms';
 
 describe('PlanSettingsModal component', () => {
   const settings: PlanSettingsRecord = {
@@ -50,7 +51,7 @@ describe('PlanSettingsModal component', () => {
 
     await fireEvent.keyDown(window, { key: 'Escape' });
 
-    expect(onClose).toHaveBeenCalledOnce();
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
   });
 
   it('names the reason Save cannot run yet', () => {
@@ -261,7 +262,109 @@ describe('PlanSettingsModal component', () => {
     render(PlanSettingsModal, { props: { planId: 'fix-relay', settings, open: true, onClose } });
 
     await fireEvent.click(screen.getByTestId('settings-close-button'));
-    expect(onClose).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+  });
+
+  describe('closing with a value that is not saved (WR2-033)', () => {
+    /** Changes the landing of the plan in the open dialogue. */
+    async function changeLanding(): Promise<void> {
+      await fireEvent.change(screen.getByTestId('settings-value-landing'), {
+        target: { value: 'landing.main' },
+      });
+    }
+
+    it('asks before Escape closes the dialogue, and stays with the value', async () => {
+      const onClose = vi.fn();
+      render(PlanSettingsModal, { props: { planId: 'fix-relay', settings, open: true, onClose } });
+      await changeLanding();
+
+      await fireEvent.keyDown(window, { key: 'Escape' });
+
+      const question = await screen.findByTestId('unsaved-changes-dialog');
+      // The question names what is left: the dialogue, not a page (review R12).
+      expect(question).toHaveTextContent('Close without saving?');
+      expect(question).toHaveTextContent(
+        'Your changes are not saved. If you close the dialogue, they are lost.',
+      );
+      expect(question).not.toHaveTextContent('page');
+      expect(screen.getByTestId('confirm-dialog-confirm')).toHaveTextContent(
+        'Close without saving',
+      );
+      expect(screen.getByTestId('confirm-dialog-cancel')).toHaveTextContent('Keep editing');
+      expect(onClose).not.toHaveBeenCalled();
+
+      await fireEvent.click(screen.getByTestId('confirm-dialog-cancel'));
+
+      await waitFor(() => expect(screen.queryByTestId('unsaved-changes-dialog')).toBeNull());
+      expect(onClose).not.toHaveBeenCalled();
+      expect(screen.getByTestId('settings-value-landing')).toHaveValue('landing.main');
+      expect(screen.getByTestId('settings-changed-landing')).toBeInTheDocument();
+    });
+
+    it('closes without a question and without touching the values while a save is under way', async () => {
+      const onClose = vi.fn();
+      render(PlanSettingsModal, {
+        props: { planId: 'fix-relay', settings, open: true, onClose, busy: true },
+      });
+      await changeLanding();
+
+      await fireEvent.keyDown(window, { key: 'Escape' });
+
+      await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+      expect(screen.queryByTestId('unsaved-changes-dialog')).toBeNull();
+      // The save that runs reads these values: closing does not put the recorded ones back.
+      expect(screen.getByTestId('settings-value-landing')).toHaveValue('landing.main');
+    });
+
+    it('opens again without the value of a save that ended refused after the dialogue closed', async () => {
+      const view = render(PlanSettingsModal, {
+        props: { planId: 'fix-relay', settings, open: true, onClose: vi.fn(), busy: true },
+      });
+      await changeLanding();
+      await fireEvent.keyDown(window, { key: 'Escape' });
+      await view.rerender({ open: false });
+
+      // The save ends without having applied the value: the record still names the old one.
+      await view.rerender({ busy: false });
+      await view.rerender({ open: true });
+
+      expect(screen.getByTestId('settings-value-landing')).toHaveValue('landing.pull-request');
+      expect(screen.queryByTestId('settings-changed-landing')).toBeNull();
+    });
+
+    it('asks before Close closes it, and closes without the change once leaving is confirmed', async () => {
+      const onClose = vi.fn();
+      render(PlanSettingsModal, { props: { planId: 'fix-relay', settings, open: true, onClose } });
+      await changeLanding();
+
+      await fireEvent.click(screen.getByTestId('settings-close-button'));
+      await fireEvent.click(await screen.findByTestId('confirm-dialog-confirm'));
+
+      await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+      // The change that was given up is no pending one when the dialogue opens again.
+      expect(screen.getByTestId('settings-value-landing')).toHaveValue('landing.pull-request');
+    });
+
+    it('closes at once while nothing was changed', async () => {
+      const onClose = vi.fn();
+      render(PlanSettingsModal, { props: { planId: 'fix-relay', settings, open: true, onClose } });
+
+      await fireEvent.click(screen.getByTestId('settings-close-button'));
+
+      await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+      expect(screen.queryByTestId('unsaved-changes-dialog')).toBeNull();
+    });
+
+    it('asks before the app leaves the plan while a value is changed', async () => {
+      render(PlanSettingsModal, { props: { planId: 'fix-relay', settings, open: true } });
+      await changeLanding();
+
+      expect(passesLeaveGuards(vi.fn())).toBe(false);
+      // Here the page is left, and the question says so.
+      expect(await screen.findByTestId('unsaved-changes-dialog')).toHaveTextContent(
+        'Leave this page?',
+      );
+    });
   });
 
   it('keeps exactly one Close control', () => {

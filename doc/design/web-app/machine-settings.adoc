@@ -65,6 +65,12 @@ Status: `AGREED`. The settings of the machine, behind _Settings_ in the rail and
 └──────────────────────────────────────────────────────────────────────────────┘
 ----
 
+*The value of an aspect* stands alone on its line, with no word about where it comes from, and in the language of the page: the page writes it from what the runtime serves beside the aspect's English sentence. ① is written from the record's `language_interface` and `language_model` (`web.settings.languages.value`), ⑧ from its `plan_defaults` (the unit names `unit.*`), and the others from the aspect's `values`: `harnesses` (name, version, default) for ③, `model_count` and `harness_count` for ④, `role_count` for ⑤, `store_name` for ⑥ and `providers` (name, variant, available) for ⑦ (`web.settings.aspect.*`). An aspect that carries no `values` shows what the runtime reported. *Open*: `values` is served by the mock runtime only; the daemon serves the sentence (owner: `plan-marshall/pm-mcp-core` and `plan-marshall/plan-marshall-mcp`).
+
+*Not drawn yet*: the section _Providers_ with _Check_ and _Check all_ of the picture is the target of <<providers>> and is marked *Open* there.
+
+*When the settings cannot be read*, every tab that shows them (Setup, Credentials, Consents, Retention) shows the error pattern with its cause and _Try again_ (link:components.adoc[Components]) in place of its content, also over a record an earlier read left. An act that failed gives the focus back to its control: _Try again_ that fails again, a name that could not be saved, a listener that could not be turned off. `No aspect is recorded yet.` (`web.settings.aspects.empty`) is said only of a machine whose record holds no aspect.
+
 The page is one view with a tab per part (`/settings?tab=…`): *Setup* carries ① Languages, ② Ecosystems, ③ Harnesses, ④ Models, ⑤ Roles, ⑧ Plans, the documents mode and the diagram format (`settings.diagrams-format`: `text`, the default, or `mermaid`); *Access* the paired devices and the network listener; *Credentials* ⑥ the credential store, ⑦ Providers and the tokens; *Consents* the remembered consents; *Retention* the cleanup's durations; *Kit* the machine's skills and MCP servers (link:../shared/kit.adoc#machine-kit[The Kit, The Machine's Kit]); *This browser* the theme and the language that belong to the browser alone (applied at once, kept in this browser, never sent to the machine). A person who looks for one language in the place of the other finds the way: the line ① _Languages_ names the terminal's and the models' language and says that the web app has a language of its own, with a link to _This browser_; there the choice is called _Language of the web app_ and says that the terminal and the models have languages of their own, with a link to _Setup_. The page's head offers no destination of the rail (link:navigation.adoc#ways-in[Navigation, One Way to a Destination]). The first tab is `/settings?tab=setup`, the addresses `/settings/machine` and `/settings/browser` are replaced by `?tab=setup` and `?tab=browser`, and the page maps the aspects onto these tabs rather than onto a column chain.
 
 .Texts to add
@@ -96,11 +102,11 @@ The page is one view with a tab per part (`/settings?tab=…`): *Setup* carries 
 [#aspects]
 == A Later Run of One Aspect
 
-* *Change* runs the aspect's sub-workflow again as a later run (the link `reconfigure:<aspect>` of `settings.choose`, `onboard_run: reconfigure`): it opens in the frame of the onboarding (link:onboarding.adoc#frame[Onboarding, Frame]), the step bar showing only that aspect, the current values as the proposal. The screens are those of the first run, with the consents that are not remembered asked again; at its end, or when the operator leaves it (`stepped_out`, _Back to the settings_), the server returns to `settings.choose` and the app with it. While one _Change_ is being opened its button shows that it is at work, and the others cannot be pressed and say why (`web.settings.aspects.change_waits`).
+* *Change* runs the aspect's sub-workflow again as a later run (the link `reconfigure:<aspect>` of `settings.choose`, `onboard_run: reconfigure`): it opens in the frame of the onboarding (link:onboarding.adoc#frame[Onboarding, Frame]), the step bar showing only that aspect, the current values as the proposal. The screens are those of the first run, with the consents that are not remembered asked again; at its end, or when the operator leaves it (`stepped_out`, _Back to the settings_), the server returns to `settings.choose` and the app with it. A form of the page with a change that is not saved asks before the runtime is stepped: _Stay_ leaves the runtime where it stands. While one _Change_ runs it shows that it runs and starts nothing twice, and the others wait with their reason (`web.settings.aspects.opening`); that holds as well for the _Change_ made again after _Leave_. An operator who went elsewhere while the step was being opened stays where they went.
 * A later run of ② Ecosystems is designed in link:../shared/kit.adoc#ecosystems[The Kit, The Ecosystems].
 * A later run of the harnesses offers the new ones and removes the missing ones (<<harnesses>>).
 * A later change of the credential store moves the tokens (link:onboarding-steps-4-7.adoc#store-move[Onboarding, A Later Change Moves the Tokens]).
-* *Ask the steward…* is the later run of the roles opened directly at the steward's consent (`roles.consent`); after the automatic run, it is where the operator asks a model for the first time.
+* *Ask the steward…* is the later run of the roles opened directly at the steward's consent; after the automatic run, it is where the operator asks a model for the first time. The web app shows it beside _Change_ of ⑤ when the settings record says that the aspect offers it (`aspects[].acts` holds `steward`), and not otherwise. The offer is read from the record, never from the state of the machine's setup: a machine that is set up rests in a state that offers the settings and nothing of them, and the page steps the runtime only for an act. The act opens like _Change_ — the settings' own state first where the runtime rests elsewhere, then the link `reconfigure:steward` — in the frame of the onboarding, asks a changed form first and runs once. Allowing the steward (`yes`, `yes_remember`) leads to the roles with its proposal (`roles.proposed.reconfigure`: at least one role departs from what is recorded), _Not now_ to the recorded values (`roles.reconfigure`). *Open*: the member `acts` of the record, the link and the states it leads to (`roles.reconfigure-consent`: the consent `model_advice` of the role `steward`; `roles.proposed.reconfigure`) are served by the mock runtime only; their names are the contract's to confirm (owner: `plan-marshall/pm-mcp-core` for the state catalogue, `plan-marshall/plan-marshall-mcp` for the route). The terminal client has no verb of its own for it; where its dialogue shows the state or the link, it names them from the catalogue (`onboard.roles.reconfigure-consent.title`, `onboard.roles.proposed.reconfigure.title`, `onboard.link.reconfigure:steward`).
 * A changed interface language is the language of the terminal client and of the runtime's own texts from then on; a browser keeps its own, chosen at its first call and changed later under _This browser_ (link:entry.adoc#first-call[Entry, The First Call]).
 * *⑧ Plans* in a later run also shows the optional posture of a plan (`plan_defaults.posture`: minimal, standard, full), which the first run never asks: unset by default, so that a plan asks it in its start while no level sets it (link:onboarding-steps-4-7.adoc#plan-defaults[Onboarding, ⑧ Plans]).
 * An aspect a project sets for itself is changed in that project's setup, never here; the line says only what the machine provides.
@@ -158,6 +164,8 @@ Terminal: `pm-operator config harnesses` (link:../terminal-client/08-transcripts
 [#providers]
 == Providers Verified Again
 
+*Open*: the web app does not draw this section yet. No runtime serves a provider's result, the time of its last verification, or a link that checks one provider or all of them from the settings; the keys `web.settings.providers.check` and `.check_all` have no caller. Until then the *Credentials* tab shows the providers as one aspect with *Change*, which runs their sub-workflow again (owner: `plan-marshall/pm-mcp-core` and `plan-marshall/plan-marshall-mcp` for the members, `pm-mcp-clients` for the section). What follows is the target.
+
 Every provider shows the result and the time of its last verification, from the onboarding or from a later check. *Check* runs the verification of that provider (`providers.verify`, link:../../../../pm-mcp-core/doc/specification/credentials-and-enrolment/01-provider-credentials.adoc#provider-verification[Provider Verification], _Again later_), *Check all* of every provider the machine records; the consent `verify_providers` (`providers.verify-consent`, link:onboarding-steps-4-7.adoc#providers-verify-consent[Onboarding, Consent]) comes first unless it is remembered. The lines appear in place, as in the onboarding:
 
 [source,text]
@@ -183,6 +191,8 @@ Terminal: `pm-operator config providers --verify` (link:../terminal-client/08-tr
 The list of link:../shared/consents.adoc#remembered[Consents, The Remembered Consents], the same in both clients: every consent the operator remembered (_yes, and don't ask again_), from either client, one line each: the action by its kind's title (`common.consent.kind.<kind>`, link:../shared/consents.adoc#kinds[Consents, The Kinds]), when it was given, where (`terminal`, or the label of the paired device), and for a kind of a project its project and, for `run_checkout_scripts`, how many scripts it covers.
 
 * *Withdraw* opens `settings.withdraw` in place: `Withdraw "check whether a harness is logged in"?` with where it will be asked again (`common.consent.withdraw.*`, link:../shared/consents.adoc#remembered[Consents]) and *Keep it* or *Withdraw*. Withdrawing (`settings.remove-consent`) removes it from `consents.json`; the line is replaced by `Withdrawn: you will be asked again next time.` Nothing recorded with it changes. Both remembering and withdrawing are audited.
+* *The question stands in the row*, never in a dialog: the row's own line gives way to the question and its place (`{where}`), _Keep it_ takes the focus that _Withdraw_ held, and _Keep it_ changes nothing: the row shows its line again and _Withdraw_ has the focus back. `{where}` is the step of the machine's setup whose consent state asks the kind (`web.settings.consents.where.step` with the step's label, the column _Asked in_ of link:../shared/consents.adoc#kinds[Consents, The Kinds]), both steps where two ask it (`.where.steps`: the steward's advice is asked for the models and for the roles), for a kind of a project the setup of that project (`.where.project`), and for the version check the system view (`.where.system`).
+* *The result stands in the row too*: the row keeps its place with the kind's title and `Withdrawn: you will be asked again next time.` in the success colour, said once, through a status region the row holds from the start, so it is announced; the row has no act any more and takes the focus the act held. A withdrawal the runtime refused, or answered without applying it, says so in the same place, in the danger colour, and keeps the question open with the focus on its act. The row goes with the next visit of the page.
 * With none remembered, the section says `No consent is remembered: you are asked every time.`
 
 Terminal: `pm-operator config consents` (link:../terminal-client/08-transcripts-later.adoc#t-consents[Terminal Client, transcript]).
@@ -204,7 +214,10 @@ How documents are taken into a plan at its start: the machine's `sources.documen
 ----
 
 * The current value is preselected; with another chosen the button names it (`Copy from now on`), and `settings.record` records and audits it. _Always_ at a plan's start writes the same setting (link:../shared/starting-work.adoc[Starting Work]); this is where it is set back to _Ask each time_.
-* On a device of the network _Move_ is disabled with its reason, as at a plan's start (`start.documents.loopback_only`): a move deletes the operator's files.
+* Each choice carries one line of what it means (`web.settings.documents.copy_meaning`, `.move_meaning`, `.ask_meaning`).
+* On a device of the network _Move_ is disabled with its reason (`web.settings.documents.loopback_only`), as at a plan's start: a move deletes the operator's files. The reason stands at the disabled choice and nowhere else; a browser on the machine itself, where _Move_ can be chosen, shows none.
+
+* *In the web app* the *Setup* tab shows the choice itself, with no _Change_ before it and no question above it: the three choices under the heading of the setting (`web.settings.documents.title`), _Save_ (`common.action.save`), which is disabled with its reason until another choice is made, and _Use the recorded value_ (`web.settings.form.reset`), which drops the change. The picture's _Back to the settings_, _Keep as it is_ and the button that names the choice are the terminal's. A choice that differs from the record carries `changed`; after saving the form's line says _Saved_. While the save runs the choice takes no input.
 
 Terminal: `pm-operator config documents` (link:../terminal-client/08-transcripts-later.adoc#t-documents[Terminal Client, transcript]).
 
@@ -235,23 +248,27 @@ How long ended work is kept before the cleanup offers it, the machine's `cleanup
 * *The wire form*: one record, `cleanup_durations`, matching `GET /api/v1/machine` and `GET`/`PUT`/`DELETE /api/v1/config/{level}/{key}` (`machine` level; link:../../../../plan-marshall-documentation/doc/specification/runtime-model/01-processes-and-transport.adoc#local-api[Runtime Model, Local API]) with the keys `plans_after_days`, `epics_after_days`, `logs_after_days`, `reports_after_days`, `unenrolled_after_days` and `remind_after_days`. A retention category is a number of days, at least `7`, or `-1` for *never*; the reminder is at least `1` day and never *never* (`CleanupDurations` in `pm-api`). A bare number of days is read as that value for the five retention categories and leaves the reminder as it was. Clients migrate any provisional `GET`/`PUT /api/v1/machine/settings` calls to `/api/v1/machine` and `/api/v1/config/machine/{key}`.
 * *A project's own value* is listed by its project and changed in that project's setup, under ④ Own settings (link:../shared/project-onboarding.adoc#steps[Project Onboarding, Steps]); never here.
 * The cleanup view's _Durations_ opens the same.
+* *In the web app* the *Retention* tab shows the form itself, with no _Change_ before it: one number field per kind, labelled by `system.cleanup.durations.kind`, each with its _never_ (taken off a kind that held no figure, it leaves the field empty, which says so and is not written), and the reminder (`web.settings.cleanup.remind`) without one; all six are shown and all six are written; after a conflict, _Apply yours again_ writes only the ones the operator changed over the record the other client left. A field whose value differs from the record carries `changed`. _Save_ (`common.action.save`) writes, and _Use the recorded value_ (`web.settings.form.reset`) drops the changes; while the save runs the fields take no input. The two forms of the page are apart: saving one, a conflict of one that is answered, or a token that is stored leaves a change of the other as the operator made it.
+* *A figure outside its range* is marked at its field, after the field was left or the form was submitted: the field's border in the danger colour and the minimum under it (link:components-fields.adoc#validation[Fields, Validation]), never a line at the top of the page. An emptied field is not _never_: it asks for a number of days, or _never_ where the kind has one (`web.settings.cleanup.days_required`), and a figure with a fraction asks for whole days (`web.settings.cleanup.whole_days`); _never_ is written only by its box. While a field is invalid, _Save_ is disabled and its reason is that sentence, and nothing is written, by the button or by `Enter`.
+* *The form's line* stands in the form, beside its acts: `Nothing has changed yet.`, `Saved` in the success colour once, or the refusal in the danger colour (link:components-fields.adoc#submit[Fields, Submitting]). Where the row is too narrow for the line and the acts, the acts go under the line; the line is never broken to fit beside them. The documents mode's form does the same.
+* *Leaving with a change that is not saved* asks first (`web.form.unsaved.*`): a destination of the rail, a link, _Change_ of an aspect, and a reload or closing the tab through the browser's own question. The browser's Back and Forward are never asked (link:components-fields.adoc[Components, Fields], _Unsaved changes_). The page asks one question, whichever of its two forms is changed. _Stay_ keeps the values; _Leave_ goes where the operator was going. The tabs of the page are no leaving: the form keeps its values behind them.
 
 Terminal: `pm-operator config cleanup` (link:../terminal-client/26-cleanup.adoc#t-durations[Terminal Client, transcript]).
 
 [#conflict]
 == Changed Meanwhile
 
-A value changed in another client (the terminal, another device) after this page showed it is not overwritten: the change made here is refused with `conflict`, nothing of it applied, and the line shows the current value beside the operator's choice with _Keep the current value_ and _Apply yours again_ (`common.conflict.*`). This holds for every aspect, the documents mode, and the cleanup's durations (link:../shared/work-actions.adoc#conflict[Changed in Two Clients at Once]; link:../../specification/cli-and-security/01-cli-and-installer.adoc#concurrent-changes[Concurrent Changes of a Setting]). For the cleanup's durations the two records are shown in the catalogue's words, one category each (`system.cleanup.durations.kind` and `system.cleanup.durations.value`), never as JSON; _Apply yours again_ sends the categories the operator changed over the record the other client left, so a category the operator did not touch keeps the other client's value.
+A value changed in another client (the terminal, another device) after this page showed it is not overwritten: the change made here is refused with `conflict`, nothing of it applied, and the line shows the current value beside the operator's choice with _Keep the current value_ and _Apply yours again_ (`common.conflict.*`). This holds for every aspect, the documents mode, and the cleanup's durations (link:../shared/work-actions.adoc#conflict[Changed in Two Clients at Once]; link:../../specification/cli-and-security/01-cli-and-installer.adoc#concurrent-changes[Concurrent Changes of a Setting]). Either answer sets back only the form the conflict belongs to: a change that stands unsaved in the other form of the page stays, and so does a withdrawal's. For the cleanup's durations the two records are shown in the catalogue's words, one category each (`system.cleanup.durations.kind` and `system.cleanup.durations.value`), never as JSON; _Apply yours again_ sends the categories the operator changed over the record the other client left, so a category the operator did not touch keeps the other client's value.
 
 * *The 409's `current_value`* is a string carrying the setting's wire value: for `cleanup_durations` the JSON record of days (`{"plans_after_days":30,…}`), for the documents mode the bare word (`copy`, `move`, `ask`), for a consent `withdrawn` and for a credential its kind. Both lines are built from the one record the page read last: the current line renders `current_value` in the catalogue's words, and the _Your value_ line renders what the resend will send — the record the other client left with the operator's changed categories over it — never the record the page held before the other client changed it. A `current_value` the page cannot read as a record (an older client's bare number of days) is replaced by the record the page last read, so the categories the operator did not touch are never reset to the defaults; with no such record the page refuses the resend with `web.settings.conflict.no_record` and sends nothing.
 * *The changed categories* are measured against the record the page read into its fields, not against the store: a `settings.changed` event (`level: machine`) that refreshes the store without a figure the page shows does not turn that figure into the operator's change.
-* *The record the page writes* is the stored record with the edited figures over it (`{...stored, plans_after_days, remind_after_days}`), so a category the record gains survives a save. `CLEANUP_CATEGORY_ORDER` is a presentation order, not a mirror of `CleanupDurations` in `pm-api`: a category the record adds is shown after the known ones, and the list never decides which keys are sent.
+* *The record the page writes* is the stored record with the edited figures over it (`{...stored, ...edited}`, the five kinds and the reminder), so a category the record gains survives a save. `CLEANUP_CATEGORY_ORDER` names the fields the form has, each with its label in the catalogue, and is not a mirror of `CleanupDurations` in `pm-api`: a category the record adds gets no field until it has a label, a conflict names it after the known ones, and the list never decides which keys are sent.
 * *The minimum*: the page's pre-check names it before anything is sent (at least `7` days or never; the reminder at least `1` day). A runtime refusal of the record (`invalid_arguments` on a `400`, read as its wire code by the client) shows the same retention sentence, and any other failure shows the generic one. Nothing outside the contract is written.
 
 [#credentials]
 == A Token Rotated or Replaced (`settings.credential`, `settings.store-credential`, `settings.verify-providers`)
 
-Every token the machine keeps is listed with its provider, its kind, and its expiry from the last check; one that has expired or expires within 14 days is marked `⚠`, an expired one with the plans it holds (`⚠ expired: holds 1 plan`). *Rotate* gives the entry a new secret, its kind and other fields kept; *Replace* asks the kind first, from those the provider accepts, and writes a new entry of that kind under the same key:
+Every token the machine keeps is listed with its provider, its kind, and its expiry from the last check; one that has expired or expires within 14 days is marked `⚠` and takes the attention colour, an expired one with the plans it holds (`⚠ expired: holds 1 plan`). *Rotate* gives the entry a new secret, its kind and other fields kept; *Replace* (`Replace the token of SonarCloud`, `web.settings.credentials.replace_title`) asks the kind first, in a select of the kinds the provider accepts (`accepted_kinds` of the credential, in the catalogue's words `web.settings.credentials.kind.*`; *open*: served by the mock runtime only), and writes a new entry of that kind under the same key. The kind the entry has now is said once, in the line `now`:
 
 [source,text]
 ----
@@ -270,16 +287,17 @@ Every token the machine keeps is listed with its provider, its kind, and its exp
 ----
 
 * Entering the token is the operator's own act and needs no consent. `settings.store-credential` writes it into the recorded store and drops every token derived from the old secret (`Token github stored; 2 tokens derived from the old one dropped`); while the recorded store is not available it is refused (`credential_store_unavailable`) with the cause and the fix, and nothing is written.
-* Then the providers that use it are checked as in the onboarding (`settings.verify-providers` calls the providers' sub-workflow at its verification): `providers.verify-consent` unless remembered, `providers.verify`, and on a ✗ `providers.failed` with its links (link:onboarding-steps-4-7.adoc#providers-verify[Onboarding, Check]). Afterwards the page is the settings again. A plan the old token held goes on only once the new token verifies, which one line says (`1 plan that waited for it goes on: fix-relay`, link:../../../../plan-marshall-documentation/doc/use-cases/06-controlling-work.adoc#UC-CTL-4[UC-CTL-4]); on `providers.failed` the hold stays.
-* On the LAN listener the input is replaced by the command to run in a terminal of the machine (`pm-operator credentials rotate github`), as for a missing token (link:../../../../plan-marshall-documentation/doc/specification/cli-and-security/03-web-server.adoc#web-credentials[Credentials in the Web App]).
+* Then the providers that use it are checked as in the onboarding (`settings.verify-providers` calls the providers' sub-workflow at its verification): `providers.verify-consent` unless remembered, `providers.verify`, and on a ✗ `providers.failed` with its links (link:onboarding-steps-4-7.adoc#providers-verify[Onboarding, Check]). Afterwards the page is the settings again. The end of the check (`providers.verified`) lists each checked provider with its result (`providers`: `ready` or not, with the cause; a row that carries no `ready` is listed without a word on its result; *open*: served by the mock runtime only). A plan the old token held goes on only once the new token verifies, which one line says (`1 plan that waited for it goes on: fix-relay`, `onboard.settings.credential.plans_go_on`, link:../../../../plan-marshall-documentation/doc/use-cases/06-controlling-work.adoc#UC-CTL-4[UC-CTL-4]); on `providers.failed` the hold stays.
+* On the LAN listener the input is replaced by the command to run in a terminal of the machine, the one that fits the act (`pm-operator credentials rotate github` for _Rotate_, `pm-operator credentials set github` for _Replace_), and _Store the new token_ is not offered; a browser on the machine itself shows the field and no command. As for a missing token (link:../../../../plan-marshall-documentation/doc/specification/cli-and-security/03-web-server.adoc#web-credentials[Credentials in the Web App]).
 * A plan held by an expired token names this section as the act that resolves the hold.
+* *With no token kept* the section says so and shows the entry of the first one (`entry.credentials.*`). Once it is stored the list takes the entry's place: `Stored on this machine.` is said in the status region the section holds from the start (the one of a rotated token), so it is announced, and the row of the new token takes the focus the entry held. The list is read again behind the page: no other tab loses what the operator changed in it. Where that read fails, `Stored on this machine.` is still said, above the error with its _Try again_, and the read that is tried again leaves a changed form as it is. A failure says the sentence of its cause, or `The secret was not stored.` (`entry.credentials.not_stored`), never the label of the act.
 
 Terminal: `pm-operator credentials rotate|set <credential_key>` (link:../terminal-client/08-transcripts-later.adoc#t-credential[Terminal Client, transcript]).
 
 [#devices]
 == Paired Devices
 
-The count of paired devices and whether the network listener is on; the *Access* tab shows the list of the paired devices, to rename one, revoke one or all others, and turn the network listener off (link:../shared/paired-devices.adoc[Paired Devices]); from a browser on the network turning it off asks first, since that browser loses its access with it (`devices.listener_off.confirm_title`, `devices.listener_off.confirm_explain`, link:../shared/paired-devices.adoc#listener-off[Paired Devices, The Network Listener Turned Off]), and the browser then shows link:entry.adoc#listener-off[Entry, The Network Listener Turned Off]. The list is no state of the settings: it reads and acts through the devices' own endpoints (link:../../../../plan-marshall-documentation/doc/specification/cli-and-security/03-web-server.adoc#devices[CLI, Coordination & Security, Devices in Both Clients]); the tab follows the devices' events without leaving the settings.
+The count of paired devices and whether the network listener is on; the *Access* tab shows the list of the paired devices, to rename one, revoke one or all others, and turn the network listener off (link:../shared/paired-devices.adoc[Paired Devices]). The listener has one name on the page, in its dialogue and in both languages (_Network listener_, _Netzwerk-Listener_), and the act that opens its dialogue reads as an act: _Show the addresses…_ (`entry.lan.show`, link:../shared/paired-devices.adoc#list[Paired Devices, The List]); from a browser on the network turning it off asks first, since that browser loses its access with it (`devices.listener_off.confirm_title`, `devices.listener_off.confirm_explain`, link:../shared/paired-devices.adoc#listener-off[Paired Devices, The Network Listener Turned Off]), and the browser then shows link:entry.adoc#listener-off[Entry, The Network Listener Turned Off]. The table of the devices hides no column at any width: on a narrow page it scrolls sideways inside its own scroll area, a named region the keyboard reaches (link:components.adoc#data-table[Components, DataTable]). A row keeps _Rename_ and its menu on one line, and while its name is edited the field, _Save_ and _Cancel_ stand on one line and the row's other acts are hidden (link:components-fields.adoc#form-shape[Fields, One Form Shape]). Editing a name moves the focus into the field; Enter saves, except the Enter that confirms a composition; Escape cancels; the focus then returns to the row's _Rename_; and _Save_ with an empty name stays reachable and says why (`Enter a name first.`, `web.settings.devices.rename_empty`). The dialog _Network listener_ says `Network listener: unknown` while its state is not read, shows the error with _Try again_ when the read failed, and offers _Turn the network listener off_ as a secondary button only when the state reads `on` (link:../shared/paired-devices.adoc#listener-off[Paired Devices]). The result of an act that does not take the focus (`Withdrawn: …`, `The network listener is off`, `Token github stored.`, `Stored on this machine.`) is a status message in the success colour, in a region that stands on the page before the message; a message leaves with the tab it arose on. The token field the page focuses on load shows its focus ring like every other. The list is no state of the settings: it reads and acts through the devices' own endpoints (link:../../../../plan-marshall-documentation/doc/specification/cli-and-security/03-web-server.adoc#devices[CLI, Coordination & Security, Devices in Both Clients]); the tab follows the devices' events without leaving the settings.
 
 Terminal: `pm-operator web devices` (link:../terminal-client/08-transcripts-later.adoc#t-devices[Terminal Client, transcript]).
 
@@ -304,13 +322,13 @@ Keys of the area `web`; the cleanup's durations use the shared `system.cleanup.d
 |Change
 |Ändere
 
-|`web.settings.aspects.change_waits`
-|Another step is being opened. Wait until it is open.
-|Ein anderer Schritt wird gerade geöffnet. Warte, bis er offen ist.
-
 |`web.settings.aspects.ask_steward`
 |Ask the steward…
-|Frag den steward…
+|Frag den Steward…
+
+|`web.settings.aspects.opening`
+|Another step is being opened.
+|Ein anderer Schritt wird geöffnet.
 
 |`web.settings.aspects.project_note`
 |Projects can set their own in their setup.
@@ -380,6 +398,26 @@ Keys of the area `web`; the cleanup's durations use the shared `system.cleanup.d
 |No consent is remembered: you are asked every time.
 |Keine Zustimmung ist gemerkt: Du wirst jedes Mal gefragt.
 
+|`web.settings.consents.where.step`
+|the step {step}
+|Schritt {step}
+
+|`web.settings.consents.where.steps`
+|the steps {first} and {second}
+|den Schritten {first} und {second}
+
+|`web.settings.consents.where.project`
+|the setup of {project}
+|der Einrichtung von {project}
+
+|`web.settings.consents.where.system`
+|the system view
+|der Systemansicht
+
+|`web.settings.consents.where.state`
+|the state that asks for it
+|dem Zustand, der danach fragt
+
 |`web.settings.back`
 |Back to the settings
 |Zurück zu den Einstellungen
@@ -398,15 +436,43 @@ Keys of the area `web`; the cleanup's durations use the shared `system.cleanup.d
 
 |`web.settings.devices.summary`
 |{count, plural, one {# device} other {# devices}} · network listener {lan, select, on {on} other {off}}
-|{count, plural, one {# Gerät} other {# Geräte}} · Netzwerkzugang {lan, select, on {an} other {aus}}
+|{count, plural, one {# Gerät} other {# Geräte}} · Netzwerk-Listener {lan, select, on {an} other {aus}}
+
+|`web.settings.aspect.harness_default`
+|{harness} (default)
+|{harness} (Vorgabe)
+
+|`web.settings.aspect.models`
+|{models, plural, one {# model} other {# models}} on {harnesses, plural, one {# harness} other {# harnesses}}
+|{models, plural, one {# Modell} other {# Modelle}} auf {harnesses, plural, one {# Harness} other {# Harnesses}}
+
+|`web.settings.aspect.roles`
+|{count, plural, one {# role} other {# roles}}
+|{count, plural, one {# Rolle} other {# Rollen}}
+
+|`web.settings.aspect.provider_unavailable`
+|{provider} not available
+|{provider} nicht verfügbar
+
+|`web.settings.documents.copy_meaning`
+|they stay where they are; the copy is not kept in step
+|sie bleiben, wo sie sind; die Kopie wird nicht abgeglichen
+
+|`web.settings.documents.move_meaning`
+|they leave where they are
+|sie verlassen den Ort, an dem sie sind
+
+|`web.settings.documents.ask_meaning`
+|the default; Copy is preselected when asked
+|die Vorgabe; beim Fragen ist Kopieren vorausgewählt
+
+|`web.settings.credentials.replace_title`
+|Replace the token of {key}
+|Ersetze das Token von {key}
 
 |`web.settings.cleanup.title`
 |Retention of ended work
 |Aufbewahrung beendeter Arbeit
-
-|`web.settings.cleanup.keep`
-|Keep finished work for
-|Beendete Arbeit
 
 |`web.settings.cleanup.days`
 |days

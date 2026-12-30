@@ -6,6 +6,7 @@
   import SelectField from './SelectField.svelte';
   import Button from './Button.svelte';
   import FormStatus from './FormStatus.svelte';
+  import UnsavedChangesGuard from '../forms/UnsavedChangesGuard.svelte';
 
   /** A value another client changed while this dialogue was open. */
   interface SettingsConflict {
@@ -96,6 +97,37 @@
         ? $t('control.settings.reason.nothing_changed')
         : undefined;
 
+  /** The guard of the dialogue's leaving: it asks while a value is changed and not saved. */
+  let leaveGuard: UnsavedChangesGuard | undefined;
+
+  /**
+   * Closes the dialogue, as Escape and Close ask for it. A value that was changed and not saved
+   * asks first (components-fields.adoc, Submitting); leaving gives the change up, so the dialogue
+   * opens again with the values in force and no pending one.
+   */
+  async function requestClose(): Promise<void> {
+    if (busy) {
+      // A save is under way and reads the chosen values: closing hides the dialogue and leaves
+      // them to it.
+      onClose();
+      return;
+    }
+    const leave = (await leaveGuard?.canLeave()) ?? true;
+    if (!leave) return;
+    dropPending();
+    onClose();
+  }
+
+  // A save that ended after the dialogue closed leaves no pending value behind: what it applied
+  // is in the record, and what the runtime refused has no line to say so on a closed dialogue.
+  $: if (!open && !busy) dropPending();
+
+  /** Puts the values in force back, as leaving the dialogue does. */
+  function dropPending(): void {
+    chosen = { ...seeded };
+    saved = false;
+  }
+
   /** Drops the plan's own value, so the field reads the inherited one again. */
   function inherit(aspect: string): void {
     chosen = { ...chosen, [aspect]: '' };
@@ -172,10 +204,17 @@
   }
 </script>
 
+<!-- A value that is changed and not saved asks before the dialogue closes or the app leaves it. -->
+<UnsavedChangesGuard
+  bind:this={leaveGuard}
+  dirty={open && changedList.length > 0}
+  closes="dialogue"
+/>
+
 <Dialog
   {open}
   title={$t('control.settings.title', { plan: planId })}
-  onClose={onClose}
+  onClose={() => void requestClose()}
   testid="settings-modal"
   size="wide"
 >
@@ -310,7 +349,11 @@
         id="settings-saved"
       />
       <div class="settings-modal__actions">
-        <Button variant="ghost" data-testid="settings-close-button" onclick={() => onClose()}>
+        <Button
+          variant="ghost"
+          data-testid="settings-close-button"
+          onclick={() => void requestClose()}
+        >
           {$t('control.settings.close')}
         </Button>
         {#if settings}

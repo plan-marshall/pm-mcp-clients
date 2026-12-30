@@ -12,6 +12,7 @@ import { ClientError } from '../api/errors';
 import { ruleOf, stylesheetOf, withoutComments } from '../test/stylesheet';
 import { IDENTITY_MARK_EVENTS } from '../stores/refreshEvents';
 import { allowDictation, microphoneOf } from '../test/voice';
+import { passesLeaveGuards } from '../forms';
 
 /**
  * `DecisionView` as the decisions lens (`decisions.adoc`): the open decisions in the list column and
@@ -1067,6 +1068,75 @@ describe('DecisionView component', () => {
       expect(await sentFrom(screen.getByTestId('waiver-reason'))).toMatchObject({
         project: 'pm-relay',
       });
+    });
+
+    it('asks nothing for the note of a decision that has left the list', async () => {
+      const emit = captureEvents();
+      vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([
+        {
+          ...mockDecision,
+          parts: mockDecision.parts.map((part) => ({ ...part, allow_note: true })),
+        },
+      ]);
+      await renderOpen();
+      await fireEvent.input(screen.getByTestId('note-dec-101-0'), {
+        target: { value: 'Rebase, the branch is short.' },
+      });
+
+      await emit('decision.closed', eventOf(mockDecision, { closure: 'withdrawn' }));
+      await waitFor(() => expect(screen.queryByTestId('note-dec-101-0')).toBeNull());
+
+      expect(passesLeaveGuards(vi.fn())).toBe(true);
+    });
+
+    it('asks nothing for the note of a decision that a reload no longer lists', async () => {
+      const emit = captureEvents();
+      const noted = {
+        ...mockDecision,
+        parts: mockDecision.parts.map((part) => ({ ...part, allow_note: true })),
+      };
+      vi.spyOn(apiClient, 'getDecisions')
+        .mockResolvedValueOnce([noted, mockWaiver])
+        .mockResolvedValue([mockWaiver]);
+      await renderOpen();
+      await fireEvent.input(screen.getByTestId('note-dec-101-0'), {
+        target: { value: 'Rebase, the branch is short.' },
+      });
+
+      // An end that names no decision: the list is read again, and the decision is gone from it.
+      await emit('decision.closed', {});
+      await waitFor(() => expect(screen.queryByTestId('note-dec-101-0')).toBeNull());
+
+      expect(passesLeaveGuards(vi.fn())).toBe(true);
+    });
+
+    it('asks before the app leaves a decision whose note is typed and not sent (WR2-033)', async () => {
+      vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([
+        {
+          ...mockDecision,
+          parts: mockDecision.parts.map((part) => ({ ...part, allow_note: true })),
+        },
+      ]);
+      await renderOpen();
+      // Nothing is typed yet: the way out is free.
+      expect(passesLeaveGuards(vi.fn())).toBe(true);
+
+      const note = screen.getByTestId('note-dec-101-0');
+      await fireEvent.input(note, { target: { value: 'Rebase, the branch is short.' } });
+      const repeat = vi.fn();
+
+      expect(passesLeaveGuards(repeat)).toBe(false);
+      expect(await screen.findByTestId('unsaved-changes-dialog')).toBeInTheDocument();
+
+      // Staying keeps the note; leaving goes on with the route change that was held.
+      await fireEvent.click(screen.getByTestId('confirm-dialog-cancel'));
+      await waitFor(() => expect(screen.queryByTestId('unsaved-changes-dialog')).toBeNull());
+      expect(note).toHaveValue('Rebase, the branch is short.');
+      expect(repeat).not.toHaveBeenCalled();
+
+      passesLeaveGuards(repeat);
+      await fireEvent.click(await screen.findByTestId('confirm-dialog-confirm'));
+      await waitFor(() => expect(repeat).toHaveBeenCalledOnce());
     });
 
     it('keeps a text dictated for the question before out of the revised one', async () => {
