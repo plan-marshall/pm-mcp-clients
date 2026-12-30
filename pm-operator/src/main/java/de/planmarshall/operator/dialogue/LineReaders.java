@@ -11,7 +11,6 @@ package de.planmarshall.operator.dialogue;
 
 import java.util.function.Consumer;
 import lombok.experimental.UtilityClass;
-import org.jline.keymap.KeyMap;
 import org.jline.reader.LineReader;
 import org.jline.reader.LineReaderBuilder;
 import org.jline.terminal.Terminal;
@@ -41,7 +40,7 @@ public class LineReaders {
      * @return the reader of a dialogue on that terminal
      */
     public static LineReader on(Terminal terminal) {
-        return on(terminal, _ -> { });
+        return asTyped(builder(terminal).build(), terminal);
     }
 
     /**
@@ -50,26 +49,31 @@ public class LineReaders {
      * @return the reader on that terminal with the caller's settings
      */
     public static LineReader on(Terminal terminal, Consumer<LineReaderBuilder> settings) {
-        var builder = LineReaderBuilder.builder().terminal(terminal)
-                            .option(LineReader.Option.DISABLE_EVENT_EXPANSION, true);
+        var builder = builder(terminal);
         settings.accept(builder);
-        var reader = builder.build();
-        unbindTheWrittenMouseKey(reader, terminal);
-        return reader;
+        return asTyped(builder.build(), terminal);
+    }
+
+    private static LineReaderBuilder builder(Terminal terminal) {
+        return LineReaderBuilder.builder().terminal(terminal)
+                            .option(LineReader.Option.DISABLE_EVENT_EXPANSION, true);
     }
 
     /**
      * Takes the mouse key out of every key map in the form the description of the terminal writes
-     * it, where that form differs from the sequence the terminal sends. The sequence itself stays
-     * bound. A key map keeps a started key until all of its beginnings are gone, so each beginning
+     * it, where that form begins with a backslash: the notation of a description, which no key
+     * sends. The sequence the terminal sends stays bound. A key map keeps a started key until all of its beginnings are gone, so each beginning
      * that is bound to nothing is taken out after the key, and the single backslash stays the
      * character it is.
+     *
+     * @param reader   the reader as JLine built it
+     * @param terminal the terminal of the reader
+     * @return the reader
      */
-    private static void unbindTheWrittenMouseKey(LineReader reader, Terminal terminal) {
+    private static LineReader asTyped(LineReader reader, Terminal terminal) {
         var written = terminal.getStringCapability(Capability.key_mouse);
-        if (written == null || !written.startsWith("\\")
-                            || written.equals(KeyMap.key(terminal, Capability.key_mouse))) {
-            return;
+        if (written == null || !written.startsWith("\\")) {
+            return reader;
         }
         for (var keyMap : reader.getKeyMaps().values()) {
             keyMap.unbind(written);
@@ -80,5 +84,6 @@ public class LineReaders {
                 }
             }
         }
+        return reader;
     }
 }
