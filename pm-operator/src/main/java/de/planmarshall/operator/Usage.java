@@ -13,10 +13,10 @@ import java.io.PrintWriter;
 import java.io.Serial;
 import java.util.Map;
 import java.util.Objects;
+import lombok.experimental.UtilityClass;
 
 import de.planmarshall.api.message.MessageCatalogue;
 
-import lombok.experimental.UtilityClass;
 import picocli.CommandLine;
 import picocli.CommandLine.Model.CommandSpec;
 

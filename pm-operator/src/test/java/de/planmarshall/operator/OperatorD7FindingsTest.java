@@ -14,16 +14,17 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import de.cuioss.test.generator.Generators;
+import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CopyOnWriteArrayList;
 
-import de.cuioss.test.generator.Generators;
-import de.cuioss.test.generator.junit.EnableGeneratorController;
 import de.planmarshall.api.http.HttpResponse;
 import de.planmarshall.api.testsupport.RuntimeFixture;
 
@@ -208,7 +209,7 @@ class OperatorD7FindingsTest {
     class Levels {
 
         private static HttpResponse refused(int status, String body) {
-            return new HttpResponse(status, "application/json", body.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            return new HttpResponse(status, "application/json", body.getBytes(StandardCharsets.UTF_8));
         }
 
         @Test
@@ -240,7 +241,7 @@ class OperatorD7FindingsTest {
             assertAll(
                                 () -> assertEquals("The runtime's answer cannot be read", refusal.title()),
                                 () -> assertEquals(List.of("__refusal__.plan", "__refusal__.plan.cause",
-                                                    "__refusal__.plan.fix"),
+                                                                        "__refusal__.plan.fix"),
                                                     refusal.rows().stream().map(row -> row.id()).toList()));
         }
     }
