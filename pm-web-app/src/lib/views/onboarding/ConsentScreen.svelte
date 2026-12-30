@@ -1,7 +1,7 @@
 <script lang="ts">
   import { fromStore } from 'svelte/store';
   import ConsentBox from '../../components/ConsentBox.svelte';
-  import { hasMessage, t } from '../../i18n';
+  import { currentLocale, hasMessage, t } from '../../i18n';
   import { headingTextsOf, ownActOf, ownActReasonKey, type ScreenProps } from './screens';
 
   /**
@@ -10,28 +10,61 @@
    */
   let { view }: ScreenProps = $props();
 
-  /** Takes the accept link; "remember" answers the same step with the remembered flag. */
+  /** One consent of a state that asks several at once, as the state serves it. */
+  interface ServedConsent {
+    kind?: string;
+    runs?: string;
+    tokens?: string;
+    role?: string;
+    harness?: string;
+    model?: string;
+  }
+
+  /** The kind of the consent that is optional where the state offers to go on without it. */
+  const ADVICE_KIND = 'model_advice';
+
+  /** The links that record the consent for later: the remembered answer of a state. */
+  const REMEMBER_LINKS = ['remember', 'yes_remember'];
+
+  /**
+   * Takes the accept link; "remember" answers with the link that remembers. The answer is a
+   * remembered one only where the link taken is one: a state that offers no remembered answer is
+   * never sent one, whatever the choice stood at.
+   */
   function accept(remember: boolean): void {
+    if (withoutAdvice && noAdvice) {
+      view.onLink(noAdvice.id);
+      return;
+    }
     // A state that names its acceptance otherwise is answered by the link the runtime preselects.
     const target = remember
-      ? ownActOf(view, 'remember', 'yes_remember', 'yes')
-      : ownActOf(view, 'yes', 'remember', 'yes_remember');
+      ? ownActOf(view, ...REMEMBER_LINKS, 'yes')
+      : ownActOf(view, 'yes', ...REMEMBER_LINKS);
     if (!target) return;
-    const remembered = remember || target.id === 'remember' || target.id === 'yes_remember';
-    view.onLink(target.id, { remember: remembered, ...answered });
+    view.onLink(target.id, { remember: REMEMBER_LINKS.includes(target.id), ...answered });
   }
 
   /** Why the consent cannot be given, as a catalogue key: the state offers no link that accepts. */
-  const acceptNotOffered = $derived(ownActReasonKey(view, 'yes', 'remember', 'yes_remember'));
+  const acceptNotOffered = $derived(ownActReasonKey(view, 'yes', ...REMEMBER_LINKS));
 
-  /** The consent kind the runtime reports; it decides remembers and the primary label. */
+  /** The consent kind the runtime reports; it decides the primary label. */
   const consentKind = $derived(view.field('kind') ?? '');
 
-  /** A state whose only affirmative link is the remembered one offers no one-run choice. */
+  /** Whether the consent allows a method that sends what is dictated off the machine. */
+  const sendsSpeech = $derived(
+    consentKind === 'transcribe_browser' || consentKind === 'transcribe_provider',
+  );
+
+  /** Whether the state offers the remembered answer: it is a link of the state, or not offered. */
+  const canRemember = $derived(view.linkBy(...REMEMBER_LINKS) !== undefined);
+
+  /**
+   * A consent whose one answer is the remembered one: a method of dictation is allowed for later
+   * use, never for one run (shared/consents.adoc, The Speech Consents), and so is a state that
+   * offers the remembered link alone.
+   */
   const rememberedOnly = $derived(
-    consentKind === 'transcribe_browser' ||
-      consentKind === 'transcribe_provider' ||
-      (view.linkBy('yes', 'remember') === undefined && view.linkBy('yes_remember') !== undefined),
+    canRemember && (sendsSpeech || view.linkBy('yes', 'remember') === undefined),
   );
 
   /**
@@ -52,16 +85,13 @@
           link.id !== 'yes_remember' &&
           link.id !== 'no_advice',
       );
-    if (target) view.onLink(target.id, { remember: false, ...answered });
+    if (target) view.onDecline(target.id, { remember: false, ...answered });
   }
 
   /** The active catalogue's translator, so the texts follow a language switch. */
   const translator = fromStore(t);
-
-  /** Whether the consent allows a method that sends what is dictated off the machine. */
-  const sendsSpeech = $derived(
-    consentKind === 'transcribe_browser' || consentKind === 'transcribe_provider',
-  );
+  /** The language of the page, for the list of the harnesses' names. */
+  const locale = fromStore(currentLocale);
 
   /**
    * Where the audio goes, for a speech consent (shared/consents.adoc, The Speech Consents): the
@@ -104,11 +134,99 @@
   const heading = $derived(
     headingTextsOf(view.state, view.field('summary'), translator.current, hasMessage),
   );
+
+  /**
+   * What a consent that calls a model runs: the role on its harness and model
+   * (shared/consents.adoc, The Consent State), where all three are served.
+   *
+   * @param served the members that name the task
+   * @returns the line, or `undefined` where a part is missing
+   */
+  function roleTask(served: ServedConsent): string | undefined {
+    const { role, harness, model } = served;
+    if (!role || !harness || !model) return undefined;
+    return translator.current('common.consent.runs.role', { role, harness, model });
+  }
+
+  /** What the consent runs: the runtime's own line, else the model task the state names. */
+  const runs = $derived(
+    view.field('runs') ??
+      roleTask({
+        role: view.field('role'),
+        harness: view.field('harness'),
+        model: view.field('model'),
+      }),
+  );
+
+  /** The names of the enrolled harnesses, as one list in the language of the page. */
+  const harnessList = $derived(
+    new Intl.ListFormat(locale.current, { type: 'conjunction' }).format(
+      Object.values(view.harnessNames),
+    ),
+  );
+
+  /**
+   * @param kind the kind of one consent of the state
+   * @returns what it allows, as a line: the state's own text of the kind, else the kind's title
+   */
+  function itemTitle(kind: string): string {
+    const own = `onboard.${view.state?.state ?? ''}.item.${kind}`;
+    // A text that names the harnesses stands only where their names are known.
+    const key = harnessList === '' && hasMessage(`${own}_unnamed`) ? `${own}_unnamed` : own;
+    return hasMessage(key)
+      ? translator.current(key, { harnesses: harnessList })
+      : translator.current(`common.consent.kind.${kind}`);
+  }
+
+  /**
+   * The consents of a state that asks several at once (`catalogue.consent`: the model probes and
+   * the steward's advice), each with what it runs and its tokens. A state that serves one consent
+   * has none here and shows its fields.
+   */
+  const items = $derived(
+    view
+      .arrayField<ServedConsent>('consents')
+      .filter((served) => typeof served?.kind === 'string' && served.kind !== '')
+      .map((served) => ({
+        kind: served.kind as string,
+        title: itemTitle(served.kind as string),
+        runs: served.runs ?? roleTask(served),
+        tokens: served.tokens,
+      })),
+  );
+
+  /** Whether the state shows several consents, each as an item of its own. */
+  const asksSeveral = $derived(items.length > 1);
+
+  /** Whether the operator chose to go on without the advice. */
+  let withoutAdvice = $state(false);
+
+  /** The advice is an answer of its own item where the state lists it and offers to go without. */
+  const adviceIsItem = $derived(
+    asksSeveral && noAdvice !== undefined && items.some((item) => item.kind === ADVICE_KIND),
+  );
+
+  /** The act's words: both consents, or the model probes alone where the advice is refused. */
+  const primaryLabel = $derived(
+    adviceIsItem
+      ? translator.current('web.onboard.catalogue_consent.action', {
+          advice: withoutAdvice ? 'no' : 'yes',
+        })
+      : view.consentAction(rememberedOnly),
+  );
+
+  /**
+   * Whether the last act declined this consent and the state stayed: nothing was done. The speech
+   * role's state stays while it asks its next kind, so a decline there says nothing of the kind.
+   */
+  const nothingDone = $derived(
+    view.declinedConsent === (view.state?.state ?? '') && !view.busy && !('kind' in answered),
+  );
 </script>
 
-<!-- One state asks the speech role's consents in turn: each kind, and a kind asked anew with another
-     address, starts with its own answer. -->
-{#key `${consentKind} ${answered.revision ?? ''}`}
+<!-- Each consent starts with its own answer: another state, and in the one state that asks the
+     speech role's consents in turn each kind, and a kind asked anew with another address. -->
+{#key `${view.state?.state ?? ''} ${consentKind} ${answered.revision ?? ''}`}
   <ConsentBox
     title={heading.title}
     summary={sendsSpeech
@@ -116,17 +234,29 @@
       : (heading.summary ?? undefined)}
     looksFor={view.field('looks_for')}
     inDir={view.field('in')}
-    runs={view.field('runs')}
+    runs={asksSeveral ? undefined : runs}
     sends={speechWhere}
+    installs={view.field('installs')}
+    fetches={view.field('fetches')}
     never={sendsSpeech ? translator.current('common.transcribe.never') : view.field('never')}
-    tokens={view.field('tokens')}
-    canRemember={consentKind !== 'auto_run' && consentKind !== 'verify_harness_profile'}
+    tokens={asksSeveral ? undefined : view.field('tokens')}
+    items={asksSeveral ? items : []}
+    optional={adviceIsItem && noAdvice
+      ? {
+          kind: ADVICE_KIND,
+          withoutLabel: view.linkLabel(noAdvice.id),
+          without: withoutAdvice,
+          onChange: (without: boolean) => (withoutAdvice = without),
+        }
+      : undefined}
+    {canRemember}
     {rememberedOnly}
+    {nothingDone}
     busy={view.busy}
     acceptNotOffered={acceptNotOffered ? translator.current(acceptNotOffered) : undefined}
-    primaryLabel={view.consentAction()}
-    declineWithoutAdviceLabel={noAdvice ? view.linkLabel(noAdvice.id) : undefined}
-    onDeclineWithoutAdvice={noAdvice ? () => view.onLink(noAdvice.id) : undefined}
+    {primaryLabel}
+    declineWithoutAdviceLabel={noAdvice && !adviceIsItem ? view.linkLabel(noAdvice.id) : undefined}
+    onDeclineWithoutAdvice={noAdvice && !adviceIsItem ? () => view.onLink(noAdvice.id) : undefined}
     onAccept={accept}
     onDecline={decline}
   />

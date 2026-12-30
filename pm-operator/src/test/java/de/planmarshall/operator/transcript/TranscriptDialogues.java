@@ -11,6 +11,7 @@ package de.planmarshall.operator.transcript;
 
 import java.nio.file.Path;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.HashMap;
@@ -55,12 +56,23 @@ final class TranscriptDialogues {
         }
 
         /**
-         * Compares a buffer rendered with another clock than the recorded one, without its times. It
-         * never records: the transcript belongs to the run with the recorded clock.
+         * Compares a buffer rendered with another clock than the recorded one, without its times and
+         * line by line. It never records: the transcript belongs to the run with the recorded clock.
          */
         void assertRecordedApartFromTimes() {
             TranscriptAssert.assertMatches(TranscriptAssert.fixture(name), rendered,
                                 new TranscriptNormalizer().replacing(machineRoot, "<machine-root>"), false);
+        }
+
+        /**
+         * Compares a buffer rendered with another clock than the recorded one, without its times and
+         * as one line ({@link TranscriptAssert#assertMatchesApartFromTimes}), for a verb whose columns
+         * and breaks follow the length of an age. It never records: the transcript belongs to the run
+         * with the recorded clock.
+         */
+        void assertRecordedApartFromTimesAsOneLine() {
+            TranscriptAssert.assertMatchesApartFromTimes(TranscriptAssert.fixture(name), rendered,
+                                new TranscriptNormalizer().replacing(machineRoot, "<machine-root>"));
         }
 
         /**
@@ -77,11 +89,20 @@ final class TranscriptDialogues {
      * @throws Exception if the runtime or the verb fails
      */
     static Dialogue status() throws Exception {
+        return status(Duration.ZERO);
+    }
+
+    /**
+     * @param later how much later than the recorded clock the verb runs
+     * @return the {@code status} verb against the mock runtime's overview scenario at that time
+     * @throws Exception if the runtime or the verb fails
+     */
+    static Dialogue status(Duration later) throws Exception {
         try (var runtime = MockRuntime.start(MockRuntimeConfig.builder()
                                  .scenario(StandardScenarios.RUNNING_WORK).timing(MockTiming.ORDERED).build());
              var driver = TerminalTestDriver.create()) {
             MockMachine.recordLiveRuntime(runtime);
-            driver.project(environment(runtime), runtime.base().getParent(), FIXED_CLOCK);
+            driver.project(environment(runtime), runtime.base().getParent(), Clock.offset(FIXED_CLOCK, later));
             driver.endOfInput();
 
             var exitCode = TranscriptVerbRunner.run(driver.context(),
@@ -141,11 +162,20 @@ final class TranscriptDialogues {
      * @throws Exception if the runtime or the verb fails
      */
     static Dialogue controlEpic() throws Exception {
+        return controlEpic(Duration.ZERO);
+    }
+
+    /**
+     * @param later how much later than the recorded clock the verb runs
+     * @return {@code epic relay-hardening} against the mock runtime's running-work scenario at that time
+     * @throws Exception if the runtime or the verb fails
+     */
+    static Dialogue controlEpic(Duration later) throws Exception {
         try (var runtime = MockRuntime.start(MockRuntimeConfig.builder()
                                  .scenario(StandardScenarios.RUNNING_WORK).timing(MockTiming.ORDERED).build());
              var driver = TerminalTestDriver.create()) {
             MockMachine.recordLiveRuntime(runtime);
-            driver.project(environment(runtime), runtime.base().getParent(), FIXED_CLOCK);
+            driver.project(environment(runtime), runtime.base().getParent(), Clock.offset(FIXED_CLOCK, later));
             driver.endOfInput();
 
             var exitCode = TranscriptVerbRunner.run(driver.context(), driver.writer(), driver.writer(),

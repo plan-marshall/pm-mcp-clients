@@ -49,6 +49,7 @@ import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.testsupport.FakeRuntimeServer;
 import de.planmarshall.api.testsupport.RuntimeFixture;
 import de.planmarshall.operator.dialogue.OnboardingSource;
+import de.planmarshall.operator.tui.VirtualScreenTerminal;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -998,23 +999,30 @@ class PmConsoleTest {
     }
 
     @ParameterizedTest(name = "[{0}]")
-    @ValueSource(strings = {"C:\\temp\\%s", "%s!!", "%s!$"})
-    @DisplayName("a line with a backslash or an exclamation mark reaches the verb as it was typed")
+    @ValueSource(strings = {"C:\\temp\\%s", "C:\\temp\\E%s", "%s!!", "%s!$"})
+    @DisplayName("a line with a backslash, also one before E, or an exclamation mark reaches the verb as it was typed")
     void typedLineReachesTheVerbUnchanged(String pattern) throws Exception {
         var server = serveOnboarded();
         var label = pattern.formatted(Generators.letterStrings(3, 8).next());
-        var outStream = new ByteArrayOutputStream();
+        // A terminal that names its mouse key, as the operator's own does: a dumb one has no key
+        // that begins with a backslash, so the line editor loses none on it.
+        try (var virtual = VirtualScreenTerminal.create(120, 40)) {
+            virtual.type("status\nweb devices rename dev-1 " + label + "\nexit\n");
+            virtual.endOfInput();
+            var context = new OperatorContext(fixture.environment(), tempDir, true,
+                                ClientEnvironment.capture(fixture.environment()), virtual::terminal, null);
 
-        new PmConsole(consoleContext("status\nweb devices rename dev-1 " + label + "\nexit\n", outStream)).run();
+            new PmConsole(context).run();
 
-        var renamed = new ArrayList<Object>();
-        for (var recorded : server.requests()) {
-            if ("PUT".equals(recorded.method()) && "/api/v1/web/devices/dev-1".equals(recorded.target())
-                                && JsonTree.parse(recorded.bodyText()) instanceof Map<?, ?> body) {
-                renamed.add(body.get("label"));
+            var renamed = new ArrayList<Object>();
+            for (var recorded : server.requests()) {
+                if ("PUT".equals(recorded.method()) && "/api/v1/web/devices/dev-1".equals(recorded.target())
+                                    && JsonTree.parse(recorded.bodyText()) instanceof Map<?, ?> body) {
+                    renamed.add(body.get("label"));
+                }
             }
+            assertEquals(List.of(label), renamed, String.join("\n", virtual.lines()));
         }
-        assertEquals(List.of(label), renamed, outStream.toString(StandardCharsets.UTF_8));
     }
 
     @Test

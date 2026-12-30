@@ -335,6 +335,23 @@ class OnboardingScenarioTest {
         }
 
         @Test
+        @DisplayName("keeps a harness Change from auto.result open through Look again, and returns to auto.result after it")
+        void shouldKeepTheRunFromTheResultThroughLookAgain() throws Exception {
+            try (var runtime = MockRuntime.start(StandardScenarios.ONBOARDING)) {
+                var client = new UnixSocketHttpClient(runtime.socketPath());
+                var auth = Map.of("Authorization", "Bearer " + runtime.token());
+                runtime.goToState("auto.result");
+
+                step(client, auth, "change:harness");
+                step(client, auth, "yes");
+                // Look again reads the harnesses once more: the run is not over.
+                assertEquals("harness.reconfigure", step(client, auth, "recheck").get("state"));
+
+                assertEquals("auto.result", step(client, auth, "set").get("state"));
+            }
+        }
+
+        @Test
         @DisplayName("runs a harness Change from auto.result through its consent and back to auto.result")
         void shouldRunAHarnessChangeThroughItsConsent() throws Exception {
             try (var runtime = MockRuntime.start(StandardScenarios.ONBOARDING)) {
@@ -970,6 +987,8 @@ class OnboardingScenarioTest {
                 assertEquals("roles.review", step(client, auth, "no").get("state"));
                 runtime.goToState("roles.consent");
                 assertEquals("roles.propose", step(client, auth, "yes").get("state"));
+                // The job's outcome is stepped on a held state, not raced against its automatic move.
+                runtime.goToStateHeld("roles.propose");
                 assertEquals("roles.review", step(client, auth, "submitted").get("state"));
 
                 runtime.goToState("providers.verify-consent");
@@ -990,6 +1009,8 @@ class OnboardingScenarioTest {
                 runtime.goToState("roles.review");
                 assertEquals("roles.consent", step(client, auth, "ask_steward").get("state"));
                 assertEquals("roles.propose", step(client, auth, "yes").get("state"));
+                // The job's outcome is stepped on a held state, not raced against its automatic move.
+                runtime.goToStateHeld("roles.propose");
                 assertEquals("roles.review", step(client, auth, "submitted").get("state"));
                 runtime.goToState("roles.review");
                 assertEquals("roles.speech", step(client, auth, "speech").get("state"));
@@ -998,14 +1019,31 @@ class OnboardingScenarioTest {
         }
 
         @Test
+        @DisplayName("sonar.key leads on to the consent of the check: the token typed there is not asked for again")
+        void shouldNotAskForTheTokenASecondTime() {
+            var scenario = ScenarioLoader.load(StandardScenarios.ONBOARDING);
+
+            assertEquals("providers.verify-consent", linkNext(scenario, "sonar.key", "set"));
+        }
+
+        @Test
         @DisplayName("serves only the catalogue states for the speech link, credentials and consents")
         void shouldServeTheCatalogueStatesForTheFlows() {
             var scenario = ScenarioLoader.load(StandardScenarios.ONBOARDING);
             assertAll(
                     () -> assertEquals("roles.speech", linkNext(scenario, "roles.review", "speech")),
-                    () -> assertTrue(linkIds(scenario, "providers.credentials").contains("continue")),
+                    // A token is missing in this state: its one act stores it, and none goes on without
+                    // it. The way round is back to the choice, where the provider is unticked.
+                    () -> assertEquals(List.of("back", "set:sonar"), linkIds(scenario, "providers.credentials")),
+                    () -> assertEquals("providers.select",
+                            linkNext(scenario, "providers.credentials", "back")),
                     () -> assertEquals("providers.verify-consent",
-                            linkNext(scenario, "providers.credentials", "continue")),
+                            linkNext(scenario, "providers.credentials", "set:sonar")),
+                    // The fix comes first where a provider's check failed: it is the preselected link.
+                    () -> assertEquals(List.of("fix_credential", "check_again", "continue_without"),
+                            linkIds(scenario, "providers.failed")),
+                    () -> assertEquals("providers.credentials",
+                            linkNext(scenario, "providers.failed", "fix_credential")),
                     () -> assertEquals(List.of("yes", "yes_remember", "no"),
                             linkIds(scenario, "providers.verify-consent")),
                     () -> assertEquals(List.of("yes", "yes_remember", "no"),
@@ -1031,6 +1069,10 @@ class OnboardingScenarioTest {
                     () -> assertEquals("providers.select", linkNext(scenario, "sonar.key", "back")),
                     () -> assertEquals(List.of("yes", "yes_remember", "no", LINK_SETTINGS),
                             linkIds(scenario, "harness.reconfigure-consent")),
+                    // The later run's consent has one shape in both scenarios.
+                    () -> assertEquals(List.of("yes", "yes_remember", "no", LINK_SETTINGS),
+                            linkIds(ScenarioLoader.load(StandardScenarios.FULLY_ONBOARDED),
+                                    "harness.reconfigure-consent")),
                     () -> assertEquals(List.of("yes", "no"), linkIds(scenario, "auto.consent")),
                     () -> assertEquals(List.of("yes", "no"), linkIds(scenario, "harness.add-consent")));
         }
@@ -1121,6 +1163,202 @@ class OnboardingScenarioTest {
                 assertAll(
                         () -> assertEquals("de", recorded.languageInterface()),
                         () -> assertEquals("en", recorded.languageModel()));
+            }
+        }
+
+        @Test
+        @DisplayName("records the model language as same and proposes it in a later run")
+        void shouldRecordSameAndProposeItInALaterRun() throws Exception {
+            try (var runtime = MockRuntime.start(StandardScenarios.ONBOARDING)) {
+                var client = new UnixSocketHttpClient(runtime.socketPath());
+                var auth = "Bearer " + runtime.token();
+                // Both runs are reached by their links: a jump seeds the machine again.
+                runtime.goToState("settings.choose");
+                assertEquals(200, stepStatus(client, auth, "{\"link\":\"reconfigure:language\"}"));
+                assertEquals(200, stepStatus(client, auth,
+                        "{\"link\":\"set\",\"language_interface\":\"de\",\"language_model\":\"same\"}"));
+                var recorded = MachineSettingsRecord.fromJson(new String(
+                        client.send(HttpRequest.get("/api/v1/machine/settings").withHeader("Authorization", auth))
+                                .body(), StandardCharsets.UTF_8));
+
+                assertEquals(200, stepStatus(client, auth, "{\"link\":\"reconfigure:language\"}"));
+                var later = Objects.requireNonNull(JsonTree.asObject(JsonTree.parse(new String(
+                        client.send(HttpRequest.get("/api/v1/onboarding/state").withHeader("Authorization", auth))
+                                .body(), StandardCharsets.UTF_8))));
+
+                assertAll(
+                        () -> assertEquals("de", recorded.languageInterface()),
+                        () -> assertEquals("same", recorded.languageModel(),
+                                "same is recorded as chosen, not as the language it stands for today"),
+                        () -> assertEquals("de", later.get("interface")),
+                        () -> assertEquals("same", later.get("model")));
+            }
+        }
+
+        @Test
+        @DisplayName("refuses the outcome of a job once the state has moved on, and takes no other link for it")
+        void shouldRefuseALinkTheStateDoesNotOffer() throws Exception {
+            try (var runtime = MockRuntime.start(StandardScenarios.ONBOARDING)) {
+                var client = new UnixSocketHttpClient(runtime.socketPath());
+                var auth = "Bearer " + runtime.token();
+                runtime.goToState("roles.review");
+
+                assertEquals(409, stepStatus(client, auth, "{\"link\":\"submitted\"}"));
+                assertEquals("roles.review", currentState(client, auth));
+            }
+        }
+
+        @Test
+        @DisplayName("a held jump keeps a state that moves on by itself until it is stepped")
+        void shouldHoldTheAutomaticMoveOfAHeldJump() throws Exception {
+            try (var runtime = MockRuntime.start(StandardScenarios.ONBOARDING)) {
+                var client = new UnixSocketHttpClient(runtime.socketPath());
+                var auth = "Bearer " + runtime.token();
+
+                runtime.goToStateHeld("harness.scan");
+                assertEquals(409, stepStatus(client, auth, "{\"link\":\"continue\"}"));
+                assertEquals("harness.scan", currentState(client, auth));
+
+                runtime.goToStateHeld("roles.propose");
+                assertEquals("roles.propose", currentState(client, auth));
+                assertEquals(200, stepStatus(client, auth, "{\"link\":\"submitted\"}"));
+                assertEquals("roles.review", currentState(client, auth));
+            }
+        }
+
+        @Test
+        @DisplayName("records the language values of a later run under the names the first run's link takes")
+        void shouldRecordTheLaterRunLanguageUnderTheFirstRunNames() throws Exception {
+            try (var runtime = MockRuntime.start(StandardScenarios.ONBOARDING)) {
+                var client = new UnixSocketHttpClient(runtime.socketPath());
+                var auth = "Bearer " + runtime.token();
+                runtime.goToState("language.reconfigure");
+                // Neither value is the mock's default (en, en): a name the engine does not read
+                // would leave it.
+                assertEquals(200, stepStatus(client, auth,
+                        "{\"link\":\"set\",\"language_interface\":\"de\",\"language_model\":\"de\"}"));
+                var recorded = MachineSettingsRecord.fromJson(new String(
+                        client.send(HttpRequest.get("/api/v1/machine/settings").withHeader("Authorization", auth))
+                                .body(), StandardCharsets.UTF_8));
+                assertAll(
+                        () -> assertEquals("de", recorded.languageInterface()),
+                        () -> assertEquals("de", recorded.languageModel()));
+            }
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {
+                "{\"link\":\"set\",\"providers\":[{\"provider\":\"github\",\"variant\":\"gh\"}]}",
+                // The terminal names the chosen providers by their ids alone.
+                "{\"link\":\"set\",\"providers\":[\"github\"]}"})
+        @DisplayName("providers.select goes on past the token state when no chosen provider lacks its token")
+        void shouldPassTheTokenStateWithoutAProviderThatNeedsOne(String body) throws Exception {
+            try (var runtime = MockRuntime.start(StandardScenarios.ONBOARDING)) {
+                var client = new UnixSocketHttpClient(runtime.socketPath());
+                var auth = "Bearer " + runtime.token();
+
+                runtime.goToState("providers.select");
+                assertEquals(200, stepStatus(client, auth, body));
+
+                assertEquals("providers.verify-consent", currentState(client, auth));
+            }
+        }
+
+        @Test
+        @DisplayName("providers.select declares the list of the chosen providers, so a client without boxes can leave one out")
+        void shouldDeclareTheChosenProvidersAsAParameter() {
+            var scenario = ScenarioLoader.load(StandardScenarios.ONBOARDING);
+            var set = JsonTree.asArray(
+                    JsonTree.asObject(scenario.states().get("providers.select").representation()).get("links")).stream()
+                    .map(JsonTree::asObject)
+                    .filter(link -> "set".equals(JsonTree.string(link, "id")))
+                    .findFirst()
+                    .orElseThrow();
+
+            assertEquals(Map.of("providers", "list<text>"), set.get("params"));
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {
+                "{\"link\":\"set\",\"providers\":[{\"provider\":\"github\",\"variant\":\"gh\"},"
+                        + "{\"provider\":\"sonar\",\"variant\":\"native\"}]}",
+                "{\"link\":\"set\",\"providers\":[\"sonar\"]}",
+                "{\"link\":\"set\"}"})
+        @DisplayName("providers.select asks for the token of a chosen provider that lacks it, and where the step names no list")
+        void shouldAskForTheTokenOfAChosenProvider(String body) throws Exception {
+            try (var runtime = MockRuntime.start(StandardScenarios.ONBOARDING)) {
+                var client = new UnixSocketHttpClient(runtime.socketPath());
+                var auth = "Bearer " + runtime.token();
+
+                runtime.goToState("providers.select");
+                assertEquals(200, stepStatus(client, auth, body));
+
+                assertEquals("providers.credentials", currentState(client, auth));
+            }
+        }
+
+        @Test
+        @DisplayName("providers.credentials leads back to the choice of the providers")
+        void shouldLeadBackFromTheTokenState() throws Exception {
+            try (var runtime = MockRuntime.start(StandardScenarios.ONBOARDING)) {
+                var client = new UnixSocketHttpClient(runtime.socketPath());
+                var auth = Map.of("Authorization", "Bearer " + runtime.token());
+
+                runtime.goToState("providers.credentials");
+
+                assertEquals("providers.select", step(client, auth, "back").get("state"));
+            }
+        }
+
+        @Test
+        @DisplayName("a token stored through the credential route ends the state that asks for it")
+        void shouldLeaveTheTokenStateOnceTheTokenIsStoredElsewhere() throws Exception {
+            var secret = Generators.letterStrings(12, 24).next();
+            try (var runtime = MockRuntime.start(StandardScenarios.ONBOARDING)) {
+                var client = new UnixSocketHttpClient(runtime.socketPath());
+                var auth = "Bearer " + runtime.token();
+                runtime.goToState("providers.credentials");
+
+                // Another provider's token changes nothing for this state.
+                assertEquals(200, client.send(HttpRequest.json("PUT", "/api/v1/credentials/github",
+                        "{\"secret\":\"" + secret + "\"}").withHeader("Authorization", auth)).status());
+                assertEquals("providers.credentials", currentState(client, auth));
+
+                assertEquals(200, client.send(HttpRequest.json("PUT", "/api/v1/credentials/sonar",
+                        "{\"secret\":\"" + secret + "\"}").withHeader("Authorization", auth)).status());
+                assertEquals("providers.verify-consent", currentState(client, auth));
+            }
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {StandardScenarios.ONBOARDING, StandardScenarios.FULLY_ONBOARDED})
+        @DisplayName("a later run of the providers records the check as verified when its set asks for it")
+        void shouldRecordTheLaterRunOfTheProvidersAsVerified(String scenario) throws Exception {
+            try (var runtime = MockRuntime.start(scenario)) {
+                var client = new UnixSocketHttpClient(runtime.socketPath());
+                var auth = "Bearer " + runtime.token();
+                runtime.goToState("providers.reconfigure");
+
+                assertEquals(200, stepStatus(client, auth, "{\"link\":\"set\",\"verify\":\"true\"}"));
+
+                var config = client.send(HttpRequest.get("/api/v1/config").withHeader("Authorization", auth));
+                assertEquals(200, config.status());
+                var body = new String(config.body(), StandardCharsets.UTF_8);
+                assertTrue(body.contains("github (verified)"), body);
+            }
+        }
+
+        @Test
+        @DisplayName("the later run of the roles serves the recorded rows in both scenarios")
+        void shouldServeTheRecordedRolesInBothScenarios() {
+            var first = ScenarioLoader.load(StandardScenarios.ONBOARDING);
+            var second = ScenarioLoader.load(StandardScenarios.FULLY_ONBOARDED);
+
+            for (var member : List.of("roles", "harnesses", "models")) {
+                assertEquals(factOf(first, "roles.reconfigure", member),
+                        factOf(second, "roles.reconfigure", member), member);
+                assertTrue(factOf(second, "roles.reconfigure", member) instanceof List<?> rows
+                        && !rows.isEmpty(), member);
             }
         }
 
@@ -1252,6 +1490,19 @@ class OnboardingScenarioTest {
             }
             throw new AssertionError("harness not found in the scan: " + harnessId);
         }
+    }
+
+    /**
+     * @param scenario a scenario
+     * @param state    one of its states
+     * @param member   a member of the state's facts
+     * @return that member, or {@code null} when the state serves none
+     */
+    private static Object factOf(Scenario scenario, String state, String member) {
+        var representation = JsonTree.asObject(
+                Objects.requireNonNull(scenario.state(state), state).representation());
+        var facts = JsonTree.asObject(Objects.requireNonNull(representation).get("facts"));
+        return Objects.requireNonNull(facts).get(member);
     }
 
     private static int put(UnixSocketHttpClient client, String auth, String body) throws Exception {

@@ -29,7 +29,6 @@ import de.planmarshall.api.onboarding.MachineSettingsUpdateRequest;
 import de.planmarshall.api.onboarding.MachineSettingsUpdateResult;
 import de.planmarshall.api.system.CleanupDurations;
 import de.planmarshall.operator.dialogue.PromptKeys;
-import de.planmarshall.operator.tui.TuiLayout;
 
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Model.CommandSpec;
@@ -62,7 +61,7 @@ final class ConfigCleanupCommand implements Callable<Integer> {
     private static final String KIND_REMIND = "remind";
 
     /** The machine's durations: one per kind, and the postponement. */
-    private static final List<String> MACHINE_KINDS = List.of(KIND_PLANS, KIND_EPICS, KIND_LOGS,
+    static final List<String> MACHINE_KINDS = List.of(KIND_PLANS, KIND_EPICS, KIND_LOGS,
                         KIND_REPORTS, KIND_UNENROLLED, KIND_REMIND);
 
     /** A project's own durations: plans, epics and logs only. */
@@ -263,14 +262,14 @@ final class ConfigCleanupCommand implements Callable<Integer> {
         for (var kind : kinds) {
             var label = MessageCatalogue.format(locale, "operator.cleanup.durations.kind." + kind, Map.of());
             labels.put(kind, label);
-            labelWidth = Math.max(labelWidth, TuiLayout.displayWidth(label));
+            labelWidth = Math.max(labelWidth, AsciiOutput.cells(out, label));
         }
         int index = 1;
         for (var kind : kinds) {
             var label = Objects.requireNonNull(labels.get(kind), "label");
             out.println(MessageCatalogue.format(locale, "operator.cleanup.durations.row", Map.of(
                                 "index", index++,
-                                "label", label + " ".repeat(labelWidth - TuiLayout.displayWidth(label)),
+                                "label", AsciiOutput.pad(out, label, labelWidth),
                                 VALUE, rendered(locale, Objects.requireNonNullElse(durations.get(kind),
                                 CleanupDurations.DEFAULT_DAYS)))));
         }

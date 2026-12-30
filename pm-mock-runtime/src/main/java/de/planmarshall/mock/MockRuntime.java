@@ -379,6 +379,15 @@ public final class MockRuntime implements AutoCloseable {
     }
 
     /**
+     * Transitions to a state and holds its automatic move, so the state stays until it is stepped.
+     *
+     * @param stateId the state identifier
+     */
+    public void goToStateHeld(String stateId) {
+        engine.goToStateHeld(stateId);
+    }
+
+    /**
      * @return the active scenario name
      */
     public String currentScenarioName() {

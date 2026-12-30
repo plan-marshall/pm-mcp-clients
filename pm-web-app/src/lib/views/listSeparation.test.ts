@@ -147,7 +147,6 @@ describe('list separation on the views', () => {
       'ProjectExplorerView.svelte',
       'OverviewView.svelte',
       'onboarding/CompletedScreen.svelte',
-      'onboarding/StatusScreen.svelte',
     ]) {
       const source = fs.readFileSync(path.resolve(VIEWS, file), 'utf-8');
       expect(source, file).toContain('list-rows');

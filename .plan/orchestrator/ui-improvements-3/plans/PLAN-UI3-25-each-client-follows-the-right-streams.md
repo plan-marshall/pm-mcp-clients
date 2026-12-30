@@ -42,26 +42,31 @@ The contract sends a decision, a report, a state, a step of progress and the tok
    - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
    - Persona: plan-marshall:persona-implementer
    - Done when: a test goes through every `EventName` and finds it on each stream of the catalogue and on no other; an unknown event path answers `404`; all scenarios load; the suites of `pm-web-app`, `pm-web-e2e` and `pm-operator` pass against it (evidence order: `test-first`).
-7. **Two members in the contract's form**
+7. **The members the clients have in a form of their own**
    - What:
      - **The dependency of a decision's part:** the contract has `part_key` on a part and `depends_on`, options of another part (`02-link-grammar.adoc:171` of core). `DecisionPart.dependency` is a sentence in English; the terminal reads it with a pattern (`DecisionText.DEPENDENCY`), the web app takes the first number in it (`DecisionView.dependencyIndex`), and a sentence without one makes the part available at once. The record, both clients and the scenarios change together; the words are `decision.part.depends_on`.
      - **An epic's title:** the epic's resource answers `title`, and `display_name` is its project's (`02-local-api-resources.adoc:208`). `EpicResource` reads the epic's own name from `display_name`. The record, the web client's type, both epic views and the scenarios change together.
+     - **The type of an answer** is `one`, `several` or `value` (core, `06-envelopes-questions-deadlines.adoc:138`). `AnswerType` has `one_option` and `several_options`, and `DecisionView.svelte` compares with the same words. The enum, both clients, the scenarios and `scripts/typical-run/answers.py` change together, without a second spelling.
+     - **The reason why an act is not offered** is a message key with its arguments (core, `01-representation-and-link-forms.adoc:281`). `ActionAvailability.reason` is a text. The record carries key and arguments, the mock sends them, and both clients write the words in both languages; a key a client does not know gets a sentence of its own, never the raw key. Where the list of the keys stands is asked (A-2 of `doc/input_from_clients.adoc` of the documentation): until it is answered, the keys are those the mock needs, and the landing lists them.
+     - **A refused commit** is the fact `commit_refused` (`reason`, `detail`) after a refused creation (core, `state-catalogue/09-bootstrap-and-lessons.adoc:87`). `StartStateResource` writes it to the facts and to its own member `start`, and reads only `start` (`:207`, `:258`, `:296`, read at `6906df1db`); the web client's type has it below `start` too (`client.ts:2262`). Both read the fact, and the second place goes. PLAN-UI3-11 works in `StartView`: look at it as that plan left it.
+     - **The revoking device and the moment** on `stream.closed`: `06-event-catalogue.adoc:26` says "the channel and device that revoked it and when" and names no members; `EventName` chose `channel`, `device` and `revoked_at`. The catalogue is this repository's: it names the three members, `device` as the label and `revoked_at` in RFC 3339 UTC, and the mock sends the device, which it leaves out today.
    - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing, pm-dev-frontend:javascript
    - Persona: plan-marshall:persona-implementer
-   - Done when: a contract test reads both members in the contract's form and fails at `150e2a6f0`; a part that depends on one option of another opens for that option and stays shut for the others, in both clients; the German terminal shows no English there; both clients show an epic whose title and whose project's name differ (evidence order: `test-first`).
+   - Done when: a contract test reads both members in the contract's form and fails at `150e2a6f0`; a part that depends on one option of another opens for that option and stays shut for the others, in both clients; the German terminal shows no English there; both clients show an epic whose title and whose project's name differ; a part of each of the three answer types is read, shown and answered in both clients, as far as the contract names the body of the answer; an act that is not offered gives its reason in both languages, and an unknown key shows no raw key; an answer that carries `commit_refused` in the facts only shows the refusal in both clients; the event `stream.closed` of a revocation carries the three members the catalogue names (evidence order: `test-first`).
 
 ### Settle first
 
 - **Order.** The mock comes last, in the last pull request: today it sends a scoped event on both streams, so each client can move first and `main` stays green in between. The tests of deliverables 1 to 5 run against the mock as deliverable 6 leaves it, from the first commit on in the branch; the landing says how each part was tested before the mock changed on `main`. No switch between two behaviours of the mock lands.
 - **Open connections of a browser.** Over HTTP/1.1 a browser holds about six connections to one address, for all its tabs together. R, the reports, a page's stream and a task's activity are four, so a second tab can block every request. Measure it first with two and three tabs against the mock and look up whether the real web listener speaks HTTP/2. If it does not hold, the choice (one tab that shares its streams, fewer streams, or an ask to the daemon) is the operator's, before deliverable 1.
 - **What `needs_operator.changed` cannot say:** it carries the new summary, not which decision, its revision or the channel of the answer. What a notice names beyond that comes from the read; what the read lacks too is listed in the landing as an ask, and the notice leaves it out.
+- **The body of an answer with several options** is asked of core (`ui-improvements-3-orchestrator-001`, point 2, core #1349). Look for the answer first; without it only the names of the types change here, and what is sent stays.
 - The definition of `depends_on` of a decision's part is in core's `06-envelopes-questions-deadlines.adoc#question-envelope-schema`; only the line in `02-link-grammar.adoc` was read. Read it before deliverable 7.
 - Each stream keeps the rule of a silent stream (#1028), which PLAN-UI3-9 brings to the web app and PLAN-UI3-20 to the console: the later plan applies it to every stream that is open.
 
 ## Standing Constraints
 
 - **Runner:** `/land-spec`; `.claude/skills/land-spec/SKILL.md` governs setup, builds, gates, reviews, merge and landing.
-- **At most 90 changed files** in a pull request; the estimate is 115, so **two pull requests**: deliverables 1 to 3 with 7 (about 60), then 4 to 6 (about 55). Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
+- **At most 90 changed files** in a pull request; the estimate is 140, so **three pull requests**: deliverable 7 (about 45), then 1 to 3 (about 40), then 4 to 6 (about 55). Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
 - **The lines named here are leads,** read at `150e2a6f0`, while PLAN-UI3-4, -10 and -15 were running: read each place again.
 - **The catalogue is right, the code follows it.** A stream or a member of an event is never changed here to fit a client. What the design does not say is a question to the operator, not a choice of the run.
 - **The client writes the words,** the runtime serves a key with its values. Where only the mock was changed because a real runtime does not serve it yet, the landing lists the member as an ask to core or the daemon; nothing is filed there without the operator's word.
@@ -80,7 +85,7 @@ The contract sends a decision, a report, a state, a step of progress and the tok
 - OBSERVED: the console, the full screen and `system --watch` open `/api/v1/events` only, a task's activity and the chat aside — read in `PmConsole.java:1290`, `OverviewFullScreenApp.java:1697`, `SystemCommand.java:125`
 - OBSERVED: the catalogue sends the events of a decision on P, E, W, M and N and those of the reports on Rep — read in `06-event-catalogue.adoc` at `150e2a6f0`
 - HYPOTHESIS: the real daemon sends by the catalogue — not read; confirm in `plan-marshall-mcp` at `origin/main` (verify-at-outline)
-- HYPOTHESIS: the change is about 115 files in two parts, each below 90 — confirm by counting at the setup (verify-at-outline)
+- HYPOTHESIS: the change is about 140 files in three parts, each below 90 — confirm by counting at the setup (verify-at-outline)
 
 ## Expected Surface
 
@@ -93,6 +98,32 @@ The unit test beside each named part belongs to it. New files are named in the d
 - OBSERVED: `pm-api/src/test/java/de/planmarshall/api/control/ControlRecordsTest.java`
 - OBSERVED: `pm-api/src/test/java/de/planmarshall/api/event/EventKindTest.java`
 - OBSERVED: `pm-mock-runtime/src/main/java/de/planmarshall/mock/runtime/MockRuntimeEngine.java`
+- OBSERVED: `pm-api/src/main/java/de/planmarshall/api/decision/AnswerType.java`
+- OBSERVED: `pm-api/src/main/java/de/planmarshall/api/control/ActionAvailability.java`
+- OBSERVED: `pm-api/src/main/java/de/planmarshall/api/control/WorkActions.java`
+- OBSERVED: `pm-api/src/main/java/de/planmarshall/api/start/StartStateResource.java`
+- OBSERVED: `pm-api/src/test/java/de/planmarshall/api/start/StartCodecTest.java`
+- OBSERVED: `pm-api/src/test/java/de/planmarshall/api/start/StartContractTest.java`
+- OBSERVED: `pm-mock-runtime/src/main/java/de/planmarshall/mock/runtime/StartRegistry.java`
+- OBSERVED: `pm-mock-runtime/src/test/java/de/planmarshall/mock/runtime/StartRegistryTest.java`
+- OBSERVED: `pm-mock-runtime/src/test/java/de/planmarshall/mock/ControlScenarioTest.java`
+- OBSERVED: `pm-mock-runtime/src/test/java/de/planmarshall/mock/ChatNarrativeCompletenessTest.java`
+- OBSERVED: `pm-mock-runtime/src/main/resources/scenarios/typical-run.json`
+- OBSERVED: `pm-mock-runtime/scripts/typical-run/answers.py`
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/actions/ActionMenus.java`
+- OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/actions/ActionMenusTest.java`
+- OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/DialogueRepairTest.java`
+- OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/QuestionsCommandTest.java`
+- OBSERVED: `pm-web-app/src/lib/views/OverviewView.svelte`
+- OBSERVED: `pm-web-app/src/lib/views/StartView.svelte`
+- OBSERVED: `pm-web-app/src/lib/views/startAnswer.ts`
+- OBSERVED: `pm-web-app/src/lib/views/startAnswer.test.ts`
+- OBSERVED: `pm-web-e2e/tests/voice.spec.js`
+- OBSERVED: `doc/specification/runtime-model/06-event-catalogue.adoc`
+- HYPOTHESIS: `pm-api/src/main/java/de/planmarshall/api/event/EventName.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/StartRenderer.java`
+- HYPOTHESIS: `pm-api/src/main/resources/messages/control.en.properties`
+- HYPOTHESIS: `pm-api/src/main/resources/messages/control.de.properties`
 - OBSERVED: `pm-mock-runtime/src/main/java/de/planmarshall/mock/runtime/CatalogueEvents.java`
 - OBSERVED: `pm-mock-runtime/src/main/java/de/planmarshall/mock/runtime/ChatRegistry.java`
 - OBSERVED: `pm-mock-runtime/src/main/resources/scenarios/fully-onboarded.json`

@@ -2,6 +2,8 @@
   import Button from '../../components/Button.svelte';
   import { hasMessage, t } from '../../i18n';
   import WizardFooter from '../../templates/WizardFooter.svelte';
+  import { keyedRows } from './keyedRows';
+  import { listRole } from './listRole';
   import type { ScreenProps } from './screens';
   import StateHeading from './StateHeading.svelte';
 
@@ -29,16 +31,19 @@
 
   const results = $derived(view.arrayField<AspectResult>('results'));
 
-  /**
-   * The list role, restored through a spread: `list-style: none` drops the implicit list semantics
-   * in Safari/VoiceOver, and the role is what keeps the grouping announced. It is spread rather
-   * than written as an attribute because the compiler rejects a role it reads as redundant.
-   */
-  const listRole: Record<string, string> = { role: 'list' };
+  /** The lines with a key each: the aspect, which a result names once. */
+  const lines = $derived(keyedRows(results, (result) => result.aspect));
 
-  /** @param aspect the reported aspect @returns the catalogue key of the line's name */
-  function aspectKey(aspect: string | undefined): string {
-    return `onboard.auto.aspect.${aspect ?? ''}`;
+  /**
+   * @param aspect the reported aspect
+   * @returns the line's name: the catalogue's word for the aspect, else the aspect as the runtime
+   *          reports it, and the catalogue's unknown word where it reports none — never a word
+   *          made up from a key
+   */
+  function aspectName(aspect: string | undefined): string {
+    const key = `onboard.auto.aspect.${aspect ?? ''}`;
+    if (hasMessage(key)) return $t(key);
+    return aspect === undefined || aspect === '' ? $t('common.unknown') : aspect;
   }
 
   /** @param aspect the reported aspect @returns the id of the state's link that runs it again */
@@ -66,16 +71,32 @@
       return !results.some((result) => changeLinkId(result.aspect) === link.id);
     }),
   );
+
   /**
+   * The reason of a line, in words. The run reports one of four kinds (`AutoResultReason`); what a
+   * kind means depends on the aspect it stands at — `detected` is "from your system" for the
+   * language and "available here" for the credential store — so the catalogue's words for the pair
+   * win over the kind's one word.
+   *
+   * @param aspect the reported aspect
    * @param reason the reason the run reports
-   * @returns the catalogue's word for it, or nothing: the catalogue names exactly four reasons, and a
-   *          missing one is not "the default" any more than an unknown one is an English word on a
-   *          German screen
+   * @returns the catalogue's words for it, or nothing: a missing reason is not "the default" any
+   *          more than an unknown one is an English word on a German screen
    */
-  function reasonLabel(reason: string | undefined): string {
+  function reasonLabel(aspect: string | undefined, reason: string | undefined): string {
     if (reason === undefined || reason === '') return '';
-    const key = `onboard.auto.reason.${reason}`;
-    return hasMessage(key) ? $t(key) : '';
+    const kind = `onboard.auto.reason.${reason}`;
+    const atAspect = `${kind}.${aspect ?? ''}`;
+    if (hasMessage(atAspect)) return $t(atAspect);
+    return hasMessage(kind) ? $t(kind) : '';
+  }
+
+  /**
+   * @param id the id of a link the footer draws
+   * @returns its words: the run's own act ends it (*Finish*), every other link keeps its label
+   */
+  function footerLabel(id: string): string {
+    return id === 'done' ? $t('onboard.auto.result.action') : view.linkLabel(id);
   }
 </script>
 
@@ -93,12 +114,12 @@
       </tr>
     </thead>
     <tbody>
-      {#each results as result}
-        {@const aspect = $t(aspectKey(result.aspect))}
+      {#each lines as { row: result, key } (key)}
+        {@const aspect = aspectName(result.aspect)}
         <tr>
           <td>{aspect}</td>
           <td>{result.value}</td>
-          <td>{reasonLabel(result.reason)}</td>
+          <td>{reasonLabel(result.aspect, result.reason)}</td>
           <td class="result-table__act">
             {#if hasChangeLink(result.aspect)}
               <Button
@@ -122,8 +143,8 @@
     every width, and `display: none` keeps exactly one of the two out of the accessibility tree.
   -->
   <ul class="result-list list-rows" data-testid="auto-result-list" {...listRole}>
-    {#each results as result}
-      {@const aspect = $t(aspectKey(result.aspect))}
+    {#each lines as { row: result, key } (key)}
+      {@const aspect = aspectName(result.aspect)}
       <li class="result-list__item list-row">
         <span class="result-list__pair">
           <span class="result-list__label">{$t('onboard.auto.result.aspect')}</span>
@@ -135,7 +156,7 @@
         </span>
         <span class="result-list__pair">
           <span class="result-list__label">{$t('onboard.auto.result.reason')}</span>
-          <span class="result-list__value">{reasonLabel(result.reason)}</span>
+          <span class="result-list__value">{reasonLabel(result.aspect, result.reason)}</span>
         </span>
         {#if hasChangeLink(result.aspect)}
           <span class="result-list__pair">
@@ -154,19 +175,20 @@
       </li>
     {/each}
   </ul>
+  <p class="state-card__next" data-testid="auto-result-no-model">
+    {$t('web.onboard.auto_result.no_model')}
+  </p>
   <WizardFooter class="state-card__actions">
-    {#each footerLinks as { id, isPrimary }}
+    {#each footerLinks as { id, isPrimary } (id)}
       {@const aspect = id.startsWith('change:') ? id.slice('change:'.length) : null}
       <Button
         variant={isPrimary ? 'primary' : 'secondary'}
         loading={view.busy}
-        on:click={() => view.onLink(id)}
+        onclick={() => view.onLink(id)}
       >
-        {aspect
-          ? $t('onboard.auto.result.change_label', {
-              aspect: $t(`onboard.auto.aspect.${aspect}`),
-            })
-          : view.linkLabel(id)}
+        {aspect !== null
+          ? $t('onboard.auto.result.change_label', { aspect: aspectName(aspect) })
+          : footerLabel(id)}
       </Button>
     {/each}
   </WizardFooter>
@@ -176,13 +198,5 @@
   .result-table__act {
     text-align: right;
     white-space: nowrap;
-  }
-
-  @media (max-width: 767px) {
-    /* A labelled row on the phone: the act is one row of the pair, never a held-open column. */
-    .result-table__act {
-      text-align: left;
-      white-space: normal;
-    }
   }
 </style>

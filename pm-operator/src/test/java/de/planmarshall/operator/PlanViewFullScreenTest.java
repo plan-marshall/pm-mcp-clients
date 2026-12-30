@@ -121,7 +121,7 @@ class PlanViewFullScreenTest {
                                   {"node_id":"land.commit","title":"land.commit","kind":"state","state":"done"},
                                   {"node_id":"land.push","title":"land.push","kind":"state","state":"running"}]}]},
                             {"node_id":"refine","title":"refine, outline, plan","kind":"phase",
-                             "state":"not_in_plan","prune_reason":"lane_choice"}],
+                             "state":"not_in_plan","prune_reason":"other_lane"}],
                           "current_position_path":["execute","land","land.push"]}
                         """;
 
