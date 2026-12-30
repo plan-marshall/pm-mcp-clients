@@ -13,8 +13,10 @@ import java.io.IOException;
 import java.io.PrintWriter;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Predicate;
 
+import de.planmarshall.api.http.HttpExchange;
 import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.http.HttpResponse;
 import de.planmarshall.api.http.SseEvent;
@@ -23,6 +25,7 @@ import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.operator.overview.OverviewFullScreenApp;
 
+import org.jline.terminal.Terminal;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -91,8 +94,9 @@ final class PrintedWatch {
      * @param verb    the verb as the operator typed it, for the refusal
      * @param changes whether an event of the given name changes the view
      * @param view    the print of the view
-     * @return {@code 1} when the stream ended or broke, which is said on the error output; the
-     *         operator's {@code Ctrl+C} ends the process and never returns here
+     * @return {@code 1} when the stream ended or broke, which is said on the error output;
+     *         {@code 0} when the operator ended the watch inside the console with {@code Ctrl+C},
+     *         which as one shell command ends the process and never returns here
      * @throws IOException              when the runtime cannot be read
      * @throws OperatorRefusedException when the stream cannot be opened
      */
@@ -100,6 +104,7 @@ final class PrintedWatch {
                         View view) throws IOException {
         var out = streams.out();
         var locale = context.clientEnvironment().locale();
+        var ended = new AtomicBoolean();
         try (var exchange = context.runtime(false).open(HttpRequest.get("/api/v1/events"))) {
             if (exchange.status() != 200) {
                 throw new OperatorRefusedException(verb,
@@ -110,23 +115,51 @@ final class PrintedWatch {
                 throw new OperatorRefusedException(MessageCatalogue.format(locale, "operator.watch.no_stream",
                                     Map.of("verb", verb)));
             }
-            view.print();
-            out.println(MessageCatalogue.format(locale, "operator.watch.following", Map.of()));
-            out.flush();
-            var events = exchange.events();
-            SseEvent event;
-            while ((event = nextOrEnd(events)) != null) {
-                if (changes.test(nameOf(event))) {
-                    out.println();
-                    view.print();
-                    out.flush();
+            // Inside the console the interrupt would end the process, and the console with it: there
+            // Ctrl+C closes the stream, which ends the watch and nothing else.
+            var terminal = context.scopedTerminal();
+            var previous = terminal == null ? null
+                                : terminal.handle(Terminal.Signal.INT, _ -> endWatch(exchange, ended));
+            try {
+                view.print();
+                out.println(MessageCatalogue.format(locale, "operator.watch.following", Map.of()));
+                out.flush();
+                printOnChanges(exchange.events(), out, changes, view);
+            } finally {
+                if (terminal != null) {
+                    terminal.handle(Terminal.Signal.INT, previous);
                 }
             }
         }
         out.flush();
+        if (ended.get()) {
+            return 0;
+        }
         RefusalRenderer.local(streams.err(), context, "operator.watch.stream_lost", Map.of("verb", verb));
         streams.err().flush();
         return PmOperator.EXIT_FAILURE;
+    }
+
+    private static void printOnChanges(SseReader events, PrintWriter out, Predicate<String> changes, View view)
+                        throws IOException {
+        SseEvent event;
+        while ((event = nextOrEnd(events)) != null) {
+            if (changes.test(nameOf(event))) {
+                out.println();
+                view.print();
+                out.flush();
+            }
+        }
+    }
+
+    /** Ends the watch the operator interrupted: the closed stream ends the read that waits on it. */
+    private static void endWatch(HttpExchange exchange, AtomicBoolean ended) {
+        ended.set(true);
+        try {
+            exchange.close();
+        } catch (IOException _) {
+            // the stream is gone either way, which is what the interrupt asks for
+        }
     }
 
     /**
