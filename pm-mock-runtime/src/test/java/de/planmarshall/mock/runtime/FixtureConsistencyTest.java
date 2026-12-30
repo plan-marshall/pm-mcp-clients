@@ -33,6 +33,7 @@ import de.cuioss.test.generator.junit.EnableGeneratorController;
 import de.planmarshall.api.control.EpicResource;
 import de.planmarshall.api.control.ReviewResource;
 import de.planmarshall.api.json.JsonTree;
+import de.planmarshall.api.onboarding.OnboardingAspect;
 import de.planmarshall.api.overview.ProjectDetailResponse;
 import de.planmarshall.api.system.CleanupKind;
 import de.planmarshall.mock.StandardScenarios;
@@ -272,7 +273,7 @@ class FixtureConsistencyTest {
                 var state = get(engine, "/api/v1/onboarding/state");
                 var summaries = JsonTree.object(state, "step_summaries");
                 assertNotNull(summaries);
-                var step = String.valueOf(summaries.get("4"));
+                var step = String.valueOf(summaries.get(String.valueOf(OnboardingAspect.ROLES.step())));
                 var settings = get(engine, "/api/v1/machine/settings");
                 var roles = aspect(settings, "roles");
                 assertNotNull(roles);

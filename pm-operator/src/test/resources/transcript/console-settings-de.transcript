@@ -2,17 +2,18 @@
 
 plan-marshall läuft. Diese Maschine ist noch nicht eingerichtet.
 
-  7 Schritte. Auf dieser Maschine wird nichts angesehen, ausgeführt oder geändert, bevor
+  8 Schritte. Auf dieser Maschine wird nichts angesehen, ausgeführt oder geändert, bevor
   du es in dem Schritt erlaubst. Du kannst jederzeit aufhören; Enter am Prompt oder
   die Web-App setzt dort fort, wo du aufgehört hast.
 
     1  Sprache      die Sprache von plan-marshall und der Texte der Modelle
-    2  Harnesses    die Coding-Agenten, mit denen der Server arbeitet, einer als Vorgabe
-    3  Modelle      die Modelle, die Pläne auf jedem Coding-Agenten nutzen dürfen
-    4  Rollen       ein Coding-Agent und ein Modell für jede Rolle
-    5  Zugangsdaten wo diese Maschine ihre Tokens aufbewahrt
-    6  Provider     die Git-Hosts, CI- und Analysedienste, die diese Maschine nutzt
-    7  Pläne        wie Pläne laufen, solange ein Projekt nichts anderes sagt
+    2  Ökosysteme   die Toolchain-Familien, mit denen diese Maschine arbeitet
+    3  Harnesses    die Coding-Agenten, mit denen der Server arbeitet, einer als Vorgabe
+    4  Modelle      die Modelle, die Pläne auf jedem Coding-Agenten nutzen dürfen
+    5  Rollen       ein Coding-Agent und ein Modell für jede Rolle
+    6  Zugangsdaten wo diese Maschine ihre Tokens aufbewahrt
+    7  Provider     die Git-Hosts, CI- und Analysedienste, die diese Maschine nutzt
+    8  Pläne        wie Pläne laufen, solange ein Projekt nichts anderes sagt
 
 Wo möchtest du sie einrichten?   w) in der Web-App [Enter]
 h) hier, im Terminal   v) verlassen   ?   › q

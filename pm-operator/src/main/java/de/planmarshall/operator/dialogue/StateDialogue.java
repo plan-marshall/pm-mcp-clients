@@ -1313,7 +1313,7 @@ public final class StateDialogue {
     }
 
     /**
-     * The frame's step line: {@code [n/7] Step · Title}, and the title alone where the state is not
+     * The frame's step line: {@code [n/8] Step · Title}, and the title alone where the state is not
      * one step of the run.
      *
      * @param frame the state
@@ -1329,8 +1329,8 @@ public final class StateDialogue {
             return title;
         }
         if (name.isEmpty()) {
-            // A state of an aspect the run does not inject names no step: the overview lists the
-            // injected aspects only, and "Done" is reserved for the run's own last state.
+            // A state of an aspect the run does not inject is named as no step of it: the number
+            // stands without a name, and "Done" is reserved for the run's own last state.
             return MessageCatalogue.format(locale, "onboard.state.step_line_unnamed", Map.of(
                                 STEP_FIELD, frame.step(), TOTAL_PARAM, frame.totalSteps(), "title", title));
         }
@@ -1395,12 +1395,9 @@ public final class StateDialogue {
     private String stepLabel(String stepNumber) {
         try {
             var step = Integer.parseInt(stepNumber);
-            var aspect = aspects.stream().filter(a -> a.step() == step).findFirst().orElse(null);
-            if (aspect != null) {
-                return MessageCatalogue.format(locale, aspect.stepNameKey(), Map.of());
-            }
-            if (step == OnboardingAspect.PLANS.step()) {
-                return MessageCatalogue.format(locale, OnboardingAspect.PLANS.stepNameKey(), Map.of());
+            var nameKey = OnboardingAspect.stepNameKeyOf(step);
+            if (nameKey != null) {
+                return MessageCatalogue.format(locale, nameKey, Map.of());
             }
         } catch (NumberFormatException _) {
             return stepNumber;
@@ -1515,11 +1512,13 @@ public final class StateDialogue {
     }
 
     private void addStepOverview(List<String> lines) {
-        for (var aspect : aspects) {
-            var suffix = aspect.stepNameKey().substring(STEP_KEY_PREFIX.length());
+        // One row for every step of the count, also for the one whose aspect is not served yet.
+        for (int step = 1; step <= OnboardingAspect.FIRST_RUN_STEPS; step++) {
+            var nameKey = Objects.requireNonNull(OnboardingAspect.stepNameKeyOf(step), "step name");
+            var suffix = nameKey.substring(STEP_KEY_PREFIX.length());
             lines.add(MessageCatalogue.format(locale, "onboard.state.step_entry", Map.of(
-                                "number", aspect.step(),
-                                "name", MessageCatalogue.format(locale, aspect.stepNameKey(), Map.of()),
+                                "number", step,
+                                "name", MessageCatalogue.format(locale, nameKey, Map.of()),
                                 "what", MessageCatalogue.format(locale,
                                                     "onboard.entry.step." + suffix, Map.of()))));
         }
@@ -1852,7 +1851,7 @@ public final class StateDialogue {
     private static int stepOf(Map<String, Object> source, Map<String, Object> map, String stateId,
                         int totalSteps, boolean project) {
         var completed = JsonTree.integer(map, COMPLETED_STEPS_FIELD);
-        int step = completed != null ? Math.min(completed + 1, totalSteps) : 0;
+        int step = completed != null ? Math.min(stepAfter(completed, project), totalSteps) : 0;
         var reportedStep = JsonTree.integer(source, STEP_FIELD);
         if (reportedStep == null) {
             reportedStep = JsonTree.integer(map, STEP_FIELD);
@@ -1867,6 +1866,16 @@ public final class StateDialogue {
             step = 0;
         }
         return step;
+    }
+
+    /**
+     * @param completed the number of the last step that is done
+     * @param project   whether the run is a project's onboarding
+     * @return the step the run stands on: the next one, and for the machine's setup the next one
+     *         that has an aspect, because a step nobody is asked is not where the run stands
+     */
+    private static int stepAfter(int completed, boolean project) {
+        return project ? completed + 1 : OnboardingAspect.stepAfter(completed);
     }
 
     private static @Nullable String summaryOf(Map<String, Object> source) {

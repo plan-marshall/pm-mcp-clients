@@ -3,7 +3,7 @@
   import RadioGroup, { type RadioOption } from '../../components/RadioGroup.svelte';
   import { t } from '../../i18n';
   import WizardFooter from '../../templates/WizardFooter.svelte';
-  import type { ScreenProps } from './screens';
+  import { ownActOf, ownActReasonKey, type ScreenProps } from './screens';
   import StateHeading from './StateHeading.svelte';
 
   /**
@@ -210,10 +210,13 @@
     view.onLink(target.id, body);
   }
 
-  /** @returns the link that records the choices: the state's accept, its set, or its last link */
+  /** @returns the link that records the choices: the state's accept, its set, or the preselected one */
   function recordLink() {
-    return view.linkBy('accept', 'set') ?? view.links[view.links.length - 1];
+    return ownActOf(view, 'accept', 'set');
   }
+
+  /** Why the record act cannot be sent, as a catalogue key. */
+  const notOffered = $derived(ownActReasonKey(view, 'accept', 'set'));
 
   /** The state's other links, which stand beside the record act as the design draws them. */
   const otherLinks = $derived(view.links.filter((link) => link.id !== recordLink()?.id));
@@ -269,7 +272,8 @@
     <Button
       variant="primary"
       loading={view.busy}
-      disabled={blockedAxis !== undefined}
+      disabled={blockedAxis !== undefined || notOffered !== undefined}
+      disabledReason={notOffered ? $t(notOffered) : undefined}
       onclick={record}
       data-testid="defaults-record"
     >

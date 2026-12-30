@@ -21,7 +21,7 @@
  */
 
 import type { Component } from 'svelte';
-import type { OnboardingState } from '../../api/client';
+import type { OnboardingState, OperatorEnvelope } from '../../api/client';
 import './screens.css';
 
 /** The runtime's onboarding state, re-exported for the screens and the tests that read it. */
@@ -85,6 +85,19 @@ export interface OnboardingScreenContext {
   onAuto: () => void;
   /** Reads the state again from a state the app cannot draw. */
   onBack: () => void;
+  /**
+   * Set where a later run from the settings cannot be shown: the step did not open, or the runtime
+   * stands in a state no screen of the setup draws. The fallback then says that the step cannot be
+   * opened and offers these two ways, where it otherwise names the terminal.
+   */
+  unopened?: {
+    /** Asks for the step again. */
+    onRetry: () => void;
+    /** Leaves for the settings the Change came from. */
+    onSettings: () => void;
+    /** Whether the Change found the runtime at work on an earlier one: the card says to wait. */
+    working: boolean;
+  };
   /** The catalogue key suffix of a step's name. */
   stepKey: (step: number) => string;
   /** A non-empty string field of the state. */
@@ -248,9 +261,7 @@ export const INPUT_STATES: Readonly<Record<string, string>> = {
  * @returns whether the working screen draws it
  */
 function isWorkingState(stateId: string): boolean {
-  return (
-    WORKING_STATES.has(stateId) || stateId.endsWith('.probe') || stateId.endsWith('.working')
-  );
+  return WORKING_STATES.has(stateId) || stateId.endsWith('.probe') || stateId.endsWith('.working');
 }
 
 /**
@@ -406,6 +417,53 @@ export const SCREEN_RULES: readonly ScreenRule[] = [
     screen: MissingScreen,
   },
 ];
+
+/** The catalogue key of the reason a screen's own act is disabled for: the state offers no link for it. */
+const ACT_NOT_OFFERED = 'web.onboard.act.not_offered';
+
+/**
+ * The link a screen's own act sends: the first of the ids the state offers, or the one the runtime
+ * preselects where the state names its act otherwise.
+ *
+ * @param view the view's context
+ * @param ids the ids the screen's act is known by, in the order to look for them
+ * @returns the link, or `undefined` where the state offers none for the act
+ */
+export function ownActOf(view: OnboardingScreenContext, ...ids: string[]): OfferedLink | undefined {
+  return view.linkBy(...ids) ?? view.links.find((link) => link.isPrimary);
+}
+
+/**
+ * Why a screen's own act cannot be sent, for the button's `disabledReason`: an act the state
+ * offers no link for is disabled with this sentence, never an enabled button without effect.
+ *
+ * @param view the view's context
+ * @param ids the ids the screen's act is known by
+ * @returns the catalogue key of the reason, or `undefined` where the act can be sent
+ */
+export function ownActReasonKey(
+  view: OnboardingScreenContext,
+  ...ids: string[]
+): string | undefined {
+  return ownActOf(view, ...ids) ? undefined : ACT_NOT_OFFERED;
+}
+
+/**
+ * The link the runtime marks as the one to take by default: the entry of the state's operator
+ * envelope (`operator.links[]`) that carries `preselected`. The order of the links says nothing
+ * about it.
+ *
+ * @param state the state the runtime reports
+ * @returns the id of the preselected link, or `null` where the state marks none
+ */
+export function preselectedLinkId(
+  state: { operator?: OperatorEnvelope } | null | undefined,
+): string | null {
+  const links = state?.operator?.links;
+  if (!Array.isArray(links)) return null;
+  const marked = links.find((link) => link?.preselected === true && typeof link.id === 'string');
+  return marked?.id ?? null;
+}
 
 /**
  * The screen that draws a state, or `null` when no screen claims it.

@@ -96,7 +96,7 @@ The page is one view with a tab per part (`/settings?tab=…`): *Setup* carries 
 [#aspects]
 == A Later Run of One Aspect
 
-* *Change* runs the aspect's sub-workflow again as a later run (the link `reconfigure:<aspect>` of `settings.choose`, `onboard_run: reconfigure`): it opens in the frame of the onboarding (link:onboarding.adoc#frame[Onboarding, Frame]), the step bar showing only that aspect, the current values as the proposal. The screens are those of the first run, with the consents that are not remembered asked again; at its end, or when the operator leaves it (`stepped_out`, _Back to the settings_), the server returns to `settings.choose` and the app with it.
+* *Change* runs the aspect's sub-workflow again as a later run (the link `reconfigure:<aspect>` of `settings.choose`, `onboard_run: reconfigure`): it opens in the frame of the onboarding (link:onboarding.adoc#frame[Onboarding, Frame]), the step bar showing only that aspect, the current values as the proposal. The screens are those of the first run, with the consents that are not remembered asked again; at its end, or when the operator leaves it (`stepped_out`, _Back to the settings_), the server returns to `settings.choose` and the app with it. While one _Change_ is being opened its button shows that it is at work, and the others cannot be pressed and say why (`web.settings.aspects.change_waits`).
 * A later run of ② Ecosystems is designed in link:../shared/kit.adoc#ecosystems[The Kit, The Ecosystems].
 * A later run of the harnesses offers the new ones and removes the missing ones (<<harnesses>>).
 * A later change of the credential store moves the tokens (link:onboarding-steps-4-7.adoc#store-move[Onboarding, A Later Change Moves the Tokens]).
@@ -303,6 +303,10 @@ Keys of the area `web`; the cleanup's durations use the shared `system.cleanup.d
 |`web.settings.aspects.change`
 |Change
 |Ändere
+
+|`web.settings.aspects.change_waits`
+|Another step is being opened. Wait until it is open.
+|Ein anderer Schritt wird gerade geöffnet. Warte, bis er offen ist.
 
 |`web.settings.aspects.ask_steward`
 |Ask the steward…
