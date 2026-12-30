@@ -537,6 +537,75 @@ test.describe('The one settings view', () => {
       .toBe('settings.choose');
   });
 
+  test('takes a provider out in a later run, and the settings no longer name it (PLAN-UI3-27)', async ({
+    page,
+    request,
+  }) => {
+    await openOnboarding(page, request, 'entry-device-lifecycle');
+    const moved = await request.post(`${MOCK_RUNTIME_URL}/mock/goto/settings.choose`);
+    expect(moved.ok()).toBeTruthy();
+    await page.goto('/settings');
+    await expect(page.locator('[data-aspect="providers"]')).toContainText('GitHub');
+
+    await page.getByTestId('change-aspect-providers').click();
+    await expect(page.getByTestId('provider-toggle-github')).toBeChecked();
+    await page.getByTestId('provider-toggle-sonar').check();
+    await page.getByTestId('provider-toggle-github').uncheck();
+    await page.getByTestId('providers-record').click();
+
+    await expect(page).toHaveURL(/\/settings/);
+    const providers = page.locator('[data-aspect="providers"]');
+    await expect(providers).toContainText('SonarCloud');
+    await expect(providers).not.toContainText('GitHub');
+  });
+
+  test('withdraws the consent of one project and keeps the other project’s (PLAN-UI3-27)', async ({
+    page,
+    request,
+  }) => {
+    await openOnboarding(page, request, 'fully-onboarded');
+    await page.goto('/settings');
+    await page.getByRole('tab', { name: 'Consents' }).click();
+
+    const core = page.locator('li[data-consent-row="inspect_checkout|pm-mcp-core"]');
+    const clients = page.locator('li[data-consent-row="inspect_checkout|pm-mcp-clients"]');
+    await core.getByTestId('withdraw-inspect_checkout').click();
+    await core.getByTestId('withdraw-confirm-inspect_checkout').click();
+
+    await expect(core).toContainText('Withdrawn: you will be asked again next time.');
+    await expect(clients.getByTestId('withdraw-inspect_checkout')).toBeVisible();
+    const settings = await (
+      await request.get(`${MOCK_RUNTIME_URL}/api/v1/machine/settings`)
+    ).text();
+    expect(settings).toContain('pm-mcp-clients');
+  });
+
+  test('follows a device paired elsewhere and the listener turned off elsewhere (PLAN-UI3-27)', async ({
+    page,
+    request,
+  }) => {
+    await openOnboarding(page, request, 'fully-onboarded');
+    await page.goto('/settings');
+    await page.getByRole('tab', { name: 'Access' }).click();
+    await expect(page.getByTestId('listener-status')).toBeVisible();
+
+    const paired = await request.post(`${MOCK_RUNTIME_URL}/mock/broadcast`, {
+      data: {
+        event: 'device.paired',
+        data: { device_id: 'dev-e2e-27', label: 'Firefox on Tablet', paired_from: '192.0.2.27' },
+      },
+    });
+    expect(paired.ok()).toBeTruthy();
+    await expect(page.getByTestId('device-row-dev-e2e-27')).toContainText('Firefox on Tablet');
+
+    const closed = await request.post(`${MOCK_RUNTIME_URL}/mock/broadcast`, {
+      data: { event: 'listener.changed', data: { listener: 'lan', state: 'closed', port: 7420 } },
+    });
+    expect(closed.ok()).toBeTruthy();
+    await expect(page.getByTestId('listener-status')).toHaveText('Network listener: off.');
+    await expect(page.getByTestId('listener-off-button')).toHaveCount(0);
+  });
+
   test('returns from the settings to the route it was opened from', async ({ page, request }) => {
     await openOnboarding(page, request, 'entry-device-lifecycle');
     await page.goto('/projects');

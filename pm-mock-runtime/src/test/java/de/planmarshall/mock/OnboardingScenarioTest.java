@@ -1376,13 +1376,18 @@ class OnboardingScenarioTest {
 
                 var config = client.send(HttpRequest.get("/api/v1/config").withHeader("Authorization", auth));
                 var body = new String(config.body(), StandardCharsets.UTF_8);
-                runtime.goToState("providers.select@later");
-                var again = client.send(HttpRequest.get("/api/v1/onboarding/state").withHeader("Authorization", auth));
+                // The way a client takes: a jump of the control route would seed the engine anew.
+                var again = client.send(HttpRequest.json("POST", "/api/v1/onboarding/step",
+                        "{\"link\":\"reconfigure:providers\"}").withHeader("Authorization", auth));
                 var served = new String(again.body(), StandardCharsets.UTF_8);
+                var settings = client.send(HttpRequest.get("/api/v1/machine/settings").withHeader("Authorization", auth));
+                var aspects = new String(settings.body(), StandardCharsets.UTF_8);
                 assertAll(
                         () -> assertTrue(body.contains("\"sonar\""), body),
                         () -> assertFalse(body.contains("github"), body),
-                        () -> assertTrue(served.contains("\"use\":\"sonar\""), served));
+                        () -> assertTrue(served.contains("\"use\":\"sonar\""), served),
+                        () -> assertTrue(aspects.contains("\"summary\":\"SonarCloud\""), aspects),
+                        () -> assertFalse(aspects.contains("GitHub (gh)"), aspects));
             }
         }
 

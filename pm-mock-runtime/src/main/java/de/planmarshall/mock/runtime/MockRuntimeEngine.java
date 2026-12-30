@@ -439,6 +439,9 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private static final String KEY_PROVIDER = "provider";
     private static final String KEY_PROVIDER_ID = "provider_id";
     private static final String KEY_PROVIDERS = "providers";
+    private static final String PROVIDER_NAME_GITHUB = "GitHub";
+    private static final String PROVIDER_NAME_SONAR = "SonarCloud";
+    private static final String CONST_SONAR = "sonar";
     private static final String KEY_TOKEN_STORED = "token_stored";
     private static final String STATE_PROVIDERS_SELECT = "providers.select";
     private static final String STATE_PROVIDERS_CREDENTIALS = "providers.credentials";
@@ -12154,12 +12157,48 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                         Map.of("role_count", 31)), rolesActs()),
                 withValues(aspectSummary(OnboardingAspect.CREDENTIALS, STORE_NAME_KEYCHAIN, machineCredentialStore),
                         Map.of("store_name", STORE_NAME_KEYCHAIN)),
-                withValues(aspectSummary(OnboardingAspect.PROVIDERS, "GitHub (gh); SonarCloud not available",
-                        CONST_GITHUB),
-                        Map.of(KEY_PROVIDERS, List.of(providerValue(CONST_GITHUB, "GitHub", "gh", true),
-                                providerValue("sonar", "SonarCloud", null, false)))),
+                providersAspect(),
                 aspectSummary(OnboardingAspect.PLANS, "Pull Request \u00b7 Test first \u00b7 key points",
                         String.valueOf(machinePlanDefaults.get(KEY_LANDING))));
+    }
+
+    /**
+     * @return the providers aspect of the settings: the scenario's picture until a later run chose the
+     *         providers, then the ones it recorded
+     */
+    private Map<String, Object> providersAspect() {
+        List<String> recorded;
+        synchronized (onboardingLock) {
+            recorded = machineProviders;
+        }
+        if (recorded.equals(List.of(CONST_GITHUB))) {
+            return withValues(aspectSummary(OnboardingAspect.PROVIDERS, "GitHub (gh); SonarCloud not available",
+                    CONST_GITHUB),
+                    Map.of(KEY_PROVIDERS, List.of(providerValue(CONST_GITHUB, PROVIDER_NAME_GITHUB, "gh", true),
+                            providerValue(CONST_SONAR, PROVIDER_NAME_SONAR, null, false))));
+        }
+        var rows = new ArrayList<Map<String, Object>>();
+        var names = new ArrayList<String>();
+        for (var id : recorded) {
+            var name = providerName(id);
+            names.add(name);
+            rows.add(providerValue(id, name, CONST_GITHUB.equals(id) ? "gh" : null, true));
+        }
+        return withValues(aspectSummary(OnboardingAspect.PROVIDERS, String.join("; ", names),
+                String.join(",", recorded)), Map.of(KEY_PROVIDERS, rows));
+    }
+
+    /**
+     * @param id a provider's id
+     * @return the name the settings show for it, the id itself for one the mock does not know
+     */
+    private static String providerName(String id) {
+        return switch (id) {
+            case CONST_GITHUB -> PROVIDER_NAME_GITHUB;
+            case CONST_SONAR -> PROVIDER_NAME_SONAR;
+            case "gitlab" -> "GitLab";
+            default -> id;
+        };
     }
 
     /** @return the language aspect's summary, as the recorded choice reads */
