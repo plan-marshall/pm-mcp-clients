@@ -32,10 +32,13 @@ test.describe('GrantModal (UC-STA-3)', () => {
     await expect(modal).toHaveAttribute('role', 'dialog');
     await expect(modal).toContainText('cuioss/cui-http');
 
-    // Refusal closes the modal and reports the refusal in the DOM
+    // Refusal closes the modal; the field says what follows from the answer, as a note and no error
     await modal.getByTestId('grant-no').click();
     await expect(modal).not.toBeVisible();
-    await expect(page.getByRole('alert')).toContainText('not granted');
+    await expect(page.getByTestId('issue-panel')).toContainText(
+      'You did not allow reading cuioss/cui-http.',
+    );
+    await expect(page.getByTestId('issue-input')).not.toHaveAttribute('aria-invalid', 'true');
 
     // Reopen and close via Escape
     await page.getByTestId('issue-submit').click();

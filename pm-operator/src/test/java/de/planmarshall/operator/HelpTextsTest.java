@@ -190,7 +190,10 @@ class HelpTextsTest {
                         "config show|--project|projects",
                         "roles show|<role>|roles list",
                         "answer|--action|answer, waive, decline or withdraw",
-                        "project release|<projectId>|projects"})
+                        "project release|<projectId>|projects",
+                        "cleanup|--yes|--delete and of --release --all",
+                        "credentials rotate|<key>|as `config` lists it",
+                        "recipe run|--source|a file or a directory"})
     @DisplayName("an option with a set of values names them, or the command that lists them")
     void namesTheValues(String verb, String name, String expected) {
         var commandLine = root();

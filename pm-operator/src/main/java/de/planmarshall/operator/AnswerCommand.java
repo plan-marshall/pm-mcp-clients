@@ -3128,12 +3128,14 @@ public final class AnswerCommand implements Callable<Integer> {
     }
 
     private void printNoneFitsDone(PrintWriter out, DecisionEnvelope envelope, String locale) {
-        out.println(OperatorStyle.done(MessageCatalogue.format(locale, "operator.decision.none_fits_done", Map.of(
+        // The dialogue's writer removes every sequence, the mark's own too: the text is sanitized here,
+        // and the painted line goes to the writer behind it.
+        var line = TerminalSanitizer.sanitizeLine(MessageCatalogue.format(locale, "operator.decision.none_fits_done", Map.of(
                             ID_KEY, envelope.id(),
                             SCOPE_KEY, scopeSelector(envelope),
                             PROJECT_KEY, projectNoun(envelope, locale)
-        )), OperatorStyle.of(context)));
-        out.flush();
+        )));
+        painted(out, OperatorStyle.done(line, OperatorStyle.of(context)));
     }
 
     /**

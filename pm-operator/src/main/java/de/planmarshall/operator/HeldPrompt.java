@@ -93,6 +93,9 @@ final class HeldPrompt {
     private final AtomicReference<@Nullable Thread> checking = new AtomicReference<>();
     /** Whether a change arrived while a check was asked: one more check follows it then, never a queue of them. */
     private final AtomicBoolean checkOwed = new AtomicBoolean();
+    /** Told each time a change was taken up: its check was started, or is owed to the one still asked. */
+    private Runnable taken = () -> {
+    };
     private final BlockingQueue<Signal> signals = new LinkedBlockingQueue<>();
     /** Whether a change waits to be read, so that a run of events is read once. */
     private final AtomicBoolean changePending = new AtomicBoolean();
@@ -154,8 +157,23 @@ final class HeldPrompt {
      */
     static Outcome askWhileOpen(WorkActionsClient client, String kind, String address, Row row,
                         AtomicReference<@Nullable Map<String, Object>> closing, BooleanSupplier released) {
+        return askWhileOpen(client, kind, address, row, closing, released, () -> {
+        });
+    }
+
+    /**
+     * {@link #askWhileOpen(WorkActionsClient, String, String, Row, AtomicReference, BooleanSupplier)}
+     * with a listener of the changes taken up, for a caller that has to know that a change reached the
+     * prompt before it answers a check.
+     *
+     * @param taken told each time a change was taken up, on the thread that asks
+     * @return the line, or the end of the decision
+     */
+    static Outcome askWhileOpen(WorkActionsClient client, String kind, String address, Row row,
+                        AtomicReference<@Nullable Map<String, Object>> closing, BooleanSupplier released, Runnable taken) {
         Supplier<@Nullable HttpExchange> source = () -> open(client, kind, address);
         var asked = new HeldPrompt(source, row.reader(), row.prompt(), row.prefill(), released);
+        asked.taken = taken;
         asked.readsWithoutStream = false;
         asked.checksAside = true;
         asked.relevant = event -> {
@@ -228,6 +246,7 @@ final class HeldPrompt {
                 if (checksAside) {
                     // A request the runtime does not answer must not keep the line from being read.
                     startCheck();
+                    taken.run();
                 } else if (released.getAsBoolean()) {
                     return;
                 }

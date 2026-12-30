@@ -315,11 +315,13 @@ final class StartDialogue {
             documentsMode();
             return;
         }
+        // A flagged or unscreened source waits until it is accepted, as the runtime lets Continue pass
+        // for no other disposition of it.
         var pendingSource = entry.sources().stream()
                             .filter(source -> source.state() == SourceState.FAILED
                                                 || ((source.state() == SourceState.FLAGGED
                                                 || source.state() == SourceState.UNSCREENED)
-                                                && source.disposition() == null))
+                                                && source.blocksContinue()))
                             .findFirst().orElse(null);
         if (pendingSource != null) {
             resolvePending(pendingSource);
@@ -445,7 +447,7 @@ final class StartDialogue {
         }
         printPreview(preview);
         var keys = PromptKeys.of(prompt.locale()).enter(text("start.local_changes.add", Map.of()))
-                            .key(renderer.key(KEY_NOT_NOW), text("start.local_changes.not_now", Map.of()));
+                            .key(renderer.key(KEY_NOT_NOW), text("start.source.not_now", Map.of()));
         var answer = prompt.askKeys(keys, KEY_STATE_SOURCES, text("start.local_changes.add", Map.of()),
                             entry().entryId(), text("start.local_changes.explain", Map.of()));
         if (PromptKeys.BY_ENTER.equals(answer)) {

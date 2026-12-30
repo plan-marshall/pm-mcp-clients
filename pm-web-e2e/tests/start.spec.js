@@ -77,8 +77,9 @@ test.describe('Web Client Starting Work (UC-STA-1..5)', () => {
     await page.getByTestId('choose-recipe').click();
 
     await expect(page.getByTestId('start-recipe')).toBeVisible();
-    // The recipe step carries one primary act, and it chooses the recipe.
-    await expect(page.locator('.btn--primary')).toHaveCount(1);
+    // No recipe is the main one: every recipe is chosen by an outlined act that names it.
+    await expect(page.locator('.btn--primary')).toHaveCount(0);
+    await expect(page.getByTestId('recipe-choose-code-review')).toHaveText('Use code-review');
     await page.getByTestId('recipe-choose-code-review').click();
     await expect(page.getByTestId('recipe-parameters')).toBeVisible();
     await page.getByTestId('recipe-continue').click();
@@ -208,7 +209,7 @@ test.describe('Web Client Starting Work (UC-STA-1..5)', () => {
 
     const pattern = page.getByTestId('start-no-project');
     await expect(pattern).toBeVisible();
-    await expect(pattern).toContainText('There is no project to start work in');
+    await expect(pattern).toContainText('Which project should the work start in?');
     await expect(pattern.locator('.error-state')).toHaveCount(0);
     // WR2-337: the step has no act for the card's foot, so the card draws no foot and no rule.
     await expect(page.getByTestId('wizard-page-footer')).toBeHidden();

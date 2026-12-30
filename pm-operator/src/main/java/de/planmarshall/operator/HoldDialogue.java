@@ -226,8 +226,7 @@ final class HoldDialogue {
             chosen = null;
             var outcome = applyAct(hold, act);
             var nextHold = outcome.nextHold();
-            if (nextHold == null || (ACT_SHOW_PR.equals(act) && !prompt.asks())) {
-                // An act that only reads sends nothing: where nothing can be asked it is done once it has printed.
+            if (nextHold == null) {
                 return outcome.exitCode();
             }
             hold = nextHold;
@@ -243,8 +242,10 @@ final class HoldDialogue {
 
     private StepOutcome applyAct(HoldRecord hold, String act) throws IOException {
         if (ACT_SHOW_PR.equals(act)) {
-            showPullRequest(hold);
-            return new StepOutcome(0, hold);
+            // An act that only reads sends nothing: where nothing can be asked it is done once it has
+            // printed the pull request. A hold that names none has shown none, so the choice is still owed.
+            var shown = showPullRequest(hold);
+            return new StepOutcome(0, shown && !prompt.asks() ? null : hold);
         }
         if (endsSubject(act)) {
             // Ending the subject is its own end, whichever menu or verb it is chosen in.
@@ -476,14 +477,16 @@ final class HoldDialogue {
         return HoldActs.ABORT.equals(act) || (PLAN.equals(kind) ? HoldActs.END_PLAN : HoldActs.CANCEL_EPIC).equals(act);
     }
 
-    private void showPullRequest(HoldRecord hold) {
+    /** @return whether a pull request was printed: a hold that names none prints the act's label alone */
+    private boolean showPullRequest(HoldRecord hold) {
         var url = hold.pullRequestUrl();
         if (url == null || url.isBlank()) {
             prompt.line("operator.actions.hold.act.show_pr", Map.of());
-            return;
+            return false;
         }
         var clean = OutputSafety.stripControlSequences(url);
         prompt.line("operator.actions.pr_open", Map.of("number", number(clean), "url", clean));
+        return true;
     }
 
     private String actLabel(String act) {
