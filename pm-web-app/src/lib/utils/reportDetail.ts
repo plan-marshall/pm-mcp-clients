@@ -6,7 +6,7 @@
 /** A view a detail names, with the identifier the path carries. */
 export type DetailView =
   | { view: 'completion' | 'plan' | 'epic' | 'project'; id: string }
-  | { view: 'start' | 'cleanup' | 'decisions' };
+  | { view: 'start' | 'cleanup' | 'decisions' | 'system' };
 
 const PREFIX = '/api/v1/';
 
@@ -33,6 +33,8 @@ function segmentsOf(detail: string): string[] {
  */
 export function viewOfDetail(detail: string | null | undefined): DetailView | null {
   const [collection, id, part, question, ...rest] = segmentsOf(detail?.trim() ?? '');
+  // The system itself: where a report of an upgrade leads (reports.adoc, What Reports There Are).
+  if (collection === 'system' && id === undefined) return { view: 'system' };
   if (!collection || !id || rest.length > 0) return null;
   const subject = SUBJECT_VIEWS.get(collection);
   // A decision is shown in the view of its subject, where it has one.

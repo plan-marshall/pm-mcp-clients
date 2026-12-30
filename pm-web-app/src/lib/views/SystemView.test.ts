@@ -5,7 +5,12 @@ import SystemView from './SystemView.svelte';
 import { ruleOf, stylesheetOf } from '../test/stylesheet';
 import { runtimeStore, lifecycleEpochOf, lifecycleFieldsOf } from '../stores/runtime';
 import { makeRuntimeState } from '../test/runtimeState';
-import { apiClient, type SystemSnapshot, type StatusResponse } from '../api/client';
+import {
+  apiClient,
+  type MachineSettingsRecord,
+  type SystemSnapshot,
+  type StatusResponse,
+} from '../api/client';
 import { ClientError } from '../api/errors';
 import { currentLocale, messagesStore } from '../i18n';
 import { reloadDeferred, setReloadDeferred } from '../stores/reloadDeferred';
@@ -574,7 +579,93 @@ describe('SystemView component', () => {
     expect(screen.getByTestId('upgrade-check-list')).toHaveTextContent('1 build runs');
 
     await fireEvent.click(screen.getByRole('button', { name: /Upgrade when done/i }));
-    expect(upgradeSpy).toHaveBeenCalledWith('0.10.0', 'drain');
+    expect(upgradeSpy).toHaveBeenCalledWith('0.10.0', 'drain', false);
+  });
+
+  /**
+   * @param kinds the kinds of the consents the machine remembers
+   * @returns the machine's settings with those consents
+   */
+  function settingsRemembering(kinds: string[]): MachineSettingsRecord {
+    return {
+      revision: 3,
+      aspects: [],
+      consents: kinds.map((kind) => ({ kind, status: 'remembered', remember: true })),
+    } as unknown as MachineSettingsRecord;
+  }
+
+  /** Opens the upgrade's confirmation and returns its remember choice. */
+  async function openUpgradeChoice(): Promise<HTMLInputElement> {
+    render(SystemView);
+    await waitFor(() =>
+      expect(screen.getAllByRole('button', { name: /Upgrade/i }).length).toBeGreaterThan(0),
+    );
+    await fireEvent.click(screen.getAllByRole('button', { name: /Upgrade/i })[0]);
+    await screen.findByTestId('upgrade-consent');
+    const choice = await screen.findByTestId<HTMLInputElement>('upgrade-remember');
+    expect(choice.closest('label')).toHaveTextContent(
+      "Don't ask again: upgrade by itself when no work runs",
+    );
+    return choice;
+  }
+
+  it('offers the remember choice unchecked, and sends it with the upgrade when it is chosen', async () => {
+    vi.spyOn(apiClient, 'getSystemSnapshot').mockResolvedValue(mockSnapshot);
+    vi.spyOn(apiClient, 'getMachineSettings').mockResolvedValue(
+      settingsRemembering(['check_updates']),
+    );
+    const upgradeSpy = vi
+      .spyOn(apiClient, 'upgradeRuntime')
+      .mockResolvedValue({ status: 'started' });
+
+    const choice = await openUpgradeChoice();
+    await waitFor(() => expect(choice).toBeEnabled());
+    expect(choice).not.toBeChecked();
+    expect(screen.getByTestId('upgrade-consent')).not.toHaveTextContent(
+      'Needs the daily check for a newer version, which is off.',
+    );
+    await fireEvent.click(choice);
+    await fireEvent.click(screen.getByRole('button', { name: /Upgrade when done/i }));
+
+    expect(upgradeSpy).toHaveBeenCalledWith('0.10.0', 'drain', true);
+  });
+
+  it('says what the remember choice needs where the check for a newer version is off', async () => {
+    vi.spyOn(apiClient, 'getSystemSnapshot').mockResolvedValue(mockSnapshot);
+    vi.spyOn(apiClient, 'getMachineSettings').mockResolvedValue(
+      settingsRemembering(['scan_harnesses']),
+    );
+    const upgradeSpy = vi
+      .spyOn(apiClient, 'upgradeRuntime')
+      .mockResolvedValue({ status: 'started' });
+
+    const choice = await openUpgradeChoice();
+
+    await waitFor(() => expect(choice).toBeDisabled());
+    expect(choice).not.toBeChecked();
+    expect(screen.getByTestId('upgrade-consent')).toHaveTextContent(
+      'Needs the daily check for a newer version, which is off.',
+    );
+    await fireEvent.click(screen.getByRole('button', { name: /Upgrade when done/i }));
+    expect(upgradeSpy).toHaveBeenCalledWith('0.10.0', 'drain', false);
+  });
+
+  it('starts every confirmation with the remember choice unchecked', async () => {
+    vi.spyOn(apiClient, 'getSystemSnapshot').mockResolvedValue(mockSnapshot);
+    vi.spyOn(apiClient, 'getMachineSettings').mockResolvedValue(
+      settingsRemembering(['check_updates']),
+    );
+
+    const choice = await openUpgradeChoice();
+    await waitFor(() => expect(choice).toBeEnabled());
+    await fireEvent.click(choice);
+    expect(choice).toBeChecked();
+    await fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
+    await waitFor(() => expect(screen.queryByTestId('upgrade-consent')).toBeNull());
+    await fireEvent.click(screen.getAllByRole('button', { name: /Upgrade/i })[0]);
+
+    const again = await screen.findByTestId('upgrade-remember');
+    expect(again).not.toBeChecked();
   });
 
   it('returns the focus to the mounted page heading when the consent closes on Escape', async () => {
@@ -951,7 +1042,7 @@ describe('SystemView component', () => {
       await fireEvent.click(screen.getByRole('radio', { name: /^Now/ }));
       await fireEvent.click(screen.getByRole('button', { name: 'Upgrade now' }));
 
-      expect(upgradeSpy).toHaveBeenCalledWith('0.10.0', 'now');
+      expect(upgradeSpy).toHaveBeenCalledWith('0.10.0', 'now', false);
       expect(await screen.findByTestId('upgrade-failed')).toHaveTextContent(
         'The upgrade to 0.10.0 failed while fetching: Reload the view and choose an act the state offers',
       );

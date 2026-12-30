@@ -211,6 +211,35 @@ const STEPS_OF_CONSENT: Readonly<Record<string, readonly [string] | readonly [st
   verify_providers: ['providers'],
 };
 
+/** The kinds the system view asks: the check for a newer version and the upgrade by itself. */
+const ASKED_IN_THE_SYSTEM_VIEW: ReadonlySet<string> = new Set(['check_updates', 'install_release']);
+
+/** The consents of the kit, which the confirmation of an update or the kit's own choice asks. */
+const ASKED_BY_A_CONFIRMATION: ReadonlySet<string> = new Set([
+  'update_kit_skill',
+  'update_kit_server',
+  'update_project_skill',
+  'check_kit_updates',
+]);
+
+/**
+ * The title of a remembered consent: the title of its kind with the values the kind names, or the
+ * kind's technical name where the catalogue has no title for it. A kind this client does not know
+ * yet is listed that way, so it can still be withdrawn (consents.adoc, The Remembered Consents).
+ *
+ * @param consent the remembered consent, by its kind and its project
+ * @param catalogue the catalogue's lookup
+ * @returns the title, in the catalogue's words, or the wire name of the kind
+ */
+export function consentTitle(
+  consent: { kind: string; project?: string | null },
+  catalogue: Catalogue,
+): string {
+  const key = `common.consent.kind.${consent.kind}`;
+  if (!catalogue.has(key)) return consent.kind;
+  return consent.project ? catalogue.t(key, { project: consent.project }) : catalogue.t(key);
+}
+
 /**
  * Where a withdrawn consent is asked again, the `{where}` of `common.consent.withdraw.asked_again`:
  * the step or the two steps of the machine's setup whose consent states ask its kind, the setup of its project for
@@ -224,10 +253,14 @@ export function consentAskedIn(
   consent: { kind: string; project?: string | null },
   catalogue: Catalogue,
 ): string {
+  // The confirmation of an update asks these, not a step and not the setup of a project.
+  if (ASKED_BY_A_CONFIRMATION.has(consent.kind)) {
+    return catalogue.t('web.settings.consents.where.state');
+  }
   if (consent.project) {
     return catalogue.t('web.settings.consents.where.project', { project: consent.project });
   }
-  if (consent.kind === 'check_updates') {
+  if (ASKED_IN_THE_SYSTEM_VIEW.has(consent.kind)) {
     return catalogue.t('web.settings.consents.where.system');
   }
   const steps = STEPS_OF_CONSENT[consent.kind];

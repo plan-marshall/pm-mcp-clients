@@ -4387,14 +4387,26 @@ export class ApiClient {
     await this.send('DELETE', '/api/v1/runtime/stop', undefined, signal);
   }
 
+  /**
+   * Starts the upgrade the operator confirmed.
+   *
+   * @param version the version to upgrade to, where the caller names one
+   * @param when whether it waits for what runs or stops it now
+   * @param remember whether the operator chose _Don't ask again_: the runtime then remembers the
+   *                 consent `install_release` and upgrades by itself from then on (system.adoc,
+   *                 Confirming the Upgrade)
+   */
   public async upgradeRuntime(
     version?: string,
     when: 'drain' | 'now' = 'drain',
+    remember = false,
   ): Promise<{ status: string }> {
     const body: Record<string, unknown> = {
       when,
     };
     if (version) body['version'] = version;
+    // Only the choice is sent: without it the route remembers nothing.
+    if (remember) body['remember'] = true;
     return this.request<{ status: string }>('POST', '/api/v1/operator/runtime/upgrade', body);
   }
 
