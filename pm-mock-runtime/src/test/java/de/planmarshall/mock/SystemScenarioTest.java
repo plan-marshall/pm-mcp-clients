@@ -13,6 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -34,6 +35,11 @@ import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.http.SseEvent;
 import de.planmarshall.api.http.UnixSocketHttpClient;
 import de.planmarshall.api.json.JsonTree;
+import de.planmarshall.api.onboarding.ConsentKind;
+import de.planmarshall.api.onboarding.ConsentRecord;
+import de.planmarshall.api.onboarding.MachineSettingsRecord;
+import de.planmarshall.api.onboarding.MachineSettingsUpdateRequest;
+import de.planmarshall.api.report.ReportsPage;
 import de.planmarshall.api.system.CleanupJob;
 import de.planmarshall.api.system.CleanupJobState;
 import de.planmarshall.api.system.RuntimeLifecycleState;
@@ -400,6 +406,106 @@ class SystemScenarioTest {
                 var status = JsonTree.asObject(JsonTree.parse(resStatus.bodyText()));
                 assertEquals("running", status.get("lifecycle_state"));
             }
+        }
+    }
+
+    private static final String SETTINGS = "/api/v1/machine/settings";
+    private static final String UPGRADE = "/api/v1/operator/runtime/upgrade";
+    private static final String UPDATES_STATE = StandardScenarios.REPORTS_AND_SYSTEM + "#system.updates";
+
+    private static List<String> consentKinds(UnixSocketHttpClient client, String auth) throws IOException {
+        var res = client.send(HttpRequest.get(SETTINGS).withHeader("Authorization", auth));
+        assertEquals(200, res.status());
+        return MachineSettingsRecord.fromJson(res.bodyText()).consents().stream().map(ConsentRecord::kind).toList();
+    }
+
+    @Test
+    @DisplayName("an upgrade confirmed with remember leaves install_release in the remembered consents, and withdrawing removes it")
+    void shouldRememberTheConsentOfAnUpgradeConfirmedWithTheChoice() throws Exception {
+        try (var runtime = MockRuntime.start(StandardScenarios.SYSTEM)) {
+            var client = new UnixSocketHttpClient(runtime.socketPath());
+            var auth = "Bearer " + runtime.token();
+            assertFalse(consentKinds(client, auth).contains("install_release"));
+
+            var upgrade = client.send(HttpRequest.post(UPGRADE).withHeader("Authorization", auth)
+                    .withBody(JsonTree.write(Map.of("version", "0.10.0", "when", "drain", "remember", true))));
+
+            assertEquals(200, upgrade.status());
+            assertTrue(consentKinds(client, auth).contains("install_release"),
+                    "the consent is remembered with the upgrade");
+            var revision = MachineSettingsRecord.fromJson(
+                    client.send(HttpRequest.get(SETTINGS).withHeader("Authorization", auth)).bodyText()).revision();
+
+            var withdrawn = client.send(HttpRequest.json("PUT", SETTINGS,
+                    MachineSettingsUpdateRequest.withdrawConsent(ConsentKind.INSTALL_RELEASE, revision).toJson())
+                    .withHeader("Authorization", auth));
+
+            assertEquals(200, withdrawn.status());
+            assertFalse(consentKinds(client, auth).contains("install_release"),
+                    "a withdrawn consent is not remembered");
+        }
+    }
+
+    @Test
+    @DisplayName("an upgrade confirmed without the choice remembers nothing")
+    void shouldRememberNothingWithoutTheChoice() throws Exception {
+        try (var runtime = MockRuntime.start(StandardScenarios.SYSTEM)) {
+            var client = new UnixSocketHttpClient(runtime.socketPath());
+            var auth = "Bearer " + runtime.token();
+            var before = consentKinds(client, auth);
+
+            var upgrade = client.send(HttpRequest.post(UPGRADE).withHeader("Authorization", auth)
+                    .withBody(JsonTree.write(Map.of("version", "0.10.0", "when", "drain"))));
+
+            assertEquals(200, upgrade.status());
+            assertEquals(before, consentKinds(client, auth));
+        }
+    }
+
+    @Test
+    @DisplayName("the state of unattended updates lists a consent of an unknown kind beside the consents to updates, and withdraws it by its wire name")
+    void shouldServeAndWithdrawAConsentOfAnUnknownKind() throws Exception {
+        try (var runtime = MockRuntime.start(UPDATES_STATE)) {
+            var client = new UnixSocketHttpClient(runtime.socketPath());
+            var auth = "Bearer " + runtime.token();
+            var res = client.send(HttpRequest.get(SETTINGS).withHeader("Authorization", auth));
+            var settings = MachineSettingsRecord.fromJson(res.bodyText());
+            assertEquals(List.of("check_updates", "update_kit_skill", "update_project_skill", "sync_calendar"),
+                    settings.consents().stream().map(ConsentRecord::kind).toList());
+            assertEquals("api-sheriff", settings.consents().get(2).project());
+            assertFalse(settings.aspects().isEmpty(), "the record's other values are read with it");
+
+            var withdrawn = client.send(HttpRequest.json("PUT", SETTINGS,
+                    MachineSettingsUpdateRequest.withdrawConsent("sync_calendar", settings.revision()).toJson())
+                    .withHeader("Authorization", auth));
+
+            assertEquals(200, withdrawn.status());
+            assertEquals(List.of("check_updates", "update_kit_skill", "update_project_skill"),
+                    consentKinds(client, auth));
+        }
+    }
+
+    @Test
+    @DisplayName("the state of unattended updates serves the reports of an update, an upgrade and a failed upgrade with its reason")
+    void shouldServeTheReportsOfUnattendedUpdates() throws Exception {
+        try (var runtime = MockRuntime.start(UPDATES_STATE)) {
+            var client = new UnixSocketHttpClient(runtime.socketPath());
+            var auth = "Bearer " + runtime.token();
+
+            var res = client.send(HttpRequest.get("/api/v1/reports").withHeader("Authorization", auth));
+
+            assertEquals(200, res.status());
+            var items = ReportsPage.fromJson(res.bodyText()).items();
+            assertEquals(List.of("system.upgraded", "system.upgraded", "project.onboarded", "kit.updated"),
+                    items.stream().map(item -> item.kind().value()).toList());
+            assertEquals(List.of("The upgrade to 0.10.0 failed: the release is not attested",
+                            "PM-MCP upgraded to 0.9.1", "pm-mcp-core is onboarded", "Fancy MCP updated to 1.04"),
+                    items.stream().map(item -> item.localizedSubject("en")).toList());
+            assertEquals("Das Upgrade auf 0.10.0 ist fehlgeschlagen: the release is not attested",
+                    items.getFirst().localizedSubject("de"));
+            assertEquals("/api/v1/system", items.getFirst().detail());
+            assertEquals("/api/v1/system", items.get(1).detail());
+            assertNull(items.getLast().detail(), "kit.updated leads nowhere until the kit is built");
         }
     }
 }

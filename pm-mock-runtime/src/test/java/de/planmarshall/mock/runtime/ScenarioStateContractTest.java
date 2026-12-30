@@ -125,7 +125,9 @@ class ScenarioStateContractTest {
             "reports.completion-landed",
             "reports.completion-nothing",
             "reports.completion-aborted",
-            "reports.completion-failed");
+            "reports.completion-failed",
+            // The runtime runs as in the start state; what differs is what it remembers and reports.
+            "system.updates");
 
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {StandardScenarios.RUNNING_WORK, StandardScenarios.PROJECTS_AND_START,

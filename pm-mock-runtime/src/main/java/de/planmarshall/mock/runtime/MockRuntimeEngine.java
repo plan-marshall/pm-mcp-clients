@@ -708,6 +708,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private static final String ERR_LOOPBACK_ONLY = "loopback_only";
     private static final String FIELD_SCOPE_KIND = "kind";
     private static final String CONSENT_PREFIX = "consent:";
+    /** The remembered consents a state declares for the machine's settings, in its runtime fixture. */
+    private static final String FIXTURE_CONSENTS = "consents";
     /** The word for a consent that was remembered, in a summary and in a settings change. */
     private static final String VALUE_REMEMBERED = "remembered";
     private static final String CREDENTIAL_PREFIX = "credential:";
@@ -11013,10 +11015,18 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             machineCleanupDurations.put(KEY_UNENROLLED_AFTER_DAYS, 30);
             machineCleanupDurations.put(KEY_REMIND_AFTER_DAYS, 3);
             machineRememberedConsents.clear();
-            machineRememberedConsents.add(rememberedConsent(ConsentKind.SCAN_HARNESSES.wireValue(),
-                    KEY_TERMINAL, "2026-10-12T09:00:00Z"));
-            machineRememberedConsents.add(rememberedConsent(ConsentKind.PROBE_HARNESS_LOGIN.wireValue(),
-                    "Firefox", "2026-10-12T09:12:00Z"));
+            var fixture = startRuntimeFixture();
+            if (fixture != null && fixture.containsKey(FIXTURE_CONSENTS)) {
+                // A state that declares its remembered consents says all of them, also one of a kind
+                // this contract does not know, which the clients list by its wire name.
+                fixtureObjects(fixture, FIXTURE_CONSENTS)
+                        .forEach(consent -> machineRememberedConsents.add(new LinkedHashMap<>(consent)));
+            } else {
+                machineRememberedConsents.add(rememberedConsent(ConsentKind.SCAN_HARNESSES.wireValue(),
+                        KEY_TERMINAL, "2026-10-12T09:00:00Z"));
+                machineRememberedConsents.add(rememberedConsent(ConsentKind.PROBE_HARNESS_LOGIN.wireValue(),
+                        "Firefox", "2026-10-12T09:12:00Z"));
+            }
             machineCredentials.clear();
             machineCredentials.add(acceptingKinds(credential(CONST_GITHUB, "GitHub", "fine-grained", 9, false),
                     List.of("fine-grained", "classic")));
@@ -12219,10 +12229,9 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     }
 
     private void applyConsentWithdrawal(String key) {
-        var kind = ConsentKind.fromWire(key.substring(CONSENT_PREFIX.length()));
-        if (kind != null) {
-            machineRememberedConsents.removeIf(c -> kind.wireValue().equals(c.get("kind")));
-        }
+        // By the wire name, so a consent of a kind this contract does not know can be withdrawn too.
+        var kind = key.substring(CONSENT_PREFIX.length());
+        machineRememberedConsents.removeIf(c -> kind.equals(c.get("kind")));
     }
 
     private String currentMachineValue(String key) {
@@ -13666,7 +13675,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             return true;
         }
         if (METHOD_POST.equals(method) && "/api/v1/operator/runtime/upgrade".equals(path)) {
-            handlePostUpgradeRuntime(request, response);
+            handlePostUpgradeRuntime(request, response, isWeb);
             return true;
         }
         if (METHOD_DELETE.equals(method) && "/api/v1/operator/runtime/upgrade".equals(path)) {
@@ -14127,8 +14136,16 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 "detail", OperatorText.ofKey(key).toMap());
     }
 
-    private void handlePostUpgradeRuntime(MockHttpRequest request, MockHttpResponse response) throws IOException {
+    /**
+     * Starts the operator's upgrade. A request that carries {@code remember: true} remembers the consent
+     * {@code install_release} with the channel that sent it
+     * (runtime-lifecycle/01-startup-recovery-drain.adoc#unattended-upgrade); without it nothing is
+     * remembered.
+     */
+    private void handlePostUpgradeRuntime(MockHttpRequest request, MockHttpResponse response, boolean isWeb)
+            throws IOException {
         String targetVersion = RUNTIME_VERSION;
+        var remember = false;
         if (request.body().length > 0) {
             try {
                 var parsed = JsonTree.asObject(JsonTree.parse(request.body()));
@@ -14137,11 +14154,16 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                     if (v != null && !v.isBlank()) {
                         targetVersion = v;
                     }
+                    remember = Boolean.TRUE.equals(JsonTree.bool(parsed, "remember"));
                 }
             }
             catch (IOException _) {
                 // A body the parser refuses leaves the defaults in place.
             }
+        }
+        if (remember) {
+            // Before the system lock and never under it: the consents are the onboarding lock's.
+            rememberConsent(ConsentKind.INSTALL_RELEASE, null, consentChannel(isWeb));
         }
         synchronized (systemLock) {
             lifecycleState = RuntimeLifecycleState.UPGRADING;
