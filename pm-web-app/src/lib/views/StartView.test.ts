@@ -3197,6 +3197,38 @@ describe('the identity mark of an epic’s start', () => {
     await vi.waitFor(() => expect(leavingAsks()).toBe(true));
   });
 
+  it('asks before a free pair the person took by its button is lost, and not for the refusal alone', async () => {
+    const { act } = arrangeReady();
+    act.mockRejectedValueOnce(
+      Object.assign(new Error('identity_mark_in_use'), {
+        status: 409,
+        body: {
+          error: 'identity_mark_in_use',
+          holder: 'Relay Health',
+          pair: 'RH',
+          free_pairs: ['RA', 'RD'],
+        },
+      }),
+    );
+    render(StartView, { projectId: PROJECT, kind: 'epic' });
+    await vi.waitFor(() => expect(lettersField('ready-mark-field')).toHaveValue('RH'));
+    const leavingAsks = (): boolean => {
+      const leaving = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(leaving);
+      return leaving.defaultPrevented;
+    };
+    await fireEvent.click(screen.getByTestId('ready-start'));
+    const field = screen.getByTestId('ready-mark');
+    const take = await within(field).findByRole('button', { name: 'Take RA' });
+    // The refusal changed nothing the person wrote: the fields still hold the proposal.
+    expect(leavingAsks()).toBe(false);
+
+    await fireEvent.click(take);
+
+    await vi.waitFor(() => expect(lettersField('ready-mark-field')).toHaveValue('RA'));
+    await vi.waitFor(() => expect(leavingAsks()).toBe(true));
+  });
+
   it('asks before a colour of the mark the person picked is lost', async () => {
     arrangeReady();
     render(StartView, { projectId: PROJECT, kind: 'epic' });

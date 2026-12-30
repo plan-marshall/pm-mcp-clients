@@ -1,14 +1,15 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { registerShortcut } from '../components/shortcuts';
   import { t, currentLocale, hasMessage } from '../i18n';
   import { formatTime } from '../display/format';
   import { displayState, stateTone } from '../display';
-  import { epicPlans, runningPlanCount } from '../display/projectCounts';
+  import { epicPlans, runningPlanCount, runningWorkText } from '../display/projectCounts';
   import { writeAddress } from '../navigation/history';
   import { pathForRoute, designerLevelOfWireLevel } from '../routes';
   import {
     navigateTo,
+    openAddress,
     openProjectOnboarding,
     openEndedPlanView,
     openEpicView,
@@ -37,11 +38,13 @@
   import Skeleton from '../components/Skeleton.svelte';
   import TriagePage, { type Level } from '../templates/TriagePage.svelte';
   import ConfirmDialog from '../components/ConfirmDialog.svelte';
+  import Dialog from '../components/Dialog.svelte';
   import TextArea from '../components/TextArea.svelte';
   import { actsFor, type ActSpec } from '../actions/byState';
   import ActionBar, { type ActionBarAct } from '../components/ActionBar.svelte';
   import { actFailureText, errorCodeOf } from '../api/errors';
   import { refreshesProjectView } from '../stores/refreshEvents';
+  import { browserStorage } from '../utils/storage';
   import {
     apiClient,
     type ProjectExplorer,
@@ -51,6 +54,7 @@
     type ProjectSettingsRecord,
     type ProjectSettingsValue,
     type ProjectDetailResponse,
+    type IdentityMarkRecord,
     type EndedWorkPage,
     type ProjectOnboardingState,
     type WorkflowUnit,
@@ -98,11 +102,21 @@
     ];
   });
 
-  let filter = $state('');
-  let sortBy = $state<'name' | 'most_used'>('name');
+  /** The keys this browser remembers the list's filter and sort under (`project-explorer.adoc`, #marks). */
+  const FILTER_KEY = 'pm_projects_filter';
+  const SORT_KEY = 'pm_projects_sort';
+
+  let filter = $state(remembered(FILTER_KEY) ?? '');
+  let sortBy = $state<'name' | 'most_used'>(
+    remembered(SORT_KEY) === 'most_used' ? 'most_used' : 'name',
+  );
+  /** What the live region says of the favourite moved last; empty until one was moved. */
+  let movedNotice = $state('');
 
   // Favourites ordering: the id being dragged, and whether a write is in flight.
   let dragId = $state<string | null>(null);
+  /** The list of the favourites, in which a moved one takes the focus again. */
+  let favouriteList = $state<HTMLUListElement>();
   let isReordering = $state(false);
   let reorderError = $state('');
 
@@ -110,10 +124,34 @@
   let releaseReason = $state('');
   let isReleasing = $state(false);
   let releaseError = $state<string | null>(null);
+  /** What the project to release holds beside its running work: its starts not finished. */
+  let releaseWork = $state<ProjectDetailResponse | null>(null);
+
+  /**
+   * The plans and epics a release ends: what the list counts for the project, or what the refusal of
+   * its unenrolment has just read, which is newer than the list.
+   */
+  let releaseRunning = $state({ plans: 0, epics: 0 });
+  /**
+   * The act that opened a question of release or unenrolment. Every dialogue of that question, the
+   * refusal and the release that follows it included, gives the focus back to it.
+   */
+  let questionOpener: HTMLElement | null = null;
+  /** The opening of the release's question whose read is awaited; a close or a new one moves it. */
+  let releaseOpening = 0;
+  /** The same for the refusal of an unenrolment. */
+  let refusalOpening = 0;
 
   let unenrolTarget = $state<EnrolledProject | null>(null);
   let isUnenrolling = $state(false);
   let unenrolError = $state<string | null>(null);
+  /**
+   * The project whose unenrolment the runtime refused because work runs in it: the question gives
+   * way to the dialogue that lists that work (`project-explorer.adoc`, #release).
+   */
+  let unenrolRefused = $state<EnrolledProject | null>(null);
+  /** What runs in that project, once it is read; the dialogue names the way out without it too. */
+  let refusedWork = $state<ProjectDetailResponse | null>(null);
 
   let abandonTarget = $state<BeingAddedProject | null>(null);
   let isAbandoning = $state(false);
@@ -128,15 +166,24 @@
   let isLoadingEnded = $state(false);
   let endedError = $state<string | null>(null);
   let showEnded = $state(false);
-  /** The ended work's page the page shows; the API's `has_older` carries it on. */
-  let endedPage = $state(1);
   /**
-   * The generation of the page's reads: a response that belongs to a project the operator has left
-   * never lands under another project's heading.
+   * The generation of the page: it moves only when another project takes the page, so an answer
+   * that belongs to a project the operator has left never lands under another project's heading.
+   * A read again of the same project retires neither a read of its ended work nor the answer to a
+   * write.
    */
   let pageGeneration = 0;
-  /** Whether the operator asked for the ended work while opening the project from the list. */
-  let pendingEnded = false;
+  /** The read of the project's record asked last: of two that overlap, the later one is shown. */
+  let detailRead = 0;
+  /** The read of a page of ended work asked last. */
+  let endedRead = 0;
+  /** The page of ended work whose read failed last, which _Try again_ reads. */
+  let endedFailedPage = 1;
+  /**
+   * The project whose ended work the operator asked for while opening it from the list. It names
+   * the project, so an opening that a form held back leaves no wish behind for another project.
+   */
+  let pendingEnded: string | null = null;
 
   let settings = $state<ProjectSettingsRecord | null>(null);
   let settingsLoading = $state(false);
@@ -146,6 +193,18 @@
   let settingsDrafts = $state<Record<string, string>>({});
   let savingAspects = $state<string[]>([]);
   let settingsConflict = $state<ProjectSettingsConflict | null>(null);
+  /**
+   * The values that were settled (saved, or given up for the other client's) while the read after
+   * them failed: each field still takes the stored value at the next read that succeeds, unless
+   * the operator typed into it again meanwhile.
+   */
+  const owedFields = new Set<string>();
+  /**
+   * The values as they were last read: what the fields were typed over. It outlives a read that
+   * fails, which takes `settings` away, so the edits are still told from the stored values at the
+   * read that succeeds, after any number of failures.
+   */
+  let settingsBase: ProjectSettingsRecord | null = null;
   /** A write that landed while the panel could not read its values again: a refresh failure only. */
   let settingsRefreshError = $state<string | null>(null);
 
@@ -181,6 +240,12 @@
       return true;
     });
   });
+
+  /** The record of the project the page shows, once it was read: a read again keeps it on screen. */
+  const shownDetail = $derived(detail?.project_id === requestedProjectId ? detail : null);
+
+  /** What the quiet line of a read again says: nothing while no read again runs. */
+  const refreshingText = $derived(isLoadingDetail && shownDetail ? $t('project.page.loading') : '');
 
   const selectedProject = $derived.by(() => {
     if (!requestedProjectId) return null;
@@ -241,6 +306,48 @@
     return copy;
   });
 
+  /**
+   * @param key a key of this browser's storage
+   * @returns what it holds, or `null` where the browser hands out no storage
+   */
+  function remembered(key: string): string | null {
+    try {
+      return browserStorage()?.getItem(key) ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Keeps one choice of the list for the next visit; a browser without storage keeps none.
+   *
+   * @param key the key of the choice
+   * @param value what the operator chose
+   */
+  function remember(key: string, value: string): void {
+    try {
+      browserStorage()?.setItem(key, value);
+    } catch {
+      // The choice stands for this visit.
+    }
+  }
+
+  /**
+   * @param value the text of the filter
+   */
+  function setFilter(value: string): void {
+    filter = value;
+    remember(FILTER_KEY, value);
+  }
+
+  /**
+   * @param value the chosen order of all projects
+   */
+  function setSort(value: string): void {
+    sortBy = value === 'most_used' ? 'most_used' : 'name';
+    remember(SORT_KEY, sortBy);
+  }
+
   async function loadExplorer() {
     isLoading = true;
     errorMessage = null;
@@ -279,14 +386,20 @@
     pageProjectId = projectId;
     // A newer project owns the page: every read and the operator's edits belong to it alone.
     pageGeneration += 1;
+    detailRead += 1;
+    endedRead += 1;
     detail = null;
+    isLoadingDetail = false;
     endedWork = null;
     endedError = null;
-    endedPage = 1;
-    const wantedEnded = pendingEnded;
+    isLoadingEnded = false;
+    const wantedEnded = projectId !== null && pendingEnded === projectId;
     showEnded = wantedEnded;
-    pendingEnded = false;
+    pendingEnded = null;
     settings = null;
+    settingsBase = null;
+    owedFields.clear();
+    settingsDrafts = {};
     settingsConflict = null;
     settingsError = '';
     settingsNotice = '';
@@ -315,22 +428,22 @@
    * @param projectId the project
    */
   async function loadProjectPage(projectId: string): Promise<void> {
-    const generation = ++pageGeneration;
+    const read = ++detailRead;
     isLoadingDetail = true;
     detailError = null;
     try {
       const loaded = await apiClient.getProjectDetail(projectId);
-      if (generation !== pageGeneration) return;
+      if (read !== detailRead) return;
       detail = loaded;
     } catch (err: unknown) {
-      if (generation !== pageGeneration) return;
+      if (read !== detailRead) return;
       // A read again of the project on screen that fails keeps what the last one brought: the
       // Setup tab's mark fields, with what the person typed in them, do not vanish for an event
       // that only asked to read again. The failure is said where the work is listed.
       if (detail?.project_id !== projectId) detail = null;
       detailError = errorCodeOf(err);
     } finally {
-      if (generation === pageGeneration) isLoadingDetail = false;
+      if (read === detailRead) isLoadingDetail = false;
     }
   }
 
@@ -352,12 +465,7 @@
     try {
       const loaded = await apiClient.getProjectSettings(projectId);
       if (generation !== setupGeneration) return;
-      settings = loaded;
-      const drafts: Record<string, string> = {};
-      for (const value of loaded.values) {
-        drafts[value.aspect] = value.value ?? '';
-      }
-      settingsDrafts = drafts;
+      takeValues(loaded);
     } catch (err: unknown) {
       if (generation !== setupGeneration) return;
       settings = null;
@@ -407,7 +515,11 @@
    */
   function openProjectTab(projectId: string, tab: 'work' | 'setup'): void {
     if (requestedProjectId !== projectId) {
-      pushRoute('project', { projectId });
+      // One address, tab included: a form that holds the leaving back keeps the page that stays
+      // as it is, and on Leave the project opens on this tab. The page reads what the tab shows
+      // once it is the project's.
+      openAddress({ route: 'project', projectId, tab });
+      return;
     }
     selectObjectTab(tab);
     if (tab === 'setup' && settings === null) {
@@ -422,21 +534,31 @@
    * @param page the page to read, 1-based
    */
   async function loadEndedWork(projectId: string, page = 1): Promise<void> {
-    const generation = pageGeneration;
+    const read = ++endedRead;
     isLoadingEnded = true;
     endedError = null;
     try {
       const loaded = await apiClient.getEndedWork(projectId, page);
-      if (generation !== pageGeneration) return;
+      if (read !== endedRead) return;
       endedWork = loaded;
-      endedPage = page;
     } catch (err: unknown) {
-      if (generation !== pageGeneration) return;
-      endedWork = null;
+      if (read !== endedRead) return;
+      // The page that was read stays; the failure names the page to read again.
+      endedFailedPage = page;
       endedError = errorCodeOf(err);
     } finally {
-      if (generation === pageGeneration) isLoadingEnded = false;
+      if (read === endedRead) isLoadingEnded = false;
     }
+  }
+
+  /**
+   * Turns the ended work one page, to the newer or to the older one.
+   *
+   * @param step `-1` for the newer page, `1` for the older one
+   */
+  function turnEndedPage(step: -1 | 1): void {
+    if (!requestedProjectId || !endedWork) return;
+    void loadEndedWork(requestedProjectId, endedWork.page + step);
   }
 
   /**
@@ -483,7 +605,7 @@
     releaseError = null;
     try {
       await apiClient.releaseProject(releaseTarget.project_id, releaseReason.trim() || undefined);
-      releaseTarget = null;
+      closeRelease();
       releaseReason = '';
       await loadExplorer();
     } catch (err: unknown) {
@@ -508,16 +630,130 @@
     } catch (err: unknown) {
       // The refusal's own code is what tells the two cases apart; it is never printed.
       if (errorCodeOf(err) === 'scope_active') {
-        unenrolError =
-          $t('project.release.refused', { project: target.display_name }) +
-          '. ' +
-          $t('project.release.refused_hint');
+        unenrolTarget = null;
+        void openUnenrolRefused(target);
       } else {
         unenrolError = actFailureText(err, $t('project.release.unenrol_failed'));
       }
     } finally {
       isUnenrolling = false;
     }
+  }
+
+  /**
+   * Opens the dialogue of an unenrolment that was refused while work runs, and reads that work.
+   *
+   * @param project the project that keeps its enrolment
+   */
+  async function openUnenrolRefused(project: EnrolledProject): Promise<void> {
+    const opening = ++refusalOpening;
+    unenrolRefused = project;
+    refusedWork = null;
+    try {
+      const work = await apiClient.getProjectDetail(project.project_id);
+      // The answer belongs to the opening that asked: one closed, or opened anew also for the same
+      // project, takes none.
+      if (opening === refusalOpening) refusedWork = work;
+    } catch {
+      // The dialogue stands without the list: its sentence and Release the project… are the way out.
+    }
+  }
+
+  /** Closes the refusal of an unenrolment; an answer still on its way belongs to nothing. */
+  function closeUnenrolRefused(): void {
+    refusalOpening += 1;
+    unenrolRefused = null;
+  }
+
+  /** Closes the question of a release; an answer still on its way belongs to nothing. */
+  function closeRelease(): void {
+    releaseOpening += 1;
+    releaseTarget = null;
+  }
+
+  /** Leaves the refusal for the release of the same project, which ends the work that runs. */
+  function releaseRefusedProject(): void {
+    const project = unenrolRefused;
+    const work = refusedWork;
+    closeUnenrolRefused();
+    if (project) askRelease(project, { seen: work });
+  }
+
+  /**
+   * Opens the confirmation of an unenrolment.
+   *
+   * @param project the project to unenrol
+   */
+  function askUnenrol(project: EnrolledProject): void {
+    questionOpener = document.activeElement as HTMLElement | null;
+    // Another question opens: what an earlier dialogue still reads belongs to nothing.
+    refusalOpening += 1;
+    releaseOpening += 1;
+    unenrolTarget = project;
+    unenrolError = null;
+  }
+
+  /**
+   * Opens the confirmation of a release.
+   *
+   * @param project the project to release
+   * @param follows given where the release follows a refused unenrolment: the question stays the
+   *   one its act opened, whether the refusal could read the running work (`seen`) or not; what
+   *   it read is newer than the list's counts
+   */
+  function askRelease(
+    project: EnrolledProject,
+    follows?: { seen: ProjectDetailResponse | null },
+  ): void {
+    if (follows === undefined) questionOpener = document.activeElement as HTMLElement | null;
+    const seen = follows?.seen ?? null;
+    releaseRunning = seen
+      ? runningOf(seen)
+      : { plans: project.active_plans_count, epics: project.active_epics_count };
+    releaseTarget = project;
+    releaseReason = '';
+    releaseError = null;
+    void readReleaseWork(project);
+  }
+
+  /**
+   * @param work the record of a project as it was just read
+   * @returns the plans and epics that run in it
+   */
+  function runningOf(work: ProjectDetailResponse): { plans: number; epics: number } {
+    return { plans: work.plans.length, epics: work.epics.length };
+  }
+
+  /**
+   * Reads what a release ends beside the running work the list counts: the starts not finished.
+   * The question stands without that line where the read fails.
+   *
+   * @param project the project to release
+   */
+  async function readReleaseWork(project: EnrolledProject): Promise<void> {
+    const opening = ++releaseOpening;
+    releaseWork = detail?.project_id === project.project_id ? detail : null;
+    try {
+      const work = await apiClient.getProjectDetail(project.project_id);
+      // The answer belongs to the opening that asked: one closed, or opened anew also for the same
+      // project, takes none.
+      if (opening !== releaseOpening) return;
+      releaseWork = work;
+      // It is newer than the list's counts and than what a refusal read before it.
+      releaseRunning = runningOf(work);
+    } catch {
+      // The lines the list's own counts give still stand.
+    }
+  }
+
+  /**
+   * Opens the confirmation of abandoning a project that is being added.
+   *
+   * @param being the run to abandon
+   */
+  function askAbandon(being: BeingAddedProject): void {
+    abandonTarget = being;
+    abandonError = null;
   }
 
   async function handleConfirmAbandon() {
@@ -542,13 +778,32 @@
    * @param fromIndex the favourite's current index
    * @param toIndex the index it takes
    */
-  function moveFavourite(fromIndex: number, toIndex: number): void {
-    if (!explorer || isReordering) return;
-    if (fromIndex === toIndex || fromIndex < 0 || toIndex < 0) return;
+  function moveFavourite(fromIndex: number, toIndex: number): EnrolledProject | null {
+    if (!explorer || isReordering) return null;
+    if (fromIndex === toIndex || fromIndex < 0 || toIndex < 0) return null;
     const next = [...explorer.favourites];
     const [moved] = next.splice(fromIndex, 1);
     next.splice(toIndex, 0, moved);
+    movedNotice = $t('project.explorer.moved', {
+      project: moved.display_name,
+      place: toIndex + 1,
+      total: next.length,
+    });
     void persistFavouriteOrder(next);
+    return moved;
+  }
+
+  /**
+   * Puts the focus back on the title of a favourite the keyboard moved: the list moves the row's
+   * nodes, and a moved node loses the focus it held.
+   *
+   * @param projectId the favourite that was moved
+   */
+  async function focusFavourite(projectId: string): Promise<void> {
+    await tick();
+    const rows = favouriteList?.querySelectorAll<HTMLElement>('[data-favourite]') ?? [];
+    const row = [...rows].find((candidate) => candidate.dataset.favourite === projectId);
+    row?.querySelector<HTMLElement>('.row-link__title')?.focus();
   }
 
   /**
@@ -571,7 +826,8 @@
     const neighbour = index + delta;
     if (neighbour < 0 || neighbour >= explorer.favourites.length) return;
     event.preventDefault();
-    moveFavourite(index, neighbour);
+    const moved = moveFavourite(index, neighbour);
+    if (moved) void focusFavourite(moved.project_id);
   }
 
   /**
@@ -618,6 +874,8 @@
       await apiClient.reorderFavouriteProjects(next.map((project) => project.project_id));
     } catch {
       explorer = previous;
+      // The favourite is back at its old place: the place announced for it is no longer true.
+      movedNotice = '';
       reorderError = $t('project.explorer.reorder_failed');
     } finally {
       isReordering = false;
@@ -677,20 +935,7 @@
         return;
       }
       settingsNotice = $t('project.settings.saved');
-      // The write is done; only its own refresh may fail, and that failure is a read, not the write.
-      try {
-        const refreshed = await apiClient.getProjectSettings(projectId);
-        if (generation !== pageGeneration) return;
-        settings = refreshed;
-        const drafts: Record<string, string> = {};
-        for (const value of refreshed.values) {
-          drafts[value.aspect] = value.value ?? '';
-        }
-        settingsDrafts = drafts;
-      } catch {
-        if (generation !== pageGeneration) return;
-        settingsRefreshError = $t('project.settings.refresh_failed');
-      }
+      await readValuesAgain(projectId, aspect);
     } catch {
       if (generation === pageGeneration) settingsError = $t('project.settings.update_failed');
     } finally {
@@ -708,10 +953,88 @@
 
   /** Keeps the other client's value and closes the card, without writing anything. */
   async function keepCurrentValue(): Promise<void> {
+    const aspect = settingsConflict?.aspect ?? null;
     settingsConflict = null;
     if (requestedProjectId) {
-      await loadSetup(requestedProjectId);
+      await readValuesAgain(requestedProjectId, aspect);
     }
+  }
+
+  /**
+   * Reads the project's values again after one of them was settled, in place: the rows stay, and
+   * only the settled value's field takes what is stored. A failure of this read is a read's, never
+   * the write's.
+   *
+   * @param projectId the project
+   * @param settled the aspect whose field takes the stored value, or `null` for none
+   */
+  async function readValuesAgain(projectId: string, settled: string | null): Promise<void> {
+    const generation = pageGeneration;
+    // The settled value is owed its field until a read succeeds, also the one of Try again.
+    if (settled !== null) owedFields.add(settled);
+    try {
+      const refreshed = await apiClient.getProjectSettings(projectId);
+      if (generation !== pageGeneration) return;
+      takeValues(refreshed);
+    } catch {
+      if (generation === pageGeneration) {
+        settingsRefreshError = $t('project.settings.refresh_failed');
+      }
+    }
+  }
+
+  /**
+   * The fields' texts for a record of values that was just read. A field the operator changed and
+   * has not saved keeps its text: each row has its own _Save_, so several open changes are the
+   * ordinary case, and settling one value never discards the others.
+   *
+   * A settled value's field takes the stored value whatever it held.
+   *
+   * @param loaded the record as it was read
+   * @returns the text of each field
+   */
+  function draftsOf(loaded: ProjectSettingsRecord): Record<string, string> {
+    const stored = new Map(
+      (settingsBase?.values ?? []).map((value) => [value.aspect, value.value ?? '']),
+    );
+    const drafts: Record<string, string> = {};
+    for (const value of loaded.values) {
+      const typed = settingsDrafts[value.aspect];
+      const before = stored.get(value.aspect);
+      const changed =
+        !owedFields.has(value.aspect) &&
+        typed !== undefined &&
+        before !== undefined &&
+        typed !== before;
+      drafts[value.aspect] = changed ? typed : (value.value ?? '');
+    }
+    return drafts;
+  }
+
+  /**
+   * Takes a record of values that was just read: the fields first, against the record they were
+   * typed over (read the other way round, every field would differ from the value just read and
+   * count as typed), then the record, which owes no field anything any more.
+   *
+   * @param loaded the record as it was read
+   */
+  function takeValues(loaded: ProjectSettingsRecord): void {
+    settingsDrafts = draftsOf(loaded);
+    settings = loaded;
+    settingsBase = loaded;
+    owedFields.clear();
+  }
+
+  /**
+   * Notes what the operator put into a value's field. Into a settled value whose read failed it is
+   * a new edit, kept like any other.
+   *
+   * @param aspect the value
+   * @param text the field's text
+   */
+  function typeValue(aspect: string, text: string): void {
+    owedFields.delete(aspect);
+    settingsDrafts = { ...settingsDrafts, [aspect]: text };
   }
 
   /**
@@ -814,13 +1137,10 @@
         openEnded(project);
         return;
       case 'release':
-        releaseTarget = project;
-        releaseReason = '';
-        releaseError = null;
+        askRelease(project);
         return;
       case 'unenrol':
-        unenrolTarget = project;
-        unenrolError = null;
+        askUnenrol(project);
         return;
       default:
         return;
@@ -836,7 +1156,7 @@
     if (requestedProjectId !== project.project_id) {
       // The page's own effect opens the project; the intent that it shows the ended work travels
       // with it, so the deferred reset cannot close the section the operator asked for.
-      pendingEnded = true;
+      pendingEnded = project.project_id;
       openProjectTab(project.project_id, 'work');
       return;
     }
@@ -920,6 +1240,24 @@
   }
 
   /**
+   * The acts the head of the project page offers, in their order. _Setup_ is not among them: its
+   * tab stands right below the head. _Ended work_ of a released project is offered there only
+   * while the work tab, which carries the same act under its list, is not the one shown.
+   *
+   * @param project the project
+   * @returns the ids of the acts, the most important first
+   */
+  function pageActOrder(project: EnrolledProject): string[] {
+    if (project.readiness === 'released') {
+      return activeTab === 'work' ? ['enrol_again', 'unenrol'] : ['enrol_again', 'ended_work', 'unenrol'];
+    }
+    if (project.readiness === 'setup_needs') {
+      return ['continue_setup', 'add_plan', 'add_epic', 'release', 'unenrol'];
+    }
+    return ['add_plan', 'add_epic', 'release', 'unenrol'];
+  }
+
+  /**
    * The acts of the project page's head as the `ActionBar` draws them: one primary, the secondary
    * acts beside it, and everything else — the two destructive acts included — in the overflow.
    *
@@ -927,12 +1265,7 @@
    * @returns the bar's acts, the most important first
    */
   function pageActs(project: EnrolledProject): ActionBarAct[] {
-    const order =
-      project.readiness === 'released'
-        ? ['enrol_again', 'ended_work', 'unenrol']
-        : project.readiness === 'setup_needs'
-          ? ['continue_setup', 'add_plan', 'add_epic', 'setup', 'release', 'unenrol']
-          : ['add_plan', 'add_epic', 'setup', 'release', 'unenrol'];
+    const order = pageActOrder(project);
     const byId = new Map(projectActs(project).map((act) => [act.id, act]));
     const acts: ActionBarAct[] = [];
     order.forEach((id, index) => {
@@ -956,12 +1289,54 @@
   }
 
   /**
+   * @param item an ended plan or epic
+   * @returns the id it is opened by, or `null` for a record that names none
+   */
+  function endedItemId(item: EndedWorkPage['items'][number]): string | null {
+    return item.id ?? item.item_id ?? null;
+  }
+
+  /**
+   * @param item an ended plan or epic
+   * @returns the address its row opens, or an empty one for a record without an id: its row is
+   *   then text, never a link that leads nowhere
+   */
+  function endedItemHref(item: EndedWorkPage['items'][number]): string {
+    const id = endedItemId(item);
+    if (!id) return '';
+    return item.kind === 'epic' ? `/epics/${id}` : `/plans/${id}`;
+  }
+
+  /**
+   * The menu of a project that is being added: the run where it stopped, and abandoning it behind
+   * its confirmation (`project-explorer.adoc`, #project-row).
+   *
+   * @param being the run
+   * @returns the menu's items
+   */
+  function beingAddedMenuItems(being: BeingAddedProject) {
+    return [
+      {
+        id: 'continue',
+        label: $t('project.adding.continue'),
+        onclick: () => handleContinueOnboarding(being),
+      },
+      {
+        id: 'abandon',
+        label: $t('project.adding.offer_abandon'),
+        destructive: true,
+        onclick: () => askAbandon(being),
+      },
+    ];
+  }
+
+  /**
    * Opens an ended plan or epic of the project.
    *
    * @param item the ended work row
    */
   function openEndedItem(item: EndedWorkPage['items'][number]): void {
-    const id = item.id ?? item.item_id;
+    const id = endedItemId(item);
     if (!id) return;
     if (item.kind === 'epic') {
       openEpicView(id);
@@ -1036,12 +1411,10 @@
         <SubjectMark kind="project" mark={project.mark} decorative />
       {/snippet}
       {#snippet tags()}
-        <span class="project-counts text-xs text-secondary">
-          {$t('project.explorer.counts', {
-            plans: project.active_plans_count,
-            epics: project.active_epics_count,
-          })}
-        </span>
+        {@const work = runningWorkText(project.active_plans_count, project.active_epics_count, $t)}
+        {#if work}
+          <span class="project-counts text-xs text-secondary">{work}</span>
+        {/if}
         {#if project.last_active}
           <span class="project-last-active text-xs text-muted" title={formatMoment(project.last_active)}
             >{formatRelative(project.last_active)}</span
@@ -1063,17 +1436,41 @@
           onToggle={() => handleToggleFavourite(project)}
           data-testid="star-btn-{project.project_id}"
         />
-        <Button
-          variant="secondary"
-          size="sm"
-          disabled={project.readiness !== 'ready'}
-          showReason={false}
-          disabledReason={addPlanReason(project)}
-          on:click={() => runProjectAct(project, 'add_plan')}
-          data-testid="add-plan-{project.project_id}"
-        >
-          {$t('project.action.add_plan')}
-        </Button>
+        <!-- The one visible act stands in a slot as wide as the wider of its two labels, in every
+             row: the label a row does not show lies under its act as a measure, unseen and no
+             control. So the state dots before the acts stand in one column in either language. -->
+        <span class="project-row__act">
+          {#if project.readiness === 'released'}
+            <!-- A released project takes no plan: its one visible act is the one that moves it on. -->
+            <Button
+              variant="secondary"
+              size="sm"
+              on:click={() => runProjectAct(project, 'enrol_again')}
+              data-testid="enrol-again-{project.project_id}"
+            >
+              {$t('project.action.enrol_again')}
+            </Button>
+          {:else}
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={project.readiness !== 'ready'}
+              showReason={false}
+              disabledReason={addPlanReason(project)}
+              on:click={() => runProjectAct(project, 'add_plan')}
+              data-testid="add-plan-{project.project_id}"
+            >
+              {$t('project.action.add_plan')}
+            </Button>
+          {/if}
+          <span class="project-row__act-measure" aria-hidden="true" inert>
+            <Button variant="secondary" size="sm" tabindex={-1}>
+              {project.readiness === 'released'
+                ? $t('project.action.add_plan')
+                : $t('project.action.enrol_again')}
+            </Button>
+          </span>
+        </span>
         <RowMenu
           items={rowMenuItems(project)}
           label={rowMenuLabel(project)}
@@ -1092,6 +1489,49 @@
       {/snippet}
     </RowLink>
   </div>
+{/snippet}
+
+{#snippet workRows(work: ProjectDetailResponse, projectMark: IdentityMarkRecord | null)}
+  {#each work.epics as epic (epic.epic_id)}
+    <li>
+      <RowLink href={`/epics/${epic.epic_id}`} title={epic.title}>
+        {#snippet kind()}<SubjectMark kind="epic" mark={epic.mark} {projectMark} decorative />{/snippet}
+        {#snippet tags()}
+          {#if (epic.needs_operator_count ?? 0) > 0}
+            <ReasonBadge
+              reason={epic.needs_operator_kind || 'decision'}
+              count={epic.needs_operator_count ?? 1}
+            />
+          {/if}
+          <span class="text-xs text-secondary"
+            >{$t('project.explorer.plans_count', {
+              count: runningPlanCount(epicPlans(epic, work.plans, work.epics)),
+            })}</span
+          >
+        {/snippet}
+      </RowLink>
+    </li>
+  {/each}
+  {#each work.plans as plan (plan.plan_id)}
+    <li>
+      <RowLink href={`/plans/${plan.plan_id}`} title={plan.title}>
+        {#snippet kind()}<KindMark kind="plan" wordHidden />{/snippet}
+        {#snippet tags()}
+          {#if (plan.needs_operator_count ?? 0) > 0}
+            <ReasonBadge
+              reason={plan.needs_operator_kind || 'decision'}
+              count={plan.needs_operator_count ?? 1}
+            />
+          {/if}
+          <StatusLabel
+            tone={stateTone(plan.phase_state)}
+            label={displayState('plan', plan.phase_state, $t)}
+            fixed
+          />
+        {/snippet}
+      </RowLink>
+    </li>
+  {/each}
 {/snippet}
 
 <div class="project-explorer" data-testid="project-explorer-view">
@@ -1139,7 +1579,7 @@
               label={$t('common.filter.label', { what: $t('project.explorer.title') })}
               placeholder={$t('project.explorer.filter')}
               testid="project-filter-input"
-              onchange={(value) => (filter = value)}
+              onchange={setFilter}
             />
 
             <div class="explorer-sort">
@@ -1152,7 +1592,7 @@
                   { value: 'most_used', label: $t('project.explorer.most_used') },
                 ]}
                 value={sortBy}
-                onchange={(value) => (sortBy = value as 'name' | 'most_used')}
+                onchange={setSort}
                 testid="project-sort-select"
               />
             </div>
@@ -1198,10 +1638,14 @@
             {reorderError}
           </div>
         {/if}
+        <!-- The new place of a favourite the operator moved, said once to a screen reader. -->
+        <p class="sr-only" role="status" aria-live="polite" data-testid="favourite-moved">{movedNotice}</p>
 
         {#if explorer.all_projects.length === 0 && explorer.being_added.length === 0}
           <div class="empty-state" data-testid="empty-projects-state">
-            <p class="empty-state__text">{$t('project.explorer.empty')}</p>
+            <p class="empty-state__text">
+              {$t('web.project.explorer.empty', { act: $t('project.explorer.add') })}
+            </p>
             <Button variant="primary" shortcut="lens.create" on:click={handleStartOnboarding}>
               + {$t('project.explorer.add')}
             </Button>
@@ -1227,6 +1671,34 @@
             {/if}
           </section>
         {:else}
+          {#if explorer.favourites.length > 0}
+            <section class="explorer-section" data-testid="section-favourites">
+              <h2 class="section-title">
+                <Icon name="act.favourite-on" size={16} />
+                {$t('project.explorer.favourites')}
+                <span class="section-hint">{$t('project.explorer.reorder_hint')}</span>
+              </h2>
+              <ul class="project-rows" data-testid="favourite-rows" bind:this={favouriteList}>
+                {#each explorer.favourites as project, index (project.project_id)}
+                  <li data-favourite-index={index} data-favourite={project.project_id}>
+                    {@render projectRow(project, index, true)}
+                  </li>
+                {/each}
+              </ul>
+            </section>
+          {/if}
+
+          {#if explorer.recent.length > 0}
+            <section class="explorer-section" data-testid="section-recent">
+              <h2 class="section-title">{$t('project.explorer.recent')}</h2>
+              <ul class="project-rows">
+                {#each explorer.recent as project (project.project_id)}
+                  <li>{@render projectRow(project, -1, false)}</li>
+                {/each}
+              </ul>
+            </section>
+          {/if}
+
           {#if explorer.being_added.length > 0}
             <section class="explorer-section" data-testid="section-being-added">
               <h2 class="section-title">{$t('project.adding.title')}</h2>
@@ -1242,6 +1714,7 @@
                       onclick={(event) => {
                         const target = event.target as HTMLElement | null;
                         if (target?.closest('button') !== null) return;
+                        if (target?.closest('[role="menu"]') !== null) return;
                         const anchor = target?.closest('a');
                         if (anchor !== null && !anchor.classList.contains('row-link__title')) return;
                         event.preventDefault();
@@ -1264,57 +1737,17 @@
                         </span>
                       {/snippet}
                       {#snippet acts()}
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          on:click={() => handleContinueOnboarding(being)}
-                          data-testid="continue-onboarding-btn"
-                        >
-                          {$t('project.adding.continue')}
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          on:click={() => {
-                            abandonTarget = being;
-                            abandonError = null;
-                          }}
-                          data-testid="abandon-onboarding-btn"
-                        >
-                          {$t('project.adding.abandon')}
-                        </Button>
+                        <RowMenu
+                          items={beingAddedMenuItems(being)}
+                          label={$t('project.action.more_for', { project: being.checkout_path })}
+                          advisory={$t('web.common.more.title')}
+                          confirmDestructive={false}
+                          data-testid="being-added-menu"
+                        />
                       {/snippet}
                     </RowLink>
                     </div>
                   </li>
-                {/each}
-              </ul>
-            </section>
-          {/if}
-
-          {#if explorer.favourites.length > 0}
-            <section class="explorer-section" data-testid="section-favourites">
-              <h2 class="section-title">
-                <Icon name="act.favourite-on" size={16} />
-                {$t('project.explorer.favourites')}
-                <span class="section-hint">{$t('project.explorer.reorder_hint')}</span>
-              </h2>
-              <ul class="project-rows" data-testid="favourite-rows">
-                {#each explorer.favourites as project, index (project.project_id)}
-                  <li data-favourite-index={index}>
-                    {@render projectRow(project, index, true)}
-                  </li>
-                {/each}
-              </ul>
-            </section>
-          {/if}
-
-          {#if explorer.recent.length > 0}
-            <section class="explorer-section" data-testid="section-recent">
-              <h2 class="section-title">{$t('project.explorer.recent')}</h2>
-              <ul class="project-rows">
-                {#each explorer.recent as project (project.project_id)}
-                  <li>{@render projectRow(project, -1, false)}</li>
                 {/each}
               </ul>
             </section>
@@ -1428,21 +1861,44 @@
           </div>
         </header>
 
+        <!-- Only the shown tab has its panel in the document, so only it names one. -->
         <Tabs
           tabs={[
-            { id: 'work', label: $t('project.page.work') },
-            { id: 'setup', label: $t('project.page.setup') },
+            {
+              id: 'work',
+              label: $t('project.page.work'),
+              tabId: 'project-tab-work',
+              panelId: activeTab === 'work' ? 'project-panel-work' : undefined,
+            },
+            {
+              id: 'setup',
+              label: $t('project.page.setup'),
+              tabId: 'project-tab-setup',
+              panelId: activeTab === 'setup' ? 'project-panel-setup' : undefined,
+            },
           ]}
           active={activeTab}
-          label={$t('project.page.work')}
+          label={selectedProject.display_name}
           onSelect={selectTab}
         />
 
+        <div class="project-page__body">
+        <!-- A read again keeps what is on screen and says here, quietly, that it reads. The line is
+             always in the document and outside the panel that is busy meanwhile, so that it is heard,
+             and it keeps the height of its line while it is empty, so it moves no row. -->
+        <p class="page-refreshing" role="status" data-testid="project-page-refreshing">{refreshingText}</p>
         {#if activeTab === 'work'}
-          <section class="project-page__panel" data-testid="project-page-work">
-            {#if isLoadingDetail}
+          <section
+            class="project-page__panel"
+            role="tabpanel"
+            id="project-panel-work"
+            aria-labelledby="project-tab-work"
+            aria-busy={isLoadingDetail}
+            data-testid="project-page-work"
+          >
+            {#if isLoadingDetail && !shownDetail}
               <Skeleton shape="card" rows={3} label={$t('project.page.loading')} />
-            {:else if detailError !== null}
+            {:else if detailError !== null && !shownDetail}
               <div class="alert alert--danger">
                 <ErrorState
                   code={detailError}
@@ -1453,6 +1909,20 @@
                 />
               </div>
             {:else if detail}
+              {#if detailError !== null}
+                <!-- A read again that failed leaves the rows the operator has; the failure stands
+                     beside them with the act that reads once more. -->
+                <div class="alert alert--danger" data-testid="project-page-refresh-error">
+                  <ErrorState
+                    code={detailError}
+                    params={failureParams}
+                    actionLabel={$t('common.action.retry')}
+                    onAct={() => requestedProjectId && loadProjectPage(requestedProjectId)}
+                    titleLevel={2}
+                    announce={true}
+                  />
+                </div>
+              {/if}
               <h2 class="section-title">{$t('project.action.running_work')}</h2>
               {#if detail.epics.length === 0 && detail.plans.length === 0}
                 <p class="text-muted" data-testid="project-page-no-work">
@@ -1460,51 +1930,7 @@
                 </p>
               {:else}
                 <ul class="project-rows">
-                  {#each detail.epics as epic (epic.epic_id)}
-                    <li>
-                      <RowLink href={`/epics/${epic.epic_id}`} title={epic.title}>
-                        {#snippet kind()}<SubjectMark
-                            kind="epic"
-                            mark={epic.mark}
-                            projectMark={selectedProjectMark}
-                            decorative
-                          />{/snippet}
-                        {#snippet tags()}
-                          {#if (epic.needs_operator_count ?? 0) > 0}
-                            <ReasonBadge
-                              reason={epic.needs_operator_kind || 'decision'}
-                              count={epic.needs_operator_count ?? 1}
-                            />
-                          {/if}
-                          <span class="text-xs text-secondary"
-                            >{$t('project.explorer.plans_count', {
-                              count: runningPlanCount(epicPlans(epic, detail?.plans, detail?.epics)),
-                            })}</span
-                          >
-                        {/snippet}
-                      </RowLink>
-                    </li>
-                  {/each}
-                  {#each detail.plans as plan (plan.plan_id)}
-                    <li>
-                      <RowLink href={`/plans/${plan.plan_id}`} title={plan.title}>
-                        {#snippet kind()}<KindMark kind="plan" wordHidden />{/snippet}
-                        {#snippet tags()}
-                          {#if (plan.needs_operator_count ?? 0) > 0}
-                            <ReasonBadge
-                              reason={plan.needs_operator_kind || 'decision'}
-                              count={plan.needs_operator_count ?? 1}
-                            />
-                          {/if}
-                          <StatusLabel
-                            tone={stateTone(plan.phase_state)}
-                            label={displayState('plan', plan.phase_state, $t)}
-                            fixed
-                          />
-                        {/snippet}
-                      </RowLink>
-                    </li>
-                  {/each}
+                  {@render workRows(detail, selectedProjectMark)}
                 </ul>
               {/if}
 
@@ -1525,36 +1951,50 @@
               </div>
 
               {#if showEnded}
-                {#if isLoadingEnded}
+                {#if isLoadingEnded && !endedWork}
                   <Skeleton shape="card" rows={2} label={$t('project.page.loading')} />
-                {:else if endedError !== null}
-                  <div class="alert alert--danger">
-                    <ErrorState
-                      code={endedError}
-                      params={failureParams}
-                      actionLabel={$t('common.action.retry')}
-                      onAct={() => requestedProjectId && loadEndedWork(requestedProjectId)}
-                      titleLevel={2}
-                    />
-                  </div>
-                {:else if endedWork}
+                {:else}
+                  {#if endedError !== null}
+                    <div class="alert alert--danger" data-testid="project-ended-error">
+                      <ErrorState
+                        code={endedError}
+                        params={failureParams}
+                        actionLabel={$t('common.action.retry')}
+                        onAct={() =>
+                          requestedProjectId && loadEndedWork(requestedProjectId, endedFailedPage)}
+                        titleLevel={2}
+                        announce={endedWork !== null}
+                      />
+                    </div>
+                  {/if}
+                  {#if endedWork}
                   {#if endedWork.items.length === 0}
                     <p class="text-muted" data-testid="project-page-no-ended">
                       {$t('project.page.no_ended')}
                     </p>
                   {:else}
-                    <ul class="project-rows" data-testid="project-ended-rows">
-                      {#each endedWork.items as item (item.id ?? item.item_id)}
+                    {#if endedWork.total_pages > 1}
+                      <p class="text-xs text-muted" data-testid="project-ended-page">
+                        {$t('overview.ended.page', {
+                          page: endedWork.page,
+                          pages: endedWork.total_pages,
+                        })}
+                      </p>
+                    {/if}
+                    <ul
+                      class="project-rows"
+                      aria-busy={isLoadingEnded}
+                      data-testid="project-ended-rows"
+                    >
+                      {#each endedWork.items as item, place (endedItemId(item) ?? `no-id:${place}`)}
                         <!-- The row of running work: the kind mark, the name, then the outcome and
                              the time, which take the line below the name where the row is narrow.
                              The keyboard's route is the row's link; the wrapper carries the pointer. -->
-                        <li data-testid="project-ended-{item.id ?? item.item_id}">
+                        <li data-testid="project-ended-{endedItemId(item) ?? `no-id-${place}`}">
                           <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
                           <div role="presentation" onclick={(event) => onEndedRowClick(event, item)}>
                           <RowLink
-                            href={item.kind === 'epic'
-                              ? `/epics/${item.id ?? item.item_id}`
-                              : `/plans/${item.id ?? item.item_id}`}
+                            href={endedItemHref(item)}
                             title={item.title}
                           >
                             {#snippet kind()}
@@ -1583,30 +2023,53 @@
                         </li>
                       {/each}
                     </ul>
-                    {#if endedWork.has_older}
-                      <div class="project-page__ended-toggle">
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          on:click={() =>
-                            requestedProjectId && loadEndedWork(requestedProjectId, endedPage + 1)}
-                          data-testid="project-ended-older"
-                        >
-                          {$t('project.page.ended_older')}
-                        </Button>
-                      </div>
-                    {/if}
+                  {/if}
+                  {#if endedWork.total_pages > 1}
+                    <!-- Both acts stand on every page, so the one just pressed stays under the
+                         pointer and the keyboard; the one that leads nowhere is disabled. -->
+                    <div class="project-page__ended-pages">
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        disabled={!endedWork.has_newer || endedWork.page <= 1}
+                        on:click={() => turnEndedPage(-1)}
+                        data-advisory={$t('overview.ended.newer.title')}
+                        data-testid="project-ended-newer"
+                      >
+                        {$t('overview.ended.newer')}
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        disabled={!endedWork.has_older}
+                        on:click={() => turnEndedPage(1)}
+                        data-advisory={$t('overview.ended.older.title')}
+                        data-testid="project-ended-older"
+                      >
+                        {$t('overview.ended.older')}
+                      </Button>
+                    </div>
+                  {/if}
                   {/if}
                 {/if}
               {/if}
             {/if}
           </section>
         {:else}
-          <section class="project-page__panel" data-testid="project-page-setup">
+          <section
+            class="project-page__panel"
+            role="tabpanel"
+            id="project-panel-setup"
+            aria-labelledby="project-tab-setup"
+            data-testid="project-page-setup"
+          >
             {#if settingsLoading}
               <Skeleton shape="card" rows={3} label={$t('project.settings.loading')} />
             {:else if settingsLoadError !== null}
-              <div class="alert alert--danger">
+              <!-- The failure stands under the heading of the part that could not be read, so it
+                   says what was refused and what still stands below it. -->
+              <h2 class="section-title">{$t('project.settings.values')}</h2>
+              <div class="alert alert--danger" data-testid="setup-values-unread">
                 <ErrorState
                   code={settingsLoadError}
                   params={failureParams}
@@ -1684,8 +2147,7 @@
                           id="setting-{value.aspect}"
                           options={choices.map((option) => ({ value: option, label: option }))}
                           value={settingsDrafts[value.aspect] ?? ''}
-                          onchange={(next) =>
-                            (settingsDrafts = { ...settingsDrafts, [value.aspect]: next })}
+                          onchange={(next) => typeValue(value.aspect, next)}
                           testid="setting-input-{value.aspect}"
                         />
                       {:else}
@@ -1696,10 +2158,10 @@
                           id="setting-{value.aspect}"
                           value={settingsDrafts[value.aspect] ?? ''}
                           oninput={(event) =>
-                            (settingsDrafts = {
-                              ...settingsDrafts,
-                              [value.aspect]: (event.currentTarget as HTMLInputElement).value,
-                            })}
+                            typeValue(
+                              value.aspect,
+                              (event.currentTarget as HTMLInputElement).value,
+                            )}
                           testid="setting-input-{value.aspect}"
                         />
                       {/if}
@@ -1756,10 +2218,12 @@
                 <ul class="setting-list list-rows" data-testid="project-process-units">
                   {#each processUnits as unit (unit.name)}
                     <li
-                      class="setting-row list-row"
+                      class="process-row list-row"
                       data-testid={`project-process-unit-${unit.name}`}
                     >
-                      <span>{unit.frontmatter?.display_name || unit.name}</span>
+                      <span class="process-row__name"
+                        >{unit.frontmatter?.display_name || unit.name}</span
+                      >
                       <code class="text-xs text-muted">{unit.name}</code>
                       <span class="text-xs text-muted">
                         {$t(`designer.level.${unit.level_in_force}`)}
@@ -1827,11 +2291,7 @@
               {#if !selectedProject.is_released}
                 <Button
                   variant="secondary"
-                  on:click={() => {
-                    releaseTarget = selectedProject;
-                    releaseReason = '';
-                    releaseError = null;
-                  }}
+                  on:click={() => askRelease(selectedProject)}
                   data-testid="setup-release-btn"
                 >
                   {$t('project.release.offer_release')}
@@ -1839,10 +2299,7 @@
               {/if}
               <Button
                 variant="secondary"
-                on:click={() => {
-                  unenrolTarget = selectedProject;
-                  unenrolError = null;
-                }}
+                on:click={() => askUnenrol(selectedProject)}
                 data-testid="setup-unenrol-btn"
               >
                 {$t('project.release.offer_unenrol')}
@@ -1850,34 +2307,57 @@
             </div>
           </section>
         {/if}
+        </div>
       </section>
     {/if}
 {/snippet}
 
 {#if releaseTarget}
+  {@const running = releaseRunning.plans + releaseRunning.epics}
+  {@const entries = releaseWork?.open_entries?.length ?? 0}
   <ConfirmDialog
     open={true}
     title={$t('project.release.title', {
       project: releaseTarget.display_name,
       action: 'release',
     })}
-    consequences={[
-      $t('project.release.ends', {
-        plans: releaseTarget.active_plans_count,
-        epics: releaseTarget.active_epics_count,
-      }),
-      $t('project.release.stays'),
-    ]}
     actionLabel={$t('project.release.action_release')}
-    cancelLabel={$t('project.release.keep')}
+    cancelLabel={$t('common.action.cancel')}
     busy={isReleasing}
     confirmDisabled={releaseReason.trim().length === 0}
+    confirmDisabledReason={$t('common.field.reason_required')}
     testid="release-modal"
+    returnFocusElement={questionOpener}
     onConfirm={handleConfirmRelease}
-    onClose={() => {
-      releaseTarget = null;
-    }}
+    onClose={closeRelease}
   >
+    <!-- What ends and what stays are two labelled parts: only what ends is a consequence, so only
+         it takes the danger colour (`project-explorer.adoc`, #release). -->
+    <dl class="release-facts">
+      {#if running + entries > 0}
+        <div class="release-facts__part" data-testid="release-what-ends">
+          <dt class="release-facts__label">{$t('project.release.what_ends')}</dt>
+          {#if running > 0}
+            <dd class="release-facts__value release-facts__value--ends">
+              {$t('project.release.ends', {
+                plans: releaseRunning.plans,
+                epics: releaseRunning.epics,
+                both: releaseRunning.plans > 0 && releaseRunning.epics > 0 ? 'yes' : 'no',
+              })}
+            </dd>
+          {/if}
+          {#if entries > 0}
+            <dd class="release-facts__value release-facts__value--ends">
+              {$t('project.release.entries', { count: entries })}
+            </dd>
+          {/if}
+        </div>
+      {/if}
+      <div class="release-facts__part" data-testid="release-what-stays">
+        <dt class="release-facts__label">{$t('project.release.what_stays')}</dt>
+        <dd class="release-facts__value">{$t('project.release.stays')}</dd>
+      </div>
+    </dl>
     <TextArea
       label={$t('project.release.reason')}
       placeholder={$t('project.release.reason_placeholder')}
@@ -1886,6 +2366,14 @@
       dictation={{ project: releaseTarget.project_id }}
       oninput={(event) => (releaseReason = (event.currentTarget as HTMLTextAreaElement).value)}
     />
+    <dl class="release-facts">
+      <div class="release-facts__part" data-testid="release-afterwards">
+        <dt class="release-facts__label">{$t('project.release.afterwards')}</dt>
+        <dd class="release-facts__value">
+          {$t('project.release.afterwards_release', { project: releaseTarget.display_name })}
+        </dd>
+      </div>
+    </dl>
     {#if releaseError}
       <p class="error-text" role="alert" data-testid="release-error-banner">{releaseError}</p>
     {/if}
@@ -1898,9 +2386,10 @@
     title={$t('project.release.unenrol_title', { project: unenrolTarget.display_name })}
     consequences={[$t('project.release.unenrol_explain')]}
     actionLabel={$t('project.release.action_unenrol')}
-    cancelLabel={$t('project.release.keep')}
+    cancelLabel={$t('common.action.cancel')}
     busy={isUnenrolling}
     testid="unenrol-modal"
+    returnFocusElement={questionOpener}
     onConfirm={handleConfirmUnenrol}
     onClose={() => {
       unenrolTarget = null;
@@ -1912,11 +2401,47 @@
   </ConfirmDialog>
 {/if}
 
+{#if unenrolRefused}
+  <!-- The unenrolment the runtime refused while work runs: the question is gone, and in its place
+       stand the work that runs, each row opening it, and the release that ends it. -->
+  <Dialog
+    open={true}
+    title={$t('project.release.refused', { project: unenrolRefused.display_name })}
+    testid="unenrol-refused"
+    returnFocusElement={questionOpener}
+    onClose={closeUnenrolRefused}
+  >
+    {#if refusedWork && refusedWork.epics.length + refusedWork.plans.length > 0}
+      <ul class="project-rows" data-testid="unenrol-refused-work">
+        {@render workRows(refusedWork, refusedWork.mark ?? unenrolRefused.mark ?? null)}
+      </ul>
+    {/if}
+    <p class="refused-hint">{$t('project.release.refused_hint')}</p>
+
+    <svelte:fragment slot="footer">
+      <Button
+        variant="ghost"
+        on:click={closeUnenrolRefused}
+        data-testid="unenrol-refused-close"
+      >
+        {$t('common.action.close')}
+      </Button>
+      <Button
+        variant="secondary"
+        on:click={releaseRefusedProject}
+        data-testid="unenrol-refused-release"
+      >
+        {$t('project.release.offer_release')}
+      </Button>
+    </svelte:fragment>
+  </Dialog>
+{/if}
+
 {#if abandonTarget}
   <ConfirmDialog
     open={true}
     title={$t('project.adding.abandon_title', { path: abandonTarget.checkout_path })}
-    consequences={[$t('project.adding.abandon_confirm', { path: abandonTarget.checkout_path })]}
+    consequences={[$t('project.adding.abandon_confirm')]}
     actionLabel={$t('project.adding.abandon')}
     cancelLabel={$t('common.action.cancel')}
     busy={isAbandoning}
@@ -2230,6 +2755,61 @@
     gap: var(--space-2);
   }
 
+  /* A part of the setup tab: its heading stands off its content, and the part off the one above. */
+  .settings-section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    margin-block-start: var(--space-4);
+  }
+
+  /* A unit of the process is one line: its name takes the room, its id, its level and its act
+     follow, and they move to the next line whole where the row is narrow. */
+  .process-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    padding-block: var(--space-2);
+    border-block-end: 1px solid var(--color-border);
+  }
+
+  .process-row__name {
+    flex: 1 1 8rem;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+
+  /* The release: what ends and what stays, each under its label. */
+  .release-facts {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    margin: 0;
+  }
+
+  .release-facts__label {
+    font-size: var(--text-sm);
+    font-weight: var(--weight-semibold);
+    color: var(--color-text-secondary);
+  }
+
+  .release-facts__value {
+    margin: 0;
+    font-size: var(--text-sm);
+    color: var(--color-text-primary);
+  }
+
+  .release-facts__value--ends {
+    color: var(--color-danger);
+  }
+
+  .refused-hint {
+    margin: 0;
+    font-size: var(--text-sm);
+    color: var(--color-text-secondary);
+  }
+
   /* The time of an ended row is one piece: it moves to the next line whole, never breaks in two. */
   .project-ended-time {
     white-space: nowrap;
@@ -2362,13 +2942,41 @@
     margin: 0;
   }
 
-  @media (min-width: 1024px) {
-    .project-page {
-      position: sticky;
-      inset-block-start: var(--space-4);
-      max-block-size: calc(100vh - var(--space-8));
-      overflow-y: auto;
-    }
+  /* The tab's panel, and before it the line of a read again. */
+  .project-page__body {
+    display: flex;
+    flex-direction: column;
+    min-inline-size: 0;
+  }
+
+  /* The line keeps its height while it says nothing, so the rows never move when it speaks. */
+  .page-refreshing {
+    min-block-size: 1.5em;
+    margin: 0;
+    font-size: var(--text-xs);
+    line-height: 1.5;
+    color: var(--color-text-muted);
+    text-align: end;
+  }
+
+  /* Both labels of the row's visible act lie in one cell, so the slot is as wide as the wider. */
+  .project-row__act {
+    display: inline-grid;
+  }
+
+  .project-row__act > :global(*) {
+    grid-area: 1 / 1;
+  }
+
+  .project-row__act-measure {
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  .project-page__ended-pages {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--space-2);
   }
 
   /* The phone: an opened project takes the screen, and its head carries the way back to the list. */
