@@ -311,6 +311,29 @@ class ConsoleWebVerbsTest {
         }
 
         @Test
+        @DisplayName("a QR code wider than the terminal keeps its rows: the URL stays beside the code in web pair and web qr")
+        void theRowsOfACodeAreNeverBroken() throws Exception {
+            columns = "30";
+
+            var output = console("web pair\nweb qr\nexit\n");
+
+            var url = first(PAIRING_URL, output);
+            var besideTheCode = output.lines().filter(row -> row.contains(url) && drawn(row)).count();
+            assertEquals(2, besideTheCode, "the row of the code that carries the URL, once for each verb: " + output);
+        }
+
+        @Test
+        @DisplayName("without a code web qr draws the app's address, and its rows stay whole on a narrow terminal")
+        void theRowsOfTheAppsCodeAreNeverBroken() throws Exception {
+            columns = "30";
+
+            var output = console("web qr\nexit\n");
+
+            assertTrue(output.lines().anyMatch(row -> row.endsWith("      http://127.0.0.1:7420") && drawn(row)),
+                                "the address stands beside a row of the code: " + output);
+        }
+
+        @Test
         @DisplayName("web copy and web copy ssh print the text and claim no copy")
         void withoutTheSequenceNothingIsClaimed() throws Exception {
             var output = console("web copy ssh\nweb copy\nexit\n");
@@ -363,6 +386,11 @@ class ConsoleWebVerbsTest {
                                 () -> assertTrue(output.contains("valid until 10:22"), output),
                                 () -> assertFalse(output.contains("valid until 10:30"), output)
             );
+        }
+
+        /** @return whether the row carries modules of a code drawn with the half blocks */
+        private static boolean drawn(String row) {
+            return row.contains("\u2588") || row.contains("\u2580") || row.contains("\u2584");
         }
 
         private static @Nullable String labelOf(FakeRuntimeServer.Request request) throws IOException {
