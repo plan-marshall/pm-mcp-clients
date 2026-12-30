@@ -55,6 +55,7 @@ import { askedAtFirstCall, type FirstCall } from '../firstCall';
 import {
   MACHINE_STEP_COUNT,
   UNSERVED_STEPS,
+  isLaterRunAnsweredFor,
   isLaterRunState,
   isReconfigureOf,
   reconfigureNamesOf,
@@ -3596,7 +3597,10 @@ async function nextTowardsAspect(
   // The aspect's own link, taken by the runtime, is judged by the state it answered and never
   // sent again; a refused one goes on from the state the runtime moved to meanwhile.
   if (own === null || !step.answered) return step.state;
-  return isLaterRunState(onboarded, step.state?.state) ? 'opened' : 'closed';
+  // The state the store holds now, not the one this step answered: a read that another client's
+  // move answered meanwhile may have replaced it, and the page shows that one.
+  const standsIn = get(runtimeStore).onboarding?.state;
+  return isLaterRunAnsweredFor(onboarded, standsIn, aspect) ? 'opened' : 'closed';
 }
 
 /** The `Change` under way, so that a second one neither sends a link twice nor crosses the first. */
@@ -3626,7 +3630,10 @@ export function openMachineAspect(aspect: string): Promise<boolean> {
     return aspectOpening.aspect === aspect ? aspectOpening.opened : Promise.resolve(false);
   }
   runtimeStore.update((s) => ({ ...s, onboardingOpening: aspect }));
-  const opened = openAspectFrom(aspect, get(runtimeStore).currentRoute).finally(() => {
+  const opened = openAspectFrom(aspect, {
+    route: get(runtimeStore).currentRoute,
+    epoch: navigationEpochOf(),
+  }).finally(() => {
     aspectOpening = null;
     runtimeStore.update((s) => ({ ...s, onboardingOpening: null }));
   });
@@ -3636,17 +3643,23 @@ export function openMachineAspect(aspect: string): Promise<boolean> {
 
 /**
  * @param aspect the aspect
- * @param startedOn the route the `Change` was asked on
+ * @param startedOn the visit the `Change` was asked on: its route, and the count of route changes
+ *   then, so that a person who left the page and came back to it counts as gone too
  * @returns whether the runtime stands in the aspect's later run
  */
-async function openAspectFrom(aspect: string, startedOn: AppRoute): Promise<boolean> {
+async function openAspectFrom(
+  aspect: string,
+  startedOn: { route: AppRoute; epoch: number },
+): Promise<boolean> {
   const run = await runAspectAgain(aspect);
   const opened = run === 'opened';
   // The page says that the step did not open; the refusal's own line would say it twice. A
   // refusal on the way to a step that did open is no longer true of what the page shows, and one
   // of a `Change` the person left belongs to no page.
   runtimeStore.update((s) => (s.onboardingRefusal ? { ...s, onboardingRefusal: null } : s));
-  if (get(runtimeStore).currentRoute === startedOn) {
+  const stayed =
+    get(runtimeStore).currentRoute === startedOn.route && navigationEpochOf() === startedOn.epoch;
+  if (stayed) {
     runtimeStore.update((s) => ({
       ...s,
       onboardingUnopened: opened ? null : aspect,

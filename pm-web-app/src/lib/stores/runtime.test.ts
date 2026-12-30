@@ -5298,6 +5298,38 @@ describe('one aspect of the machine’s setup run again', () => {
       expect(get(runtimeStore).onboardingUnopened).toBeFalsy();
     });
 
+    it('does not pull back a person who left the settings and came back meanwhile', async () => {
+      const read = heldRead();
+      vi.spyOn(apiClient, 'stepOnboarding').mockResolvedValue(
+        offering('language.reconfigure', 'back', 'set'),
+      );
+      const startedOn = get(runtimeStore).currentRoute;
+
+      const opening = openMachineAspect('language');
+      pushRoute('projects');
+      pushRoute(startedOn);
+      read.answer(offering('settings.choose', 'reconfigure:language'));
+
+      expect(await opening).toBe(true);
+      // The visit the Change was asked on is over: the person is on a new one of the same page.
+      expect(get(runtimeStore).currentRoute).toBe(startedOn);
+      expect(get(runtimeStore).onboardingUnopened).toBeFalsy();
+    });
+
+    it('takes the later run of another aspect as not opened', async () => {
+      const read = heldRead();
+      vi.spyOn(apiClient, 'stepOnboarding').mockResolvedValue(
+        offering('roles.reconfigure', 'back', 'set'),
+      );
+
+      const opening = openMachineAspect('language');
+      read.answer(offering('settings.choose', 'reconfigure:language'));
+
+      // The link was taken, and the runtime stands in the roles' run: that is not the language's.
+      expect(await opening).toBe(false);
+      expect(get(runtimeStore).onboardingUnopened).toBe('language');
+    });
+
     it('leaves no refusal behind for a person who left while the link was refused (G7)', async () => {
       const read = heldRead();
       vi.spyOn(apiClient, 'stepOnboarding').mockRejectedValue(new Error('refused'));

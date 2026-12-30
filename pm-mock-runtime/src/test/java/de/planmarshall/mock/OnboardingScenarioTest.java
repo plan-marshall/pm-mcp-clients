@@ -318,6 +318,23 @@ class OnboardingScenarioTest {
         }
 
         @Test
+        @DisplayName("forgets the result a harness Change came from once its consent is left for the settings")
+        void shouldForgetTheResultOnceTheConsentIsLeftForTheSettings() throws Exception {
+            try (var runtime = MockRuntime.start(StandardScenarios.ONBOARDING)) {
+                runtime.goToState("auto.result");
+                var client = new UnixSocketHttpClient(runtime.socketPath());
+                var auth = Map.of("Authorization", "Bearer " + runtime.token());
+
+                assertEquals("harness.reconfigure-consent", step(client, auth, "change:harness").get("state"));
+                assertEquals("settings.choose", step(client, auth, LINK_SETTINGS).get("state"));
+                assertEquals("language.reconfigure", step(client, auth, "reconfigure:language").get("state"));
+
+                // The run from the result ended with the way to the settings: this one is the settings'.
+                assertEquals("settings.choose", step(client, auth, "set").get("state"));
+            }
+        }
+
+        @Test
         @DisplayName("runs a harness Change from auto.result through its consent and back to auto.result")
         void shouldRunAHarnessChangeThroughItsConsent() throws Exception {
             try (var runtime = MockRuntime.start(StandardScenarios.ONBOARDING)) {

@@ -156,6 +156,25 @@ export function isReconfigureOf(stateId: string | null | undefined, aspect: stri
 }
 
 /**
+ * Whether the state the aspect's own link answered is that aspect's later run: `<family>.reconfigure…`
+ * for an aspect this module knows, and any later run's state for one it does not know, whose
+ * family only the answer names.
+ *
+ * @param onboarded whether the machine is set up
+ * @param stateId the state the runtime stands in after the link
+ * @param aspect the aspect, as the settings record or its link names it
+ * @returns whether that state is the later run the link asked for
+ */
+export function isLaterRunAnsweredFor(
+  onboarded: boolean,
+  stateId: string | null | undefined,
+  aspect: string,
+): boolean {
+  if (aspectNamed(aspect)) return onboarded && isReconfigureOf(stateId, aspect);
+  return isLaterRunState(onboarded, stateId);
+}
+
+/**
  * @param aspect an aspect of the machine's setup, as the settings record or its link names it
  * @returns the catalogue key of the name of the aspect's step, or `null` for a name that is no
  *   step's

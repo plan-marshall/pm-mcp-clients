@@ -24,7 +24,6 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.Deque;
-import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
@@ -684,6 +683,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private static final String FIELD_LAN_PORT = "lan_port";
     private static final String FIELD_LAN_FINGERPRINT = "lan_fingerprint";
     private static final String STATE_SETTINGS_PREFIX = "settings.";
+    private static final String STATE_SETTINGS_CHOOSE = "settings.choose";
     private static final String ERR_LOOPBACK_ONLY = "loopback_only";
     private static final String FIELD_SCOPE_KIND = "kind";
     private static final String CONSENT_PREFIX = "consent:";
@@ -10900,20 +10900,28 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 || stateId.startsWith(STATE_SETTINGS_PREFIX)) {
             upTo = ONBOARDING_STEPS;
         }
-        var recorded = new EnumMap<OnboardingAspect, String>(OnboardingAspect.class);
-        recorded.put(OnboardingAspect.LANGUAGE, languageSummary());
-        recorded.put(OnboardingAspect.HARNESSES, "Claude Code 2.4.1 (default), OpenCode 1.9.0");
-        recorded.put(OnboardingAspect.MODELS, "4 models on 2 harnesses");
-        recorded.put(OnboardingAspect.ROLES, "31 roles assigned");
-        recorded.put(OnboardingAspect.CREDENTIALS, "macOS Keychain");
-        recorded.put(OnboardingAspect.PROVIDERS, "GitHub (gh)");
-        recorded.put(OnboardingAspect.PLANS, "Pull Request \u00b7 Test first \u00b7 key points");
-        for (var entry : recorded.entrySet()) {
-            if (entry.getKey().step() <= upTo) {
-                summaries.put(String.valueOf(entry.getKey().step()), entry.getValue());
+        for (var aspect : OnboardingAspect.values()) {
+            if (aspect.step() <= upTo) {
+                summaries.put(String.valueOf(aspect.step()), recordedSummaryOf(aspect));
             }
         }
         return summaries;
+    }
+
+    /**
+     * @param aspect an aspect of the setup
+     * @return what the mock says is recorded for it
+     */
+    private String recordedSummaryOf(OnboardingAspect aspect) {
+        return switch (aspect) {
+            case LANGUAGE -> languageSummary();
+            case HARNESSES -> "Claude Code 2.4.1 (default), OpenCode 1.9.0";
+            case MODELS -> "4 models on 2 harnesses";
+            case ROLES -> "31 roles assigned";
+            case CREDENTIALS -> "macOS Keychain";
+            case PROVIDERS -> "GitHub (gh)";
+            case PLANS -> "Pull Request \u00b7 Test first \u00b7 key points";
+        };
     }
 
     private static int completedStepsFor(@Nullable String stateId) {
@@ -11080,6 +11088,11 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         if (previousState == null || !previousState.endsWith(".reconfigure")
                 || SpeechRegistry.LINK_SPEECH.equals(linkName)) {
             // The speech role's walk leaves the roles run and returns to it: the run is not over.
+            if (STATE_SETTINGS_CHOOSE.equals(scenarioNext)) {
+                // A state before the run's own, as its consent, was left for the settings: the run from
+                // the result is over, and the next one opened there is the settings' own.
+                onboardingChangeFromResult = false;
+            }
             return scenarioNext;
         }
         var fromResult = onboardingChangeFromResult;

@@ -234,7 +234,11 @@
     loadFailed = state === null && $runtimeStore.isPaired;
     if (loadFailed) return;
     await tick();
-    const heading = page?.querySelector<HTMLElement>('h1, h2');
+    // The screen's own heading, in the card: an open summary of a done step stands before the card
+    // and has a heading too.
+    const heading = page?.querySelector<HTMLElement>(
+      '.wizard-page__card h1, .wizard-page__card h2',
+    );
     if (!heading) return;
     if (!heading.hasAttribute('tabindex')) heading.setAttribute('tabindex', '-1');
     heading.focus();
