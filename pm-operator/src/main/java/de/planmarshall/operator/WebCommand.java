@@ -712,7 +712,7 @@ public final class WebCommand implements Callable<Integer> {
             return new DeviceInfo(id, label);
         }
 
-        private static void renderDevices(byte[] body, PrintWriter out, String locale, String listenerState, Clock clock)
+        private void renderDevices(byte[] body, PrintWriter out, String locale, String listenerState, Clock clock)
                             throws IOException {
             var parsed = JsonTree.parse(body);
             if (parsed instanceof List<?> list && !list.isEmpty()) {
