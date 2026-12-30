@@ -285,8 +285,7 @@ public final class PmOperator implements Callable<Integer> {
      */
     private static CommandLine.@Nullable ParseResult parsedLine(OperatorContext context, String[] args) {
         try {
-            var silent = new PrintWriter(Writer.nullWriter());
-            return rootCommandLine(context, silent, silent).parseArgs(args);
+            return parsingCommandLine(context).parseArgs(args);
         } catch (CommandLine.ParameterException _) {
             return null;
         }
@@ -374,12 +373,25 @@ public final class PmOperator implements Callable<Integer> {
      * @return the program's command line: every registered verb, each with the operator's texts
      */
     static CommandLine rootCommandLine(OperatorContext context, PrintWriter out, PrintWriter err) {
-        var commandLine = new CommandLine(new PmOperator(context), new Factory(context));
+        var commandLine = parsingCommandLine(context);
         commandLine.setOut(out);
         commandLine.setErr(err);
-        addSubcommandHelpOptions(commandLine);
         applyResourceBundle(commandLine, MessageCatalogue.resourceBundle(context.locale()));
         applyTerminalCapability(commandLine, context);
+        return commandLine;
+    }
+
+    /**
+     * The one construction of the program's verbs and options: every registered verb with its
+     * {@code --help}. It prints nothing, so it carries neither texts nor colours; a line read with it
+     * is read as the program reads it.
+     *
+     * @param context the operator context
+     * @return the command line to parse with
+     */
+    private static CommandLine parsingCommandLine(OperatorContext context) {
+        var commandLine = new CommandLine(new PmOperator(context), new Factory(context));
+        addSubcommandHelpOptions(commandLine);
         return commandLine;
     }
 

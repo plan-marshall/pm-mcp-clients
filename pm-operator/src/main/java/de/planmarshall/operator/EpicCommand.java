@@ -768,11 +768,12 @@ public final class EpicCommand implements Callable<Integer> {
         String epicId = "";
 
         @Option(names = "--over-scope", descriptionKey = OPTION_KEY + "over_scope",
-                            description = "When the scope is full, answer yes")
+                            description = "When the scope is full, answer yes: start the next plan over it; "
+                                                + "the scope stays as it is")
         boolean overScope;
 
         @Option(names = "--no-over-scope", descriptionKey = OPTION_KEY + "no_over_scope",
-                            description = "When the scope is full, answer no")
+                            description = "When the scope is full, answer no: start no plan")
         boolean noOverScope;
 
         @Option(names = "--no-input", descriptionKey = OPTION_KEY + "no_input",
