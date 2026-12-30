@@ -89,7 +89,7 @@ describe('ListenerOffView', () => {
       expect(within(alert).getByRole('heading', { level: 1 })).toHaveTextContent(
         'This machine is not reachable over the network now',
       );
-      expect(alert).toHaveTextContent('Its network access was turned off at');
+      expect(alert).toHaveTextContent('Its network listener was turned off at');
 
       // The act is not part of the announcement.
       expect(within(alert).queryByRole('button')).toBeNull();
@@ -206,9 +206,9 @@ describe('ListenerOffView', () => {
       render(ListenerOffView);
       const view = screen.getByTestId('listener-off-view');
 
-      expect(view).toHaveTextContent('Its network access was turned off at');
+      expect(view).toHaveTextContent('Its network listener was turned off at');
       expect(view).toHaveTextContent(
-        'This browser stays paired: it works again once the network access is on (pm-operator web enable --lan).',
+        'This browser stays paired: it works again once the network listener is on (pm-operator web enable --lan).',
       );
       expect(view).not.toHaveTextContent('This machine is not reachable over the network.');
     });

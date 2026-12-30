@@ -146,6 +146,8 @@ describe('the settings panels against the mock runtime states', () => {
 
     await waitFor(() => expect(screen.getByTestId('withdraw-scan_harnesses')).toBeInTheDocument());
     await fireEvent.click(screen.getByTestId('withdraw-scan_harnesses'));
+    // The question in place: withdrawing is its second act.
+    await fireEvent.click(screen.getByTestId('withdraw-confirm-scan_harnesses'));
 
     await waitFor(() => {
       expect(updateSpy).toHaveBeenCalledWith('consent:scan_harnesses', null, 4);
@@ -163,7 +165,7 @@ describe('the settings panels against the mock runtime states', () => {
 
     render(SettingsView);
     await waitFor(() => expect(screen.getByTestId('save-documents')).toBeInTheDocument());
-    await fireEvent.click(screen.getByLabelText('Move'));
+    await fireEvent.click(screen.getByLabelText(/^Move/));
 
     await fireEvent.click(screen.getByTestId('save-documents'));
 
@@ -193,7 +195,7 @@ describe('the settings panels against the mock runtime states', () => {
 
     render(SettingsView);
     await waitFor(() => expect(screen.getByTestId('save-documents')).toBeInTheDocument());
-    await fireEvent.click(screen.getByLabelText('Move'));
+    await fireEvent.click(screen.getByLabelText(/^Move/));
     await fireEvent.click(screen.getByTestId('save-documents'));
     await waitFor(() => expect(screen.getByTestId('conflict-keep')).toBeInTheDocument());
 
@@ -211,7 +213,7 @@ describe('the settings panels against the mock runtime states', () => {
 
     render(SettingsView);
     await waitFor(() => expect(screen.getByTestId('save-documents')).toBeInTheDocument());
-    await fireEvent.click(screen.getByLabelText('Move'));
+    await fireEvent.click(screen.getByLabelText(/^Move/));
     await fireEvent.click(screen.getByTestId('save-documents'));
 
     const dialog = await screen.findByTestId('conflict-dialog');
@@ -292,6 +294,8 @@ describe('the settings panels against the mock runtime states', () => {
     // value, and its own resend is the withdrawal.
     await waitFor(() => expect(screen.getByTestId('withdraw-scan_harnesses')).toBeInTheDocument());
     await fireEvent.click(screen.getByTestId('withdraw-scan_harnesses'));
+    // The question in place: withdrawing is its second act.
+    await fireEvent.click(screen.getByTestId('withdraw-confirm-scan_harnesses'));
 
     const current = await screen.findByTestId('conflict-current');
     const yours = await screen.findByTestId('conflict-yours');
@@ -316,7 +320,7 @@ describe('the settings panels against the mock runtime states', () => {
 
     render(SettingsView);
     await waitFor(() => expect(screen.getByTestId('save-documents')).toBeInTheDocument());
-    await fireEvent.click(screen.getByLabelText('Copy'));
+    await fireEvent.click(screen.getByLabelText(/^Copy/));
     await fireEvent.click(screen.getByTestId('save-documents'));
 
     // The page's read is now the value it saved: no mark, and the Save is held back again (focusable via aria-disabled).
@@ -357,7 +361,7 @@ describe('the settings panels against the mock runtime states', () => {
     await openTab('Retention');
     await waitFor(() => expect(screen.getByTestId('save-cleanup')).toBeInTheDocument());
     // The field's own never choice; `-1` never reaches the view.
-    await fireEvent.click(screen.getByRole('checkbox', { name: 'Never' }));
+    await fireEvent.click(screen.getAllByRole('checkbox', { name: 'Never' })[0]);
     await fireEvent.input(screen.getByTestId('cleanup-remind-days'), { target: { value: '7' } });
     await fireEvent.click(screen.getByTestId('save-cleanup'));
 
@@ -470,7 +474,7 @@ describe('the settings panels against the mock runtime states', () => {
 
     render(SettingsView);
     await waitFor(() => expect(screen.getByTestId('save-documents')).toBeInTheDocument());
-    await fireEvent.click(screen.getByLabelText('Move'));
+    await fireEvent.click(screen.getByLabelText(/^Move/));
     await fireEvent.click(screen.getByTestId('save-documents'));
 
     const current = await screen.findByTestId('conflict-current');
@@ -627,9 +631,9 @@ describe('the settings panels against the mock runtime states', () => {
     render(SettingsView);
 
     await waitFor(() => expect(screen.getByTestId('documents-section')).toBeInTheDocument());
-    expect(screen.getByLabelText('Copy')).toBeInTheDocument();
-    expect(screen.getByLabelText('Move')).toBeInTheDocument();
-    expect(screen.getByLabelText('Ask each time')).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Copy/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Move/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Ask each time/)).toBeInTheDocument();
 
     await openTab('Retention');
     await waitFor(() => expect(screen.getByTestId('cleanup-days')).toHaveValue(30));
@@ -641,9 +645,11 @@ describe('the settings panels against the mock runtime states', () => {
     const save = await screen.findByTestId('save-documents');
     // One Save per form, disabled until something changed (focusable via aria-disabled), with the reason in the form's line.
     expect(save).toHaveAttribute('aria-disabled', 'true');
-    expect(screen.getByTestId('documents-form-status')).toHaveTextContent('Nothing has changed yet.');
+    expect(screen.getByTestId('documents-form-status')).toHaveTextContent(
+      'Nothing has changed yet.',
+    );
 
-    await fireEvent.click(screen.getByLabelText('Copy'));
+    await fireEvent.click(screen.getByLabelText(/^Copy/));
 
     expect(save).not.toHaveAttribute('aria-disabled');
     // The changed field carries its mark beside it.
@@ -653,7 +659,7 @@ describe('the settings panels against the mock runtime states', () => {
     await fireEvent.click(screen.getByTestId('documents-reset'));
 
     expect(save).toHaveAttribute('aria-disabled', 'true');
-    expect(screen.getByLabelText('Ask each time')).toBeChecked();
+    expect(screen.getByLabelText(/^Ask each time/)).toBeChecked();
     expect(screen.queryByTestId('documents-changed')).not.toBeInTheDocument();
   });
 

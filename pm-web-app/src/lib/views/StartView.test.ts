@@ -3303,4 +3303,92 @@ describe('the identity mark of an epic’s start', () => {
     expect(proposal).not.toHaveBeenCalled();
     expect(setMark).not.toHaveBeenCalled();
   });
+
+  describe('a description that was typed and not added (WR2-033)', () => {
+    /** The sentence the tests type as the description of new work. */
+    const TYPED = 'Add a Codeberg provider for issues';
+
+    /**
+     * Opens the sources step and types a description without adding it.
+     *
+     * @param answer what the entry answers to its acts
+     * @param repository the project's own repository, where the test adds an issue of it
+     * @returns the act spy
+     */
+    async function typeDescription(answer = sources({ can_continue: true }), repository = '') {
+      arrangeOpen(sources({ can_continue: true }));
+      if (repository) {
+        vi.spyOn(apiClient, 'getProjectExplorer').mockResolvedValue(explorerWith(repository));
+      }
+      const act = vi.spyOn(apiClient, 'actEntry').mockResolvedValue(answer);
+      render(StartView, { projectId: PROJECT, kind: 'plan' });
+      await screen.findByTestId('source-list');
+      await fireEvent.input(screen.getByTestId('description-input'), { target: { value: TYPED } });
+      return act;
+    }
+
+    it('keeps the field and its text when another source is added beside it', async () => {
+      const act = await typeDescription(
+        sources({
+          can_continue: true,
+          sources: [source({ source_id: 'src-issue-1', kind: 'issue', reference: '#212' })],
+        }),
+        'plan-marshall/pm-mcp-clients',
+      );
+      await pickSource('issue');
+      await fireEvent.input(screen.getByTestId('issue-input'), {
+        target: { value: 'https://github.com/plan-marshall/pm-mcp-clients/issues/212' },
+      });
+      await fireEvent.click(screen.getByTestId('issue-submit'));
+      await vi.waitFor(() => expect(act).toHaveBeenCalled());
+      await screen.findByText('#212');
+
+      // The list holds a source now; the description that was typed is still in its field.
+      expect(screen.getByTestId('description-input')).toHaveValue(TYPED);
+    });
+
+    it('asks before Continue goes on without the text, and stays with it', async () => {
+      const act = await typeDescription();
+
+      await fireEvent.click(screen.getByTestId('source-continue'));
+
+      const question = await screen.findByTestId('unsaved-changes-dialog');
+      // The question names what is left behind: the text, not a page (review R12).
+      expect(question).toHaveTextContent('Continue without what you typed?');
+      expect(question).toHaveTextContent(
+        'What you typed is not added yet. If you continue, it is lost.',
+      );
+      expect(question).not.toHaveTextContent('page');
+      expect(screen.getByTestId('confirm-dialog-confirm')).toHaveTextContent('Continue without it');
+      expect(screen.getByTestId('confirm-dialog-cancel')).toHaveTextContent('Stay on this step');
+      expect(act).not.toHaveBeenCalled();
+
+      await fireEvent.click(screen.getByTestId('confirm-dialog-cancel'));
+
+      await vi.waitFor(() => expect(screen.queryByTestId('unsaved-changes-dialog')).toBeNull());
+      expect(act).not.toHaveBeenCalled();
+      expect(screen.getByTestId('description-input')).toHaveValue(TYPED);
+    });
+
+    it('goes on without the text once leaving it is confirmed', async () => {
+      const act = await typeDescription();
+      await fireEvent.click(screen.getByTestId('source-continue'));
+
+      await fireEvent.click(await screen.findByTestId('confirm-dialog-confirm'));
+
+      await vi.waitFor(() => expect(act).toHaveBeenCalledWith('ent-3f9a2c41', 'start', {}));
+    });
+
+    it('keeps the text when the step could not go on (review R17)', async () => {
+      const act = await typeDescription();
+      act.mockRejectedValue(new ClientError('timeout'));
+      await fireEvent.click(screen.getByTestId('source-continue'));
+
+      await fireEvent.click(await screen.findByTestId('confirm-dialog-confirm'));
+
+      await vi.waitFor(() => expect(act).toHaveBeenCalledWith('ent-3f9a2c41', 'start', {}));
+      await screen.findByTestId('start-action-error');
+      expect(screen.getByTestId('description-input')).toHaveValue(TYPED);
+    });
+  });
 });

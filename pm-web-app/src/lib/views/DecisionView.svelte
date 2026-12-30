@@ -16,6 +16,7 @@
   import RadioGroup, { type RadioOption } from '../components/RadioGroup.svelte';
   import CheckGroup, { type CheckOption } from '../components/CheckGroup.svelte';
   import TextArea from '../components/TextArea.svelte';
+  import UnsavedChangesGuard from '../forms/UnsavedChangesGuard.svelte';
   import PhaseLabel from '../components/PhaseLabel.svelte';
   import EvidenceView from '../components/EvidenceView.svelte';
   import Chat from '../components/Chat.svelte';
@@ -825,6 +826,13 @@
 
   /** Counts each part's readings, so only the latest one publishes its read-back or its failure. */
   const interpretSeq: Record<string, number> = {};
+
+  /**
+   * Whether a note is typed and not sent: leaving the decisions would drop it, so the view asks
+   * first (components-fields.adoc, Submitting). A note goes with its answer, and an answered or
+   * revised decision drops it, so nothing stands here after either.
+   */
+  const noteUnsent = $derived(Object.values(partNotes).some((note) => note.trim() !== ''));
 
   /** Drops every answer, note, interpretation, and submission the decision carried. */
   function clearDecisionState(decisionKey: string): void {
@@ -2750,6 +2758,8 @@
     {/if}
   </div>
 {/snippet}
+
+<UnsavedChangesGuard dirty={noteUnsent} />
 
 <div class="decisions-view">
   {#if inPlace && activeDecision === null}

@@ -1,28 +1,22 @@
 /**
  * The shape of a form (components-fields.adoc, One Form Shape, Checking and Errors, Submitting).
  *
- * Every form is a <form>. Enter submits a one-line form, Ctrl+Enter (Cmd+Enter) a text area,
- * Escape cancels an inline edit. Format and range are checked on blur and submit (never on input).
- * Required-empty field places reason in disabledReason, FormStatus and field description.
- * Unsaved-changes guard asks before route change, close or reload while dirty.
+ * Every form is a <form>. A form with a submit button is submitted by Enter in a one-line field
+ * through the browser's own submission, which never fires for the Enter that confirms an IME
+ * composition; `createFormKeyboard` gives the same to a form that listens itself. Ctrl+Enter
+ * (Cmd+Enter) submits a text area. Format and range are checked on blur and submit (never on
+ * input). The unsaved-changes guard asks before a route change, a close or a reload while the form
+ * is changed.
  */
 
-import { derived, get, writable } from 'svelte/store';
+import { derived, writable } from 'svelte/store';
 import { t } from '../i18n';
-
-/** The keyboard listeners of one one-line form, attached to the form element itself. */
-export interface FormKeyboard {
-  /** The form's `keydown` listener: Enter submits. */
-  keydown: (e: KeyboardEvent) => void;
-  /** The form's `keyup` listener: ends the window of a composition's confirming Enter. */
-  keyup: () => void;
-  /** The form's `compositionend` listener: opens the window of a composition's confirming Enter. */
-  compositionend: () => void;
-}
 
 /**
  * Finds the control of the first invalid field: the element that carries the field key as its
- * name, its id or its test id, the first in document order.
+ * name, its id or its test id, the first in document order inside the form that was submitted.
+ * Two forms of one page may hold a field of the same key, so the lookup never leaves that form;
+ * only a submit that names no form looks through the page.
  *
  * A field key is the operator's data, not a CSS identifier: `2fa`, `a.b` and `a"b` are ordinary
  * keys. A selector built from them unescaped either throws (`a"b`, and `2fa` as an id) before the
@@ -30,10 +24,11 @@ export interface FormKeyboard {
  * The lookup compares the attributes themselves, so no key can break it and no escaping is needed.
  *
  * @param key the field's key
+ * @param within the form that was submitted
  * @returns the control, or null when nothing carries the key
  */
-function controlForKey(key: string): HTMLElement | null {
-  const candidates = document.querySelectorAll<HTMLElement>('[name], [id], [data-testid]');
+function controlForKey(key: string, within: ParentNode): HTMLElement | null {
+  const candidates = within.querySelectorAll<HTMLElement>('[name], [id], [data-testid]');
   for (const candidate of candidates) {
     if (
       candidate.getAttribute('name') === key ||
@@ -44,6 +39,16 @@ function controlForKey(key: string): HTMLElement | null {
     }
   }
   return null;
+}
+
+/** The keyboard listeners of one one-line form, attached to the form element itself. */
+export interface FormKeyboard {
+  /** The form's `keydown` listener: Enter submits. */
+  keydown: (e: KeyboardEvent) => void;
+  /** The form's `keyup` listener: ends the window of a composition's confirming Enter. */
+  keyup: () => void;
+  /** The form's `compositionend` listener: opens the window of a composition's confirming Enter. */
+  compositionend: () => void;
 }
 
 /**
@@ -100,16 +105,6 @@ export function handleTextAreaKeyDown(e: KeyboardEvent, onSubmit: () => void): v
   }
 }
 
-/**
- * Keyboard handler for inline editing: Escape cancels.
- */
-export function handleInlineEditKeyDown(e: KeyboardEvent, onCancel: () => void): void {
-  if (e.key === 'Escape') {
-    e.preventDefault();
-    onCancel();
-  }
-}
-
 export interface FieldConfig<T = unknown> {
   initial: T;
   required?: boolean;
@@ -122,11 +117,6 @@ export interface FormConfig<T extends Record<string, unknown>> {
     [K in keyof T]: FieldConfig<T[K]>;
   };
   onSubmit?: (values: T) => void | Promise<void>;
-}
-
-export interface FormStatusResult {
-  message: string | null;
-  tone: 'neutral' | 'danger' | 'success';
 }
 
 /** What a form holds at one moment: the values as typed and the errors its checks produced. */
@@ -194,15 +184,6 @@ function resolveErrors(
 }
 
 /**
- * @param field the field's configuration
- * @returns the reason a required-empty field names: its own, or the catalogue's default, read in
- *          the locale the screen shows when the reason is asked for
- */
-function requiredReasonOf(field: Pick<FieldConfig, 'requiredReason'>): string {
-  return field.requiredReason ?? get(t)(REQUIRED_REASON_KEY);
-}
-
-/**
  * Manages form state, blur checking, required-empty reason, and first invalid focus.
  *
  * The values and errors are held in a store the form exposes with `subscribe`, so a component that
@@ -267,10 +248,6 @@ export function createForm<T extends Record<string, unknown>>(config: FormConfig
     publish();
   }
 
-  function getErrors(): Record<string, string | null | undefined> {
-    return resolveErrors(errors, get(t));
-  }
-
   /**
    * Values are compared by identity (`Object.is`), so a field value is replaced, never mutated: a
    * caller that changes an array or an object field in place and reports the same reference through
@@ -283,40 +260,6 @@ export function createForm<T extends Record<string, unknown>>(config: FormConfig
     return Object.keys(fields).some((key) => !Object.is(values[key], baseline[key]));
   }
 
-  function isSubmitDisabled(): boolean {
-    for (const [key, f] of Object.entries(fields)) {
-      if ((f.required && isEmptyValue(values[key as keyof T])) || errors[key]) {
-        return true;
-      }
-    }
-    return false;
-  }
-
-  function getDisabledReason(): string | undefined {
-    for (const [key, f] of Object.entries(fields)) {
-      if (f.required && isEmptyValue(values[key as keyof T])) {
-        return requiredReasonOf(f);
-      }
-    }
-    return undefined;
-  }
-
-  function getFormStatus(): FormStatusResult {
-    const reason = getDisabledReason();
-    if (reason) {
-      return { message: reason, tone: 'danger' };
-    }
-    return { message: null, tone: 'neutral' };
-  }
-
-  function getFieldDescribedByText(field: keyof T & string): string | undefined {
-    const f = fields[field];
-    if (f?.required && isEmptyValue(values[field])) {
-      return requiredReasonOf(f);
-    }
-    return undefined;
-  }
-
   /**
    * Checks every field and, when all pass, hands the values to `onSubmit`. The values become the
    * baseline `isDirty` compares against only once the save has succeeded: while an async save is
@@ -326,11 +269,13 @@ export function createForm<T extends Record<string, unknown>>(config: FormConfig
    * values (the values typed since stay dirty), and it stays there when a newer save fails; an
    * older save that succeeds after a newer one has succeeded leaves the baseline alone.
    *
+   * @param within the form that was submitted, where the first invalid field is looked for; left
+   *          out, the page
    * @returns a promise of `false` for a refused submit (the first invalid field takes the focus),
    *          of `true` once the save has succeeded, superseded or not; it rejects with the error of
    *          a failed save
    */
-  async function submit(): Promise<boolean> {
+  async function submit(within?: ParentNode | null): Promise<boolean> {
     let firstInvalid: string | null = null;
 
     for (const key of Object.keys(fields)) {
@@ -343,7 +288,7 @@ export function createForm<T extends Record<string, unknown>>(config: FormConfig
 
     if (firstInvalid) {
       if (typeof document !== 'undefined') {
-        controlForKey(firstInvalid)?.focus();
+        controlForKey(firstInvalid, within ?? document)?.focus();
       }
       publish();
       return false;
@@ -364,16 +309,31 @@ export function createForm<T extends Record<string, unknown>>(config: FormConfig
     return true;
   }
 
+  /**
+   * Shows other values as the ones the form holds unchanged: the values a read of the record
+   * brought, or, without an argument, the ones it started with or last saved. The errors go with
+   * the values they belonged to, and a save still on its way no longer moves the baseline.
+   *
+   * @param next the values the record holds now; left out, the baseline itself is shown again
+   */
+  function reset(next?: Partial<T>): void {
+    if (next) {
+      baseline = { ...baseline, ...next };
+      appliedSave = latestSave;
+    }
+    for (const key of Object.keys(fields)) {
+      values[key as keyof T] = baseline[key as keyof T];
+      errors[key] = null;
+    }
+    publish();
+  }
+
   return {
     subscribe: state.subscribe,
+    reset,
     onFieldInput,
     onFieldBlur,
-    getErrors,
     isDirty,
-    isSubmitDisabled,
-    getDisabledReason,
-    getFormStatus,
-    getFieldDescribedByText,
     submit,
   };
 }
@@ -471,6 +431,68 @@ export function registerLeaveGuard(mounted: MountedLeaveGuard): () => void {
   return () => {
     mountedLeaveGuards.delete(mounted);
   };
+}
+
+/** Forgets the mounted guards and a leave being repeated, for a test that starts another page. */
+export function resetLeaveGuards(): void {
+  mountedLeaveGuards.clear();
+  repeatingConfirmedLeave = false;
+  confirmedTarget = null;
+}
+
+/**
+ * @returns whether the question of a mounted guard is on screen: a page asks one question, however
+ *          many of its forms are changed
+ */
+export function leaveQuestionStands(): boolean {
+  for (const mounted of mountedLeaveGuards) {
+    if (mounted.asking()) return true;
+  }
+  return false;
+}
+
+/**
+ * @returns whether a route change of the app the operator confirmed is being repeated right now:
+ *          no guard asks then
+ */
+export function leaveIsRepeated(): boolean {
+  return repeatingConfirmedLeave;
+}
+
+/** The address of a navigation of the router the operator confirmed, until that navigation came. */
+let confirmedTarget: string | null = null;
+
+/**
+ * Notes that the operator confirmed leaving for a navigation of the router (SvelteKit's `goto`),
+ * which is made again right after.
+ *
+ * @param target the address the navigation leads to
+ */
+export function confirmLeaveTo(target: URL): void {
+  confirmedTarget = target.href;
+}
+
+/** Withdraws a confirmation whose navigation has settled or failed without being asked about. */
+export function endConfirmedLeave(): void {
+  confirmedTarget = null;
+}
+
+/**
+ * Whether a navigation of the router is the one the operator confirmed: every guard of the page
+ * then lets it pass. The confirmation ends with the turn in which the first guard was asked, so
+ * all guards of the page see it and no later navigation does; it does not wait for the navigation
+ * to settle, which one handed to the browser never does.
+ *
+ * @param target the address the navigation leads to
+ * @returns `true` for the confirmed navigation
+ */
+export function takesConfirmedLeave(target: URL): boolean {
+  if (confirmedTarget === null) return false;
+  const confirmed = confirmedTarget === target.href;
+  queueMicrotask(() => {
+    confirmedTarget = null;
+  });
+  return confirmed;
 }
 
 /**

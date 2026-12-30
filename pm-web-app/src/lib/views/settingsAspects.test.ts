@@ -1,0 +1,124 @@
+import { describe, it, expect } from 'vitest';
+import type { MachineSettingsAspectSummary, MachineSettingsRecord } from '../api/client';
+import { aspectValue, type Catalogue } from './settingsAspects';
+
+/**
+ * The value of an aspect when the runtime serves no figures for it, or only some (review R16): the
+ * page then shows the sentence the runtime reported, and never an empty value or a word such as
+ * "undefined".
+ */
+
+/** A catalogue that answers every key with the key and what it was given. */
+const catalogue: Catalogue = {
+  t: (key, params) => (params ? `${key} ${JSON.stringify(params)}` : key),
+  has: () => true,
+};
+
+/**
+ * @param members the members of the record under test
+ * @returns a record of the machine's settings
+ */
+function recordWith(members: Partial<MachineSettingsRecord> = {}): MachineSettingsRecord {
+  return {
+    revision: 1,
+    language_interface: 'en',
+    language_model: 'same',
+    documents_mode: 'ask',
+    aspects: [],
+    consents: [],
+    credentials: [],
+    ...members,
+  } as MachineSettingsRecord;
+}
+
+/**
+ * @param aspect the aspect's wire name
+ * @param values the figures served beside its sentence
+ * @param summary the sentence the runtime reported
+ * @returns the aspect
+ */
+function aspectWith(
+  aspect: string,
+  values: MachineSettingsAspectSummary['values'],
+  summary = 'the runtime’s sentence',
+): MachineSettingsAspectSummary {
+  return { aspect, step: 1, summary, current: '', values };
+}
+
+describe('the value of an aspect whose figures are missing or partial (review R16)', () => {
+  it.each([
+    ['harnesses', { harnesses: [] }],
+    ['providers', { providers: [] }],
+    ['models', { model_count: 4 }],
+    ['models', { harness_count: 1 }],
+    ['roles', {}],
+    ['credentials', {}],
+    ['ecosystems', undefined],
+  ])('shows the runtime’s sentence for %s served with %j', (aspect, values) => {
+    expect(aspectValue(aspectWith(aspect, values), recordWith(), catalogue)).toBe(
+      'the runtime’s sentence',
+    );
+  });
+
+  it.each([
+    ['no interface language', { language_interface: undefined }],
+    ['no model language', { language_model: undefined }],
+    ['neither language', { language_interface: undefined, language_model: undefined }],
+  ])('shows the runtime’s sentence for the languages of a record with %s', (_, members) => {
+    const value = aspectValue(
+      aspectWith('language', undefined),
+      recordWith(members as Partial<MachineSettingsRecord>),
+      catalogue,
+    );
+
+    expect(value).toBe('the runtime’s sentence');
+    expect(value).not.toContain('undefined');
+  });
+
+  it('shows the runtime’s sentence for the plans of a record without their defaults', () => {
+    const none: Catalogue = { ...catalogue, has: (key) => key !== 'unit.' };
+
+    expect(aspectValue(aspectWith('plans', undefined), recordWith(), none)).toBe(
+      'the runtime’s sentence',
+    );
+  });
+
+  it.each([
+    ['harnesses', { harnesses: [{ version: '2.1' }, { name: 'OpenCode' }] }],
+    ['harnesses', { harnesses: [{ name: 'Claude Code', version: '2.1' }, {}] }],
+    ['providers', { providers: [{ provider: 'github', variant: 'gh', available: true }] }],
+    ['providers', { providers: [{ provider: 'sonar', available: false }] }],
+  ])(
+    'shows the runtime’s sentence for %s with an entry that has no name: %j (second reading T11)',
+    (aspect, values) => {
+      const value = aspectValue(
+        aspectWith(aspect, values as MachineSettingsAspectSummary['values']),
+        recordWith(),
+        catalogue,
+      );
+
+      expect(value).toBe('the runtime’s sentence');
+    },
+  );
+
+  it('says that nothing is recorded where the runtime reports no sentence either', () => {
+    expect(
+      aspectValue(aspectWith('harnesses', { harnesses: [] }, ''), recordWith(), catalogue),
+    ).toBe('common.none');
+  });
+
+  it('writes the value from the figures where they are served in full (as before)', () => {
+    const value = aspectValue(
+      aspectWith('harnesses', {
+        harnesses: [{ name: 'Claude Code', version: '2.1', default: true }],
+      }),
+      recordWith(),
+      catalogue,
+    );
+
+    expect(value).toContain('web.settings.aspect.harness_default');
+    expect(aspectValue(aspectWith('language', undefined), recordWith(), catalogue)).toContain(
+      'web.settings.languages.value',
+    );
+  });
+});

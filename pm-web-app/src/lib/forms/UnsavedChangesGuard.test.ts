@@ -1,8 +1,13 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { tick } from 'svelte';
 import { render, screen, fireEvent, waitFor } from '@testing-library/svelte';
 import type * as AppNavigation from '$app/navigation';
 import UnsavedChangesGuard from './UnsavedChangesGuard.svelte';
-import { passesLeaveGuards } from './index';
+import { currentLocale, messagesStore } from '../i18n';
+import { loadMessages } from '../../test/catalogue-fixture';
+import { passesLeaveGuards, resetLeaveGuards } from './index';
 
 /** The navigation SvelteKit hands a `beforeNavigate` callback. */
 type BeforeNavigate = Parameters<Parameters<typeof AppNavigation.beforeNavigate>[0]>[0];
@@ -62,6 +67,7 @@ function navigate(nav: BeforeNavigate): void {
 
 describe('UnsavedChangesGuard', () => {
   beforeEach(() => {
+    resetLeaveGuards();
     navigation.callbacks.length = 0;
     navigation.played.length = 0;
     navigation.goto.mockReset();
@@ -72,6 +78,24 @@ describe('UnsavedChangesGuard', () => {
       navigate(repeated);
       return Promise.resolve();
     });
+  });
+
+  it('asks in German with acts in the du form (review R12)', async () => {
+    currentLocale.set('de');
+    messagesStore.set(loadMessages('de'));
+    try {
+      render(UnsavedChangesGuard, { props: { dirty: true } });
+
+      navigate(navigationTo('link', TARGET));
+
+      const dialog = await screen.findByRole('dialog');
+      expect(dialog).toHaveTextContent('Diese Seite verlassen?');
+      expect(screen.getByTestId('confirm-dialog-confirm')).toHaveTextContent('Verlasse die Seite');
+      expect(screen.getByTestId('confirm-dialog-cancel')).toHaveTextContent('Bleib auf der Seite');
+    } finally {
+      currentLocale.set('en');
+      messagesStore.set(loadMessages('en'));
+    }
   });
 
   it('cancels a route change with unsaved changes and asks through the dialog', async () => {
@@ -264,6 +288,275 @@ describe('UnsavedChangesGuard', () => {
     const unload = new Event('beforeunload', { cancelable: true });
     window.dispatchEvent(unload);
     expect(unload.defaultPrevented).toBe(false);
+  });
+
+  describe('the app’s own navigation', () => {
+    it('holds a route change of the app while the form is changed, and asks', async () => {
+      render(UnsavedChangesGuard, { props: { dirty: true } });
+      const repeat = vi.fn();
+
+      expect(passesLeaveGuards(repeat)).toBe(false);
+
+      expect(await screen.findByTestId('unsaved-changes-dialog')).toBeInTheDocument();
+      expect(repeat).not.toHaveBeenCalled();
+    });
+
+    it('lets a route change of the app pass while the form is unchanged', () => {
+      render(UnsavedChangesGuard, { props: { dirty: false } });
+
+      expect(passesLeaveGuards(vi.fn())).toBe(true);
+      expect(screen.queryByTestId('unsaved-changes-dialog')).toBeNull();
+    });
+
+    it('repeats the route change once leaving is confirmed, and the repeated one passes unasked', async () => {
+      render(UnsavedChangesGuard, { props: { dirty: true } });
+      const passed: boolean[] = [];
+      const repeat = vi.fn(() => {
+        passed.push(passesLeaveGuards(vi.fn()));
+      });
+      passesLeaveGuards(repeat);
+
+      await fireEvent.click(await screen.findByTestId('confirm-dialog-confirm'));
+
+      await waitFor(() => expect(repeat).toHaveBeenCalledOnce());
+      expect(passed).toEqual([true]);
+      // The confirmed leave was for that one change: the next is asked again.
+      expect(passesLeaveGuards(vi.fn())).toBe(false);
+    });
+
+    it('stays, repeats nothing and asks again for the next route change', async () => {
+      render(UnsavedChangesGuard, { props: { dirty: true } });
+      const repeat = vi.fn();
+      passesLeaveGuards(repeat);
+
+      await fireEvent.click(await screen.findByTestId('confirm-dialog-cancel'));
+
+      await waitFor(() => expect(screen.queryByTestId('unsaved-changes-dialog')).toBeNull());
+      expect(repeat).not.toHaveBeenCalled();
+      expect(passesLeaveGuards(vi.fn())).toBe(false);
+    });
+
+    it('keeps the target of the question when a further route change comes while it is asked', async () => {
+      render(UnsavedChangesGuard, { props: { dirty: true } });
+      const first = vi.fn();
+      const second = vi.fn();
+      passesLeaveGuards(first);
+
+      expect(passesLeaveGuards(second)).toBe(false);
+      await fireEvent.click(await screen.findByTestId('confirm-dialog-confirm'));
+
+      await waitFor(() => expect(first).toHaveBeenCalledOnce());
+      expect(second).not.toHaveBeenCalled();
+    });
+
+    it('asks one question when two changed forms stand on the page, and Leave leaves (review R3)', async () => {
+      render(UnsavedChangesGuard, { props: { dirty: true } });
+      render(UnsavedChangesGuard, { props: { dirty: true } });
+      const route = { current: 'plan' };
+      const change = vi.fn(() => {
+        if (passesLeaveGuards(change)) route.current = 'projects';
+      });
+
+      change();
+      expect(route.current).toBe('plan');
+      expect(await screen.findAllByTestId('unsaved-changes-dialog')).toHaveLength(1);
+      await fireEvent.click(screen.getByTestId('confirm-dialog-confirm'));
+
+      await waitFor(() => expect(route.current).toBe('projects'));
+      expect(screen.queryByTestId('unsaved-changes-dialog')).toBeNull();
+      expect(change).toHaveBeenCalledTimes(2);
+    });
+
+    it('keeps both forms when the one question is answered with Stay (review R3)', async () => {
+      render(UnsavedChangesGuard, { props: { dirty: true } });
+      render(UnsavedChangesGuard, { props: { dirty: true } });
+      const repeat = vi.fn();
+      passesLeaveGuards(repeat);
+
+      await fireEvent.click(await screen.findByTestId('confirm-dialog-cancel'));
+
+      await waitFor(() => expect(screen.queryByTestId('unsaved-changes-dialog')).toBeNull());
+      expect(repeat).not.toHaveBeenCalled();
+    });
+
+    it('takes its guard away with itself', () => {
+      const { unmount } = render(UnsavedChangesGuard, { props: { dirty: true } });
+      unmount();
+
+      expect(passesLeaveGuards(vi.fn())).toBe(true);
+    });
+  });
+
+  describe('two changed forms on SvelteKit’s path (second reading T8)', () => {
+    /** @param nav the navigation every guard on the page is handed, as SvelteKit does */
+    function navigateAll(nav: BeforeNavigate): void {
+      for (const callback of [...navigation.callbacks]) callback(nav);
+    }
+
+    beforeEach(() => {
+      navigation.goto.mockImplementation((url) => {
+        const repeated = navigationTo('goto', url);
+        navigation.played.push(repeated);
+        navigateAll(repeated);
+        return Promise.resolve();
+      });
+    });
+
+    it('asks one question, and the navigation made again after Leave passes both forms', async () => {
+      render(UnsavedChangesGuard, { props: { dirty: true } });
+      render(UnsavedChangesGuard, { props: { dirty: true } });
+      const first = navigationTo('link', TARGET);
+
+      navigateAll(first);
+
+      expect(first.cancel).toHaveBeenCalled();
+      expect(await screen.findAllByTestId('unsaved-changes-dialog')).toHaveLength(1);
+      await fireEvent.click(screen.getByTestId('confirm-dialog-confirm'));
+
+      await waitFor(() => expect(navigation.goto).toHaveBeenCalledExactlyOnceWith(TARGET));
+      expect(navigation.played[0].cancel).not.toHaveBeenCalled();
+      await waitFor(() => expect(screen.queryByTestId('unsaved-changes-dialog')).toBeNull());
+    });
+
+    it('asks again for the next navigation: the leave was for the one made again', async () => {
+      render(UnsavedChangesGuard, { props: { dirty: true } });
+      render(UnsavedChangesGuard, { props: { dirty: true } });
+      navigateAll(navigationTo('link', TARGET));
+      await fireEvent.click(await screen.findByTestId('confirm-dialog-confirm'));
+      await waitFor(() => expect(navigation.goto).toHaveBeenCalledOnce());
+      await waitFor(() => expect(screen.queryByTestId('unsaved-changes-dialog')).toBeNull());
+      const next = navigationTo('link', TARGET);
+
+      navigateAll(next);
+
+      expect(next.cancel).toHaveBeenCalled();
+      expect(await screen.findAllByTestId('unsaved-changes-dialog')).toHaveLength(1);
+    });
+
+    it('asks again after a confirmed leave whose navigation never settles (a native load the person cancelled)', async () => {
+      render(UnsavedChangesGuard, { props: { dirty: true } });
+      render(UnsavedChangesGuard, { props: { dirty: true } });
+      // SvelteKit hands a navigation it cannot make itself to the browser and never settles.
+      navigation.goto.mockImplementation((url) => {
+        const repeated = navigationTo('goto', url);
+        navigation.played.push(repeated);
+        navigateAll(repeated);
+        return new Promise<void>(() => {});
+      });
+      navigateAll(navigationTo('link', TARGET));
+      await fireEvent.click(await screen.findByTestId('confirm-dialog-confirm'));
+      await waitFor(() => expect(navigation.goto).toHaveBeenCalledOnce());
+      expect(navigation.played[0].cancel).not.toHaveBeenCalled();
+      await waitFor(() => expect(screen.queryByTestId('unsaved-changes-dialog')).toBeNull());
+      await Promise.resolve();
+
+      // The page is still there with its changed forms: the next change of either kind is asked.
+      expect(passesLeaveGuards(vi.fn())).toBe(false);
+      await fireEvent.click(await screen.findByTestId('confirm-dialog-cancel'));
+      await waitFor(() => expect(screen.queryByTestId('unsaved-changes-dialog')).toBeNull());
+      const next = navigationTo('link', TARGET);
+      navigateAll(next);
+      expect(next.cancel).toHaveBeenCalled();
+    });
+
+    it('holds a navigation of SvelteKit while the question of another form stands, without a second question', async () => {
+      render(UnsavedChangesGuard, { props: { dirty: true } });
+      render(UnsavedChangesGuard, { props: { dirty: true } });
+      const repeat = vi.fn();
+      // The app's own navigation asks through the first form.
+      expect(passesLeaveGuards(repeat)).toBe(false);
+      await screen.findByTestId('unsaved-changes-dialog');
+      const further = navigationTo('link', TARGET);
+
+      // Only the second form's callback: the one whose own question is not on screen.
+      navigate(further);
+      await tick();
+
+      expect(further.cancel).toHaveBeenCalled();
+      expect(screen.getAllByTestId('unsaved-changes-dialog')).toHaveLength(1);
+      expect(repeat).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('a question that outlives its reason (second reading T11)', () => {
+    it('closes when the form is saved while it stands, goes where the person asked, and asks nothing after', async () => {
+      const { rerender } = render(UnsavedChangesGuard, { props: { dirty: true } });
+      const repeat = vi.fn();
+      passesLeaveGuards(repeat);
+      await screen.findByTestId('unsaved-changes-dialog');
+
+      // The save that was under way when the person left has ended: nothing is lost by leaving.
+      await rerender({ dirty: false });
+
+      await waitFor(() => expect(screen.queryByTestId('unsaved-changes-dialog')).toBeNull());
+      await waitFor(() => expect(repeat).toHaveBeenCalledTimes(1));
+      expect(passesLeaveGuards(vi.fn())).toBe(true);
+    });
+
+    it('lets a form that is no route close once it is saved while its question stands', async () => {
+      const { component, rerender } = render(UnsavedChangesGuard, { props: { dirty: true } });
+      const closing = component.canLeave();
+      await screen.findByTestId('unsaved-changes-dialog');
+
+      await rerender({ dirty: false });
+
+      await expect(closing).resolves.toBe(true);
+      expect(screen.queryByTestId('unsaved-changes-dialog')).toBeNull();
+    });
+  });
+
+  describe('closing a form that is no route', () => {
+    it('answers at once for an unchanged form', async () => {
+      const { component } = render(UnsavedChangesGuard, { props: { dirty: false } });
+
+      await expect(component.canLeave()).resolves.toBe(true);
+      expect(screen.queryByTestId('unsaved-changes-dialog')).toBeNull();
+    });
+
+    it('asks for a changed form and answers with the operator’s choice', async () => {
+      const { component } = render(UnsavedChangesGuard, { props: { dirty: true } });
+
+      const staying = component.canLeave();
+      await fireEvent.click(await screen.findByTestId('confirm-dialog-cancel'));
+      await expect(staying).resolves.toBe(false);
+
+      const leaving = component.canLeave();
+      await fireEvent.click(await screen.findByTestId('confirm-dialog-confirm'));
+      await expect(leaving).resolves.toBe(true);
+    });
+  });
+
+  describe('the browser’s own question (WC-192)', () => {
+    it('listens for the unload through the window element of the component, not in an effect', () => {
+      const source = readFileSync(path.resolve(__dirname, 'UnsavedChangesGuard.svelte'), 'utf8');
+
+      expect(source).toContain('<svelte:window onbeforeunload={');
+      expect(source).not.toContain("addEventListener('beforeunload'");
+      // The one effect of the guard closes a question whose form was saved; it listens to nothing.
+      expect(source).not.toContain('window.onbeforeunload');
+      expect(source.match(/\$effect\(/g) ?? []).toHaveLength(1);
+    });
+
+    it('asks while the form is changed, and not while it is not', async () => {
+      const { rerender } = render(UnsavedChangesGuard, { props: { dirty: false } });
+      const clean = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(clean);
+      expect(clean.defaultPrevented).toBe(false);
+
+      await rerender({ dirty: true });
+      const changed = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(changed);
+      expect(changed.defaultPrevented).toBe(true);
+    });
+
+    it('stops listening with the component', () => {
+      const { unmount } = render(UnsavedChangesGuard, { props: { dirty: true } });
+      unmount();
+
+      const later = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(later);
+      expect(later.defaultPrevented).toBe(false);
+    });
   });
 
   it("does not cancel the browser's Back or Forward: the shell adopts their address whatever is answered", async () => {

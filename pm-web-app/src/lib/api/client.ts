@@ -1839,12 +1839,48 @@ export interface SpeechRole {
   methods: SpeechMethodState[];
 }
 
+/** One harness of the harnesses aspect's value. */
+export interface MachineAspectHarness {
+  name: string;
+  version?: string;
+  default?: boolean;
+}
+
+/** One provider of the providers aspect's value. */
+export interface MachineAspectProvider {
+  provider: string;
+  name: string;
+  /** The way the provider is reached, such as `gh` for the GitHub CLI. */
+  variant?: string;
+  available: boolean;
+}
+
+/**
+ * The figures and names an aspect's value is written from, so that the page writes the words in
+ * its own language instead of printing the runtime's English sentence.
+ */
+export interface MachineAspectValues {
+  harnesses?: MachineAspectHarness[];
+  model_count?: number;
+  harness_count?: number;
+  role_count?: number;
+  /** The credential store by the name the runtime reports for it. */
+  store_name?: string;
+  providers?: MachineAspectProvider[];
+}
+
 export interface MachineSettingsAspectSummary {
   aspect: string;
   /** The design's number of the aspect's step, 1 to 8 (`onboarding.adoc`, Step bar). */
   step: number;
   summary: string;
   current?: string;
+  values?: MachineAspectValues;
+  /**
+   * The acts beyond _Change_ the runtime offers on this aspect, by the name of their link
+   * (`reconfigure:<act>`): `steward` on the roles where a model can be asked about them.
+   */
+  acts?: string[];
 }
 
 export interface ConsentRecord {
@@ -1864,6 +1900,8 @@ export interface MachineCredentialStatus {
   expires_in_days?: number;
   expired: boolean;
   held_plan?: string;
+  /** The kinds the provider accepts for this entry, which _Replace_ chooses from. */
+  accepted_kinds?: string[];
 }
 
 export interface PlanDefaults {

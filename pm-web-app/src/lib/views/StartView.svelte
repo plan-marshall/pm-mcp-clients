@@ -127,6 +127,8 @@
   let projectRemoteRead: Promise<void> | null = null;
 
   let descriptionText = '';
+  /** The guard of the page's typed text, which Continue asks before the step goes on. */
+  let leaveGuard: UnsavedChangesGuard | undefined;
   let addDescriptionOpen = false;
 
   let pickerOpen = false;
@@ -1072,7 +1074,11 @@
 
   async function continueToReady(): Promise<void> {
     if (!canContinue) return;
-    await act('start');
+    // Text that was typed and not added does not go on with the step: the person is asked first.
+    const leave = (await leaveGuard?.canLeave()) ?? true;
+    if (!leave) return;
+    // The text is given up only when the step went on: a refused start keeps it in its field.
+    if (await act('start')) descriptionText = '';
   }
 
   /** Goes back one step: the server owns the steps, so Back follows the offered `back` link. */
@@ -1622,7 +1628,7 @@
   </div>
 {/snippet}
 
-<UnsavedChangesGuard dirty={typedAndNotSent} />
+<UnsavedChangesGuard bind:this={leaveGuard} dirty={typedAndNotSent} closes="step" />
 
 <div
   class="start-view"
@@ -1945,7 +1951,7 @@
           onUnsentChange={(hasText) => (acceptReasonTyped = hasText)}
         />
 
-        {#if addDescriptionOpen || (noSourceYet && !otherFormOpen)}
+        {#if addDescriptionOpen || descriptionText.trim().length > 0 || (noSourceYet && !otherFormOpen)}
           <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
           <form
             class="start-view__panel"

@@ -62,6 +62,8 @@ test.describe('Paired Devices Flow (UC-ENT-2)', () => {
 
     const input = page.getByTestId('rename-input-dev-2');
     await expect(input).toBeVisible();
+    // While the name is edited the row offers the field, Save and Cancel, and no other act.
+    await expect(row.getByTestId('action-bar')).toHaveCount(0);
     await input.fill('iPad Oliver');
 
     const saveBtn = page.getByTestId('save-rename-dev-2');
@@ -99,7 +101,9 @@ test.describe('Paired Devices Flow (UC-ENT-2)', () => {
     await expect(page.getByTestId('device-row-dev-3')).not.toBeVisible();
   });
 
-  test('revoking this browser opens the pairing page with the reason above its form', async ({ page }) => {
+  test('revoking this browser opens the pairing page with the reason above its form', async ({
+    page,
+  }) => {
     // The pairing names the device this browser is; its row is the one that ends the session.
     const deviceId = await page.evaluate(() => localStorage.getItem('pm_device_id'));
     const row = page.getByTestId(`device-row-${deviceId}`);
@@ -127,11 +131,43 @@ test.describe('Paired Devices Flow (UC-ENT-2)', () => {
     const confirmBtn = page.getByTestId('confirm-dialog-confirm');
     await expect(confirmBtn).toBeDisabled();
 
+    // Several devices are named and spoken of as several, and the one that stays is named.
+    await expect(dialog).toContainText('Safari on iPad');
+    await expect(dialog).toContainText('Chrome on build-box');
+    await expect(dialog).toContainText('They are signed out at once');
+    await expect(dialog).toContainText('stays paired.');
+    await expect(confirmBtn).toHaveText(/Revoke \d+ devices/);
+    await expect(dialog.getByRole('button', { name: 'Keep them' })).toBeVisible();
+
     // The dialog names the exact label to type; typing it enables the act.
     const text = await dialog.innerText();
     const name = /Type (.+) to confirm/.exec(text)?.[1];
     expect(name).toBeTruthy();
     await page.getByTestId('confirm-dialog-input').fill(name);
     await expect(confirmBtn).toBeEnabled();
+  });
+
+  test('keeps every column of the devices on a phone, inside the table’s own scroll area', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+
+    const area = page.getByRole('region', { name: 'Paired devices' });
+    await expect(area).toBeVisible();
+    for (const column of ['Device', 'Paired', 'Last used', 'Action']) {
+      await expect(area.getByRole('columnheader', { name: column, exact: true })).toHaveCount(1);
+    }
+    // No column is taken out of the layout: the hidden ones were `display: none` before.
+    const hidden = await area
+      .locator('th, td')
+      .evaluateAll(
+        (cells) => cells.filter((cell) => getComputedStyle(cell).display === 'none').length,
+      );
+    expect(hidden).toBe(0);
+    // The page itself does not scroll sideways; the table's area does.
+    const pageOverflows = await page.evaluate(
+      () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+    );
+    expect(pageOverflows).toBe(false);
   });
 });
