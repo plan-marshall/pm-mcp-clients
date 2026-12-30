@@ -210,6 +210,7 @@ import de.planmarshall.api.speech.SpeechRole;
 import de.planmarshall.api.start.ConfinedRoot;
 import de.planmarshall.api.start.EntryKind;
 import de.planmarshall.api.start.EntryOpenRequest;
+import de.planmarshall.api.start.EntryResource;
 import de.planmarshall.api.start.IntakeDraft;
 import de.planmarshall.api.start.PlanStartResult;
 import de.planmarshall.api.start.RecipeParameter;
@@ -217,6 +218,8 @@ import de.planmarshall.api.start.RecipeRef;
 import de.planmarshall.api.start.SourceInput;
 import de.planmarshall.api.start.StartEpicRequest;
 import de.planmarshall.api.start.StartPlanRequest;
+import de.planmarshall.api.start.StartState;
+import de.planmarshall.api.start.StartStateResource;
 import de.planmarshall.api.system.CleanupDecidedEvent;
 import de.planmarshall.api.system.CleanupDurations;
 import de.planmarshall.api.system.CleanupItemEntry;
@@ -1030,6 +1033,13 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      * {@link #controlLock}.
      */
     private final MockIdentityMarks identityMarks = new MockIdentityMarks();
+    /**
+     * The marks of the epic starts that are creating their epic, one for every start under way. A
+     * start holds its mark from the check until the mark is kept or the creation is refused, so the
+     * check and the write are one step for every other writer of an epic's mark, and it releases the
+     * one it holds and no other; guarded by {@link #controlLock}.
+     */
+    private final List<HeldEpicMark> heldEpicMarks = new ArrayList<>();
     /** The epics a {@code scope.ended} event ended in the current state. */
     private final Set<String> epicsEndedByEvent = ConcurrentHashMap.newKeySet();
 
@@ -1166,7 +1176,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             changed = startRegistry.applyDescription(subject.id(), applied.after());
         } else if (subject.kind() == ChatSubjectKind.EPIC
                 && (applied.kind() == ProposalKind.ROWS || applied.kind() == ProposalKind.DRAFT)) {
-            changed = applyEpicDecompositionChange(subject, applied.kind(), applied.after());
+            changed = applyEpicDecompositionChange(subject, applied.kind(), applied.after(), applied.origin());
         } else if (subject.kind() == ChatSubjectKind.EPIC && applied.kind() == ProposalKind.ITEM) {
             changed = applyReviewItemChange(subject.id(), applied.below(), applied.after());
         } else {
@@ -1242,7 +1252,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         return entryId;
     }
 
-    private boolean applyEpicDecompositionChange(ChatSubject subject, ProposalKind kind, @Nullable String after) {
+    private boolean applyEpicDecompositionChange(ChatSubject subject, ProposalKind kind, @Nullable String after,
+            ChatOrigin origin) {
         if (after == null || after.isBlank()) {
             return false;
         }
@@ -1252,9 +1263,40 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             if (updated == null) {
                 return false;
             }
-            setDecomposition(subject.id(), updated);
+            setDecomposition(subject.id(), changedInChat(current, updated, origin));
             return true;
         }
+    }
+
+    /**
+     * Records the origin of a chat's change on the rows it changed ({@code state-catalogue.adoc#chat-origin}): a
+     * row the draft did not hold, one that differs from the row it held, and one that stands in another
+     * workstream. A row the change left as it was keeps what it carried.
+     *
+     * @param before the draft before the change
+     * @param after  the draft after it
+     * @param origin the chat and the turn of the accepted proposal
+     * @return the draft after the change, its changed rows carrying the origin
+     */
+    private static EpicDecomposition changedInChat(EpicDecomposition before, EpicDecomposition after,
+            ChatOrigin origin) {
+        var workstreamOf = new HashMap<String, String>();
+        for (var workstream : before.workstreams()) {
+            workstream.stagedPlans().forEach(plan -> workstreamOf.put(plan.planId(), workstream.id()));
+        }
+        var workstreams = new ArrayList<WorkstreamRecord>();
+        for (var workstream : after.workstreams()) {
+            var plans = new ArrayList<StagedPlanRecord>();
+            for (var plan : workstream.stagedPlans()) {
+                var unchanged = plan.equals(before.plan(plan.planId()))
+                        && workstream.id().equals(workstreamOf.get(plan.planId()));
+                plans.add(unchanged ? plan : new StagedPlanRecord(plan.planId(), plan.title(), plan.objective(),
+                        plan.expectedSurface(), plan.dependencies(), plan.status(), origin));
+            }
+            workstreams.add(new WorkstreamRecord(workstream.id(), workstream.name(), workstream.description(),
+                    workstream.order(), plans));
+        }
+        return new EpicDecomposition(after.epicId(), after.status(), after.revision(), workstreams, after.findings());
     }
 
     private void setDecomposition(String epicId, EpicDecomposition cut) {
@@ -5881,7 +5923,21 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      * @return the other epics of the project that have not ended, with their marks
      */
     private List<MockIdentityMarks.Holder> otherActiveEpics(String projectId, @Nullable String epicId) {
+        return otherActiveEpics(projectId, epicId, null);
+    }
+
+    /**
+     * @param projectId the project the epic belongs to
+     * @param epicId    the epic the mark is for, or {@code null} for one not started yet
+     * @param entryId   the entry whose start asks, or {@code null}: what its own start holds is not
+     *                  another epic's
+     * @return the other epics of the project that have not ended, with their marks, and the marks the
+     *         starts of other epics hold
+     */
+    private List<MockIdentityMarks.Holder> otherActiveEpics(String projectId, @Nullable String epicId,
+            @Nullable String entryId) {
         var others = new LinkedHashMap<String, MockIdentityMarks.Holder>();
+        var held = new ArrayList<MockIdentityMarks.Holder>();
         synchronized (controlLock) {
             for (var resource : controlEpics.values()) {
                 if (projectId.equals(resource.projectId()) && !epicEnded(resource.epicId())) {
@@ -5894,11 +5950,33 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                     others.put(id, new MockIdentityMarks.Holder(epic.title(), identityMarks.epic(id)));
                 }
             });
+            for (var hold : heldEpicMarks) {
+                if (projectId.equals(hold.projectId()) && !hold.entryId().equals(entryId)
+                        && !createsEpic(hold, epicId)) {
+                    held.add(new MockIdentityMarks.Holder(hold.title(), hold.mark()));
+                }
+            }
         }
         if (epicId != null) {
             others.remove(epicId);
         }
-        return List.copyOf(others.values());
+        held.addAll(0, others.values());
+        return List.copyOf(held);
+    }
+
+    /**
+     * @param hold   a mark a start holds
+     * @param epicId an epic, or {@code null}
+     * @return whether the start that holds the mark is the one of this epic, which it has created and
+     *         whose mark it is about to keep
+     */
+    private boolean createsEpic(HeldEpicMark hold, @Nullable String epicId) {
+        if (epicId == null) {
+            return false;
+        }
+        var state = startRegistry.find(hold.entryId());
+        var entry = state != null ? state.entry() : null;
+        return entry != null && epicId.equals(entry.planId());
     }
 
     /** @return the project of a started or control-fixture epic, or {@code null}; call under the control lock */
@@ -6091,7 +6169,10 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 beingAddedProjects.remove(being);
                 enrolledProjects.add(enrolled);
                 broadcastProjectChanged(enrolled.projectId());
-                response.json(200, projectOnboardingEntryState(entryId, true));
+                // The completed run names the project it enrolled, so a client can lead to it.
+                var completedRun = projectOnboardingEntryState(entryId, true);
+                completedRun.put(KEY_PROJECT_ID, enrolled.projectId());
+                response.json(200, completedRun);
                 return true;
             }
         }
@@ -6175,17 +6256,107 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
 
     private void handleEntryAct(MockHttpRequest request, MockHttpResponse response, String entryId, String act)
             throws IOException {
+        var body = readBodyObject(request);
+        var mark = MockIdentityMarks.requested(body.get(IdentityMark.MEMBER), true);
+        var open = StartStateResource.LINK_CREATE.equals(act) && body.containsKey(IdentityMark.MEMBER)
+                ? startRegistry.find(entryId)
+                : null;
+        var epicEntry = open != null && open.entry() != null && open.entry().kind().epic() ? open.entry() : null;
+        var held = epicEntry != null ? holdEntryMark(response, epicEntry, body, mark) : null;
+        if (epicEntry != null && held == null) {
+            return;
+        }
         try {
-            var state = startRegistry.act(entryId, act, readBodyObject(request));
+            var state = startRegistry.act(entryId, act, body);
             if (state == null) {
                 sendEntryNotFound(response, entryId);
                 return;
+            }
+            if (held != null) {
+                keepEntryMark(state, held.mark());
             }
             response.json(200, state.toMap());
         } catch (StartRegistry.ActRefused refused) {
             response.json(statusOf(refused), Map.of(KEY_ERROR, refused.error(), KEY_MESSAGE, refused.detail(),
                     KEY_STATE, entryId));
+        } finally {
+            if (held != null) {
+                // Kept by now or never: a start that created nothing leaves no mark behind. Only the
+                // hold of this call goes, never the one of another create of the same entry.
+                synchronized (controlLock) {
+                    heldEpicMarks.remove(held);
+                }
+            }
         }
+    }
+
+    /**
+     * The mark an epic's start holds while it creates its epic.
+     *
+     * @param entryId   the entry whose start holds it
+     * @param projectId the project of the entry
+     * @param title     the title the epic is started under
+     * @param mark      the mark the start asked for
+     */
+    private record HeldEpicMark(String entryId, String projectId, String title, IdentityMark mark) {
+    }
+
+    /**
+     * Answers the refusal of the mark an epic's start asks for: the mark travels with the start
+     * ({@code mark} of the entry's {@code create} link), so a mark that cannot be kept, or a pair
+     * another epic of the project uses or another start is creating with, creates nothing. A start
+     * that is not refused holds its mark from here on, which the caller releases. What another
+     * create of the same entry holds does not refuse it: the registry answers that one.
+     *
+     * @param response the response to write
+     * @param entry    the epic's entry, not created yet
+     * @param body     the arguments of the act
+     * @param mark     the mark asked for, or {@code null} when it cannot be taken
+     * @return what the start holds, or {@code null} when it was refused and answered
+     * @throws IOException on write failure
+     */
+    private @Nullable HeldEpicMark holdEntryMark(MockHttpResponse response, EntryResource entry,
+            Map<String, Object> body, @Nullable IdentityMark mark) throws IOException {
+        if (mark == null) {
+            response.json(400, Map.of(KEY_ERROR, ERR_INVALID_ARGUMENTS, KEY_MESSAGE, MESSAGE_MARK_UNUSABLE));
+            return null;
+        }
+        var typed = JsonTree.string(body, KEY_TITLE);
+        var seeded = entry.title();
+        var entryTitle = seeded != null ? seeded : entry.entryId();
+        var title = typed != null && !typed.isBlank() ? typed.strip() : entryTitle;
+        var hold = new HeldEpicMark(entry.entryId(), entry.projectId(), title, mark);
+        @Nullable Map<String, Object> refusal;
+        synchronized (controlLock) {
+            refusal = MockIdentityMarks.refusal(title, mark,
+                    otherActiveEpics(entry.projectId(), null, entry.entryId()));
+            if (refusal == null) {
+                heldEpicMarks.add(hold);
+            }
+        }
+        if (refusal != null) {
+            response.json(409, refusal);
+            return null;
+        }
+        return hold;
+    }
+
+    /**
+     * Keeps the mark that came with an epic's start, once the start created the epic.
+     *
+     * @param state the entry as the creation answered it
+     * @param mark  the mark the start asked for
+     */
+    private void keepEntryMark(StartStateResource state, IdentityMark mark) {
+        var entry = state.entry();
+        var epicId = entry != null && entry.state() == StartState.EPIC_COMMITTED ? entry.planId() : null;
+        if (epicId == null) {
+            return;
+        }
+        synchronized (controlLock) {
+            identityMarks.setEpic(epicId, mark);
+        }
+        broadcastEpicMark(epicId, entry.projectId());
     }
 
     /**

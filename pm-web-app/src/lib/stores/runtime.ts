@@ -52,6 +52,7 @@ import {
 } from '../navigation/rememberedPlace';
 import { currentLocale, t, translate } from '../i18n';
 import { askedAtFirstCall, type FirstCall } from '../firstCall';
+import { passesLeaveGuards } from '../forms';
 import {
   MACHINE_STEP_COUNT,
   UNSERVED_STEPS,
@@ -930,6 +931,9 @@ export async function openStartPage(): Promise<void> {
   if (!apiClient.isPaired()) {
     return;
   }
+  // The brand is a person's click, and its replace leaves the view: a form with unsaved changes
+  // asks first, as for every other entry of the rail.
+  if (!passesLeaveGuards(() => void openStartPage())) return;
   const state = get(runtimeStore);
   const intent = beginNavigation();
   const epoch = navigationEpochOf();
@@ -947,13 +951,32 @@ export async function openStartPage(): Promise<void> {
 }
 
 /**
+ * The parameters a push of a route carries into the store.
+ *
+ * A start addressed by its project is a plan's unless the caller names the kind: the address
+ * carries none, and the kind of the entry that was open last is not the caller's. It goes into the
+ * store with the route, in one update, so no state between asks for the kind before.
+ *
+ * @param route the route that is pushed
+ * @param params what the caller names
+ * @returns the parameters, with the kind of a start that begins anew
+ */
+function pushedParams(route: AppRoute, params: RouteParams): RouteParams {
+  const startsAnew = route === 'start' && !params.entryId;
+  return startsAnew ? { ...params, startKind: params.startKind ?? 'plan' } : params;
+}
+
+/**
  * Shows an address and writes it to the bare, as the app's own navigation.
  *
  * @param address the address to show
  * @param intent whether the change pushes a history entry or replaces the current one
  */
 function show(address: Address, intent: WriteIntent): void {
-  applyRoute(address.route ?? 'overview', address);
+  // A push leaves the view (a rail entry, a breadcrumb, Up): a form with unsaved changes asks first.
+  if (intent === 'push' && !passesLeaveGuards(() => show(address, intent))) return;
+  const route = address.route ?? 'overview';
+  applyRoute(route, intent === 'push' ? pushedParams(route, address) : address);
   runtimeStore.update((s) => ({
     ...s,
     ...fieldsOfAddress(address),
@@ -999,6 +1022,7 @@ export async function openRunningWork(): Promise<void> {
   if (!apiClient.isPaired()) {
     return;
   }
+  if (!passesLeaveGuards(() => void openRunningWork())) return;
   const intent = beginNavigation();
   const place = readRememberedPlace();
   // The click is answered at once; the project's work is read behind the lens it opened.
@@ -2504,6 +2528,8 @@ function applyRoute(route: AppRoute, params: RouteParams): void {
       ? {
           startProjectId: params.projectId ?? s.startProjectId ?? null,
           startEntryId: params.entryId ?? null,
+          // The kind a push names (`pushRoute`); an address shown again keeps the kind in force.
+          ...(params.startKind ? { startKind: params.startKind } : {}),
         }
       : {}),
     // The plan and the task: a task is a level of its own and carries the plan with it.
@@ -2583,7 +2609,10 @@ export function addressOfState(state: RuntimeState): Address {
  * @param how the intent of a caller that knows it; left out, the two addresses decide
  */
 export function pushRoute(route: AppRoute, params: RouteParams = {}, how?: WriteIntent): void {
-  applyRoute(route, params);
+  // A mounted form with unsaved changes asks first; on Leave the change is repeated. The openers
+  // that write more than this push ask at their own head, so nothing of theirs happens before.
+  if (!passesLeaveGuards(() => pushRoute(route, params, how))) return;
+  applyRoute(route, pushedParams(route, params));
   const next = addressOfState(get(runtimeStore));
   const intent = how ?? intentFor(currentAddress(), next);
   // A change of depth or of lens replaces what the content shows: the focus goes to its heading
@@ -3172,6 +3201,7 @@ export async function withdrawConsent(
  *   addresses decide (`pushRoute`)
  */
 export function openPlanView(planId: string, taskId?: string | null, how?: WriteIntent): void {
+  if (!passesLeaveGuards(() => openPlanView(planId, taskId, how))) return;
   runtimeStore.update((s) => ({
     ...s,
     selectedPlanEnded: null,
@@ -3201,6 +3231,7 @@ export function openPlanView(planId: string, taskId?: string | null, how?: Write
  * @param taskId the task to open
  */
 export function openTaskLevel(planId: string, taskId: string): void {
+  if (!passesLeaveGuards(() => openTaskLevel(planId, taskId))) return;
   runtimeStore.update((s) => ({
     ...s,
     phaseNode: null,
@@ -3219,6 +3250,7 @@ export function openTaskLevel(planId: string, taskId: string): void {
  * @param nodeId the part to select on the plan, or nothing to keep its default
  */
 export function closeTaskLevel(planId: string, nodeId?: string | null): void {
+  if (!passesLeaveGuards(() => closeTaskLevel(planId, nodeId))) return;
   pushRoute('plan', { planId });
   if (nodeId) {
     selectPlanNode(nodeId);
@@ -3231,6 +3263,7 @@ export function closeTaskLevel(planId: string, nodeId?: string | null): void {
  * @param info the ended plan as Ended Work named it
  */
 export function openEndedPlanView(info: EndedPlanInfo): void {
+  if (!passesLeaveGuards(() => openEndedPlanView(info))) return;
   runtimeStore.update((s) => ({ ...s, selectedPlanEnded: info }));
   pushRoute('plan', { planId: info.plan_id });
 }
@@ -3243,6 +3276,7 @@ export function openEndedPlanView(info: EndedPlanInfo): void {
  *   addresses decide (`pushRoute`)
  */
 export function openEpicView(epicId: string, how?: WriteIntent): void {
+  if (!passesLeaveGuards(() => openEpicView(epicId, how))) return;
   writeRememberedPlace({ ...readRememberedPlace(), epicId, planId: null });
   pushRoute('epic', { epicId }, how);
 }
@@ -3436,6 +3470,7 @@ export function selectPlanChangeFile(path: string | null): void {
  * @param planId the plan whose completion report to show
  */
 export function openCompletionReport(planId: string): void {
+  if (!passesLeaveGuards(() => openCompletionReport(planId))) return;
   // The act knows the plan, not the report's id: the report's own address is written once the view
   // has resolved that id from the report record. The store keeps the plan across the push, which
   // a plain visit to the list clears.
@@ -3453,6 +3488,7 @@ export function openProjectInExplorer(projectId: string): void {
 }
 
 export function openEpicDecomposition(epicId: string, projectId?: string): void {
+  if (!passesLeaveGuards(() => openEpicDecomposition(epicId, projectId))) return;
   if (projectId) {
     runtimeStore.update((s) => ({ ...s, selectedProjectId: projectId }));
   }
@@ -3469,6 +3505,7 @@ export function openProjectOnboarding(
   onboardingId: string | null = null,
   projectId: string | null = null,
 ): void {
+  if (!passesLeaveGuards(() => openProjectOnboarding(onboardingId, projectId))) return;
   runtimeStore.update((s) => ({
     ...s,
     selectedOnboardingId: onboardingId,

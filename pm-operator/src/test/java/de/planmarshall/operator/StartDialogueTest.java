@@ -25,9 +25,11 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 
@@ -41,6 +43,9 @@ import de.planmarshall.mock.MockRuntimeConfig;
 import de.planmarshall.mock.StandardScenarios;
 import de.planmarshall.mock.http.MockHttpRequest;
 import de.planmarshall.mock.runtime.MockTiming;
+import de.planmarshall.mock.scenario.Scenario;
+import de.planmarshall.mock.scenario.ScenarioRegistry;
+import de.planmarshall.mock.scenario.StateDefinition;
 import de.planmarshall.operator.transcript.TerminalTestDriver;
 import de.planmarshall.operator.tui.VirtualScreenTerminal;
 
@@ -378,7 +383,7 @@ class StartDialogueTest {
         assertAll(
                             () -> assertEquals(1, outcome.code(), outcome.toString()),
                             () -> assertRefusalOnStderr(outcome, "is not ready: credential sonar"),
-                            () -> assertRefusalOnStderr(outcome, "Continue the project's onboarding"));
+                            () -> assertRefusalOnStderr(outcome, "Continue the setup"));
     }
 
     @Test
@@ -546,6 +551,43 @@ class StartDialogueTest {
                             () -> assertTrue(rendered.contains("flagged"), rendered),
                             () -> assertTrue(rendered.contains("read as data"), rendered),
                             () -> assertTrue(rendered.contains("has started"), rendered));
+    }
+
+    @Test
+    @DisplayName("an unscreened source that carries another disposition than the acceptance is still asked about")
+    void unscreenedSourceNotAcceptedIsAsked() throws Exception {
+        var reason = Generators.letterStrings(8, 16).next();
+        var config = MockRuntimeConfig.builder().initialScenario(unscreenedDisposedAs("try_again"))
+                            .timing(MockTiming.ORDERED).build();
+
+        var outcome = runWithCode(config, null, "a\n" + reason + "\n",
+                            "plan", "add", "--project", PROJECT, "--entry", "ent-3f9a2c41");
+
+        assertAll(
+                            () -> assertTrue(outcome.rendered().contains("accept it as untrusted (a reason is recorded)"),
+                                                outcome.rendered()),
+                            () -> assertTrue(outcome.sent("accept:src-issue-1", "reason", reason),
+                                                outcome.requests().toString()));
+    }
+
+    /**
+     * @param disposition the disposition the first source of the unscreened start carries
+     * @return the start with two unscreened sources, the first one not accepted
+     */
+    private static Scenario unscreenedDisposedAs(String disposition) throws IOException {
+        var stateId = "start.unscreened";
+        var base = new ScenarioRegistry().resolve(StandardScenarios.PROJECTS_AND_START + "#" + stateId);
+        var state = Objects.requireNonNull(base.state(stateId), stateId);
+        var representation = JsonTree.asObject(JsonTree.parse(JsonTree.write(state.representation())));
+        var start = JsonTree.object(JsonTree.object(JsonTree.object(representation, "facts"), "runtime"), "start");
+        var source = JsonTree.asObject(JsonTree.asArray(start.get("sources")).getFirst());
+        source.put("disposition", disposition);
+        source.remove("disposition_reason");
+        var states = new LinkedHashMap<>(base.states());
+        states.put(stateId, new StateDefinition(representation, state.links(), state.events(), state.auto(),
+                            state.chatFailures()));
+        return new Scenario(base.formatVersion(), base.name(), base.description(), base.start(), base.pairingCode(),
+                            base.routes(), states);
     }
 
     @Test
@@ -1019,8 +1061,13 @@ class StartDialogueTest {
 
     private static Outcome runWithCode(MockTiming timing, String failure, String scenario, String input,
                         String... args) throws Exception {
-        try (var runtime = MockRuntime.start(MockRuntimeConfig.builder().scenario(scenario)
-                                 .timing(timing).build());
+        return runWithCode(MockRuntimeConfig.builder().scenario(scenario).timing(timing).build(), failure, input,
+                            args);
+    }
+
+    private static Outcome runWithCode(MockRuntimeConfig config, String failure, String input, String... args)
+                        throws Exception {
+        try (var runtime = MockRuntime.start(config);
              var driver = TerminalTestDriver.create()) {
             recordLiveRuntime(runtime);
             if (failure != null) {

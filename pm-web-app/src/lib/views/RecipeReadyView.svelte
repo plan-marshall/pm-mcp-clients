@@ -17,6 +17,10 @@
   export let kind: 'plan' | 'epic' = 'plan';
   export let epicAutoStart: boolean | null = null;
   export let epicAutoStartOrigin: string | null = null;
+  /** How many plans the epic runs at once, as the project sets it; `null` where it is not known. */
+  export let parallelizationScope: number | null = null;
+  /** How many files a starting plan may share with a running one; `null` where it is not known. */
+  export let overlapMaxFiles: number | null = null;
   export let busy = false;
   export let onTitle: (value: string) => void = () => {};
   export let onId: (value: string) => void = () => {};
@@ -24,6 +28,15 @@
   export let onSubmit: (() => void) | undefined = undefined;
 
   $: recipeName = recipe?.name ?? '';
+  /**
+   * Whether a title is there: the id derives from it, and the start waits for it. A recipe's run is
+   * named by its key and the time, so it asks for none.
+   */
+  $: titled = title.trim() !== '';
+  $: titleMissing = !titled && recipe === null;
+  $: epicValuesShown =
+    kind === 'epic' &&
+    (epicAutoStart !== null || parallelizationScope !== null || overlapMaxFiles !== null);
 
   function valueOf(parameter: RecipeParameter): string {
     return parameter.value ?? parameter.options[0] ?? '';
@@ -69,7 +82,9 @@
               onchange={(val) => onParameter(parameter.name, val)}
             />
             {#if parameter.proposed}
-              <span data-testid={`proposed-${parameter.name}`} hidden>{$t('start.recipe.proposed')}</span>
+              <span data-testid={`proposed-${parameter.name}`} hidden
+                >{$t('start.recipe.proposed')}</span
+              >
             {/if}
           </div>
         {:else}
@@ -100,6 +115,7 @@
       label={$t('start.ready.title')}
       value={title}
       disabled={busy}
+      hint={titleMissing ? $t('start.ready.title_missing', { kind }) : undefined}
       testid="ready-title"
       oninput={(event) => onTitle(event.currentTarget.value)}
       onkeydown={handleKeyDown}
@@ -111,7 +127,7 @@
       readonly={!idEditable}
       disabled={busy}
       mono
-      hint={idFromTitle ? $t('start.ready.id_from_title') : undefined}
+      hint={idFromTitle && titled ? $t('start.ready.id_from_title') : undefined}
       testid="ready-id"
       oninput={(event) => onId(event.currentTarget.value)}
       onkeydown={handleKeyDown}
@@ -126,13 +142,28 @@
       </dl>
     {/if}
 
-    {#if kind === 'epic' && epicAutoStart !== null}
-      <p class="recipe-ready__auto" data-testid="epic-auto-start">
-        {$t('start.ready.epic_auto', {
-          mode: epicAutoStart ? 'on' : 'off',
-          origin: epicAutoStartOrigin ?? 'machine',
-        })}
-      </p>
+    {#if epicValuesShown}
+      <!-- What is in force for the epic, shown together and never asked here. -->
+      <ul class="recipe-ready__in-force" data-testid="epic-in-force">
+        {#if epicAutoStart !== null}
+          <li data-testid="epic-auto-start">
+            {$t('start.ready.epic_auto', {
+              mode: epicAutoStart ? 'on' : 'off',
+              origin: epicAutoStartOrigin ?? 'machine',
+            })}
+          </li>
+        {/if}
+        {#if parallelizationScope !== null}
+          <li data-testid="epic-scope">
+            {$t('start.ready.epic_scope', { count: parallelizationScope })}
+          </li>
+        {/if}
+        {#if overlapMaxFiles !== null}
+          <li data-testid="epic-overlap">
+            {$t('control.epic.overlap', { count: overlapMaxFiles })}
+          </li>
+        {/if}
+      </ul>
     {/if}
   {/if}
 </section>
@@ -149,9 +180,21 @@
     font-size: var(--text-lg, 1.125rem);
   }
 
-  .recipe-ready__origin,
-  .recipe-ready__auto {
+  .recipe-ready__origin {
     margin: 0;
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+  }
+
+  /* The values in force stand together, with space to the rule of what follows the step. */
+  .recipe-ready__in-force {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0;
+    padding-block-end: var(--space-3);
+    list-style: none;
     color: var(--color-text-muted);
     font-size: var(--text-sm);
   }
