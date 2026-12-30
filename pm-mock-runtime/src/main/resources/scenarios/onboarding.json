@@ -90,6 +90,8 @@
           "kind": "auto_run",
           "looks_for": "the harnesses claude, opencode, codex, agy; the tools git, gh, glab and the tokens already stored",
           "runs": "the version and login probe of each harness found, the model probe, one test entry in the OS credential store, the version probe of each tool, a call of each provider found",
+          "installs": "the bundle of each harness it enrols, for your user; not one that removes or weakens an enforcement rule",
+          "fetches": "the icons of the supported harnesses found, once, by the runtime (through the proxy, if one is set); the maker's server sees only a download request from this machine's address",
           "never": "asks a model for advice, reads other files, sends anything over the network except the provider checks and the icons",
           "tokens": "only for a harness that has no login probe: one short headless call, about 1,200 tokens"
         },
@@ -449,6 +451,12 @@
             "href": "/api/v1/onboarding/harness/add"
           },
           {
+            "id": "recheck",
+            "rel": "retry",
+            "method": "POST",
+            "href": "/api/v1/onboarding/harness/rescan"
+          },
+          {
             "id": "choose",
             "rel": "next",
             "method": "POST",
@@ -462,6 +470,11 @@
           "method": "POST",
           "href": "/api/v1/onboarding/harness/add",
           "next": "harness.add"
+        },
+        "recheck": {
+          "method": "POST",
+          "href": "/api/v1/onboarding/harness/rescan",
+          "next": "harness.scan"
         },
         "choose": {
           "method": "POST",
@@ -872,7 +885,8 @@
           "summary": "OpenCode is not ready",
           "harness": "opencode",
           "cause": "not logged in",
-          "fix": "opencode auth login"
+          "fix": "opencode auth login",
+          "command": "opencode auth login"
         },
         "links": [
           {
@@ -945,6 +959,7 @@
               "version": "0.9.2",
               "found": true,
               "supported": false,
+              "supported_versions": "1.5 \u2013 1.x",
               "worker_eligible": true,
               "token_usage": "partial"
             }
@@ -975,18 +990,19 @@
         },
         "state": {
           "state_id": "harness.probe-failed",
-          "kind": "working",
+          "kind": "operator_wait",
           "level": "machine"
         },
         "facts": {
-          "summary": "Checking 2 harnesses",
+          "summary": "No harness passed its check",
           "checks": [
             {
               "harness": "claude",
               "name": "Claude Code",
               "result": "fail",
               "cause": "not logged in",
-              "fix": "claude login"
+              "fix": "claude login",
+              "command": "claude login"
             },
             {
               "harness": "opencode",
@@ -1056,22 +1072,12 @@
         "facts": {
           "summary": "Looking for harnesses \u2026"
         },
-        "links": [
-          {
-            "id": "continue",
-            "rel": "next",
-            "method": "POST",
-            "href": "/api/v1/onboarding/harness/scan/continue",
-            "preselected": true
-          }
-        ]
+        "links": []
       },
-      "links": {
-        "continue": {
-          "method": "POST",
-          "href": "/api/v1/onboarding/harness/scan/continue",
-          "next": "harness.choose"
-        }
+      "links": {},
+      "auto": {
+        "after_ms": 300,
+        "next": "harness.choose"
       }
     },
     "harness.none": {
@@ -1102,7 +1108,8 @@
             "id": "recheck",
             "rel": "retry",
             "method": "POST",
-            "href": "/api/v1/onboarding/harness/recheck"
+            "href": "/api/v1/onboarding/harness/recheck",
+            "preselected": true
           },
           {
             "id": "add",
@@ -1137,7 +1144,26 @@
         },
         "facts": {
           "summary": "Enrol 2 harnesses",
-          "default": "claude"
+          "default": "claude",
+          "harnesses": [
+            {
+              "harness_id": "claude",
+              "name": "Claude Code",
+              "path": "/Users/oliver/.local/bin/claude",
+              "version": "2.4.1",
+              "digest": "9f2c7d1e0b6a4c58a3e1f09d2b7c6e5a4d3c2b1a0f9e8d7c6b5a4938271641ab",
+              "token_usage": "complete",
+              "default": true
+            },
+            {
+              "harness_id": "opencode",
+              "name": "OpenCode",
+              "path": "/opt/homebrew/bin/opencode",
+              "version": "1.9.0",
+              "digest": "3b7e5a90c1d24f68b7a3e2d1c0f9e8d7a6b5c4d3e2f1a0b9c8d7e6f5a4b30c92",
+              "token_usage": "complete"
+            }
+          ]
         },
         "links": [
           {
@@ -1180,7 +1206,21 @@
           "level": "machine"
         },
         "facts": {
-          "summary": "2 harnesses enrolled: Claude Code 2.4.1 (default), OpenCode 1.9.0"
+          "summary": "2 harnesses enrolled: Claude Code 2.4.1 (default), OpenCode 1.9.0",
+          "recorded": {
+            "count": 2,
+            "harnesses": [
+              {
+                "name": "Claude Code",
+                "version": "2.4.1",
+                "default": true
+              },
+              {
+                "name": "OpenCode",
+                "version": "1.9.0"
+              }
+            ]
+          }
         },
         "links": []
       },
@@ -1200,11 +1240,17 @@
           "level": "machine"
         },
         "facts": {
-          "summary": "A harness the binary does not know",
+          "summary": "plan-marshall does not know Aider",
           "name": "Aider",
           "client_id": "aider"
         },
         "links": [
+          {
+            "id": "back",
+            "rel": "alt",
+            "method": "POST",
+            "href": "/api/v1/onboarding/harness/back"
+          },
           {
             "id": "add",
             "rel": "next",
@@ -1215,6 +1261,11 @@
         ]
       },
       "links": {
+        "back": {
+          "method": "POST",
+          "href": "/api/v1/onboarding/harness/back",
+          "next": "harness.choose"
+        },
         "add": {
           "method": "POST",
           "href": "/api/v1/onboarding/harness/add",
@@ -1237,9 +1288,36 @@
           "executable": "/usr/local/bin/aider",
           "name": "Aider",
           "client_id": "aider",
-          "start_from": "opencode"
+          "start_from": "opencode",
+          "profiles": [
+            {
+              "harness_id": "claude",
+              "name": "Claude Code"
+            },
+            {
+              "harness_id": "codex",
+              "name": "Codex"
+            },
+            {
+              "harness_id": "opencode",
+              "name": "OpenCode"
+            }
+          ],
+          "call": {
+            "arguments": "--message {prompt} --yes --no-pretty",
+            "mcp_config": "--mcp-config {mcp_config_file}",
+            "output": "json_lines",
+            "usage": "usage",
+            "version_probe": "--version"
+          }
         },
         "links": [
+          {
+            "id": "back",
+            "rel": "alt",
+            "method": "POST",
+            "href": "/api/v1/onboarding/harness/back"
+          },
           {
             "id": "known",
             "rel": "alt",
@@ -1251,11 +1329,27 @@
             "rel": "submit",
             "method": "POST",
             "href": "/api/v1/onboarding/harness/add/submit",
-            "preselected": true
+            "preselected": true,
+            "params": {
+              "executable": "text",
+              "name": "text",
+              "client_id": "text",
+              "start_from": "text",
+              "arguments": "text",
+              "mcp_config": "text",
+              "output": "text",
+              "usage": "text",
+              "version_probe": "text"
+            }
           }
         ]
       },
       "links": {
+        "back": {
+          "method": "POST",
+          "href": "/api/v1/onboarding/harness/back",
+          "next": "harness.choose"
+        },
         "known": {
           "method": "POST",
           "href": "/api/v1/onboarding/harness/add/known",
@@ -1321,7 +1415,7 @@
         },
         "state": {
           "state_id": "harness.verify-profile",
-          "kind": "working",
+          "kind": "operator_wait",
           "level": "machine"
         },
         "facts": {
@@ -1338,6 +1432,14 @@
               "faults": "passed",
               "usage": "failed"
             },
+            "findings": [
+              {
+                "stage": "usage",
+                "finding": "no cache figures were reported",
+                "field": "usage",
+                "fix": "name the field that carries the cache figures"
+              }
+            ],
             "usage": {
               "coverage": "partial",
               "figures": {
@@ -1353,7 +1455,8 @@
             "id": "edit",
             "rel": "alt",
             "method": "POST",
-            "href": "/api/v1/onboarding/harness/add/edit"
+            "href": "/api/v1/onboarding/harness/add/edit",
+            "preselected": true
           }
         ]
       },
@@ -1377,6 +1480,9 @@
         },
         "facts": {
           "summary": "Install the profile of Aider",
+          "name": "Aider",
+          "client_id": "aider",
+          "profile_path": "~/.plan-marshall-mcp/profiles/aider.json",
           "worker_eligible": true,
           "token_usage": "partial"
         },
@@ -1420,7 +1526,10 @@
           "level": "machine"
         },
         "facts": {
-          "summary": "Profile of Aider installed"
+          "summary": "Profile of Aider installed",
+          "recorded": {
+            "name": "Aider"
+          }
         },
         "links": []
       },
@@ -1443,7 +1552,21 @@
           "summary": "Ask the harnesses for their models, and a model for advice?",
           "kind": "probe_harness_models",
           "runs": "claude models list, opencode models",
-          "tokens": "none"
+          "tokens": "none",
+          "consents": [
+            {
+              "kind": "probe_harness_models",
+              "runs": "claude models list, opencode models",
+              "tokens": "none"
+            },
+            {
+              "kind": "model_advice",
+              "role": "steward",
+              "harness": "Claude Code",
+              "model": "sonnet-5.5",
+              "tokens": "not known yet: first run"
+            }
+          ]
         },
         "links": [
           {
@@ -1496,7 +1619,29 @@
           "level": "machine"
         },
         "facts": {
-          "summary": "Choose the models plans may use"
+          "summary": "Choose the models plans may use",
+          "models": [
+            {
+              "harness_id": "claude",
+              "model_id": "opus-5.5",
+              "source": "probe"
+            },
+            {
+              "harness_id": "claude",
+              "model_id": "sonnet-5.5",
+              "source": "probe"
+            }
+          ],
+          "harnesses": [
+            {
+              "harness_id": "claude",
+              "name": "Claude Code"
+            },
+            {
+              "harness_id": "opencode",
+              "name": "OpenCode"
+            }
+          ]
         },
         "links": []
       },
@@ -1520,7 +1665,29 @@
           "role": "steward",
           "harness": "Claude Code",
           "model": "sonnet-5.5",
-          "tokens": "about 50 k tokens"
+          "tokens": "about 50 k tokens",
+          "models": [
+            {
+              "harness_id": "claude",
+              "model_id": "opus-5.5",
+              "source": "probe"
+            },
+            {
+              "harness_id": "claude",
+              "model_id": "sonnet-5.5",
+              "source": "probe"
+            }
+          ],
+          "harnesses": [
+            {
+              "harness_id": "claude",
+              "name": "Claude Code"
+            },
+            {
+              "harness_id": "opencode",
+              "name": "OpenCode"
+            }
+          ]
         },
         "links": []
       },
@@ -1557,9 +1724,26 @@
               "model_id": "qwen-coder-32b",
               "source": "operator"
             }
-          ]
+          ],
+          "harnesses": [
+            {
+              "harness_id": "claude",
+              "name": "Claude Code"
+            },
+            {
+              "harness_id": "opencode",
+              "name": "OpenCode"
+            }
+          ],
+          "default": "claude"
         },
         "links": [
+          {
+            "id": "back",
+            "rel": "alt",
+            "method": "POST",
+            "href": "/api/v1/onboarding/catalogue/back"
+          },
           {
             "id": "set",
             "rel": "submit",
@@ -1573,6 +1757,11 @@
         ]
       },
       "links": {
+        "back": {
+          "method": "POST",
+          "href": "/api/v1/onboarding/catalogue/back",
+          "next": "catalogue.consent"
+        },
         "set": {
           "method": "POST",
           "href": "/api/v1/onboarding/catalogue/record",
@@ -1592,7 +1781,11 @@
           "level": "machine"
         },
         "facts": {
-          "summary": "3 models allowed on 2 harnesses"
+          "summary": "3 models allowed on 2 harnesses",
+          "recorded": {
+            "count": 3,
+            "harnesses": 2
+          }
         },
         "links": []
       },
@@ -1613,6 +1806,20 @@
         },
         "facts": {
           "summary": "Give every role a harness and a model",
+          "models": [
+            {
+              "harness_id": "claude",
+              "model_id": "opus-5.5"
+            },
+            {
+              "harness_id": "claude",
+              "model_id": "sonnet-5.5"
+            },
+            {
+              "harness_id": "opencode",
+              "model_id": "qwen-coder-32b"
+            }
+          ],
           "harnesses": [
             {
               "harness_id": "claude",
@@ -1906,6 +2113,10 @@
         },
         "facts": {
           "summary": "The steward proposes 2 departures",
+          "role": "steward",
+          "harness": "Claude Code",
+          "model": "sonnet-5.5",
+          "tokens": "about 50 k tokens",
           "departures": [
             {
               "role": "qgate",
@@ -1939,6 +2150,10 @@
           "href": "/api/v1/onboarding/roles/propose",
           "next": "roles.review"
         }
+      },
+      "auto": {
+        "after_ms": 600,
+        "next": "roles.review"
       }
     },
     "roles.speech-consent": {
@@ -2050,7 +2265,10 @@
           "level": "machine"
         },
         "facts": {
-          "summary": "31 roles assigned"
+          "summary": "31 roles assigned",
+          "recorded": {
+            "count": 31
+          }
         },
         "links": []
       },
@@ -2204,7 +2422,10 @@
           "level": "machine"
         },
         "facts": {
-          "summary": "Tokens are kept in the macOS Keychain"
+          "summary": "Tokens are kept in the macOS Keychain",
+          "recorded": {
+            "store": "macOS Keychain"
+          }
         },
         "links": []
       },
@@ -2287,6 +2508,10 @@
               "name": "GitHub",
               "available": true,
               "variant": "gh",
+              "variants": [
+                "native",
+                "gh"
+              ],
               "token_stored": true
             },
             {
@@ -2298,6 +2523,9 @@
               "provider": "sonar",
               "name": "SonarCloud",
               "available": true,
+              "variants": [
+                "native"
+              ],
               "token_stored": false
             }
           ]
@@ -2449,6 +2677,7 @@
         "facts": {
           "summary": "SonarCloud needs a token",
           "provider": "SonarCloud",
+          "provider_id": "sonar",
           "loopback_only": true
         },
         "links": [
@@ -2493,9 +2722,17 @@
         "facts": {
           "summary": "SonarCloud needs a token",
           "provider": "SonarCloud",
+          "provider_id": "sonar",
+          "store": "macOS Keychain",
           "loopback_only": true
         },
         "links": [
+          {
+            "id": "back",
+            "rel": "abort",
+            "method": "POST",
+            "href": "/api/v1/onboarding/providers/credentials/back"
+          },
           {
             "id": "set:sonar",
             "rel": "submit",
@@ -2505,24 +2742,18 @@
             "params": {
               "token": "text[1..2000]"
             }
-          },
-          {
-            "id": "continue",
-            "rel": "next",
-            "method": "POST",
-            "href": "/api/v1/onboarding/providers/continue"
           }
         ]
       },
       "links": {
+        "back": {
+          "method": "POST",
+          "href": "/api/v1/onboarding/providers/credentials/back",
+          "next": "providers.select"
+        },
         "set:sonar": {
           "method": "POST",
           "href": "/api/v1/onboarding/providers/credentials",
-          "next": "providers.credentials"
-        },
-        "continue": {
-          "method": "POST",
-          "href": "/api/v1/onboarding/providers/continue",
           "next": "providers.verify-consent"
         }
       }
@@ -2633,6 +2864,13 @@
         },
         "links": [
           {
+            "id": "fix_credential",
+            "rel": "next",
+            "method": "POST",
+            "href": "/api/v1/onboarding/providers/fix-credential",
+            "preselected": true
+          },
+          {
             "id": "check_again",
             "rel": "retry",
             "method": "POST",
@@ -2647,6 +2885,11 @@
         ]
       },
       "links": {
+        "fix_credential": {
+          "method": "POST",
+          "href": "/api/v1/onboarding/providers/fix-credential",
+          "next": "providers.credentials"
+        },
         "check_again": {
           "method": "POST",
           "href": "/api/v1/onboarding/providers/check-again",
@@ -2670,7 +2913,15 @@
           "level": "machine"
         },
         "facts": {
-          "summary": "Providers recorded: GitHub (gh)"
+          "summary": "Providers recorded: GitHub (gh)",
+          "recorded": {
+            "providers": [
+              {
+                "provider": "github",
+                "variant": "gh"
+              }
+            ]
+          }
         },
         "links": []
       },
@@ -2745,7 +2996,8 @@
           "level": "machine"
         },
         "facts": {
-          "summary": "Plan defaults recorded"
+          "summary": "Plan defaults recorded",
+          "recorded": {}
         },
         "links": []
       },
@@ -2947,6 +3199,12 @@
             "href": "/api/v1/onboarding/settings/reconfigure/roles"
           },
           {
+            "id": "reconfigure:steward",
+            "rel": "alt",
+            "method": "POST",
+            "href": "/api/v1/onboarding/settings/reconfigure/steward"
+          },
+          {
             "id": "reconfigure:credentials",
             "rel": "alt",
             "method": "POST",
@@ -3018,6 +3276,11 @@
           "method": "POST",
           "href": "/api/v1/onboarding/settings/reconfigure/roles",
           "next": "roles.reconfigure"
+        },
+        "reconfigure:steward": {
+          "method": "POST",
+          "href": "/api/v1/onboarding/settings/reconfigure/steward",
+          "next": "roles.reconfigure-consent"
         },
         "reconfigure:credentials": {
           "method": "POST",
@@ -3097,7 +3360,12 @@
         },
         "facts": {
           "summary": "Look for harnesses on this machine again?",
-          "kind": "scan_harnesses"
+          "kind": "scan_harnesses",
+          "looks_for": "claude, opencode, codex, agy",
+          "in": "your PATH, ~/.local/bin, /Applications, /opt/homebrew/bin",
+          "runs": "<program> --version on each one found",
+          "never": "reads other files, starts a session, uses the network",
+          "tokens": "none"
         },
         "links": [
           {
@@ -3198,6 +3466,12 @@
             "href": "/api/v1/onboarding/settings"
           },
           {
+            "id": "recheck",
+            "rel": "retry",
+            "method": "POST",
+            "href": "/api/v1/onboarding/harness/rescan"
+          },
+          {
             "id": "set",
             "rel": "submit",
             "method": "POST",
@@ -3215,6 +3489,11 @@
           "method": "POST",
           "href": "/api/v1/onboarding/settings",
           "next": "settings.choose"
+        },
+        "recheck": {
+          "method": "POST",
+          "href": "/api/v1/onboarding/harness/rescan",
+          "next": "harness.reconfigure"
         },
         "set": {
           "method": "POST",
@@ -3236,7 +3515,35 @@
         "facts": {
           "summary": "The models plans may use run again with the recorded values as the proposal",
           "aspect": "catalogue"
-          ,"allow": ""
+          ,"allow": "",
+          "models": [
+            {
+              "harness_id": "claude",
+              "model_id": "opus-5.5",
+              "source": "probe"
+            },
+            {
+              "harness_id": "claude",
+              "model_id": "sonnet-5.5",
+              "source": "probe"
+            },
+            {
+              "harness_id": "opencode",
+              "model_id": "qwen-coder-32b",
+              "source": "operator"
+            }
+          ],
+          "harnesses": [
+            {
+              "harness_id": "claude",
+              "name": "Claude Code"
+            },
+            {
+              "harness_id": "opencode",
+              "name": "OpenCode"
+            }
+          ],
+          "default": "claude"
         },
         "links": [
           {
@@ -3287,6 +3594,20 @@
           "reset": "",
           "reset_all": "false",
           "defaults": "false",
+          "models": [
+            {
+              "harness_id": "claude",
+              "model_id": "opus-5.5"
+            },
+            {
+              "harness_id": "claude",
+              "model_id": "sonnet-5.5"
+            },
+            {
+              "harness_id": "opencode",
+              "model_id": "qwen-coder-32b"
+            }
+          ],
           "harnesses": [
             {
               "harness_id": "claude",
@@ -3359,6 +3680,167 @@
         }
       }
     },
+    "roles.reconfigure-consent": {
+      "representation": {
+        "scope": {
+          "kind": "machine"
+        },
+        "state": {
+          "state_id": "roles.reconfigure-consent",
+          "kind": "operator_wait",
+          "level": "machine"
+        },
+        "facts": {
+          "summary": "May a model look at the role assignments?",
+          "kind": "model_advice",
+          "role": "steward",
+          "harness": "Claude Code",
+          "model": "sonnet-5.5",
+          "tokens": "not known yet: first run"
+        },
+        "links": [
+          {
+            "id": "yes",
+            "rel": "next",
+            "method": "POST",
+            "href": "/api/v1/onboarding/roles/consent",
+            "preselected": true
+          },
+          {
+            "id": "yes_remember",
+            "rel": "alt",
+            "method": "POST",
+            "href": "/api/v1/onboarding/roles/consent"
+          },
+          {
+            "id": "no",
+            "rel": "alt",
+            "method": "POST",
+            "href": "/api/v1/onboarding/roles/consent-decline"
+          }
+        ]
+      },
+      "links": {
+        "yes": {
+          "method": "POST",
+          "href": "/api/v1/onboarding/roles/consent",
+          "next": "roles.proposed.reconfigure"
+        },
+        "yes_remember": {
+          "method": "POST",
+          "href": "/api/v1/onboarding/roles/consent",
+          "next": "roles.proposed.reconfigure"
+        },
+        "no": {
+          "method": "POST",
+          "href": "/api/v1/onboarding/roles/consent-decline",
+          "next": "roles.reconfigure"
+        }
+      }
+    },
+    "roles.proposed.reconfigure": {
+      "representation": {
+        "scope": {
+          "kind": "machine"
+        },
+        "state": {
+          "state_id": "roles.proposed.reconfigure",
+          "kind": "operator_wait",
+          "level": "machine"
+        },
+        "facts": {
+          "summary": "The steward proposes 1 departure from the recorded role assignments",
+          "aspect": "roles",
+          "set": "",
+          "reset": "",
+          "reset_all": "false",
+          "defaults": "false",
+          "models": [
+            {
+              "harness_id": "claude",
+              "model_id": "opus-5.5"
+            },
+            {
+              "harness_id": "claude",
+              "model_id": "sonnet-5.5"
+            },
+            {
+              "harness_id": "opencode",
+              "model_id": "qwen-coder-32b"
+            }
+          ],
+          "harnesses": [
+            {
+              "harness_id": "claude",
+              "name": "Claude Code"
+            },
+            {
+              "harness_id": "opencode",
+              "name": "OpenCode"
+            }
+          ],
+          "roles": [
+            {
+              "role": "outline",
+              "class": "read_only",
+              "phase": "planning",
+              "harness_id": "claude",
+              "model_id": "sonnet-5.5",
+              "effort": "high",
+              "origin": "steward",
+              "default": {
+                "harness_id": "claude",
+                "model_id": "opus-5.5",
+                "effort": "high"
+              },
+              "departure": {
+                "harness_id": "claude",
+                "model_id": "sonnet-5.5",
+                "effort": "high",
+                "reason": "the outlines of this machine's plans are short; the standard tier passed them"
+              },
+              "advisory": {
+                "does": "Turns the refined request into deliverables and the plan's lane; reads the whole affected codebase.",
+                "needs": "Deep reasoning over a large context; few tool calls.",
+                "why": "A weak outline makes more work later than a frontier model takes here: every later phase builds on it.",
+                "lower_tier": "More loop-backs from the Q-Gate; the standard tier passed 71 % of the qualification items, the frontier tier 92 %.",
+                "steward": "sonnet-5.5: the outlines of this machine's plans are short"
+              }
+            }
+          ]
+        },
+        "links": [
+          {
+            "id": "back",
+            "rel": "abort",
+            "method": "POST",
+            "href": "/api/v1/onboarding/settings"
+          },
+          {
+            "id": "set",
+            "rel": "submit",
+            "method": "POST",
+            "href": "/api/v1/onboarding/roles/set",
+            "preselected": true,
+            "params": {
+              "roles": "list<text>"
+            }
+          }
+        ]
+      },
+      "links": {
+        "back": {
+          "method": "POST",
+          "href": "/api/v1/onboarding/settings",
+          "next": "settings.choose"
+        },
+        "set": {
+          "method": "POST",
+          "href": "/api/v1/onboarding/roles/set",
+          "next": "settings.choose"
+        }
+      }
+    },
     "store.reconfigure": {
       "representation": {
         "scope": {
@@ -3372,7 +3854,21 @@
         "facts": {
           "summary": "The credential store runs again with the recorded values as the proposal",
           "aspect": "store",
-          "current": "os"
+          "current": "os",
+          "stores": [
+            {
+              "kind": "os",
+              "name": "macOS Keychain",
+              "available": true,
+              "recommended": true
+            },
+            {
+              "kind": "file",
+              "name": "Files in ~/.plan-marshall-mcp/credentials/",
+              "available": true,
+              "recommended": false
+            }
+          ]
         },
         "links": [
           {
@@ -3513,6 +4009,13 @@
         "facts": {
           "summary": "The provider check is done",
           "current": "os",
+          "providers": [
+            {
+              "provider": "github",
+              "name": "GitHub",
+              "ready": true
+            }
+          ],
           "plans": "fix-relay"
         },
         "links": [
@@ -3558,8 +4061,37 @@
           "summary": "The providers run again with the recorded values as the proposal",
           "aspect": "providers"
           ,"verify": "false",
-          "use": "",
-          "without": ""
+          "use": "github",
+          "without": "",
+          "providers": [
+            {
+              "provider": "github",
+              "name": "GitHub",
+              "available": true,
+              "variant": "gh",
+              "variants": [
+                "native",
+                "gh"
+              ],
+              "token_stored": true,
+              "ready": true
+            },
+            {
+              "provider": "gitlab",
+              "name": "GitLab",
+              "available": false
+            },
+            {
+              "provider": "sonar",
+              "name": "SonarCloud",
+              "available": true,
+              "variants": [
+                "native"
+              ],
+              "token_stored": false,
+              "ready": false
+            }
+          ]
         },
         "links": [
           {

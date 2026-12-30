@@ -60,6 +60,9 @@ function renderAt(state: OnboardingState | null): void {
   render(OnboardingView);
 }
 
+/** The outcomes of a job, which a working state lists and no screen draws as an act. */
+const JOB_OUTCOMES = new Set(['submitted', 'infeasible', 'lost']);
+
 describe('the machine onboarding on the wizard template', () => {
   beforeEach(() => {
     localStorage.clear();
@@ -82,9 +85,11 @@ describe('the machine onboarding on the wizard template', () => {
     const footers = within(card).queryAllByTestId('wizard-page-footer');
     const acts = footers.flatMap((footer) => within(footer).queryAllByRole('button'));
     expect(footers.length).toBeLessThanOrEqual(1);
+    // The outcome of a job is a step the engine reports, no act of the operator.
     const { links } = scenario('onboarding').states[stateId];
+    const offered = Object.keys(links ?? {}).filter((id) => !JOB_OUTCOMES.has(id));
     // Every act of a state stands in the card's one footer, a choice's own act among them.
-    expect(acts.length > 0).toBe(Object.keys(links ?? {}).length > 0);
+    expect(acts.length > 0).toBe(offered.length > 0);
     // No screen draws a second surface or an act row of its own.
     const rows = document.querySelectorAll('.state-card__actions, .consent-box__actions');
     for (const row of rows) expect(row).toHaveAttribute('data-testid', 'wizard-page-footer');

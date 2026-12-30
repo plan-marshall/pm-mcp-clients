@@ -39,6 +39,8 @@ import org.jline.terminal.impl.DumbTerminal;
 
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.onboarding.OnboardingAspect;
+import de.planmarshall.api.resource.ApiErrorCode;
+import de.planmarshall.operator.OperatorRefusedException;
 import de.planmarshall.operator.StartPrompt;
 
 import org.junit.jupiter.api.DisplayName;
@@ -1057,6 +1059,81 @@ class StateDialogueTest {
                             () -> assertTrue(content.contains("Language"), content),
                             () -> assertTrue(content.contains("you were asked"), content),
                             () -> assertTrue(content.contains("GitHub"), content));
+    }
+
+    @Test
+    @DisplayName("an answer the runtime refuses because the state moved on re-reads the state and shows the new one")
+    void refusedAnswerOfAMovedStateReReadsTheState() throws Exception {
+        var propose = StateDialogue.fromJson("""
+                            {"state":"roles.propose","operator":{"state":{"state_id":"roles.propose","kind":"job"},
+                              "facts":{"summary":"The steward proposes 2 departures"},
+                              "links":[{"id":"submitted","rel":"next","method":"POST","preselected":true}]}}
+                            """, 7, false);
+        var review = StateDialogue.fromJson("""
+                            {"state":"roles.review","operator":{"state":{"state_id":"roles.review","kind":"operator_wait"},
+                              "facts":{"summary":"Review the roles"},
+                              "links":[{"id":"accept","rel":"submit","method":"POST","preselected":true}]}}
+                            """, 7, false);
+        var sent = new ArrayList<String>();
+        var reads = new ArrayList<String>();
+        var source = new StateDialogue.Source() {
+            private boolean moved;
+
+            @Override
+            public StateDialogue.Frame fetch() {
+                var frame = moved ? review : propose;
+                reads.add(frame.stateId());
+                return frame;
+            }
+
+            @Override
+            public StateDialogue.Frame choose(String linkId) throws IOException {
+                sent.add(linkId);
+                if ("submitted".equals(linkId)) {
+                    // The automatic move left the state while its prompt was open.
+                    moved = true;
+                    throw new OperatorRefusedException("onboard", ApiErrorCode.ACT_NOT_AVAILABLE);
+                }
+                return completed();
+            }
+        };
+        var writer = new StringWriter();
+
+        dialogue(source, "\n\n", writer).run();
+
+        assertAll(
+                            () -> assertEquals(List.of("submitted", "accept"), sent,
+                                                "the refused answer is not sent to another link of the new state"),
+                            () -> assertEquals(List.of("roles.propose", "roles.review"), reads),
+                            // The new state is drawn with its own title of the catalogue.
+                            () -> assertTrue(writer.toString().contains("Give every role a harness and a model"),
+                                                writer.toString()));
+    }
+
+    @Test
+    @DisplayName("a refusal of a state that did not move ends the dialogue with the refusal")
+    void refusedAnswerOfTheSameStateIsNotSwallowed() throws Exception {
+        var review = StateDialogue.fromJson("""
+                            {"state":"roles.review","operator":{"state":{"state_id":"roles.review","kind":"operator_wait"},
+                              "facts":{"summary":"Review the roles"},
+                              "links":[{"id":"accept","rel":"submit","method":"POST","preselected":true}]}}
+                            """, 7, false);
+        var source = new StateDialogue.Source() {
+            @Override
+            public StateDialogue.Frame fetch() {
+                return review;
+            }
+
+            @Override
+            public StateDialogue.Frame choose(String linkId) throws IOException {
+                throw new OperatorRefusedException("onboard", ApiErrorCode.ACT_NOT_AVAILABLE);
+            }
+        };
+
+        var refused = assertThrows(OperatorRefusedException.class,
+                            () -> dialogue(source, "\n", new StringWriter()).run());
+
+        assertEquals(ApiErrorCode.ACT_NOT_AVAILABLE, refused.code());
     }
 
     @Test

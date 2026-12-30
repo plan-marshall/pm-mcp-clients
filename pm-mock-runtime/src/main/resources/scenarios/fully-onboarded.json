@@ -4064,6 +4064,12 @@
             "href": "/api/v1/onboarding/settings/reconfigure/roles"
           },
           {
+            "id": "reconfigure:steward",
+            "rel": "alt",
+            "method": "POST",
+            "href": "/api/v1/onboarding/settings/reconfigure/steward"
+          },
+          {
             "id": "reconfigure:credentials",
             "rel": "alt",
             "method": "POST",
@@ -4110,6 +4116,11 @@
           "method": "POST",
           "href": "/api/v1/onboarding/settings/reconfigure/roles",
           "next": "roles.reconfigure"
+        },
+        "reconfigure:steward": {
+          "method": "POST",
+          "href": "/api/v1/onboarding/settings/reconfigure/steward",
+          "next": "roles.reconfigure-consent"
         },
         "reconfigure:credentials": {
           "method": "POST",
@@ -4190,21 +4201,32 @@
         },
         "facts": {
           "summary": "Look for harnesses on this machine again?",
-          "kind": "scan_harnesses"
+          "kind": "scan_harnesses",
+          "looks_for": "claude, opencode, codex, agy",
+          "in": "your PATH, ~/.local/bin, /Applications, /opt/homebrew/bin",
+          "runs": "<program> --version on each one found",
+          "never": "reads other files, starts a session, uses the network",
+          "tokens": "none"
         },
         "links": [
-          {
-            "id": "no",
-            "rel": "alt",
-            "method": "POST",
-            "href": "/api/v1/onboarding/harness/decline"
-          },
           {
             "id": "yes",
             "rel": "next",
             "method": "POST",
             "href": "/api/v1/onboarding/harness/scan",
             "preselected": true
+          },
+          {
+            "id": "yes_remember",
+            "rel": "alt",
+            "method": "POST",
+            "href": "/api/v1/onboarding/harness/scan"
+          },
+          {
+            "id": "no",
+            "rel": "alt",
+            "method": "POST",
+            "href": "/api/v1/onboarding/harness/decline"
           },
           {
             "id": "settings",
@@ -4215,14 +4237,19 @@
         ]
       },
       "links": {
-        "no": {
-          "method": "POST",
-          "href": "/api/v1/onboarding/harness/decline",
-          "next": "harness.reconfigure"
-        },
         "yes": {
           "method": "POST",
           "href": "/api/v1/onboarding/harness/scan",
+          "next": "harness.reconfigure"
+        },
+        "yes_remember": {
+          "method": "POST",
+          "href": "/api/v1/onboarding/harness/scan",
+          "next": "harness.reconfigure"
+        },
+        "no": {
+          "method": "POST",
+          "href": "/api/v1/onboarding/harness/decline",
           "next": "harness.reconfigure"
         },
         "settings": {
@@ -4291,7 +4318,35 @@
         "facts": {
           "summary": "The models plans may use run again with the recorded values as the proposal",
           "aspect": "catalogue",
-          "allow": ""
+          "allow": "",
+          "models": [
+            {
+              "harness_id": "claude",
+              "model_id": "opus-5.5",
+              "source": "probe"
+            },
+            {
+              "harness_id": "claude",
+              "model_id": "sonnet-5.5",
+              "source": "probe"
+            },
+            {
+              "harness_id": "opencode",
+              "model_id": "qwen-coder-32b",
+              "source": "operator"
+            }
+          ],
+          "harnesses": [
+            {
+              "harness_id": "claude",
+              "name": "Claude Code"
+            },
+            {
+              "harness_id": "opencode",
+              "name": "OpenCode"
+            }
+          ],
+          "default": "claude"
         },
         "links": [
           {
@@ -4338,7 +4393,49 @@
           "set": "",
           "reset": "",
           "reset_all": "false",
-          "defaults": "false"
+          "defaults": "false",
+          "models": [
+            {
+              "harness_id": "claude",
+              "model_id": "opus-5.5"
+            },
+            {
+              "harness_id": "claude",
+              "model_id": "sonnet-5.5"
+            },
+            {
+              "harness_id": "opencode",
+              "model_id": "qwen-coder-32b"
+            }
+          ],
+          "harnesses": [
+            {
+              "harness_id": "claude",
+              "name": "Claude Code"
+            },
+            {
+              "harness_id": "opencode",
+              "name": "OpenCode"
+            }
+          ],
+          "roles": [
+            {
+              "role": "outline",
+              "class": "read_only",
+              "phase": "planning",
+              "harness_id": "claude",
+              "model_id": "opus-5.5",
+              "effort": "high",
+              "origin": "default",
+              "advisory": {
+                "does": "Turns the refined request into deliverables and the plan's lane; reads the whole affected codebase.",
+                "needs": "Deep reasoning over a large context; few tool calls.",
+                "why": "A weak outline makes more work later than a frontier model takes here: every later phase builds on it.",
+                "lower_tier": "More loop-backs from the Q-Gate; the standard tier passed 71 % of the qualification items, the frontier tier 92 %.",
+                "steward": "no departure"
+              }
+            }
+          ]
         },
         "links": [
           {
@@ -4372,6 +4469,156 @@
           "method": "POST",
           "href": "/api/v1/onboarding/roles/speech",
           "next": "roles.speech"
+        },
+        "set": {
+          "method": "POST",
+          "href": "/api/v1/onboarding/roles/set",
+          "next": "settings.choose"
+        }
+      }
+    },
+    "roles.reconfigure-consent": {
+      "representation": {
+        "scope": {
+          "kind": "machine"
+        },
+        "state": {
+          "state_id": "roles.reconfigure-consent",
+          "kind": "operator_wait",
+          "level": "machine"
+        },
+        "facts": {
+          "summary": "May a model look at the role assignments?",
+          "kind": "model_advice",
+          "role": "steward",
+          "harness": "Claude Code",
+          "model": "sonnet-5.5",
+          "tokens": "not known yet: first run"
+        },
+        "links": [
+          {
+            "id": "yes",
+            "rel": "next",
+            "method": "POST",
+            "href": "/api/v1/onboarding/roles/consent",
+            "preselected": true
+          },
+          {
+            "id": "yes_remember",
+            "rel": "alt",
+            "method": "POST",
+            "href": "/api/v1/onboarding/roles/consent"
+          },
+          {
+            "id": "no",
+            "rel": "alt",
+            "method": "POST",
+            "href": "/api/v1/onboarding/roles/consent-decline"
+          }
+        ]
+      },
+      "links": {
+        "yes": {
+          "method": "POST",
+          "href": "/api/v1/onboarding/roles/consent",
+          "next": "roles.proposed.reconfigure"
+        },
+        "yes_remember": {
+          "method": "POST",
+          "href": "/api/v1/onboarding/roles/consent",
+          "next": "roles.proposed.reconfigure"
+        },
+        "no": {
+          "method": "POST",
+          "href": "/api/v1/onboarding/roles/consent-decline",
+          "next": "roles.reconfigure"
+        }
+      }
+    },
+    "roles.proposed.reconfigure": {
+      "representation": {
+        "scope": {
+          "kind": "machine"
+        },
+        "state": {
+          "state_id": "roles.proposed.reconfigure",
+          "kind": "operator_wait",
+          "level": "machine"
+        },
+        "facts": {
+          "summary": "The steward proposes 1 departure from the recorded role assignments",
+          "aspect": "roles",
+          "set": "",
+          "reset": "",
+          "reset_all": "false",
+          "defaults": "false",
+          "models": [
+            {
+              "harness_id": "claude",
+              "model_id": "opus-5.5"
+            },
+            {
+              "harness_id": "claude",
+              "model_id": "sonnet-5.5"
+            }
+          ],
+          "harnesses": [
+            {
+              "harness_id": "claude",
+              "name": "Claude Code"
+            }
+          ],
+          "roles": [
+            {
+              "role": "outline",
+              "class": "read_only",
+              "phase": "planning",
+              "harness_id": "claude",
+              "model_id": "sonnet-5.5",
+              "effort": "high",
+              "origin": "steward",
+              "default": {
+                "harness_id": "claude",
+                "model_id": "opus-5.5",
+                "effort": "high"
+              },
+              "departure": {
+                "harness_id": "claude",
+                "model_id": "sonnet-5.5",
+                "effort": "high",
+                "reason": "the outlines of this machine's plans are short; the standard tier passed them"
+              },
+              "advisory": {
+                "does": "Turns the refined request into deliverables and the plan's lane; reads the whole affected codebase.",
+                "needs": "Deep reasoning over a large context; few tool calls.",
+                "why": "A weak outline makes more work later than a frontier model takes here: every later phase builds on it.",
+                "lower_tier": "More loop-backs from the Q-Gate; the standard tier passed 71 % of the qualification items, the frontier tier 92 %.",
+                "steward": "sonnet-5.5: the outlines of this machine's plans are short"
+              }
+            }
+          ]
+        },
+        "links": [
+          {
+            "id": "back",
+            "rel": "abort",
+            "method": "POST",
+            "href": "/api/v1/onboarding/settings"
+          },
+          {
+            "id": "set",
+            "rel": "submit",
+            "method": "POST",
+            "href": "/api/v1/onboarding/roles/set",
+            "preselected": true
+          }
+        ]
+      },
+      "links": {
+        "back": {
+          "method": "POST",
+          "href": "/api/v1/onboarding/settings",
+          "next": "settings.choose"
         },
         "set": {
           "method": "POST",
@@ -4585,7 +4832,21 @@
         "facts": {
           "summary": "The credential store runs again with the recorded values as the proposal",
           "aspect": "store",
-          "current": "os"
+          "current": "os",
+          "stores": [
+            {
+              "kind": "os",
+              "name": "macOS Keychain",
+              "available": true,
+              "recommended": true
+            },
+            {
+              "kind": "file",
+              "name": "Files in ~/.plan-marshall-mcp/credentials/",
+              "available": true,
+              "recommended": false
+            }
+          ]
         },
         "links": [
           {
@@ -4723,6 +4984,13 @@
         "facts": {
           "summary": "The provider check is done",
           "current": "os",
+          "providers": [
+            {
+              "provider": "github",
+              "name": "GitHub",
+              "ready": true
+            }
+          ],
           "plans": "fix-relay"
         },
         "links": [
@@ -4768,8 +5036,37 @@
           "summary": "The providers run again with the recorded values as the proposal",
           "aspect": "providers",
           "verify": "false",
-          "use": "",
-          "without": ""
+          "use": "github",
+          "without": "",
+          "providers": [
+            {
+              "provider": "github",
+              "name": "GitHub",
+              "available": true,
+              "variant": "gh",
+              "variants": [
+                "native",
+                "gh"
+              ],
+              "token_stored": true,
+              "ready": true
+            },
+            {
+              "provider": "gitlab",
+              "name": "GitLab",
+              "available": false
+            },
+            {
+              "provider": "sonar",
+              "name": "SonarCloud",
+              "available": true,
+              "variants": [
+                "native"
+              ],
+              "token_stored": false,
+              "ready": false
+            }
+          ]
         },
         "links": [
           {
@@ -4869,7 +5166,13 @@
               {
                 "aspect": "harness",
                 "summary": "Claude Code 2.4.1 (default), OpenCode 1.9.0",
-                "current": "claude"
+                "current": "claude",
+                "values": {
+                  "harnesses": [
+                    {"name": "Claude Code", "version": "2.4.1", "default": true},
+                    {"name": "OpenCode", "version": "1.9.0", "default": false}
+                  ]
+                }
               }
             ]
           }

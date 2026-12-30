@@ -2,7 +2,8 @@
   import Button from '../../components/Button.svelte';
   import CredentialEntry from '../../components/CredentialEntry.svelte';
   import { t } from '../../i18n';
-  import ScreenActs from './ScreenActs.svelte';
+  import WizardFooter from '../../templates/WizardFooter.svelte';
+  import ScreenBack from './ScreenBack.svelte';
   import type { ScreenProps } from './screens';
   import StateHeading from './StateHeading.svelte';
 
@@ -10,8 +11,11 @@
    * A provider whose check failed (`providers.failed`): the provider, the cause and the fix, and
    * the acts the state offers (UC-F-09, onboarding-steps-4-7.adoc, Check).
    *
-   * "Enter the token again" opens the token entry for that provider in place; "Check again" and
-   * "Continue without" are the state's own links, in its words.
+   * "Enter the token again" is the fix, and it comes first: it opens the token entry for that
+   * provider in place, and it is the filled act where the runtime preselects its own way to the
+   * token (`fix_credential`). "Check again" and "Continue without" are the state's own links, in
+   * its words. A state that names no key for the token offers no entry in place: its
+   * `fix_credential`, where it has one, is then an act like the others.
    */
   let { view }: ScreenProps = $props();
 
@@ -29,6 +33,17 @@
    * than a guessed one.
    */
   const credentialKey = $derived(view.field('provider_id'));
+
+  /** The runtime's own way to the token, which the entry in place stands for. */
+  const FIX = 'fix_credential';
+
+  /** Whether the fix is the act the runtime preselects. */
+  const fixFirst = $derived(view.linkBy(FIX)?.isPrimary === true);
+
+  /** The acts beside the entry in place: every link but the way back and the fix it stands for. */
+  const acts = $derived(
+    view.links.filter((link) => link.id !== 'back' && !(credentialKey && link.id === FIX)),
+  );
 </script>
 
 <div class="state-card" data-testid="providers-failed">
@@ -56,34 +71,47 @@
     {/if}
   </dl>
 
-  <div class="providers-failed__token">
-    {#if credentialKey}
-      <Button
-        variant="secondary"
-        loading={view.busy}
-        aria-expanded={entering}
-        onclick={() => (entering = !entering)}
-        data-testid="providers-failed-enter-token"
-      >
-        {$t('onboard.providers.failed.enter_token')}
-      </Button>
-      {#if entering}
-        <CredentialEntry
-          {credentialKey}
-          label={provider}
-          on:saved={() => {
-            // The token is stored: close the entry and take the state's own re-check, so the saved
-            // secret is verified instead of leaving the operator with a closed form and a failed row.
-            entering = false;
-            const again = view.linkBy('check_again', 'recheck', 'check');
-            if (again) view.onLink(again.id);
-          }}
-        />
-      {/if}
-    {/if}
-  </div>
+  {#if credentialKey && entering}
+    <div class="providers-failed__token">
+      <CredentialEntry
+        {credentialKey}
+        label={provider}
+        on:saved={() => {
+          // The token is stored: close the entry and take the state's own re-check, so the saved
+          // secret is verified instead of leaving the operator with a closed form and a failed row.
+          entering = false;
+          const again = view.linkBy('check_again', 'recheck', 'check');
+          if (again) view.onLink(again.id);
+        }}
+      />
+    </div>
+  {/if}
 
-  <ScreenActs {view} />
+  {#if credentialKey || view.links.length > 0}
+    <WizardFooter class="state-card__actions">
+      {#snippet back()}<ScreenBack {view} />{/snippet}
+      {#if credentialKey}
+        <Button
+          variant={fixFirst ? 'primary' : 'secondary'}
+          loading={view.busy}
+          aria-expanded={entering}
+          onclick={() => (entering = !entering)}
+          data-testid="providers-failed-enter-token"
+        >
+          {$t('onboard.providers.failed.enter_token')}
+        </Button>
+      {/if}
+      {#each acts as link (link.id)}
+        <Button
+          variant={link.isPrimary ? 'primary' : 'secondary'}
+          loading={view.busy}
+          onclick={() => view.onLink(link.id)}
+        >
+          {view.linkLabel(link.id)}
+        </Button>
+      {/each}
+    </WizardFooter>
+  {/if}
 </div>
 
 <style>
@@ -91,7 +119,7 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
-    margin-block-start: var(--space-4);
+    margin-block: var(--space-4);
     align-items: flex-start;
   }
 </style>

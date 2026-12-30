@@ -92,7 +92,6 @@ describe('the onboarding screen registry', () => {
     for (const [stateId, screenName] of Object.entries(INPUT_STATES)) {
       expect(SCENARIO_STATES[stateId]).toBeDefined();
       expect(screenNameFor(stateId)).toBe(screenName);
-      expect(screenNameFor(stateId)).not.toBe('status');
     }
     expect(screenNameFor('roles.speech-consent')).toBe('consent');
     expect(screenNameFor('roles.speech-check')).toBe('working');

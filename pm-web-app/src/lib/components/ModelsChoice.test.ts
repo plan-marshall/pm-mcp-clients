@@ -259,7 +259,8 @@ describe('ModelsChoice', () => {
     expect(queryByTestId('models-input-opencode')).toBeNull();
     expect(getByTestId('models-dropped')).toHaveTextContent('qwen-32b');
     expect(getByTestId('models-dropped')).toHaveTextContent('opencode');
-    expect(getByTestId('models-record')).toBeDisabled();
+    // Disabled with its reason: it stays in the tab order and does nothing.
+    expect(getByTestId('models-record')).toHaveAttribute('aria-disabled', 'true');
   });
 
   it('keeps added models, unticked rows and drafts across a refresh that changes the proposal', async () => {
@@ -379,6 +380,61 @@ describe('ModelsChoice', () => {
       currentLocale.set('en');
       messagesStore.set(loadMessages('en'));
     }
+  });
+
+  it('disables Add and the record with their reason, and keeps both in the tab order (WC-173)', async () => {
+    render(ModelsChoice, {
+      props: {
+        models: [],
+        harnesses: [{ harness_id: 'opencode', name: 'OpenCode' }],
+      },
+    });
+
+    const add = screen.getByTestId('models-add-opencode');
+    expect(add).toHaveAttribute('aria-disabled', 'true');
+    expect(add).not.toBeDisabled();
+    expect(add).toHaveAccessibleDescription('Type a model id first.');
+    const record = screen.getByTestId('models-record');
+    expect(record).toHaveAttribute('aria-disabled', 'true');
+    expect(record).not.toBeDisabled();
+    expect(record).toHaveAccessibleDescription('Allow at least one model first.');
+
+    await fireEvent.input(screen.getByTestId('models-input-opencode'), {
+      target: { value: 'qwen' },
+    });
+    expect(add).not.toHaveAttribute('aria-disabled');
+    await fireEvent.click(add);
+    expect(record).not.toHaveAttribute('aria-disabled');
+  });
+
+  it('says once why an empty add is ignored (WC-173)', async () => {
+    render(ModelsChoice, {
+      props: {
+        models: [],
+        harnesses: [{ harness_id: 'opencode', name: 'OpenCode' }],
+      },
+    });
+
+    await fireEvent.keyDown(screen.getByTestId('models-input-opencode'), { key: 'Enter' });
+
+    expect(
+      screen
+        .getAllByText('Type a model id first.')
+        .filter((el) => !el.classList.contains('sr-only')),
+    ).toHaveLength(1);
+  });
+
+  it('keeps the role of a list for the models of a harness, which are drawn without markers (P12)', () => {
+    const { container } = render(ModelsChoice, {
+      props: {
+        models: [model({ harness_id: 'claude', model_id: 'opus-4.6' })],
+        harnesses: [{ harness_id: 'claude', name: 'Claude Code' }],
+      },
+    });
+
+    const list = container.querySelector('[data-harness="claude"] ul');
+    expect(list).not.toBeNull();
+    expect(list).toHaveAttribute('role', 'list');
   });
 
   it('shows no model allowed when all models of a group are unchecked', async () => {

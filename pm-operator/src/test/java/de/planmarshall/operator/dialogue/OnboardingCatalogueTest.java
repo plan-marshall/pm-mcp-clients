@@ -76,6 +76,54 @@ class OnboardingCatalogueTest {
     }
 
     @Test
+    @DisplayName("every value a link of both scenarios takes carries a field label in both locales")
+    void everyParamHasAFieldLabel() throws Exception {
+        var missing = new ArrayList<String>();
+        var asked = 0;
+        for (var scenario : List.of(SCENARIO, "/scenarios/fully-onboarded.json")) {
+            for (var state : scenarioStates(scenario).entrySet()) {
+                for (var param : paramsOf(state.getKey(), JsonTree.asObject(state.getValue()))) {
+                    asked++;
+                    for (var locale : LOCALES) {
+                        if (!MessageCatalogue.hasKey(locale, "onboard.field." + param)
+                                            && !MessageCatalogue.hasKey(locale,
+                                                                "onboard.field." + param.replace('_', '-'))) {
+                            missing.add(locale + ": " + scenario + " " + state.getKey() + " -> " + param);
+                        }
+                    }
+                }
+            }
+        }
+        assertEquals(List.of(), missing, "values the dialogue would ask for by their wire name");
+        assertTrue(asked > 20, "the scenarios were read for their link values, found " + asked);
+    }
+
+    /**
+     * @return the values the links of a state take, as the dialogue asks for them by a field label;
+     *         the choice of the speech role is left out, because {@code SpeechDialogue} asks for its
+     *         values under its own keys
+     */
+    private static List<String> paramsOf(String stateId, Map<String, Object> state) {
+        var params = new ArrayList<String>();
+        var representation = state != null ? JsonTree.object(state, "representation") : null;
+        var links = representation != null ? JsonTree.asArray(representation.get("links")) : null;
+        if (links == null) {
+            return params;
+        }
+        for (var item : links) {
+            var link = JsonTree.asObject(item);
+            var taken = link != null ? JsonTree.object(link, "params") : null;
+            if (taken == null
+                                || "roles.speech".equals(stateId)
+                                                    && SpeechDialogue.LINK_ALLOW.equals(JsonTree.string(link, "id"))) {
+                continue;
+            }
+            params.addAll(taken.keySet());
+        }
+        return params;
+    }
+
+    @Test
     @DisplayName("the traversal reads the scenario it guards")
     void traversalReadsTheScenario() throws Exception {
         var states = reachableStates();
@@ -153,15 +201,23 @@ class OnboardingCatalogueTest {
     }
 
     private static Map<String, Object> scenarioStates() throws IOException {
-        var root = JsonTree.asObject(JsonTree.parse(scenarioText()));
+        return scenarioStates(SCENARIO);
+    }
+
+    private static Map<String, Object> scenarioStates(String scenario) throws IOException {
+        var root = JsonTree.asObject(JsonTree.parse(scenarioText(scenario)));
         var states = root != null ? JsonTree.object(root, "states") : null;
         assertNotNull(states, "the scenario carries no states");
         return states;
     }
 
     private static String scenarioText() throws IOException {
-        try (var in = OnboardingCatalogueTest.class.getResourceAsStream(SCENARIO)) {
-            assertNotNull(in, "the scenario " + SCENARIO + " is not on the test classpath");
+        return scenarioText(SCENARIO);
+    }
+
+    private static String scenarioText(String scenario) throws IOException {
+        try (var in = OnboardingCatalogueTest.class.getResourceAsStream(scenario)) {
+            assertNotNull(in, "the scenario " + scenario + " is not on the test classpath");
             return new String(in.readAllBytes(), StandardCharsets.UTF_8);
         }
     }

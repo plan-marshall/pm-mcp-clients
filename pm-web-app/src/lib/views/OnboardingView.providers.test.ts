@@ -1,0 +1,826 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/svelte';
+import OnboardingView from './OnboardingView.svelte';
+import { runtimeStore } from '../stores/runtime';
+import { makeRuntimeState } from '../test/runtimeState';
+import { apiClient, type OnboardingState } from '../api/client';
+import { scenario } from '../test/scenarioMockFetch';
+import { ruleOf, withoutComments } from '../test/stylesheet';
+import { currentLocale, messagesStore } from '../i18n';
+import { loadMessages } from '../../test/catalogue-fixture';
+import { INPUT_STATES, screenNameFor } from './onboarding/screens';
+
+/**
+ * Steps ⑥ and ⑦ of the machine's setup, the credential store and the providers with their tokens,
+ * and their later runs from the settings: each case arranges one state, renders the one route, and
+ * asserts what a person sees and what the runtime is asked to do.
+ */
+
+/** Whether the browser of the case reached the machine by its loopback listener. */
+const session = vi.hoisted(() => ({ loopback: true }));
+
+vi.mock('../utils/loopback', async (original) => ({
+  ...(await original<typeof import('../utils/loopback')>()),
+  isLoopbackSession: () => session.loopback,
+}));
+
+/**
+ * @param stateId the state id of the scenario
+ * @param over members the case replaces
+ * @param name the scenario to read
+ * @returns the state as the view receives it, flat, with the operator envelope beside it
+ */
+function scenarioState(
+  stateId: string,
+  over: Record<string, unknown> = {},
+  name: 'onboarding' | 'fully-onboarded' = 'onboarding',
+): OnboardingState {
+  const state = scenario(name).states[stateId];
+  if (!state) throw new Error(`The ${name} scenario has no state ${stateId}`);
+  const representation = state.representation as { facts?: Record<string, unknown> };
+  const links: Record<string, { href: string; next: string }> = {};
+  for (const [id, link] of Object.entries(state.links ?? {})) {
+    links[id] = { href: link.href ?? '', next: link.next };
+  }
+  return {
+    scope: 'machine',
+    state: stateId,
+    summary: '',
+    ...(representation.facts ?? {}),
+    links,
+    operator: state.representation,
+    completed_steps: 0,
+    ...over,
+  } as OnboardingState;
+}
+
+/**
+ * A state the case writes itself, with the link the runtime preselects.
+ *
+ * @param stateId the state's id
+ * @param facts the members the state serves
+ * @param links the ids of the links it offers
+ * @param preselected the id of the preselected link, or none
+ * @returns the state as the view receives it
+ */
+function ownState(
+  stateId: string,
+  facts: Record<string, unknown>,
+  links: string[],
+  preselected?: string,
+): OnboardingState {
+  return {
+    scope: 'machine',
+    state: stateId,
+    summary: '',
+    ...facts,
+    links: Object.fromEntries(links.map((id) => [id, { href: `/x/${id}`, next: stateId }])),
+    operator: { links: links.map((id) => ({ id, preselected: id === preselected })) },
+    completed_steps: 0,
+  } as OnboardingState;
+}
+
+/** @param state the state the runtime stands in @param isOnboarded whether the machine is set up */
+function arrange(state: OnboardingState, isOnboarded = false): void {
+  runtimeStore.set(
+    makeRuntimeState({
+      isOnboarded,
+      currentRoute: 'onboarding',
+      currentState: state,
+      onboarding: state,
+    }),
+  );
+  vi.spyOn(apiClient, 'getOnboardingState').mockResolvedValue(state);
+}
+
+/** @returns the spy on the one step call, answering with a state that draws */
+function stepSpy() {
+  return vi
+    .spyOn(apiClient, 'stepOnboarding')
+    .mockResolvedValue(scenarioState('providers.verify-consent'));
+}
+
+/** @returns the buttons drawn as the filled act */
+function filledActs(): HTMLElement[] {
+  return screen
+    .getAllByRole('button')
+    .filter((button) => button.classList.contains('btn--primary'));
+}
+
+/** @param language the language of the page */
+function speak(language: 'en' | 'de'): void {
+  currentLocale.set(language);
+  messagesStore.set(loadMessages(language));
+}
+
+/** @returns the card's lists and footers whose own line shows, in the order of the page */
+function footers(): HTMLElement[] {
+  return screen.getAllByTestId('wizard-page-footer').filter((footer) => !footer.hidden);
+}
+
+beforeEach(() => {
+  localStorage.clear();
+  localStorage.setItem('pm_device_secret', 'secret123');
+  session.loopback = true;
+  speak('en');
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe('a token a provider needs (sonar.key, providers.credentials)', () => {
+  it.each(['sonar.key', 'providers.credentials'])(
+    'draws %s as an input state, never as a read-only status (WR2-018)',
+    (stateId) => {
+      expect(INPUT_STATES[stateId]).toBe('provider-token');
+      expect(screenNameFor(stateId)).toBe('provider-token');
+    },
+  );
+
+  it('shows the masked field with the one act Store and check it (WR2-018)', () => {
+    arrange(scenarioState('providers.credentials'));
+
+    render(OnboardingView);
+
+    const field = screen.getByLabelText('Token');
+    expect(field).toHaveAttribute('type', 'password');
+    expect(field).toHaveAttribute('autocomplete', 'off');
+    expect(field).toHaveValue('');
+    // One act, the filled one; no way past the token.
+    expect(filledActs().map((act) => act.textContent?.trim())).toEqual(['Store and check it']);
+    expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Store the SonarCloud token' })).toBeNull();
+    expect(screen.getByTestId('provider-token')).toHaveTextContent(
+      'Stored in the credential store of this machine (macOS Keychain); it is never shown again and never reaches a model or a log.',
+    );
+  });
+
+  it('sends the token as the body of the link the runtime preselects, and forgets it (WR2-018)', async () => {
+    arrange(scenarioState('providers.credentials'));
+    // The runtime answers with the same state: the field is still on the page, and must be empty.
+    const step = vi
+      .spyOn(apiClient, 'stepOnboarding')
+      .mockResolvedValue(scenarioState('providers.credentials'));
+
+    render(OnboardingView);
+    const field = screen.getByLabelText('Token');
+    await fireEvent.input(field, { target: { value: 'squ_1234' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Store and check it' }));
+
+    await waitFor(() => expect(step).toHaveBeenCalledWith('set:sonar', { token: 'squ_1234' }));
+    expect(step).toHaveBeenCalledTimes(1);
+    // The token is never echoed: no element of the page holds it once it is sent.
+    expect(document.body.textContent).not.toContain('squ_1234');
+    expect(document.querySelector('input[value="squ_1234"]')).toBeNull();
+    expect(screen.getByLabelText('Token')).toHaveValue('');
+  });
+
+  it('sends the token of sonar.key under the name token where the link names no field (WR2-018)', async () => {
+    arrange(scenarioState('sonar.key'));
+    const step = stepSpy();
+
+    render(OnboardingView);
+    await fireEvent.input(screen.getByLabelText('Token'), { target: { value: 'squ_9' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Store and check it' }));
+
+    await waitFor(() => expect(step).toHaveBeenCalledWith('set', { token: 'squ_9' }));
+  });
+
+  it('names the field the link asks for, where it is not token (WR2-018)', async () => {
+    const state = ownState('providers.credentials', { provider: 'SonarCloud' }, ['set:sonar']);
+    (state as unknown as { operator: unknown }).operator = {
+      links: [{ id: 'set:sonar', preselected: true, params: { secret: 'text[1..2000]' } }],
+    };
+    arrange(state);
+    const step = stepSpy();
+
+    render(OnboardingView);
+    await fireEvent.input(screen.getByLabelText('Token'), { target: { value: 'squ_7' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Store and check it' }));
+
+    await waitFor(() => expect(step).toHaveBeenCalledWith('set:sonar', { secret: 'squ_7' }));
+  });
+
+  it('does not go on without a token, and says why (WR2-018)', async () => {
+    arrange(scenarioState('providers.credentials'));
+    const step = stepSpy();
+
+    render(OnboardingView);
+    const act = screen.getByRole('button', { name: 'Store and check it' });
+    await fireEvent.click(act);
+
+    expect(act).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByTestId('provider-token')).toHaveTextContent('Enter the token first.');
+    expect(step).not.toHaveBeenCalled();
+  });
+
+  it('shows the command for a terminal in place of the field on a device of the network (WR2-018)', async () => {
+    session.loopback = false;
+    arrange(scenarioState('providers.credentials'));
+    const read = vi.spyOn(apiClient, 'getOnboardingState');
+
+    render(OnboardingView);
+
+    const card = screen.getByTestId('provider-token');
+    expect(screen.queryByLabelText('Token')).toBeNull();
+    expect(card).toHaveTextContent('Tokens are entered on this machine only.');
+    expect(card).toHaveTextContent('pm-operator credentials set sonar');
+    expect(screen.queryByRole('button', { name: 'Store and check it' })).toBeNull();
+    const reads = read.mock.calls.length;
+    await fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
+    await waitFor(() => expect(read.mock.calls.length).toBeGreaterThan(reads));
+  });
+
+  it('speaks German in the du form (WR2-018)', () => {
+    speak('de');
+    arrange(scenarioState('providers.credentials'));
+
+    render(OnboardingView);
+
+    expect(screen.getByRole('button', { name: 'Speichere und prüfe ihn' })).toBeInTheDocument();
+  });
+});
+
+describe('the choice of the providers (providers.select)', () => {
+  it('records the providers the operator chose, each with its variant (WR2-204, WR2-221)', async () => {
+    arrange(scenarioState('providers.select'));
+    const step = stepSpy();
+
+    render(OnboardingView);
+    await fireEvent.click(screen.getByRole('radio', { name: 'GitHub: native' }));
+    await fireEvent.click(screen.getByTestId('provider-toggle-sonar'));
+    await fireEvent.click(screen.getByTestId('providers-record'));
+
+    await waitFor(() =>
+      expect(step).toHaveBeenCalledWith('set', {
+        providers: [{ provider: 'github', variant: 'native' }],
+      }),
+    );
+  });
+
+  it('says of SonarCloud that its token is missing, as the runtime serves it (WR2-204)', () => {
+    arrange(scenarioState('providers.select'));
+
+    render(OnboardingView);
+
+    const sonar = screen.getByTestId('provider-toggle-sonar').closest('li') as HTMLElement;
+    expect(sonar).toHaveTextContent('token missing');
+    expect(sonar).toHaveTextContent('native only');
+    const github = screen.getByTestId('provider-toggle-github').closest('li') as HTMLElement;
+    expect(github).toHaveTextContent('token stored');
+    expect(github).not.toHaveTextContent('token missing');
+  });
+});
+
+describe('the consent of one provider', () => {
+  /** The consent of the GitHub CLI, as the runtime serves it: the kind of every provider check. */
+  const GITHUB_CONSENT = ownState(
+    'github.consent',
+    {
+      summary: 'Check the GitHub CLI?',
+      kind: 'verify_providers',
+      runs: 'gh auth status',
+      never: 'changes anything at the provider',
+      tokens: 'none',
+    },
+    ['yes', 'yes_remember', 'no'],
+    'yes',
+  );
+
+  it('names the act after the question of its state, not after the kind (WR2-205)', () => {
+    arrange(GITHUB_CONSENT);
+
+    render(OnboardingView);
+
+    expect(filledActs().map((act) => act.textContent?.trim())).toEqual(['Check the GitHub CLI']);
+    expect(screen.queryByRole('button', { name: 'Check the providers' })).toBeNull();
+  });
+
+  it('names the act in German in the du form (WR2-205)', () => {
+    speak('de');
+    arrange(GITHUB_CONSENT);
+
+    render(OnboardingView);
+
+    expect(filledActs().map((act) => act.textContent?.trim())).toEqual(['Prüfe die GitHub-CLI']);
+  });
+
+  it('keeps the kind’s act for a consent whose state has none of its own (WR2-205)', () => {
+    arrange(scenarioState('providers.verify-consent'));
+
+    render(OnboardingView);
+
+    expect(filledActs().map((act) => act.textContent?.trim())).toEqual(['Check the providers']);
+  });
+});
+
+describe('a provider whose check failed (providers.failed)', () => {
+  it('fills Enter the token again and leaves going on without as the quiet act (WR2-206)', () => {
+    arrange(scenarioState('providers.failed'));
+
+    render(OnboardingView);
+
+    expect(filledActs().map((act) => act.textContent?.trim())).toEqual(['Enter the token again']);
+    const without = screen.getByRole('button', { name: 'Continue without' });
+    expect(without).not.toHaveClass('btn--primary');
+    // The fix stands with the other acts, on their row.
+    const row = footers()[0];
+    expect(row).toContainElement(screen.getByTestId('providers-failed-enter-token'));
+    expect(row).toContainElement(without);
+    expect(footers()).toHaveLength(1);
+  });
+
+  it('opens the token entry in place and takes no step for it (WR2-206)', async () => {
+    arrange(scenarioState('providers.failed'));
+    const step = stepSpy();
+
+    render(OnboardingView);
+    await fireEvent.click(screen.getByTestId('providers-failed-enter-token'));
+
+    expect(screen.getByTestId('credential-entry')).toBeInTheDocument();
+    expect(step).not.toHaveBeenCalled();
+  });
+
+  it('fills no act the runtime does not preselect (WR2-206, WC-181)', () => {
+    arrange(
+      ownState('providers.failed', { provider: 'SonarCloud', provider_id: 'sonar', cause: '401' }, [
+        'fix_credential',
+        'check_again',
+        'continue_without',
+      ]),
+    );
+
+    render(OnboardingView);
+
+    expect(filledActs()).toEqual([]);
+  });
+
+  it('takes the runtime’s own way to the token where the state names no key (WR2-206)', async () => {
+    arrange(
+      ownState(
+        'providers.failed',
+        { provider: 'SonarCloud', cause: '401' },
+        ['fix_credential', 'check_again', 'continue_without'],
+        'fix_credential',
+      ),
+    );
+    const step = stepSpy();
+
+    render(OnboardingView);
+    expect(screen.queryByTestId('providers-failed-enter-token')).toBeNull();
+    await fireEvent.click(screen.getByRole('button', { name: 'Enter the token again' }));
+
+    await waitFor(() => expect(step).toHaveBeenCalledWith('fix_credential', {}));
+  });
+
+  it('draws one line between the list and the acts where no token can be entered (WR2-347)', () => {
+    arrange(
+      ownState('providers.failed', { provider: 'SonarCloud', cause: '401' }, [
+        'check_again',
+        'continue_without',
+      ]),
+    );
+
+    render(OnboardingView);
+
+    // The list stands right before the row of the acts: the rule that takes the list's last line
+    // away applies, and no empty part stands between the two.
+    const list = screen.getByTestId('providers-failed').querySelector('dl') as HTMLElement;
+    expect(list.nextElementSibling).toBe(footers()[0]);
+    const css = withoutComments(
+      fs.readFileSync(path.resolve(__dirname, 'onboarding/screens.css'), 'utf-8'),
+    );
+    expect(ruleOf(css, '.list-rows:has(+ .wizard-page__footer) > .list-row:last-child')).toMatch(
+      /border-block-end:\s*0/,
+    );
+  });
+});
+
+describe('the end of the provider check (providers.verified)', () => {
+  it('shows the result per provider and the plan that goes on (WR2-208)', () => {
+    arrange(scenarioState('providers.verified'), true);
+
+    render(OnboardingView);
+
+    const card = screen.getByTestId('providers-verified');
+    const github = within(card).getByText('GitHub').closest('.detail-row') as HTMLElement;
+    expect(github).toHaveTextContent('ready');
+    expect(github).not.toHaveTextContent('not ready');
+    expect(card).toHaveTextContent('1 plan that waited for it goes on: fix-relay');
+    expect(filledActs().map((act) => act.textContent?.trim())).toEqual(['Continue']);
+  });
+
+  it('says which provider is not ready, with its cause, and counts the plans (WR2-208)', () => {
+    arrange(
+      ownState(
+        'providers.verified',
+        {
+          providers: [
+            { provider: 'github', name: 'GitHub', ready: true },
+            { provider: 'sonar', name: 'SonarCloud', ready: false, cause: '401 "Invalid token"' },
+          ],
+          plans: 'fix-relay,add-cache',
+        },
+        ['done'],
+        'done',
+      ),
+      true,
+    );
+
+    render(OnboardingView);
+
+    const card = screen.getByTestId('providers-verified');
+    const sonar = within(card).getByText('SonarCloud').closest('.detail-row') as HTMLElement;
+    expect(sonar).toHaveTextContent('not ready');
+    expect(sonar).toHaveTextContent('401 "Invalid token"');
+    expect(card).toHaveTextContent('2 plans that waited for it go on: fix-relay,add-cache');
+  });
+
+  it('says nothing of a plan where none waited (WR2-208)', () => {
+    arrange(ownState('providers.verified', {}, ['done'], 'done'), true);
+
+    render(OnboardingView);
+
+    expect(screen.getByTestId('providers-verified')).not.toHaveTextContent('waited');
+    expect(screen.queryByTestId('providers-verified-plans')).toBeNull();
+  });
+});
+
+describe('a later run from the settings (store.reconfigure, providers.reconfigure, catalogue.reconfigure)', () => {
+  it.each(['onboarding', 'fully-onboarded'] as const)(
+    'shows both stores of a later run as in the first run, the present one chosen (WR2-019, %s)',
+    (name) => {
+      arrange(scenarioState('store.reconfigure', {}, name), true);
+
+      render(OnboardingView);
+
+      expect(screen.getAllByRole('radio')).toHaveLength(2);
+      expect(screen.getByRole('radio', { name: 'macOS Keychain' })).toBeChecked();
+      expect(
+        screen.getByRole('radio', { name: 'Files in ~/.plan-marshall-mcp/credentials/' }),
+      ).not.toBeChecked();
+      expect(filledActs().map((act) => act.textContent?.trim())).toEqual([
+        'Keep the tokens in macOS Keychain',
+      ]);
+    },
+  );
+
+  it('chooses the present store, not the recommended one, and records what is chosen then (WR2-019)', async () => {
+    const state = scenarioState('store.reconfigure', { current: 'file' });
+    arrange(state, true);
+    const step = stepSpy();
+
+    render(OnboardingView);
+
+    expect(
+      screen.getByRole('radio', { name: 'Files in ~/.plan-marshall-mcp/credentials/' }),
+    ).toBeChecked();
+    await fireEvent.click(screen.getByRole('radio', { name: 'macOS Keychain' }));
+    await fireEvent.click(screen.getByTestId('store-record'));
+
+    await waitFor(() => expect(step).toHaveBeenCalledWith('set', { current: 'os' }));
+  });
+
+  it.each([
+    // Neither the list nor the recorded value arrived: only then is nothing known.
+    ['store.reconfigure', {}],
+    ['providers.reconfigure', { without: '', providers: [] }],
+    ['catalogue.reconfigure', { models: [] }],
+    ['roles.reconfigure', { set: '', roles: [] }],
+  ] as [string, Record<string, unknown>][])(
+    'says that the recorded values of %s could not be read, and offers only the way back (WR2-019, WR2-221)',
+    async (stateId, facts) => {
+      arrange(ownState(stateId, facts, ['back', 'set'], 'set'), true);
+      const step = stepSpy();
+
+      render(OnboardingView);
+
+      expect(screen.getByTestId('later-run-unread')).toHaveTextContent(
+        'The recorded values could not be read. Nothing was changed.',
+      );
+      // No promise of values that are not there, and no act on nothing.
+      expect(screen.getByTestId('wizard-page-card')).not.toHaveTextContent(
+        'Your present values are filled in',
+      );
+      expect(filledActs()).toEqual([]);
+      const acts = within(screen.getByTestId('wizard-page-card')).getAllByRole('button');
+      expect(acts.map((act) => act.textContent?.trim())).toEqual(['Back to the settings']);
+      await fireEvent.click(acts[0]);
+      await waitFor(() => expect(step).toHaveBeenCalledWith('back', {}));
+    },
+  );
+
+  it('says it in German (WR2-221)', () => {
+    speak('de');
+    arrange(ownState('providers.reconfigure', { providers: [] }, ['back', 'set'], 'set'), true);
+
+    render(OnboardingView);
+
+    expect(screen.getByTestId('later-run-unread')).toHaveTextContent(
+      'Die gespeicherten Werte konnten nicht gelesen werden. Es wurde nichts geändert.',
+    );
+  });
+
+  it.each(['onboarding', 'fully-onboarded'] as const)(
+    'proposes the recorded providers of a later run, and records what stays ticked (WR2-221, %s)',
+    async (name) => {
+      arrange(scenarioState('providers.reconfigure', {}, name), true);
+      const step = stepSpy();
+
+      render(OnboardingView);
+
+      // GitHub is the recorded one; SonarCloud is available and was not chosen.
+      expect(screen.getByRole('checkbox', { name: 'GitHub' })).toBeChecked();
+      expect(screen.getByRole('checkbox', { name: 'SonarCloud' })).not.toBeChecked();
+      expect(screen.getByRole('button', { name: 'Use 1 provider' })).toBeInTheDocument();
+      await fireEvent.click(screen.getByRole('checkbox', { name: 'SonarCloud' }));
+      await fireEvent.click(screen.getByRole('button', { name: 'Use 2 providers' }));
+
+      await waitFor(() =>
+        expect(step).toHaveBeenCalledWith('set', {
+          providers: [
+            { provider: 'github', variant: 'gh' },
+            { provider: 'sonar', variant: 'native' },
+          ],
+        }),
+      );
+    },
+  );
+
+  it.each(['onboarding', 'fully-onboarded'] as const)(
+    'proposes the recorded models of a later run (WR2-221, %s)',
+    (name) => {
+      arrange(scenarioState('catalogue.reconfigure', {}, name), true);
+
+      render(OnboardingView);
+
+      expect(
+        screen.getAllByRole('checkbox').every((box) => (box as HTMLInputElement).checked),
+      ).toBe(true);
+      expect(screen.getByRole('button', { name: 'Allow 3 models' })).toBeEnabled();
+      expect(screen.queryByTestId('later-run-unread')).toBeNull();
+    },
+  );
+
+  it('keeps the first run’s choice of a store free of the later run’s words (WR2-019)', () => {
+    arrange(scenarioState('store.choose'));
+
+    render(OnboardingView);
+
+    expect(screen.queryByTestId('later-run-unread')).toBeNull();
+    expect(screen.getByRole('radio', { name: 'macOS Keychain' })).toBeChecked();
+  });
+});
+
+describe('the review of the providers screens (PLAN-UI3-10, onboarding lane)', () => {
+  /** @returns the token state as the scenario serves it, answering a step with itself */
+  function refusedStep() {
+    return vi.spyOn(apiClient, 'stepOnboarding').mockRejectedValue(new Error('refused'));
+  }
+
+  it('offers the way back to the choice of the providers beside the one act (P2)', async () => {
+    arrange(scenarioState('providers.credentials'));
+    const step = stepSpy();
+
+    render(OnboardingView);
+    const back = screen.getByRole('button', { name: 'Back' });
+    expect(back).not.toHaveClass('btn--primary');
+    await fireEvent.click(back);
+
+    await waitFor(() => expect(step).toHaveBeenCalledWith('back', {}));
+  });
+
+  it('draws the way back and every other act of the state on a device of the network too (P2)', async () => {
+    session.loopback = false;
+    const state = ownState(
+      'providers.credentials',
+      { provider: 'SonarCloud', provider_id: 'sonar' },
+      ['back', 'continue_without', 'set:sonar'],
+      'set:sonar',
+    );
+    arrange(state);
+    const step = stepSpy();
+
+    render(OnboardingView);
+
+    // The act that stores the token needs the field, which is not here: it is not drawn.
+    expect(screen.queryByRole('button', { name: 'Store and check it' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Check again' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Back' })).toBeInTheDocument();
+    expect(filledActs()).toEqual([]);
+    await fireEvent.click(screen.getByRole('button', { name: 'Continue without' }));
+    await waitFor(() => expect(step).toHaveBeenCalledWith('continue_without', {}));
+  });
+
+  it('sends the token under the name of the secret the link asks for (P7)', async () => {
+    const state = ownState('providers.credentials', { provider: 'SonarCloud' }, ['set:sonar']);
+    (state as unknown as { operator: unknown }).operator = {
+      links: [
+        {
+          id: 'set:sonar',
+          preselected: true,
+          params: { note: 'text[0..80]', pat: 'secret[1..200]' },
+        },
+      ],
+    };
+    arrange(state);
+    const step = stepSpy();
+
+    render(OnboardingView);
+    await fireEvent.input(screen.getByLabelText('Token'), { target: { value: 'squ_5' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Store and check it' }));
+
+    await waitFor(() => expect(step).toHaveBeenCalledWith('set:sonar', { pat: 'squ_5' }));
+  });
+
+  it('masks the field again and keeps it empty after a refused send, and says the refusal at the field (P5)', async () => {
+    arrange(scenarioState('providers.credentials'));
+    const step = refusedStep();
+
+    render(OnboardingView);
+    await fireEvent.click(screen.getByRole('button', { name: 'Reveal secret' }));
+    expect(screen.getByLabelText('Token')).toHaveAttribute('type', 'text');
+    await fireEvent.input(screen.getByLabelText('Token'), { target: { value: 'squ_bad' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Store and check it' }));
+    await waitFor(() => expect(step).toHaveBeenCalled());
+
+    await waitFor(() =>
+      expect(screen.getByLabelText('Token')).toHaveAttribute('aria-invalid', 'true'),
+    );
+    const field = screen.getByLabelText('Token');
+    expect(field).toHaveAttribute('type', 'password');
+    expect(field).toHaveValue('');
+    expect(field).toHaveAccessibleDescription(/The step was refused; nothing changed/);
+    expect(document.body.textContent).not.toContain('squ_bad');
+  });
+
+  it('takes the refusal from the field once a token is typed again (P5)', async () => {
+    arrange(scenarioState('providers.credentials'));
+    refusedStep();
+
+    render(OnboardingView);
+    await fireEvent.input(screen.getByLabelText('Token'), { target: { value: 'squ_bad' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Store and check it' }));
+    await waitFor(() =>
+      expect(screen.getByLabelText('Token')).toHaveAttribute('aria-invalid', 'true'),
+    );
+    await fireEvent.input(screen.getByLabelText('Token'), { target: { value: 's' } });
+
+    expect(screen.getByLabelText('Token')).not.toHaveAttribute('aria-invalid');
+  });
+
+  it('does not send on the Enter that ends a composition (P14)', async () => {
+    arrange(scenarioState('providers.credentials'));
+    const step = stepSpy();
+
+    render(OnboardingView);
+    const field = screen.getByLabelText('Token');
+    await fireEvent.input(field, { target: { value: 'squ_1' } });
+    // Safari: the confirming Enter comes after the composition ended, marked by the key code.
+    await fireEvent.keyDown(field, { key: 'Enter', keyCode: 229 });
+    expect(step).not.toHaveBeenCalled();
+
+    await fireEvent.keyDown(field, { key: 'Enter' });
+    await waitFor(() => expect(step).toHaveBeenCalledWith('set:sonar', { token: 'squ_1' }));
+  });
+
+  it('ticks no provider in a later run that records none in use (P4)', () => {
+    arrange(scenarioState('providers.reconfigure', { use: '' }), true);
+
+    render(OnboardingView);
+
+    expect(screen.getByRole('checkbox', { name: 'GitHub' })).not.toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'SonarCloud' })).not.toBeChecked();
+    expect(screen.getByRole('button', { name: 'Use 0 providers' })).toBeInTheDocument();
+  });
+
+  it.each([
+    ['store.reconfigure', { current: 'os' }, ['os'], 'Keep the tokens in os', { current: 'os' }],
+    [
+      'providers.reconfigure',
+      { use: 'github, sonar', without: '' },
+      ['github', 'sonar'],
+      'Use 2 providers',
+      {},
+    ],
+    [
+      'catalogue.reconfigure',
+      { allow: 'claude/opus-5.5,opencode/qwen-coder-32b' },
+      ['claude/opus-5.5', 'opencode/qwen-coder-32b'],
+      'Allow 2 models',
+      {},
+    ],
+  ] as [string, Record<string, unknown>, string[], string, Record<string, unknown>][])(
+    'shows what %s records where the runtime serves the value and no list, and claims nothing (P9)',
+    async (stateId, facts, rows, act, body) => {
+      arrange(ownState(stateId, facts, ['back', 'set'], 'set'), true);
+      const step = stepSpy();
+
+      render(OnboardingView);
+
+      const card = screen.getByTestId('later-run-recorded');
+      expect(screen.queryByTestId('later-run-unread')).toBeNull();
+      expect(card).not.toHaveTextContent('could not be read');
+      expect(card).not.toHaveTextContent('Change what you want');
+      expect(
+        within(card)
+          .getAllByRole('listitem')
+          .map((row) => row.textContent?.trim()),
+      ).toEqual(rows);
+      expect(card).toHaveTextContent(
+        'This is what is recorded now. There is nothing else to choose from here.',
+      );
+      expect(within(card).getByRole('button', { name: 'Back to the settings' })).toBeVisible();
+      await fireEvent.click(within(card).getByRole('button', { name: act }));
+      await waitFor(() => expect(step).toHaveBeenCalledWith('set', body));
+    },
+  );
+
+  it.each([
+    ['providers.reconfigure', { use: '' }],
+    ['catalogue.reconfigure', { allow: '' }],
+  ] as [string, Record<string, unknown>][])(
+    'says of %s that nothing is recorded where the value is empty, and offers only the way back (P9)',
+    (stateId, facts) => {
+      arrange(ownState(stateId, facts, ['back', 'set'], 'set'), true);
+
+      render(OnboardingView);
+
+      const card = screen.getByTestId('later-run-recorded');
+      expect(card).toHaveTextContent('Nothing is recorded here yet.');
+      expect(card).not.toHaveTextContent('could not be read');
+      expect(within(card).queryAllByRole('listitem')).toEqual([]);
+      expect(
+        within(card)
+          .getAllByRole('button')
+          .map((button) => button.textContent?.trim()),
+      ).toEqual(['Back to the settings']);
+    },
+  );
+
+  it('says what is recorded in German (P9)', () => {
+    speak('de');
+    arrange(ownState('store.reconfigure', { current: 'file' }, ['back', 'set'], 'set'), true);
+
+    render(OnboardingView);
+
+    expect(screen.getByTestId('later-run-recorded')).toHaveTextContent(
+      'Das ist jetzt gespeichert. Hier gibt es nichts anderes zur Auswahl.',
+    );
+  });
+
+  it.each(['onboarding', 'fully-onboarded'] as const)(
+    'shows the recorded roles of a later run (P8, %s)',
+    (name) => {
+      arrange(scenarioState('roles.reconfigure', {}, name), true);
+
+      render(OnboardingView);
+
+      expect(screen.queryByTestId('later-run-unread')).toBeNull();
+      expect(screen.getByTestId('role-change-outline')).toBeInTheDocument();
+    },
+  );
+
+  it('says nothing of readiness for a checked provider whose row carries none (P14)', () => {
+    arrange(
+      ownState(
+        'providers.verified',
+        {
+          providers: [
+            { provider: 'github', name: 'GitHub' },
+            { provider: 'sonar', name: 'SonarCloud', ready: false, cause: '401' },
+          ],
+        },
+        ['done'],
+        'done',
+      ),
+      true,
+    );
+
+    render(OnboardingView);
+
+    const rows = within(screen.getByTestId('providers-verified')).getAllByRole('term');
+    const github = rows[0].parentElement as HTMLElement;
+    expect(github).toHaveTextContent('GitHub');
+    expect(github).not.toHaveTextContent('ready');
+    expect(github).not.toHaveTextContent('✗');
+    expect(rows[1].parentElement).toHaveTextContent('not ready: 401');
+  });
+
+  it('names the store in a sentence that reads with every store name (P14)', () => {
+    arrange(
+      scenarioState('providers.credentials', {
+        store: 'Files in ~/.plan-marshall-mcp/credentials/',
+      }),
+    );
+
+    render(OnboardingView);
+
+    expect(screen.getByTestId('provider-token')).toHaveTextContent(
+      'Stored in the credential store of this machine (Files in ~/.plan-marshall-mcp/credentials/); it is never shown again and never reaches a model or a log.',
+    );
+  });
+});

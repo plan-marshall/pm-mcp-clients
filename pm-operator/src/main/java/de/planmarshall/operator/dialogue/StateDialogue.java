@@ -35,8 +35,10 @@ import de.planmarshall.api.interaction.OperatorStateResource;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.onboarding.OnboardingAspect;
+import de.planmarshall.api.resource.ApiErrorCode;
 import de.planmarshall.api.speech.SpeechMethod;
 import de.planmarshall.api.speech.SpeechProvider;
+import de.planmarshall.operator.OperatorRefusedException;
 import de.planmarshall.operator.OperatorStyle;
 import de.planmarshall.operator.StartPrompt;
 import de.planmarshall.operator.TerminalSanitizer;
@@ -602,7 +604,22 @@ public final class StateDialogue {
 
     private Next answerAndSend(Frame frame) throws IOException {
         var chosen = ask(frame);
-        var next = source.choose(chosen.link().id(), chosen.values());
+        Frame next;
+        try {
+            next = source.choose(chosen.link().id(), chosen.values());
+        } catch (OperatorRefusedException refused) {
+            // The state moved on while its prompt was open, by itself or through another client: the
+            // answer belongs to a state that is gone, so the state is read again and shown. A refusal
+            // of the state that is still there is the operator's to see.
+            if (refused.code() != ApiErrorCode.ACT_NOT_AVAILABLE) {
+                throw refused;
+            }
+            var present = source.fetch();
+            if (present.stateId().equals(frame.stateId())) {
+                throw refused;
+            }
+            return new Next(present, true);
+        }
         if (!next.stateId().equals(frame.stateId())) {
             // A value the runtime refused with 200 leaves the dialogue on the same state: it never
             // switches the interface language.

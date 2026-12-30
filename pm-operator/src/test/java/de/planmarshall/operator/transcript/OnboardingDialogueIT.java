@@ -10,6 +10,7 @@
 package de.planmarshall.operator.transcript;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.cuioss.test.generator.Generators;
@@ -42,7 +43,14 @@ class OnboardingDialogueIT {
     private record GuidedStep(String title, String input) {
     }
 
-    private static final List<GuidedStep> GUIDED_PATH = List.of(
+    /**
+     * The guided walk: each step types its input and waits for its title.
+     *
+     * @param token the token typed where SonarCloud needs one
+     * @return the steps from the first state to the completed setup
+     */
+    private static List<GuidedStep> guidedPath(String token) {
+        return List.of(
                         new GuidedStep("Choose your languages", "\n"),
                         new GuidedStep("Look for harnesses on this machine?", "\n2\n1\n"),
                         new GuidedStep("Choose the harnesses to enrol", "y\n"),
@@ -56,11 +64,15 @@ class OnboardingDialogueIT {
                         new GuidedStep("Look for CLI tools and stored tokens?", "y\n"),
                         new GuidedStep("Choose what this machine works with", "y\n"),
                         new GuidedStep("SonarCloud needs a token", "\n"),
-                        new GuidedStep("Store the SonarCloud token", "2\n"),
+                        // The state has one act and no way past it: Enter takes the act, which asks
+                        // for the token with the echo off, and the token leads to the consent.
+                        new GuidedStep("Token (not shown while you type)", "\n"),
+                        new GuidedStep("Check the providers with their tokens?", token + "\n"),
                         new GuidedStep("Check the providers with their tokens?", "y\n"),
                         new GuidedStep("How plans run on this machine", "\n"),
                         new GuidedStep("Review the setup of this machine", "\n"),
                         new GuidedStep("This machine is ready", "\n"));
+    }
 
     /**
      * Opens the bare {@code pm-operator} and answers the entry's choice with {@code h}, so the
@@ -119,11 +131,14 @@ class OnboardingDialogueIT {
              var session = harness.open()) {
             enterHere(session);
 
-            for (var step : GUIDED_PATH) {
+            var token = Generators.letterStrings(12, 24).next();
+            for (var step : guidedPath(token)) {
                 DialogueHarness.type(session, step.input());
                 assertTrue(session.awaitText(step.title(), DialogueHarness.TIMEOUT),
                                     step.title() + " never reached:\n" + session.rawOutput());
             }
+            // The token is read with the echo off: nothing of it is drawn.
+            assertFalse(session.rawOutput().contains(token), "the token was drawn");
 
             DialogueHarness.type(session, "n\n");
             assertTrue(session.leaveConsole(DialogueHarness.TIMEOUT), session.rawOutput());
