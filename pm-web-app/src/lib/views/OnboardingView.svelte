@@ -186,11 +186,31 @@
   async function handleLinkClick(id: string, body: Record<string, unknown> = {}) {
     if (isSubmitting) return;
     isSubmitting = true;
+    declinedConsent = null;
     try {
       await stepOnboarding(id, body);
     } finally {
       isSubmitting = false;
     }
+  }
+
+  /**
+   * The consent state whose *Not now* was the last act, or `null`. The screen that follows says that
+   * nothing was done (`consents.adoc`, What no does); the next act forgets it.
+   */
+  let declinedConsent: string | null = null;
+
+  /**
+   * Declines a consent: takes the link, and keeps which state was declined.
+   *
+   * @param id the link that declines
+   * @param body what the step records
+   */
+  async function handleDecline(id: string, body: Record<string, unknown> = {}): Promise<void> {
+    if (isSubmitting) return;
+    const declined = stateId;
+    await handleLinkClick(id, body);
+    declinedConsent = declined;
   }
 
   /** Asks again for the step that did not open, or reads the state again where none was asked. */
@@ -211,6 +231,7 @@
   async function handleAuto() {
     if (isSubmitting) return;
     isSubmitting = true;
+    declinedConsent = null;
     try {
       await startOnboardingAuto();
     } finally {
@@ -288,22 +309,6 @@
     return typeof value === 'string' && value.length > 0 ? value : undefined;
   }
 
-  /**
-   * The body of the completed card.
-   *
-   * A runtime that sends the card's own title as the summary would print the title twice, so that
-   * summary is replaced by the catalogue's own sentence, which names what is ready.
-   *
-   * @returns the summary to show under the title
-   */
-  function completedSummary(): string {
-    const summary = stringField('summary');
-    if (summary !== undefined && summary.trim() !== $t('onboard.completed.title')) {
-      return summary;
-    }
-    return $t('onboard.completed.summary');
-  }
-
   // Shared frozen sentinel so absent array fields keep reference identity across store updates.
   const EMPTY_ARRAY: readonly unknown[] = Object.freeze([]);
 
@@ -354,19 +359,25 @@
   $: harnessNameMap = harnessNamesFrom(currentState?.harnesses, scannedHarnesses);
 
   /**
-   * The action the consent's primary button names, by the kind the runtime reports; a kind
-   * without a catalogue entry falls back to the link's own label.
+   * The action the consent's primary button names: the act of the state's own question where the
+   * catalogue has one (`onboard.<state>.action`), since two states may ask under one kind; else
+   * the act of the kind the runtime reports; a kind without a catalogue entry falls back to the
+   * link's own label.
+   *
+   * @param rememberedOnly whether the screen offers the remembered answer alone, as it reads it
+   *   from the state: the act is then never the one-run answer
+   * @returns the words of the act
    */
-  function consentAction(): string {
+  function consentAction(rememberedOnly = false): string {
+    const own = `onboard.${stateId}.action`;
+    if (hasMessage(own)) return $t(own);
     const kind = stringField('kind') ?? '';
     if (kind) {
       const key = `onboard.consent.action.${kind}`;
       if (hasMessage(key)) return $t(key);
     }
-    // A speech consent can only be remembered: its act is never the one-run answer.
-    const onlyRemembered = kind === 'transcribe_browser' || kind === 'transcribe_provider';
     const primary =
-      (onlyRemembered ? undefined : offeredLinks.find((l) => l.id === 'yes')) ??
+      (rememberedOnly ? undefined : offeredLinks.find((l) => l.id === 'yes')) ??
       offeredLinks.find((l) => l.id === 'remember' || l.id === 'yes_remember') ??
       offeredLinks.find((l) => l.isPrimary);
     return primary ? linkLabel(primary.id) : $t('common.consent.yes');
@@ -392,8 +403,11 @@
     summaries: stepSummaries,
     machineSteps: MACHINE_STEPS,
     onLink: (id: string, body: Record<string, unknown> = {}) => void handleLinkClick(id, body),
+    onDecline: (id: string, body: Record<string, unknown> = {}) => void handleDecline(id, body),
+    declinedConsent,
     onAuto: () => void handleAuto(),
     onBack: goBack,
+    refusal: $runtimeStore.onboardingRefusal ?? null,
     unopened: cannotOpen
       ? {
           onRetry: () => void retryLaterRun(),
@@ -406,7 +420,6 @@
     arrayField,
     linkLabel,
     consentAction,
-    completedSummary,
     harnessNames: harnessNameMap,
     linkBy,
   } satisfies OnboardingScreenContext;

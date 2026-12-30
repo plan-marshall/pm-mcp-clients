@@ -15,6 +15,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -239,10 +240,14 @@ final class StartRegistry {
         private @Nullable RecipeRef recipe;
         private List<RecipeParameter> parameters = List.of();
         private final List<SourceResource> sources = new ArrayList<>();
+        /** The first document of each pick, by the id of its source: the reference joins all of them. */
+        private final Map<String, String> firstDocuments = new HashMap<>();
         private boolean throughSources;
         private final List<SourceKindOffer> offers = new ArrayList<>();
         private boolean documentsModeAsked;
         private boolean canContinue;
+        /** Whether the title is the work's own, given with the opening or typed at the creation. */
+        private boolean titleGiven;
         private boolean chatAvailable;
         private @Nullable String chatDisabledReason;
         private @Nullable StartRefusal refusal;
@@ -507,6 +512,9 @@ final class StartRegistry {
         entry.created = StartState.committedOf(kind).wireValue().equals(state);
         entry.throughSources = STATE_SOURCES.equals(state);
         entry.title = JsonTree.string(fixture, KEY_TITLE);
+        // The title of an entry that is not created yet is only its name: the ready step proposes
+        // the work's title from the sources.
+        entry.titleGiven = entry.created;
         entry.objective = JsonTree.string(fixture, KEY_OBJECTIVE);
         entry.landing = projectLandings.getOrDefault(projectId, LANDING_PULL_REQUEST);
         var lessons = JsonTree.bool(fixture, KEY_LESSONS_AVAILABLE);
@@ -604,6 +612,7 @@ final class StartRegistry {
         var entry = new StartEntry(nextEntryId(), request.kind(), projectId, opening);
         entry.throughSources = STATE_SOURCES.equals(opening);
         entry.title = request.title();
+        entry.titleGiven = request.title() != null;
         entry.objective = request.objective();
         entry.landing = projectLandings.get(projectId);
         entry.lessonsAvailable = true;
@@ -961,17 +970,20 @@ final class StartRegistry {
                     ? withTrust(scripted, SourceTrust.THIRD_PARTY) : scripted);
             return;
         }
-        var reference = documentReference(body);
+        var picked = documentPaths(body);
+        var reference = String.join(", ", picked);
         var trust = marked ? SourceTrust.THIRD_PARTY : SourceTrust.TRUSTED;
+        var sourceId = nextSourceId();
+        entry.firstDocuments.put(sourceId, picked.getFirst());
         if (DocumentsMode.ASK.wireValue().equals(documentsMode)) {
             entry.documentsModeAsked = true;
-            entry.sources.add(new SourceResource(nextSourceId(), SourceKind.DOCUMENTS, reference, null,
+            entry.sources.add(new SourceResource(sourceId, SourceKind.DOCUMENTS, reference, null,
                     SourceState.CHECKING, trust, null, null,
                     List.of(), null, null, List.of(), null));
             return;
         }
         var moved = DocumentsMode.MOVE.wireValue().equals(documentsMode);
-        entry.sources.add(new SourceResource(nextSourceId(), SourceKind.DOCUMENTS, reference, null,
+        entry.sources.add(new SourceResource(sourceId, SourceKind.DOCUMENTS, reference, null,
                 moved ? SourceState.MOVED : SourceState.COPIED,
                 trust, null, null, List.of(), null, null, List.of(), null));
     }
@@ -989,17 +1001,17 @@ final class StartRegistry {
 
     /**
      * @param body the pick's body
-     * @return the picked paths as the source's reference, or the default document when the body
+     * @return the picked paths in the order of the pick, or the default document alone when the body
      *         names none
      */
-    private static String documentReference(Map<String, Object> body) {
+    private static List<String> documentPaths(Map<String, Object> body) {
         var paths = JsonTree.asArray(body.get(KEY_PATHS));
         if (paths == null) {
-            return DEFAULT_DOCUMENT;
+            return List.of(DEFAULT_DOCUMENT);
         }
         var named = paths.stream().filter(Objects::nonNull).map(String::valueOf)
                 .filter(path -> !path.isBlank()).toList();
-        return named.isEmpty() ? DEFAULT_DOCUMENT : String.join(", ", named);
+        return named.isEmpty() ? List.of(DEFAULT_DOCUMENT) : named;
     }
 
     private void documentsMode(StartEntry entry, String mode) throws ActRefused {
@@ -1061,6 +1073,7 @@ final class StartRegistry {
 
     private void removeSource(StartEntry entry, String sourceId) {
         entry.sources.removeIf(source -> source.sourceId().equals(sourceId));
+        entry.firstDocuments.remove(sourceId);
     }
 
     private void retrySource(StartEntry entry, String sourceId) throws ActRefused {
@@ -1187,14 +1200,31 @@ final class StartRegistry {
 
     private void create(StartEntry entry, Map<String, Object> body, List<StartEvent> events) {
         var title = JsonTree.string(body, KEY_TITLE);
-        if (title != null && !title.isBlank()) {
-            entry.title = title.strip();
-        }
+        var typed = title != null && !title.isBlank();
+        var nameBefore = entry.title;
+        var givenBefore = entry.titleGiven;
+        var idBefore = entry.planId;
+        // The work is named by what the operator typed, else by what the ready step proposed.
+        entry.title = typed ? title.strip() : workTitle(entry);
+        entry.titleGiven = true;
         var argument = entry.kind.epic() ? StartStateResource.ARG_EPIC_SLUG : StartStateResource.ARG_PLAN_SLUG;
-        entry.planId = createdId(entry, JsonTree.string(body, argument));
+        var typedId = JsonTree.string(body, argument);
+        entry.planId = createdId(entry, typedId);
         entry.state = STATE_READY;
-        if (entry.createRefusal != null) {
-            refuseCreation(entry, entry.createRefusal);
+        var refusal = entry.createRefusal;
+        if (refusal != null) {
+            refuseCreation(entry, refusal);
+            if ((typedId == null || typedId.isBlank()) && refusal != CommitRefusalReason.PLAN_ID_TAKEN) {
+                // An id nobody typed is derived again, so it follows the title the step proposes;
+                // a taken id was replaced by the free one on purpose.
+                entry.planId = idBefore;
+            }
+            if (!typed) {
+                // A title the step only proposed stays a proposal: nothing was created under it, so
+                // another first source names the work again.
+                entry.title = nameBefore;
+                entry.titleGiven = givenBefore;
+            }
             return;
         }
         entry.created = true;
@@ -1236,8 +1266,7 @@ final class StartRegistry {
         if (entry.planId != null) {
             return entry.planId;
         }
-        var title = entry.title != null ? entry.title : DEFAULT_WORK;
-        return slug(title);
+        return slug(titleOrDefault(entry));
     }
 
     private StartStateResource abandon(StartEntry entry, List<StartEvent> events) {
@@ -1269,6 +1298,7 @@ final class StartRegistry {
         entry.planId = epicId;
         entry.title = entry.adoptable.stream().filter(epic -> epic.epicId().equals(epicId))
                 .map(AdoptableEpic::title).findFirst().orElse(epicId);
+        entry.titleGiven = true;
         entry.created = true;
         events.add(new StartEvent(EVENT_SCOPE_STARTED, CatalogueEvents.scopeStarted(
                 KIND_EPIC, epicId, entry.projectId, entry.title, entry.entryId)));
@@ -1361,19 +1391,69 @@ final class StartRegistry {
     }
 
     private static boolean canContinue(StartEntry entry) {
-        if (entry.sources.isEmpty()) {
-            return false;
+        return !entry.sources.isEmpty() && entry.sources.stream().allMatch(StartRegistry::passes);
+    }
+
+    /**
+     * @param source a source of an entry
+     * @return whether <em>Continue</em> need not wait for it: it is stored, or it is flagged or
+     *         unscreened and the operator accepted it; a source from outside the machine also names
+     *         its verdict or its acceptance
+     */
+    private static boolean passes(SourceResource source) {
+        var awaitsAcceptance = source.state() == SourceState.FLAGGED || source.state() == SourceState.UNSCREENED;
+        if (awaitsAcceptance) {
+            // The contract's rule: only the acceptance as untrusted lets it pass, no other disposition.
+            return !source.blocksContinue();
         }
-        for (var source : entry.sources) {
-            if (!source.state().settled() && source.state() != SourceState.FLAGGED
-                    && source.state() != SourceState.UNSCREENED) {
-                return false;
-            }
-            if (source.kind().external() && source.verdict() == null && source.disposition() == null) {
-                return false;
-            }
+        return source.state().settled()
+                && (!source.kind().external() || source.verdict() != null || source.disposition() != null);
+    }
+
+    /**
+     * @param entry an entry
+     * @return the title of its work: the one given, else the one proposed from the first
+     *         description, else from the first issue's title, else from the first lesson's, else from
+     *         a pull request's, else from the first document's name;
+     *         {@code null} where no source gives one
+     */
+    private static @Nullable String workTitle(StartEntry entry) {
+        if (entry.titleGiven) {
+            return entry.title;
         }
-        return true;
+        var described = firstOf(entry, SourceKind.DESCRIPTION);
+        if (described != null) {
+            return described.reference();
+        }
+        var issue = firstOf(entry, SourceKind.ISSUE);
+        if (issue != null && issue.title() != null) {
+            return issue.title();
+        }
+        // A lesson has a title of its own, so a plan from a lesson alone needs none typed.
+        var lesson = firstOf(entry, SourceKind.LESSON);
+        if (lesson != null && lesson.title() != null) {
+            return lesson.title();
+        }
+        // A pull request's title is read like an issue's.
+        var pullRequest = firstOf(entry, SourceKind.PULL_REQUEST);
+        if (pullRequest != null && pullRequest.title() != null) {
+            return pullRequest.title();
+        }
+        var documents = firstOf(entry, SourceKind.DOCUMENTS);
+        if (documents == null) {
+            return null;
+        }
+        // A pick of several documents is one source whose reference names them all.
+        return entry.firstDocuments.getOrDefault(documents.sourceId(), documents.reference());
+    }
+
+    private static @Nullable SourceResource firstOf(StartEntry entry, SourceKind kind) {
+        return entry.sources.stream().filter(source -> source.kind() == kind).findFirst().orElse(null);
+    }
+
+    private static String titleOrDefault(StartEntry entry) {
+        var title = workTitle(entry);
+        return title != null ? title : DEFAULT_WORK;
     }
 
     private StartStateResource representation(StartEntry entry) {
@@ -1423,16 +1503,14 @@ final class StartRegistry {
             entry.planId = RecipePlanId.derive(entry.recipeKey, LocalDateTime.now(ZoneOffset.UTC));
             return entry.planId;
         }
-        if (entry.title != null) {
-            return slug(entry.title);
-        }
-        return null;
+        var title = workTitle(entry);
+        return title != null ? slug(title) : null;
     }
 
     private StartReadyResource readyOf(StartEntry entry, @Nullable String planId) {
         var id = idOf(entry, planId);
         if (entry.kind.epic()) {
-            return new StartReadyResource(entry.title, id, true, true, null, List.of(), entry.landing, false,
+            return new StartReadyResource(workTitle(entry), id, true, true, null, List.of(), entry.landing, false,
                     projectAutoStart.getOrDefault(entry.projectId, true),
                     projectAutoStartOrigin.getOrDefault(entry.projectId, ConfigOrigin.MACHINE),
                     projectScope.getOrDefault(entry.projectId, 1),
@@ -1440,16 +1518,12 @@ final class StartRegistry {
         }
         var idEditable = entry.recipe == null && entry.sources.stream()
                 .noneMatch(source -> source.kind() == SourceKind.PULL_REQUEST);
-        return new StartReadyResource(entry.title, id, idEditable, entry.recipe == null, entry.recipe,
+        return new StartReadyResource(workTitle(entry), id, idEditable, entry.recipe == null, entry.recipe,
                 entry.parameters, entry.landing, false, null, null, null, null);
     }
 
     private static String idOf(StartEntry entry, @Nullable String planId) {
-        if (planId != null) {
-            return planId;
-        }
-        var title = entry.title != null ? entry.title : DEFAULT_WORK;
-        return slug(title);
+        return planId != null ? planId : slug(titleOrDefault(entry));
     }
 
     private StartRefusal refusalOf(StartEntry entry) {

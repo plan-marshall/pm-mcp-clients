@@ -1,7 +1,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import type { SpeechMethodState } from '../../api/client';
 import { currentLocale, messagesStore } from '../../i18n';
 import { loadMessages } from '../../../test/catalogue-fixture';
@@ -75,6 +75,9 @@ function viewOf(
     links,
     busy: false,
     onLink,
+    onDecline: onLink,
+    declinedConsent: null,
+    harnessNames: {},
     linkBy: (...ids: string[]) => {
       for (const id of ids) {
         const found = links.find((link) => link.id === id);
@@ -177,7 +180,7 @@ describe('the choice of methods', () => {
     expect(onLink).toHaveBeenNthCalledWith(2, 'back');
   });
 
-  it('keeps the screen and names the model file when a local model is chosen without one', async () => {
+  it('keeps the screen and holds the act when a local model is chosen without its file', async () => {
     const onLink = vi.fn();
     render(SpeechScreen, {
       props: { view: viewOf(chooseState(), linksOf('allow', 'back'), onLink) },
@@ -187,8 +190,7 @@ describe('the choice of methods', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Allow 1 method' }));
 
     expect(onLink).not.toHaveBeenCalled();
-    expect(screen.getByText('Fill in this field.')).toBeInTheDocument();
-    expect(screen.getByTestId('speech-model-file')).toHaveFocus();
+    expect(screen.getByTestId('speech-status')).toHaveTextContent('Give the model file.');
   });
 
   it('offers a speech provider only with the fields to name one', async () => {
@@ -218,8 +220,9 @@ describe('the choice of methods', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Allow 1 method' }));
 
     expect(onLink).not.toHaveBeenCalled();
-    expect(screen.getAllByText('Fill in this field.')).toHaveLength(PROVIDER_FIELDS.length);
-    expect(screen.getByTestId('speech-provider_id')).toHaveFocus();
+    expect(screen.getByTestId('speech-status')).toHaveTextContent(
+      'Give the provider, the base URL, the model, and the credential key.',
+    );
   });
 
   it.each([
@@ -340,6 +343,87 @@ describe('the choice of methods', () => {
     expect(screen.getByTestId('speech-model-file')).toHaveValue('~/models/ggml-small.bin');
     expect(screen.getByTestId('speech-local-status')).toHaveTextContent('whisper.cpp small found');
     expect(screen.getByRole('button', { name: 'Allow 2 methods' })).toBeInTheDocument();
+  });
+});
+
+describe('what the form says before the click (WC-180)', () => {
+  it('holds the act with its reason while the model file of a chosen local model is empty', async () => {
+    const onLink = vi.fn();
+    render(SpeechScreen, {
+      props: { view: viewOf(chooseState(), linksOf('allow', 'back'), onLink) },
+    });
+
+    await fireEvent.click(screen.getByTestId('speech-method-local-check'));
+
+    const act = screen.getByTestId('speech-allow');
+    expect(act).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByTestId('speech-status')).toHaveTextContent('Give the model file.');
+    expect(screen.getByTestId('speech-model-file')).toHaveAccessibleDescription(
+      'Give the model file.',
+    );
+    expect(screen.queryByText('Fill in this field.')).toBeNull();
+
+    await fireEvent.input(screen.getByTestId('speech-model-file'), {
+      target: { value: '/models/whisper.bin' },
+    });
+
+    expect(act).not.toHaveAttribute('aria-disabled');
+    expect(screen.getByTestId('speech-status')).toHaveTextContent('');
+  });
+
+  it('names every empty member of a chosen provider in the reason, in German too', async () => {
+    render(SpeechScreen, {
+      props: { view: viewOf(chooseState(), linksOf('allow', 'back'), vi.fn()) },
+    });
+    await fireEvent.click(screen.getByTestId('speech-method-provider-check'));
+
+    expect(screen.getByTestId('speech-status')).toHaveTextContent(
+      'Give the provider, the base URL, the model, and the credential key.',
+    );
+
+    currentLocale.set('de');
+    messagesStore.set(loadMessages('de'));
+    await waitFor(() =>
+      expect(screen.getByTestId('speech-status')).toHaveTextContent(
+        'Gib den Provider, die Basis-URL, das Modell und den Credential-Schlüssel an.',
+      ),
+    );
+  });
+
+  it('checks the format when the field is left, never while typing', async () => {
+    render(SpeechScreen, {
+      props: { view: viewOf(chooseState(), linksOf('allow', 'back'), vi.fn()) },
+    });
+    await fireEvent.click(screen.getByTestId('speech-method-provider-check'));
+    const message = 'Up to 32 lower-case letters, digits and hyphens, beginning with a letter.';
+    const field = screen.getByTestId('speech-provider_id');
+
+    await fireEvent.input(field, { target: { value: 'Open AI' } });
+    expect(screen.queryByText(message)).toBeNull();
+
+    await fireEvent.blur(field);
+    expect(screen.getByText(message)).toBeInTheDocument();
+    expect(field).toHaveAttribute('aria-invalid', 'true');
+
+    await fireEvent.input(field, { target: { value: 'openai' } });
+    expect(screen.queryByText(message)).toBeNull();
+  });
+
+  it('does not check a field that is being typed in after a refused submit', async () => {
+    const onLink = vi.fn();
+    render(SpeechScreen, {
+      props: { view: viewOf(chooseState(), linksOf('allow', 'back'), onLink) },
+    });
+    await fireEvent.click(screen.getByTestId('speech-method-provider-check'));
+    await nameProvider({ ...PROVIDER, provider_id: 'Open AI' });
+    await fireEvent.click(screen.getByRole('button', { name: 'Allow 1 method' }));
+    expect(onLink).not.toHaveBeenCalled();
+
+    await fireEvent.input(screen.getByTestId('speech-credential_key'), { target: { value: 'o' } });
+
+    expect(screen.queryByText(/3 to 64 lower-case letters/)).toBeNull();
+    await fireEvent.blur(screen.getByTestId('speech-credential_key'));
+    expect(screen.getByText(/3 to 64 lower-case letters/)).toBeInTheDocument();
   });
 });
 
@@ -476,9 +560,12 @@ describe.each(WALKS)('the walk of the method $method', (walk) => {
       props: { view: viewOf(consentState(walk), linksOf(...walk.answers), onLink) },
     });
     expect(
-      screen.getByRole('heading', { name: 'Allow these methods for dictation?' }),
+      screen.getByRole('heading', { name: 'Allow this method for dictation?' }),
     ).toBeInTheDocument();
-    await fireEvent.click(screen.getByTestId('consent-remember'));
+    // A method that sends the audio away has the remembered answer alone, so no choice is drawn.
+    const remembered = screen.queryByTestId('consent-remember');
+    expect(remembered === null).toBe(!walk.answers.includes('yes'));
+    if (remembered) await fireEvent.click(remembered);
     await fireEvent.click(screen.getByRole('button', { name: 'Allow' }));
     expect(onLink).toHaveBeenLastCalledWith('yes_remember', {
       remember: true,

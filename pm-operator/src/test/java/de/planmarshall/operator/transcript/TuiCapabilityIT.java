@@ -673,7 +673,7 @@ class TuiCapabilityIT {
             var raw = session.rawOutput();
             assertAll(
                                 () -> assertTrue(raw.contains("\u001b[1m--project"), raw),
-                                () -> assertFalse(raw.matches("(?s).*\u001b\\[(?:[0-9;]*;)?(?:3[0-7]|38|9[0-7])(?:;[0-9;]*)?m.*"), raw)
+                                () -> assertFalse(TestText.coloured(raw), raw)
             );
         }
     }

@@ -237,21 +237,21 @@ public final class PmConsole {
                             terminal.getType());
         var variables = completionVariables(locale());
         variables.put(LineReader.HISTORY_FILE, historyFile);
-        var readerBuilder = LineReaders.builder(terminal)
-                            .completer(completer)
-                            .completionMatcher(new ConsoleCompletionMatcher())
-                            .option(LineReader.Option.COMPLETE_MATCHER_TYPO, true)
-                            .variables(variables);
-        if (!capability.bellEnabled()) {
-            // A dumb terminal carries no audible or visible bell; JLine silences every beep.
-            readerBuilder.variable(LineReader.BELL_STYLE, "none");
-        }
-        if (!capability.attributesEnabled()) {
-            // A dumb terminal has no completion menu that draws a cursor: Tab completes the
-            // catalogue verbs in place instead of inserting a literal tab.
-            readerBuilder.option(LineReader.Option.INSERT_TAB, false);
-        }
-        var reader = readerBuilder.build();
+        var reader = LineReaders.on(terminal, settings -> {
+            settings.completer(completer)
+                                .completionMatcher(new ConsoleCompletionMatcher())
+                                .option(LineReader.Option.COMPLETE_MATCHER_TYPO, true)
+                                .variables(variables);
+            if (!capability.bellEnabled()) {
+                // A dumb terminal carries no audible or visible bell; JLine silences every beep.
+                settings.variable(LineReader.BELL_STYLE, "none");
+            }
+            if (!capability.attributesEnabled()) {
+                // A dumb terminal has no completion menu that draws a cursor: Tab completes the
+                // catalogue verbs in place instead of inserting a literal tab.
+                settings.option(LineReader.Option.INSERT_TAB, false);
+            }
+        });
         if (!capability.attributesEnabled()) {
             var widget = (Widget) () -> {
                 reader.printAbove(MessageCatalogue.format(locale(), "operator.console.dumb.history_search", Map.of()));

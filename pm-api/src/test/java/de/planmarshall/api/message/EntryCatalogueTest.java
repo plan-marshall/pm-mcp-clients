@@ -56,14 +56,12 @@ class EntryCatalogueTest {
                 "entry.connection.lan_off.reason",
                 "entry.connection.lan_off.unknown",
                 "entry.lan.title",
-                "entry.lan.state",
-                "entry.lan.state_on",
-                "entry.lan.state_off",
+                "entry.lan.show",
+                "entry.lan.address_network",
+                "entry.lan.address_loopback",
                 "entry.lan.fingerprint",
                 "entry.lan.fingerprint_hint",
-                "entry.lan.turn_off",
                 "entry.lan.keep",
-                "entry.lan.off_done",
                 "entry.credentials.loopback_only_title",
                 "entry.credentials.loopback_only",
                 "entry.credentials.field",
@@ -96,8 +94,8 @@ class EntryCatalogueTest {
         var lanCommand = Generators.letterStrings(4, 16).next();
         var lanOff = MessageCatalogue.format("en", "entry.connection.lan_off.reason",
                 Map.of("time", time, "command", lanCommand));
-        assertEquals("Its network access was turned off at " + time + ". "
-                + "This browser stays paired: it works again once the network access is on "
+        assertEquals("Its network listener was turned off at " + time + ". "
+                + "This browser stays paired: it works again once the network listener is on "
                 + "(" + lanCommand + ").", lanOff);
 
         var loopbackOnly = MessageCatalogue.format("en", "entry.credentials.loopback_only",

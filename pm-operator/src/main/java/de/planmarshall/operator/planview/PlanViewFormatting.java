@@ -19,6 +19,7 @@ import de.planmarshall.api.process.LeafTask;
 import de.planmarshall.api.process.NodeState;
 import de.planmarshall.api.process.OffTrackAction;
 import de.planmarshall.api.process.ProcessTokens;
+import de.planmarshall.api.process.PruneReason;
 import de.planmarshall.api.report.TokenFormat;
 import de.planmarshall.operator.OutputSafety;
 import de.planmarshall.operator.tui.Glyphs;
@@ -68,6 +69,23 @@ public final class PlanViewFormatting {
      */
     static String clean(@Nullable String text) {
         return TuiLayout.sanitizeCell(OutputSafety.stripControlSequences(text)).strip();
+    }
+
+    /**
+     * Names why a part is not in the plan: the catalogue's words of a reason this client knows, and
+     * the runtime's own text, cleaned and with spaces for its underscores, of one it does not.
+     *
+     * @param locale the interface locale
+     * @param reason the reason as the runtime wrote it, possibly {@code null}
+     * @return the words of the reason, or an empty text where the runtime names none
+     */
+    public static String pruneReason(String locale, @Nullable String reason) {
+        var raw = clean(reason);
+        if (raw.isEmpty()) {
+            return "";
+        }
+        var known = PruneReason.fromValue(raw);
+        return known != null ? MessageCatalogue.get(locale, known.messageKey()) : raw.replace('_', ' ');
     }
 
     /**

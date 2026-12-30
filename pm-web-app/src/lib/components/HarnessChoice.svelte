@@ -4,13 +4,16 @@
   import { harnessUsageText } from '../display/harnessUsage';
   import { proposalDelta } from './choiceProposal';
   import Button from './Button.svelte';
+  import { uniqueId } from '../utils/uniqueId';
   import WizardFooter from '../templates/WizardFooter.svelte';
 
   /**
-   * ② Harnesses: choose the ones to enrol, one of them the default.
+   * ③ Harnesses: choose the ones to enrol, one of them the default.
    *
    * Every found harness is listed with its version, its path and whether it can run workers;
-   * what it reports of its tokens stands below it as information, never as a condition.
+   * what it reports of its tokens stands below it as information, never as a condition. The
+   * default is one round button per ticked row under the column's heading; a row that cannot be
+   * chosen says why in the normal secondary colour, and only its box, sign and name are greyed.
    *
    * The row is the published `HarnessScanResult` (pm-api) and the `harness.choose` row
    * (`14-machine-onboarding.adoc:301-307`): its id, name, path, version, whether it is found,
@@ -30,6 +33,8 @@
     usage?: { coverage?: string; figures?: Record<string, string> };
     default?: boolean;
     reason?: string;
+    /** The versions the profile supports, as one range, where the version found is not one. */
+    supported_versions?: string;
     /** The icon the runtime fetched from the maker, served by the runtime itself. */
     icon_url?: string;
   }
@@ -42,6 +47,13 @@
   /** The way back of a later run, at the start of the act's row. */
   export let wayBack: Snippet | undefined = undefined;
   export let onCheck: (chosen: string[], defaultId: string) => void = () => {};
+  /** Runs the scan again (*Look again*), where the state offers it. */
+  export let onLookAgain: (() => void) | undefined = undefined;
+  /** Opens the form for a harness that is not listed, where the state offers it. */
+  export let onAdd: (() => void) | undefined = undefined;
+
+  const uid = uniqueId('harness-choice');
+  const defaultHeadingId = `${uid}-default`;
 
   function eligible(row: HarnessRow): boolean {
     return row.found && row.supported && row.worker_eligible;
@@ -66,6 +78,8 @@
   // longer a choice, and the choices the proposal itself withdrew.
   let droppedEdits: string[] = [];
   let withdrawn: string[] = [];
+  // The harness an untick of the default made the default, until the operator picks one.
+  let movedDefaultId = '';
   // A path the runtime serves but the browser cannot load falls back to the monogram, so a broken
   // icon never replaces the row's only mark.
   let failedIconPaths: Record<string, string> = {};
@@ -129,6 +143,7 @@
       chosen = chosen.filter((value) => value !== id);
       if (defaultId === id) {
         defaultId = chosen[0] ?? '';
+        movedDefaultId = defaultId;
       }
     } else {
       chosen = [...chosen, id];
@@ -142,7 +157,36 @@
     if (chosen.includes(id)) {
       defaultId = id;
       defaultTouched = true;
+      movedDefaultId = '';
     }
+  }
+
+  /**
+   * Why a row cannot be chosen, or that it can: not found, a version the profile does not
+   * support (with the range that is, where the state names it), unable to run workers.
+   *
+   * @param row the harness row
+   * @param translate the active catalogue's `t`
+   * @returns the line under the row's name
+   */
+  function statusOf(row: HarnessRow, translate: typeof $t): string {
+    if (!row.found) return translate('onboard.harness.choose.not_found');
+    if (!row.supported) {
+      // A row without a version says "this version", never "version  is not supported".
+      const version = row.version?.trim() ?? '';
+      const key =
+        version === ''
+          ? 'onboard.harness.choose.version_unsupported_unnamed'
+          : 'onboard.harness.choose.version_unsupported';
+      return row.supported_versions
+        ? translate(`${key}_range`, { version, range: row.supported_versions })
+        : translate(key, { version });
+    }
+    if (!row.worker_eligible) {
+      const unable = translate('onboard.harness.choose.no_workers');
+      return row.reason ? `${unable} · ${row.reason}` : unable;
+    }
+    return translate('onboard.harness.choose.supported');
   }
 
   /**
@@ -168,13 +212,17 @@
 
   /**
    * The monogram of a harness without a fetched icon: the initial letters of up to two words,
-   * in the rounded square the harness icon specification draws.
+   * in the rounded square the harness icon specification draws. A capital inside a word starts a
+   * word of its own, so `OpenCode` is `OC`.
    *
    * @param row the harness row
    * @returns one or two upper-case letters
    */
   function monogram(row: HarnessRow): string {
-    const words = (row.name?.trim() || row.harness_id).trim().split(/\s+/).filter(Boolean);
+    const words = (row.name?.trim() || row.harness_id)
+      .trim()
+      .split(/\s+|(?<=\p{Ll})(?=\p{Lu})/u)
+      .filter(Boolean);
     if (words.length === 0) {
       return '?';
     }
@@ -185,6 +233,13 @@
   }
 
   $: defaultName = harnesses.find((h) => h.harness_id === defaultId)?.name ?? '';
+  $: movedDefaultName =
+    movedDefaultId && movedDefaultId === defaultId
+      ? (harnesses.find((h) => h.harness_id === movedDefaultId)?.name ?? '')
+      : '';
+  $: movedDefaultLine = movedDefaultName
+    ? $t('onboard.harness.choose.new_default', { name: movedDefaultName })
+    : '';
   $: primaryLabel =
     chosen.length === 0
       ? $t('onboard.harness.choose.none')
@@ -192,86 +247,99 @@
 </script>
 
 <section class="choice-screen" data-testid="harness-choose-screen">
-  <p class="choice-screen__label">{$t('onboard.harness.choose.found')}</p>
-
-  <ul class="choice-screen__list card-list">
-    {#each harnesses as harness (harness.harness_id)}
-      {@const canChoose = harness.found && harness.supported && harness.worker_eligible}
-      {@const iconPath = harnessIconPath(harness)}
-      {@const iconFailed = failedIconPaths[harness.harness_id] === iconPath}
-      <li
-        class="choice-screen__row"
-        class:choice-screen__row--disabled={!canChoose}
-        data-harness={harness.harness_id}
+  <div class="harness-list">
+    <div class="harness-list__head">
+      <p class="choice-screen__label">{$t('onboard.harness.choose.found')}</p>
+      <span class="choice-screen__label" id={defaultHeadingId} data-testid="harness-default-heading"
+        >{$t('onboard.harness.choose.default')}</span
       >
-        <input
-          type="checkbox"
-          checked={chosen.includes(harness.harness_id)}
-          disabled={!canChoose}
-          aria-label={harness.name}
-          onchange={() => toggle(harness.harness_id)}
-          data-testid={`harness-toggle-${harness.harness_id}`}
-        />
+    </div>
 
-        {#if iconPath && !iconFailed}
-          <img
-            class="choice-screen__icon"
-            src={iconPath}
-            alt=""
-            aria-hidden="true"
-            data-testid={`harness-icon-${harness.harness_id}`}
-            onerror={() => rememberIconFailure(harness.harness_id, iconPath)}
+    <ul class="choice-screen__list card-list">
+      {#each harnesses as harness (harness.harness_id)}
+        {@const canChoose = eligible(harness)}
+        {@const ticked = chosen.includes(harness.harness_id)}
+        {@const titleId = `${uid}-name-${harness.harness_id}`}
+        {@const iconPath = harnessIconPath(harness)}
+        {@const iconFailed = failedIconPaths[harness.harness_id] === iconPath}
+        <li
+          class="choice-screen__row"
+          class:harness-row--off={!canChoose}
+          data-harness={harness.harness_id}
+        >
+          <input
+            type="checkbox"
+            checked={ticked}
+            disabled={!canChoose}
+            aria-label={harness.name}
+            aria-describedby={canChoose ? undefined : `${uid}-status-${harness.harness_id}`}
+            onchange={() => toggle(harness.harness_id)}
+            data-testid={`harness-toggle-${harness.harness_id}`}
           />
-        {:else}
-          <span
-            class="choice-screen__monogram"
-            aria-hidden="true"
-            data-testid={`harness-monogram-${harness.harness_id}`}>{monogram(harness)}</span
-          >
-        {/if}
 
-        <div class="choice-screen__row-main">
-          <span class="choice-screen__row-title">
-            {harness.name}
-            {#if harness.version}<span class="choice-screen__row-meta">
-                {harness.version}</span
-              >{/if}
-          </span>
-          <span class="choice-screen__row-meta mono">{harness.path ?? ''}</span>
-          <span class="choice-screen__row-meta">
-            {#if !harness.found}
-              {$t('onboard.harness.choose.not_found')}
-            {:else if !harness.worker_eligible}
-              {$t('onboard.harness.choose.no_workers')}
-              {#if harness.reason}· {harness.reason}{/if}
-            {:else}
-              {$t('onboard.harness.choose.supported')}
-            {/if}
-          </span>
-          {#if harness.found}
-            <span class="choice-screen__row-meta">{harnessUsageText($t, harness)}</span>
-          {/if}
-        </div>
-
-        <div class="choice-screen__row-side">
-          {#if chosen.includes(harness.harness_id) && defaultId === harness.harness_id}
-            <span class="choice-screen__badge choice-screen__badge--default">
-              {$t('onboard.harness.choose.default_label')}
-            </span>
-          {:else if canChoose}
-            <button
-              type="button"
-              class="choice-screen__badge"
-              onclick={() => makeDefault(harness.harness_id)}
-              data-testid={`harness-default-${harness.harness_id}`}
+          {#if iconPath && !iconFailed}
+            <img
+              class="choice-screen__icon"
+              src={iconPath}
+              alt=""
+              aria-hidden="true"
+              data-testid={`harness-icon-${harness.harness_id}`}
+              onerror={() => rememberIconFailure(harness.harness_id, iconPath)}
+            />
+          {:else}
+            <span
+              class="choice-screen__monogram"
+              aria-hidden="true"
+              data-testid={`harness-monogram-${harness.harness_id}`}>{monogram(harness)}</span
             >
-              {$t('onboard.harness.choose.default_label')}
-            </button>
           {/if}
-        </div>
-      </li>
-    {/each}
-  </ul>
+
+          <div class="choice-screen__row-main">
+            <span class="choice-screen__row-title">
+              <span id={titleId}>{harness.name}</span>
+              {#if harness.version}<span class="choice-screen__row-meta">
+                  {harness.version}</span
+                >{/if}
+            </span>
+            <span class="choice-screen__row-meta mono">{harness.path ?? ''}</span>
+            <span
+              class="choice-screen__row-meta"
+              class:harness-row__reason={!canChoose}
+              id={`${uid}-status-${harness.harness_id}`}>{statusOf(harness, $t)}</span
+            >
+            {#if harness.found}
+              <span class="choice-screen__row-meta">{harnessUsageText($t, harness)}</span>
+            {/if}
+          </div>
+
+          <div class="choice-screen__row-side">
+            {#if ticked}
+              <input
+                type="radio"
+                name={defaultHeadingId}
+                checked={defaultId === harness.harness_id}
+                aria-labelledby={`${defaultHeadingId} ${titleId}`}
+                onchange={() => makeDefault(harness.harness_id)}
+                data-testid={`harness-default-${harness.harness_id}`}
+              />
+            {/if}
+          </div>
+        </li>
+      {/each}
+    </ul>
+
+    <!-- The place stands before its line does, so the line's arrival is announced. -->
+    <p
+      class="choice-screen__note harness-list__moved"
+      role="status"
+      data-testid="harness-new-default"
+    >
+      {movedDefaultLine}
+    </p>
+    <p class="choice-screen__note" data-testid="harness-default-purpose">
+      {$t('onboard.harness.choose.default_purpose')}
+    </p>
+  </div>
 
   {#if droppedEdits.length > 0}
     <p class="choice-screen__note" role="status" data-testid="harness-dropped">
@@ -284,8 +352,29 @@
     </p>
   {/if}
 
+  {#if onAdd}
+    <details class="harness-advanced" data-testid="harness-advanced">
+      <summary class="harness-advanced__summary">{$t('onboard.harness.choose.advanced')}</summary>
+      <div class="harness-advanced__body">
+        <Button variant="secondary" loading={busy} on:click={onAdd} data-testid="harness-add">
+          {$t('onboard.link.add')}
+        </Button>
+      </div>
+    </details>
+  {/if}
+
   <WizardFooter class="choice-screen__actions">
     {#snippet back()}{@render wayBack?.()}{/snippet}
+    {#if onLookAgain}
+      <Button
+        variant="secondary"
+        loading={busy}
+        on:click={onLookAgain}
+        data-testid="harness-look-again"
+      >
+        {$t('onboard.harness.choose.look_again')}
+      </Button>
+    {/if}
     <Button
       variant="primary"
       disabled={notOffered !== undefined || chosen.length === 0}
@@ -298,3 +387,50 @@
     </Button>
   </WizardFooter>
 </section>
+
+<style>
+  .harness-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+
+  /* The list's label and, at the end of the row, the heading of the column of round buttons. */
+  .harness-list__head {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding-inline-end: var(--space-4);
+  }
+
+  /* The line that names a moved default takes no room until it says something. */
+  .harness-list__moved:empty {
+    margin: 0;
+    min-block-size: 0;
+  }
+
+  /*
+   * A row that cannot be chosen: its box, its sign and its name are greyed. Its reason keeps the
+   * normal secondary colour, because it is the only explanation of the row.
+   */
+  .harness-row--off input[type='checkbox'],
+  .harness-row--off .choice-screen__icon,
+  .harness-row--off .choice-screen__monogram,
+  .harness-row--off .choice-screen__row-title {
+    opacity: 0.65;
+  }
+
+  .harness-row__reason {
+    color: var(--color-text-secondary);
+  }
+
+  .harness-advanced__summary {
+    cursor: pointer;
+    font-size: var(--text-sm);
+    color: var(--color-text-secondary);
+  }
+
+  .harness-advanced__body {
+    margin-block-start: var(--space-3);
+  }
+</style>

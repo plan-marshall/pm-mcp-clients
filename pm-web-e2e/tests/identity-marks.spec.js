@@ -137,7 +137,7 @@ test.describe('Identity marks of projects and epics', () => {
 
     // ② Identity of the project being added: the proposal stands in the fields. The scenario's
     // cui-http shares the leading word, so the letters come from `parent`.
-    await page.getByTestId('being-added-row').getByTestId('continue-onboarding-btn').click();
+    await page.getByTestId('being-added-row').getByRole('link').click();
     await expect(page.getByTestId('project-identity-step')).toBeVisible();
     const projectField = page.getByTestId('project-identity-mark');
     await expect(projectField.getByTestId('project-identity-mark-letters')).toHaveValue('PR');

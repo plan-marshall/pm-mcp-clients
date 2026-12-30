@@ -10,7 +10,7 @@
   import ThemeChoice from '../shell/ThemeChoice.svelte';
   import { chooseTheme, currentThemeChoice } from '../shell/preferences';
   import { focusOpenedHeading } from '../navigation/openedHeading';
-  import { navigateTo, runtimeStore, selectObjectTab } from '../stores/runtime';
+  import { openAddress, runtimeStore } from '../stores/runtime';
   import type { SettingsTab } from '../routes';
 
   /**
@@ -77,8 +77,8 @@
   /** @param tab the tab of the settings a link opens, once the choices are kept */
   function openSettings(tab: SettingsTab): void {
     keepChoices();
-    navigateTo('settings');
-    selectObjectTab(tab);
+    // One address, tab included: a held-back change writes no tab onto the page that stays.
+    openAddress({ route: 'settings', tab });
   }
 </script>
 

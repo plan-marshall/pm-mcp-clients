@@ -1,4 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
+import { withoutComments } from '../test/stylesheet';
 import { render, screen, fireEvent } from '@testing-library/svelte';
 import AspectChoice from './AspectChoice.svelte';
 import { currentLocale, messagesStore } from '../i18n';
@@ -31,11 +34,17 @@ describe('AspectChoice', () => {
       expect(screen.getByRole('button', { name: 'Keep the tokens in the keychain' })).toBeVisible();
       for (const store of STORES) {
         const row = screen.getByRole('radio', { name: store.name }).closest('li') as HTMLElement;
-        expect(row).toHaveTextContent(
-          'Protects a secret against: not reported for this store',
-        );
+        expect(row).toHaveTextContent('Protects a secret against: not reported for this store');
         expect(row).toHaveTextContent('Does not protect against: not reported for this store');
       }
+    });
+
+    it('says that the choice holds and that a later change moves the tokens (WR2-203)', () => {
+      render(AspectChoice, { kind: 'store', stores: STORES });
+
+      expect(screen.getByTestId('store-screen')).toHaveTextContent(
+        'The choice holds until you change it; a change moves the tokens and never leaves a copy behind.',
+      );
     });
 
     it('preselects the first store where none is recommended', () => {
@@ -66,7 +75,9 @@ describe('AspectChoice', () => {
       });
 
       expect(screen.getByRole('radio', { name: 'the file store' })).toBeChecked();
-      expect(screen.getByRole('button', { name: 'Keep the tokens in the file store' })).toBeEnabled();
+      expect(
+        screen.getByRole('button', { name: 'Keep the tokens in the file store' }),
+      ).toBeEnabled();
     });
 
     it('disables an unavailable store of a kind with no unavailability exit', () => {
@@ -143,9 +154,7 @@ describe('AspectChoice', () => {
         ],
       });
 
-      const row = screen
-        .getByRole('radio', { name: 'the keychain' })
-        .closest('li') as HTMLElement;
+      const row = screen.getByRole('radio', { name: 'the keychain' }).closest('li') as HTMLElement;
       expect(row).toHaveTextContent('Protects a secret against: a program you allow in the dialog');
       expect(row).toHaveTextContent('Does not protect against: a program you allow in the dialog');
     });
@@ -289,6 +298,118 @@ describe('AspectChoice', () => {
     });
   });
 
+  describe('the shared stylesheet of the choice screens', () => {
+    const css = withoutComments(
+      fs.readFileSync(path.resolve(__dirname, '../../styles/choice-screen.css'), 'utf-8'),
+    );
+
+    /**
+     * @param selector one selector, as written
+     * @returns the declarations of every rule that names the selector in its list
+     */
+    function declarationsFor(selector: string): string {
+      return [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)]
+        .filter(([, selectors]) =>
+          selectors
+            .split(',')
+            .map((one) => one.trim())
+            .includes(selector),
+        )
+        .map(([, , declarations]) => declarations)
+        .join('\n');
+    }
+
+    it('greys the box and the name of a store that cannot be chosen, and keeps its reason readable (WR2-201)', () => {
+      render(AspectChoice, { kind: 'store', stores: STORES });
+
+      const row = screen.getByRole('radio', { name: 'Vault' }).closest('li') as HTMLElement;
+      expect(row).toHaveClass('choice-screen__row--disabled');
+      // The elements the two dimmed selectors name are the box and the name of this row.
+      expect(row.querySelector(':scope > input')).toBe(
+        screen.getByRole('radio', { name: 'Vault' }),
+      );
+      expect(row.querySelector('.choice-screen__row-title')).toHaveTextContent('Vault');
+      expect(declarationsFor('.choice-screen__row--disabled > input')).toMatch(/opacity:\s*0\.\d+/);
+      expect(declarationsFor('.choice-screen__row--disabled .choice-screen__row-title')).toMatch(
+        /opacity:\s*0\.\d+/,
+      );
+      // The reason is a line of its own, and nothing dims it: neither the row nor its own rule.
+      expect(row.querySelector('.choice-screen__row-meta')).toHaveTextContent('not available');
+      expect(declarationsFor('.choice-screen__row--disabled')).not.toMatch(/opacity/);
+      expect(declarationsFor('.choice-screen__row--disabled .choice-screen__row-meta')).not.toMatch(
+        /opacity/,
+      );
+      expect(declarationsFor('.choice-screen__row-meta')).not.toMatch(/opacity/);
+      expect(css).not.toMatch(/\.choice-screen__row--disabled[^{,]*\*/);
+    });
+
+    it('takes every weight from the scale (WC-191)', () => {
+      const weights = css.match(/font-weight:\s*[^;]+;/g) ?? [];
+
+      expect(weights.length).toBeGreaterThan(0);
+      for (const weight of weights) {
+        expect(weight).toMatch(/font-weight:\s*var\(--weight-(regular|medium|semibold)\);/);
+      }
+    });
+  });
+
+  describe('the review of the choice (PLAN-UI3-10, onboarding lane)', () => {
+    it('prints the one variant of a provider that is not the native one (P11)', () => {
+      render(AspectChoice, {
+        kind: 'providers',
+        providers: [{ provider: 'github', name: 'GitHub', available: true, variants: ['gh'] }],
+      });
+
+      const row = screen.getByRole('checkbox', { name: 'GitHub' }).closest('li') as HTMLElement;
+      expect(row).toHaveTextContent('gh · available');
+      expect(row).not.toHaveTextContent('native only');
+      expect(screen.queryByRole('radio')).toBeNull();
+    });
+
+    it.each(['store', 'providers'] as const)(
+      'keeps the role of a list for the %s rows, which are drawn without markers (P12)',
+      (kind) => {
+        const { container } = render(AspectChoice, { kind, stores: STORES, providers: PROVIDERS });
+
+        expect(container.querySelector('ul.choice-screen__list')).toHaveAttribute('role', 'list');
+      },
+    );
+
+    it('says that the present store is not available, and names the act a move (P14)', () => {
+      render(AspectChoice, {
+        kind: 'store',
+        current: 'vault',
+        stores: STORES,
+      });
+
+      // The store in use cannot be kept: the recommended one is proposed, and that is a move.
+      expect(screen.getByRole('radio', { name: 'the keychain' })).toBeChecked();
+      expect(screen.getByTestId('store-current-unavailable')).toHaveTextContent(
+        'Vault, where the tokens are kept now, is not available. Choosing another store moves the tokens.',
+      );
+      expect(screen.getByRole('button', { name: 'Move the tokens to the keychain' })).toBeVisible();
+      expect(screen.queryByRole('button', { name: /^Keep the tokens/ })).toBeNull();
+    });
+
+    it('names the act a move for every store that is not the present one, and keep for the present one (P14)', async () => {
+      render(AspectChoice, { kind: 'store', current: 'file', stores: STORES });
+
+      expect(
+        screen.getByRole('button', { name: 'Keep the tokens in the file store' }),
+      ).toBeVisible();
+      expect(screen.queryByTestId('store-current-unavailable')).toBeNull();
+      await fireEvent.click(screen.getByRole('radio', { name: 'the keychain' }));
+
+      expect(screen.getByRole('button', { name: 'Move the tokens to the keychain' })).toBeVisible();
+    });
+
+    it('keeps the first run\u2019s act where no store is in use yet (P14)', () => {
+      render(AspectChoice, { kind: 'store', stores: STORES });
+
+      expect(screen.getByRole('button', { name: 'Keep the tokens in the keychain' })).toBeVisible();
+    });
+  });
+
   describe('providers', () => {
     it('shows each provider with its variant, availability, token and cause', () => {
       const { container } = render(AspectChoice, { kind: 'providers', providers: PROVIDERS });
@@ -310,11 +431,78 @@ describe('AspectChoice', () => {
       await fireEvent.change(screen.getByRole('checkbox', { name: 'SonarCloud' }));
       expect(screen.getByRole('checkbox', { name: 'SonarCloud' })).not.toBeChecked();
       await fireEvent.click(screen.getByRole('button', { name: 'Use 1 provider' }));
-      expect(onRecord).toHaveBeenLastCalledWith(['github']);
+      expect(onRecord).toHaveBeenLastCalledWith([{ provider: 'github', variant: 'gh' }]);
 
       await fireEvent.change(screen.getByRole('checkbox', { name: 'SonarCloud' }));
       await fireEvent.click(screen.getByRole('button', { name: 'Use 2 providers' }));
-      expect(onRecord).toHaveBeenLastCalledWith(['github', 'sonar']);
+      expect(onRecord).toHaveBeenLastCalledWith([
+        { provider: 'github', variant: 'gh' },
+        { provider: 'sonar' },
+      ]);
+    });
+
+    it('says that a token is missing where the runtime serves it, and nothing where it serves neither (WR2-204)', () => {
+      const { container } = render(AspectChoice, {
+        kind: 'providers',
+        providers: [
+          { provider: 'github', name: 'GitHub', available: true, token_stored: true },
+          { provider: 'sonar', name: 'SonarCloud', available: true, token_stored: false },
+          { provider: 'forgejo', name: 'Forgejo', available: true },
+        ],
+      });
+
+      expect(container.querySelector('[data-provider="sonar"]')).toHaveTextContent(
+        'available · token missing',
+      );
+      expect(container.querySelector('[data-provider="github"]')).not.toHaveTextContent(
+        'token missing',
+      );
+      const forgejo = container.querySelector('[data-provider="forgejo"]');
+      expect(forgejo).not.toHaveTextContent('token missing');
+      expect(forgejo).not.toHaveTextContent('token stored');
+    });
+
+    it('lets the variant of a provider be chosen and records it (WR2-204)', async () => {
+      const onRecord = vi.fn();
+      render(AspectChoice, {
+        kind: 'providers',
+        providers: [
+          {
+            provider: 'github',
+            name: 'GitHub',
+            available: true,
+            variant: 'gh',
+            variants: ['native', 'gh'],
+          },
+          { provider: 'sonar', name: 'SonarCloud', available: true, variants: ['native'] },
+        ],
+        onRecord,
+      });
+
+      const variants = screen.getByRole('radiogroup', { name: 'GitHub: variant' });
+      expect(variants).toBeVisible();
+      expect(screen.getByRole('radio', { name: 'GitHub: gh' })).toBeChecked();
+      // One variant is no choice: it is said, not asked.
+      expect(screen.queryByRole('radiogroup', { name: 'SonarCloud: variant' })).toBeNull();
+      expect(screen.getByRole('checkbox', { name: 'SonarCloud' }).closest('li')).toHaveTextContent(
+        'native only',
+      );
+
+      await fireEvent.click(screen.getByRole('radio', { name: 'GitHub: native' }));
+      await fireEvent.click(screen.getByTestId('providers-record'));
+
+      expect(onRecord).toHaveBeenLastCalledWith([
+        { provider: 'github', variant: 'native' },
+        { provider: 'sonar', variant: 'native' },
+      ]);
+    });
+
+    it('says that the choice is the default of every project (WR2-204)', () => {
+      render(AspectChoice, { kind: 'providers', providers: PROVIDERS });
+
+      expect(screen.getByTestId('providers-screen')).toHaveTextContent(
+        "These are the defaults for every project; a project's setup and a single plan can override them.",
+      );
     });
 
     it('proposes a provider that becomes available', async () => {
@@ -338,6 +526,65 @@ describe('AspectChoice', () => {
       expect(screen.getByRole('button', { name: 'Use 2 providers' })).toBeVisible();
     });
 
+    it('does not tick a provider that becomes available in a later run that did not choose it', async () => {
+      const { rerender } = render(AspectChoice, {
+        kind: 'providers',
+        chosen: [],
+        providers: [
+          { provider: 'github', name: 'GitHub', available: true },
+          { provider: 'gitlab', name: 'GitLab', available: false },
+        ],
+      });
+
+      await rerender({
+        kind: 'providers',
+        chosen: [],
+        providers: [
+          { provider: 'github', name: 'GitHub', available: true },
+          { provider: 'gitlab', name: 'GitLab', available: true },
+        ],
+      });
+
+      // The machine uses no provider: one that turns up is offered, never chosen for the person.
+      expect(screen.getByRole('checkbox', { name: 'GitLab' })).not.toBeChecked();
+      expect(screen.getByRole('checkbox', { name: 'GitHub' })).not.toBeChecked();
+    });
+
+    it('drops a chosen variant the provider no longer offers', async () => {
+      const onRecord = vi.fn();
+      const { rerender } = render(AspectChoice, {
+        kind: 'providers',
+        providers: [
+          {
+            provider: 'github',
+            name: 'GitHub',
+            available: true,
+            variant: 'native',
+            variants: ['native', 'gh'],
+          },
+        ],
+        onRecord,
+      });
+      await fireEvent.click(screen.getByRole('radio', { name: 'GitHub: gh' }));
+
+      await rerender({
+        kind: 'providers',
+        providers: [
+          {
+            provider: 'github',
+            name: 'GitHub',
+            available: true,
+            variant: 'native',
+            variants: ['native'],
+          },
+        ],
+        onRecord,
+      });
+      await fireEvent.click(screen.getByTestId('providers-record'));
+
+      expect(onRecord).toHaveBeenLastCalledWith([{ provider: 'github', variant: 'native' }]);
+    });
+
     it('keeps the operator\u2019s ticks when the proposal changes', async () => {
       const { rerender } = render(AspectChoice, {
         kind: 'providers',
@@ -349,10 +596,7 @@ describe('AspectChoice', () => {
 
       await rerender({
         kind: 'providers',
-        providers: [
-          ...PROVIDERS,
-          { provider: 'forgejo', name: 'Forgejo', available: true },
-        ],
+        providers: [...PROVIDERS, { provider: 'forgejo', name: 'Forgejo', available: true }],
       });
 
       expect(screen.getByRole('checkbox', { name: 'SonarCloud' })).not.toBeChecked();

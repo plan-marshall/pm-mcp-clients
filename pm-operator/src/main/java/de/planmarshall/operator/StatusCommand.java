@@ -679,10 +679,8 @@ final class StatusCommand implements Callable<Integer> {
                 continue;
             }
             for (var plan : detail.plans()) {
-                if (planNeeds(plan)) {
-                    labelWidth = Math.max(labelWidth, TuiLayout.displayWidth(
-                                        printed(ascii, needsLabel(locale, plan.needsOperatorKind()))));
-                }
+                labelWidth = Math.max(labelWidth, needsLabelWidth(planNeeds(plan), plan.needsOperatorKind(), locale,
+                                    ascii));
                 var phase = printed(ascii, OutputSafety.stripControlSequences(plan.currentPhase()));
                 phaseWidth = Math.max(phaseWidth, TuiLayout.displayWidth(phase));
                 titleWidth = Math.max(titleWidth, TuiLayout.displayWidth(
@@ -692,10 +690,8 @@ final class StatusCommand implements Callable<Integer> {
                 stateWidth = Math.max(stateWidth, TuiLayout.displayWidth(state));
             }
             for (var epic : detail.epics()) {
-                if (epicNeeds(epic)) {
-                    labelWidth = Math.max(labelWidth, TuiLayout.displayWidth(
-                                        printed(ascii, needsLabel(locale, epic.needsOperatorKind()))));
-                }
+                labelWidth = Math.max(labelWidth, needsLabelWidth(epicNeeds(epic), epic.needsOperatorKind(), locale,
+                                    ascii));
                 var mark = epic.mark() == null ? 0 : epic.mark().bracketed().length() + 1;
                 titleWidth = Math.max(titleWidth, mark + TuiLayout.displayWidth(
                                     printed(ascii, OutputSafety.stripControlSequences(epic.title()))));
@@ -705,6 +701,11 @@ final class StatusCommand implements Callable<Integer> {
         // The title column is as wide as its longest title, and never wider than the 30 cells the
         // design draws: a longer title stands whole and moves only its own row.
         return new StatusColumns(labelWidth, markerWidth, phaseWidth, stateWidth, Math.min(30, titleWidth));
+    }
+
+    /** The cells the needs label of a row takes, none where the row needs nothing. */
+    private static int needsLabelWidth(boolean needs, @Nullable String kind, String locale, boolean ascii) {
+        return needs ? TuiLayout.displayWidth(printed(ascii, needsLabel(locale, kind))) : 0;
     }
 
     private record StatusColumns(int labelWidth, int markerWidth, int phaseWidth, int stateWidth,
@@ -719,11 +720,18 @@ final class StatusCommand implements Callable<Integer> {
         return epic.needsOperatorCount() != null && epic.needsOperatorCount() > 0;
     }
 
+    private static int needsOf(ProjectSummary project) {
+        if (project.needsOperatorCount() > 0) {
+            return project.needsOperatorCount();
+        }
+        return project.setupNeedsOperator() ? 1 : 0;
+    }
+
     private void renderProjectNode(PrintWriter out, ProjectSummary p, boolean groupByEpic, String locale,
                         @Nullable ProjectDetailResponse detail, StatusColumns columns, boolean ascii) {
         // What the count counts is said in words, as the explorer says it; a setup that needs the
         // operator is one need.
-        int needs = p.needsOperatorCount() > 0 ? p.needsOperatorCount() : p.setupNeedsOperator() ? 1 : 0;
+        int needs = needsOf(p);
         var facts = new ArrayList<String>();
         facts.add(OverviewFormatting.marked(p.mark(), OutputSafety.stripControlSequences(p.displayName())));
         if (needs > 0) {

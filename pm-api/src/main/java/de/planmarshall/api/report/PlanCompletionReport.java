@@ -23,6 +23,7 @@ import org.jspecify.annotations.Nullable;
 import de.planmarshall.api.json.JsonFormatException;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.overview.ChangeSize;
+import de.planmarshall.api.time.PlanTime;
 
 /**
  * Immutable completion report of an ended plan ({@code GET /api/v1/plans/{plan_id}/completion}).
@@ -51,6 +52,8 @@ import de.planmarshall.api.overview.ChangeSize;
  * @param rawEnded          the end time as the runtime wrote it, when it is not an instant
  * @param rawRan            the run duration as the runtime wrote it, or {@code null}
  * @param change            the size of the plan's change at its last capture, or {@code null}
+ * @param time              where the plan's time went ({@code time}, PM-WF-14), or {@code null} where the
+ *                          report carries none
  */
 public record PlanCompletionReport(
         String planId,
@@ -74,7 +77,8 @@ public record PlanCompletionReport(
         @Nullable ChangeMapRecord changeMap,
         @Nullable String rawEnded,
         @Nullable String rawRan,
-        @Nullable ChangeSize change
+        @Nullable ChangeSize change,
+        @Nullable PlanTime time
 ) {
     public PlanCompletionReport(
             String planId,
@@ -95,7 +99,7 @@ public record PlanCompletionReport(
             List<DecisionRecord> decisionRecords,
             @Nullable TokenUsageRecord tokenUsage
     ) {
-        this(planId, title, from, outcome, terminalReason, pullRequestNumber, pullRequestUrl, reason, startedAt, endedAt, durationSeconds, pausedSeconds, pausedBy, deliverables, replanningRecords, decisionRecords, tokenUsage, List.of(), null, null, null, null);
+        this(planId, title, from, outcome, terminalReason, pullRequestNumber, pullRequestUrl, reason, startedAt, endedAt, durationSeconds, pausedSeconds, pausedBy, deliverables, replanningRecords, decisionRecords, tokenUsage, List.of(), null, null, null, null, null);
     }
 
     public PlanCompletionReport(
@@ -119,7 +123,7 @@ public record PlanCompletionReport(
             List<OwnCallRecord> ownCalls,
             @Nullable ChangeMapRecord changeMap
     ) {
-        this(planId, title, from, outcome, terminalReason, pullRequestNumber, pullRequestUrl, reason, startedAt, endedAt, durationSeconds, pausedSeconds, pausedBy, deliverables, replanningRecords, decisionRecords, tokenUsage, ownCalls, changeMap, null, null, null);
+        this(planId, title, from, outcome, terminalReason, pullRequestNumber, pullRequestUrl, reason, startedAt, endedAt, durationSeconds, pausedSeconds, pausedBy, deliverables, replanningRecords, decisionRecords, tokenUsage, ownCalls, changeMap, null, null, null, null);
     }
 
     /**
@@ -207,6 +211,9 @@ public record PlanCompletionReport(
         if (change != null) {
             map.put(FIELD_CHANGE, change.toMap());
         }
+        if (time != null) {
+            map.put(PlanTime.MEMBER, time.toMap());
+        }
         return map;
     }
 
@@ -261,7 +268,8 @@ public record PlanCompletionReport(
         var changeMap = parseChangeMap(map);
         var change = ChangeSize.fromMap(JsonTree.asObject(map.get(FIELD_CHANGE)));
 
-        return new PlanCompletionReport(planId, title, from, outcome, termReason, prNumber, prUrl, reason, startedAt, ended.instant(), duration, paused, pausedBy, deliverables, replan, decisions, tokenUsage, ownCalls, changeMap, ended.raw(), rawRan, change);
+        return new PlanCompletionReport(planId, title, from, outcome, termReason, prNumber, prUrl, reason, startedAt, ended.instant(), duration, paused, pausedBy, deliverables, replan, decisions, tokenUsage, ownCalls, changeMap, ended.raw(), rawRan, change,
+                PlanTime.of(map, "PlanCompletionReport"));
     }
 
     private static ReportFrom parseFrom(@Nullable Object fromObj, String planId) throws IOException {

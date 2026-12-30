@@ -61,7 +61,7 @@ final class ConfigCleanupCommand implements Callable<Integer> {
     private static final String KIND_REMIND = "remind";
 
     /** The machine's durations: one per kind, and the postponement. */
-    private static final List<String> MACHINE_KINDS = List.of(KIND_PLANS, KIND_EPICS, KIND_LOGS,
+    static final List<String> MACHINE_KINDS = List.of(KIND_PLANS, KIND_EPICS, KIND_LOGS,
                         KIND_REPORTS, KIND_UNENROLLED, KIND_REMIND);
 
     /** A project's own durations: plans, epics and logs only. */

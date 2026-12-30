@@ -39,6 +39,8 @@ import HarnessBlockedScreen from './HarnessBlockedScreen.svelte';
 import HarnessConfirmScreen from './HarnessConfirmScreen.svelte';
 import ProbeFailedScreen from './ProbeFailedScreen.svelte';
 import HarnessAddScreen from './HarnessAddScreen.svelte';
+import HarnessUnknownScreen from './HarnessUnknownScreen.svelte';
+import HarnessVerifyScreen from './HarnessVerifyScreen.svelte';
 import HarnessNoneScreen from './HarnessNoneScreen.svelte';
 import TokensScreen from './TokensScreen.svelte';
 import ModelsScreen from './ModelsScreen.svelte';
@@ -46,9 +48,10 @@ import RolesScreen from './RolesScreen.svelte';
 import StoreScreen from './StoreScreen.svelte';
 import ProvidersScreen from './ProvidersScreen.svelte';
 import ProvidersFailedScreen from './ProvidersFailedScreen.svelte';
+import ProviderTokenScreen from './ProviderTokenScreen.svelte';
+import ProvidersVerifiedScreen from './ProvidersVerifiedScreen.svelte';
 import AutoResultScreen from './AutoResultScreen.svelte';
 import DefaultsScreen from './DefaultsScreen.svelte';
-import StatusScreen from './StatusScreen.svelte';
 import SpeechScreen from './SpeechScreen.svelte';
 
 /**
@@ -81,10 +84,19 @@ export interface OnboardingScreenContext {
   machineSteps: number[];
   /** Takes the step a link names. */
   onLink: (id: string, body?: Record<string, unknown>) => void;
+  /** Declines a consent by the link that says no; the view keeps which state was declined. */
+  onDecline: (id: string, body?: Record<string, unknown>) => void;
+  /**
+   * The consent state whose decline was the last act, or `null`: the screen that follows it says
+   * that nothing was done.
+   */
+  declinedConsent: string | null;
   /** Starts the automatic run. */
   onAuto: () => void;
   /** Reads the state again from a state the app cannot draw. */
   onBack: () => void;
+  /** Why the last step was refused, in the words the page shows, or none. */
+  refusal?: string | null;
   /**
    * Set where a later run from the settings cannot be shown: the step did not open, or the runtime
    * stands in a state no screen of the setup draws. The fallback then says that the step cannot be
@@ -106,10 +118,11 @@ export interface OnboardingScreenContext {
   arrayField: <T>(name: string) => readonly T[];
   /** The label of a link, from the catalogue. */
   linkLabel: (id: string) => string;
-  /** The action a consent's primary button names. */
-  consentAction: () => string;
-  /** The body of the completed card. */
-  completedSummary: () => string;
+  /**
+   * The action a consent's primary button names; `rememberedOnly` says that the screen offers the
+   * remembered answer alone, so the one-run answer is not what the act names.
+   */
+  consentAction: (rememberedOnly?: boolean) => string;
   /**
    * The harness names the view resolves, so a model screen groups a harness the state does not
    * enumerate under the name the scan listed (PLAN-59 D5).
@@ -139,15 +152,26 @@ function stateFacts(state: OnboardingState | null): Record<string, string | numb
   for (const [name, value] of Object.entries(state)) {
     if (typeof value === 'string' || typeof value === 'number') facts[name] = value;
   }
+  // The figures of a record the state reports as finished are facts of its texts too.
+  const recorded = (state as { recorded?: unknown }).recorded;
+  if (typeof recorded === 'object' && recorded !== null) {
+    for (const [name, value] of Object.entries(recorded)) {
+      if (typeof value === 'string' || typeof value === 'number') facts[name] = value;
+    }
+  }
   return facts;
 }
 
 /**
  * The states whose title the catalogue keeps under a key that is not their id: the speech role's
- * consent is a text of the speech role (`onboarding-texts.adoc`, The Speech Role).
+ * consent asks for one method on each screen here, where the terminal's walk asks for them under
+ * one heading (`onboarding-texts.adoc`, The Speech Role), and the first
+ * step asks this client for the language of the models alone, where the terminal asks for both
+ * (`onboarding-step-1.adoc`).
  */
 const OWN_TITLE_KEYS: Record<string, string> = {
-  'roles.speech-consent': 'onboard.roles.speech.consent.title',
+  'roles.speech-consent': 'web.onboard.roles.speech.consent.title',
+  'language.choose': 'onboard.language.choose.model_title',
 };
 
 /**
@@ -165,8 +189,11 @@ function usableTitle(text: string): boolean {
   return text.trim().length > 0 && !text.includes('{');
 }
 
+/** The sentence under the heading of a later run of an aspect: what to do, in the client's words. */
+const LATER_RUN_INTRO = 'web.onboard.reconfigure.intro';
+
 /**
- * The heading of a state, and the runtime's summary as the sentence beneath it.
+ * The heading of a state, and the sentence beneath it.
  *
  * The heading is the catalogue's title of the state (`onboard.<state>.title`), formatted with the
  * state's own facts; where that title is absent or still asks for a value the state does not report
@@ -174,14 +201,16 @@ function usableTitle(text: string): boolean {
  * unusable too (blank, or carrying an unfilled `{…}`) does the catalogue's untitled line stand.
  * This is the terminal's order (`StateDialogue.titleOf`), so both clients share one rule.
  *
- * The summary stays the sentence under the heading when it is not the heading itself: it is not
- * printed when it repeats the heading once both are trimmed.
+ * No sentence of the runtime stands under a heading: the runtime writes its summary in English,
+ * whatever language the page speaks, so the sentence beneath is the client's own or none. A later
+ * run of an aspect (`<aspect>.reconfigure`) has one, which says that the present values are filled
+ * in; a screen that has more to say writes it from the fields the state serves.
  *
  * @param state the state the runtime reports, or `null`
  * @param summaryField the state's `summary` field, when it reports one
  * @param translate the active catalogue's `t`
  * @param carries whether the active catalogue carries a key
- * @returns the heading and the summary to print under it, or `null` for no summary
+ * @returns the heading and the sentence to print under it, or `null` for none
  */
 export function headingTextsOf(
   state: OnboardingState | null,
@@ -189,18 +218,66 @@ export function headingTextsOf(
   translate: (key: string, params?: Record<string, string | number>) => string,
   carries: (key: string) => boolean,
 ): { title: string; summary: string | null } {
-  const facts = stateFacts(state);
+  const facts = titleFacts(state);
   const key = titleKeyOf(state?.state ?? '');
   let title = carries(key) ? translate(key, facts) : '';
+  // A title that asks for a figure the state does not serve has a form without it, in the page's
+  // language; the runtime's summary, which is English, stands only where the catalogue has none.
+  if (!usableTitle(title) && carries(`${key}${PLAIN_TITLE}`)) {
+    title = translate(`${key}${PLAIN_TITLE}`, facts);
+  }
   if (!usableTitle(title)) title = summaryField ?? '';
   if (!usableTitle(title)) title = translate('onboard.state.untitled', facts);
-  const summary =
-    summaryField !== undefined &&
-    summaryField.trim().length > 0 &&
-    summaryField.trim() !== title.trim()
-      ? summaryField
-      : null;
-  return { title, summary };
+  return { title, summary: servesPresentValue(state) ? translate(LATER_RUN_INTRO) : null };
+}
+
+/** The ending of the key of a title without its figure (`onboard.<state>.title_plain`). */
+const PLAIN_TITLE = '_plain';
+
+/**
+ * The facts of a title: the state's scalars, and the number of its harnesses where the state lists
+ * them and names no number itself (`harness.confirm`).
+ *
+ * @param state the state the runtime reports, or `null`
+ * @returns the parameters of the title
+ */
+function titleFacts(state: OnboardingState | null): Record<string, string | number> {
+  const facts = stateFacts(state);
+  const harnesses = (state as { harnesses?: unknown } | null)?.harnesses;
+  if (facts.count === undefined && Array.isArray(harnesses) && harnesses.length > 0) {
+    facts.count = harnesses.length;
+  }
+  return facts;
+}
+
+/**
+ * The members a later run of an aspect serves its present values in, by aspect: the sentence that
+ * says the present values are filled in stands only where one of them arrived.
+ */
+const PRESENT_VALUES: Record<string, readonly string[]> = {
+  language: ['interface', 'model'],
+  harness: ['default'],
+  catalogue: ['models'],
+  roles: ['roles'],
+  store: ['current'],
+  providers: ['use'],
+  defaults: ['landing', 'method', 'asking', 'posture'],
+};
+
+/**
+ * @param state the state the runtime reports, or `null`
+ * @returns whether the state is a later run of an aspect that serves a present value
+ */
+function servesPresentValue(state: OnboardingState | null): boolean {
+  const id = state?.state ?? '';
+  if (!id.endsWith('.reconfigure')) return false;
+  const members = PRESENT_VALUES[id.split('.')[0]] ?? [];
+  return members.some((name) => {
+    const value = (state as Record<string, unknown>)[name];
+    return Array.isArray(value)
+      ? value.length > 0
+      : typeof value === 'string' && value.trim() !== '';
+  });
 }
 
 /** One rule of the registry: the ids it claims and the screen it draws. */
@@ -224,7 +301,6 @@ const WORKING_STATES = new Set([
   'harness.probe',
   'harness.enrol',
   'harness.install-profile',
-  'harness.verify-profile',
   'catalogue.models',
   'catalogue.advise',
   'catalogue.record',
@@ -241,8 +317,8 @@ const WORKING_STATES = new Set([
   'defaults.record',
 ]);
 
-/** States whose design is a read-only summary: the runtime reports what happened, in its words. */
-const STATUS_STATES = new Set(['providers.credentials', 'providers.verified', 'sonar.key']);
+/** The states that ask for the token of one provider: the masked field and its one act. */
+const PROVIDER_TOKEN_STATES = new Set(['providers.credentials', 'sonar.key']);
 
 /**
  * The states that take the operator's input on a screen of their own, by the screen's name. The
@@ -250,6 +326,8 @@ const STATUS_STATES = new Set(['providers.credentials', 'providers.verified', 's
  */
 export const INPUT_STATES: Readonly<Record<string, string>> = {
   'roles.speech': 'speech',
+  'harness.add': 'harness-add',
+  ...Object.fromEntries([...PROVIDER_TOKEN_STATES].map((state) => [state, 'provider-token'])),
 };
 
 /**
@@ -348,8 +426,18 @@ export const SCREEN_RULES: readonly ScreenRule[] = [
   },
   {
     id: 'harness-add',
-    claims: (stateId) => stateId === 'harness.add' || stateId === 'harness.unknown',
+    claims: (stateId) => stateId === 'harness.add',
     screen: HarnessAddScreen,
+  },
+  {
+    id: 'harness-unknown',
+    claims: (stateId) => stateId === 'harness.unknown',
+    screen: HarnessUnknownScreen,
+  },
+  {
+    id: 'harness-verify',
+    claims: (stateId) => stateId === 'harness.verify-profile',
+    screen: HarnessVerifyScreen,
   },
   {
     id: 'harness-none',
@@ -368,7 +456,10 @@ export const SCREEN_RULES: readonly ScreenRule[] = [
   },
   {
     id: 'roles',
-    claims: (stateId) => stateId === 'roles.review' || stateId === 'roles.reconfigure',
+    claims: (stateId) =>
+      stateId === 'roles.review' ||
+      stateId === 'roles.reconfigure' ||
+      stateId === 'roles.proposed.reconfigure',
     screen: RolesScreen,
   },
   {
@@ -392,6 +483,16 @@ export const SCREEN_RULES: readonly ScreenRule[] = [
     screen: ProvidersFailedScreen,
   },
   {
+    id: 'provider-token',
+    claims: (stateId) => PROVIDER_TOKEN_STATES.has(stateId),
+    screen: ProviderTokenScreen,
+  },
+  {
+    id: 'providers-verified',
+    claims: (stateId) => stateId === 'providers.verified',
+    screen: ProvidersVerifiedScreen,
+  },
+  {
     id: 'defaults',
     claims: (stateId) => stateId === 'defaults.review' || stateId === 'defaults.reconfigure',
     screen: DefaultsScreen,
@@ -405,11 +506,6 @@ export const SCREEN_RULES: readonly ScreenRule[] = [
     id: 'working',
     claims: (stateId) => isWorkingState(stateId),
     screen: WorkingScreen,
-  },
-  {
-    id: 'status',
-    claims: (stateId) => STATUS_STATES.has(stateId),
-    screen: StatusScreen,
   },
   {
     id: 'missing',

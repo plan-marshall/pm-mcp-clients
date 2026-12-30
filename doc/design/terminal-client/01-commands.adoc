@@ -42,7 +42,7 @@ pm-operator config <aspect> [<choices>]                         [op]  one aspect
                    [-y|--yes] [--consent <kind>]...   the answers of <<direct-verbs>>
 pm-operator projects [--list] [-f|--filter <text>] [--json]         the explorer of the machine's projects; full screen in the console (17-projects)
 pm-operator project <project_id>                                one project and its work (17-projects)
-pm-operator project add [<path>] [--pilot]                [op]  onboard a project; the working directory is the proposed checkout;
+pm-operator project add [<path>] [--pilot] [--container-engine docker] [--build-network open] [--egress-host <host:port>]... [--build-credential-file <path>]...  [op]  onboard a project; the working directory is the proposed checkout;
                                                                 --pilot enrols it in pilot mode (17-projects)
 pm-operator project setup <project_id> [<step>]           [op]  a later run of a project's onboarding, or the open one continued
 pm-operator project setup --entry -- <entry_id>            [op]  the same for a run that has no project id yet (17-projects)
@@ -88,10 +88,9 @@ pm-operator epic instruct <epic_id> --instruction <text> [--plan <plan_id>] [--a
                                                           [op]  shape one staged plan and show the read-back (19-actions)
 pm-operator epic cancel <epic_id> [--reason <text>] [--with-plans|--without-plans]
                                                           [op]  act on an epic, or chat; `findings` and `watches` read the review without the checks (19-actions)
-pm-operator web enable [--lan [-y|--yes]] [--port <n>]
-                                                          [op]  open the loopback listener, or with --lan the LAN listener beside it, which asks
+pm-operator web enable [--lan [-y|--yes]]                  [op]  open the loopback listener, or with --lan the LAN listener beside it, which asks
                                                                 first (--yes answers it)
-pm-operator web disable [--port <n>]                      [op]  close both
+pm-operator web disable                                   [op]  close both
 pm-operator web pair [--label <label>]                    [op]  a pairing code, its URL, and its QR code
 pm-operator web open [--pair] [-y|--yes] [--no-input]     [op]  open the web app in this machine's browser, pairing it where needed; asks before
                                                                 it opens a closed listener or issues a code (--yes answers it)

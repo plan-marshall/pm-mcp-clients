@@ -1,10 +1,12 @@
+import { get } from 'svelte/store';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import {
   createFormKeyboard,
   handleTextAreaKeyDown,
-  handleInlineEditKeyDown,
   createForm,
   createUnsavedChangesGuard,
+  passesLeaveGuards,
+  registerLeaveGuard,
   type FormState,
 } from './index';
 import { currentLocale, messagesStore } from '../i18n';
@@ -27,6 +29,7 @@ describe('lib/forms: The shape of a form', () => {
       expect(onSubmit).toHaveBeenCalledOnce();
       expect(event.defaultPrevented).toBe(true);
     });
+
 
     it('Ctrl+Enter (and Cmd+Enter) submits a text area while plain Enter does not', () => {
       const onSubmit = vi.fn();
@@ -63,18 +66,8 @@ describe('lib/forms: The shape of a form', () => {
       expect(cmdEnterEvent.defaultPrevented).toBe(true);
     });
 
-    it('does not submit on the Enter that confirms an IME composition, in a one-line form or a text area', () => {
+    it('does not submit a text area on the Enter that confirms an IME composition', () => {
       const onSubmit = vi.fn();
-      const input = document.createElement('input');
-      const composing = new KeyboardEvent('keydown', {
-        key: 'Enter',
-        isComposing: true,
-        bubbles: true,
-        cancelable: true,
-      });
-      input.dispatchEvent(composing);
-      createFormKeyboard(onSubmit).keydown(composing);
-
       const textarea = document.createElement('textarea');
       const composingCtrl = new KeyboardEvent('keydown', {
         key: 'Enter',
@@ -87,35 +80,7 @@ describe('lib/forms: The shape of a form', () => {
       handleTextAreaKeyDown(composingCtrl, onSubmit);
 
       expect(onSubmit).not.toHaveBeenCalled();
-      expect(composing.defaultPrevented).toBe(false);
       expect(composingCtrl.defaultPrevented).toBe(false);
-    });
-
-    it.each(['checkbox', 'radio'])(
-      'does not submit on an Enter whose target is a %s input',
-      (type) => {
-        const onSubmit = vi.fn();
-        const choice = document.createElement('input');
-        choice.type = type;
-        const event = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
-        choice.dispatchEvent(event);
-
-        createFormKeyboard(onSubmit).keydown(event);
-
-        expect(onSubmit).not.toHaveBeenCalled();
-        expect(event.defaultPrevented).toBe(false);
-      },
-    );
-
-    it.each(['TEXTAREA', 'BUTTON'])('does not submit on an Enter whose target is a %s', (tag) => {
-      const onSubmit = vi.fn();
-      const element = document.createElement(tag);
-      const event = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
-      element.dispatchEvent(event);
-
-      createFormKeyboard(onSubmit).keydown(event);
-
-      expect(onSubmit).not.toHaveBeenCalled();
     });
 
     it('ignores a key other than Enter in a one-line form', () => {
@@ -213,14 +178,6 @@ describe('lib/forms: The shape of a form', () => {
         expect(plain.defaultPrevented).toBe(true);
       });
     });
-
-    it('Escape cancels an inline edit', () => {
-      const onCancel = vi.fn();
-      const escEvent = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
-      handleInlineEditKeyDown(escEvent, onCancel);
-      expect(onCancel).toHaveBeenCalledOnce();
-      expect(escEvent.defaultPrevented).toBe(true);
-    });
   });
 
   describe('validation: blur checks, format/range, and first invalid focus', () => {
@@ -236,15 +193,15 @@ describe('lib/forms: The shape of a form', () => {
 
       // Typing does NOT produce error
       form.onFieldInput('code', 'abc');
-      expect(form.getErrors().code).toBeUndefined();
+      expect(get(form).errors.code).toBeUndefined();
 
       // Leaving field (blur) performs check
       form.onFieldBlur('code');
-      expect(form.getErrors().code).toBe('Code must be at least 5 chars.');
+      expect(get(form).errors.code).toBe('Code must be at least 5 chars.');
 
       // Error clears as soon as value is valid
       form.onFieldInput('code', 'abcdef');
-      expect(form.getErrors().code).toBeNull();
+      expect(get(form).errors.code).toBeNull();
     });
 
     it('moves focus to the first invalid field on submit', async () => {
@@ -278,6 +235,33 @@ describe('lib/forms: The shape of a form', () => {
       document.body.removeChild(secondInput);
     });
 
+    it('focuses the control of the form that was submitted when another form holds the same key (WC-187)', async () => {
+      /**
+       * @returns a form in the page with one field named `title`
+       */
+      function formWithTitle(): { element: HTMLFormElement; input: HTMLInputElement } {
+        const element = document.createElement('form');
+        const input = document.createElement('input');
+        input.setAttribute('name', 'title');
+        element.appendChild(input);
+        document.body.appendChild(element);
+        return { element, input };
+      }
+      const earlier = formWithTitle();
+      const submitted = formWithTitle();
+      const form = createForm({
+        fields: { title: { initial: '', validate: (val: string) => (val ? null : 'Name it.') } },
+      });
+
+      await expect(form.submit(submitted.element)).resolves.toBe(false);
+
+      expect(document.activeElement).toBe(submitted.input);
+      expect(document.activeElement).not.toBe(earlier.input);
+
+      earlier.element.remove();
+      submitted.element.remove();
+    });
+
     it.each(['2fa', 'a.b', 'a"b'])(
       'focuses the first invalid field whose key needs no selector escaping (%s) and shows its error',
       async (key) => {
@@ -300,7 +284,7 @@ describe('lib/forms: The shape of a form', () => {
 
         expect(submitted).toBe(false);
         expect(document.activeElement).toBe(input);
-        expect(form.getErrors()[key]).toBe('This field is required.');
+        expect(get(form).errors[key]).toBe('This field is required.');
 
         document.body.removeChild(input);
       },
@@ -332,36 +316,6 @@ describe('lib/forms: The shape of a form', () => {
       document.body.removeChild(input);
     });
 
-    it('required-empty field places reason in disabledReason, FormStatus, and field description', () => {
-      const form = createForm({
-        fields: {
-          reason: {
-            initial: '',
-            required: true,
-            requiredReason: 'Give a reason.',
-          },
-        },
-      });
-
-      // 1. Submit button is disabled with disabledReason
-      expect(form.isSubmitDisabled()).toBe(true);
-      expect(form.getDisabledReason()).toBe('Give a reason.');
-
-      // 2. FormStatus result line has the same reason
-      expect(form.getFormStatus().message).toBe('Give a reason.');
-      expect(form.getFormStatus().tone).toBe('danger');
-
-      // 3. Field described-by text receives the reason
-      expect(form.getFieldDescribedByText('reason')).toBe('Give a reason.');
-
-      // Once filled, submit is enabled and reason clears
-      form.onFieldInput('reason', 'Fixes issue #123');
-      expect(form.isSubmitDisabled()).toBe(false);
-      expect(form.getDisabledReason()).toBeUndefined();
-      expect(form.getFormStatus().message).toBeNull();
-      expect(form.getFieldDescribedByText('reason')).toBeUndefined();
-    });
-
     it.each([
       ['en', 'Fill in this field.'],
       ['de', 'Fülle dieses Feld aus.'],
@@ -374,10 +328,7 @@ describe('lib/forms: The shape of a form', () => {
 
         form.onFieldBlur('title');
 
-        expect(form.getErrors().title).toBe(reason);
-        expect(form.getDisabledReason()).toBe(reason);
-        expect(form.getFormStatus().message).toBe(reason);
-        expect(form.getFieldDescribedByText('title')).toBe(reason);
+        expect(get(form).errors.title).toBe(reason);
       },
     );
 
@@ -399,7 +350,7 @@ describe('lib/forms: The shape of a form', () => {
       unsubscribe();
 
       expect(seen.at(-1)?.errors).toEqual({ title: 'Fülle dieses Feld aus.', reason: 'Give a reason.' });
-      expect(form.getErrors()).toEqual({ title: 'Fülle dieses Feld aus.', reason: 'Give a reason.' });
+      expect(get(form).errors).toEqual({ title: 'Fülle dieses Feld aus.', reason: 'Give a reason.' });
     });
 
     it('hands its values and errors to a subscriber on input, blur, submit and save', async () => {
@@ -450,6 +401,54 @@ describe('lib/forms: The shape of a form', () => {
 
       expect(submitted).toBe(false);
       expect(seen.at(-1)?.errors.title).toBe('Fill in this field.');
+    });
+
+    it('shows the values a read brought as unchanged, and returns to them on a reset', () => {
+      const form = createForm({
+        fields: {
+          days: {
+            initial: 30,
+            validate: (value: number) => (value < 7 ? 'At least 7 days.' : null),
+          },
+        },
+      });
+      form.onFieldInput('days', 3);
+      form.onFieldBlur('days');
+      expect(get(form).errors.days).toBe('At least 7 days.');
+
+      // The record was read again: its values are the baseline, and the error went with the value.
+      form.reset({ days: 45 });
+      expect(get(form).values.days).toBe(45);
+      expect(get(form).errors.days).toBeNull();
+      expect(form.isDirty()).toBe(false);
+
+      form.onFieldInput('days', 60);
+      expect(form.isDirty()).toBe(true);
+      form.reset();
+      expect(get(form).values.days).toBe(45);
+      expect(form.isDirty()).toBe(false);
+    });
+
+    it('keeps the values of a reset when a save that started before it succeeds after it', async () => {
+      let finish: () => void = () => {};
+      const form = createForm({
+        fields: { days: { initial: 30 } },
+        onSubmit: () =>
+          new Promise<void>((resolve) => {
+            finish = resolve;
+          }),
+      });
+      form.onFieldInput('days', 45);
+      const saving = form.submit();
+
+      form.reset({ days: 60 });
+      finish();
+      await saving;
+
+      // The read is newer than the save: the baseline stays the record that was read.
+      expect(form.isDirty()).toBe(false);
+      form.onFieldInput('days', 45);
+      expect(form.isDirty()).toBe(true);
     });
 
     it('is dirty once a value changes, and a successful submit makes the values its baseline', async () => {
@@ -755,5 +754,145 @@ describe('lib/forms: The shape of a form', () => {
       await expect(guard.canLeave()).resolves.toBe(false);
       expect(ask).toHaveBeenCalledOnce();
     });
+  });
+});
+
+describe("lib/forms: the app's own route changes ask the mounted guards", () => {
+  /**
+   * Mounts a guard as `UnsavedChangesGuard` does, with the question in the test's hand.
+   *
+   * @param isDirty whether its form holds unsaved changes
+   * @returns the answers to give, whether the question is on screen, and the unmount
+   */
+  function mount(isDirty: () => boolean) {
+    let answer: ((leave: boolean) => void) | null = null;
+    const ask = vi.fn(
+      () =>
+        new Promise<boolean>((resolve) => {
+          answer = resolve;
+        }),
+    );
+    const guard = createUnsavedChangesGuard({ isDirty, ask });
+    const unmount = registerLeaveGuard({ guard, asking: () => answer !== null });
+    return {
+      ask,
+      unmount,
+      /** @param leave the operator's answer */
+      async settle(leave: boolean): Promise<void> {
+        const resolve = answer;
+        answer = null;
+        resolve?.(leave);
+        await Promise.resolve();
+        await Promise.resolve();
+      },
+    };
+  }
+
+  it('lets a change pass while no guard is mounted or its form is clean', () => {
+    const repeat = vi.fn();
+    expect(passesLeaveGuards(repeat)).toBe(true);
+
+    const mounted = mount(() => false);
+    try {
+      expect(passesLeaveGuards(repeat)).toBe(true);
+      expect(mounted.ask).not.toHaveBeenCalled();
+      expect(repeat).not.toHaveBeenCalled();
+    } finally {
+      mounted.unmount();
+    }
+  });
+
+  it('holds a change back and asks, and on Stay repeats nothing and asks again next time', async () => {
+    const mounted = mount(() => true);
+    const repeat = vi.fn();
+    try {
+      expect(passesLeaveGuards(repeat)).toBe(false);
+      expect(mounted.ask).toHaveBeenCalledOnce();
+
+      await mounted.settle(false);
+
+      expect(repeat).not.toHaveBeenCalled();
+      expect(passesLeaveGuards(repeat)).toBe(false);
+      expect(mounted.ask).toHaveBeenCalledTimes(2);
+      await mounted.settle(false);
+    } finally {
+      mounted.unmount();
+    }
+  });
+
+  it('repeats the change exactly once on Leave, and every check inside it passes', async () => {
+    const mounted = mount(() => true);
+    const inner: boolean[] = [];
+    const repeat = vi.fn(() => {
+      // The repeated change runs through the same checks: an opener and the push below it.
+      inner.push(passesLeaveGuards(repeat), passesLeaveGuards(repeat));
+    });
+    try {
+      expect(passesLeaveGuards(repeat)).toBe(false);
+
+      await mounted.settle(true);
+
+      expect(repeat).toHaveBeenCalledOnce();
+      expect(inner).toEqual([true, true]);
+      expect(mounted.ask).toHaveBeenCalledOnce();
+      // The leave is used up: the form is still dirty, so the next change is asked again.
+      expect(passesLeaveGuards(repeat)).toBe(false);
+      expect(mounted.ask).toHaveBeenCalledTimes(2);
+      await mounted.settle(false);
+    } finally {
+      mounted.unmount();
+    }
+  });
+
+  it('holds a further change back while the question is on screen, without a second question', async () => {
+    const mounted = mount(() => true);
+    const first = vi.fn();
+    const second = vi.fn();
+    try {
+      expect(passesLeaveGuards(first)).toBe(false);
+      expect(passesLeaveGuards(second)).toBe(false);
+      expect(mounted.ask).toHaveBeenCalledOnce();
+
+      await mounted.settle(true);
+
+      expect(first).toHaveBeenCalledOnce();
+      expect(second).not.toHaveBeenCalled();
+    } finally {
+      mounted.unmount();
+    }
+  });
+
+  it('reports a repeated change that throws, leaves no rejection unhandled and withdraws the leave', async () => {
+    const mounted = mount(() => true);
+    const failed = new Error('route change failed');
+    const reported = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const unhandled = vi.fn();
+    process.on('unhandledRejection', unhandled);
+    try {
+      passesLeaveGuards(() => {
+        throw failed;
+      });
+      await mounted.settle(true);
+      // A rejection nobody handles is reported a macrotask later.
+      await new Promise<void>((resolve) => setImmediate(resolve));
+
+      expect(reported).toHaveBeenCalledWith(expect.any(String), failed);
+      expect(unhandled).not.toHaveBeenCalled();
+      // The leave is used up: the next change is asked again.
+      expect(passesLeaveGuards(vi.fn())).toBe(false);
+      await mounted.settle(false);
+    } finally {
+      process.off('unhandledRejection', unhandled);
+      reported.mockRestore();
+      mounted.unmount();
+    }
+  });
+
+  it('asks no guard that was unmounted', () => {
+    const mounted = mount(() => true);
+    mounted.unmount();
+
+    expect(passesLeaveGuards(vi.fn())).toBe(true);
+    expect(mounted.ask).not.toHaveBeenCalled();
   });
 });

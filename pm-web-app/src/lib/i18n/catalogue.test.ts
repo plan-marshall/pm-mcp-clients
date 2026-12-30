@@ -243,8 +243,8 @@ describe('the catalogue carries every text of the package', () => {
       'onboard.entry.step.plans',
       'onboard.mode.auto',
       'onboard.mode.guided',
-      'onboard.language.interface_label',
-      'onboard.language.model_label',
+      'onboard.language.choose.model_title',
+      'onboard.language.choose.terminal_other',
       'onboard.harness.choose.found',
       'onboard.harness.choose.action',
       'onboard.harness.choose.default_label',
@@ -351,6 +351,7 @@ describe('the catalogue carries every text of the package', () => {
       'decomposition.read_back.hint',
       'decomposition.instruct_again',
       'decomposition.discard',
+      'decomposition.agree_changed',
       'start.decomposition.draft_again',
       'start.decomposition.agree',
       'start.decomposition.checks_fail',
@@ -407,7 +408,9 @@ describe('the catalogue carries every text of the package', () => {
       'start.lesson.retire',
       'start.lesson.choose_another',
       'start.local_changes.add',
-      'start.local_changes.not_now',
+      'start.local_changes.changed_files',
+      'start.issue.is_pull_request',
+      'start.pr.is_issue',
       'start.local_changes.changed',
       'report.completion.outcome',
       'report.completion.reason',
@@ -540,16 +543,14 @@ describe('the catalogue carries the corrected strings of CC-F-05', () => {
     expect(de['start.started.title']).toBe('\u201e{name}\u201c ist gestartet.');
   });
 
-  it('names both cleanup durations instead of putting the question after the number', () => {
+  it('names the unit of a cleanup duration and the reminder, the kind being the field’s label', () => {
     const en = loadMessages('en');
     const de = loadMessages('de');
 
-    expect(en['web.settings.cleanup.keep']).toBe('Keep finished work for');
     expect(en['web.settings.cleanup.days']).toBe('days');
     expect(en['web.settings.cleanup.remind']).toBe('Reminder after');
     expect(en['web.settings.cleanup.days_after']).toBe('days');
 
-    expect(de['web.settings.cleanup.keep']).toBe('Beendete Arbeit');
     expect(de['web.settings.cleanup.days']).toBe('Tage aufbewahren');
     expect(de['web.settings.cleanup.remind']).toBe('Erinnerung nach');
     expect(de['web.settings.cleanup.days_after']).toBe('Tagen');
@@ -667,7 +668,7 @@ describe('the catalogue carries the corrected strings of CC-F-05', () => {
     // run time, so only a named key keeps the raw id off the screen; the project onboarding draws
     // every consent answer through that label (PLAN-59 D5c).
     expect(en['onboard.link.yes_remember']).toBe("Yes, and don't ask again");
-    expect(de['onboard.link.yes_remember']).toBe('Ja, und nicht mehr fragen');
+    expect(de['onboard.link.yes_remember']).toBe('Ja, und nicht wieder fragen');
   });
 
   it('pins the German texts of the flow rail, the outline and the Flow / Outline switch', () => {
