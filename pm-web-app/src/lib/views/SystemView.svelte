@@ -104,6 +104,8 @@
    * choice says what it needs.
    */
   let checksForUpdates = $state<boolean | null>(null);
+  /** Counts the reads of the settings, so the answer of an older one is dropped. */
+  let checksRead = 0;
   let isExecutingAction = $state(false);
   let isWithdrawingUpgrade = $state(false);
 
@@ -362,15 +364,21 @@
 
   /** Reads whether the machine remembers the consent to look for a newer version. */
   async function readChecksForUpdates(): Promise<void> {
+    const read = ++checksRead;
+    // What an earlier confirmation read says nothing of this one.
+    checksForUpdates = null;
+    let checks: boolean | null;
     try {
       const settings = await apiClient.getMachineSettings();
-      checksForUpdates = (settings.consents ?? []).some(
-        (consent) => consent.kind === 'check_updates',
-      );
+      checks = (settings.consents ?? []).some((consent) => consent.kind === 'check_updates');
     } catch {
       // Settings that cannot be read leave the choice open: the runtime decides the upgrade.
-      checksForUpdates = null;
+      checks = null;
     }
+    if (read !== checksRead) return;
+    checksForUpdates = checks;
+    // A choice taken before the answer does not stand beside the reason it cannot be taken.
+    if (checks === false) rememberUpgrade = false;
   }
 
   function closeModal() {

@@ -12231,7 +12231,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private void applyConsentWithdrawal(String key) {
         // By the wire name, so a consent of a kind this contract does not know can be withdrawn too.
         var kind = key.substring(CONSENT_PREFIX.length());
-        machineRememberedConsents.removeIf(c -> kind.equals(c.get("kind")));
+        machineRememberedConsents.removeIf(c -> kind.equals(c.get(KEY_KIND)));
     }
 
     private String currentMachineValue(String key) {
@@ -14138,7 +14138,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
 
     /**
      * Starts the operator's upgrade. A request that carries {@code remember: true} remembers the consent
-     * {@code install_release} with the channel that sent it
+     * {@code install_release} with the channel of the request
      * (runtime-lifecycle/01-startup-recovery-drain.adoc#unattended-upgrade); without it nothing is
      * remembered.
      */

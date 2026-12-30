@@ -170,4 +170,13 @@ describe('the title of a remembered consent', () => {
 
     expect(consentTitle({ kind: 'sync_calendar' }, withoutKind)).toBe('sync_calendar');
   });
+
+  it('is the technical name where the title needs a project the consent does not name', () => {
+    const texts: Catalogue = {
+      t: () => 'update the skills of {project} without asking',
+      has: () => true,
+    };
+
+    expect(consentTitle({ kind: 'update_project_skill' }, texts)).toBe('update_project_skill');
+  });
 });

@@ -26,7 +26,8 @@ import de.planmarshall.api.json.JsonTree;
  * out would hide a permission that was given, and the clients list it with that name and can
  * withdraw it.
  *
- * @param kind        the wire name of the consent kind, e.g. {@code scan_harnesses}
+ * @param kind        the wire name of the consent kind as it was served, e.g. {@code scan_harnesses}; a
+ *                    withdrawal sends this name back, and {@link #knownKind()} resolves it
  * @param status      the outcome of the consent state
  * @param remember    {@code true} when {@code yes, and don't ask again} was chosen
  * @param grantedAt   when the consent was given, ISO-8601, or {@code null} where unknown
@@ -46,8 +47,6 @@ public record ConsentRecord(
     public ConsentRecord {
         Objects.requireNonNull(kind, "kind");
         Objects.requireNonNull(status, "status is required");
-        var known = ConsentKind.fromWire(kind);
-        kind = known != null ? known.wireValue() : kind;
     }
 
     /**

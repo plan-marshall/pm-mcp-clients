@@ -1933,8 +1933,10 @@ public final class ConfigCommand implements Callable<Integer> {
                 return TerminalSanitizer.sanitizeLine(consent.kind());
             }
             var project = consent.project();
-            return MessageCatalogue.format(locale, key,
-                                project != null ? Map.of("project", TerminalSanitizer.sanitizeLine(project)) : Map.of());
+            // A title that needs a project the consent does not name is no title: the wire name stands.
+            return MessageCatalogue.formatIfComplete(locale, key,
+                                project != null ? Map.of("project", TerminalSanitizer.sanitizeLine(project)) : Map.of())
+                                .orElseGet(() -> TerminalSanitizer.sanitizeLine(consent.kind()));
         }
 
         private String grantedAt(ConsentRecord consent, String locale) {
@@ -1945,7 +1947,7 @@ public final class ConfigCommand implements Callable<Integer> {
         private int withdrawByKind(PrintWriter out, String locale, MachineSettingsRecord settings, String kind)
                             throws IOException {
             for (var consent : settings.consents()) {
-                if (consent.kind().equals(kind)) {
+                if (consent.kind().equalsIgnoreCase(kind)) {
                     return withdraw(out, locale, settings, consent);
                 }
             }

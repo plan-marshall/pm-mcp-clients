@@ -359,15 +359,13 @@ async function pairInScenario(page, request, scenario) {
  * Opens the confirmation of the upgrade on the system view.
  *
  * @param {import('@playwright/test').Page} page the page
+ * @param {RegExp} [act] the name of the act in the language the page is shown in
  * @returns {Promise<import('@playwright/test').Locator>} the confirmation
  */
-async function openUpgradeConfirmation(page) {
+async function openUpgradeConfirmation(page, act = /Upgrade/i) {
   await page.goto('/system');
   await expect(page.getByTestId('system-view')).toBeVisible();
-  await page
-    .getByRole('button', { name: /Upgrade/i })
-    .first()
-    .click();
+  await page.getByRole('button', { name: act }).first().click();
   const consent = page.getByTestId('upgrade-consent');
   await expect(consent).toBeVisible();
   return consent;
@@ -447,7 +445,7 @@ test.describe('Consents to updates (consents.adoc, The Kinds; system.adoc, Don‚Ä
     await expect(consent).toContainText('Needs the daily check for a newer version, which is off.');
 
     await page.evaluate(() => localStorage.setItem('pm_locale', 'de'));
-    const german = await openUpgradeConfirmation(page);
+    const german = await openUpgradeConfirmation(page, /Aktualisiere/);
     await expect(german).toContainText(
       'Nicht mehr fragen: von selbst aktualisieren, wenn keine Arbeit l√§uft',
     );
@@ -500,11 +498,9 @@ test.describe('Consents to updates (consents.adoc, The Kinds; system.adoc, Don‚Ä
     await page.goto('/reports');
     await expect(page.getByText('Fancy MCP auf 1.04 aktualisiert')).toBeVisible();
     await expect(page.getByText('PM-MCP auf 0.9.1 aktualisiert')).toBeVisible();
-    const failed = page
-      .locator('.report-card')
-      .filter({
-        hasText: 'Das Upgrade auf 0.10.0 ist fehlgeschlagen: the release is not attested',
-      });
+    const failed = page.locator('.report-card').filter({
+      hasText: 'Das Upgrade auf 0.10.0 ist fehlgeschlagen: the release is not attested',
+    });
     await expect(failed).toBeVisible();
 
     // The update of the kit leads nowhere until the kit is built; the upgrade leads to the system.

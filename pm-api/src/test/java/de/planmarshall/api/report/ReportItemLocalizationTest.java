@@ -167,22 +167,26 @@ class ReportItemLocalizationTest {
     void shouldWriteTheSubjectsOfUpdatesWithoutAQuestion() {
         var project = Generators.letterStrings(4, 8).next();
         var fallback = Generators.letterStrings(8, 12).next();
-        var kit = item(project, ReportKind.fromValue("kit.updated"), fallback, Map.of("item", "Fancy MCP", "release", "1.04"),
+        var kitItem = Generators.letterStrings(4, 12).next();
+        var release = Generators.integers(1, 9).next() + "." + Generators.integers(0, 99).next();
+        var version = "0." + Generators.integers(1, 99).next() + ".0";
+        var reason = Generators.letterStrings(6, 20).next();
+        var kit = item(project, ReportKind.KIT_UPDATED, fallback, Map.of("item", kitItem, "release", release),
                 Instant.EPOCH, null, null, null);
-        var upgraded = item(project, ReportKind.fromValue("system.upgraded"), fallback,
-                Map.of("result", "upgraded", "version", "0.10.0"), Instant.EPOCH, null, null, null);
-        var failed = item(project, ReportKind.fromValue("system.upgraded"), fallback,
-                Map.of("result", "failed", "version", "0.10.0", "reason", "the release is not attested"),
+        var upgraded = item(project, ReportKind.SYSTEM_UPGRADED, fallback,
+                Map.of("result", "upgraded", "version", version), Instant.EPOCH, null, null, null);
+        var failed = item(project, ReportKind.SYSTEM_UPGRADED, fallback,
+                Map.of("result", "failed", "version", version, "reason", reason),
                 Instant.EPOCH, null, null, null);
 
         assertAll(
-                () -> assertEquals("Fancy MCP updated to 1.04", kit.localizedSubject("en")),
-                () -> assertEquals("Fancy MCP auf 1.04 aktualisiert", kit.localizedSubject("de")),
-                () -> assertEquals("PM-MCP upgraded to 0.10.0", upgraded.localizedSubject("en")),
-                () -> assertEquals("PM-MCP auf 0.10.0 aktualisiert", upgraded.localizedSubject("de")),
-                () -> assertEquals("The upgrade to 0.10.0 failed: the release is not attested",
+                () -> assertEquals(kitItem + " updated to " + release, kit.localizedSubject("en")),
+                () -> assertEquals(kitItem + " auf " + release + " aktualisiert", kit.localizedSubject("de")),
+                () -> assertEquals("PM-MCP upgraded to " + version, upgraded.localizedSubject("en")),
+                () -> assertEquals("PM-MCP auf " + version + " aktualisiert", upgraded.localizedSubject("de")),
+                () -> assertEquals("The upgrade to " + version + " failed: " + reason,
                         failed.localizedSubject("en")),
-                () -> assertEquals("Das Upgrade auf 0.10.0 ist fehlgeschlagen: the release is not attested",
+                () -> assertEquals("Das Upgrade auf " + version + " ist fehlgeschlagen: " + reason,
                         failed.localizedSubject("de")));
     }
 

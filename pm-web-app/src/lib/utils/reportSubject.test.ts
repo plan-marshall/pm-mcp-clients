@@ -15,6 +15,8 @@ const TEXTS: Record<'en' | 'de', Record<string, string>> = {
       '{outcome, select, merged {merged} no_change {no change} other {ended}}',
     'overview.ended.epic_end': '{end, select, completed {completed} other {ended}}',
     'decision.channel.web': 'the web app',
+    'report.subject.project_released':
+      '{project} was released: {plans, plural, one {# plan} other {# plans}} ended',
   },
   de: {
     'report.subject.kit_updated': '{item} auf {release} aktualisiert',
@@ -62,7 +64,11 @@ describe('the subject of a report, written by the client', () => {
     const failed = {
       kind: 'system.upgraded',
       subject: 'The upgrade to 0.10.0 failed: the release is not attested',
-      subject_params: { result: 'failed', version: '0.10.0', reason: 'the release is not attested' },
+      subject_params: {
+        result: 'failed',
+        version: '0.10.0',
+        reason: 'the release is not attested',
+      },
     };
 
     expect(reportSubject(upgraded, catalogueOf('de'))).toBe('PM-MCP auf 0.9.1 aktualisiert');
@@ -123,5 +129,31 @@ describe('the subject of a report, written by the client', () => {
     expect(reportSubject({ kind: 'kit.updated', subject: 'Served' }, catalogueOf('de'))).toBe(
       'Served',
     );
+  });
+
+  it('keeps the served subject where the value that chooses the wording is missing', () => {
+    const upgrade = {
+      kind: 'system.upgraded',
+      subject: 'The upgrade to 0.10.0 failed',
+      subject_params: { version: '0.10.0' },
+    };
+    const released = {
+      kind: 'project.released',
+      subject: 'api-sheriff was released',
+      subject_params: { project: 'api-sheriff' },
+    };
+
+    expect(reportSubject(upgrade, catalogueOf('en'))).toBe('The upgrade to 0.10.0 failed');
+    expect(reportSubject(released, catalogueOf('en'))).toBe('api-sheriff was released');
+  });
+
+  it('writes an aborted epic as the terminal does: ended, with what follows the phrase', () => {
+    const report = {
+      kind: 'epic.ended',
+      subject: 'ended: aborted by an integrity hold',
+      subject_params: { end: 'aborted by an integrity hold' },
+    };
+
+    expect(reportSubject(report, catalogueOf('de'))).toBe('beendet: beendet by an integrity hold');
   });
 });

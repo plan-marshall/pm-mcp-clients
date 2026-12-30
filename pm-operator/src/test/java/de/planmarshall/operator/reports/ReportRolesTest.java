@@ -11,6 +11,7 @@ package de.planmarshall.operator.reports;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.time.Instant;
 import java.util.Map;
@@ -57,9 +58,10 @@ class ReportRolesTest {
                         """)
     @DisplayName("what the runtime updated by itself is done, and an upgrade that failed is a danger")
     void roleOfAnUpdateWithoutAQuestion(String kind, String result, String expectedRole) {
-        var report = new ReportItem("rep-2", new ReportFrom("system", null, null), ReportKind.fromValue(kind),
-                            kind, Map.of("result", result), null, Instant.parse("2026-12-09T09:00:00Z"), null, null,
-                            null, null, null);
+        var report = new ReportItem("rep-" + Generators.letterStrings(4, 8).next(),
+                            new ReportFrom(Generators.letterStrings(4, 8).next(), null, null),
+                            ReportKind.fromValue(kind), Generators.letterStrings(4, 12).next(),
+                            Map.of("result", result), null, Instant.EPOCH, null, null, null, null, null);
 
         assertEquals(Style.Role.valueOf(expectedRole), ReportRoles.subjectRole(report));
     }

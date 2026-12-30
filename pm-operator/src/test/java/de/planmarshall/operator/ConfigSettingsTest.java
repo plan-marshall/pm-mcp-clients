@@ -289,6 +289,27 @@ class ConfigSettingsTest {
     }
 
     @Test
+    @DisplayName("a consent to update a project's skills that names no project is listed by its wire name, never with a placeholder")
+    void listsAConsentOfAProjectWithoutItsProjectByItsWireName() throws Exception {
+        var withConsent = SETTINGS.replace("\"consents\":[", "\"consents\":[{\"kind\":\"update_project_skill\","
+                            + "\"status\":\"remembered\",\"remember\":true},");
+        fixture.start((request, response) -> {
+            if ("/api/v1/machine/settings".equals(request.target()) && "GET".equals(request.method())) {
+                response.json(200, withConsent);
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        run(context(""), "config", "consents");
+
+        var text = out.toString();
+        assertAll(
+                            () -> assertTrue(text.contains("1) update_project_skill"), text),
+                            () -> assertFalse(text.contains("{project}"), text));
+    }
+
+    @Test
     @DisplayName("documents mode is chosen and recorded")
     void documentsMode() throws Exception {
         settings(200);

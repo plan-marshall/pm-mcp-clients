@@ -247,6 +247,19 @@ class OnboardingRecordsTest {
         }
 
         @Test
+        @DisplayName("gives a kind back as it was read, also where the name differs from the contract's in case")
+        void shouldKeepTheWireNameAsRead() throws Exception {
+            var served = ConsentKind.CHECK_UPDATES.wireValue().toUpperCase(Locale.ROOT);
+
+            var parsed = ConsentRecord.fromJson("{\"kind\":\"" + served + "\",\"status\":\"remembered\"}");
+
+            assertAll(
+                    () -> assertEquals(served, parsed.kind(), "the name a withdrawal sends back"),
+                    () -> assertEquals(served, parsed.toMap().get("kind")),
+                    () -> assertEquals(ConsentKind.CHECK_UPDATES, parsed.knownKind()));
+        }
+
+        @Test
         @DisplayName("refuses a consent that names no kind at all")
         void shouldRefuseAConsentWithoutAKind() {
             assertThrows(IOException.class, () -> ConsentRecord.fromJson("{\"status\":\"remembered\"}"));
@@ -285,8 +298,10 @@ class OnboardingRecordsTest {
                 "de|install_release|PM-MCP ohne Rückfrage aktualisieren"})
         @DisplayName("titles the five consents to updates as the design does, in both languages")
         void shouldTitleTheConsentsToUpdates(String locale, String wire, String title) {
-            assertEquals(title, MessageCatalogue.format(locale, ConsentKind.parse(wire).titleKey(),
-                    Map.of("project", "api-sheriff")));
+            var project = Generators.letterStrings(4, 12).next();
+
+            assertEquals(title.replace("api-sheriff", project),
+                    MessageCatalogue.format(locale, ConsentKind.parse(wire).titleKey(), Map.of("project", project)));
         }
     }
 

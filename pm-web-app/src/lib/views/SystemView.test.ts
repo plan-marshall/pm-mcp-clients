@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import path from 'node:path';
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/svelte';
+import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/svelte';
 import SystemView from './SystemView.svelte';
 import { ruleOf, stylesheetOf } from '../test/stylesheet';
 import { runtimeStore, lifecycleEpochOf, lifecycleFieldsOf } from '../stores/runtime';
@@ -648,6 +648,49 @@ describe('SystemView component', () => {
     );
     await fireEvent.click(screen.getByRole('button', { name: /Upgrade when done/i }));
     expect(upgradeSpy).toHaveBeenCalledWith('0.10.0', 'drain', false);
+  });
+
+  it('takes the choice back when the settings say that the check for a newer version is off', async () => {
+    vi.spyOn(apiClient, 'getSystemSnapshot').mockResolvedValue(mockSnapshot);
+    let answer: (settings: MachineSettingsRecord) => void = () => {};
+    vi.spyOn(apiClient, 'getMachineSettings').mockReturnValue(
+      new Promise<MachineSettingsRecord>((resolve) => {
+        answer = resolve;
+      }),
+    );
+
+    const choice = await openUpgradeChoice();
+    await fireEvent.click(choice);
+    expect(choice).toBeChecked();
+    answer(settingsRemembering([]));
+
+    await waitFor(() => expect(choice).toBeDisabled());
+    expect(choice).not.toBeChecked();
+  });
+
+  it('keeps the answer of the newest read of the settings, also when an older one arrives late', async () => {
+    vi.spyOn(apiClient, 'getSystemSnapshot').mockResolvedValue(mockSnapshot);
+    let answerFirst: (settings: MachineSettingsRecord) => void = () => {};
+    vi.spyOn(apiClient, 'getMachineSettings')
+      .mockReturnValueOnce(
+        new Promise<MachineSettingsRecord>((resolve) => {
+          answerFirst = resolve;
+        }),
+      )
+      .mockResolvedValueOnce(settingsRemembering([]));
+
+    await openUpgradeChoice();
+    await fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
+    await waitFor(() => expect(screen.queryByTestId('upgrade-consent')).toBeNull());
+    await fireEvent.click(screen.getAllByRole('button', { name: /Upgrade/i })[0]);
+    const again = await screen.findByTestId('upgrade-remember');
+    await waitFor(() => expect(again).toBeDisabled());
+    answerFirst(settingsRemembering(['check_updates']));
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(again).toBeDisabled();
   });
 
   it('starts every confirmation with the remember choice unchecked', async () => {

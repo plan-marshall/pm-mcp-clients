@@ -237,7 +237,11 @@ export function consentTitle(
 ): string {
   const key = `common.consent.kind.${consent.kind}`;
   if (!catalogue.has(key)) return consent.kind;
-  return consent.project ? catalogue.t(key, { project: consent.project }) : catalogue.t(key);
+  const title = consent.project
+    ? catalogue.t(key, { project: consent.project })
+    : catalogue.t(key);
+  // A title that still asks for a value names a project the consent does not carry.
+  return /\{\w+\}/.test(title) ? consent.kind : title;
 }
 
 /**

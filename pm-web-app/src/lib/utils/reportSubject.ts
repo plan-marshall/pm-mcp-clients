@@ -4,13 +4,28 @@
  * The runtime serves a report's subject in one language. The client writes it from the report's
  * kind and its values (`subject_params`) with the catalogue text `report.subject.<kind>`, so the
  * list reads in the language the operator chose (reports.adoc, The Subject). The served subject
- * stays where the catalogue has no text for the kind or a value is missing.
+ * stays where the catalogue has no text for the kind or a value is missing, also the value that
+ * chooses the wording of a text (`{result, select, …}`, `{plans, plural, …}`): the client never
+ * writes a guess the report did not make. `ReportItem.localizedSubject` of the contract does the
+ * same for the terminal.
  */
+
+/** The values a text chooses its wording by: `{name, select,` and `{name, plural,`. */
+const SELECTOR = /\{\s*(\w+)\s*,\s*(?:select|plural)\s*,/g;
 
 /** What the subject is read from: the catalogue's lookup and whether it carries a key. */
 export interface SubjectCatalogue {
   t: (key: string, params?: Record<string, string | number>) => string;
   has: (key: string) => boolean;
+}
+
+/**
+ * @param template a text of the catalogue, as it stands before its values are filled in
+ * @param params the values the report carries
+ * @returns whether every value the text chooses its wording by is among them
+ */
+function choosesByKnownValues(template: string, params: Record<string, string | number>): boolean {
+  return [...template.matchAll(SELECTOR)].every(([, name]) => name !== undefined && name in params);
 }
 
 /** The members of a report its subject is written from. */
@@ -34,7 +49,11 @@ const OUTCOME_SPOKEN = spokenTokens([
 ]);
 
 /** The spoken phrases of an epic's end on the wire and the catalogue branch each selects. */
-const END_SPOKEN = spokenTokens(['completed', 'cancelled', 'released']);
+const END_SPOKEN: ReadonlyArray<[string, string]> = [
+  ...spokenTokens(['completed', 'cancelled', 'released']),
+  // The wire names an abort by an integrity hold; the catalogue has no branch of its own for it.
+  ['aborted', 'other'],
+];
 
 /** The value a kind carries as a spoken phrase, with the catalogue text that writes it. */
 const BRANCHED: Readonly<
@@ -117,6 +136,8 @@ export function reportSubject(report: SubjectSource, catalogue: SubjectCatalogue
   const key = `report.subject.${kind.replaceAll('.', '_')}`;
   if (!kind || !report.subject_params || !catalogue.has(key)) return served;
   const params = plainParams(report.subject_params);
+  // Read without values, the text shows what it chooses its wording by.
+  if (!choosesByKnownValues(catalogue.t(key), params)) return served;
   localizeBranched(kind, params, catalogue);
   localizeChannel(params, catalogue);
   const written = catalogue.t(key, params);
