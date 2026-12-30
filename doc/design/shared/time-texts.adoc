@@ -13,7 +13,7 @@ Status: `AGREED`. A part of link:time.adoc[The Time of a Plan], where each of th
 [#texts]
 == Texts to Add
 
-The words of link:time.adoc#parts[the parts] are keys of the area `common`, one per part and both clients: `common.time.now.<group>`, `common.time.past.<group>` and `common.time.about.<group>`; those of link:time.adoc#sentence[the sentence] are `common.time.state.<case>`. A key has one text; where it opens a line of its own, as in the head of a plan, or heads a column, the client writes its first letter as a capital. `common.time.wait.*` names what one wait waits for, in the details of a plan and in the list of the longest waits: a question by its own text, a wait without a text here by the word of its part. `other_plan` stands for both reasons of the part `other_work`, the turn to merge (`merge_mutex`) and a plan that must end first (`prerequisite`), here and in `common.time.unrecorded`, where it is named once. The names in `common.time.unrecorded` are joined as in a sentence (`CI and reviewers`).
+The words of link:time.adoc#parts[the parts] are keys of the area `common`, one per part and both clients: `common.time.now.<group>`, `common.time.past.<group>` and `common.time.about.<group>`; those of link:time.adoc#sentence[the sentence] are `common.time.state.<case>`. A key has one text; where it opens a line of its own, as in the head of a plan, or heads a column, the client writes its first letter as a capital. `common.time.wait.*` names what one wait waits for, in the details of a plan and in the list of the longest waits: a question by its own text, a wait without a text here by the word of its part. `other_plan` stands for both reasons of the part `other_work`, the turn to merge (`merge_mutex`) and a plan that must end first (`prerequisite`), here and in `common.time.unrecorded`, where it is named once. The names in `common.time.unrecorded` are joined as in a sentence (`CI and reviewers`); `build` names a build of plan-marshall's own (`build`) and `hold` both holds (`integrity_hold`, `condition_hold`) whose record is missing. A paused plan is _pausiert_ in German; _aufgehalten_ stays the word of a hold.
 
 [cols="2,3,3",options="header"]
 |===
@@ -125,11 +125,11 @@ The words of link:time.adoc#parts[the parts] are keys of the area `common`, one 
 
 |`common.time.also_paused.short`
 |also paused
-|auch angehalten
+|auch pausiert
 
 |`common.time.also_paused`
 |Also paused for {duration}. Your answer alone does not start it.
-|Auch seit {duration} angehalten. Deine Antwort allein startet ihn nicht.
+|Auch seit {duration} pausiert. Deine Antwort allein startet ihn nicht.
 
 |`common.time.wait.ci`
 |CI{number, select, none {} other { of #{number}}}
@@ -190,6 +190,14 @@ The words of link:time.adoc#parts[the parts] are keys of the area `common`, one 
 |`common.time.unrecorded.provider`
 |the limit of a provider
 |das Limit eines Providers
+
+|`common.time.unrecorded.build`
+|builds
+|Builds
+
+|`common.time.unrecorded.hold`
+|a hold
+|ein Hemmnis
 
 |`common.time.nothing_recorded`
 |where the time went was not recorded

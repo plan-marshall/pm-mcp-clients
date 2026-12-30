@@ -14,14 +14,21 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import de.cuioss.test.generator.Generators;
+import de.cuioss.test.generator.junit.EnableGeneratorController;
+import java.util.Locale;
+
 import de.planmarshall.api.display.Display;
 import de.planmarshall.api.process.LeafTask;
 import de.planmarshall.api.process.ProcessTokens;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 @DisplayName("PlanViewFormatting")
+@EnableGeneratorController
 class PlanViewFormattingTest {
 
     @Test
@@ -33,6 +40,33 @@ class PlanViewFormattingTest {
                             () -> assertEquals("a b", PlanViewFormatting.clean("a\nb")),
                             () -> assertEquals("x", PlanViewFormatting.clean("  x  "))
         );
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '|', textBlock = """
+                        other_lane | the planning lane this plan did not take | die Lane, die dieser Plan nicht nahm
+                        merge_by_operator | you merge this plan yourself | du mergst diesen Plan selbst
+                        no_code_delta | the plan changed no code | der Plan \u00e4nderte keinen Code
+                        """)
+    @DisplayName("a reason a part is not in the plan reads as the catalogue's words in English and German")
+    void pruneReasonWords(String wire, String english, String german) {
+        assertAll(
+                            () -> assertEquals(english, PlanViewFormatting.pruneReason("en", wire)),
+                            () -> assertEquals(german, PlanViewFormatting.pruneReason("de", wire)),
+                            () -> assertEquals(english, PlanViewFormatting.pruneReason("en", "\u001B[33m" + wire + "\u001B[0m")));
+    }
+
+    @Test
+    @DisplayName("a reason this client does not know keeps the runtime's text, and no reason reads as none")
+    void pruneReasonUnknown() {
+        var first = Generators.letterStrings(4, 9).next().toLowerCase(Locale.ROOT);
+        var second = Generators.letterStrings(13, 17).next().toLowerCase(Locale.ROOT);
+
+        assertAll(
+                            () -> assertEquals(first + " " + second, PlanViewFormatting.pruneReason("en", first + "_" + second)),
+                            () -> assertEquals(first + " " + second, PlanViewFormatting.pruneReason("de", first + "_" + second)),
+                            () -> assertEquals("", PlanViewFormatting.pruneReason("en", null)),
+                            () -> assertEquals("", PlanViewFormatting.pruneReason("en", "  ")));
     }
 
     @Test

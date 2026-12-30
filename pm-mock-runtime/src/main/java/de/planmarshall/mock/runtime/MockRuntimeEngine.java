@@ -8322,7 +8322,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 fixRelayChangeMap,
                 null,
                 null,
-                new ChangeSize(12, 340, 27, 2)
+                new ChangeSize(12, 340, 27, 2), null
         ));
 
         keepCompletionReport(null, new PlanCompletionReport(

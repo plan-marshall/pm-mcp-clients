@@ -2758,8 +2758,8 @@ class MockRuntimeEngineTest {
         var failure = assertThrows(IllegalStateException.class, () -> engine.switchScenario(brokenName));
 
         assertAll(
-                () -> assertEquals("facts.runtime.control.epics.offline-bookings.resource.time must be an object",
-                        failure.getMessage()),
+                () -> assertEquals("Malformed facts.runtime.control.epics.offline-bookings.resource: "
+                        + "Member time must be an object in EpicResource", failure.getMessage()),
                 () -> assertEquals(before, engine.currentScenario().name(), "the refused switch changes nothing"));
     }
 
@@ -2774,7 +2774,8 @@ class MockRuntimeEngineTest {
         var failure = assertThrows(IllegalStateException.class, () -> engine.switchScenario(brokenName));
 
         assertAll(
-                () -> assertEquals("facts.runtime.completion_reports.time must be an object", failure.getMessage()),
+                () -> assertEquals("Malformed facts.runtime.completion_reports: "
+                        + "Member time must be an object in PlanCompletionReport", failure.getMessage()),
                 () -> assertEquals(before, engine.currentScenario().name(), "the refused switch changes nothing"));
     }
 

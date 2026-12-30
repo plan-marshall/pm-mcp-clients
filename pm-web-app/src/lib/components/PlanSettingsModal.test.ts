@@ -59,9 +59,9 @@ describe('PlanSettingsModal component', () => {
 
     const save = screen.getByTestId('settings-save');
     expect(save).toHaveAttribute('aria-disabled', 'true');
-    expect(document.getElementById(save.getAttribute('aria-describedby') as string)).toHaveTextContent(
-      'Change a value first.',
-    );
+    expect(
+      document.getElementById(save.getAttribute('aria-describedby') as string),
+    ).toHaveTextContent('Change a value first.');
   });
 
   it('shows the reason beside the grey Save, in a row of acts that wraps (WR2-111)', () => {
@@ -72,7 +72,10 @@ describe('PlanSettingsModal component', () => {
     expect(reason).toHaveClass('btn-reason');
     expect(save.nextElementSibling).toBe(reason);
 
-    const acts = ruleOf(stylesheetOf(path.resolve(__dirname, 'PlanSettingsModal.svelte')), '.settings-modal__actions');
+    const acts = ruleOf(
+      stylesheetOf(path.resolve(__dirname, 'PlanSettingsModal.svelte')),
+      '.settings-modal__actions',
+    );
     expect(acts).toContain('flex-wrap: wrap');
     expect(acts).toContain('align-items: center');
   });
@@ -230,6 +233,37 @@ describe('PlanSettingsModal component', () => {
     expect(screen.getByTestId('settings-save')).toHaveAttribute('aria-disabled', 'true');
   });
 
+  it('does not keep an applied inherit pending when the record is read again before the answer', async () => {
+    const view = render(PlanSettingsModal, {
+      props: { planId: 'fix-relay', settings, open: true },
+    });
+    const onApply = vi.fn(async () => {
+      // The write refreshed the record before its answer arrived: the inherited value is in force.
+      await view.rerender({
+        settings: {
+          ...settings,
+          revision: 8,
+          values: settings.values.map((entry) =>
+            entry.aspect === 'role.implement'
+              ? { ...entry, value: 'Claude Code - opus-4.5', origin: 'machine' }
+              : entry,
+          ),
+        },
+      });
+      return true;
+    });
+    await view.rerender({ onApply });
+
+    await fireEvent.click(screen.getByTestId('settings-inherit-role.implement'));
+    await fireEvent.click(screen.getByTestId('settings-save'));
+
+    await waitFor(() => expect(onApply).toHaveBeenCalledOnce());
+    await waitFor(() =>
+      expect(screen.getByTestId('settings-save')).toHaveAttribute('aria-disabled', 'true'),
+    );
+    expect(screen.queryByTestId('settings-changed-role.implement')).toBeNull();
+  });
+
   it('does not keep an applied inherit pending', async () => {
     const onApply = vi.fn().mockResolvedValue(true);
     const { rerender } = render(PlanSettingsModal, {
@@ -301,35 +335,39 @@ describe('PlanSettingsModal component', () => {
       expect(screen.getByTestId('settings-changed-landing')).toBeInTheDocument();
     });
 
-    it('closes without a question and without touching the values while a save is under way', async () => {
+    it('stays open until a save of two fields has settled, and sends the values that were submitted', async () => {
       const onClose = vi.fn();
+      const answers: Array<(applied: boolean) => void> = [];
+      const onApply = vi.fn(() => new Promise<boolean>((resolve) => answers.push(resolve)));
       render(PlanSettingsModal, {
-        props: { planId: 'fix-relay', settings, open: true, onClose, busy: true },
+        props: { planId: 'fix-relay', settings, open: true, onClose, onApply },
       });
       await changeLanding();
+      await fireEvent.change(screen.getByTestId('settings-value-method'), {
+        target: { value: 'method.tests-after' },
+      });
+      await fireEvent.click(screen.getByTestId('settings-save'));
+      await waitFor(() => expect(onApply).toHaveBeenCalledTimes(1));
 
+      // The first write is under way: the dialogue does not close, and asks nothing.
       await fireEvent.keyDown(window, { key: 'Escape' });
-
-      await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+      await fireEvent.click(screen.getByTestId('settings-close-button'));
+      expect(onClose).not.toHaveBeenCalled();
       expect(screen.queryByTestId('unsaved-changes-dialog')).toBeNull();
-      // The save that runs reads these values: closing does not put the recorded ones back.
-      expect(screen.getByTestId('settings-value-landing')).toHaveValue('landing.main');
-    });
+      expect(screen.getByTestId('settings-close-button')).toBeDisabled();
 
-    it('opens again without the value of a save that ended refused after the dialogue closed', async () => {
-      const view = render(PlanSettingsModal, {
-        props: { planId: 'fix-relay', settings, open: true, onClose: vi.fn(), busy: true },
-      });
-      await changeLanding();
-      await fireEvent.keyDown(window, { key: 'Escape' });
-      await view.rerender({ open: false });
+      answers[0](true);
+      await waitFor(() => expect(onApply).toHaveBeenCalledTimes(2));
+      expect(onApply).toHaveBeenLastCalledWith(
+        expect.objectContaining({ aspect: 'method', value: 'method.tests-after' }),
+      );
+      answers[1](false);
 
-      // The save ends without having applied the value: the record still names the old one.
-      await view.rerender({ busy: false });
-      await view.rerender({ open: true });
-
-      expect(screen.getByTestId('settings-value-landing')).toHaveValue('landing.pull-request');
-      expect(screen.queryByTestId('settings-changed-landing')).toBeNull();
+      // The second write was refused: the value is still pending, and closing asks about it.
+      await waitFor(() => expect(screen.getByTestId('settings-close-button')).toBeEnabled());
+      await fireEvent.click(screen.getByTestId('settings-close-button'));
+      expect(await screen.findByTestId('unsaved-changes-dialog')).toBeInTheDocument();
+      expect(onClose).not.toHaveBeenCalled();
     });
 
     it('asks before Close closes it, and closes without the change once leaving is confirmed', async () => {
@@ -375,7 +413,9 @@ describe('PlanSettingsModal component', () => {
 
   it('keeps a Close when the settings read failed', async () => {
     const onClose = vi.fn();
-    render(PlanSettingsModal, { props: { planId: 'fix-relay', settings: null, open: true, onClose } });
+    render(PlanSettingsModal, {
+      props: { planId: 'fix-relay', settings: null, open: true, onClose },
+    });
 
     const close = screen.getByTestId('settings-close-button');
     await fireEvent.click(close);

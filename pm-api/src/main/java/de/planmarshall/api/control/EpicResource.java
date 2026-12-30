@@ -20,6 +20,7 @@ import org.jspecify.annotations.Nullable;
 import de.planmarshall.api.identity.IdentityMark;
 import de.planmarshall.api.json.JsonFormatException;
 import de.planmarshall.api.json.JsonTree;
+import de.planmarshall.api.time.EpicTime;
 
 /**
  * An epic as a resource (UC-CTL-2, UC-CTL-3, UC-PLN-5; specification <em>The Epic as a
@@ -49,6 +50,7 @@ import de.planmarshall.api.json.JsonTree;
  * @param events           the epic's history, newest first
  * @param mark             the epic's identity mark, or {@code null} when the runtime sends none
  * @param projectMark      the project's identity mark, or {@code null} when the runtime sends none
+ * @param time             the epic's time ({@code time}, PM-WF-14), or {@code null} when the runtime sends none
  */
 public record EpicResource(
         String epicId,
@@ -69,7 +71,8 @@ public record EpicResource(
         EpicTokens tokens,
         List<EpicEvent> events,
         @Nullable IdentityMark mark,
-        @Nullable IdentityMark projectMark
+        @Nullable IdentityMark projectMark,
+        @Nullable EpicTime time
 ) {
 
     private static final String STATE_RUNNING = "running";
@@ -142,6 +145,9 @@ public record EpicResource(
         map.put("events", events.stream().map(EpicEvent::toMap).toList());
         IdentityMark.write(map, IdentityMark.MEMBER, mark);
         IdentityMark.write(map, IdentityMark.PROJECT_MEMBER, projectMark);
+        if (time != null) {
+            map.put(EpicTime.MEMBER, time.toMap());
+        }
         return map;
     }
 
@@ -185,7 +191,8 @@ public record EpicResource(
                 tokens(map.get("tokens")),
                 readEvents(map),
                 IdentityMark.fromValue(map.get(IdentityMark.MEMBER)),
-                IdentityMark.fromValue(map.get(IdentityMark.PROJECT_MEMBER)));
+                IdentityMark.fromValue(map.get(IdentityMark.PROJECT_MEMBER)),
+                EpicTime.of(map, "EpicResource"));
     }
 
     /**
