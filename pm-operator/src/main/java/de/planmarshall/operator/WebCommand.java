@@ -77,6 +77,7 @@ public final class WebCommand implements Callable<Integer> {
     private static final String ENABLED = "enabled";
     private static final String POSITION = "position";
     private static final String COUNT = "count";
+    private static final String ROW_PLAIN = "operator.devices.row_plain";
     private static final String PORT = "port";
     /** The network listener's state where the status cannot be read: never drawn as on. */
     private static final String LISTENER_UNKNOWN = "unknown";
@@ -762,9 +763,9 @@ public final class WebCommand implements Callable<Integer> {
             for (var row : rows) {
                 var index = AsciiOutput.padLeft(out, String.valueOf(heads.size() + 1), indexWidth);
                 var label = AsciiOutput.pad(out, row.label(), labelWidth);
-                heads.add(MessageCatalogue.format(locale, "operator.devices.row_plain",
+                heads.add(MessageCatalogue.format(locale, ROW_PLAIN,
                                     Map.of(INDEX, index, LABEL, label, "id", row.id())));
-                var head = MessageCatalogue.format(locale, "operator.devices.row_plain",
+                var head = MessageCatalogue.format(locale, ROW_PLAIN,
                                     Map.of(INDEX, index, LABEL, label, "id", AsciiOutput.pad(out, row.id(), idWidth)));
                 whole.add(row.paired() == null ? heads.getLast()
                                     : head + COLUMN_GAP + when(out, row, pairedWidth));
@@ -772,7 +773,7 @@ public final class WebCommand implements Callable<Integer> {
             int columns = AsciiOutput.wrapColumns(out);
             boolean hanging = columns > 0 && whole.stream().anyMatch(line -> AsciiOutput.cells(out, line) > columns);
             // Below the label: behind the indentation, the number and its bracket.
-            var below = " ".repeat(AsciiOutput.cells(out, MessageCatalogue.format(locale, "operator.devices.row_plain",
+            var below = " ".repeat(AsciiOutput.cells(out, MessageCatalogue.format(locale, ROW_PLAIN,
                                 Map.of(INDEX, " ".repeat(indexWidth), LABEL, "", "id", "")).stripTrailing()) + 1);
             for (int index = 0; index < rows.size(); index++) {
                 var row = rows.get(index);
