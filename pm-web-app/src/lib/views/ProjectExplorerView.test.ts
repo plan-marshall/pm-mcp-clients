@@ -2732,6 +2732,96 @@ describe('the one project page', () => {
     expect(screen.getByTestId('setting-input-branch_prefix')).toHaveValue('fix/');
   });
 
+  /**
+   * Gives up the text of one value for the other client's while the read after it fails: saves the
+   * value into a conflict and chooses to keep the current one.
+   *
+   * @param aspect the value
+   * @param current the value the other client gave it
+   */
+  async function keepWithoutReread(aspect: string, current: string): Promise<void> {
+    vi.mocked(apiClient.saveProjectSettings).mockResolvedValueOnce({
+      applied: false,
+      conflict: true,
+      revision: 9,
+      current_value: current,
+    });
+    await fireEvent.click(screen.getByTestId(`save-setting-${aspect}`));
+    const conflict = await screen.findByTestId('project-conflict');
+    await fireEvent.click(within(conflict).getByTestId('project-conflict-keep'));
+    await screen.findByTestId('setup-refresh-retry');
+  }
+
+  it('owes every settled value its field, not the last one alone, when another value is saved before the read succeeds (bot 1, review 1)', async () => {
+    vi.mocked(apiClient.getProjectSettings)
+      .mockResolvedValueOnce(twoValues('landing.main', 'feature/', 7))
+      .mockRejectedValueOnce(new Error('unreadable'))
+      .mockResolvedValueOnce(twoValues('landing.pull-request', 'fix/', 10));
+    onSetupTab();
+    render(ProjectExplorerView);
+    await fireEvent.input(await screen.findByTestId('setting-input-branch_prefix'), {
+      target: { value: 'fix/' },
+    });
+    await fireEvent.change(screen.getByTestId('setting-input-landing'), {
+      target: { value: 'landing.files' },
+    });
+    await keepWithoutReread('landing', 'landing.pull-request');
+
+    await fireEvent.click(screen.getByTestId('save-setting-branch_prefix'));
+
+    // The text given up for landing is not typed again by the save of another value.
+    await waitFor(() =>
+      expect(screen.getByTestId('setting-input-landing')).toHaveValue('landing.pull-request'),
+    );
+    expect(screen.getByTestId('setting-input-branch_prefix')).toHaveValue('fix/');
+  });
+
+  it('keeps what is typed into a settled value after its read failed: it is a new edit (bot 1, review 2)', async () => {
+    vi.mocked(apiClient.getProjectSettings)
+      .mockResolvedValueOnce(twoValues('landing.main', 'feature/', 7))
+      .mockRejectedValueOnce(new Error('unreadable'))
+      .mockResolvedValueOnce(twoValues('landing.main', 'release/', 9));
+    onSetupTab();
+    render(ProjectExplorerView);
+    await fireEvent.input(await screen.findByTestId('setting-input-branch_prefix'), {
+      target: { value: 'fix/' },
+    });
+    await keepWithoutReread('branch_prefix', 'release/');
+
+    await fireEvent.input(screen.getByTestId('setting-input-branch_prefix'), {
+      target: { value: 'hotfix/' },
+    });
+    await fireEvent.click(screen.getByTestId('setup-refresh-retry'));
+
+    await waitFor(() => expect(apiClient.getProjectSettings).toHaveBeenCalledTimes(3));
+    await waitFor(() => expect(screen.queryByTestId('setup-refresh-retry')).toBeNull());
+    expect(screen.getByTestId('setting-input-branch_prefix')).toHaveValue('hotfix/');
+  });
+
+  it('keeps the other edits and the settled value through a Try again that fails as well (bot 1, review 3)', async () => {
+    vi.mocked(apiClient.getProjectSettings)
+      .mockResolvedValueOnce(twoValues('landing.main', 'feature/', 7))
+      .mockRejectedValueOnce(new Error('unreadable'))
+      .mockRejectedValueOnce(new Error('unreadable'))
+      .mockResolvedValueOnce(twoValues('landing.pull-request', 'feature/', 9));
+    onSetupTab();
+    render(ProjectExplorerView);
+    await fireEvent.input(await screen.findByTestId('setting-input-branch_prefix'), {
+      target: { value: 'fix/' },
+    });
+    await fireEvent.change(screen.getByTestId('setting-input-landing'), {
+      target: { value: 'landing.files' },
+    });
+    await keepWithoutReread('landing', 'landing.pull-request');
+
+    await fireEvent.click(screen.getByTestId('setup-refresh-retry'));
+    const unread = await screen.findByTestId('setup-values-unread');
+    await fireEvent.click(within(unread).getByRole('button', { name: 'Try again' }));
+
+    expect(await screen.findByTestId('setting-input-landing')).toHaveValue('landing.pull-request');
+    expect(screen.getByTestId('setting-input-branch_prefix')).toHaveValue('fix/');
+  });
+
   it('lets the column scroll the project page: the page is not sticky and has no scroll of its own (WR2-153, style source)', () => {
     const sheet = stylesheetOf(path.resolve(__dirname, 'ProjectExplorerView.svelte'));
 

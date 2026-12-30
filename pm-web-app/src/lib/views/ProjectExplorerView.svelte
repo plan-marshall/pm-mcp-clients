@@ -194,10 +194,17 @@
   let savingAspects = $state<string[]>([]);
   let settingsConflict = $state<ProjectSettingsConflict | null>(null);
   /**
-   * The value that was settled (saved, or given up for the other client's) while the read after it
-   * failed: its field still takes the stored value at the next read that succeeds.
+   * The values that were settled (saved, or given up for the other client's) while the read after
+   * them failed: each field still takes the stored value at the next read that succeeds, unless
+   * the operator typed into it again meanwhile.
    */
-  let owedField: string | null = null;
+  const owedFields = new Set<string>();
+  /**
+   * The values as they were last read: what the fields were typed over. It outlives a read that
+   * fails, which takes `settings` away, so the edits are still told from the stored values at the
+   * read that succeeds, after any number of failures.
+   */
+  let settingsBase: ProjectSettingsRecord | null = null;
   /** A write that landed while the panel could not read its values again: a refresh failure only. */
   let settingsRefreshError = $state<string | null>(null);
 
@@ -390,7 +397,8 @@
     showEnded = wantedEnded;
     pendingEnded = null;
     settings = null;
-    owedField = null;
+    settingsBase = null;
+    owedFields.clear();
     settingsDrafts = {};
     settingsConflict = null;
     settingsError = '';
@@ -457,11 +465,7 @@
     try {
       const loaded = await apiClient.getProjectSettings(projectId);
       if (generation !== setupGeneration) return;
-      // The fields first, against the record they were typed over: read the other way round, every
-      // field would differ from the value just read and count as typed.
-      settingsDrafts = draftsOf(loaded, owedField);
-      settings = loaded;
-      owedField = null;
+      takeValues(loaded);
     } catch (err: unknown) {
       if (generation !== setupGeneration) return;
       settings = null;
@@ -967,13 +971,11 @@
   async function readValuesAgain(projectId: string, settled: string | null): Promise<void> {
     const generation = pageGeneration;
     // The settled value is owed its field until a read succeeds, also the one of Try again.
-    owedField = settled ?? owedField;
+    if (settled !== null) owedFields.add(settled);
     try {
       const refreshed = await apiClient.getProjectSettings(projectId);
       if (generation !== pageGeneration) return;
-      settingsDrafts = draftsOf(refreshed, owedField);
-      settings = refreshed;
-      owedField = null;
+      takeValues(refreshed);
     } catch {
       if (generation === pageGeneration) {
         settingsRefreshError = $t('project.settings.refresh_failed');
@@ -986,21 +988,53 @@
    * has not saved keeps its text: each row has its own _Save_, so several open changes are the
    * ordinary case, and settling one value never discards the others.
    *
+   * A settled value's field takes the stored value whatever it held.
+   *
    * @param loaded the record as it was read
-   * @param settled the aspect whose field takes the stored value whatever it held, or `null`
    * @returns the text of each field
    */
-  function draftsOf(loaded: ProjectSettingsRecord, settled: string | null): Record<string, string> {
-    const stored = new Map((settings?.values ?? []).map((value) => [value.aspect, value.value ?? '']));
+  function draftsOf(loaded: ProjectSettingsRecord): Record<string, string> {
+    const stored = new Map(
+      (settingsBase?.values ?? []).map((value) => [value.aspect, value.value ?? '']),
+    );
     const drafts: Record<string, string> = {};
     for (const value of loaded.values) {
       const typed = settingsDrafts[value.aspect];
       const before = stored.get(value.aspect);
       const changed =
-        value.aspect !== settled && typed !== undefined && before !== undefined && typed !== before;
+        !owedFields.has(value.aspect) &&
+        typed !== undefined &&
+        before !== undefined &&
+        typed !== before;
       drafts[value.aspect] = changed ? typed : (value.value ?? '');
     }
     return drafts;
+  }
+
+  /**
+   * Takes a record of values that was just read: the fields first, against the record they were
+   * typed over (read the other way round, every field would differ from the value just read and
+   * count as typed), then the record, which owes no field anything any more.
+   *
+   * @param loaded the record as it was read
+   */
+  function takeValues(loaded: ProjectSettingsRecord): void {
+    settingsDrafts = draftsOf(loaded);
+    settings = loaded;
+    settingsBase = loaded;
+    owedFields.clear();
+  }
+
+  /**
+   * Notes what the operator put into a value's field. Into a settled value whose read failed it is
+   * a new edit, kept like any other.
+   *
+   * @param aspect the value
+   * @param text the field's text
+   */
+  function typeValue(aspect: string, text: string): void {
+    owedFields.delete(aspect);
+    settingsDrafts = { ...settingsDrafts, [aspect]: text };
   }
 
   /**
@@ -2113,8 +2147,7 @@
                           id="setting-{value.aspect}"
                           options={choices.map((option) => ({ value: option, label: option }))}
                           value={settingsDrafts[value.aspect] ?? ''}
-                          onchange={(next) =>
-                            (settingsDrafts = { ...settingsDrafts, [value.aspect]: next })}
+                          onchange={(next) => typeValue(value.aspect, next)}
                           testid="setting-input-{value.aspect}"
                         />
                       {:else}
@@ -2125,10 +2158,10 @@
                           id="setting-{value.aspect}"
                           value={settingsDrafts[value.aspect] ?? ''}
                           oninput={(event) =>
-                            (settingsDrafts = {
-                              ...settingsDrafts,
-                              [value.aspect]: (event.currentTarget as HTMLInputElement).value,
-                            })}
+                            typeValue(
+                              value.aspect,
+                              (event.currentTarget as HTMLInputElement).value,
+                            )}
                           testid="setting-input-{value.aspect}"
                         />
                       {/if}

@@ -465,16 +465,21 @@
   }
 
   /**
-   * The three actions of a project the ready card offers (`project-onboarding.adoc`, ✓ Ready): the
-   * ones the project's row offers for a ready project, with the roles of that table.
+   * What each action of the ready card does (`project-onboarding.adoc`, ✓ Ready), as the project's
+   * row does it. The card draws the acts of a ready project that stand here, with the labels and
+   * roles of the row's table, and no other: an act the table gains is not drawn before it has its
+   * handler, and the view's test names every visible act of the table that has none.
    */
-  const READY_ROLES: ReadonlySet<string> = new Set(['primary', 'secondary']);
+  const READY_HANDLERS: Readonly<Record<string, (project: string) => void>> = {
+    // The project's page opens on its running work.
+    open_running_work: (project) => navigateTo('project', { projectId: project }),
+    add_plan: (project) => openStartWork(project, 'plan'),
+    add_epic: (project) => openStartWork(project, 'epic'),
+  };
 
   const readyActs = $derived<ActionBarAct[]>(
     actsFor('project', 'ready')
-      // The acts the table shows in the bar itself, never the ones behind its menu: the card names
-      // no act of its own, so it cannot drift from the table.
-      .filter((act) => READY_ROLES.has(act.role) && !act.destructive)
+      .filter((act) => Object.hasOwn(READY_HANDLERS, act.id))
       .map((act) => ({
         id: act.id,
         label: $t(act.labelKey),
@@ -484,18 +489,13 @@
   );
 
   /**
-   * Runs one of the ready card's actions, as the project's row runs it.
+   * Runs one of the ready card's actions; an act without a handler runs nothing.
    *
    * @param act the act chosen
    */
   function runReadyAct(act: string): void {
-    if (!activeProjectId) return;
-    if (act === 'add_plan' || act === 'add_epic') {
-      openStartWork(activeProjectId, act === 'add_epic' ? 'epic' : 'plan');
-      return;
-    }
-    // The project's page opens on its running work.
-    navigateTo('project', { projectId: activeProjectId });
+    if (!activeProjectId || !Object.hasOwn(READY_HANDLERS, act)) return;
+    READY_HANDLERS[act]?.(activeProjectId);
   }
 
   /**
@@ -603,7 +603,6 @@
         if (answer?.state === COMPLETED_STATE) {
           run = completedRunOf(answer, sent);
           beingAdded = null;
-          markTouched = false;
           return;
         }
         // The mark was recorded with the identity: it is no unsent change any more.

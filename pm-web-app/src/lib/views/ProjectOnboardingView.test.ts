@@ -7,6 +7,7 @@ import { render, screen, fireEvent, waitFor, within } from '@testing-library/sve
 import ProjectOnboardingView from './ProjectOnboardingView.svelte';
 import { blockOf, ruleOf, stylesheetOf } from '../test/stylesheet';
 import { reportBox } from '../test/resizeObserver';
+import { actsFor } from '../actions/byState';
 import { apiClient, type ProjectExplorer, type ProjectOnboardingState } from '../api/client';
 import { currentLocale, messagesStore } from '../i18n';
 import { navigateTo, runtimeStore } from '../stores/runtime';
@@ -1556,6 +1557,21 @@ describe('ProjectOnboardingView component', () => {
       expect(screen.queryByText(/step 10 of 10/)).toBeNull();
     });
 
+    it('draws every act a ready project shows in its bar, so none of the table is left without its handler', async () => {
+      await recordTheIdentity({ ...COMPLETED, project_id: 'cui-parent' });
+      const card = await screen.findByTestId('project-onboarding-complete');
+
+      const visible = actsFor('project', 'ready').filter(
+        (act) => act.role === 'primary' || act.role === 'secondary',
+      );
+
+      expect(visible.length).toBeGreaterThan(0);
+      for (const act of visible) {
+        // An act the table gains is drawn only once the card can run it: this names it.
+        expect(within(card).queryByTestId(`action-${act.id}`), act.id).not.toBeNull();
+      }
+    });
+
     it('offers the three actions of the project, as its row does, with one main act', async () => {
       await recordTheIdentity({ ...COMPLETED, project_id: 'cui-parent' });
 
@@ -2177,6 +2193,132 @@ describe('ProjectOnboardingView component', () => {
       await fireEvent.click(screen.getByTestId('project-identity-save'));
       await waitFor(() => expect(byHref).toHaveBeenCalledTimes(1));
       await waitFor(() => expect(leavingAsks()).toBe(false));
+    });
+
+    /** Shows the identity step of a run being added with its mark proposed. */
+    async function markProposed(): Promise<void> {
+      vi.spyOn(apiClient, 'getProjectExplorer').mockResolvedValue(EXPLORER_WITH_MARKS);
+      vi.spyOn(apiClient, 'getIdentityMarkProposal').mockResolvedValue({
+        letters: 'CP',
+        colour: 'lagoon',
+      });
+      render(ProjectOnboardingView, { onboardingId: 'ent-cui' });
+      await waitFor(() => expect(lettersField()).toHaveValue('CP'));
+    }
+
+    it('counts a glyph picked for the mark as a change, as a colour', async () => {
+      await markProposed();
+
+      await fireEvent.click(screen.getByRole('radio', { name: 'Glyph' }));
+      await fireEvent.click(screen.getByRole('radio', { name: 'Kite' }));
+
+      await waitFor(() => expect(leavingAsks()).toBe(true));
+    });
+
+    it('still asks about a changed mark after its save failed', async () => {
+      const byHref = vi.spyOn(apiClient, 'actByHref').mockRejectedValue(new Error('boom'));
+      await markProposed();
+      await fireEvent.click(screen.getByRole('radio', { name: 'Plum' }));
+
+      await fireEvent.click(screen.getByTestId('project-identity-save'));
+      await waitFor(() => expect(byHref).toHaveBeenCalledTimes(1));
+      await waitFor(() =>
+        expect(screen.getByTestId('project-identity-save')).not.toHaveAttribute('aria-busy'),
+      );
+
+      expect(leavingAsks()).toBe(true);
+    });
+
+    /** Shows the identity step of an enrolled project that holds a mark. */
+    async function enrolledAtIdentity(): Promise<void> {
+      vi.spyOn(apiClient, 'getProjectOnboarding').mockResolvedValue({
+        ...RUN,
+        step: 2,
+        state: 'project.identity',
+        links: {},
+      });
+      vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue({
+        project_id: 'pm-mcp-clients',
+        display_name: 'pm-mcp-clients',
+        epics: [],
+        mark: { letters: 'CL', colour: 'indigo' },
+      } as never);
+      vi.spyOn(apiClient, 'getProjectExplorer').mockResolvedValue(EXPLORER_WITH_MARKS);
+      render(ProjectOnboardingView, { projectId: 'pm-mcp-clients' });
+      await waitFor(() => expect(lettersField()).toHaveValue('CL'));
+    }
+
+    it('still asks about a changed mark after the step refused its pair', async () => {
+      const step = vi.spyOn(apiClient, 'stepProjectOnboarding').mockResolvedValue({
+        error: 'identity_mark_in_use',
+        holder: 'pm-mcp-core',
+        pair: 'CR',
+        free_pairs: ['CI'],
+      } as never);
+      await enrolledAtIdentity();
+      await fireEvent.input(lettersField(), { target: { value: 'cr' } });
+
+      await fireEvent.click(screen.getByTestId('project-identity-save'));
+      await waitFor(() => expect(step).toHaveBeenCalledTimes(1));
+      await screen.findByRole('alert');
+
+      expect(leavingAsks()).toBe(true);
+    });
+
+    it('no longer asks about the mark once the step of an enrolled project recorded it, also where the run stays at the step', async () => {
+      const step = vi.spyOn(apiClient, 'stepProjectOnboarding').mockResolvedValue({
+        ...RUN,
+        step: 2,
+        state: 'project.identity',
+        links: {},
+      });
+      await enrolledAtIdentity();
+      await fireEvent.click(screen.getByRole('radio', { name: 'Plum' }));
+      await waitFor(() => expect(leavingAsks()).toBe(true));
+
+      await fireEvent.click(screen.getByTestId('project-identity-save'));
+      await waitFor(() => expect(step).toHaveBeenCalledTimes(1));
+
+      await waitFor(() => expect(leavingAsks()).toBe(false));
+    });
+
+    it('does not carry a changed mark over to another run the page is given', async () => {
+      vi.spyOn(apiClient, 'getEntry').mockResolvedValue({
+        state: 'project.identity',
+        step: 2,
+        total_steps: 10,
+        pilot: false,
+        links: {},
+      } as never);
+      vi.spyOn(apiClient, 'getProjectExplorer').mockResolvedValue({
+        ...EXPLORER_WITH_MARKS,
+        being_added: [
+          BEING_ADDED.being_added[0]!,
+          {
+            checkout_path: '~/git/second',
+            current_step: 'Identity',
+            step_number: 2,
+            total_steps: 10,
+            continue_link: '/api/v1/entries/ent-two/continue',
+            abandon_link: '/api/v1/entries/ent-two/abandon',
+          },
+        ],
+      } as never);
+      vi.spyOn(apiClient, 'getIdentityMarkProposal').mockResolvedValue({
+        letters: 'CP',
+        colour: 'lagoon',
+      });
+      const { rerender } = render(ProjectOnboardingView, { onboardingId: 'ent-cui' });
+      await waitFor(() => expect(lettersField()).toHaveValue('CP'));
+      await fireEvent.click(screen.getByRole('radio', { name: 'Plum' }));
+      await waitFor(() => expect(leavingAsks()).toBe(true));
+
+      await rerender({ onboardingId: 'ent-two' });
+      await waitFor(() =>
+        expect(screen.getByTestId('project-onboarding-step')).toHaveTextContent('~/git/second'),
+      );
+
+      expect(leavingAsks()).toBe(false);
     });
 
     it('asks before changed letters of the mark are lost', async () => {
