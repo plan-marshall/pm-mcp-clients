@@ -336,7 +336,7 @@ class ConsoleWebVerbsTest {
 
             assertAll(
                                 () -> assertTrue(output.lines().map(TestText::plain)
-                                                    .anyMatch(row -> row.endsWith("      http://127.0.0.1:7420") && drawn(row)),
+                                                                        .anyMatch(row -> row.endsWith("      http://127.0.0.1:7420") && drawn(row)),
                                                     "the address stands beside a row of the code: " + output),
                                 () -> assertFalse(output.contains("it is left out."), output)
             );

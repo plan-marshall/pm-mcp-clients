@@ -686,7 +686,7 @@ public final class RuntimeCommand implements Callable<Integer> {
             }
             out.println(OperatorStyle.of(context).paint(Style.Role.DONE, CHECK_MARK
                                 + MessageCatalogue.format(locale, "system.upgrade.withdrawn",
-                                                    Map.of(PARAM_INSTALLED, installedOrUnknown(locale)))));
+                                Map.of(PARAM_INSTALLED, installedOrUnknown(locale)))));
             out.flush();
             return 0;
         }

@@ -230,10 +230,10 @@ public final class WebCommand implements Callable<Integer> {
                 var validUntil = pairing.validUntil(context.clock());
                 var named = label != null && !label.isBlank()
                                     ? MessageCatalogue.format(locale, "operator.web.pair_code_for",
-                                                        Map.of(LABEL, TerminalSanitizer.sanitizeLine(label), "code", issued,
-                                                                            "time", validUntil))
+                                    Map.of(LABEL, TerminalSanitizer.sanitizeLine(label), "code", issued,
+                                                        "time", validUntil))
                                     : MessageCatalogue.format(locale, "operator.web.pair_code",
-                                                        Map.of("code", issued, "time", validUntil));
+                                    Map.of("code", issued, "time", validUntil));
                 out.println(OperatorStyle.paintByLeadingGlyph(named, OperatorStyle.of(context)));
                 out.println(MessageCatalogue.format(locale, "operator.web.pair_url", Map.of("url", url)));
                 out.println();

@@ -123,7 +123,7 @@ final class ConsoleWebVerbs {
         var paired = pairedBrowser();
         var line = paired != null
                             ? MessageCatalogue.format(locale, "operator.entry.web_app_paired",
-                                                Map.of("url", appUrl(), "label", TerminalSanitizer.sanitizeLine(paired)))
+                            Map.of("url", appUrl(), "label", TerminalSanitizer.sanitizeLine(paired)))
                             : MessageCatalogue.format(locale, "operator.entry.web_access", Map.of("url", appUrl()));
         out.println(OperatorStyle.paintByLeadingGlyph(line, OperatorStyle.of(context)));
         var pairing = open.get();
