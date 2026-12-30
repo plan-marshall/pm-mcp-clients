@@ -266,7 +266,7 @@ class NeedsItemCommandsTest {
                             item(NeedsOperatorKind.DECISION, "/api/v1/plans/" + other + "/decisions/" + alone, null, null, null,
                                                 "plan"));
 
-        var rows = OverviewFormatting.printedNeedsRows(items, 1, "en", Clock.systemUTC(), false).stream()
+        var rows = OverviewFormatting.printedNeedsRows(items, 1, "en", Clock.systemUTC(), 200, false).stream()
                             .map(TestText::plain).map(String::stripTrailing).toList();
 
         assertAll(

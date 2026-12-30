@@ -91,6 +91,59 @@ class PrintedLinesTest {
     }
 
     @Test
+    @DisplayName("an indentation inside the paint is read: the further rows stand below it")
+    void indentationInsideThePaint() {
+        var words = (Generators.letterStrings(6, 6).next() + " ").repeat(8).strip();
+
+        var rows = PrintedLines.wrap("\u001b[36m    " + words + "\u001b[0m", 30);
+
+        assertAll(
+                            () -> assertTrue(rows.size() > 1, rows.toString()),
+                            () -> assertTrue(rows.getFirst().startsWith("\u001b[36m    "), rows.toString()),
+                            () -> rows.stream().skip(1).forEach(row -> assertTrue(row.startsWith("    ")
+                                                && !row.startsWith("     "), rows.toString())));
+    }
+
+    @Test
+    @DisplayName("a tab in the indentation reaches to the next tab stop")
+    void tabInTheIndentation() {
+        var words = (Generators.letterStrings(6, 6).next() + " ").repeat(8).strip();
+
+        var rows = PrintedLines.wrap("\t" + words, 36);
+
+        assertAll(
+                            () -> assertTrue(rows.getFirst().startsWith("\t"), rows.toString()),
+                            () -> assertEquals(" ".repeat(8), rows.get(1).substring(0, 8), rows.toString()),
+                            // 8 cells of indentation and four words of six letters fill 35 of the 36 cells.
+                            () -> assertEquals(4, rows.getFirst().strip().split(" ").length, rows.toString()));
+    }
+
+    @Test
+    @DisplayName("a word between backticks with a comma behind it opens no quoted run")
+    void aQuotedWordIsAWord() {
+        var rows = PrintedLines.wrap("Run `status`, then look at the plans and at the `needs` of the day.", 30);
+
+        assertEquals(List.of("Run `status`, then look at the", "plans and at the `needs` of the", "day."), rows);
+    }
+
+    @Test
+    @DisplayName("a command behind an opening bracket stays whole")
+    void keepsACommandInBrackets() {
+        var rows = PrintedLines.wrap("The runtime is not running (pm-operator runtime start) today.", 40);
+
+        assertEquals(List.of("The runtime is not running", "(pm-operator runtime start) today."), rows);
+    }
+
+    @Test
+    @DisplayName("a command of the console stays with its options and their values")
+    void keepsAConsoleCommandWithItsOptions() {
+        var rows = PrintedLines.wrap("\u2192 more: plans \u00b7 cleanup \u00b7 system --window today \u00b7 system --by role", 36);
+
+        assertEquals(List.of("\u2192 more: plans \u00b7 cleanup \u00b7",
+                            "  system --window today \u00b7", "  system --by role"), rows);
+    }
+
+    @Test
     @DisplayName("a link and a colour take no cell")
     void escapesTakeNoCell() {
         var link = "\u001b]8;;https://example.org/pull/214\u001b\\#214\u001b]8;;\u001b\\";

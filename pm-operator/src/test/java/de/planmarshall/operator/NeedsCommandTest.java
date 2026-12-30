@@ -394,7 +394,7 @@ class NeedsCommandTest {
     }
 
     @Test
-    @DisplayName("each printed needs row is whole, carries a reserved number and names its command")
+    @DisplayName("the needs rows fit 80 columns: one long subject moves its own row only, and nothing is cut")
     void needsRowsFit80Columns() throws Exception {
         var context = new OperatorContext(
                             Map.of(),
@@ -404,9 +404,12 @@ class NeedsCommandTest {
                             () -> new DumbTerminal(new ByteArrayInputStream(new byte[0]), new ByteArrayOutputStream()),
                             null
         );
-        var longPlan = "plan-ein-sehr-langes-kennzeichen-das-die-zeile-ausfuellt-123456";
+        var longPlan = "plan-" + Generators.letterStrings(6, 10).next().toLowerCase();
+        var longTitle = java.util.stream.IntStream.range(0, 7)
+                            .mapToObj(_ -> Generators.letterStrings(6, 6).next())
+                            .collect(java.util.stream.Collectors.joining(" "));
         var json = ("{\"page\":1,\"total_pages\":1,\"has_newer\":false,\"has_older\":false,\"total\":3,\"items\":["
-                            + "{\"kind\":\"condition\",\"plan\":{\"id\":\"" + longPlan + "\",\"title\":\"Ein langer Titel des Plans\"},"
+                            + "{\"kind\":\"condition\",\"plan\":{\"id\":\"" + longPlan + "\",\"title\":\"" + longTitle + "\"},"
                             + "\"since\":\"2026-10-20T11:00:00Z\",\"blocks\":\"plan\"},"
                             + "{\"kind\":\"cleanup_due\",\"since\":\"2026-10-20T10:00:00Z\",\"blocks\":\"nothing\"},"
                             + "{\"kind\":\"credential\",\"since\":\"2026-10-20T09:00:00Z\",\"blocks\":\"nothing\"}]}")
@@ -414,11 +417,21 @@ class NeedsCommandTest {
         NeedsCommand.RuntimeSender sender = request -> new HttpResponse(200, "application/json", json);
         var output = new StringWriter();
 
-        assertEquals(0, new NeedsCommand(context).executeNeeds(sender, new PrintWriter(output), "de"));
+        var printed = AsciiOutput.of(new PrintWriter(output), Map.of("COLUMNS", "80"));
+        assertEquals(0, new NeedsCommand(context).executeNeeds(sender, printed, "de"));
+        printed.flush();
 
         var lines = output.toString().lines().toList();
         assertAll(
-                            () -> assertTrue(output.toString().contains("Ein langer Titel des Plans"), output.toString()),
+                            () -> assertEquals(0, lines.stream().filter(line ->
+                                                                    TuiLayout.displayWidth(line) > 80).count(),
+                                                "a line passed 80 columns: " + output),
+                            // The rows of the short subjects stay whole on their line, command and all.
+                            () -> assertTrue(lines.stream().anyMatch(line -> line.stripLeading().startsWith("2 ")
+                                                && line.contains("cleanup")), output.toString()),
+                            () -> assertTrue(lines.stream().anyMatch(line -> line.stripLeading().startsWith("3 ")
+                                                && line.contains("credentials")), output.toString()),
+                            () -> assertTrue(TestText.unwrapped(output.toString()).contains(longTitle), output.toString()),
                             () -> assertFalse(output.toString().contains("\u2026"), "nothing is cut: " + output),
                             () -> assertTrue(output.toString().contains("plan " + longPlan), output.toString()),
                             () -> assertTrue(output.toString().contains("cleanup"), output.toString()),

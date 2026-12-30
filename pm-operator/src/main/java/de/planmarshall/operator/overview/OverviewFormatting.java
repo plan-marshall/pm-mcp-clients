@@ -702,6 +702,22 @@ public final class OverviewFormatting {
     }
 
     /**
+     * Stub of the width-limited rows: the width is not read yet.
+     *
+     * @param items       the items in print order
+     * @param firstNumber the number of the first item
+     * @param locale      the interface locale
+     * @param clock       the reference clock
+     * @param width       the cells a row may take
+     * @param ascii       whether the output alphabet is ASCII
+     * @return the printed rows in item order
+     */
+    public static List<String> printedNeedsRows(List<NeedsOperatorItem> items, int firstNumber, String locale,
+                        Clock clock, int width, boolean ascii) {
+        return printedNeedsRows(items, firstNumber, locale, clock, ascii);
+    }
+
+    /**
      * Formats one printed need row for the final output alphabet: the number, the act verb, the
      * decision or waiver id, the scope, the subject, the age and the command, each whole.
      *

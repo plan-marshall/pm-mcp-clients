@@ -61,7 +61,7 @@ class PrintedWideColumnsTest {
                             new NeedsOperatorItem(NeedsOperatorKind.DECISION, "/api/v1/plans/fix-relay/decisions/" + decisionId,
                                                 project, null, null, since.minusSeconds(120), "plan"));
 
-        var rows = OverviewFormatting.printedNeedsRows(items, 1, "de", CLOCK, false);
+        var rows = OverviewFormatting.printedNeedsRows(items, 1, "de", CLOCK, 200, false);
         var starts = new ArrayList<Integer>();
         for (int index = 0; index < items.size(); index++) {
             var command = OverviewFormatting.formatNeedsItemCommand(items.get(index));
@@ -92,7 +92,7 @@ class PrintedWideColumnsTest {
             items.add(item);
         }
 
-        var rows = OverviewFormatting.printedNeedsRows(items, 1, "de", CLOCK, false);
+        var rows = OverviewFormatting.printedNeedsRows(items, 1, "de", CLOCK, 200, false);
         var command = OverviewFormatting.formatNeedsItemCommand(item);
         int firstCommandStart = commandStart(rows.getFirst(), command);
 
@@ -116,7 +116,7 @@ class PrintedWideColumnsTest {
                             "/api/v1/plans/" + planId, project, null, new WorkLocation(planId, planId, null), since,
                             "plan");
 
-        var rows = OverviewFormatting.printedNeedsRows(List.of(item), 1, "en", CLOCK, false);
+        var rows = OverviewFormatting.printedNeedsRows(List.of(item), 1, "en", CLOCK, 200, false);
         var command = OverviewFormatting.formatNeedsItemCommand(item);
 
         assertAll(

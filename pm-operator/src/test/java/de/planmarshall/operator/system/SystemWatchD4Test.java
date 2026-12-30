@@ -29,6 +29,9 @@ import de.planmarshall.operator.ClientEnvironment;
 import de.planmarshall.operator.OperatorContext;
 import de.planmarshall.operator.PmOperator;
 
+import de.cuioss.test.generator.Generators;
+import de.cuioss.test.generator.junit.EnableGeneratorController;
+
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -37,6 +40,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+@EnableGeneratorController
 @DisplayName("system --watch prints the view again as figures change (TE-209)")
 class SystemWatchD4Test {
 
@@ -65,6 +69,11 @@ class SystemWatchD4Test {
         }
     }
 
+    private static String version() {
+        return Generators.integers(1, 9).next() + "." + Generators.integers(10, 99).next() + "."
+                            + Generators.integers(100, 999).next();
+    }
+
     private static String snapshotJson(String version) {
         var base = SystemLevelTest.sampleSnapshot();
         var rt = base.runtime();
@@ -84,8 +93,10 @@ class SystemWatchD4Test {
     @DisplayName("an event the runtime sends for the figures prints the snapshot again (CR2-281)")
     void watchPrintsOnTheRuntimesEvents(String eventName) throws Exception {
         var reads = new AtomicInteger();
-        var first = snapshotJson("0.9.1");
-        var second = snapshotJson("0.9.2");
+        var firstVersion = version();
+        var secondVersion = version();
+        var first = snapshotJson(firstVersion);
+        var second = snapshotJson(secondVersion);
         fixture.start((request, response) -> {
             if (request.target().startsWith("/api/v1/system")) {
                 response.json(200, reads.getAndIncrement() == 0 ? first : second);
@@ -105,8 +116,8 @@ class SystemWatchD4Test {
 
         assertAll(
                             () -> assertEquals(0, code, text + err.toString()),
-                            () -> assertTrue(text.contains("0.9.1"), text),
-                            () -> assertTrue(text.contains("0.9.2"), text),
+                            () -> assertTrue(text.contains(firstVersion), text),
+                            () -> assertTrue(text.contains(secondVersion), text),
                             () -> assertTrue(text.contains("Watching: printed again when it changes. Ctrl+C ends it."),
                                                 text),
                             () -> assertTrue(reads.get() >= 2, "reads: " + reads.get()));
@@ -115,7 +126,7 @@ class SystemWatchD4Test {
     @Test
     @DisplayName("a stream that cannot be opened is a refusal on stderr with exit 1, never a silent end (CC-073)")
     void watchRefusesWithoutAStream() throws Exception {
-        var first = snapshotJson("0.9.1");
+        var first = snapshotJson(version());
         fixture.start((request, response) -> {
             if (request.target().startsWith("/api/v1/system")) {
                 response.json(200, first);
