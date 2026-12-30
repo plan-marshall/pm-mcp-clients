@@ -190,47 +190,58 @@ export interface RemoteInfo {
 }
 
 /**
+ * @param path the path of a remote, without its host
+ * @param forge the forge's display name
+ * @returns the repository the path names: owner and repository, and on GitLab every group above
+ *   the project, as `readForgePath` reads them; `null` where the path names no repository
+ */
+function remoteRepository(path: string, forge: string): string | null {
+  const parts = path.split('/').filter(Boolean);
+  if (parts.length < 2) {
+    return null;
+  }
+  const repository = (forge === GITLAB ? parts : parts.slice(0, 2)).join('/');
+  return repository.endsWith('.git') ? repository.slice(0, -4) : repository;
+}
+
+/**
+ * @param remote the remote, trimmed
+ * @returns the host, the path and the web address of the host: the remote's own scheme and port
+ *   only where it is a web address itself, because `ssh:` and its port open no page
+ */
+function remoteParts(remote: string): { hostname: string; path: string; baseUrl: string } | null {
+  const scp = /^[^@\s/]+@([^:\s/]+):([^\s]+)$/.exec(remote);
+  if (scp?.[1] && scp[2]) {
+    return { hostname: scp[1], path: scp[2], baseUrl: `https://${scp[1]}` };
+  }
+  let url: URL;
+  try {
+    url = new URL(remote);
+  } catch {
+    return null;
+  }
+  const web = url.protocol === 'https:' || url.protocol === 'http:';
+  return {
+    hostname: url.hostname,
+    path: url.pathname,
+    baseUrl: web ? `${url.protocol}//${url.host}` : `https://${url.hostname}`,
+  };
+}
+
+/**
  * Reads the forge of a remote URL.
  *
  * @param remote the remote URL
  * @returns the forge and repository, or `null` where the remote names none
  */
 export function remoteInfo(remote: string): RemoteInfo | null {
-  const trimmed = remote.trim();
-  if (!trimmed) {
+  const parts = remoteParts(remote.trim());
+  if (!parts) {
     return null;
   }
-  const scp = /^[^@\s]+@([^:\s]+):([^/\s]+)\/([^/\s]+?)(?:\.git)?$/.exec(trimmed);
-  if (scp?.[1] && scp[2] && scp[3]) {
-    const forge = FORGES.find((candidate) => candidate.host.test(scp[1]));
-    if (!forge) {
-      return null;
-    }
-    return {
-      forge: forge.forge,
-      repository: `${scp[2]}/${scp[3]}`,
-      baseUrl: `https://${scp[1]}`,
-    };
-  }
-  try {
-    const url = new URL(trimmed);
-    const parts = url.pathname.split('/').filter(Boolean);
-    if (parts.length < 2) {
-      return null;
-    }
-    const known = FORGES.find((candidate) => candidate.host.test(url.hostname));
-    if (!known) {
-      return null;
-    }
-    const repository = `${parts[0]}/${parts[1]}`;
-    return {
-      forge: known.forge,
-      repository: repository.endsWith('.git') ? repository.slice(0, -4) : repository,
-      baseUrl: `${url.protocol}//${url.host}`,
-    };
-  } catch {
-    return null;
-  }
+  const known = FORGES.find((candidate) => candidate.host.test(parts.hostname));
+  const repository = known ? remoteRepository(parts.path, known.forge) : null;
+  return known && repository ? { forge: known.forge, repository, baseUrl: parts.baseUrl } : null;
 }
 
 /**

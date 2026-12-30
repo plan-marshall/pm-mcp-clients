@@ -144,6 +144,7 @@ import de.planmarshall.api.onboarding.MachineSettingsUpdateResult;
 import de.planmarshall.api.onboarding.OnboardingAspect;
 import de.planmarshall.api.onboarding.PlanDefaults;
 import de.planmarshall.api.overview.ActiveEpicSummary;
+import de.planmarshall.api.overview.ActivePlanSummary;
 import de.planmarshall.api.overview.ActivityChangedEvent;
 import de.planmarshall.api.overview.ChangeSize;
 import de.planmarshall.api.overview.FindKind;
@@ -689,6 +690,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private static final String FIXTURE_TIME = "time";
     private static final String PATH_COMPLETION_REPORTS_TIME = PATH_COMPLETION_REPORTS + "." + FIXTURE_TIME;
     private static final String FIXTURE_PROJECTS = "projects";
+    private static final String PATH_PROJECT_PLANS = "facts.runtime.projects.plans";
+    private static final String PATH_PROJECT_EPICS = "facts.runtime.projects.epics";
     private static final String FIXTURE_BEING_ADDED = "being_added";
     private static final String FIXTURE_IDENTITY_MARKS = "identity_marks";
     private static final String FIELD_VERSION = "version";
@@ -872,6 +875,18 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      * @param title     the plan's title
      * @param projectId the project the start named
      */
+    /**
+     * The running work a scenario's fixture lists for a project.
+     *
+     * @param plans the rows of its running plans
+     * @param epics the rows of its running epics
+     */
+    private record ProjectWork(List<Map<String, Object>> plans, List<Map<String, Object>> epics) {
+
+        /** The work of a project that lists none. */
+        private static final ProjectWork NONE = new ProjectWork(List.of(), List.of());
+    }
+
     private record StartedPlan(String title, String projectId) {
     }
 
@@ -967,6 +982,14 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private Map<String, String> lastBuildEnvironment = Map.of();
     private final Object projectsLock = new Object();
     private final List<EnrolledProject> enrolledProjects = new ArrayList<>();
+
+    /**
+     * The running plans and epics the scenario's fixture lists for a project, by project id: the
+     * rows its counts name. A project that was not seeded by the fixture has no entry, and neither
+     * has one that was released. Read without a lock, since the started epics are told from the
+     * listed ones under the control lock.
+     */
+    private final Map<String, ProjectWork> projectWork = new ConcurrentHashMap<>();
     private final List<String> favouriteProjectIds = new ArrayList<>();
     private final List<BeingAddedProject> beingAddedProjects = new ArrayList<>();
     /** The build environment each being-added run was opened with, by the run's entry id. */
@@ -5023,6 +5046,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         }
         for (var project : fixtureObjects(fixture, FIXTURE_PROJECTS)) {
             readFixture(() -> EnrolledProject.fromMap(project), "facts.runtime.projects");
+            readProjectWork(project);
         }
         readIdentityMarkSeed(fixture);
         for (var changes : fixtureObjects(fixture, FIXTURE_PLAN_CHANGES)) {
@@ -8902,14 +8926,17 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
 
     /**
      * @param projectId a project
-     * @return the epics the scenario's detail of the project lists, empty where it serves none
+     * @return the epics the scenario lists for the project, in the detail it serves and in the
+     *         fixture of its projects; empty where it lists none
      */
     private List<?> listedEpics(String projectId) {
         var detail = Optional.ofNullable(activeRoute("GET", PREFIX_PROJECTS + projectId))
                 .map(RouteDefinition::representation)
                 .map(JsonTree::asObject)
                 .orElse(null);
-        return rowsOf(detail, KEY_EPICS);
+        var listed = new ArrayList<Object>(rowsOf(detail, KEY_EPICS));
+        listed.addAll(projectWork.getOrDefault(projectId, ProjectWork.NONE).epics());
+        return listed;
     }
 
     /**
@@ -12395,9 +12422,30 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 : null;
     }
 
+    /**
+     * Reads the running work a fixture project lists beside its counts: its {@code plans} and its
+     * {@code epics}, each row as the project's resource serves it.
+     *
+     * @param project the project as the fixture declares it
+     * @return its rows, empty where it lists none
+     * @throws IllegalStateException when a listed row is not one the contract reads
+     */
+    private static ProjectWork readProjectWork(Map<String, Object> project) {
+        var plans = fixtureObjects(project, KEY_PLANS, PATH_PROJECT_PLANS);
+        var epics = fixtureObjects(project, KEY_EPICS, PATH_PROJECT_EPICS);
+        for (var plan : plans) {
+            readFixture(() -> ActivePlanSummary.fromMap(plan), PATH_PROJECT_PLANS);
+        }
+        for (var epic : epics) {
+            readFixture(() -> ActiveEpicSummary.fromMap(epic), PATH_PROJECT_EPICS);
+        }
+        return new ProjectWork(List.copyOf(plans), List.copyOf(epics));
+    }
+
     private void initDefaultProjects() {
         synchronized (projectsLock) {
             enrolledProjects.clear();
+            projectWork.clear();
             favouriteProjectIds.clear();
             beingAddedProjects.clear();
             projectSetupStates.clear();
@@ -12410,6 +12458,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 for (var project : fixtureProjects) {
                     var enrolled = readFixture(() -> EnrolledProject.fromMap(project), "facts.runtime.projects");
                     enrolledProjects.add(enrolled);
+                    projectWork.put(enrolled.projectId(), readProjectWork(project));
                     if (enrolled.isFavourite()) {
                         favouriteProjectIds.add(enrolled.projectId());
                     }
@@ -13001,10 +13050,14 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 if (p.projectId().equals(projectId)) {
                     var map = new LinkedHashMap<String, Object>(p.toMap());
                     // A released project reports no active work, as its release said.
-                    var rows = p.isReleased() ? List.<Map<String, Object>>of() : startedRows;
-                    map.put(EnrolledProject.FIELD_ACTIVE_EPICS_COUNT, p.activeEpicsCount() + rows.size());
-                    map.put(KEY_PLANS, List.of());
-                    map.put(KEY_EPICS, rows);
+                    var listed = p.isReleased() ? ProjectWork.NONE
+                            : projectWork.getOrDefault(projectId, ProjectWork.NONE);
+                    var started = p.isReleased() ? List.<Map<String, Object>>of() : startedRows;
+                    var epics = new ArrayList<>(listed.epics());
+                    epics.addAll(started);
+                    map.put(EnrolledProject.FIELD_ACTIVE_EPICS_COUNT, p.activeEpicsCount() + started.size());
+                    map.put(KEY_PLANS, listed.plans());
+                    map.put(KEY_EPICS, epics);
                     map.put("alongside_landings", List.of());
                     response.json(200, map);
                     return;
@@ -13304,6 +13357,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             }
             enrolledProjects.clear();
             enrolledProjects.addAll(updatedList);
+            // The release ended them: enrolled again, the project starts without running work.
+            projectWork.remove(projectId);
 
             var result = new ProjectReleaseResult(projectId, plans, epics, 0, Instant.now(), reason, ReleaseWaitStatus.NONE);
             broadcastEvent(ProjectChangedEvent.EVENT_NAME,
@@ -13338,6 +13393,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 return;
             }
             enrolledProjects.removeIf(p -> p.projectId().equals(projectId));
+            projectWork.remove(projectId);
             favouriteProjectIds.remove(projectId);
             projectSetupStates.remove(projectId);
             identityMarks.forgetProject(projectId);

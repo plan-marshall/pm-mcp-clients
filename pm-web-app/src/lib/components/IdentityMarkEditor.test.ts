@@ -586,6 +586,56 @@ describe('the identity mark of a form', () => {
       expect(screen.getByRole('status')).toHaveTextContent('The mark is saved.');
     });
 
+    it('reports a mark the person changed as changed, never the proposal alone, and no longer once it is saved', async () => {
+      vi.spyOn(apiClient, 'getIdentityMarkProposal').mockResolvedValue({
+        letters: 'CL',
+        colour: 'lagoon',
+      });
+      vi.spyOn(apiClient, 'setProjectMark').mockResolvedValue({
+        mark: { letters: 'CL', colour: 'rust' },
+      });
+      const onchanged = vi.fn();
+      render(IdentityMarkEditor, {
+        subject: 'project',
+        projectId: 'pm-mcp-clients',
+        current: { letters: 'CL', colour: 'indigo' },
+        onchanged,
+      });
+      // The proposal the fields read is no change of the person.
+      await screen.findByRole('radio', { name: 'Lagoon (proposed)' });
+      expect(onchanged).not.toHaveBeenCalledWith(true);
+
+      await fireEvent.click(screen.getByRole('radio', { name: 'Rust' }));
+      expect(onchanged).toHaveBeenLastCalledWith(true);
+
+      await fireEvent.click(screen.getByTestId('mark-editor-save'));
+      await waitFor(() => expect(onchanged).toHaveBeenLastCalledWith(false));
+    });
+
+    it('still reports the mark as changed after a save that failed', async () => {
+      vi.spyOn(apiClient, 'getIdentityMarkProposal').mockResolvedValue({
+        letters: 'CL',
+        colour: 'lagoon',
+      });
+      vi.spyOn(apiClient, 'setProjectMark').mockRejectedValue(new Error('boom'));
+      const onchanged = vi.fn();
+      render(IdentityMarkEditor, {
+        subject: 'project',
+        projectId: 'pm-mcp-clients',
+        current: { letters: 'CL', colour: 'indigo' },
+        onchanged,
+      });
+      await screen.findByRole('radio', { name: 'Lagoon (proposed)' });
+      await fireEvent.input(lettersField('mark-editor-field'), { target: { value: 'CX' } });
+
+      await fireEvent.click(screen.getByTestId('mark-editor-save'));
+
+      await waitFor(() =>
+        expect(screen.getByRole('status')).toHaveTextContent('The mark could not be saved'),
+      );
+      expect(onchanged).toHaveBeenLastCalledWith(true);
+    });
+
     it('keeps a change made after a save when the saved mark is announced', async () => {
       vi.spyOn(apiClient, 'getIdentityMarkProposal').mockResolvedValue({
         letters: 'CL',

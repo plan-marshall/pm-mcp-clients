@@ -50,7 +50,8 @@ function cut(overrides: Partial<EpicDecomposition> = {}): EpicDecomposition {
         severity: 'error',
         rule: 'surface_overlap',
         affected_plans: ['relay-cursor-order', 'relay-auth-v2'],
-        message: 'pm-api/src/cursor',
+        // The sentence as the runtime writes it: once, from the side of the first plan.
+        message: 'surface overlaps relay-auth-v2 (pm-api/src/cursor)',
       },
     ],
     ...overrides,
@@ -67,9 +68,16 @@ describe('the decomposition review', () => {
     expect(screen.getByTestId('workstream-WS-1')).toHaveTextContent('Reconnect');
     expect(screen.getByTestId('plan-surface-relay-auth-v2')).toHaveTextContent('pm-api/src/cursor');
     expect(screen.getByTestId('decomposition-checks')).toHaveTextContent('1 check fails');
-    expect(screen.getByTestId('plan-conflict-relay-auth-v2')).toHaveTextContent(
-      'surface overlaps relay-cursor-order (pm-api/src/cursor)',
+    // The overlap is said once on each plan, naming the other one, and never inside itself
+    // (`surface overlaps X (surface overlaps Y (…))`).
+    expect(screen.getByTestId('plan-conflict-relay-auth-v2').textContent?.trim()).toBe(
+      'surface overlaps relay-cursor-order',
     );
+    expect(screen.getByTestId('plan-conflict-relay-cursor-order').textContent?.trim()).toBe(
+      'surface overlaps relay-auth-v2 (pm-api/src/cursor)',
+    );
+    // Each failing check stands on a plan: nothing is said above the workstreams.
+    expect(screen.queryByTestId('decomposition-unplaced')).toBeNull();
     expect(screen.getByTestId('agree-commit')).toHaveAttribute('aria-disabled', 'true');
 
     // KeyValueList for relay-auth-v2: what a StagedPlanRecord carries, and nothing else.
@@ -177,7 +185,7 @@ describe('the decomposition review', () => {
     expect(screen.getByTestId('plan-status-relay-dropped')).toHaveTextContent('dropped');
 
     expect(screen.getByTestId('plan-details-relay-auth-v2')).toHaveTextContent('Objective');
-    expect(screen.getByTestId('plan-conflict-relay-auth-v2')).toHaveTextContent(
+    expect(screen.getByTestId('plan-conflict-relay-auth-v2').textContent?.trim()).toBe(
       'surface overlaps relay-cursor-order',
     );
 
@@ -185,7 +193,7 @@ describe('the decomposition review', () => {
     await vi.waitFor(() => {
       expect(screen.getByTestId('plan-status-relay-dropped')).toHaveTextContent('entfernt');
       expect(screen.getByTestId('plan-details-relay-auth-v2')).toHaveTextContent('Ziel');
-      expect(screen.getByTestId('plan-conflict-relay-auth-v2')).toHaveTextContent(
+      expect(screen.getByTestId('plan-conflict-relay-auth-v2').textContent?.trim()).toBe(
         'Bereich überschneidet sich mit relay-cursor-order',
       );
     });
@@ -460,5 +468,112 @@ describe('the decomposition review', () => {
 
     await fireEvent.click(agreeBtn);
     expect(agree).toHaveBeenCalled();
+  });
+  it('says above the workstreams the reason of a failing check that concerns no plan of the draft', () => {
+    render(DecompositionReviewView, {
+      props: {
+        decomposition: cut({
+          findings: [
+            {
+              severity: 'error',
+              rule: 'workstream_integrity',
+              affected_plans: [],
+              message: 'the workstream WS-3 has no plan',
+            },
+            {
+              severity: 'error',
+              rule: 'dependency_cycle',
+              affected_plans: ['relay-gone'],
+              message: 'relay-gone waits for itself',
+            },
+          ],
+        }),
+      },
+    });
+
+    // The count alone names no reason: a person could not tell what holds Agree back.
+    expect(screen.getByTestId('decomposition-checks')).toHaveTextContent('2 checks fail');
+    const unplaced = screen.getByTestId('decomposition-unplaced');
+    expect(unplaced).toHaveAttribute('role', 'alert');
+    expect(
+      within(unplaced)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent?.trim()),
+    ).toEqual(['the workstream WS-3 has no plan', 'relay-gone waits for itself']);
+    expect(screen.queryByTestId('plan-conflict-relay-auth-v2')).toBeNull();
+  });
+
+  describe('an instruction that is being sent', () => {
+    /** An instruction whose answer the test brings when it chooses. */
+    function heldAnswer() {
+      let answer: (taken: boolean) => void = () => {};
+      const act = vi.fn(
+        (): Promise<boolean> =>
+          new Promise<boolean>((resolve) => {
+            answer = resolve;
+          }),
+      );
+      return { act, answer: (taken: boolean) => answer(taken) };
+    }
+
+    it.each([
+      {
+        name: 'an edit of a plan',
+        open: 'plan-edit-relay-auth-v2',
+        panel: 'decomposition-instruction',
+        prop: 'onInstruct',
+      },
+      {
+        name: 'a new draft',
+        open: 'decomposition-draft-again',
+        panel: 'draft-again-panel',
+        prop: 'onDraftAgain',
+      },
+    ])(
+      'keeps the words of $name until it is answered, and gives them back after a refusal',
+      async ({ open, panel, prop }) => {
+        const { act, answer } = heldAnswer();
+        render(DecompositionReviewView, { props: { decomposition: cut(), [prop]: act } });
+        await fireEvent.click(screen.getByTestId(open));
+        const field = within(screen.getByTestId(panel)).getByRole('textbox');
+        await fireEvent.input(field, { target: { value: 'split the token work' } });
+
+        await fireEvent.keyDown(field, { key: 'Enter' });
+
+        // Sent, not answered: the words are still there, held, and cannot be sent twice.
+        expect(act).toHaveBeenCalledTimes(1);
+        expect(within(screen.getByTestId(panel)).getByRole('textbox')).toHaveValue(
+          'split the token work',
+        );
+        await vi.waitFor(() => expect(field).toHaveAttribute('readonly'));
+        await fireEvent.keyDown(field, { key: 'Enter' });
+        expect(act).toHaveBeenCalledTimes(1);
+
+        answer(false);
+
+        // Refused: the form stands with the words, to be sent again.
+        await vi.waitFor(() => expect(field).not.toHaveAttribute('readonly'));
+        expect(within(screen.getByTestId(panel)).getByRole('textbox')).toHaveValue(
+          'split the token work',
+        );
+      },
+    );
+
+    it('closes the form and drops the words once the instruction was taken', async () => {
+      const { act, answer } = heldAnswer();
+      render(DecompositionReviewView, { props: { decomposition: cut(), onInstruct: act } });
+      await fireEvent.click(screen.getByTestId('plan-edit-relay-auth-v2'));
+      const field = within(screen.getByTestId('decomposition-instruction')).getByRole('textbox');
+      await fireEvent.input(field, { target: { value: 'split the token work' } });
+      await fireEvent.keyDown(field, { key: 'Enter' });
+
+      answer(true);
+
+      await vi.waitFor(() => expect(screen.queryByTestId('decomposition-instruction')).toBeNull());
+      await fireEvent.click(screen.getByTestId('plan-edit-relay-auth-v2'));
+      expect(
+        within(screen.getByTestId('decomposition-instruction')).getByRole('textbox'),
+      ).toHaveValue('');
+    });
   });
 });

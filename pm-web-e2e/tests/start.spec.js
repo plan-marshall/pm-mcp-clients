@@ -204,6 +204,79 @@ test.describe('Web Client Starting Work (UC-STA-1..5)', () => {
     await expect(page.getByTestId('start-gate-retry')).toHaveText('Try again');
   });
 
+  // PLAN-UI3-26: the link of a source without a credential is a plain link, which the router
+  // follows while the start is still the shown view. The page of the settings takes its address,
+  // and the leaving guard of the start asks once about the text that is typed and not added.
+  test('leads from "Add a credential" to the credentials of the settings, and "Stay" keeps the start with its text', async ({
+    page,
+  }) => {
+    // The entry opens with an issue whose forge has no credential on this machine.
+    await page.route('**/api/v1/projects/*/entries', async (route) => {
+      if (route.request().method() !== 'POST') {
+        await route.continue();
+        return;
+      }
+      const response = await route.fetch();
+      const opened = await response.json();
+      const entry = opened.start.entry;
+      await route.fulfill({
+        response,
+        json: {
+          ...opened,
+          start: {
+            ...opened.start,
+            entry: {
+              ...entry,
+              sources: [
+                ...entry.sources,
+                {
+                  source_id: 'src-issue-no-credential',
+                  kind: 'issue',
+                  reference: 'https://github.com/plan-marshall/pm-mcp-clients/issues/212',
+                  state: 'failed',
+                  trust: 'untrusted',
+                  failure: { cause: 'no_credential', detail: 'GitHub' },
+                },
+              ],
+            },
+          },
+        },
+      });
+    });
+    await openStartSources(page);
+    await addSource(page, 'description');
+    const typed = 'Add a Codeberg provider for issues';
+    await page.getByTestId('description-input').fill(typed);
+    const credential = page
+      .getByTestId('source-src-issue-no-credential')
+      .getByRole('link', { name: 'Add a credential' });
+    const question = page.getByTestId('unsaved-changes-dialog');
+
+    await credential.click();
+
+    // The text is not added yet: the guard asks before the page is left.
+    await expect(question).toBeVisible();
+    await expect(question).toContainText('Leave this page?');
+    await expect(page.getByTestId('confirm-dialog-cancel')).toHaveText('Stay on the page');
+    await page.getByTestId('confirm-dialog-cancel').click();
+
+    await expect(question).toHaveCount(0);
+    await expect(page.getByTestId('start-sources-step')).toBeVisible();
+    await expect(page.getByTestId('description-input')).toHaveValue(typed);
+    await expect(page).toHaveURL(/\/start/);
+
+    await credential.click();
+    await expect(question).toBeVisible();
+    await page.getByTestId('confirm-dialog-confirm').click();
+
+    // The view follows the address: the credentials of the settings, and no second question.
+    await expect(page).toHaveURL(/\/settings\?tab=credentials$/);
+    await expect(page.getByTestId('settings-panel-credentials')).toBeVisible({ timeout: 15000 });
+    await expect(page.getByTestId('credentials-section')).toBeVisible();
+    await expect(page.getByTestId('start-view')).toHaveCount(0);
+    await expect(question).toHaveCount(0);
+  });
+
   test('shows the error pattern with its act for a start without a project', async ({ page }) => {
     await page.goto('/start');
 

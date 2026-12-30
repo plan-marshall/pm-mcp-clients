@@ -374,6 +374,47 @@ class FixtureConsistencyTest {
                         "active_epics_count");
             }
         }
+
+        @ParameterizedTest
+        @ValueSource(strings = {StandardScenarios.PROJECTS, StandardScenarios.PROJECTS_AND_START})
+        @DisplayName("every project of the projects scenarios lists the rows its counts name")
+        void everyListedProjectServesTheRowsItCounts(String scenario) throws Exception {
+            try (var engine = engine(scenario)) {
+                var projects = JsonTree.asArray(get(engine, "/api/v1/projects").get("projects"));
+                assertNotNull(projects);
+                var plansListed = 0;
+                var epicsListed = 0;
+                for (var element : projects) {
+                    var project = JsonTree.asObject(element);
+                    assertNotNull(project);
+                    var id = JsonTree.string(project, "project_id");
+                    var detail = ProjectDetailResponse.fromMap(get(engine, "/api/v1/projects/" + id));
+                    assertEquals(JsonTree.integer(project, "active_plans_count"), detail.plans().size(),
+                            "the plans of " + id);
+                    assertEquals(JsonTree.integer(project, "active_epics_count"), detail.epics().size(),
+                            "the epics of " + id);
+                    plansListed += detail.plans().size();
+                    epicsListed += detail.epics().size();
+                }
+                assertTrue(plansListed > 0, "the scenario lists a project with running plans");
+                assertTrue(epicsListed > 0, "the scenario lists a project with a running epic");
+            }
+        }
+
+        @Test
+        @DisplayName("a released project of the projects scenario lists no rows any more")
+        void releasedProjectListsNoRows() throws Exception {
+            try (var engine = engine(StandardScenarios.PROJECTS_AND_START)) {
+                var reason = Generators.letterStrings(4, 12).next();
+                body(engine, "POST", "/api/v1/projects/pm-mcp-clients/release",
+                        JsonTree.write(Map.of("reason", reason)).getBytes(StandardCharsets.UTF_8));
+
+                var detail = get(engine, "/api/v1/projects/pm-mcp-clients");
+
+                assertEquals(0, size(detail, "plans"), "plans");
+                assertEquals(0, size(detail, "epics"), "epics");
+            }
+        }
     }
 
     private void assertCleanupAgrees(MockRuntimeEngine engine, String path) throws IOException {

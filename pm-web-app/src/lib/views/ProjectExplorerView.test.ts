@@ -7,7 +7,7 @@ import { tick } from 'svelte';
 import { currentLocale, messagesStore } from '../i18n';
 import { loadMessages } from '../../test/catalogue-fixture';
 import { blockOf, ruleOf, stylesheetOf } from '../test/stylesheet';
-import { runtimeStore } from '../stores/runtime';
+import { navigateTo, pushRoute, runtimeStore } from '../stores/runtime';
 import { makeRuntimeState } from '../test/runtimeState';
 import { apiClient, type ProjectExplorer, type WorkflowUnit } from '../api/client';
 import { ClientError } from '../api/errors';
@@ -458,6 +458,21 @@ describe('ProjectExplorerView component', () => {
 
     expect(sent).toMatchObject({ project: 'pm-mcp-clients' });
     expect(apiClient.releaseProject).not.toHaveBeenCalled();
+  });
+
+  it('holds the reason of a release still while the release runs', async () => {
+    vi.mocked(apiClient.releaseProject).mockReturnValue(new Promise(() => {}));
+    render(ProjectExplorerView);
+    const row = await screen.findByTestId('project-row-pm-mcp-clients');
+    await fireEvent.click(within(row).getByRole('button', { name: 'Actions for pm-mcp-clients' }));
+    await fireEvent.click(await screen.findByTestId('action-release'));
+    const modal = await screen.findByTestId('release-modal');
+    const reason = screen.getByTestId('release-reason-input');
+    await fireEvent.input(reason, { target: { value: 'Archived' } });
+
+    await fireEvent.click(within(modal).getByTestId('confirm-dialog-confirm'));
+
+    await waitFor(() => expect(reason).toHaveAttribute('readonly'));
   });
 
   it('releases a project through the confirmation, with its reason', async () => {
@@ -2830,6 +2845,206 @@ describe('the one project page', () => {
     expect(ruleOf(sheet, '.project-page')).not.toMatch(/overflow/);
   });
 
+  describe('the setup tab keeps what was typed (components-fields.adoc, Submitting)', () => {
+    /** @returns whether leaving the page now is asked for first */
+    function leavingAsks(): boolean {
+      const leaving = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(leaving);
+      return leaving.defaultPrevented;
+    }
+
+    /** Opens the setup tab and types a branch prefix that is not saved. */
+    async function typeAPrefix(): Promise<HTMLElement> {
+      vi.mocked(apiClient.getProjectSettings).mockResolvedValue(
+        twoValues('landing.main', 'feature/', 7),
+      );
+      onSetupTab();
+      render(ProjectExplorerView);
+      const field = await screen.findByTestId('setting-input-branch_prefix');
+      expect(leavingAsks()).toBe(false);
+      await fireEvent.input(field, { target: { value: 'fix/' } });
+      return field;
+    }
+
+    /** Answers the question on screen. */
+    async function answer(choice: 'stay' | 'leave'): Promise<void> {
+      await fireEvent.click(
+        screen.getByTestId(choice === 'stay' ? 'confirm-dialog-cancel' : 'confirm-dialog-confirm'),
+      );
+      await waitFor(() => expect(screen.queryByTestId('unsaved-changes-dialog')).toBeNull());
+    }
+
+    it('asks once before the tab is left for the work tab: Stay keeps the tab and the value, Leave goes and asks nothing after it', async () => {
+      const field = await typeAPrefix();
+
+      await fireEvent.click(screen.getByRole('tab', { name: 'Work' }));
+
+      expect(await screen.findByTestId('unsaved-changes-dialog')).toBeInTheDocument();
+      await answer('stay');
+      expect(get(runtimeStore).objectTab).toBe('setup');
+      expect(screen.getByTestId('project-page-setup')).toBeInTheDocument();
+      expect(field).toHaveValue('fix/');
+
+      await fireEvent.click(screen.getByRole('tab', { name: 'Work' }));
+      await screen.findByTestId('unsaved-changes-dialog');
+      await answer('leave');
+
+      expect(await screen.findByTestId('project-page-work')).toBeInTheDocument();
+      // What was typed went with the tab: the page that stays holds nothing to ask about.
+      await waitFor(() => expect(leavingAsks()).toBe(false));
+      navigateTo('projects');
+      expect(get(runtimeStore).currentRoute).toBe('projects');
+      expect(screen.queryByTestId('unsaved-changes-dialog')).toBeNull();
+    });
+
+    it('shows the stored value again on the tab that was left with a typed one', async () => {
+      await typeAPrefix();
+      await fireEvent.click(screen.getByRole('tab', { name: 'Work' }));
+      await screen.findByTestId('unsaved-changes-dialog');
+      await answer('leave');
+      await screen.findByTestId('project-page-work');
+
+      await fireEvent.click(screen.getByRole('tab', { name: 'Setup' }));
+
+      expect(await screen.findByTestId('setting-input-branch_prefix')).toHaveValue('feature/');
+    });
+
+    it('asks before another project takes the page, and Stay keeps the project and the value', async () => {
+      const field = await typeAPrefix();
+
+      pushRoute('project', { projectId: 'pm-mcp-core' });
+
+      expect(await screen.findByTestId('unsaved-changes-dialog')).toBeInTheDocument();
+      await answer('stay');
+      expect(get(runtimeStore).selectedProjectId).toBe('pm-mcp-clients');
+      expect(field).toHaveValue('fix/');
+
+      pushRoute('project', { projectId: 'pm-mcp-core' });
+      await screen.findByTestId('unsaved-changes-dialog');
+      await answer('leave');
+      expect(get(runtimeStore).selectedProjectId).toBe('pm-mcp-core');
+      await waitFor(() => expect(leavingAsks()).toBe(false));
+    });
+
+    it('asks before the app leaves the page, and Stay keeps the route and the value', async () => {
+      const field = await typeAPrefix();
+
+      navigateTo('projects');
+
+      expect(await screen.findByTestId('unsaved-changes-dialog')).toBeInTheDocument();
+      await answer('stay');
+      expect(get(runtimeStore).currentRoute).toBe('project');
+      expect(get(runtimeStore).objectTab).toBe('setup');
+      expect(field).toHaveValue('fix/');
+      expect(leavingAsks()).toBe(true);
+    });
+
+    it('asks nothing once the typed value is saved', async () => {
+      await typeAPrefix();
+      vi.mocked(apiClient.getProjectSettings).mockResolvedValue(
+        twoValues('landing.main', 'fix/', 8),
+      );
+      await waitFor(() => expect(leavingAsks()).toBe(true));
+
+      await fireEvent.click(screen.getByTestId('save-setting-branch_prefix'));
+      expect(await screen.findByTestId('setup-notice')).toBeInTheDocument();
+      await waitFor(() => expect(leavingAsks()).toBe(false));
+
+      await fireEvent.click(screen.getByRole('tab', { name: 'Work' }));
+
+      expect(await screen.findByTestId('project-page-work')).toBeInTheDocument();
+      expect(screen.queryByTestId('unsaved-changes-dialog')).toBeNull();
+    });
+
+    it('still asks about a typed value whose save failed', async () => {
+      await typeAPrefix();
+      vi.mocked(apiClient.saveProjectSettings).mockRejectedValue(new Error('boom'));
+
+      await fireEvent.click(screen.getByTestId('save-setting-branch_prefix'));
+
+      expect(await screen.findByTestId('setup-update-error')).toBeInTheDocument();
+      expect(leavingAsks()).toBe(true);
+    });
+
+    it('asks nothing when the project is unenrolled from the tab that holds a typed value: the page leaves by its own act', async () => {
+      await typeAPrefix();
+      vi.spyOn(apiClient, 'unenrolProject').mockResolvedValue();
+
+      await fireEvent.click(screen.getByTestId('setup-unenrol-btn'));
+      const question = await screen.findByTestId('unenrol-modal');
+      await fireEvent.click(within(question).getByTestId('confirm-dialog-confirm'));
+
+      await waitFor(() => expect(get(runtimeStore).currentRoute).toBe('projects'));
+      expect(screen.queryByTestId('unsaved-changes-dialog')).toBeNull();
+    });
+
+    it('takes no input into a value while its save runs, and none is lost to the answer', async () => {
+      const field = await typeAPrefix();
+      let land: (value: {
+        applied: boolean;
+        conflict: boolean;
+        revision: number;
+      }) => void = () => {};
+      vi.mocked(apiClient.saveProjectSettings).mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            land = resolve;
+          }),
+      );
+      vi.mocked(apiClient.getProjectSettings).mockResolvedValue(
+        twoValues('landing.main', 'fix/', 8),
+      );
+
+      await fireEvent.click(screen.getByTestId('save-setting-branch_prefix'));
+
+      await waitFor(() => expect(field).toHaveAttribute('readonly'));
+      // The other value has its own Save and stays open meanwhile.
+      expect(screen.getByTestId('setting-input-landing')).not.toBeDisabled();
+      land({ applied: true, conflict: false, revision: 8 });
+      await waitFor(() => expect(field).not.toHaveAttribute('readonly'));
+      expect(field).toHaveValue('fix/');
+    });
+
+    it('holds a choice still while its save runs', async () => {
+      vi.mocked(apiClient.getProjectSettings).mockResolvedValue(
+        twoValues('landing.main', 'feature/', 7),
+      );
+      onSetupTab();
+      render(ProjectExplorerView);
+      const choice = await screen.findByTestId('setting-input-landing');
+      await fireEvent.change(choice, { target: { value: 'landing.files' } });
+      vi.mocked(apiClient.saveProjectSettings).mockReturnValue(new Promise(() => {}));
+
+      await fireEvent.click(screen.getByTestId('save-setting-landing'));
+
+      await waitFor(() => expect(choice).toBeDisabled());
+    });
+
+    it('keeps a value typed back to the one it was read with as typed: a read brings no other value over it', async () => {
+      vi.mocked(apiClient.getProjectSettings)
+        .mockResolvedValueOnce(twoValues('landing.main', 'feature/', 7))
+        // Another client changed the branch prefix meanwhile.
+        .mockResolvedValue(twoValues('landing.files', 'release/', 8));
+      onSetupTab();
+      render(ProjectExplorerView);
+      const field = await screen.findByTestId('setting-input-branch_prefix');
+      await fireEvent.input(field, { target: { value: 'fix/' } });
+      await fireEvent.input(field, { target: { value: 'feature/' } });
+      await fireEvent.change(screen.getByTestId('setting-input-landing'), {
+        target: { value: 'landing.files' },
+      });
+
+      await fireEvent.click(screen.getByTestId('save-setting-landing'));
+      expect(await screen.findByTestId('setup-notice')).toBeInTheDocument();
+      await waitFor(() => expect(apiClient.getProjectSettings).toHaveBeenCalledTimes(2));
+      await tick();
+
+      expect(field).toHaveValue('feature/');
+      // It is still text the person typed and did not save.
+      expect(leavingAsks()).toBe(true);
+    });
+  });
+
   describe('the identity marks', () => {
     /** The explorer with a mark on the open project and none on `pm-mcp-core`. */
     function explorerWithMarks(): ProjectExplorer {
@@ -3073,6 +3288,42 @@ describe('the one project page', () => {
       expect(await within(section).findByRole('alert')).toHaveTextContent(
         'pm-mcp-core uses CR. Free pairs: CI, CN, C2.',
       );
+    });
+
+    it('asks before a changed mark is lost with its tab: Stay keeps the tab and the mark, and a saved mark asks nothing', async () => {
+      arrangeMarks();
+      vi.spyOn(apiClient, 'setProjectMark').mockResolvedValue({
+        mark: { letters: 'CL', colour: 'rust' },
+      });
+      runtimeStore.update((held) => ({ ...held, objectTab: 'setup' }));
+      render(ProjectExplorerView);
+      const section = await screen.findByTestId('project-mark-section');
+      // The proposal the fields read is no change of the person.
+      await within(section).findByRole('radio', { name: 'Lagoon (proposed)' });
+      await fireEvent.click(screen.getByRole('tab', { name: 'Work' }));
+      expect(await screen.findByTestId('project-page-work')).toBeInTheDocument();
+      expect(screen.queryByTestId('unsaved-changes-dialog')).toBeNull();
+      await fireEvent.click(screen.getByRole('tab', { name: 'Setup' }));
+      const again = await screen.findByTestId('project-mark-section');
+      await within(again).findByRole('radio', { name: 'Lagoon (proposed)' });
+
+      await fireEvent.click(within(again).getByRole('radio', { name: 'Rust' }));
+      await fireEvent.click(screen.getByRole('tab', { name: 'Work' }));
+
+      expect(await screen.findByTestId('unsaved-changes-dialog')).toBeInTheDocument();
+      await fireEvent.click(screen.getByTestId('confirm-dialog-cancel'));
+      await waitFor(() => expect(screen.queryByTestId('unsaved-changes-dialog')).toBeNull());
+      expect(get(runtimeStore).objectTab).toBe('setup');
+      expect(
+        within(screen.getByTestId('project-mark-section')).getByRole('radio', { name: 'Rust' }),
+      ).toBeChecked();
+
+      await fireEvent.click(screen.getByTestId('project-mark-editor-save'));
+      expect(await screen.findByText('The mark is saved.')).toBeInTheDocument();
+      await fireEvent.click(screen.getByRole('tab', { name: 'Work' }));
+
+      expect(await screen.findByTestId('project-page-work')).toBeInTheDocument();
+      expect(screen.queryByTestId('unsaved-changes-dialog')).toBeNull();
     });
   });
 });

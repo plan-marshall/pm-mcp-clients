@@ -72,16 +72,49 @@ describe('RecipeReadyView', () => {
     expect(document.getElementById(title.getAttribute('aria-describedby')!)).toHaveTextContent(
       'Give the plan a title',
     );
-    // The id is not from a title that does not exist.
+    // The id is not from a title that does not exist, and the placeholder of the runtime is no id
+    // the work will have: the field shows none.
     expect(screen.queryByText('← from the title')).toBeNull();
+    expect(screen.getByTestId('ready-id')).toHaveValue('');
   });
 
-  it('says where the id comes from once there is a title', () => {
+  // What the field shows is the id the work gets: the proposed one only beside the title it was
+  // made from, what the person typed, or nothing where the runtime makes it from the title sent.
+  it.each([
+    ['the proposed id beside the proposed title', 'Relay', null, true, 'relay', true],
+    ['no id beside a title that was changed', 'Relay, hardened', null, true, '', true],
+    [
+      'the id the person typed, and not as one from the title',
+      'Relay',
+      'my-relay',
+      true,
+      'my-relay',
+      false,
+    ],
+    ['no id once the typed one was emptied', 'Relay, hardened', '', true, '', true],
+    [
+      'the id that does not come from the title beside any title',
+      'Another',
+      null,
+      false,
+      'relay',
+      false,
+    ],
+  ])('shows %s', (_case, title, typedId, idFromTitle, shown, saysFromTitle) => {
     render(RecipeReadyView, {
-      props: { mode: 'ready', title: 'Relay', planId: 'relay', idFromTitle: true, kind: 'plan' },
+      props: {
+        mode: 'ready',
+        title,
+        proposedTitle: 'Relay',
+        planId: 'relay',
+        typedId,
+        idFromTitle,
+        kind: 'plan',
+      },
     });
 
-    expect(screen.getByText('← from the title')).toBeInTheDocument();
+    expect(screen.getByTestId('ready-id')).toHaveValue(shown);
+    expect(screen.queryAllByText('← from the title')).toHaveLength(saysFromTitle ? 1 : 0);
     expect(screen.queryByText('Give the plan a title')).toBeNull();
   });
 
