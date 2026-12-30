@@ -49,7 +49,6 @@ import de.planmarshall.api.onboarding.OnboardingAspect;
 import de.planmarshall.operator.dialogue.PromptKeys;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.Style;
-import de.planmarshall.operator.tui.TuiLayout;
 
 import picocli.CommandLine;
 import picocli.CommandLine.Command;
