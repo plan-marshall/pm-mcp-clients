@@ -222,7 +222,7 @@ What the runtime removes without asking, as figures per step of the sweep, each 
 == Several Clients, One Job
 
 * The job is the same in every client and on every paired device; a new job, a decision, and a release reach every client live.
-* *Decided elsewhere*: a client showing the job when another decides it closes it and says what was decided, by whom: `This cleanup was decided in the web app (iPad): deleted.` A decision sent for a job already decided is answered with the decision already taken, and the client shows that one; nothing is applied twice.
+* *Decided elsewhere*: a client showing the job when another decides it closes it and says what was decided: `This cleanup was decided elsewhere: deleted.` (`cleanup.decided` carries only the decision). A decision sent for a job already decided is answered with the decision already taken, naming its channel and device where known, and nothing is applied twice.
 * *A release while a job is open* does not change the open job; the released items are offered in the next.
 
 [#channels]
