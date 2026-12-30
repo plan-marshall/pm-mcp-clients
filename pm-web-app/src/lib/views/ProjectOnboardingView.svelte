@@ -63,6 +63,12 @@
   /** The state of a run whose setup is complete. */
   const COMPLETED_STATE = 'project.completed';
 
+  /** The act of recording the step's values, as `runningAct` names it. */
+  const SET_ACT = 'set';
+
+  /** The question to the setup's role, as `runningAct` names it. */
+  const CHAT_ACT = 'chat';
+
   /** The sentence for a question that could not be sent. */
   const CHAT_FAILED = 'project.chat.send_failed';
 
@@ -120,6 +126,17 @@
   let runNumber = 0;
   /** Whether the person typed the checkout path, and the page did not write it from a run. */
   let checkoutTyped = $state(false);
+  /**
+   * Remembers the run an act is pressed for. Every act of the view calls it before its first wait
+   * and asks it after every wait: an act of the run before writes nothing and sends nothing.
+   *
+   * @returns whether the page still shows the run the act was pressed for
+   */
+  function pressedForThisRun(): () => boolean {
+    const pressedAt = runNumber;
+    return () => pressedAt === runNumber;
+  }
+
   /** The number of the read under way: the answer of an earlier one is dropped. */
   let loadSequence = 0;
   /**
@@ -262,6 +279,10 @@
     isSubmitting = false;
     runningAct = null;
     isChatting = false;
+    awaitingMark = false;
+    isStarting = false;
+    isContinuing = false;
+    isRefreshing = false;
     confirmAbandon = false;
     markRefusal = null;
     markErrors = false;
@@ -522,17 +543,18 @@
     if (isSubmitting || awaitingMark) return;
     // `undefined` without a mark field, `null` while the letters are no pair.
     let chosenMark: IdentityMarkRecord | null | undefined;
-    // The project the press was for: the wait below may outlast it.
+    // The run and the project the press was for: the wait below may outlast both.
+    const isShown = pressedForThisRun();
     const pressedFor = activeProjectId;
     awaitingMark = true;
     try {
       chosenMark = markChoice ? await markChoice.settled() : undefined;
     } finally {
-      awaitingMark = false;
+      if (isShown()) awaitingMark = false;
     }
-    // The identity on screen is the one of the project it was read for: it is never sent to
-    // another project the view was given while the press waited.
-    if (pressedFor !== activeProjectId) return;
+    // The identity on screen is the one of the run it was read for: it is never sent to another
+    // run or project the view was given while the press waited, with the mark of the one before.
+    if (!isShown() || pressedFor !== activeProjectId) return;
     if (chosenMark === null) {
       // The letters are no pair: the field names it and nothing is sent.
       markErrors = true;
@@ -549,19 +571,15 @@
     // over a change that was made elsewhere since the step was opened.
     if (chosenMark && !sameMark(chosenMark, heldMark)) payload['mark'] = chosenMark;
     if (activeProjectId) {
-      await applyStep('set', payload);
+      await applyStep(SET_ACT, payload);
       return;
     }
     const entryId = run?.onboarding_id || onboardingId;
     const setLink = run?.links?.set;
     const setHref = typeof setLink === 'string' ? setLink : setLink?.href;
     if (entryId && setHref) {
-      const pressedAt = runNumber;
-      // The answer belongs to the run the act was pressed for, never to another one the page was
-      // given meanwhile.
-      const isShown = (): boolean => pressedAt === runNumber;
       isSubmitting = true;
-      runningAct = 'set';
+      runningAct = SET_ACT;
       error = '';
       try {
         // The `set` link's own href is what the runtime publishes for this act; the client never
@@ -727,11 +745,12 @@
 
   /** Reads the state again from the "Check again" of a step that waits on the terminal. */
   async function checkAgain(): Promise<void> {
+    const isShown = pressedForThisRun();
     isRefreshing = true;
     try {
       await load();
     } finally {
-      isRefreshing = false;
+      if (isShown()) isRefreshing = false;
     }
   }
 
@@ -855,17 +874,19 @@
   /** Starts a new run at the checkout the operator named. */
   async function startRun(): Promise<void> {
     if (!checkoutDraft.trim() || isStarting) return;
+    const isShown = pressedForThisRun();
     isStarting = true;
     error = '';
     try {
       const checkout = checkoutDraft.trim();
       await apiClient.startProjectOnboarding(checkout);
+      if (!isShown()) return;
       startedRunTarget = checkout;
       await load(checkout);
     } catch (err: unknown) {
-      error = actFailureText(err, $t('project.adding.start_failed'));
+      if (isShown()) error = actFailureText(err, $t('project.adding.start_failed'));
     } finally {
-      isStarting = false;
+      if (isShown()) isStarting = false;
     }
   }
 
@@ -879,16 +900,17 @@
   async function applyStep(step: string, body: Record<string, unknown> = {}): Promise<void> {
     const pressedFor = activeProjectId;
     if (!pressedFor || isSubmitting) return;
-    const pressedAt = runNumber;
+    const isPressedRun = pressedForThisRun();
+    // The answer belongs to the run and the project the act was pressed for, never to another one
+    // the page was given meanwhile.
+    const isShown = (): boolean => isPressedRun() && pressedFor === activeProjectId;
     isSubmitting = true;
     runningAct = step;
     error = '';
     conflict = null;
     try {
       const result = await apiClient.stepProjectOnboarding(pressedFor, step, body);
-      // The answer belongs to the project the act was pressed for, never to another one the page
-      // was given meanwhile.
-      if (pressedFor !== activeProjectId) return;
+      if (!isShown()) return;
       // The step answers its `409` as a body: a pair in use is no state of the run to show.
       const refusal = identityMarkRefusalIn(result);
       if (refusal) {
@@ -910,11 +932,9 @@
       }
       run = result;
     } catch (err: unknown) {
-      if (pressedFor === activeProjectId) {
-        error = actFailureText(err, $t('project.settings.update_failed'));
-      }
+      if (isShown()) error = actFailureText(err, $t('project.settings.update_failed'));
     } finally {
-      if (pressedAt === runNumber) {
+      if (isPressedRun()) {
         isSubmitting = false;
         runningAct = null;
       }
@@ -976,28 +996,30 @@
   /** Reloads a pre-enrolment run from the explorer, which is where its step is reported. */
   async function continueRun(): Promise<void> {
     if (isContinuing) return;
+    const isShown = pressedForThisRun();
     isContinuing = true;
     try {
       await load();
     } finally {
-      isContinuing = false;
+      if (isShown()) isContinuing = false;
     }
   }
 
   /** Abandons a pre-enrolment run, after the operator confirmed that nothing was enrolled. */
   async function abandonRun(): Promise<void> {
     if (!beingAdded) return;
-    const pressedAt = runNumber;
+    const isShown = pressedForThisRun();
     confirmAbandon = false;
     try {
       await apiClient.abandonOnboarding(beingAdded.abandon_link || beingAdded.checkout_path);
-      if (pressedAt !== runNumber) return;
+      if (!isShown()) return;
       // The run is given up, and with it what its forms hold: leaving asks nothing.
       leftByAct = true;
       await tick();
+      if (!isShown()) return;
       navigateTo('projects');
     } catch (err: unknown) {
-      if (pressedAt === runNumber) error = actFailureText(err, $t('project.adding.abandon_failed'));
+      if (isShown()) error = actFailureText(err, $t('project.adding.abandon_failed'));
     }
   }
 
@@ -1026,13 +1048,17 @@
     // A question and a step act both answer with the run: only one of them is under way at a time,
     // so the answer that arrives later is never the older state.
     if (!text || isChatting || isSubmitting || !askedFor) return;
-    const askedAt = runNumber;
+    const isAskedRun = pressedForThisRun();
+    const isShown = (): boolean => isAskedRun() && askedFor === activeProjectId;
     isChatting = true;
+    // The question holds the acts back and names itself as the act that runs: no other act is
+    // painted busy for it.
     isSubmitting = true;
+    runningAct = CHAT_ACT;
     chatError = '';
     try {
       const answer = await apiClient.stepProjectOnboarding(askedFor, 'chat', { text });
-      if (askedFor !== activeProjectId) return;
+      if (!isShown()) return;
       if (answer.conflict || identityMarkRefusalIn(answer)) {
         // A refusal the step answers as a body is no run to show and no turn of the chat.
         chatError = $t(CHAT_FAILED);
@@ -1041,11 +1067,12 @@
       run = answer;
       chatDraft = '';
     } catch (err: unknown) {
-      if (askedFor === activeProjectId) chatError = actFailureText(err, $t(CHAT_FAILED));
+      if (isShown()) chatError = actFailureText(err, $t(CHAT_FAILED));
     } finally {
-      if (askedAt === runNumber) {
+      if (isAskedRun()) {
         isChatting = false;
         isSubmitting = false;
+        runningAct = null;
       }
     }
   }
@@ -1422,8 +1449,11 @@
             {#if currentStep === 2}
               <Button
                 variant="primary"
-                loading={isSubmitting || awaitingMark}
-                disabled={!identity.id.trim() || !identity.name.trim() || !canSave}
+                loading={runningAct === SET_ACT || awaitingMark}
+                disabled={!identity.id.trim() ||
+                  !identity.name.trim() ||
+                  !canSave ||
+                  (isSubmitting && runningAct !== SET_ACT)}
                 disabledReason={!canSave ? $t('project.identity.enrol_in_terminal') : undefined}
                 type="submit"
                 form={IDENTITY_FORM}

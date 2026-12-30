@@ -478,7 +478,9 @@ export function registerLeaveGuard(mounted: MountedLeaveGuard): () => void {
  *
  * A form with unsaved changes holds the change back and asks: on _Leave_ the change is repeated
  * once, and every check inside that repetition passes unasked; on _Stay_ nothing happens. While a
- * question is on screen a further change is held back and the question keeps its target.
+ * question is on screen a further change is held back and the question keeps its target. A guard
+ * that is unmounted while it asks takes its question with it: the held change is dropped, because
+ * nobody chose to leave, and the next change is asked anew by whatever guard is mounted then.
  *
  * @param repeat repeats the route change that is asked about
  * @returns `true` where the change may go on now, `false` where it is held back
@@ -493,6 +495,10 @@ export function passesLeaveGuards(repeat: () => void): boolean {
       repeatingConfirmedLeave = true;
       try {
         repeat();
+      } catch (failure: unknown) {
+        // The change runs after the answer, with no caller left to hear of a failure: it is reported
+        // here instead of ending as a rejection nobody handles.
+        console.error('[forms] the route change repeated after Leave failed', failure);
       } finally {
         repeatingConfirmedLeave = false;
       }

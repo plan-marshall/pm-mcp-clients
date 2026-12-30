@@ -865,22 +865,28 @@ describe("lib/forms: the app's own route changes ask the mounted guards", () => 
     }
   });
 
-  it('withdraws the confirmed leave when the repeated change throws', async () => {
+  it('reports a repeated change that throws, leaves no rejection unhandled and withdraws the leave', async () => {
     const mounted = mount(() => true);
     const failed = new Error('route change failed');
-    const caught = new Promise<unknown>((resolve) => {
-      process.once('unhandledRejection', resolve);
-    });
+    const reported = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const unhandled = vi.fn();
+    process.on('unhandledRejection', unhandled);
     try {
       passesLeaveGuards(() => {
         throw failed;
       });
       await mounted.settle(true);
-      await expect(caught).resolves.toBe(failed);
+      // A rejection nobody handles is reported a macrotask later.
+      await new Promise<void>((resolve) => setImmediate(resolve));
 
+      expect(reported).toHaveBeenCalledWith(expect.any(String), failed);
+      expect(unhandled).not.toHaveBeenCalled();
+      // The leave is used up: the next change is asked again.
       expect(passesLeaveGuards(vi.fn())).toBe(false);
       await mounted.settle(false);
     } finally {
+      process.off('unhandledRejection', unhandled);
+      reported.mockRestore();
       mounted.unmount();
     }
   });

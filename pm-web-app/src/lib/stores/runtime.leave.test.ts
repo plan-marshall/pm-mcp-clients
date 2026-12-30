@@ -9,11 +9,13 @@ import {
   openOnboardingStep,
   openPlanView,
   openProjectOnboarding,
+  openStartPage,
   openTaskLevel,
   replaceAddress,
   runtimeStore,
 } from './runtime';
 import { createUnsavedChangesGuard, registerLeaveGuard } from '../forms';
+import { apiClient } from '../api/client';
 import { makeRuntimeState } from '../test/runtimeState';
 import { readRememberedPlace } from '../navigation/rememberedPlace';
 
@@ -189,6 +191,40 @@ describe("the app's own route changes ask a form with unsaved changes", () => {
     expect(get(runtimeStore).onboardingStep).toBe(before);
     expect(get(runtimeStore).currentRoute).toBe('start');
     expect(bar()).toBe('/start');
+  });
+
+  it('asks before the brand of the rail opens the start page: Stay keeps the route, Leave goes once', async () => {
+    localStorage.setItem('pm_device_secret', 'pmw_valid');
+    runtimeStore.set(
+      makeRuntimeState({ currentRoute: 'start', isPaired: true, isOnboarded: true }),
+    );
+    const projects = vi.spyOn(apiClient, 'getProjects').mockResolvedValue({ projects: [] });
+
+    await openStartPage();
+
+    expect(answer).not.toBeNull();
+    // Nothing is read for a change that is held back.
+    expect(projects).not.toHaveBeenCalled();
+    await settle(false);
+    expect(get(runtimeStore).currentRoute).toBe('start');
+    expect(bar()).toBe('/start');
+
+    await openStartPage();
+    await settle(true);
+
+    await vi.waitFor(() => expect(get(runtimeStore).currentRoute).not.toBe('start'));
+    expect(projects).toHaveBeenCalledOnce();
+    expect(answer).toBeNull();
+  });
+
+  it("opens a start by a pushed address as a plan's, whatever kind was open last", async () => {
+    dirty = false;
+    runtimeStore.set(makeRuntimeState({ currentRoute: 'projects', startKind: 'epic' }));
+
+    openAddress({ route: 'start', projectId: 'pm-mcp-clients' });
+
+    expect(get(runtimeStore).currentRoute).toBe('start');
+    expect(get(runtimeStore).startKind).toBe('plan');
   });
 
   it('changes the route unasked once the form is clean', () => {

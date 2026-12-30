@@ -159,7 +159,7 @@ describe('UnsavedChangesGuard', () => {
     await screen.findByRole('dialog');
 
     const elsewhere = new URL('http://localhost/settings');
-    const further = navigationTo('popstate', elsewhere);
+    const further = navigationTo('link', elsewhere);
     navigate(further);
     expect(further.cancel).toHaveBeenCalledOnce();
 
@@ -266,6 +266,20 @@ describe('UnsavedChangesGuard', () => {
     expect(unload.defaultPrevented).toBe(false);
   });
 
+  it("does not cancel the browser's Back or Forward: the shell adopts their address whatever is answered", async () => {
+    render(UnsavedChangesGuard, { props: { dirty: true } });
+    const back = navigationTo('popstate', TARGET);
+
+    navigate(back);
+
+    expect(back.cancel).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    // A link is still asked afterwards.
+    const link = navigationTo('link', TARGET);
+    navigate(link);
+    expect(link.cancel).toHaveBeenCalledOnce();
+  });
+
   describe("the app's own route changes, which no navigation of SvelteKit carries", () => {
     it('holds the change back, asks through the dialog and repeats it once on Leave', async () => {
       render(UnsavedChangesGuard, { props: { dirty: true } });
@@ -296,6 +310,25 @@ describe('UnsavedChangesGuard', () => {
       expect(change).not.toHaveBeenCalled();
       expect(passesLeaveGuards(change)).toBe(false);
       expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    });
+
+    it('leaves no question behind when it is unmounted while asking: the held change is dropped, the next passes', async () => {
+      const { unmount } = render(UnsavedChangesGuard, { props: { dirty: true } });
+      const held = vi.fn();
+      expect(passesLeaveGuards(held)).toBe(false);
+      await screen.findByTestId('unsaved-changes-dialog');
+      const settled = vi.fn();
+      navigation.goto.mockImplementation(() => Promise.resolve());
+
+      unmount();
+      await Promise.resolve();
+      await Promise.resolve();
+
+      // Nobody chose to leave: the held change does not happen by itself.
+      expect(held).not.toHaveBeenCalled();
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(passesLeaveGuards(settled)).toBe(true);
+      expect(settled).not.toHaveBeenCalled();
     });
 
     it('lets the change pass on a clean form and once the guard is gone', () => {

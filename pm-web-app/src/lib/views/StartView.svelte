@@ -9,7 +9,6 @@
     apiClient,
     identityMarkRefusalOf,
     type EpicDecomposition,
-    type EpicResource,
     type IdentityMarkRecord,
     type IdentityMarkRefusal,
     type RecipeRef,
@@ -35,6 +34,7 @@
   import { chatStoreFor, releaseChatStoreByKey } from '../chat/registry';
   import { subjectKeyFor } from '../chat/routes';
   import { createCutOrder } from '../display/cutFreshness';
+  import { whatFollowsTheCommit, type WhatFollows } from '../display/decompositionThen';
   import type { ChatStore } from '../chat/store';
   import { isChatEndedState, type ChatTarget } from '../chat/types';
   import RecipeReadyView from './RecipeReadyView.svelte';
@@ -226,8 +226,7 @@
    * start now. `null` until the epic was read after the commit, and where that read failed: the
    * line then says nothing, never a mode that was not read.
    */
-  let decompositionThen: { mode: string; plans: string; running: number; scope: number } | null =
-    null;
+  let decompositionThen: WhatFollows | null = null;
 
   let lastState = '';
   let unsubscribeEntry: (() => void) | null = null;
@@ -1491,39 +1490,9 @@
   }
 
   /**
-   * @param cut the agreed draft
-   * @returns the plans that wait for no other plan, in the draft's order
-   */
-  function plansThatCanStart(cut: EpicDecomposition): string[] {
-    const ids: string[] = [];
-    for (const workstream of cut.workstreams) {
-      for (const plan of workstream.staged_plans) {
-        if (plan.dependencies.length === 0) ids.push(plan.plan_id);
-      }
-    }
-    return ids;
-  }
-
-  /**
-   * @param epic the epic as its resource reads right after the commit
-   * @returns the line of an automatic epic: that it starts its plans by itself, with the figures
-   *   the resource gives. No answer says which plans started, so the line names none, and it
-   *   states a running count only where the epic reported one.
-   */
-  function automaticThen(epic: EpicResource): NonNullable<typeof decompositionThen> {
-    const counted = typeof epic.running === 'number';
-    return {
-      mode: counted ? 'automatic' : 'automatic_uncounted',
-      plans: '',
-      running: epic.running ?? 0,
-      scope: epic.scope,
-    };
-  }
-
-  /**
-   * Reads the mode of the epic whose cut was agreed, for the line after `committed`: an automatic
-   * epic starts its plans by itself, a manual one starts none and the line names what can start
-   * now. A failed read leaves the line out.
+   * Reads the epic whose cut was agreed, for the line after `committed`; what the line says is the
+   * one rule of `whatFollowsTheCommit`, which the decomposition's own page reads too. A failed read
+   * leaves the line out.
    *
    * @param generation the entry the commit was for
    * @param cut the agreed draft
@@ -1533,18 +1502,7 @@
     try {
       const epic = await apiClient.getEpicResource(createdId);
       if (destroyed || generation !== entryGeneration) return;
-      if (epic.auto_start) {
-        decompositionThen = automaticThen(epic);
-        return;
-      }
-      const canStart = plansThatCanStart(cut);
-      if (canStart.length === 0) return;
-      decompositionThen = {
-        mode: 'manual',
-        plans: canStart.join(', '),
-        running: epic.running ?? 0,
-        scope: epic.scope,
-      };
+      decompositionThen = whatFollowsTheCommit(epic, cut);
     } catch {
       // The cut is committed; what the epic does next is said on the epic.
     }
@@ -1841,7 +1799,7 @@
           <p>{$t('start.decomposition.committed')}</p>
           {#if decompositionThen}
             <p class="start-view__hint" data-testid="decomposition-then">
-              {$t('start.decomposition.then', decompositionThen)}
+              {$t('start.decomposition.then', { ...decompositionThen })}
             </p>
           {/if}
         </section>

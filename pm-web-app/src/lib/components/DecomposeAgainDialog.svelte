@@ -72,11 +72,10 @@
         action: 'rewrite',
       });
       if (!stands()) return;
-      busy = false;
-      // The words are sent: nothing unsaved is left, so opening the decomposition asks nothing.
-      instruction = '';
-      onClose();
+      // The decomposition opens first, while the question still stands, and only then does the
+      // page take the question away: nothing of the answer is left to a component that is gone.
       openEpicDecomposition(targetId, targetProject);
+      onClose();
     } catch (err: unknown) {
       if (stands()) error = errorCodeOf(err);
     } finally {
@@ -85,7 +84,8 @@
   }
 </script>
 
-<UnsavedChangesGuard dirty={instruction.trim().length > 0} />
+<!-- A sent instruction is not unsent text: while it is under way, leaving loses nothing. -->
+<UnsavedChangesGuard dirty={!busy && instruction.trim().length > 0} />
 <Dialog
   open={true}
   title={$t('control.epic.decompose_again')}

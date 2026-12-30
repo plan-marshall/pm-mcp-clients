@@ -14,8 +14,13 @@
    * cancelled and the question keeps its target. The app changes most of its routes itself, without
    * a navigation of SvelteKit (`pushRoute` of the runtime store): the mounted guard registers
    * itself, and such a change asks it the same way and is repeated on _Leave_. The browser's Back
-   * and Forward are not asked: their address has changed when the app hears of them. A reload, a
-   * closed tab or a link that unloads the
+   * and Forward are never asked. The shell adopts the address in its own `popstate` listener
+   * (`routes/+layout.svelte`), whatever this guard answers, so the view and its form go with the
+   * event; for an entry SvelteKit made itself (the first load, a plain link) SvelteKit also runs a
+   * navigation of type `popstate`, which this guard lets pass: cancelling it makes SvelteKit step
+   * the history back, the shell adopts that too, and the question would stand over a form that
+   * was mounted anew and is empty. A guard unmounted while its question is on screen closes the question as _Stay_: nobody
+   * chose to leave. A reload, a closed tab or a link that unloads the
    * page is asked through the browser's own `beforeunload` prompt, which no page can word. The
    * guard asks whenever `dirty` holds, so the form tells it nothing when it submits: `dirty` is
    * measured against the last successful save.
@@ -59,8 +64,10 @@
     // Unloading the page (reload, closed tab, a link to another site) is asked by the browser's own
     // prompt, which the beforeunload listener below raises.
     if (navigation.willUnload || !navigation.to) return;
+    // Back and Forward are not asked: the shell adopts their address whatever is answered here.
+    if (navigation.type === 'popstate') return;
     if (open) {
-      // One question at a time: a further navigation while it is on screen (Back, then Forward) is
+      // One question at a time: a further navigation while it is on screen (a second link) is
       // cancelled and the open question keeps its target.
       navigation.cancel();
       return;
@@ -89,7 +96,14 @@
   });
 
   // The app's own route changes ask the guard while its form is mounted.
-  $effect(() => registerLeaveGuard({ guard, asking: () => open }));
+  $effect(() => {
+    const unregister = registerLeaveGuard({ guard, asking: () => open });
+    return () => {
+      unregister();
+      // A question still on screen goes with its form, answered as Stay.
+      settle(false);
+    };
+  });
 </script>
 
 {@render children?.()}

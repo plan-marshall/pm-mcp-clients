@@ -950,6 +950,106 @@ describe('ProjectOnboardingView component', () => {
       expect(within(card).queryByRole('alert')).not.toBeInTheDocument();
     });
 
+    it('posts nothing for the run it shows now when the mark of the run before arrives late', async () => {
+      serveTwoRuns();
+      let answerFirst: ((proposal: { letters: string; colour: string }) => void) | undefined;
+      vi.spyOn(apiClient, 'getIdentityMarkProposal').mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            // Only the proposal of the first run is slow.
+            if (answerFirst) resolve({ letters: 'SE', colour: 'ocean' });
+            else answerFirst = resolve;
+          }),
+      );
+      const byHref = vi.spyOn(apiClient, 'actByHref').mockResolvedValue({} as never);
+      const { rerender } = render(ProjectOnboardingView, { onboardingId: 'ent-cui' });
+      const save = await screen.findByTestId('project-identity-save');
+      await waitFor(() => expect(answerFirst).toBeDefined());
+      // The press waits for the proposal of the mark.
+      await fireEvent.click(save);
+      expect(byHref).not.toHaveBeenCalled();
+
+      await rerender({ onboardingId: 'ent-two' });
+      await secondRunOnScreen();
+      answerFirst?.({ letters: 'CP', colour: 'lagoon' });
+      // The wait of the press before is over once the act is no longer busy.
+      await waitFor(() =>
+        expect(screen.getByTestId('project-identity-save')).not.toHaveAttribute('aria-busy'),
+      );
+      await tick();
+
+      // Nobody pressed an act of the second run.
+      expect(byHref).not.toHaveBeenCalled();
+    });
+
+    it('does not say on the run it shows now that the setup started before could not be started', async () => {
+      vi.spyOn(apiClient, 'getProjectExplorer').mockResolvedValue(BEING_ADDED);
+      let failStart: ((failure: Error) => void) | undefined;
+      vi.spyOn(apiClient, 'startProjectOnboarding').mockReturnValue(
+        new Promise((_resolve, reject) => {
+          failStart = reject;
+        }),
+      );
+      const { rerender } = render(ProjectOnboardingView, {});
+      const field = await screen.findByTestId('project-checkout-path');
+      await fireEvent.input(field, { target: { value: '~/git/new-service' } });
+      await fireEvent.submit(field.closest('form')!);
+      await waitFor(() => expect(failStart).toBeDefined());
+
+      await rerender({ onboardingId: 'ent-cui' });
+      const card = await screen.findByTestId('project-onboarding-step');
+      failStart?.(new Error('boom'));
+      await Promise.resolve();
+      await tick();
+
+      expect(within(card).queryByRole('alert')).not.toBeInTheDocument();
+      expect(card).not.toHaveTextContent('The setup could not be started');
+    });
+
+    it.each([
+      ['Continue', 1, 'project.checkout', 'project-continue'],
+      ['Check again', 3, 'project.enrolment', 'project-needs-terminal-check'],
+    ])(
+      'does not leave %s busy on the other run, and the late read of the run before does not end its own',
+      async (_act, step, state, testid) => {
+        vi.spyOn(apiClient, 'getEntry').mockResolvedValue({
+          state,
+          step,
+          total_steps: 10,
+          links: {},
+        } as never);
+        let answerFirst: ((explorer: ProjectExplorer) => void) | undefined;
+        // The reads in their order: the first run, its slow second read, the second run, and the
+        // second run's own read, which stays under way.
+        vi.spyOn(apiClient, 'getProjectExplorer')
+          .mockResolvedValueOnce(TWO_RUNS)
+          .mockReturnValueOnce(
+            new Promise((resolve) => {
+              answerFirst = resolve;
+            }),
+          )
+          .mockResolvedValueOnce(TWO_RUNS)
+          .mockReturnValue(new Promise(() => {}));
+        const { rerender } = render(ProjectOnboardingView, { onboardingId: 'ent-cui' });
+        await fireEvent.click(await screen.findByTestId(testid));
+        await waitFor(() => expect(screen.getByTestId(testid)).toHaveAttribute('aria-busy', 'true'));
+
+        await rerender({ onboardingId: 'ent-two' });
+        await secondRunOnScreen();
+        expect(screen.getByTestId(testid)).not.toHaveAttribute('aria-busy');
+
+        // The act of the second run is pressed, then the read of the first one ends.
+        await fireEvent.click(screen.getByTestId(testid));
+        await waitFor(() => expect(screen.getByTestId(testid)).toHaveAttribute('aria-busy', 'true'));
+        answerFirst?.(TWO_RUNS);
+        await Promise.resolve();
+        await tick();
+        await tick();
+
+        expect(screen.getByTestId(testid)).toHaveAttribute('aria-busy', 'true');
+      },
+    );
+
     it('does not carry the question of abandoning over to the other run', async () => {
       serveTwoRuns();
       const abandon = vi.spyOn(apiClient, 'abandonOnboarding');
@@ -1139,6 +1239,29 @@ describe('ProjectOnboardingView component', () => {
       expect(await screen.findByTestId('unsaved-changes-dialog')).toBeInTheDocument();
       expect(get(runtimeStore).currentRoute).toBe(SETUP);
     });
+  });
+
+  it('holds the identity’s act back during a question without painting it as the act that runs', async () => {
+    vi.spyOn(apiClient, 'getProjectOnboarding').mockResolvedValue({
+      ...RUN,
+      step: 2,
+      state: 'project.identity',
+      links: {},
+    });
+    vi.spyOn(apiClient, 'stepProjectOnboarding').mockReturnValue(new Promise(() => {}));
+    render(ProjectOnboardingView, { projectId: 'pm-mcp-clients' });
+    await fireEvent.click(await screen.findByTestId('project-chat-open'));
+    const field = screen.getByRole('textbox', { name: 'Your question' });
+    await fireEvent.input(field, { target: { value: 'Why?' } });
+
+    await fireEvent.submit(field.closest('form')!);
+
+    await waitFor(() =>
+      expect(screen.getByTestId('project-chat-send')).toHaveAttribute('aria-busy', 'true'),
+    );
+    const save = screen.getByTestId('project-identity-save');
+    expect(save).not.toHaveAttribute('aria-busy');
+    expect(save).toBeDisabled();
   });
 
   describe('the links of a step (WC-178)', () => {

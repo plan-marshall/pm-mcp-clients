@@ -13,6 +13,7 @@ import { apiClient, type ProjectExplorer, type WorkflowUnit } from '../api/clien
 import { ClientError } from '../api/errors';
 import { IDENTITY_MARK_EVENTS } from '../stores/refreshEvents';
 import { allowDictation } from '../test/voice';
+import { mountDirtyForm } from '../test/leaveGuard';
 
 /**
  * The Projects lens (PLAN-59 D1, D4): the list of rows, the one project page beside it, and the acts
@@ -895,6 +896,64 @@ describe('ProjectExplorerView component', () => {
 
     expect(await screen.findByTestId('reorder-error')).toBeInTheDocument();
     expect(screen.getByTestId('favourite-moved').textContent).toBe('');
+  });
+
+  it('gives the one visible act of every row the same slot: each holds the label of the other act as its measure (review 3.1)', async () => {
+    render(ProjectExplorerView);
+    const ready = await screen.findByTestId('add-plan-API-Sheriff');
+    const released = screen.getByTestId('enrol-again-legacy-portal');
+
+    for (const [act, other] of [
+      [ready, 'Enrol again'],
+      [released, 'Add a plan'],
+    ] as const) {
+      const slot = act.closest('.project-row__act') as HTMLElement;
+      expect(slot).not.toBeNull();
+      const measure = slot.querySelector('.project-row__act-measure') as HTMLElement;
+      expect(measure).toHaveTextContent(other);
+      // The measure is no control: it is out of the accessibility tree and takes no focus.
+      expect(measure).toHaveAttribute('aria-hidden', 'true');
+      expect(measure).toHaveAttribute('inert');
+    }
+    // A row still offers one act of that kind to a reader of the roles.
+    const row = screen.getByTestId('project-row-legacy-portal');
+    expect(within(row).queryByRole('button', { name: 'Add a plan' })).toBeNull();
+    expect(within(row).getAllByRole('button', { name: 'Enrol again' })).toHaveLength(1);
+  });
+
+  it('opens a project on its setup tab as one address: a form that holds the leaving keeps route, tab and address, and Leave opens that tab (review 3.3)', async () => {
+    const values = vi.spyOn(apiClient, 'getProjectSettings').mockResolvedValue({
+      project_id: 'pm-mcp-clients',
+      revision: 1,
+      values: [],
+    });
+    vi.spyOn(apiClient, 'getProjectOnboarding').mockResolvedValue({ project_id: 'pm-mcp-clients' });
+    vi.spyOn(apiClient, 'getWorkflows').mockResolvedValue([]);
+    render(ProjectExplorerView);
+    const address = () => `${window.location.pathname}${window.location.search}`;
+    const before = address();
+    const form = mountDirtyForm();
+    try {
+      await chooseRowAct('pm-mcp-clients', 'setup');
+
+      expect(form.asked()).toBe(true);
+      await form.settle(false);
+      // Stay: nothing of the page that stayed has changed, and nothing of the other one was read.
+      expect(get(runtimeStore).currentRoute).toBe('projects');
+      expect(get(runtimeStore).objectTab ?? null).toBeNull();
+      expect(address()).toBe(before);
+      expect(values).not.toHaveBeenCalled();
+
+      await chooseRowAct('pm-mcp-clients', 'setup');
+      await form.settle(true);
+
+      expect(get(runtimeStore).currentRoute).toBe('project');
+      expect(get(runtimeStore).selectedProjectId).toBe('pm-mcp-clients');
+      expect(get(runtimeStore).objectTab).toBe('setup');
+      expect(address()).toBe('/projects/pm-mcp-clients?tab=setup');
+    } finally {
+      form.unmount();
+    }
   });
 
   /**
@@ -2424,7 +2483,7 @@ describe('the one project page', () => {
     );
   });
 
-  it('keeps the line of a read again in the document, outside the busy panel and off the flow of the rows (review 2.2)', async () => {
+  it('keeps the line of a read again in the document, in a place of its own before the busy panel (review 2.2, 3.2)', async () => {
     const send = takeEvents();
     render(ProjectExplorerView);
     const panel = await screen.findByTestId('project-page-work');
@@ -2445,11 +2504,12 @@ describe('the one project page', () => {
     await waitFor(() => expect(panel).toHaveAttribute('aria-busy', 'true'));
     expect(screen.getByTestId('project-page-refreshing')).toBe(cue);
     expect(cue.closest('[aria-busy="true"]')).toBeNull();
+    // The line has a place of its own right before the panel, on either tab.
+    expect(cue.nextElementSibling).toBe(panel);
     answer(loaded);
-    const sheet = stylesheetOf(path.resolve(__dirname, 'ProjectExplorerView.svelte'));
-    expect(sheet).not.toContain('.page-refreshing:empty');
-    expect(ruleOf(sheet, '.page-refreshing')).toMatch(/position:\s*absolute;/);
-    expect(ruleOf(sheet, '.project-page__body')).toMatch(/position:\s*relative;/);
+    await fireEvent.click(screen.getByRole('tab', { name: 'Setup' }));
+    const setup = await screen.findByTestId('project-page-setup');
+    expect(screen.getByTestId('project-page-refreshing').nextElementSibling).toBe(setup);
   });
 
   it('says a failed read again once: the block is the alert, its box is none (review 2.5)', async () => {

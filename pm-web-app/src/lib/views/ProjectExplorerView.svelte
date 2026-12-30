@@ -9,6 +9,7 @@
   import { pathForRoute, designerLevelOfWireLevel } from '../routes';
   import {
     navigateTo,
+    openAddress,
     openProjectOnboarding,
     openEndedPlanView,
     openEpicView,
@@ -174,8 +175,11 @@
   let endedRead = 0;
   /** The page of ended work whose read failed last, which _Try again_ reads. */
   let endedFailedPage = 1;
-  /** Whether the operator asked for the ended work while opening the project from the list. */
-  let pendingEnded = false;
+  /**
+   * The project whose ended work the operator asked for while opening it from the list. It names
+   * the project, so an opening that a form held back leaves no wish behind for another project.
+   */
+  let pendingEnded: string | null = null;
 
   let settings = $state<ProjectSettingsRecord | null>(null);
   let settingsLoading = $state(false);
@@ -373,9 +377,9 @@
     endedWork = null;
     endedError = null;
     isLoadingEnded = false;
-    const wantedEnded = pendingEnded;
+    const wantedEnded = projectId !== null && pendingEnded === projectId;
     showEnded = wantedEnded;
-    pendingEnded = false;
+    pendingEnded = null;
     settings = null;
     settingsDrafts = {};
     settingsConflict = null;
@@ -496,7 +500,11 @@
    */
   function openProjectTab(projectId: string, tab: 'work' | 'setup'): void {
     if (requestedProjectId !== projectId) {
-      pushRoute('project', { projectId });
+      // One address, tab included: a form that holds the leaving back keeps the page that stays
+      // as it is, and on Leave the project opens on this tab. The page reads what the tab shows
+      // once it is the project's.
+      openAddress({ route: 'project', projectId, tab });
+      return;
     }
     selectObjectTab(tab);
     if (tab === 'setup' && settings === null) {
@@ -1065,7 +1073,7 @@
     if (requestedProjectId !== project.project_id) {
       // The page's own effect opens the project; the intent that it shows the ended work travels
       // with it, so the deferred reset cannot close the section the operator asked for.
-      pendingEnded = true;
+      pendingEnded = project.project_id;
       openProjectTab(project.project_id, 'work');
       return;
     }
@@ -1345,29 +1353,41 @@
           onToggle={() => handleToggleFavourite(project)}
           data-testid="star-btn-{project.project_id}"
         />
-        {#if project.readiness === 'released'}
-          <!-- A released project takes no plan: its one visible act is the one that moves it on. -->
-          <Button
-            variant="secondary"
-            size="sm"
-            on:click={() => runProjectAct(project, 'enrol_again')}
-            data-testid="enrol-again-{project.project_id}"
-          >
-            {$t('project.action.enrol_again')}
-          </Button>
-        {:else}
-          <Button
-            variant="secondary"
-            size="sm"
-            disabled={project.readiness !== 'ready'}
-            showReason={false}
-            disabledReason={addPlanReason(project)}
-            on:click={() => runProjectAct(project, 'add_plan')}
-            data-testid="add-plan-{project.project_id}"
-          >
-            {$t('project.action.add_plan')}
-          </Button>
-        {/if}
+        <!-- The one visible act stands in a slot as wide as the wider of its two labels, in every
+             row: the label a row does not show lies under its act as a measure, unseen and no
+             control. So the state dots before the acts stand in one column in either language. -->
+        <span class="project-row__act">
+          {#if project.readiness === 'released'}
+            <!-- A released project takes no plan: its one visible act is the one that moves it on. -->
+            <Button
+              variant="secondary"
+              size="sm"
+              on:click={() => runProjectAct(project, 'enrol_again')}
+              data-testid="enrol-again-{project.project_id}"
+            >
+              {$t('project.action.enrol_again')}
+            </Button>
+          {:else}
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={project.readiness !== 'ready'}
+              showReason={false}
+              disabledReason={addPlanReason(project)}
+              on:click={() => runProjectAct(project, 'add_plan')}
+              data-testid="add-plan-{project.project_id}"
+            >
+              {$t('project.action.add_plan')}
+            </Button>
+          {/if}
+          <span class="project-row__act-measure" aria-hidden="true" inert>
+            <Button variant="secondary" size="sm" tabindex={-1}>
+              {project.readiness === 'released'
+                ? $t('project.action.add_plan')
+                : $t('project.action.enrol_again')}
+            </Button>
+          </span>
+        </span>
         <RowMenu
           items={rowMenuItems(project)}
           label={rowMenuLabel(project)}
@@ -1781,8 +1801,8 @@
 
         <div class="project-page__body">
         <!-- A read again keeps what is on screen and says here, quietly, that it reads. The line is
-             always in the document and outside the panel that is busy meanwhile, so that it is heard;
-             it lies over the panel's first line, at its end, and moves no row. -->
+             always in the document and outside the panel that is busy meanwhile, so that it is heard,
+             and it keeps the height of its line while it is empty, so it moves no row. -->
         <p class="page-refreshing" role="status" data-testid="project-page-refreshing">{refreshingText}</p>
         {#if activeTab === 'work'}
           <section
@@ -2846,19 +2866,34 @@
     margin: 0;
   }
 
-  /* The tab's panel, and over the end of its first line the line of a read again. */
+  /* The tab's panel, and before it the line of a read again. */
   .project-page__body {
-    position: relative;
+    display: flex;
+    flex-direction: column;
     min-inline-size: 0;
   }
 
+  /* The line keeps its height while it says nothing, so the rows never move when it speaks. */
   .page-refreshing {
-    position: absolute;
-    inset-block-start: 0;
-    inset-inline-end: 0;
+    min-block-size: 1.5em;
     margin: 0;
     font-size: var(--text-xs);
+    line-height: 1.5;
     color: var(--color-text-muted);
+    text-align: end;
+  }
+
+  /* Both labels of the row's visible act lie in one cell, so the slot is as wide as the wider. */
+  .project-row__act {
+    display: inline-grid;
+  }
+
+  .project-row__act > :global(*) {
+    grid-area: 1 / 1;
+  }
+
+  .project-row__act-measure {
+    visibility: hidden;
     pointer-events: none;
   }
 

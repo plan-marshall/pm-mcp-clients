@@ -19,6 +19,7 @@
   import type { ChatStore } from '../chat/store';
   import type { ChatTarget } from '../chat/types';
   import { createCutOrder } from '../display/cutFreshness';
+  import { whatFollowsTheCommit, type WhatFollows } from '../display/decompositionThen';
   import { errorCodeOf, missingObjectCodeOf } from '../api/errors';
   import {
     apiClient,
@@ -59,6 +60,11 @@
    */
   let readError = $state<string | null>(null);
   /**
+   * Whether an _Agree_ committed nothing because its check did not become the draft the page shows
+   * (the draft changed meanwhile); the page says so until the draft is agreed or the epic changes.
+   */
+  let agreeChanged = $state(false);
+  /**
    * The order of the answers that bring a cut, reads and acts alike: an instruction and a check
    * keep the revision, so the revision alone does not say which of two answers is the later one.
    */
@@ -70,6 +76,8 @@
    */
   let actionGeneration = 0;
   let committed = $state<DecompositionCommitResult | null>(null);
+  /** What follows the commit, as the epic's mode read after it decides; `null` where unread. */
+  let then = $state<WhatFollows | null>(null);
 
   let instructOpen = $state(false);
   let instructAction = $state<'edit' | 'add' | 'rewrite'>('edit');
@@ -220,10 +228,12 @@
     releaseChat();
     cut = null;
     committed = null;
+    then = null;
     readBack = null;
     errorMessage = null;
     loadError = null;
     readError = null;
+    agreeChanged = false;
     // The previous epic's request keeps running, but its busy flag belongs to it: the new epic's
     // Agree and Send are not held shut by work the person has already left.
     busy = false;
@@ -548,6 +558,28 @@
     readBack = null;
   }
 
+  /**
+   * Reads the mode of the epic whose cut was agreed, for the line after `committed`. A failed read
+   * leaves the line out: the page never states a mode it did not read.
+   *
+   * @param targetId the epic the commit was for
+   * @param generation the act the commit belonged to
+   * @param agreed the committed cut
+   */
+  async function readWhatFollows(
+    targetId: string,
+    generation: number,
+    agreed: EpicDecomposition,
+  ): Promise<void> {
+    try {
+      const epic = await apiClient.getEpicResource(targetId);
+      if (destroyed || generation !== actionGeneration) return;
+      then = whatFollowsTheCommit(epic, agreed);
+    } catch {
+      // The cut is committed; what the epic does next is said on the epic.
+    }
+  }
+
   async function agree() {
     if (!cut) return;
     // The epic this act serves, captured before any await: a switch during the check or the commit
@@ -562,10 +594,13 @@
       if (generation !== actionGeneration) return;
       // Only the draft the page shows is committed: a check that did not become it (the page kept
       // another draft of the revision and reads again) agrees to nothing the person has seen.
-      if (takeCut(checked, sent) && everyCheckPasses(checked)) {
+      const shown = takeCut(checked, sent);
+      agreeChanged = !shown;
+      if (shown && everyCheckPasses(checked)) {
         const committedCut = await apiClient.commitDecomposition(projectId, targetId);
         if (generation !== actionGeneration) return;
         committed = committedCut;
+        void readWhatFollows(targetId, generation, checked);
         // A committed draft has no chat: the address stops naming one.
         if (!destroyed && $runtimeStore.chatOpen) setChatOpen(false);
       }
@@ -622,16 +657,6 @@
   function countPlans(value: EpicDecomposition): number {
     return value.workstreams.reduce((sum, workstream) => sum + workstream.staged_plans.length, 0);
   }
-
-  function launchablePlans(value: EpicDecomposition): string[] {
-    const ids: string[] = [];
-    for (const workstream of value.workstreams) {
-      for (const plan of workstream.staged_plans) {
-        if (plan.dependencies.length === 0) ids.push(plan.plan_id);
-      }
-    }
-    return ids;
-  }
 </script>
 
 {#snippet microphone(field: HTMLTextAreaElement | undefined)}
@@ -677,6 +702,11 @@
         <ErrorState code={errorMessage} titleLevel={2} />
       </div>
     {/if}
+    {#if agreeChanged}
+      <p class="decomposition__notice" role="status" data-testid="decomposition-agree-changed">
+        {$t('decomposition.agree_changed')}
+      </p>
+    {/if}
     {#if readError !== null}
       <div data-testid="decomposition-read-error">
         <ErrorState
@@ -716,9 +746,11 @@
           workstreams: cut.workstreams.length,
           plans: countPlans(cut),
         })}
-        <span class="committed__then">
-          {$t('decomposition.then', { mode: 'manual', plans: launchablePlans(cut).join(', ') })}
-        </span>
+        {#if then}
+          <span class="committed__then" data-testid="decomposition-then">
+            {$t('start.decomposition.then', { ...then })}
+          </span>
+        {/if}
       </div>
     {/if}
 
@@ -968,6 +1000,12 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-1);
+  }
+
+  .decomposition__notice {
+    background-color: var(--color-attention-subtle);
+    border-radius: var(--radius-md);
+    padding: var(--space-3) var(--space-4);
   }
 
   .committed__then {

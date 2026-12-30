@@ -921,6 +921,9 @@ export async function openStartPage(): Promise<void> {
   if (!apiClient.isPaired()) {
     return;
   }
+  // The brand is a person's click, and its replace leaves the view: a form with unsaved changes
+  // asks first, as for every other entry of the rail.
+  if (!passesLeaveGuards(() => void openStartPage())) return;
   const state = get(runtimeStore);
   const intent = beginNavigation();
   const epoch = navigationEpochOf();
@@ -938,6 +941,22 @@ export async function openStartPage(): Promise<void> {
 }
 
 /**
+ * The parameters a push of a route carries into the store.
+ *
+ * A start addressed by its project is a plan's unless the caller names the kind: the address
+ * carries none, and the kind of the entry that was open last is not the caller's. It goes into the
+ * store with the route, in one update, so no state between asks for the kind before.
+ *
+ * @param route the route that is pushed
+ * @param params what the caller names
+ * @returns the parameters, with the kind of a start that begins anew
+ */
+function pushedParams(route: AppRoute, params: RouteParams): RouteParams {
+  const startsAnew = route === 'start' && !params.entryId;
+  return startsAnew ? { ...params, startKind: params.startKind ?? 'plan' } : params;
+}
+
+/**
  * Shows an address and writes it to the bare, as the app's own navigation.
  *
  * @param address the address to show
@@ -946,7 +965,8 @@ export async function openStartPage(): Promise<void> {
 function show(address: Address, intent: WriteIntent): void {
   // A push leaves the view (a rail entry, a breadcrumb, Up): a form with unsaved changes asks first.
   if (intent === 'push' && !passesLeaveGuards(() => show(address, intent))) return;
-  applyRoute(address.route ?? 'overview', address);
+  const route = address.route ?? 'overview';
+  applyRoute(route, intent === 'push' ? pushedParams(route, address) : address);
   runtimeStore.update((s) => ({
     ...s,
     ...fieldsOfAddress(address),
@@ -2588,11 +2608,7 @@ export function pushRoute(route: AppRoute, params: RouteParams = {}, how?: Write
   // A mounted form with unsaved changes asks first; on Leave the change is repeated. The openers
   // that write more than this push ask at their own head, so nothing of theirs happens before.
   if (!passesLeaveGuards(() => pushRoute(route, params, how))) return;
-  // A start addressed by its project is a plan's unless the caller names the kind: the address
-  // carries none, and the kind of the entry that was open last is not the caller's. It goes into
-  // the store with the route, in one update, so no state between asks for the kind before.
-  const startsAnew = route === 'start' && !params.entryId;
-  applyRoute(route, startsAnew ? { ...params, startKind: params.startKind ?? 'plan' } : params);
+  applyRoute(route, pushedParams(route, params));
   const next = addressOfState(get(runtimeStore));
   const intent = how ?? intentFor(currentAddress(), next);
   // A change of depth or of lens replaces what the content shows: the focus goes to its heading

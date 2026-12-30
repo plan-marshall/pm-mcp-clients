@@ -161,6 +161,61 @@ describe('EpicDecompositionView', () => {
     expect(get).not.toHaveBeenCalledWith('the-remembered-project', 'relay-hardening');
   });
 
+  describe('what follows the agreed decomposition (WC-020)', () => {
+    /** Agrees a draft whose checks pass, with the epic as its resource reads. */
+    async function agreeWith(epic: Partial<EpicResource> | Error): Promise<HTMLElement> {
+      const resource = { ...epicResource('pm-mcp-clients'), scope: 2, ...epic } as EpicResource;
+      const read = vi.spyOn(apiClient, 'getEpicResource').mockResolvedValue(resource);
+      const passing = cut({ status: 'review', findings: [] });
+      vi.spyOn(apiClient, 'getDecomposition').mockResolvedValue(passing);
+      vi.spyOn(apiClient, 'checkDecomposition').mockResolvedValue(passing);
+      vi.spyOn(apiClient, 'commitDecomposition').mockImplementation(async () => {
+        // The mode is read after the commit: the read before it says nothing of what follows.
+        if (epic instanceof Error) read.mockRejectedValue(epic);
+        return { status: 'committed', ledger_revision: 4, launchable_plan_count: 2 };
+      });
+      render(EpicDecompositionView);
+      await fireEvent.click(await screen.findByTestId('agree-commit'));
+      return screen.findByTestId('decomposition-committed');
+    }
+
+    it('says of an automatic epic that it starts its plans by itself, with the count it reports, and names no plan', async () => {
+      const committed = await agreeWith({ auto_start: true, running: 1 });
+
+      expect(await within(committed).findByTestId('decomposition-then')).toHaveTextContent(
+        'the epic starts its plans by itself (1 of 2 at once)',
+      );
+      expect(screen.getByTestId('decomposition-then')).not.toHaveTextContent('relay-cursor-order');
+      expect(committed).not.toHaveTextContent('it starts none by itself');
+    });
+
+    it('gives an automatic epic no running count the epic did not report', async () => {
+      const committed = await agreeWith({ auto_start: true, running: null });
+
+      expect(await within(committed).findByTestId('decomposition-then')).toHaveTextContent(
+        'the epic starts its plans by itself, up to 2 at once',
+      );
+      expect(committed).not.toHaveTextContent('it starts none by itself');
+    });
+
+    it('names for a manual epic the plans that can start, and that it starts none by itself', async () => {
+      const committed = await agreeWith({ auto_start: false, running: 0 });
+
+      expect(await within(committed).findByTestId('decomposition-then')).toHaveTextContent(
+        'can start now: relay-cursor-order, relay-auth-v2; it starts none by itself',
+      );
+    });
+
+    it('says only that the cut is committed where the mode of the epic could not be read', async () => {
+      const committed = await agreeWith(new ClientError('network_offline'));
+
+      await vi.waitFor(() => expect(apiClient.getEpicResource).toHaveBeenCalledTimes(2));
+      await tick();
+      expect(within(committed).queryByTestId('decomposition-then')).toBeNull();
+      expect(committed).not.toHaveTextContent('it starts none by itself');
+    });
+  });
+
   it('takes the project from the epic when the selection names none', async () => {
     runtimeStore.update((s) => ({ ...s, selectedProjectId: null }));
     vi.spyOn(apiClient, 'getEpicResource').mockResolvedValue(epicResource('plan-marshall'));
@@ -1670,6 +1725,87 @@ describe('EpicDecompositionView', () => {
       await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(readsBefore + 1));
       expect(commit).not.toHaveBeenCalled();
       expect(screen.queryByTestId('decomposition-committed')).toBeNull();
+      expect(await screen.findByTestId('decomposition-agree-changed')).toHaveTextContent(
+        'The draft changed while you agreed. Read it and agree again.',
+      );
+    });
+
+    it('says that the draft changed where the check of Agree is older than the draft shown, and takes the line away with the next agreement', async () => {
+      let deliver: ((event: string, data: unknown) => void) | undefined;
+      vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
+        deliver = callback;
+        return () => {};
+      });
+      const passing = cut({ status: 'review', findings: [] });
+      const newer = cut({ status: 'review', findings: [], revision: 4 });
+      const read = vi.spyOn(apiClient, 'getDecomposition').mockResolvedValue(passing);
+      let answerCheck: ((value: EpicDecomposition) => void) | undefined;
+      const check = vi
+        .spyOn(apiClient, 'checkDecomposition')
+        .mockImplementationOnce(() => new Promise((resolve) => (answerCheck = resolve)));
+      const commit = vi.spyOn(apiClient, 'commitDecomposition').mockResolvedValue({
+        status: 'committed',
+        ledger_revision: 5,
+        launchable_plan_count: 2,
+      });
+      render(EpicDecompositionView);
+      const agree = await screen.findByTestId('agree-commit');
+      await vi.waitFor(() => expect(agree).not.toBeDisabled());
+
+      // While the check is under way, an event brings the next revision; the check's answer is older.
+      await fireEvent.click(agree);
+      await vi.waitFor(() => expect(answerCheck).toBeDefined());
+      read.mockResolvedValue(newer);
+      const readsBefore = read.mock.calls.length;
+      deliver?.('epic.decomposition_changed', cutChangedOf('relay-hardening'));
+      await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(readsBefore + 1));
+      await tick();
+      answerCheck?.(passing);
+
+      expect(await screen.findByTestId('decomposition-agree-changed')).toHaveTextContent(
+        'The draft changed while you agreed. Read it and agree again.',
+      );
+      expect(commit).not.toHaveBeenCalled();
+
+      check.mockResolvedValue(newer);
+      await vi.waitFor(() => expect(screen.getByTestId('agree-commit')).not.toBeDisabled());
+      await fireEvent.click(screen.getByTestId('agree-commit'));
+
+      await screen.findByTestId('decomposition-committed');
+      expect(screen.queryByTestId('decomposition-agree-changed')).toBeNull();
+    });
+
+    it('takes the line about the changed draft away when the page is given another epic', async () => {
+      let deliver: ((event: string, data: unknown) => void) | undefined;
+      vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
+        deliver = callback;
+        return () => {};
+      });
+      const passing = cut({ status: 'review', findings: [] });
+      const read = vi.spyOn(apiClient, 'getDecomposition').mockResolvedValue(passing);
+      let answerCheck: ((value: EpicDecomposition) => void) | undefined;
+      vi.spyOn(apiClient, 'checkDecomposition').mockImplementation(
+        () => new Promise((resolve) => (answerCheck = resolve)),
+      );
+      render(EpicDecompositionView);
+      const agree = await screen.findByTestId('agree-commit');
+      await vi.waitFor(() => expect(agree).not.toBeDisabled());
+      await fireEvent.click(agree);
+      await vi.waitFor(() => expect(answerCheck).toBeDefined());
+      read.mockResolvedValue(cut({ status: 'review', findings: [], revision: 4 }));
+      const readsBefore = read.mock.calls.length;
+      deliver?.('epic.decomposition_changed', cutChangedOf('relay-hardening'));
+      await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(readsBefore + 1));
+      await tick();
+      answerCheck?.(passing);
+      await screen.findByTestId('decomposition-agree-changed');
+
+      read.mockResolvedValue(cut({ epic_id: 'platform-setup', status: 'review', findings: [] }));
+      runtimeStore.update((s) => ({ ...s, selectedEpicId: 'platform-setup' }));
+
+      await vi.waitFor(() =>
+        expect(screen.queryByTestId('decomposition-agree-changed')).toBeNull(),
+      );
     });
   });
 

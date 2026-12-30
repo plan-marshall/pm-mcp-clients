@@ -4,7 +4,7 @@ import { get } from 'svelte/store';
 import DecomposeAgainDialog from './DecomposeAgainDialog.svelte';
 import { apiClient, type EpicDecomposition } from '../api/client';
 import { ClientError } from '../api/errors';
-import { runtimeStore } from '../stores/runtime';
+import { pushRoute, runtimeStore } from '../stores/runtime';
 import { makeRuntimeState } from '../test/runtimeState';
 import { currentLocale, messagesStore } from '../i18n';
 import { loadMessages } from '../../test/catalogue-fixture';
@@ -155,5 +155,37 @@ describe('DecomposeAgainDialog', () => {
 
     expect(get(runtimeStore).currentRoute).toBe('overview');
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('asks nothing about unsaved words when the app navigates while the instruction is under way', async () => {
+    const instruction = heldInstruction();
+    ask();
+    await send('split the auth workstream');
+    await vi.waitFor(() => expect(screen.getByTestId('decompose-again-cancel')).toBeDisabled());
+
+    // A shortcut, the palette or a notice's act: the app's own navigation, not the dialog's.
+    pushRoute('overview');
+
+    await vi.waitFor(() => expect(get(runtimeStore).currentRoute).toBe('overview'));
+    expect(screen.queryByTestId('unsaved-changes-dialog')).toBeNull();
+
+    instruction.answer(DRAFT);
+
+    await vi.waitFor(() => expect(get(runtimeStore).currentRoute).toBe('decomposition'));
+    expect(screen.queryByTestId('unsaved-changes-dialog')).toBeNull();
+  });
+
+  it('has the decomposition open before it reports that the question is answered', async () => {
+    vi.spyOn(apiClient, 'instructDecomposition').mockResolvedValue(DRAFT);
+    const routeAtClose: string[] = [];
+    const onClose = vi.fn(() => routeAtClose.push(get(runtimeStore).currentRoute));
+    render(DecomposeAgainDialog, {
+      props: { epicId: 'relay-hardening', projectId: 'pm-mcp-clients', onClose },
+    });
+
+    await send('split the auth workstream');
+
+    await vi.waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(routeAtClose).toEqual(['decomposition']);
   });
 });
