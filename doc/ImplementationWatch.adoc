@@ -13,8 +13,7 @@ of the link:../../plan-marshall-documentation/doc/ImplementationWatch.adoc[Imple
 the archetypes that span all specifications are in its
 link:../../plan-marshall-documentation/doc/implementation-watch/cross-cutting.adoc[`cross-cutting.adoc`].
 
-The watch items stay with the specification section they watch and keep their identifiers: an item whose section moved
-here moved here with it, and an item whose section stayed behind stays with it. No identifier is renumbered.
+The watch items live with the specification section they watch and keep their identifiers across repositories. No identifier is renumbered.
 
 == Watch Documents
 
@@ -43,8 +42,8 @@ here moved here with it, and an item whose section stayed behind stays with it. 
 |link:specification/job-runtime.adoc[Job Runtime Specification] (the launcher's own sections)
 |===
 
-== Items Whose Section Stayed Behind
+== Items in Other Repositories
 
 Every other watch item of the areas `CLI`, `RUN` and `JOB` is in the watch of the repository that holds its section.
-They are not repeated here, and their identifiers are not reused. `PM-WATCH-RUN-7` and `PM-WATCH-RUN-14`, which stay
+They are not repeated here, and their identifiers are not reused. `PM-WATCH-RUN-7` and `PM-WATCH-RUN-14`, which live
 with the runtime in `plan-marshall-documentation`, watch the on-demand start of this repository as well.
