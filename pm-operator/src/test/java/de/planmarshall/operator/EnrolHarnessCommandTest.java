@@ -9,6 +9,7 @@
  */
 package de.planmarshall.operator;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -30,6 +31,8 @@ import java.util.HashMap;
 import java.util.HexFormat;
 import org.jline.terminal.impl.DumbTerminal;
 
+import de.cuioss.test.generator.Generators;
+import de.cuioss.test.generator.junit.EnableGeneratorController;
 import de.planmarshall.api.resource.HarnessEnrolmentResource;
 import de.planmarshall.api.testsupport.RuntimeFixture;
 
@@ -42,6 +45,7 @@ import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
 @DisplayName("EnrolHarnessCommand")
+@EnableGeneratorController
 @EnabledOnOs({OS.MAC, OS.LINUX})
 class EnrolHarnessCommandTest {
 
@@ -163,6 +167,38 @@ class EnrolHarnessCommandTest {
         assertTrue(output.contains(recordedSha), output);
         assertTrue(output.contains(digest), output);
         assertTrue(TestText.plain(output).contains("✓ Harness claude re-baselined"), output);
+    }
+
+    @Test
+    @DisplayName("recorded stands above detected for path, version and digest, and no value is cut")
+    void recordedAboveDetected() throws Exception {
+        var executable = executable("claude", "2.5.0", 0);
+        var digest = sha256(executable);
+        var recordedSha = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
+        var recordedPath = "/old/" + Generators.letterStrings(70, 80).next() + "/claude";
+        fixture.start((request, response) -> {
+            if ("/api/v1/harnesses/claude".equals(request.target())) {
+                response.json(200, new HarnessEnrolmentResource("claude", recordedPath, "2.4.1",
+                                    recordedSha, HarnessEnrolmentResource.Status.ENROLLED).toJson());
+            } else {
+                response.json(200, "");
+            }
+        });
+
+        int code = execute("", "enrol-harness", "claude", "--yes");
+
+        var lines = out.toString().lines().toList();
+        int sha = lines.indexOf("SHA-256:");
+        int path = lines.indexOf("Executable:");
+        assertAll(
+                            () -> assertEquals(0, code, out + err.toString()),
+                            () -> assertTrue(sha > 0 && path > 0, out.toString()),
+                            () -> assertEquals("  Recorded  " + recordedSha, lines.get(sha + 1)),
+                            () -> assertEquals("  Detected  " + digest, lines.get(sha + 2)),
+                            () -> assertEquals("  Recorded  " + recordedPath, lines.get(path + 1)),
+                            () -> assertEquals("  Detected  " + executable, lines.get(path + 2)),
+                            () -> assertTrue(lines.stream().filter(line -> !line.contains(recordedPath))
+                                                .allMatch(line -> line.length() <= 80), out.toString()));
     }
 
     @Test

@@ -239,8 +239,6 @@ class CleanupCommandTest {
 
         int code = execute("cleanup");
         var output = out.toString();
-        // The step and the count are columns as wide as their longest cell (CR2-044).
-        int countWidth = Math.max(String.valueOf(temp).length(), String.valueOf(rows).length());
         assertAll(
                             () -> assertEquals(0, code),
                             () -> assertTrue(output.contains("Cleanup · Nothing is due. The next check is tomorrow 03:00."), output),
