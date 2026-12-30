@@ -3,7 +3,6 @@
   import { harnessUsageText, type HarnessTokenInfo } from '../../display/harnessUsage';
   import { t } from '../../i18n';
   import { uniqueId } from '../../utils/uniqueId';
-  import { dropHarnessAddDraft } from './harnessAdd';
   import { keyedRows } from './keyedRows';
   import { listRole } from './listRole';
   import ScreenActs from './ScreenActs.svelte';
@@ -33,11 +32,6 @@
 
   /** Whether the screen confirms the profile of one added harness. */
   const adding = $derived(view.state?.state === 'harness.add-confirm');
-
-  // The harness passed its verification: what was typed into its form is not needed again.
-  $effect(() => {
-    if (adding) dropHarnessAddDraft();
-  });
 
   /** The one harness of `harness.add-confirm`, from the state's own members. */
   const added = $derived.by((): Entry[] => {

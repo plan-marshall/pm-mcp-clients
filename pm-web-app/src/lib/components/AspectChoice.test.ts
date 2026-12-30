@@ -34,9 +34,7 @@ describe('AspectChoice', () => {
       expect(screen.getByRole('button', { name: 'Keep the tokens in the keychain' })).toBeVisible();
       for (const store of STORES) {
         const row = screen.getByRole('radio', { name: store.name }).closest('li') as HTMLElement;
-        expect(row).toHaveTextContent(
-          'Protects a secret against: not reported for this store',
-        );
+        expect(row).toHaveTextContent('Protects a secret against: not reported for this store');
         expect(row).toHaveTextContent('Does not protect against: not reported for this store');
       }
     });
@@ -77,7 +75,9 @@ describe('AspectChoice', () => {
       });
 
       expect(screen.getByRole('radio', { name: 'the file store' })).toBeChecked();
-      expect(screen.getByRole('button', { name: 'Keep the tokens in the file store' })).toBeEnabled();
+      expect(
+        screen.getByRole('button', { name: 'Keep the tokens in the file store' }),
+      ).toBeEnabled();
     });
 
     it('disables an unavailable store of a kind with no unavailability exit', () => {
@@ -154,9 +154,7 @@ describe('AspectChoice', () => {
         ],
       });
 
-      const row = screen
-        .getByRole('radio', { name: 'the keychain' })
-        .closest('li') as HTMLElement;
+      const row = screen.getByRole('radio', { name: 'the keychain' }).closest('li') as HTMLElement;
       expect(row).toHaveTextContent('Protects a secret against: a program you allow in the dialog');
       expect(row).toHaveTextContent('Does not protect against: a program you allow in the dialog');
     });
@@ -528,6 +526,65 @@ describe('AspectChoice', () => {
       expect(screen.getByRole('button', { name: 'Use 2 providers' })).toBeVisible();
     });
 
+    it('does not tick a provider that becomes available in a later run that did not choose it', async () => {
+      const { rerender } = render(AspectChoice, {
+        kind: 'providers',
+        chosen: [],
+        providers: [
+          { provider: 'github', name: 'GitHub', available: true },
+          { provider: 'gitlab', name: 'GitLab', available: false },
+        ],
+      });
+
+      await rerender({
+        kind: 'providers',
+        chosen: [],
+        providers: [
+          { provider: 'github', name: 'GitHub', available: true },
+          { provider: 'gitlab', name: 'GitLab', available: true },
+        ],
+      });
+
+      // The machine uses no provider: one that turns up is offered, never chosen for the person.
+      expect(screen.getByRole('checkbox', { name: 'GitLab' })).not.toBeChecked();
+      expect(screen.getByRole('checkbox', { name: 'GitHub' })).not.toBeChecked();
+    });
+
+    it('drops a chosen variant the provider no longer offers', async () => {
+      const onRecord = vi.fn();
+      const { rerender } = render(AspectChoice, {
+        kind: 'providers',
+        providers: [
+          {
+            provider: 'github',
+            name: 'GitHub',
+            available: true,
+            variant: 'native',
+            variants: ['native', 'gh'],
+          },
+        ],
+        onRecord,
+      });
+      await fireEvent.click(screen.getByRole('radio', { name: 'GitHub: gh' }));
+
+      await rerender({
+        kind: 'providers',
+        providers: [
+          {
+            provider: 'github',
+            name: 'GitHub',
+            available: true,
+            variant: 'native',
+            variants: ['native'],
+          },
+        ],
+        onRecord,
+      });
+      await fireEvent.click(screen.getByTestId('providers-record'));
+
+      expect(onRecord).toHaveBeenLastCalledWith([{ provider: 'github', variant: 'native' }]);
+    });
+
     it('keeps the operator\u2019s ticks when the proposal changes', async () => {
       const { rerender } = render(AspectChoice, {
         kind: 'providers',
@@ -539,10 +596,7 @@ describe('AspectChoice', () => {
 
       await rerender({
         kind: 'providers',
-        providers: [
-          ...PROVIDERS,
-          { provider: 'forgejo', name: 'Forgejo', available: true },
-        ],
+        providers: [...PROVIDERS, { provider: 'forgejo', name: 'Forgejo', available: true }],
       });
 
       expect(screen.getByRole('checkbox', { name: 'SonarCloud' })).not.toBeChecked();

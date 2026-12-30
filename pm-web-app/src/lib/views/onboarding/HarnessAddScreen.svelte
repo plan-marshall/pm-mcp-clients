@@ -64,9 +64,19 @@
   let draft = $state<HarnessAddDraft>(keptHarnessAddDraft());
   let form = $state<HTMLFormElement | null>(null);
 
+  /**
+   * Whether the call settings the state serves belong to the harness chosen under "Start from":
+   * the state serves one `call`, that of the harness it proposes. Another harness's settings are
+   * served by nothing, so they are neither shown nor sent under its id.
+   */
+  const servedCallFits = $derived(
+    (draft.start_from ?? view.field('start_from') ?? '') === (view.field('start_from') ?? ''),
+  );
+
   /** @param field a field of the form @returns the value the state serves for it */
   function served(field: HarnessAddField): string {
     if (!CALL_FIELDS.includes(field)) return view.field(field) ?? '';
+    if (!servedCallFits) return '';
     const call = view.state?.call;
     const value =
       call !== null && typeof call === 'object' ? (call as Record<string, unknown>)[field] : '';
@@ -142,17 +152,21 @@
 
   /**
    * Sends the fields; an empty required field keeps the screen. A field the state serves no value
-   * for and nobody filled, as the harness to start from, is not sent as an empty word.
+   * for and nobody filled, as the harness to start from, is not sent as an empty word, and neither
+   * is a call setting of a harness the state serves none for.
    */
   function verify(event: SubmitEvent): void {
     event.preventDefault();
     if (missing.length > 0 || !submitLink) return;
     const body = Object.fromEntries(
       HARNESS_ADD_FIELDS.map((field) => [field, valueOf(field).trim()] as const).filter(
-        ([field, value]) => value !== '' || field !== 'start_from',
+        ([field, value]) =>
+          value !== '' ||
+          (field !== 'start_from' && (servedCallFits || !CALL_FIELDS.includes(field))),
       ),
     );
-    keepHarnessAddDraft(body as HarnessAddDraft);
+    // What was typed is kept, and not what the state served: a served value follows its state.
+    keepHarnessAddDraft({ ...draft });
     sent = true;
     view.onLink(submitLink.id, body);
   }
@@ -232,7 +246,7 @@
       id={idOf('start_from')}
       value={valueOf('start_from')}
       label={$t('onboard.field.start_from')}
-      hint={$t('onboard.harness.add.start_from_hint')}
+      hint={servedCallFits ? $t('onboard.harness.add.start_from_hint') : undefined}
       name="start_from"
       options={startFromOptions}
       disabled={view.busy}

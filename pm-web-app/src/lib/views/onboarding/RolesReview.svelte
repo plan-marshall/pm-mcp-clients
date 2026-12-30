@@ -384,7 +384,10 @@
    * and how many were accepted, how many the operator changed, how many stand open.
    */
   const tally = $derived.by(() => {
-    const found = { default: 0, steward: 0, accepted: 0, changed: 0, unmet: 0 };
+    const found = Object.fromEntries(['default', ...COUNTED].map((kind) => [kind, 0])) as Record<
+      'default' | (typeof COUNTED)[number],
+      number
+    >;
     for (const role of roles) {
       const kind = originOf(role);
       if (kind in found) found[kind as keyof typeof found] += 1;

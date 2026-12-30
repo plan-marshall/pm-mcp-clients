@@ -6,6 +6,7 @@ import { makeRuntimeState } from '../test/runtimeState';
 import { apiClient, type OnboardingState } from '../api/client';
 import { scenario } from '../test/scenarioMockFetch';
 import { screenNameFor } from './onboarding/screens';
+import { JOB_OUTCOMES } from './onboarding/working';
 
 /**
  * The machine onboarding on the wizard template (UX-P-03): the step bar, the one card and the footer
@@ -59,9 +60,6 @@ function renderAt(state: OnboardingState | null): void {
   );
   render(OnboardingView);
 }
-
-/** The outcomes of a job, which a working state lists and no screen draws as an act. */
-const JOB_OUTCOMES = new Set(['submitted', 'infeasible', 'lost']);
 
 describe('the machine onboarding on the wizard template', () => {
   beforeEach(() => {

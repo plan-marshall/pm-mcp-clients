@@ -11177,6 +11177,10 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             }
             return scenarioNext;
         }
+        if (previousState.equals(scenarioNext)) {
+            // A step that stays in the later run's own state, as Look again does, ends nothing.
+            return scenarioNext;
+        }
         var fromResult = onboardingChangeFromResult;
         onboardingChangeFromResult = false;
         // `back` is the later run's step out: the catalogue sends it to the settings.

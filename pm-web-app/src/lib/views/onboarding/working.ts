@@ -31,7 +31,7 @@ export interface WorkingItem {
 }
 
 /** The outcomes of a job: the engine reports them, no operator chooses one. */
-const JOB_OUTCOMES = new Set(['submitted', 'infeasible', 'lost']);
+export const JOB_OUTCOMES: ReadonlySet<string> = new Set(['submitted', 'infeasible', 'lost']);
 
 /** The words of each mark of a check. */
 const MARK_KEYS: Readonly<Record<WorkingMark, string>> = {

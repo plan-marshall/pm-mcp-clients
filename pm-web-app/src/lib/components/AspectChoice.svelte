@@ -170,6 +170,8 @@
       const kept = selectedProviders.filter((id) => present.has(id));
       const added = providers
         .filter((p) => p.available && !previouslyAvailable.has(p.provider))
+        // A later run proposes what the machine uses, and nothing it does not use.
+        .filter((p) => chosen === undefined || chosen.includes(p.provider))
         .map((p) => p.provider)
         .filter((id) => !kept.includes(id));
       selectedProviders = [...kept, ...added];
@@ -211,7 +213,9 @@
    * @returns the variant the row stands at: the operator's, else the proposed one, else the only one
    */
   function variantOf(provider: ProviderRow, chosen: Record<string, string>): string | undefined {
-    const own = Object.hasOwn(chosen, provider.provider) ? chosen[provider.provider] : undefined;
+    const picked = Object.hasOwn(chosen, provider.provider) ? chosen[provider.provider] : undefined;
+    // A choice holds while the row still offers it: a refreshed row may have lost the variant.
+    const own = picked !== undefined && provider.variants?.includes(picked) ? picked : undefined;
     const only = provider.variants?.length === 1 ? provider.variants[0] : undefined;
     return own ?? provider.variant ?? only;
   }

@@ -335,6 +335,23 @@ class OnboardingScenarioTest {
         }
 
         @Test
+        @DisplayName("keeps a harness Change from auto.result open through Look again, and returns to auto.result after it")
+        void shouldKeepTheRunFromTheResultThroughLookAgain() throws Exception {
+            try (var runtime = MockRuntime.start(StandardScenarios.ONBOARDING)) {
+                var client = new UnixSocketHttpClient(runtime.socketPath());
+                var auth = Map.of("Authorization", "Bearer " + runtime.token());
+                runtime.goToState("auto.result");
+
+                step(client, auth, "change:harness");
+                step(client, auth, "yes");
+                // Look again reads the harnesses once more: the run is not over.
+                assertEquals("harness.reconfigure", step(client, auth, "recheck").get("state"));
+
+                assertEquals("auto.result", step(client, auth, "set").get("state"));
+            }
+        }
+
+        @Test
         @DisplayName("runs a harness Change from auto.result through its consent and back to auto.result")
         void shouldRunAHarnessChangeThroughItsConsent() throws Exception {
             try (var runtime = MockRuntime.start(StandardScenarios.ONBOARDING)) {

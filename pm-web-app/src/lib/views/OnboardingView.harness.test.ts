@@ -10,7 +10,6 @@ import { ruleOf, stylesheetOf, withoutComments } from '../test/stylesheet';
 import {
   dropAskedHarnessAddField,
   dropHarnessAddDraft,
-  keptHarnessAddDraft,
   takeAskedHarnessAddField,
 } from './onboarding/harnessAdd';
 import { INPUT_STATES, screenNameFor } from './onboarding/screens';
@@ -191,19 +190,63 @@ describe('a harness that is not listed (harness.add, harness.unknown)', () => {
     await fireEvent.click(screen.getByRole('radio', { name: 'Text' }));
     await fireEvent.click(screen.getByRole('button', { name: 'Verify this harness' }));
 
+    // The call settings the state serves are those of the harness it proposes to start from.
+    // Another harness was chosen: they are not sent under its id, and what was typed is.
     await waitFor(() =>
       expect(step).toHaveBeenCalledWith('submit', {
         executable: '/opt/bin/goose',
         name: 'Goose',
         client_id: 'goose',
         start_from: 'claude',
+        output: 'text',
+      }),
+    );
+  });
+
+  it('sends the served call settings with the harness they are served for (WR2-016)', async () => {
+    arrange(scenarioState('harness.add'));
+    const step = stepSpy();
+    render(OnboardingView);
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Verify this harness' }));
+
+    await waitFor(() =>
+      expect(step).toHaveBeenCalledWith('submit', {
+        executable: '/usr/local/bin/aider',
+        name: 'Aider',
+        client_id: 'aider',
+        start_from: 'opencode',
         arguments: '--message {prompt} --yes --no-pretty',
         mcp_config: '--mcp-config {mcp_config_file}',
-        output: 'text',
+        output: 'json_lines',
         usage: 'usage',
         version_probe: '--version',
       }),
     );
+  });
+
+  it('shows the served call settings only for the harness they belong to, and promises no fill for another', async () => {
+    arrange(scenarioState('harness.add'));
+    render(OnboardingView);
+    const startFrom = screen.getByLabelText('Start from');
+    expect(startFrom).toHaveAccessibleDescription(
+      'the closest known harness; its settings are filled in',
+    );
+    await fireEvent.input(screen.getByLabelText(/^Usage/), { target: { value: 'tokens' } });
+
+    await fireEvent.change(startFrom, { target: { value: 'claude' } });
+
+    expect(screen.getByLabelText(/^Arguments/)).toHaveValue('');
+    expect(screen.getByLabelText(/^MCP config/)).toHaveValue('');
+    // What the person typed stays, whichever harness is chosen.
+    expect(screen.getByLabelText(/^Usage/)).toHaveValue('tokens');
+    expect(startFrom).not.toHaveAccessibleDescription(
+      'the closest known harness; its settings are filled in',
+    );
+
+    await fireEvent.change(startFrom, { target: { value: 'opencode' } });
+
+    expect(screen.getByLabelText(/^Arguments/)).toHaveValue('--message {prompt} --yes --no-pretty');
   });
 
   it('names an empty required field before the click and holds the act with its reason (WR2-016)', async () => {
@@ -268,7 +311,7 @@ describe('a harness that is not listed (harness.add, harness.unknown)', () => {
     expect(screen.getByLabelText('Name')).toHaveValue('Aider');
   });
 
-  it('forgets what was typed once the verified harness is confirmed (review H14)', async () => {
+  it('keeps what was typed through the confirmation, whose way back opens the form again', async () => {
     arrange(scenarioState('harness.add'));
     stepSpy();
     const first = render(OnboardingView);
@@ -276,10 +319,13 @@ describe('a harness that is not listed (harness.add, harness.unknown)', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Verify this harness' }));
     first.unmount();
 
+    // Nothing is installed yet: the confirmation still offers the way back to the form.
     arrange(scenarioState('harness.add-confirm'));
     render(OnboardingView).unmount();
+    arrange(scenarioState('harness.add'));
+    render(OnboardingView);
 
-    expect(keptHarnessAddDraft()).toEqual({});
+    expect(screen.getByLabelText('Name')).toHaveValue('Goose');
   });
 
   it('marks the required fields as required, and no other (review H10)', () => {

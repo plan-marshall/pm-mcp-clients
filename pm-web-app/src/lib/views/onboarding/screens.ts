@@ -327,8 +327,7 @@ const PROVIDER_TOKEN_STATES = new Set(['providers.credentials', 'sonar.key']);
 export const INPUT_STATES: Readonly<Record<string, string>> = {
   'roles.speech': 'speech',
   'harness.add': 'harness-add',
-  'providers.credentials': 'provider-token',
-  'sonar.key': 'provider-token',
+  ...Object.fromEntries([...PROVIDER_TOKEN_STATES].map((state) => [state, 'provider-token'])),
 };
 
 /**

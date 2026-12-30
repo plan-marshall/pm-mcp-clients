@@ -8,6 +8,7 @@ import { arrange, scenarioState, speak } from '../test/onboardingScenario';
 import { scenario } from '../test/scenarioMockFetch';
 import { blockOf, ruleOf, withoutComments } from '../test/stylesheet';
 import { headingTextsOf, screenNameFor } from './onboarding/screens';
+import { JOB_OUTCOMES } from './onboarding/working';
 
 /**
  * The states the runtime works in, the states that report a finished record, and what stands under
@@ -145,16 +146,16 @@ describe('a state the server works in offers no act (WR2-187)', () => {
 
     render(OnboardingView);
 
-    expect(footerActs()).toHaveLength(1);
+    // The act that stays is the operator's own, not one of the outcomes.
+    expect(footerActs().map((act) => act.textContent?.trim())).toEqual(['Later']);
   });
 
   it('is served nothing but a job’s outcome by the mock in a state the working screen draws', () => {
-    const outcomes = new Set(['submitted', 'infeasible', 'lost']);
     const offering = Object.entries(scenario('onboarding').states)
       .filter(([id]) => screenNameFor(id) === 'working')
       .filter(([, state]) => {
         const envelope = state.representation as { links?: EnvelopeLink[] };
-        return (envelope.links ?? []).some((link) => !outcomes.has(link.id));
+        return (envelope.links ?? []).some((link) => !JOB_OUTCOMES.has(link.id));
       })
       .map(([id]) => id);
 
