@@ -33,7 +33,10 @@ import de.planmarshall.api.json.JsonTree;
  * @param entries         chronological list of activity entries (newest last)
  * @param offTrack        off-track status info, or {@code null}
  * @param serverOnly      true if harness emits no step stream
- * @param gapCount        number of older entries trimmed due to journal limits
+ * @param nextCursor      the sequence number of the last entry of this page ({@code next_cursor}), which
+ *                        the request for the next page and the stream take as their {@code cursor}; or
+ *                        {@code null} where the runtime names none
+ * @param hasMore         whether entries follow this page ({@code has_more})
  */
 public record TaskActivity(
         String taskId,
@@ -46,7 +49,8 @@ public record TaskActivity(
         List<ActivityEntry> entries,
         @Nullable OffTrackInfo offTrack,
         boolean serverOnly,
-        int gapCount
+        @Nullable Long nextCursor,
+        boolean hasMore
 ) {
     public TaskActivity {
         Objects.requireNonNull(taskId, "taskId");
@@ -76,9 +80,10 @@ public record TaskActivity(
         if (serverOnly) {
             map.put("server_only", true);
         }
-        if (gapCount > 0) {
-            map.put("gap_count", gapCount);
+        if (nextCursor != null) {
+            map.put("next_cursor", nextCursor);
         }
+        map.put("has_more", hasMore);
         return map;
     }
 
@@ -137,8 +142,8 @@ public record TaskActivity(
         }
 
         var serverOnly = Boolean.TRUE.equals(map.get("server_only"));
-        var gapNum = JsonTree.number(map, "gap_count");
-        int gapCount = gapNum != null ? gapNum.intValue() : 0;
+        var cursor = JsonTree.number(map, "next_cursor");
+        var hasMore = Boolean.TRUE.equals(map.get("has_more"));
 
         // absent members stay null here: the canonical constructor supplies the defaults
         return new TaskActivity(
@@ -152,7 +157,8 @@ public record TaskActivity(
                 entries,
                 offTrack,
                 serverOnly,
-                gapCount
+                cursor != null ? cursor.longValue() : null,
+                hasMore
         );
     }
 

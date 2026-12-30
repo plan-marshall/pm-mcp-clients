@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, tick } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import { registerShortcut } from '../components/shortcuts';
   import { t, currentLocale, hasMessage } from '../i18n';
   import { formatTime } from '../display/format';
@@ -40,6 +40,8 @@
   import ConfirmDialog from '../components/ConfirmDialog.svelte';
   import Dialog from '../components/Dialog.svelte';
   import TextArea from '../components/TextArea.svelte';
+  import UnsavedChangesGuard from '../forms/UnsavedChangesGuard.svelte';
+  import { passesLeaveGuards } from '../forms';
   import { actsFor, type ActSpec } from '../actions/byState';
   import ActionBar, { type ActionBarAct } from '../components/ActionBar.svelte';
   import { actFailureText, errorCodeOf } from '../api/errors';
@@ -191,18 +193,26 @@
   let settingsError = $state('');
   let settingsNotice = $state('');
   let settingsDrafts = $state<Record<string, string>>({});
-  let savingAspects = $state<string[]>([]);
+  /**
+   * The values whose save is under way, each with the project it is saved for: a save that
+   * outlasts its project holds no field of the project shown then, and its answer frees none.
+   * The list is only ever replaced, and an entry is taken out as the object it was put in as.
+   */
+  let savingValues = $state.raw<{ projectId: string; aspect: string }[]>([]);
   let settingsConflict = $state<ProjectSettingsConflict | null>(null);
   /**
-   * The values that were settled (saved, or given up for the other client's) while the read after
-   * them failed: each field still takes the stored value at the next read that succeeds, unless
-   * the operator typed into it again meanwhile.
+   * The values the operator typed into and has not settled (saved, or given up for the other
+   * client's). A field counts as typed from its first input on, also where its text is the stored
+   * value again: no read replaces it, and leaving the tab asks about it. A settled value is typed
+   * no longer, so its field takes the stored value at the next read that succeeds, unless the
+   * operator typed into it again meanwhile.
    */
-  const owedFields = new Set<string>();
+  let typedFields = $state<string[]>([]);
+  /** The project whose identity mark the operator changed on the setup tab and has not saved. */
+  let markChangedFor = $state<string | null>(null);
   /**
-   * The values as they were last read: what the fields were typed over. It outlives a read that
-   * fails, which takes `settings` away, so the edits are still told from the stored values at the
-   * read that succeeds, after any number of failures.
+   * The values as they were last read. It outlives a read that fails, which takes `settings` away:
+   * the fields take these values again when the tab is left with typed ones.
    */
   let settingsBase: ProjectSettingsRecord | null = null;
   /** A write that landed while the panel could not read its values again: a refresh failure only. */
@@ -230,6 +240,13 @@
   /** The value the texts of a refused read name: the project the page shows. */
   const failureParams = $derived({ project_id: requestedProjectId ?? '…' });
   const activeTab = $derived($runtimeStore.objectTab === 'setup' ? 'setup' : 'work');
+  /**
+   * Whether the setup tab holds what leaving would lose: a typed value that is not saved, or a
+   * changed mark that is not saved (`components-fields.adoc#submit`).
+   */
+  const setupChanged = $derived(
+    typedFields.length > 0 || (markChangedFor !== null && markChangedFor === requestedProjectId),
+  );
 
   const listProjects = $derived.by(() => {
     if (!explorer) return [];
@@ -398,7 +415,8 @@
     pendingEnded = null;
     settings = null;
     settingsBase = null;
-    owedFields.clear();
+    typedFields = [];
+    markChangedFor = null;
     settingsDrafts = {};
     settingsConflict = null;
     settingsError = '';
@@ -421,6 +439,24 @@
     if (!projectId || activeTab !== 'setup' || setupProjectId === projectId) return;
     void loadSetup(projectId);
   });
+
+  // The setup tab that is left takes what was typed in it along, whichever way it was left (the
+  // tab's own control after its question, an address, the browser's Back): the tab that is shown
+  // holds nothing a later leave would ask about, and the setup opens on the stored values again.
+  $effect(() => {
+    if (activeTab === 'setup') return;
+    untrack(dropSetupEdits);
+  });
+
+  /** Gives up what the operator typed on the setup tab and did not save. */
+  function dropSetupEdits(): void {
+    if (typedFields.length > 0) {
+      typedFields = [];
+      settingsConflict = null;
+      if (settingsBase) settingsDrafts = draftsOf(settingsBase);
+    }
+    markChangedFor = null;
+  }
 
   /**
    * Loads what the project page shows for one project.
@@ -520,6 +556,11 @@
       // once it is the project's.
       openAddress({ route: 'project', projectId, tab });
       return;
+    }
+    // The setup tab that holds a typed value or a changed mark asks before it is left, as a route
+    // change does; on Leave the change of the tab is made again.
+    if (activeTab === 'setup' && tab !== 'setup') {
+      if (!passesLeaveGuards(() => openProjectTab(projectId, tab))) return;
     }
     selectObjectTab(tab);
     if (tab === 'setup' && settings === null) {
@@ -625,6 +666,10 @@
       unenrolTarget = null;
       await loadExplorer();
       if (requestedProjectId === target.project_id) {
+        // The project is gone from the list, and with it what its setup tab held: the leave the
+        // act makes itself asks nothing.
+        dropSetupEdits();
+        await tick();
         navigateTo('projects');
       }
     } catch (err: unknown) {
@@ -912,7 +957,8 @@
     const projectId = requestedProjectId;
     if (!projectId) return;
     const generation = pageGeneration;
-    savingAspects = [...savingAspects, aspect];
+    const saving = { projectId, aspect };
+    savingValues = [...savingValues, saving];
     settingsError = '';
     settingsNotice = '';
     settingsRefreshError = null;
@@ -935,11 +981,13 @@
         return;
       }
       settingsNotice = $t('project.settings.saved');
-      await readValuesAgain(projectId, aspect);
+      // The field was held still while the act ran: what it holds is what was saved.
+      settle(aspect);
+      await readValuesAgain(projectId);
     } catch {
       if (generation === pageGeneration) settingsError = $t('project.settings.update_failed');
     } finally {
-      savingAspects = savingAspects.filter((busy) => busy !== aspect);
+      savingValues = savingValues.filter((busy) => busy !== saving);
     }
   }
 
@@ -955,23 +1003,31 @@
   async function keepCurrentValue(): Promise<void> {
     const aspect = settingsConflict?.aspect ?? null;
     settingsConflict = null;
+    if (aspect !== null) settle(aspect);
     if (requestedProjectId) {
-      await readValuesAgain(requestedProjectId, aspect);
+      await readValuesAgain(requestedProjectId);
     }
   }
 
   /**
+   * Notes that a value was settled: its field is typed no longer and takes the stored value at
+   * the next read that succeeds, also the one of _Try again_.
+   *
+   * @param aspect the value that was saved or given up
+   */
+  function settle(aspect: string): void {
+    typedFields = typedFields.filter((typed) => typed !== aspect);
+  }
+
+  /**
    * Reads the project's values again after one of them was settled, in place: the rows stay, and
-   * only the settled value's field takes what is stored. A failure of this read is a read's, never
-   * the write's.
+   * only the fields that are not typed take what is stored. A failure of this read is a read's,
+   * never the write's.
    *
    * @param projectId the project
-   * @param settled the aspect whose field takes the stored value, or `null` for none
    */
-  async function readValuesAgain(projectId: string, settled: string | null): Promise<void> {
+  async function readValuesAgain(projectId: string): Promise<void> {
     const generation = pageGeneration;
-    // The settled value is owed its field until a read succeeds, also the one of Try again.
-    if (settled !== null) owedFields.add(settled);
     try {
       const refreshed = await apiClient.getProjectSettings(projectId);
       if (generation !== pageGeneration) return;
@@ -988,33 +1044,25 @@
    * has not saved keeps its text: each row has its own _Save_, so several open changes are the
    * ordinary case, and settling one value never discards the others.
    *
-   * A settled value's field takes the stored value whatever it held.
+   * A field is the operator's from its first input on, whatever its text: typed back to the value
+   * it was read with, it is still what the operator chose, and a value another client gave
+   * meanwhile does not replace it. A settled value's field takes the stored value whatever it held.
    *
    * @param loaded the record as it was read
    * @returns the text of each field
    */
   function draftsOf(loaded: ProjectSettingsRecord): Record<string, string> {
-    const stored = new Map(
-      (settingsBase?.values ?? []).map((value) => [value.aspect, value.value ?? '']),
-    );
     const drafts: Record<string, string> = {};
     for (const value of loaded.values) {
-      const typed = settingsDrafts[value.aspect];
-      const before = stored.get(value.aspect);
-      const changed =
-        !owedFields.has(value.aspect) &&
-        typed !== undefined &&
-        before !== undefined &&
-        typed !== before;
-      drafts[value.aspect] = changed ? typed : (value.value ?? '');
+      const typed = typedFields.includes(value.aspect) ? settingsDrafts[value.aspect] : undefined;
+      drafts[value.aspect] = typed ?? value.value ?? '';
     }
     return drafts;
   }
 
   /**
-   * Takes a record of values that was just read: the fields first, against the record they were
-   * typed over (read the other way round, every field would differ from the value just read and
-   * count as typed), then the record, which owes no field anything any more.
+   * Takes a record of values that was just read: the typed fields keep their text, every other
+   * field takes what is stored.
    *
    * @param loaded the record as it was read
    */
@@ -1022,7 +1070,6 @@
     settingsDrafts = draftsOf(loaded);
     settings = loaded;
     settingsBase = loaded;
-    owedFields.clear();
   }
 
   /**
@@ -1033,8 +1080,33 @@
    * @param text the field's text
    */
   function typeValue(aspect: string, text: string): void {
-    owedFields.delete(aspect);
+    if (!typedFields.includes(aspect)) typedFields = [...typedFields, aspect];
     settingsDrafts = { ...settingsDrafts, [aspect]: text };
+  }
+
+  /**
+   * @param aspect a value of the project the page shows
+   * @returns whether a save of that value of that project is under way
+   */
+  function isSaving(aspect: string): boolean {
+    return savingValues.some(
+      (busy) => busy.projectId === requestedProjectId && busy.aspect === aspect,
+    );
+  }
+
+  /**
+   * @param projectId the project whose mark the editor shows
+   * @returns what the editor reports its changed state to: the answer of a save that arrives
+   *   after another project took the page says nothing about that project's mark
+   */
+  function markChangeOf(projectId: string): (changed: boolean) => void {
+    return (changed) => {
+      if (changed) {
+        markChangedFor = projectId;
+      } else if (markChangedFor === projectId) {
+        markChangedFor = null;
+      }
+    };
   }
 
   /**
@@ -2147,6 +2219,7 @@
                           id="setting-{value.aspect}"
                           options={choices.map((option) => ({ value: option, label: option }))}
                           value={settingsDrafts[value.aspect] ?? ''}
+                          disabled={isSaving(value.aspect)}
                           onchange={(next) => typeValue(value.aspect, next)}
                           testid="setting-input-{value.aspect}"
                         />
@@ -2157,6 +2230,7 @@
                           class="field-input"
                           id="setting-{value.aspect}"
                           value={settingsDrafts[value.aspect] ?? ''}
+                          readonly={isSaving(value.aspect)}
                           oninput={(event) =>
                             typeValue(
                               value.aspect,
@@ -2167,7 +2241,7 @@
                       {/if}
                       <Button
                         variant="secondary"
-                        loading={savingAspects.includes(value.aspect)}
+                        loading={isSaving(value.aspect)}
                         on:click={() => saveSetting(value)}
                         data-testid="save-setting-{value.aspect}"
                       >
@@ -2200,6 +2274,7 @@
                     subject="project"
                     projectId={selectedProject.project_id}
                     current={detail.mark ?? null}
+                    onchanged={markChangeOf(selectedProject.project_id)}
                     testid="project-mark-editor"
                   />
                 {/key}
@@ -2312,6 +2387,9 @@
     {/if}
 {/snippet}
 
+<!-- Leaving the setup tab asks first while it holds a typed value or a changed mark not saved. -->
+<UnsavedChangesGuard dirty={setupChanged} />
+
 {#if releaseTarget}
   {@const running = releaseRunning.plans + releaseRunning.epics}
   {@const entries = releaseWork?.open_entries?.length ?? 0}
@@ -2362,6 +2440,7 @@
       label={$t('project.release.reason')}
       placeholder={$t('project.release.reason_placeholder')}
       value={releaseReason}
+      readonly={isReleasing}
       testid="release-reason-input"
       dictation={{ project: releaseTarget.project_id }}
       oninput={(event) => (releaseReason = (event.currentTarget as HTMLTextAreaElement).value)}

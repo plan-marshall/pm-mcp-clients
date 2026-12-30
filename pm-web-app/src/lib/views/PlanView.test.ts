@@ -6401,10 +6401,10 @@ describe('PlanView draws the entries of the activity journal (PLAN-34 D3)', () =
   });
 
   it('says how many older entries gave way to the bound, and that the harness reports no steps', async () => {
+    // No count is served: the first position the journal still holds shows the gap.
     vi.spyOn(apiClient, 'getTaskActivity').mockResolvedValue({
       ...task,
-      entries: [allKinds[0]],
-      gap_count: 3,
+      entries: [{ ...allKinds[0], seq: 4 }],
       server_only: true,
     });
 
@@ -6417,8 +6417,44 @@ describe('PlanView draws the entries of the activity journal (PLAN-34 D3)', () =
     );
   });
 
-  it.each([{ gap_count: 0, server_only: false }, { gap_count: '3', server_only: 'yes' }, {}])(
-    'draws no notice for %j: a whole journal, a member of the wrong type, no member',
+  it('reads the activity page by page and opens the stream at the last position it holds', async () => {
+    const getActivity = vi
+      .spyOn(apiClient, 'getTaskActivity')
+      .mockResolvedValueOnce({ ...task, entries: allKinds.slice(0, 2), next_cursor: 2, has_more: true })
+      .mockResolvedValueOnce({ ...task, entries: allKinds.slice(2, 4), next_cursor: 4, has_more: true })
+      .mockResolvedValue({ ...task, entries: allKinds.slice(4), next_cursor: allKinds.length, has_more: false });
+
+    render(PlanView);
+    await screen.findByTestId('activity-feed');
+
+    await waitFor(() => expect(activityRowTexts()).toEqual(allKindsRows));
+    expect(getActivity).toHaveBeenCalledTimes(3);
+    // The first page is asked without a position, each further one at the last position held.
+    expect(getActivity.mock.calls[0]).toHaveLength(2);
+    expect(getActivity.mock.calls[1][2]).toBe(2);
+    expect(getActivity.mock.calls[2][2]).toBe(4);
+    expect(screen.queryByTestId('activity-gap')).toBeNull();
+    const subscribe = vi.mocked(apiClient.subscribeTaskActivity);
+    expect(subscribe).toHaveBeenCalledTimes(1);
+    expect(subscribe.mock.calls[0][4]).toBe(allKinds.length);
+  });
+
+  it('stops reading pages when a page does not move the position on', async () => {
+    const getActivity = vi
+      .spyOn(apiClient, 'getTaskActivity')
+      .mockResolvedValueOnce({ ...task, entries: allKinds.slice(0, 2), next_cursor: 2, has_more: true })
+      .mockResolvedValue({ ...task, entries: [], next_cursor: 2, has_more: true });
+
+    render(PlanView);
+    await screen.findByTestId('activity-feed');
+
+    await waitFor(() => expect(activityRowTexts()).toHaveLength(2));
+    expect(getActivity).toHaveBeenCalledTimes(2);
+    await waitFor(() => expect(apiClient.subscribeTaskActivity).toHaveBeenCalledTimes(1));
+  });
+
+  it.each([{ server_only: false }, { gap_count: 3, server_only: 'yes' }, {}])(
+    'draws no notice for %j: a whole journal, a count the contract no longer serves, no member',
     async (members) => {
       vi.spyOn(apiClient, 'getTaskActivity').mockResolvedValue({
         ...task,

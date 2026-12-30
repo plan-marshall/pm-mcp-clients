@@ -26,7 +26,11 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import de.cuioss.test.generator.Generators;
+import de.cuioss.test.generator.junit.EnableGeneratorController;
+
 @DisplayName("Decomposition message catalogue")
+@EnableGeneratorController
 class DecompositionCatalogueTest {
 
     /** Production sources: Java, and the web app's modules and components without their tests. */
@@ -114,6 +118,25 @@ class DecompositionCatalogueTest {
 
         assertEquals("relay-hardening \u00b7 Zerlegung",
                 MessageCatalogue.format("de", "decomposition.title", Map.of("epic", "relay-hardening")));
+    }
+
+    @Test
+    @DisplayName("says an overlap by the other plans alone, in one spelling for both clients")
+    void shouldSayAnOverlapByTheOtherPlansInOneSpelling() {
+        var plans = Generators.letterStrings(4, 12).next();
+
+        assertEquals("surface overlaps " + plans,
+                MessageCatalogue.format("en", "decomposition.overlaps", Map.of("plans", plans)));
+        assertEquals("Bereich \u00fcberschneidet sich mit " + plans,
+                MessageCatalogue.format("de", "decomposition.overlaps", Map.of("plans", plans)));
+        // The runtime writes the sentence with the paths: a key that took it as its `paths` put the sentence
+        // into itself. Neither pack keeps that spelling.
+        for (var locale : MessageCatalogue.SUPPORTED_LOCALES) {
+            assertFalse(MessageCatalogue.getMessages(locale, "decomposition").containsKey("decomposition.overlap"),
+                    "the decomposition pack keeps no key that nests the runtime's sentence, in " + locale);
+            assertFalse(MessageCatalogue.getMessages(locale, "start").containsKey("start.decomposition.overlap"),
+                    "the start pack keeps no key that nests the runtime's sentence, in " + locale);
+        }
     }
 
     /** @return every key of the area that the production code of a client names */

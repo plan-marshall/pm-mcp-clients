@@ -140,7 +140,7 @@
   let selected = $derived<ReviewItem | null>(
     review?.items.find((item) => item.item_id === selectedId) ?? null,
   );
-  let openItems = $derived(review?.items.filter((item) => item.state === 'open') ?? []);
+  let openItems = $derived(review?.items.filter((item) => item.disposition === 'open') ?? []);
   let proposedCount = $derived(openItems.filter(hasProposalToAnswer).length);
   let decidedCount = $derived(openItems.filter(isDecidedByItsProposal).length);
   let shownReview = $derived(`${epicId}/${register}`);
@@ -283,7 +283,7 @@
     if (selectedId !== null && items.some((item) => item.item_id === selectedId)) {
       return;
     }
-    const firstOpen = items.find((item) => item.state === 'open');
+    const firstOpen = items.find((item) => item.disposition === 'open');
     if (firstOpen !== undefined) {
       // The item that takes the selection must not inherit what was typed for the one the review
       // no longer carries: the words, the panels and the confirmations belong to that item alone.
@@ -581,7 +581,7 @@
               >
                 <span class="review-modal__item-id mono">{item.item_id}</span>
                 <span class="review-modal__item-text">{item.statement}</span>
-                <StatusLabel fixed tone={toneOf(item.state)} label={stateLabel(item.state)} />
+                <StatusLabel fixed tone={toneOf(item.disposition)} label={stateLabel(item.disposition)} />
                 {#if changedInChat.has(item.item_id)}
                   <span
                     class="review-modal__changed"

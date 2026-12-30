@@ -304,7 +304,8 @@ class CredentialsCommandTest {
                             () -> assertEquals(PmOperator.EXIT_FAILURE, code),
                             () -> assertTrue(TestText.plain(err.toString()).contains("✗ No entry called github\n"
                                                 + "→ pm-operator credentials set github enters a new token."), err.toString()),
-                            () -> assertFalse(out.toString().contains("No entry github exists"), out.toString()));
+                            () -> assertFalse(out.toString().contains("No entry called"), out.toString()),
+                            () -> assertFalse(out.toString().contains("credentials set github"), out.toString()));
     }
 
     @Test
@@ -345,7 +346,8 @@ class CredentialsCommandTest {
                             () -> assertEquals(PmOperator.EXIT_FAILURE, code),
                             () -> assertTrue(TestText.plain(err.toString()).contains("✗ No entry called github\n"
                                                 + "→ pm-operator credentials set github enters a new token."), err.toString()),
-                            () -> assertFalse(out.toString().contains("No entry github exists"), out.toString()));
+                            () -> assertFalse(out.toString().contains("No entry called"), out.toString()),
+                            () -> assertFalse(out.toString().contains("credentials set github"), out.toString()));
     }
 
     @Test

@@ -119,7 +119,7 @@ class InterruptExitCodeTest {
         return "{\"review_id\":\"R-1\",\"epic_id\":\"" + epic + "\",\"register\":\"findings\","
                             + "\"state\":\"open\",\"decided\":0,\"total\":1,\"items\":[{\"item_id\":\"F-1\","
                             + "\"register\":\"findings\",\"statement\":\"" + statement + "\",\"rules\":[],"
-                            + "\"origin\":\"landing\",\"trust\":\"trusted\",\"state\":\"open\"}]}";
+                            + "\"origin\":\"landing\",\"trust\":\"trusted\",\"disposition\":\"open\"}]}";
     }
 
     private String onboardingConsent() {

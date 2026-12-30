@@ -59,6 +59,11 @@ final class UsageErrors {
      */
     static @Nullable String text(CommandLine.ParameterException error, OperatorContext context) {
         var command = error.getCommandLine();
+        if (Usage.isRefusal(error)) {
+            // A verb refused its own line: its sentence, and where the form stands.
+            return format(context, "refused", command,
+                                Map.of("text", TerminalSanitizer.sanitizeLine(error.getMessage())));
+        }
         if (error instanceof CommandLine.UnmatchedArgumentException unmatched) {
             return unknownSubcommand(command, unmatched, context);
         }
@@ -88,7 +93,8 @@ final class UsageErrors {
             return null;
         }
         var typed = spec.positionalParameters().get(0).originalStringValues();
-        if (typed.isEmpty()) {
+        // A sub-verb's name in the id's place was typed behind `--`: it is the id, and the word too many is the parser's.
+        if (typed.isEmpty() || spec.subcommands().containsKey(typed.get(0))) {
             return null;
         }
         return format(context, "unknown_subcommand", command,

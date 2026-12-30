@@ -188,14 +188,15 @@ class ProcessRecordsReadingTest {
                     () -> assertTrue(activity.entries().isEmpty()),
                     () -> assertNull(activity.offTrack()),
                     () -> assertFalse(activity.serverOnly()),
-                    () -> assertEquals(0, activity.gapCount()));
+                    () -> assertNull(activity.nextCursor()),
+                    () -> assertFalse(activity.hasMore()));
         }
 
         @Test
         @DisplayName("should write server_only only when set and read it back, without an absent off-track")
         void shouldRoundTripServerOnly() throws Exception {
             var taskId = Generators.nonBlankStrings().next();
-            var serverOnly = new TaskActivity(taskId, null, null, null, 1, 0L, 0L, null, null, true, 0);
+            var serverOnly = new TaskActivity(taskId, null, null, null, 1, 0L, 0L, null, null, true, null, false);
 
             var parsed = TaskActivity.fromJson(serverOnly.toJson());
 
@@ -203,7 +204,34 @@ class ProcessRecordsReadingTest {
                     () -> assertTrue(parsed.serverOnly()),
                     () -> assertTrue(serverOnly.entries().isEmpty()),
                     () -> assertFalse(serverOnly.toMap().containsKey("off_track")),
-                    () -> assertFalse(serverOnly.toMap().containsKey("gap_count")));
+                    () -> assertFalse(serverOnly.toMap().containsKey("next_cursor")),
+                    () -> assertEquals(Boolean.FALSE, serverOnly.toMap().get("has_more")));
+        }
+
+        @Test
+        @DisplayName("should read the cursor of the next page and whether entries follow, and write both")
+        void shouldReadThePage() throws Exception {
+            var taskId = Generators.nonBlankStrings().next();
+            var cursor = (long) Generators.integers(1, 1_000_000).next();
+
+            var page = TaskActivity.fromMap(Map.of("task_id", taskId, "next_cursor", cursor, "has_more", true));
+
+            assertAll(
+                    () -> assertEquals(cursor, page.nextCursor()),
+                    () -> assertTrue(page.hasMore()),
+                    () -> assertEquals(cursor, page.toMap().get("next_cursor")),
+                    () -> assertEquals(Boolean.TRUE, page.toMap().get("has_more")),
+                    () -> assertEquals(page, TaskActivity.fromJson(page.toJson())));
+        }
+
+        @Test
+        @DisplayName("should neither read nor write a count of trimmed entries: a missing sequence number shows the gap")
+        void shouldCarryNoGapCount() throws Exception {
+            var taskId = Generators.nonBlankStrings().next();
+
+            var page = TaskActivity.fromMap(Map.of("task_id", taskId, "gap_count", Generators.integers(1, 20).next()));
+
+            assertFalse(page.toMap().containsKey("gap_count"));
         }
 
         @Test

@@ -458,6 +458,53 @@ class ActVerbsTest {
         }
 
         @Test
+        @DisplayName("name the plan that is gone when the read after a refused act finds none")
+        void planGoneAfterTheRefusedActIsNamed() throws Exception {
+            var reads = new AtomicInteger();
+            server = fixture.start((request, response) -> {
+                if (POST.equals(request.method())) {
+                    response.json(409, "{\"error\":\"act_not_available\"}");
+                } else if (request.target().endsWith("/actions") && reads.getAndIncrement() == 0) {
+                    response.json(200, planActions("paused", "", "start", "abandon"));
+                } else {
+                    response.json(404, "{\"error\":\"scope_not_found\"}");
+                }
+            });
+
+            int code = execute("plan", "start", plan);
+
+            assertAll(
+                                () -> assertEquals(1, code, shown()),
+                                () -> assertTrue(TestText.plain(err.toString()).contains("No plan called " + plan),
+                                                    err.toString()),
+                                () -> assertTrue(TestText.unwrapped(TestText.plain(err.toString())).contains(
+                                                    "list the plans with pm-operator plans or pm-operator needs."), err.toString()),
+                                () -> assertFalse(err.toString().contains("This entry does not exist"), err.toString())
+            );
+        }
+
+        @Test
+        @DisplayName("read the acts once more and no further when that read is refused as the act was")
+        void refusedReadAfterTheRefusedActIsNotReadAgain() throws Exception {
+            var reads = new AtomicInteger();
+            server = fixture.start((request, response) -> {
+                if (POST.equals(request.method()) || reads.getAndIncrement() > 0) {
+                    response.json(409, "{\"error\":\"act_not_available\"}");
+                } else {
+                    response.json(200, planActions("paused", "", "start", "abandon"));
+                }
+            });
+
+            int code = execute("plan", "start", plan);
+
+            assertAll(
+                                () -> assertEquals(1, code, shown()),
+                                () -> assertEquals(2, reads.get()),
+                                () -> assertTrue(err.toString().contains("This act is not possible now"), err.toString())
+            );
+        }
+
+        @Test
         @DisplayName("name the plan that does not exist and the commands that list the plans (CR2-117)")
         void unknownPlanIsNamed() throws Exception {
             serveNothing();
