@@ -4205,6 +4205,12 @@
             "method": "POST",
             "href": "/api/v1/onboarding/harness/scan",
             "preselected": true
+          },
+          {
+            "id": "settings",
+            "rel": "consult",
+            "method": "GET",
+            "href": "/api/v1/onboarding/settings"
           }
         ]
       },
@@ -4218,6 +4224,11 @@
           "method": "POST",
           "href": "/api/v1/onboarding/harness/scan",
           "next": "harness.reconfigure"
+        },
+        "settings": {
+          "method": "GET",
+          "href": "/api/v1/onboarding/settings",
+          "next": "settings.choose"
         }
       }
     },
@@ -4626,6 +4637,12 @@
             "method": "POST",
             "href": "/api/v1/onboarding/settings/store-credential",
             "preselected": true
+          },
+          {
+            "id": "settings",
+            "rel": "consult",
+            "method": "GET",
+            "href": "/api/v1/onboarding/settings"
           }
         ]
       },
@@ -4634,6 +4651,11 @@
           "method": "POST",
           "href": "/api/v1/onboarding/settings/store-credential",
           "next": "settings.verify-providers"
+        },
+        "settings": {
+          "method": "GET",
+          "href": "/api/v1/onboarding/settings",
+          "next": "settings.choose"
         }
       }
     },
@@ -4666,6 +4688,12 @@
             "method": "POST",
             "href": "/api/v1/onboarding/settings/verify-providers",
             "preselected": true
+          },
+          {
+            "id": "settings",
+            "rel": "consult",
+            "method": "GET",
+            "href": "/api/v1/onboarding/settings"
           }
         ]
       },
@@ -4674,6 +4702,11 @@
           "method": "POST",
           "href": "/api/v1/onboarding/settings/verify-providers",
           "next": "providers.verified"
+        },
+        "settings": {
+          "method": "GET",
+          "href": "/api/v1/onboarding/settings",
+          "next": "settings.choose"
         }
       }
     },
@@ -4699,6 +4732,12 @@
             "method": "POST",
             "href": "/api/v1/onboarding/settings/verify-providers/done",
             "preselected": true
+          },
+          {
+            "id": "settings",
+            "rel": "consult",
+            "method": "GET",
+            "href": "/api/v1/onboarding/settings"
           }
         ]
       },
@@ -4706,6 +4745,11 @@
         "done": {
           "method": "POST",
           "href": "/api/v1/onboarding/settings/verify-providers/done",
+          "next": "settings.choose"
+        },
+        "settings": {
+          "method": "GET",
+          "href": "/api/v1/onboarding/settings",
           "next": "settings.choose"
         }
       }

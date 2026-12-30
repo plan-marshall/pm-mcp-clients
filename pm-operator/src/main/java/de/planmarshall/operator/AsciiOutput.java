@@ -49,7 +49,7 @@ public class AsciiOutput {
     private static final String OUT = "out";
 
     /** The variable a shell or a caller names the terminal's width in. */
-    static final String COLUMNS = "COLUMNS";
+    static final String COLUMNS_VARIABLE = "COLUMNS";
 
     /**
      * @param out         the writer the verb prints on
@@ -85,7 +85,7 @@ public class AsciiOutput {
      * @return the width {@code COLUMNS} names, or {@code 0} when it names none
      */
     static int columns(Map<String, String> environment) {
-        var named = Objects.requireNonNull(environment, ENVIRONMENT).get(COLUMNS);
+        var named = Objects.requireNonNull(environment, ENVIRONMENT).get(COLUMNS_VARIABLE);
         if (named == null || named.isBlank()) {
             return 0;
         }

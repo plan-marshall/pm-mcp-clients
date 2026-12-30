@@ -1,25 +1,25 @@
 <script lang="ts">
   import LanguageChoice from '../../components/LanguageChoice.svelte';
   import { t } from '../../i18n';
-  import ScreenActs from './ScreenActs.svelte';
-  import type { ScreenProps } from './screens';
+  import ScreenBack from './ScreenBack.svelte';
+  import { ownActOf, ownActReasonKey, type ScreenProps } from './screens';
   import StateHeading from './StateHeading.svelte';
 
   /** The language choice (`language.choose`, `language.reconfigure`). */
   let { view }: ScreenProps = $props();
 
-  /** The later run's step out, when the state offers one. */
-  const backLinks = $derived(view.links.filter((link) => link.id === 'back'));
-
   /** Records both languages: the model language follows the interface one when it is "same". */
   function record(choice: { interface: string; model: string }): void {
-    const target = view.linkBy('set', 'record') ?? view.links[view.links.length - 1];
+    const target = ownActOf(view, 'set', 'record');
     if (!target) return;
     view.onLink(target.id, {
       language_interface: choice.interface,
       language_model: choice.model === 'same' ? choice.interface : choice.model,
     });
   }
+
+  /** Why the record act cannot be sent, as a catalogue key. */
+  const notOffered = $derived(ownActReasonKey(view, 'set', 'record'));
 </script>
 
 <div class="state-card">
@@ -33,7 +33,9 @@
       model: view.field('model') ?? 'same',
     }}
     busy={view.busy}
+    notOffered={notOffered ? $t(notOffered) : undefined}
     onRecord={record}
-  />
-  <ScreenActs {view} links={backLinks} />
+  >
+    {#snippet wayBack()}<ScreenBack {view} />{/snippet}
+  </LanguageChoice>
 </div>

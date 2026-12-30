@@ -242,7 +242,7 @@ class PmConsoleBehaviourTest {
                                 () -> terminal, null);
             new PmConsole(context).refreshSetupBadge("en", terminal);
         }
-        assertTrue(rendered.toString(StandardCharsets.UTF_8).contains("pm-operator [setup 3/7]"),
+        assertTrue(rendered.toString(StandardCharsets.UTF_8).contains("pm-operator [setup 4/8]"),
                             rendered.toString(StandardCharsets.UTF_8));
     }
 
@@ -887,8 +887,8 @@ class PmConsoleBehaviourTest {
     }
 
     @Test
-    @DisplayName("the refresh path and the intro line follow an aspect list of another size")
-    void refreshPathAndIntroFollowAnotherAspectList() throws Exception {
+    @DisplayName("the refresh path and the intro line keep the first run's count with an aspect list of another size")
+    void refreshPathAndIntroKeepTheFirstRunsCount() throws Exception {
         var aspects = new ArrayList<>(List.of(OnboardingAspect.values()));
         aspects.add(OnboardingAspect.LANGUAGE);
         assertEquals(8, aspects.size());
@@ -910,8 +910,8 @@ class PmConsoleBehaviourTest {
 
             console.refreshSetupBadge("en", terminal);
 
-            assertEquals(List.of("setup 3/8"), console.currentBadges(),
-                                "the refresh path must take the machine step count from the flow it runs");
+            assertEquals(List.of("setup 4/8"), console.currentBadges(),
+                                "the refresh path shows the step the run stopped at, of the first run's count");
         }
 
         fixture.close();
@@ -935,9 +935,10 @@ class PmConsoleBehaviourTest {
     @Test
     @DisplayName("the injected aspect list reaches the onboarding dialogue through PmConsole and EntryFlow")
     void injectedAspectListReachesTheDialogueThroughConsoleAndEntryFlow() throws Exception {
+        // The list decides which states the dialogue names as a step; the count is the first run's.
         var aspects = new ArrayList<>(List.of(OnboardingAspect.values()));
-        aspects.add(OnboardingAspect.LANGUAGE);
-        assertEquals(8, aspects.size());
+        aspects.remove(OnboardingAspect.HARNESSES);
+        var unnamedStepLine = "[3/8] Look for harnesses on this machine?";
 
         var onboardingStateJson = """
                             {"state":"harness.consent","completed_steps":1,
@@ -968,8 +969,8 @@ class PmConsoleBehaviourTest {
             var console = new PmConsole(context, new EntryFlow(context, aspects));
             console.refreshSetupBadge("en", terminal);
             console.handleEmptyEnter(new PrintWriter(renderedConsole), reader, terminal);
-            assertTrue(renderedConsole.toString(StandardCharsets.UTF_8).contains("[2/8]"),
-                                "PmConsole.continueOnboarding must run dialogue with injected aspect count (8), got: " + renderedConsole);
+            assertTrue(renderedConsole.toString(StandardCharsets.UTF_8).contains(unnamedStepLine),
+                                "PmConsole.continueOnboarding must run the dialogue with the injected aspects, got: " + renderedConsole);
         }
 
         // 2. Dialogue through EntryFlow.runOnboardingDialogue (choosing 'h' at entry prompt)
@@ -977,8 +978,9 @@ class PmConsoleBehaviourTest {
         var flowContext = new OperatorContext(fixture.environment(), tempDir, true);
         var flow = new EntryFlow(flowContext, aspects);
         flow.run(new PrintWriter(renderedFlow), createReader("h\nq\n"));
-        assertTrue(renderedFlow.toString().contains("[2/8] Harnesses"),
-                            "EntryFlow.runOnboardingDialogue must run dialogue with injected aspect count (8), got: " + renderedFlow);
+        // The entry styles the step's number; the line is compared without the styling.
+        assertTrue(renderedFlow.toString().replaceAll("\u001B\\[[0-9;]*m", "").contains(unnamedStepLine),
+                            "EntryFlow.runOnboardingDialogue must run the dialogue with the injected aspects, got: " + renderedFlow);
     }
 
     private LineReader createReader(String input) throws Exception {

@@ -108,14 +108,21 @@ test.describe('Accessibility baseline: Escape and the focus it returns', () => {
     await expect(page.getByTestId('control-dialog-pause')).toHaveCount(0);
   });
 
-  test('the chat panel opens from the row menu and closes with Escape', async ({ page }) => {
+  test('the row menu’s chat opens the plan’s page with the chat in its side column, which Escape hides', async ({
+    page,
+  }) => {
     await page.getByTestId('overview-actions-fix-relay').click();
     await page.getByTestId('action-chat').click();
-    await expect(page.getByTestId('chat-panel')).toBeVisible();
+
+    await expect(page).toHaveURL(/\/plans\/fix-relay\?.*chat=open/);
+    const column = page.getByTestId('side-column');
+    await expect(column.getByTestId('chat')).toBeVisible();
+    await expect(column.getByRole('textbox', { name: 'Your message' })).toBeFocused();
 
     await page.keyboard.press('Escape');
 
-    await expect(page.getByTestId('chat-panel')).toHaveCount(0);
+    await expect(column).toHaveCount(0);
+    await expect(page).not.toHaveURL(/chat=open/);
   });
 
   test.describe('on a phone', () => {

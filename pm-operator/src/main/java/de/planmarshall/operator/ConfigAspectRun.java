@@ -24,7 +24,6 @@ import de.planmarshall.operator.dialogue.AspectRunSource;
 import de.planmarshall.operator.dialogue.ChoicePrompt;
 import de.planmarshall.operator.dialogue.LineReaders;
 import de.planmarshall.operator.dialogue.StateDialogue;
-import de.planmarshall.operator.tui.Glyphs;
 
 /**
  * One aspect of the machine's onboarding as a later run: the verb {@code config <aspect>} walks the
