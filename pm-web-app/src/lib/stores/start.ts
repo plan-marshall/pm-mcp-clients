@@ -1,4 +1,4 @@
-import { pushRoute, runtimeStore } from './runtime';
+import { pushRoute } from './runtime';
 
 /** The kind of work a start opens. */
 export type StartKind = 'plan' | 'epic';
@@ -11,9 +11,8 @@ export type StartKind = 'plan' | 'epic';
  * @param kind whether the start is a plan's or an epic's
  */
 export function openStartWork(projectId: string, kind: StartKind = 'plan'): void {
-  // The kind is no part of the address: it is set first, so the pushed start opens as its kind.
-  runtimeStore.update((state) => ({ ...state, startKind: kind }));
-  pushRoute('start', { projectId });
+  // The kind is no part of the address: it travels with the push, so the start opens as its kind.
+  pushRoute('start', { projectId, startKind: kind });
 }
 
 /**

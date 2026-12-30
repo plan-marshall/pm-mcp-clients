@@ -454,7 +454,7 @@ class StartDialogueContractTest {
 
         assertAll(
                             () -> assertTrue(outcome.rendered().contains("Chat is not available yet: the runtime names a "
-                                                + "reason this version of pm-operator does not know"), outcome.rendered()),
+                                                + "reason this version does not know"), outcome.rendered()),
                             () -> assertFalse(outcome.rendered().contains(code), outcome.rendered()));
     }
 

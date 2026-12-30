@@ -322,7 +322,10 @@ describe('GitSourceIntakeModal component', () => {
 
     await fireEvent.click(screen.getByRole('tab', { name: 'Local changes' }));
     await waitFor(() => expect(screen.getByTestId('local-ineligible')).toBeInTheDocument());
-    expect(screen.getByTestId('local-pm-wf-25')).toHaveTextContent('PM-WF-25');
+    // One sentence says why, with the landing's name (PM-WF-25 is the rule, not a text shown).
+    expect(screen.getByTestId('local-ineligible')).toHaveTextContent(
+      "this project's landing is Files in the checkout",
+    );
     expect(screen.getByTestId('local-capture')).toHaveAttribute('aria-disabled', 'true');
   });
 });

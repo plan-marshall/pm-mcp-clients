@@ -165,11 +165,11 @@ Cleanup cln-0007 · due since today 03:00
   …
 d) delete…   r) ask me again in 3 days   i) ignore
 x) leave items out   o) open   q) leave   ›
-▪ This cleanup was decided in the web app (iPad): deleted.
+▪ This cleanup was decided elsewhere: deleted.
 pm ›
 ----
 
-* A decision taken in another client ends the choice with its line; a decision sent from here for a job already decided prints the decision taken, with who took it, and changes nothing.
+* A decision taken in another client ends the choice with its line (without naming who or where, since `cleanup.decided` carries the decision alone); a decision sent from here for a job already decided prints the decision taken, with who took it, and changes nothing.
 * A new job arriving while the console is open is the quiet line of its report (link:../shared/reports.adoc#notice[Reports, While a Client Is Open]).
 
 [#t-durations]

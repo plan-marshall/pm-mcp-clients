@@ -71,7 +71,7 @@ public final class RecipeCommand implements Callable<Integer> {
         @Nullable
         String title;
 
-        @Option(names = "--source", description = "A source the recipe reads: a path or a URL; may be given several times")
+        @Option(names = "--source", description = "A document the recipe reads, as --document: a file or a directory; may be given several times")
         List<String> sources = new ArrayList<>();
 
         @Option(names = "--description", description = "The request the recipe starts from")

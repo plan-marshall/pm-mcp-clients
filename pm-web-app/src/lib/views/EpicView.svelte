@@ -6,6 +6,7 @@
   import { errorCodeOf, missingObjectCodeOf, actFailureText } from '../api/errors';
   import FilterInput from '../components/FilterInput.svelte';
   import Button from '../components/Button.svelte';
+  import DecomposeAgainDialog from '../components/DecomposeAgainDialog.svelte';
   import ExternalLink from '../components/ExternalLink.svelte';
   import WorkControlPanel from '../components/WorkControlPanel.svelte';
   import WorkListColumn from '../components/WorkListColumn.svelte';
@@ -70,6 +71,8 @@
       review = null;
       reviewOpen = false;
       reviewNotice = '';
+      // The question of _Decompose again_ was asked for the epic left behind.
+      decomposeOpen = false;
       void loadEpic(true);
     } else if (current && lastLoadedEpicId === null) {
       lastLoadedEpicId = current;
@@ -629,8 +632,12 @@
     openPlanView(pId);
   }
 
+  /** Whether _Decompose again_ asks for its instruction. */
+  let decomposeOpen = $state(false);
+
+  /** _Decompose again_ asks for the instruction first; the decomposition opens with it. */
   function decompose() {
-    openEpicDecomposition(epicId, resource?.project_id ?? epic?.project ?? '');
+    decomposeOpen = true;
   }
 
   /** The readable label of a row's status, with the wire value as the last resort. */
@@ -1513,6 +1520,14 @@
   onChatApplied={() => void reviewChangedInChat()}
   onClose={() => (reviewOpen = false)}
 />
+
+{#if decomposeOpen}
+  <DecomposeAgainDialog
+    {epicId}
+    projectId={resource?.project_id ?? epic?.project ?? ''}
+    onClose={() => (decomposeOpen = false)}
+  />
+{/if}
 
 <style>
   /*

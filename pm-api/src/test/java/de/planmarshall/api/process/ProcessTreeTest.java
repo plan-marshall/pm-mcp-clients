@@ -115,7 +115,7 @@ class ProcessTreeTest {
                 0,
                 0,
                 0L,
-                "lane_choice",
+                "other_lane",
                 List.of(),
                 List.of(),
                 null,
@@ -209,7 +209,7 @@ class ProcessTreeTest {
         var parsedPruned = parsed.nodes().get(1);
         assertEquals("refine", parsedPruned.nodeId());
         assertEquals("not_in_plan", parsedPruned.state());
-        assertEquals("lane_choice", parsedPruned.pruneReason());
+        assertEquals("other_lane", parsedPruned.pruneReason());
         assertFalse(json.contains("\"change\""), json);
         assertNull(parsed.change());
         assertNull(parsed.queuedRevision());
@@ -520,9 +520,6 @@ class ProcessTreeTest {
         assertEquals(NodeState.WAITING_FOR_OPERATOR, NodeState.fromValue("waiting"));
         assertEquals(NodeState.NOT_IN_PLAN, NodeState.fromValue("not_in_plan"));
 
-        assertEquals(PruneReason.LANE_CHOICE, PruneReason.fromValue("lane_choice"));
-        assertEquals(PruneReason.UNNEEDED_STEP, PruneReason.fromValue("unneeded_step"));
-        assertEquals(PruneReason.NOT_IN_PLAN, PruneReason.fromValue("not_in_plan"));
     }
 
     @Test

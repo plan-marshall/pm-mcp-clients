@@ -83,7 +83,7 @@ final class HelpTexts {
     static final String CONFIG_KEY = "Key of the value, as `config show` lists it";
 
     /** The key of a credential entry. */
-    static final String CREDENTIAL_KEY = "Key of the entry, as `config credentials` lists it";
+    static final String CREDENTIAL_KEY = "Key of the entry, as `config` lists it";
 
     /** The project level of a credential entry. */
     static final String CREDENTIAL_PROJECT = "The entry of this project, by its id as `projects` shows it";

@@ -52,6 +52,7 @@ import {
 } from '../navigation/rememberedPlace';
 import { currentLocale, t, translate } from '../i18n';
 import { askedAtFirstCall, type FirstCall } from '../firstCall';
+import { leaveIsRepeated, leaveQuestionStands, passesLeaveGuards } from '../forms';
 import {
   MACHINE_STEP_COUNT,
   UNSERVED_STEPS,
@@ -930,6 +931,9 @@ export async function openStartPage(): Promise<void> {
   if (!apiClient.isPaired()) {
     return;
   }
+  // The brand is a person's click, and its replace leaves the view: a form with unsaved changes
+  // asks first, as for every other entry of the rail.
+  if (!passesLeaveGuards(() => void openStartPage())) return;
   const state = get(runtimeStore);
   const intent = beginNavigation();
   const epoch = navigationEpochOf();
@@ -947,13 +951,32 @@ export async function openStartPage(): Promise<void> {
 }
 
 /**
+ * The parameters a push of a route carries into the store.
+ *
+ * A start addressed by its project is a plan's unless the caller names the kind: the address
+ * carries none, and the kind of the entry that was open last is not the caller's. It goes into the
+ * store with the route, in one update, so no state between asks for the kind before.
+ *
+ * @param route the route that is pushed
+ * @param params what the caller names
+ * @returns the parameters, with the kind of a start that begins anew
+ */
+function pushedParams(route: AppRoute, params: RouteParams): RouteParams {
+  const startsAnew = route === 'start' && !params.entryId;
+  return startsAnew ? { ...params, startKind: params.startKind ?? 'plan' } : params;
+}
+
+/**
  * Shows an address and writes it to the bare, as the app's own navigation.
  *
  * @param address the address to show
  * @param intent whether the change pushes a history entry or replaces the current one
  */
 function show(address: Address, intent: WriteIntent): void {
-  applyRoute(address.route ?? 'overview', address);
+  // A push leaves the view (a rail entry, a breadcrumb, Up): a form with unsaved changes asks first.
+  if (intent === 'push' && !passesLeaveGuards(() => show(address, intent))) return;
+  const route = address.route ?? 'overview';
+  applyRoute(route, intent === 'push' ? pushedParams(route, address) : address);
   runtimeStore.update((s) => ({
     ...s,
     ...fieldsOfAddress(address),
@@ -999,6 +1022,7 @@ export async function openRunningWork(): Promise<void> {
   if (!apiClient.isPaired()) {
     return;
   }
+  if (!passesLeaveGuards(() => void openRunningWork())) return;
   const intent = beginNavigation();
   const place = readRememberedPlace();
   // The click is answered at once; the project's work is read behind the lens it opened.
@@ -1497,6 +1521,7 @@ function tellGone(text: string): void {
  */
 export function leaveGoneObject(gone: GoneObject, projectId: string | null): void {
   forgetRememberedObject(gone.kind, gone.id);
+  // The page of an object that is gone cannot stay, whatever a form on it holds.
   show(projectId ? { route: 'overview', project: projectId } : unfilledLensAddress(), 'replace');
   tellGone(translate(get(currentLocale), 'web.nav.gone', { name: gone.name }));
 }
@@ -2504,6 +2529,8 @@ function applyRoute(route: AppRoute, params: RouteParams): void {
       ? {
           startProjectId: params.projectId ?? s.startProjectId ?? null,
           startEntryId: params.entryId ?? null,
+          // The kind a push names (`pushRoute`); an address shown again keeps the kind in force.
+          ...(params.startKind ? { startKind: params.startKind } : {}),
         }
       : {}),
     // The plan and the task: a task is a level of its own and carries the plan with it.
@@ -2583,7 +2610,22 @@ export function addressOfState(state: RuntimeState): Address {
  * @param how the intent of a caller that knows it; left out, the two addresses decide
  */
 export function pushRoute(route: AppRoute, params: RouteParams = {}, how?: WriteIntent): void {
-  applyRoute(route, params);
+  // A mounted form with unsaved changes asks first; on Leave the change is repeated. The openers
+  // that write more than this push ask at their own head, so nothing of theirs happens before.
+  if (!passesLeaveGuards(() => pushRoute(route, params, how))) return;
+  pushRouteNow(route, params, how);
+}
+
+/**
+ * Moves to a route without asking a changed form: the last step of an act that asked where it
+ * started and went on after a wait, when the confirmed leave is no longer being repeated.
+ *
+ * @param route the route to show
+ * @param params the identifiers it names
+ * @param how the intent of a caller that knows it
+ */
+function pushRouteNow(route: AppRoute, params: RouteParams = {}, how?: WriteIntent): void {
+  applyRoute(route, pushedParams(route, params));
   const next = addressOfState(get(runtimeStore));
   const intent = how ?? intentFor(currentAddress(), next);
   // A change of depth or of lens replaces what the content shows: the focus goes to its heading
@@ -2881,6 +2923,12 @@ function readOrigin(opening: boolean, duringOwnStep: boolean): OnboardingOrigin 
 }
 
 /**
+ * The refusals that say the state moved under the step: it was made against an older revision, or
+ * it names an act the state the runtime stands in does not offer. The state is read again then.
+ */
+const STATE_MOVED_CODES: ReadonlySet<string> = new Set(['conflict', 'act_not_available']);
+
+/**
  * Takes one onboarding step and applies the state it answers.
  *
  * A state the runtime reported while the step was in flight is newer than the step's own answer
@@ -2903,7 +2951,9 @@ export async function stepOnboarding(
     // act did nothing instead of a screen that silently ignores the click. A newer outcome that
     // already landed supersedes this refusal; an older one does not.
     if (seq < onboardingAppliedSeq) return;
-    const refusedAt = errorCodeOf(err) === 'conflict' ? await rereadOnboardingState() : seq;
+    const refusedAt = STATE_MOVED_CODES.has(errorCodeOf(err) ?? '')
+      ? await rereadOnboardingState()
+      : seq;
     if (refusedAt >= onboardingAppliedSeq) {
       onboardingRefusalSeq = refusedAt;
       const fallback = get(t)('onboard.error.step_refused');
@@ -2918,7 +2968,7 @@ export async function stepOnboarding(
 }
 
 /**
- * Reads the state again after a step made against an older revision of it (`conflict`): the screen
+ * Reads the state again after a step the state had moved under (`conflict`, `act_not_available`): the screen
  * would otherwise keep what the runtime no longer asks, and every further answer would be refused.
  * A read that fails leaves the state as it is; the refusal is shown either way.
  *
@@ -3006,16 +3056,28 @@ export async function startOnboardingAuto(): Promise<void> {
   }
 }
 
+/**
+ * Reads the machine's settings into the store, and lets a failed read reach its caller.
+ *
+ * A page that shows the settings has to tell a read that failed from a machine that has nothing
+ * recorded, so this read does not turn its failure into an empty answer.
+ *
+ * @returns the record the runtime holds
+ */
+export async function readMachineSettings(): Promise<MachineSettingsRecord> {
+  const settings = await apiClient.getMachineSettings();
+  runtimeStore.update((s) => ({ ...s, machineSettings: settings }));
+  // The speech role follows the remembered consents: a withdrawn one takes its method out of use,
+  // so every read of the settings reads the role again. The settings do not wait for it: the role
+  // is a second read, and one that stalls must not hold back what was read already.
+  void loadMachineSpeech();
+  return settings;
+}
+
 export async function loadMachineSettings(): Promise<MachineSettingsRecord | null> {
   if (!apiClient.isPaired()) return null;
   try {
-    const settings = await apiClient.getMachineSettings();
-    runtimeStore.update((s) => ({ ...s, machineSettings: settings }));
-    // The speech role follows the remembered consents: a withdrawn one takes its method out of use,
-    // so every read of the settings reads the role again. The settings do not wait for it: the role
-    // is a second read, and one that stalls must not hold back what was read already.
-    void loadMachineSpeech();
-    return settings;
+    return await readMachineSettings();
   } catch {
     return null;
   }
@@ -3172,6 +3234,7 @@ export async function withdrawConsent(
  *   addresses decide (`pushRoute`)
  */
 export function openPlanView(planId: string, taskId?: string | null, how?: WriteIntent): void {
+  if (!passesLeaveGuards(() => openPlanView(planId, taskId, how))) return;
   runtimeStore.update((s) => ({
     ...s,
     selectedPlanEnded: null,
@@ -3201,6 +3264,7 @@ export function openPlanView(planId: string, taskId?: string | null, how?: Write
  * @param taskId the task to open
  */
 export function openTaskLevel(planId: string, taskId: string): void {
+  if (!passesLeaveGuards(() => openTaskLevel(planId, taskId))) return;
   runtimeStore.update((s) => ({
     ...s,
     phaseNode: null,
@@ -3219,6 +3283,7 @@ export function openTaskLevel(planId: string, taskId: string): void {
  * @param nodeId the part to select on the plan, or nothing to keep its default
  */
 export function closeTaskLevel(planId: string, nodeId?: string | null): void {
+  if (!passesLeaveGuards(() => closeTaskLevel(planId, nodeId))) return;
   pushRoute('plan', { planId });
   if (nodeId) {
     selectPlanNode(nodeId);
@@ -3231,6 +3296,7 @@ export function closeTaskLevel(planId: string, nodeId?: string | null): void {
  * @param info the ended plan as Ended Work named it
  */
 export function openEndedPlanView(info: EndedPlanInfo): void {
+  if (!passesLeaveGuards(() => openEndedPlanView(info))) return;
   runtimeStore.update((s) => ({ ...s, selectedPlanEnded: info }));
   pushRoute('plan', { planId: info.plan_id });
 }
@@ -3243,6 +3309,7 @@ export function openEndedPlanView(info: EndedPlanInfo): void {
  *   addresses decide (`pushRoute`)
  */
 export function openEpicView(epicId: string, how?: WriteIntent): void {
+  if (!passesLeaveGuards(() => openEpicView(epicId, how))) return;
   writeRememberedPlace({ ...readRememberedPlace(), epicId, planId: null });
   pushRoute('epic', { epicId }, how);
 }
@@ -3436,6 +3503,7 @@ export function selectPlanChangeFile(path: string | null): void {
  * @param planId the plan whose completion report to show
  */
 export function openCompletionReport(planId: string): void {
+  if (!passesLeaveGuards(() => openCompletionReport(planId))) return;
   // The act knows the plan, not the report's id: the report's own address is written once the view
   // has resolved that id from the report record. The store keeps the plan across the push, which
   // a plain visit to the list clears.
@@ -3453,6 +3521,7 @@ export function openProjectInExplorer(projectId: string): void {
 }
 
 export function openEpicDecomposition(epicId: string, projectId?: string): void {
+  if (!passesLeaveGuards(() => openEpicDecomposition(epicId, projectId))) return;
   if (projectId) {
     runtimeStore.update((s) => ({ ...s, selectedProjectId: projectId }));
   }
@@ -3469,17 +3538,14 @@ export function openProjectOnboarding(
   onboardingId: string | null = null,
   projectId: string | null = null,
 ): void {
+  if (!passesLeaveGuards(() => openProjectOnboarding(onboardingId, projectId))) return;
   runtimeStore.update((s) => ({
     ...s,
     selectedOnboardingId: onboardingId,
     selectedProjectId: projectId,
   }));
+  // The address names the run from the selection (`routeParamsOf`), so one write carries it.
   pushRoute('project-onboarding');
-  const targetId = onboardingId ?? projectId ?? undefined;
-  writeAddress(
-    { route: 'project-onboarding', onboardingId: targetId },
-    intentFor(currentAddress(), { route: 'project-onboarding', onboardingId: targetId }),
-  );
 }
 
 /** The id of the link that leads from another state of the machine to the settings' own. */
@@ -3625,14 +3691,33 @@ let aspectOpening: { aspect: string; opened: Promise<boolean> } | null = null;
  *   does (`reconfigure:<aspect>`)
  * @returns whether the runtime stands in the aspect's later run
  */
-export function openMachineAspect(aspect: string): Promise<boolean> {
+export async function openMachineAspect(aspect: string): Promise<boolean> {
+  // A changed form asks before the runtime is stepped: staying leaves the runtime where it stands.
+  if (!passesLeaveGuards(() => void openMachineAspect(aspect))) return false;
+  // Made again after Leave, the forms that were asked stay changed until the page goes.
+  return openMachineAspectAsked(aspect, leaveIsRepeated());
+}
+
+/**
+ * {@link openMachineAspect} for a caller that asked the changed forms itself (`passesLeaveGuards`), so
+ * that what it shows while the step is opened also holds for the act made again after Leave.
+ *
+ * @param aspect the aspect, as {@link openMachineAspect} takes it
+ * @param left whether changed forms the person gave up are still on the page: the route then opens
+ *   without asking them again. A view that puts its forms back on Leave leaves it out, so a form
+ *   changed while the runtime answers is asked before the page goes.
+ * @returns whether the aspect's later run opened
+ */
+export function openMachineAspectAsked(aspect: string, left = false): Promise<boolean> {
   if (aspectOpening !== null) {
     return aspectOpening.aspect === aspect ? aspectOpening.opened : Promise.resolve(false);
   }
   runtimeStore.update((s) => ({ ...s, onboardingOpening: aspect }));
   const opened = openAspectFrom(aspect, {
     route: get(runtimeStore).currentRoute,
+    tab: get(runtimeStore).objectTab,
     epoch: navigationEpochOf(),
+    left,
   }).finally(() => {
     aspectOpening = null;
     runtimeStore.update((s) => ({ ...s, onboardingOpening: null }));
@@ -3643,13 +3728,14 @@ export function openMachineAspect(aspect: string): Promise<boolean> {
 
 /**
  * @param aspect the aspect
- * @param startedOn the visit the `Change` was asked on: its route, and the count of route changes
- *   then, so that a person who left the page and came back to it counts as gone too
+ * @param startedOn the visit the `Change` was asked on: its route and tab, the count of route
+ *   changes then, so that a person who left the page and came back to it counts as gone too, and
+ *   whether the person gave up the page's changed forms for it (`left`)
  * @returns whether the runtime stands in the aspect's later run
  */
 async function openAspectFrom(
   aspect: string,
-  startedOn: { route: AppRoute; epoch: number },
+  startedOn: { route: AppRoute; tab: string | null | undefined; epoch: number; left: boolean },
 ): Promise<boolean> {
   const run = await runAspectAgain(aspect);
   const opened = run === 'opened';
@@ -3657,16 +3743,23 @@ async function openAspectFrom(
   // refusal on the way to a step that did open is no longer true of what the page shows, and one
   // of a `Change` the person left belongs to no page.
   runtimeStore.update((s) => (s.onboardingRefusal ? { ...s, onboardingRefusal: null } : s));
+  const now = get(runtimeStore);
   const stayed =
-    get(runtimeStore).currentRoute === startedOn.route && navigationEpochOf() === startedOn.epoch;
+    now.currentRoute === startedOn.route &&
+    now.objectTab === startedOn.tab &&
+    navigationEpochOf() === startedOn.epoch &&
+    // A question on screen is the person deciding where to go: the step opens nothing under it.
+    !leaveQuestionStands();
   if (stayed) {
     runtimeStore.update((s) => ({
       ...s,
       onboardingUnopened: opened ? null : aspect,
       onboardingUnopenedWorking: run === 'working',
     }));
-    pushRoute('onboarding');
-    writeAddress({ route: 'onboarding' }, intentFor(currentAddress(), { route: 'onboarding' }));
+    // Forms the person gave up where the act started are not asked again; a form that was changed
+    // while the runtime answered is asked now, before the page goes.
+    if (startedOn.left) pushRouteNow('onboarding');
+    else pushRoute('onboarding');
   }
   return opened;
 }

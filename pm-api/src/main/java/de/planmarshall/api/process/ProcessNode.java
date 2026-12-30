@@ -30,7 +30,8 @@ import de.planmarshall.api.json.JsonTree;
  * @param runCount        total times this node has run
  * @param currentRun      current run index (when running)
  * @param durationSeconds cumulative duration in seconds
- * @param pruneReason     reason if omitted from plan (e.g. "lane_choice", "unneeded_step"), or {@code null}
+ * @param pruneReason     reason if omitted from plan, as the runtime wrote it (one of {@link PruneReason}, or one
+ *                        this version does not know), or {@code null}
  * @param subNodes        nested child nodes (for phases and sub-workflows)
  * @param leafTasks       leaf worker tasks, if kind is tasks/leaf
  * @param leafJob         leaf job details, if kind is job/leaf

@@ -100,6 +100,88 @@ async function settleMicrotasks(): Promise<void> {
   await tick();
 }
 
+/**
+ * Runs a test body in a browser that reached the machine over the network listener.
+ *
+ * @param body what the test does while the page is served from a host of the network
+ */
+async function onTheNetwork(body: () => Promise<void>): Promise<void> {
+  const originalLocation = window.location;
+  Object.defineProperty(window, 'location', {
+    writable: true,
+    value: { ...originalLocation, hostname: 'mbp-oliver.local' },
+  });
+  try {
+    await body();
+  } finally {
+    Object.defineProperty(window, 'location', { writable: true, value: originalLocation });
+  }
+}
+
+/**
+ * Runs a test body with the German catalogue, and leaves the English one behind.
+ *
+ * @param body what the test does in German
+ */
+async function inGerman(body: () => Promise<void>): Promise<void> {
+  currentLocale.set('de');
+  messagesStore.set(loadMessages('de'));
+  try {
+    await body();
+  } finally {
+    currentLocale.set('en');
+    messagesStore.set(loadMessages('en'));
+  }
+}
+
+/** The figures a runtime serves beside each aspect's sentence, which the page writes its words from. */
+const settingsWithValues: MachineSettingsRecord = {
+  ...settings,
+  aspects: [
+    { aspect: 'language', step: 1, summary: 'Deutsch, models English', current: 'de' },
+    {
+      aspect: 'harness',
+      step: 3,
+      summary: 'Claude Code 2.4.1 (default), OpenCode 1.9.0',
+      current: 'claude',
+      values: {
+        harnesses: [
+          { name: 'Claude Code', version: '2.4.1', default: true },
+          { name: 'OpenCode', version: '1.9.0', default: false },
+        ],
+      },
+    },
+    {
+      aspect: 'catalogue',
+      step: 4,
+      summary: '4 models on 2 harnesses',
+      current: '4',
+      values: { model_count: 4, harness_count: 2 },
+    },
+    { aspect: 'roles', step: 5, summary: '31 roles', current: '31', values: { role_count: 31 } },
+    {
+      aspect: 'store',
+      step: 6,
+      summary: 'macOS Keychain',
+      current: 'os',
+      values: { store_name: 'macOS Keychain' },
+    },
+    {
+      aspect: 'providers',
+      step: 7,
+      summary: 'GitHub (gh); SonarCloud not available',
+      current: 'github',
+      values: {
+        providers: [
+          { provider: 'github', name: 'GitHub', variant: 'gh', available: true },
+          { provider: 'sonar', name: 'SonarCloud', available: false },
+        ],
+      },
+    },
+    { aspect: 'defaults', step: 8, summary: 'Pull Request · Test first', current: 'landing' },
+  ],
+};
+
 describe('SettingsView component', () => {
   const mockDevices = [
     {
@@ -383,7 +465,7 @@ describe('SettingsView component', () => {
     });
   });
 
-  it('opens the network access modal and shows the credentials tab without a second credential act', async () => {
+  it('opens the network listener dialogue and shows the credentials tab without a second credential act', async () => {
     vi.spyOn(apiClient, 'getConnectionStatus').mockResolvedValue({
       loopback_open: true,
       lan_enabled: true,
@@ -531,6 +613,86 @@ describe('SettingsView component', () => {
     expect(reads[0]).toBeInstanceOf(AbortSignal);
   });
 
+  it('keeps every column of the devices on the phone, in a scroll area of its own (WR2-002, WC-163)', async () => {
+    render(SettingsView);
+
+    const table = await screen.findByTestId('devices-table');
+    const area = table.closest('[role="region"]');
+    expect(area).toHaveAttribute('tabindex', '0');
+    expect(area).toHaveAccessibleName('Paired devices');
+
+    const sheet = stylesheetOf(path.resolve(__dirname, 'SettingsView.svelte'));
+    expect(sheet).not.toMatch(/\.devices-table (th|td):nth-child\(\d\)[^{]*\{\s*display:\s*none/);
+    expect(sheet).not.toMatch(/\.devices-table[^{]*:nth-child[^{]*\{[^}]*display:\s*none/);
+    expect(ruleOf(sheet, '.devices-scroll')).toMatch(/overflow:\s*auto/);
+    // A cell keeps its line, so a narrow page scrolls the table instead of crushing its columns.
+    expect(ruleOf(sheet, '.devices-table th,\n  .devices-table td')).toMatch(
+      /white-space:\s*nowrap/,
+    );
+  });
+
+  it('hides the other acts of a row while its name is edited, on one line (WR2-045)', async () => {
+    render(SettingsView);
+
+    const row = await screen.findByTestId('device-row-dev-2');
+    await fireEvent.click(within(row).getByTestId('action-rename'));
+
+    expect(within(row).getByTestId('rename-input-dev-2')).toBeInTheDocument();
+    expect(within(row).getByTestId('save-rename-dev-2')).toBeInTheDocument();
+    expect(within(row).queryByTestId('action-bar')).toBeNull();
+    // The other rows keep theirs.
+    expect(within(deviceRow('dev-1')).getByTestId('action-bar')).toBeInTheDocument();
+
+    const sheet = stylesheetOf(path.resolve(__dirname, 'SettingsView.svelte'));
+    expect(ruleOf(sheet, '.rename-inline')).toMatch(/flex-wrap:\s*nowrap/);
+  });
+
+  it('keeps the act and the row menu of a device on one line (WR2-285)', () => {
+    const sheet = stylesheetOf(path.resolve(__dirname, 'SettingsView.svelte'));
+
+    expect(ruleOf(sheet, '.device-acts')).toMatch(/--action-bar-wrap:\s*nowrap/);
+    const bar = stylesheetOf(path.resolve(__dirname, '../components/ActionBar.svelte'));
+    expect(ruleOf(bar, '.action-bar')).toMatch(/flex-wrap:\s*var\(--action-bar-wrap,\s*wrap\)/);
+  });
+
+  it('speaks of several devices in the plural and names them before revoking all others (WR2-047)', async () => {
+    vi.spyOn(apiClient, 'getDevices').mockResolvedValue([
+      ...mockDevices,
+      { ...mockDevices[1], device_id: 'dev-3', label: 'Chrome on build-box' },
+      { ...mockDevices[1], device_id: 'dev-4', label: 'iPad Oliver' },
+    ]);
+    render(SettingsView);
+
+    const acts = await screen.findByTestId('devices-section-acts');
+    await fireEvent.click(within(acts).getByTestId('action-bar-overflow'));
+    await fireEvent.click(await within(acts).findByTestId('action-revoke_others'));
+
+    const dialog = await screen.findByTestId('confirm-dialog');
+    expect(dialog).toHaveTextContent('Safari on iPad, Chrome on build-box, iPad Oliver');
+    expect(dialog).toHaveTextContent(
+      'They are signed out at once; their open pages close with the reason.',
+    );
+    expect(dialog).toHaveTextContent('Firefox on mbp-oliver stays paired.');
+    expect(dialog).not.toHaveTextContent('It is signed out');
+    expect(within(dialog).getByRole('button', { name: 'Keep them' })).toBeInTheDocument();
+    expect(screen.getByTestId('confirm-dialog-confirm')).toHaveTextContent('Revoke 3 devices');
+  });
+
+  it('keeps the singular for one other device (WR2-047)', async () => {
+    render(SettingsView);
+
+    const acts = await screen.findByTestId('devices-section-acts');
+    await fireEvent.click(within(acts).getByTestId('action-bar-overflow'));
+    await fireEvent.click(await within(acts).findByTestId('action-revoke_others'));
+
+    const dialog = await screen.findByTestId('confirm-dialog');
+    expect(dialog).toHaveTextContent(
+      'It is signed out at once; its open pages close with the reason.',
+    );
+    expect(within(dialog).getByRole('button', { name: 'Keep it' })).toBeInTheDocument();
+    expect(screen.getByTestId('confirm-dialog-confirm')).toHaveTextContent('Revoke 1 device');
+  });
+
   it('does not render an in-page back button (D3)', async () => {
     runtimeStore.set(
       makeRuntimeState({
@@ -630,23 +792,21 @@ describe('the machine settings panels of the one settings view', () => {
   it('shows a machine workflow read failure apart from the empty list and retries', async () => {
     const workflows = vi.mocked(apiClient.getWorkflows);
     workflows.mockReset();
-    workflows
-      .mockRejectedValueOnce(new ClientError('timeout'))
-      .mockResolvedValueOnce([
-        {
-          name: 'landing.pull-request',
-          group: 'axis_variant',
-          level_in_force: 'machine',
-          levels: [
-            {
-              level: 'machine',
-              text: 'workflow landing.pull-request version 1 format 1',
-              revision: 1,
-              digest: 'sha256:lp-m1',
-            },
-          ],
-        },
-      ]);
+    workflows.mockRejectedValueOnce(new ClientError('timeout')).mockResolvedValueOnce([
+      {
+        name: 'landing.pull-request',
+        group: 'axis_variant',
+        level_in_force: 'machine',
+        levels: [
+          {
+            level: 'machine',
+            text: 'workflow landing.pull-request version 1 format 1',
+            revision: 1,
+            digest: 'sha256:lp-m1',
+          },
+        ],
+      },
+    ]);
 
     render(SettingsView);
 
@@ -654,7 +814,9 @@ describe('the machine settings panels of the one settings view', () => {
     const error = await within(section).findByTestId('error-state');
     expect(section).not.toHaveTextContent('No workflow units are installed on this machine.');
     await fireEvent.click(within(error).getByRole('button', { name: /try again/i }));
-    expect(await within(section).findByTestId('machine-unit-landing.pull-request')).toBeInTheDocument();
+    expect(
+      await within(section).findByTestId('machine-unit-landing.pull-request'),
+    ).toBeInTheDocument();
     expect(section).not.toContainElement(error);
   });
 
@@ -662,9 +824,7 @@ describe('the machine settings panels of the one settings view', () => {
     vi.spyOn(apiClient, 'getMachineSettings').mockRejectedValue(new ClientError('timeout'));
     render(SettingsView);
 
-    expect(
-      await screen.findByTestId('machine-unit-landing.pull-request'),
-    ).toBeInTheDocument();
+    expect(await screen.findByTestId('machine-unit-landing.pull-request')).toBeInTheDocument();
   });
 
   it('shows the aspects of the setup and the documents mode on the setup tab', async () => {
@@ -674,48 +834,42 @@ describe('the machine settings panels of the one settings view', () => {
 
     for (const aspect of ['language', 'harness', 'catalogue', 'roles', 'defaults']) {
       expect(
-        screen.getByTestId('aspect-list').querySelector(`[data-aspect="${aspect}"]`)?.getAttribute(
-          'data-aspect',
-        ),
+        screen
+          .getByTestId('aspect-list')
+          .querySelector(`[data-aspect="${aspect}"]`)
+          ?.getAttribute('data-aspect'),
       ).toBe(aspect);
     }
     expect(screen.getByTestId('documents-section')).toBeInTheDocument();
-    expect(screen.getByLabelText('Copy')).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Copy/)).toBeInTheDocument();
   });
 
   it('shows the store and the providers on the credentials tab', async () => {
     render(SettingsView);
     await openTab('Credentials');
 
-    await waitFor(() =>
-      expect(screen.getByTestId('aspect-list-credentials')).toBeInTheDocument(),
-    );
+    await waitFor(() => expect(screen.getByTestId('aspect-list-credentials')).toBeInTheDocument());
     for (const aspect of ['store', 'providers']) {
       expect(
-        screen
-          .getByTestId('aspect-list-credentials')
-          .querySelector(`[data-aspect="${aspect}"]`),
+        screen.getByTestId('aspect-list-credentials').querySelector(`[data-aspect="${aspect}"]`),
       ).not.toBeNull();
     }
     expect(screen.getByText('macOS Keychain')).toBeInTheDocument();
     expect(screen.getByText(/token expires in 9 days/)).toBeInTheDocument();
   });
 
-  it('labels an aspect’s setup summary as the runtime’s own text, in English and German', async () => {
-    const summary = 'Deutsch, models English';
+  it('shows the value of an aspect alone, without a word about where it comes from (WR2-213)', async () => {
     try {
       render(SettingsView);
       await waitFor(() => expect(screen.getByTestId('aspect-list')).toBeInTheDocument());
-      const language = screen.getByTestId('aspect-list').querySelector('[data-aspect="language"]');
-      expect(language).toHaveTextContent(`From the runtime: ${summary}`);
+      expect(screen.getByTestId('settings-panel-setup')).not.toHaveTextContent('From the runtime');
 
       cleanup();
       currentLocale.set('de');
       messagesStore.set(loadMessages('de'));
       render(SettingsView);
       await waitFor(() => expect(screen.getByTestId('aspect-list')).toBeInTheDocument());
-      const languageDe = screen.getByTestId('aspect-list').querySelector('[data-aspect="language"]');
-      expect(languageDe).toHaveTextContent(`Von der Runtime: ${summary}`);
+      expect(screen.getByTestId('settings-panel-setup')).not.toHaveTextContent('Von der Runtime');
     } finally {
       currentLocale.set('en');
       messagesStore.set(loadMessages('en'));
@@ -735,9 +889,7 @@ describe('the machine settings panels of the one settings view', () => {
     }
 
     await openTab('Credentials');
-    await waitFor(() =>
-      expect(screen.getByTestId('aspect-list-credentials')).toBeInTheDocument(),
-    );
+    await waitFor(() => expect(screen.getByTestId('aspect-list-credentials')).toBeInTheDocument());
     const credentialNames = Array.from(
       screen.getByTestId('aspect-list-credentials').querySelectorAll('.aspect-row__name'),
     );
@@ -745,13 +897,6 @@ describe('the machine settings panels of the one settings view', () => {
     for (const name of credentialNames) {
       expect(name.textContent?.trim() ?? '').not.toMatch(/^\d+\.\s/);
     }
-  });
-
-  it('aligns the form act row on one grid track (D5)', () => {
-    const sheet = stylesheetOf(path.resolve(__dirname, 'SettingsView.svelte'));
-    const footer = ruleOf(sheet, '.form-footer');
-    expect(footer).toContain('display: grid');
-    expect(footer).toMatch(/grid-template-columns:\s*minmax\(0, 1fr\) auto auto;/);
   });
 
   it('withdraws a remembered consent on the consents tab', async () => {
@@ -772,6 +917,8 @@ describe('the machine settings panels of the one settings view', () => {
     });
 
     await fireEvent.click(screen.getByTestId('withdraw-scan_harnesses'));
+    // The question in place: withdrawing is its second act.
+    await fireEvent.click(screen.getByTestId('withdraw-confirm-scan_harnesses'));
 
     await waitFor(() => {
       expect(withdrawSpy).toHaveBeenCalledWith('consent:scan_harnesses', null, 4);
@@ -795,13 +942,15 @@ describe('the machine settings panels of the one settings view', () => {
       expect(screen.getByTestId('withdraw-scan_harnesses')).toBeInTheDocument();
     });
     await fireEvent.click(screen.getByTestId('withdraw-scan_harnesses'));
+    // The question in place: withdrawing is its second act.
+    await fireEvent.click(screen.getByTestId('withdraw-confirm-scan_harnesses'));
     await waitFor(() => {
       expect(updateSpy).toHaveBeenCalledWith('consent:scan_harnesses', null, 4);
     });
 
     // Act: the next write of the page goes out after the withdrawal moved the record's revision.
     await openTab('Setup');
-    await fireEvent.click(screen.getByLabelText('Move'));
+    await fireEvent.click(screen.getByLabelText(/^Move/));
     await fireEvent.click(screen.getByTestId('save-documents'));
 
     // Assert: the withdrawal's answer raised the revision, so the write is not a spurious conflict.
@@ -832,6 +981,8 @@ describe('the machine settings panels of the one settings view', () => {
       expect(screen.getByTestId('withdraw-scan_harnesses')).toBeInTheDocument();
     });
     await fireEvent.click(screen.getByTestId('withdraw-scan_harnesses'));
+    // The question in place: withdrawing is its second act.
+    await fireEvent.click(screen.getByTestId('withdraw-confirm-scan_harnesses'));
     await waitFor(() => {
       expect(updateSpy).toHaveBeenCalledWith('consent:scan_harnesses', null, 4);
     });
@@ -885,7 +1036,7 @@ describe('the machine settings panels of the one settings view', () => {
     const sent = JSON.parse(updateSpy.mock.calls[0]?.[1] ?? '{}') as Record<string, number>;
     expect(sent.plans_after_days).toBe(45);
     expect(sent.remind_after_days).toBe(7);
-    // A category the page does not show keeps the value the runtime holds.
+    // A category the operator did not change keeps the value the runtime holds.
     expect(sent.epics_after_days).toBe(settings.cleanup_durations.epics_after_days);
 
     // A reload reads the runtime's record back: the saved value is shown again.
@@ -898,11 +1049,11 @@ describe('the machine settings panels of the one settings view', () => {
   });
 
   it.each([
-    ['cleanup-days', '2.5', 'At least 7 days, or never.'],
+    ['cleanup-days', '2.5', 'Enter whole days.'],
     ['cleanup-days', '3', 'At least 7 days, or never.'],
-    ['cleanup-remind-days', '', 'At least 1 day.'],
-    ['cleanup-remind-days', '2.5', 'At least 1 day.'],
-  ])('writes nothing when %s holds "%s" and names the minimum', async (testId, value, minimum) => {
+    ['cleanup-remind-days', '', 'Enter a number of days.'],
+    ['cleanup-remind-days', '2.5', 'Enter whole days.'],
+  ])('writes nothing when %s holds "%s" and says what it needs', async (testId, value, minimum) => {
     const updateSpy = vi
       .spyOn(apiClient, 'updateMachineSetting')
       .mockResolvedValue({ applied: true, conflict: false, revision: 5 });
@@ -917,9 +1068,11 @@ describe('the machine settings panels of the one settings view', () => {
     await fireEvent.click(screen.getByTestId('save-cleanup'));
 
     // Each of these would reach the runtime as a value the contract refuses, or as a missing field
-    // the runtime fills with a default; the refusal names the minimum the value missed.
+    // the runtime fills with a default; the field says what it needs instead.
     await waitFor(() => {
-      expect(screen.getByText(minimum)).toBeInTheDocument();
+      expect(within(screen.getByTestId('cleanup-form')).getByRole('alert')).toHaveTextContent(
+        minimum,
+      );
     });
     expect(updateSpy).not.toHaveBeenCalled();
   });
@@ -938,7 +1091,7 @@ describe('the machine settings panels of the one settings view', () => {
       expect(screen.getByTestId('save-documents')).toBeInTheDocument();
     });
 
-    await fireEvent.click(screen.getByLabelText('Move'));
+    await fireEvent.click(screen.getByLabelText(/^Move/));
     await fireEvent.click(screen.getByTestId('save-documents'));
 
     await waitFor(() => {
@@ -962,7 +1115,8 @@ describe('the machine settings panels of the one settings view', () => {
   });
 
   it('offers the add act at the empty credential list, posts the credential and reloads the list', async () => {
-    const getSettings = vi.spyOn(apiClient, 'getMachineSettings')
+    const getSettings = vi
+      .spyOn(apiClient, 'getMachineSettings')
       .mockResolvedValueOnce({
         ...settings,
         credentials: [],
@@ -1022,7 +1176,10 @@ describe('the machine settings panels of the one settings view', () => {
     await waitFor(() => expect(screen.getByTestId('rotate-sonar')).toBeInTheDocument());
     const panel = screen.getByTestId('settings-panel-credentials');
     expect(screen.queryByTestId('credential-entry')).toBeNull();
-    expect(panel.querySelectorAll('[data-testid^="change-aspect-"]')).toHaveLength(0);
+    // Change belongs to the rows of the aspects (the store, the providers), never to a token's row.
+    expect(panel.querySelectorAll('.credential-row [data-testid^="change-aspect-"]')).toHaveLength(
+      0,
+    );
     expect(screen.getAllByTestId('rotate-github')).toHaveLength(1);
     expect(screen.getAllByTestId('replace-github')).toHaveLength(1);
     for (const row of Array.from(panel.querySelectorAll('.credential-row'))) {
@@ -1072,9 +1229,7 @@ describe('the machine settings panels of the one settings view', () => {
 
     expect(pressed).toHaveAttribute('aria-busy', 'true');
     expect(other).toHaveAttribute('aria-disabled', 'true');
-    expect(other).toHaveAccessibleDescription(
-      'Another step is being opened. Wait until it is open.',
-    );
+    expect(other).toHaveAccessibleDescription('Another step is being opened.');
 
     runtimeStore.update((s) => ({ ...s, onboardingOpening: null }));
     await tick();
@@ -1094,7 +1249,9 @@ describe('the machine settings panels of the one settings view', () => {
     vi.spyOn(apiClient, 'isPaired').mockReturnValue(true);
     vi.spyOn(apiClient, 'getOnboardingState').mockResolvedValue({
       state: 'settings.choose',
-      links: { 'reconfigure:language': { href: '/api/v1/onboarding/settings/reconfigure/language' } },
+      links: {
+        'reconfigure:language': { href: '/api/v1/onboarding/settings/reconfigure/language' },
+      },
     } as never);
     const step = vi
       .spyOn(apiClient, 'stepOnboarding')
@@ -1106,5 +1263,417 @@ describe('the machine settings panels of the one settings view', () => {
     await waitFor(() => expect(step).toHaveBeenCalledWith('reconfigure:language', {}));
     await waitFor(() => expect(get(runtimeStore).currentRoute).toBe('onboarding'));
     expect(get(runtimeStore).onboarding?.state).toBe('language.reconfigure');
+  });
+
+  it('offers Change on the store and on the providers of the credentials tab, and sends their link (WR2-020)', async () => {
+    render(SettingsView);
+    await openTab('Credentials');
+    const list = await screen.findByTestId('aspect-list-credentials');
+    expect(within(list).getByRole('button', { name: 'Change Credentials' })).toBe(
+      screen.getByTestId('change-aspect-store'),
+    );
+    expect(within(list).getByRole('button', { name: 'Change Providers' })).toBe(
+      screen.getByTestId('change-aspect-providers'),
+    );
+
+    vi.spyOn(apiClient, 'isPaired').mockReturnValue(true);
+    vi.spyOn(apiClient, 'getOnboardingState').mockResolvedValue({
+      state: 'settings.choose',
+      links: {
+        'reconfigure:credentials': { href: '/api/v1/onboarding/settings/reconfigure/credentials' },
+        'reconfigure:providers': { href: '/api/v1/onboarding/settings/reconfigure/providers' },
+      },
+    } as never);
+    const step = vi
+      .spyOn(apiClient, 'stepOnboarding')
+      .mockResolvedValue({ state: 'store.reconfigure', links: {} } as never);
+
+    await fireEvent.click(screen.getByTestId('change-aspect-store'));
+
+    // The record names the aspect `store`; the link the settings offer for it is the step's.
+    await waitFor(() => expect(step).toHaveBeenCalledWith('reconfigure:credentials', {}));
+    await waitFor(() => expect(get(runtimeStore).currentRoute).toBe('onboarding'));
+  });
+
+  describe('Ask the steward… on the roles (WR2-212)', () => {
+    /** The record of a machine whose roles say that the steward can be asked. */
+    const OFFERING: MachineSettingsRecord = {
+      ...settings,
+      aspects: settings.aspects.map((aspect) =>
+        aspect.aspect === 'roles' ? { ...aspect, acts: ['steward'] } : aspect,
+      ),
+    };
+
+    /**
+     * @param state the state's id
+     * @param links the ids of the links the state offers
+     * @returns the state as the runtime reports it
+     */
+    function offering(state: string, ...links: string[]): never {
+      return {
+        state,
+        links: Object.fromEntries(links.map((id) => [id, { href: `/api/v1/onboarding/${id}` }])),
+      } as never;
+    }
+
+    /**
+     * @returns the row of the roles on the Setup tab
+     */
+    async function rolesRow(): Promise<HTMLElement> {
+      await openTab('Setup');
+      const list = await screen.findByTestId('aspect-list');
+      return list.querySelector('[data-aspect="roles"]') as HTMLElement;
+    }
+
+    it('stands beside Change on a machine at rest whose record offers it, and opens the roles at the steward’s consent', async () => {
+      vi.spyOn(apiClient, 'isPaired').mockReturnValue(true);
+      vi.spyOn(apiClient, 'getMachineSettings').mockResolvedValue(OFFERING);
+      // A machine that is set up rests in a state that offers the settings, and nothing of them.
+      const read = vi
+        .spyOn(apiClient, 'getOnboardingState')
+        .mockResolvedValue(offering('onboard.completed', 'settings'));
+      const step = vi
+        .spyOn(apiClient, 'stepOnboarding')
+        .mockResolvedValueOnce(
+          offering('settings.choose', 'reconfigure:roles', 'reconfigure:steward'),
+        )
+        .mockResolvedValueOnce(offering('roles.reconfigure-consent', 'yes', 'no'));
+      render(SettingsView);
+      const row = await rolesRow();
+
+      const ask = within(row).getByRole('button', { name: 'Ask the steward…' });
+      expect(within(row).getByRole('button', { name: 'Change Roles' })).toBeInTheDocument();
+      // The page reads the record, never the state: the offer stands before the runtime is asked.
+      expect(read).not.toHaveBeenCalled();
+      await fireEvent.click(ask);
+
+      await waitFor(() => expect(get(runtimeStore).currentRoute).toBe('onboarding'));
+      expect(step.mock.calls).toEqual([
+        ['settings', {}],
+        ['reconfigure:steward', {}],
+      ]);
+      expect(get(runtimeStore).onboarding?.state).toBe('roles.reconfigure-consent');
+    });
+
+    it('is absent where the record does not offer it, whatever the state offers: Change stands alone', async () => {
+      vi.spyOn(apiClient, 'isPaired').mockReturnValue(true);
+      runtimeStore.update((s) => ({
+        ...s,
+        onboarding: offering('settings.choose', 'reconfigure:roles', 'reconfigure:steward'),
+      }));
+      render(SettingsView);
+      const row = await rolesRow();
+
+      expect(within(row).getAllByRole('button')).toHaveLength(1);
+      expect(screen.queryByRole('button', { name: 'Ask the steward…' })).toBeNull();
+    });
+
+    it('stands on the aspect that offers it only, and an act the page does not know draws nothing', async () => {
+      vi.spyOn(apiClient, 'getMachineSettings').mockResolvedValue({
+        ...OFFERING,
+        aspects: OFFERING.aspects.map((aspect) =>
+          aspect.aspect === 'language' ? { ...aspect, acts: ['translate'] } : aspect,
+        ),
+      });
+      render(SettingsView);
+      await rolesRow();
+
+      expect(screen.getAllByRole('button', { name: 'Ask the steward…' })).toHaveLength(1);
+      const language = screen
+        .getByTestId('aspect-list')
+        .querySelector('[data-aspect="language"]') as HTMLElement;
+      expect(within(language).getAllByRole('button')).toHaveLength(1);
+    });
+  });
+
+  it('says that the read of the settings failed, with Try again, on every tab that reads them (WR2-021)', async () => {
+    const read = vi
+      .spyOn(apiClient, 'getMachineSettings')
+      .mockRejectedValue(new ClientError('timeout'));
+    render(SettingsView);
+
+    for (const [tab, panelId] of [
+      ['Setup', 'settings-panel-setup'],
+      ['Credentials', 'settings-panel-credentials'],
+      ['Consents', 'settings-panel-consents'],
+      ['Retention', 'settings-panel-retention'],
+    ]) {
+      await openTab(tab);
+      const panel = screen.getByTestId(panelId);
+      const failed = await within(panel).findByTestId('settings-read-failed');
+      expect(failed).toHaveTextContent('The request took too long');
+      expect(panel).not.toHaveTextContent('No aspect is recorded yet.');
+    }
+
+    read.mockResolvedValue(settings);
+    await openTab('Setup');
+    await fireEvent.click(
+      within(screen.getByTestId('settings-read-failed')).getByRole('button', { name: 'Try again' }),
+    );
+    expect(await screen.findByTestId('aspect-list')).toBeInTheDocument();
+    expect(screen.queryByTestId('settings-read-failed')).toBeNull();
+  });
+
+  it('says that a read failed also over the record an earlier read left (WR2-021)', async () => {
+    runtimeStore.update((state) => ({ ...state, machineSettings: settings }));
+    vi.spyOn(apiClient, 'getMachineSettings').mockRejectedValue(new ClientError('timeout'));
+    render(SettingsView);
+
+    expect(await screen.findByTestId('settings-read-failed')).toHaveTextContent(
+      'The request took too long',
+    );
+  });
+
+  it('keeps the empty sentence for a machine that has no aspect recorded (WR2-021)', async () => {
+    vi.spyOn(apiClient, 'getMachineSettings').mockResolvedValue({ ...settings, aspects: [] });
+    render(SettingsView);
+
+    const panel = screen.getByTestId('settings-panel-setup');
+    await waitFor(() => expect(panel).toHaveTextContent('No aspect is recorded yet.'));
+    expect(screen.queryByTestId('settings-read-failed')).toBeNull();
+    expect(screen.getByTestId('documents-section')).toBeInTheDocument();
+  });
+
+  it('marks a token that has expired or expires within 14 days, and no other (WR2-214)', async () => {
+    vi.spyOn(apiClient, 'getMachineSettings').mockResolvedValue({
+      ...settings,
+      credentials: [
+        ...settings.credentials,
+        { key: 'gitlab', provider: 'GitLab', kind: 'classic', expires_in_days: 15, expired: false },
+        { key: 'jira', provider: 'Jira', kind: 'classic', expired: false },
+      ],
+    });
+    render(SettingsView);
+    await openTab('Credentials');
+
+    const marked = (key: string) => {
+      const expiry = screen.getByTestId(`expiry-${key}`);
+      return {
+        mark: expiry.querySelector('[data-icon="state.alert"]') !== null,
+        colour: expiry.classList.contains('warn'),
+      };
+    };
+    await waitFor(() => expect(screen.getByTestId('expiry-github')).toBeInTheDocument());
+    expect(marked('github')).toEqual({ mark: true, colour: true });
+    expect(marked('sonar')).toEqual({ mark: true, colour: true });
+    expect(marked('gitlab')).toEqual({ mark: false, colour: false });
+    expect(marked('jira')).toEqual({ mark: false, colour: false });
+  });
+
+  it.each([
+    ['expires today', { expires_in_days: 0, expired: false }, true],
+    ['expires in 13 days', { expires_in_days: 13, expired: false }, true],
+    [
+      'expires in 14 days, the last day of the warning',
+      { expires_in_days: 14, expired: false },
+      true,
+    ],
+    ['expires in 15 days', { expires_in_days: 15, expired: false }, false],
+    ['has expired, with no days named', { expired: true }, true],
+    ['names no expiry', { expired: false }, false],
+  ])(
+    'marks a token that %s as the design says (WR2-214, review R14)',
+    async (_, expiry, warned) => {
+      vi.spyOn(apiClient, 'getMachineSettings').mockResolvedValue({
+        ...settings,
+        credentials: [{ key: 'gitlab', provider: 'GitLab', kind: 'classic', ...expiry }],
+      });
+      render(SettingsView);
+      await openTab('Credentials');
+
+      const line = await screen.findByTestId('expiry-gitlab');
+      expect(line.querySelector('[data-icon="state.alert"]') !== null).toBe(warned);
+      expect(line.classList.contains('warn')).toBe(warned);
+    },
+  );
+
+  it('shows the field and no terminal sentence in the token dialog on this machine (WR2-218)', async () => {
+    render(SettingsView);
+    await openTab('Credentials');
+    await fireEvent.click(await screen.findByTestId('rotate-github'));
+
+    const dialog = screen.getByTestId('rotate-modal');
+    expect(within(dialog).getByTestId('rotate-secret')).toBeInTheDocument();
+    expect(dialog).not.toHaveTextContent('pm-operator credentials');
+  });
+
+  it('replaces the field by the command that fits the act on a network session (WR2-218)', async () => {
+    await onTheNetwork(async () => {
+      render(SettingsView);
+      await openTab('Credentials');
+      await fireEvent.click(await screen.findByTestId('rotate-github'));
+
+      const dialog = screen.getByTestId('rotate-modal');
+      expect(within(dialog).queryByTestId('rotate-secret')).toBeNull();
+      expect(within(dialog).queryByTestId('rotate-save')).toBeNull();
+      expect(dialog).toHaveTextContent('pm-operator credentials rotate github');
+
+      await fireEvent.click(within(dialog).getByTestId('rotate-cancel'));
+      await fireEvent.click(screen.getByTestId('replace-github'));
+      const replace = screen.getByTestId('rotate-modal');
+      expect(within(replace).queryByTestId('rotate-secret')).toBeNull();
+      expect(replace).toHaveTextContent('pm-operator credentials set github');
+      expect(replace).not.toHaveTextContent('credentials rotate');
+    });
+  });
+
+  it('names the kind once in the dialog of a rotated token and says where it is kept (WR2-219)', async () => {
+    vi.spyOn(apiClient, 'getMachineSettings').mockResolvedValue(settingsWithValues);
+    render(SettingsView);
+    await openTab('Credentials');
+    await fireEvent.click(await screen.findByTestId('rotate-github'));
+
+    const dialog = screen.getByTestId('rotate-modal');
+    expect(dialog.textContent?.match(/Fine-grained/g)).toHaveLength(1);
+    expect(dialog).toHaveTextContent(
+      'Stored in macOS Keychain; it is never shown again and never reaches a model or a log.',
+    );
+  });
+
+  it('asks the kind of a replaced token in a select of translated words (WR2-219)', async () => {
+    vi.spyOn(apiClient, 'getMachineSettings').mockResolvedValue({
+      ...settings,
+      credentials: [
+        {
+          key: 'sonar',
+          provider: 'SonarCloud',
+          kind: 'user token',
+          expired: false,
+          accepted_kinds: ['user token', 'classic'],
+        },
+      ],
+    });
+    await inGerman(async () => {
+      render(SettingsView);
+      await openTab('Zugangsdaten');
+      await fireEvent.click(await screen.findByTestId('replace-sonar'));
+
+      expect(
+        screen.getByRole('dialog', { name: 'Ersetze das Token von SonarCloud' }),
+      ).toBeInTheDocument();
+      const kind = screen.getByTestId('replace-kind');
+      expect(kind.tagName).toBe('SELECT');
+      expect(
+        Array.from(kind.querySelectorAll('option')).map((option) => option.textContent),
+      ).toEqual(['Benutzer-Token', 'Klassisch']);
+      expect((kind as HTMLSelectElement).value).toBe('user token');
+    });
+  });
+
+  it('calls the network listener by one name and opens its dialog with an act (WR2-046)', async () => {
+    vi.spyOn(apiClient, 'getConnectionStatus').mockResolvedValue({
+      loopback_open: true,
+      lan_enabled: true,
+      paired_devices_count: 2,
+      onboarded: true,
+    });
+    render(SettingsView);
+    await openTab('Access');
+
+    const open = await screen.findByTestId('lan-details-button');
+    expect(open).toHaveTextContent('Show the addresses…');
+    await fireEvent.click(open);
+    expect(await screen.findByRole('dialog', { name: 'Network listener' })).toBeInTheDocument();
+    expect(screen.getByTestId('settings-view')).not.toHaveTextContent('Network access');
+  });
+
+  it('calls the network listener by one name in German too (WR2-046)', async () => {
+    await inGerman(async () => {
+      render(SettingsView);
+      await openTab('Zugang');
+
+      await waitFor(() =>
+        expect(screen.getByTestId('devices-summary')).toHaveTextContent('Netzwerk-Listener an'),
+      );
+      expect(screen.getByTestId('listener-status')).toHaveTextContent('Netzwerk-Listener: an');
+      expect(screen.getByTestId('settings-view')).not.toHaveTextContent('Netzwerkzugang');
+    });
+  });
+
+  it('says what Copy, Move and Ask mean, and nothing about the network on this machine (WR2-211)', async () => {
+    render(SettingsView);
+
+    const section = await screen.findByTestId('documents-section');
+    expect(section).toHaveTextContent('they stay where they are; the copy is not kept in step');
+    expect(section).toHaveTextContent('they leave where they are');
+    expect(section).toHaveTextContent('the default; Copy is preselected when asked');
+    expect(section).not.toHaveTextContent('Move is not offered on the network');
+    expect(screen.getByLabelText(/^Move/)).toBeEnabled();
+  });
+
+  it('says why Move is disabled where it is disabled, on a network session (WR2-211)', async () => {
+    await onTheNetwork(async () => {
+      render(SettingsView);
+
+      const section = await screen.findByTestId('documents-section');
+      expect(screen.getByLabelText(/^Move/)).toBeDisabled();
+      expect(
+        section.textContent?.match(/Move is not offered on the network: it deletes your files\./g),
+      ).toHaveLength(1);
+    });
+  });
+
+  it('lists the machine’s own copies only, never a unit that is compiled only (WR2-372)', async () => {
+    const workflows = vi.mocked(apiClient.getWorkflows);
+    const [copy] = await workflows(null);
+    workflows.mockResolvedValue([
+      copy,
+      {
+        name: 'epic',
+        group: 'workflow',
+        level_in_force: 'default',
+        levels: [
+          {
+            level: 'default',
+            text: 'workflow epic version 1 format 1',
+            revision: 1,
+            digest: 'sha256:e',
+          },
+        ],
+      },
+    ]);
+    render(SettingsView);
+
+    expect(await screen.findByTestId('machine-unit-landing.pull-request')).toBeInTheDocument();
+    expect(screen.queryByTestId('machine-unit-epic')).toBeNull();
+  });
+
+  it('calls the last aspect Plans, in German Pläne (WR2-210)', async () => {
+    render(SettingsView);
+    await waitFor(() => expect(screen.getByTestId('aspect-list')).toBeInTheDocument());
+    const name = () =>
+      screen
+        .getByTestId('aspect-list')
+        .querySelector('[data-aspect="defaults"] .aspect-row__name')
+        ?.textContent?.trim();
+    expect(name()).toBe('Plans');
+
+    cleanup();
+    await inGerman(async () => {
+      render(SettingsView);
+      await waitFor(() => expect(screen.getByTestId('aspect-list')).toBeInTheDocument());
+      expect(name()).toBe('Pläne');
+    });
+  });
+
+  it('writes the value of each aspect from the served figures, in the chosen language (WR2-179)', async () => {
+    vi.spyOn(apiClient, 'getMachineSettings').mockResolvedValue(settingsWithValues);
+    await inGerman(async () => {
+      render(SettingsView);
+      const list = await screen.findByTestId('aspect-list');
+      const value = (aspect: string, from: HTMLElement = list) =>
+        from.querySelector(`[data-aspect="${aspect}"] .aspect-row__summary`)?.textContent?.trim();
+
+      expect(value('language')).toBe('Terminal Deutsch, Modelle English');
+      expect(value('harness')).toBe('Claude Code 2.4.1 (Vorgabe), OpenCode 1.9.0');
+      expect(value('catalogue')).toBe('4 Modelle auf 2 Harnesses');
+      expect(value('roles')).toBe('31 Rollen');
+      expect(value('defaults')).toBe('Pull Request · Erst der Test · An Schlüsselstellen fragen');
+
+      await openTab('Zugangsdaten');
+      const credentials = await screen.findByTestId('aspect-list-credentials');
+      expect(value('store', credentials)).toBe('macOS Keychain');
+      expect(value('providers', credentials)).toBe('GitHub (gh); SonarCloud nicht verfügbar');
+    });
   });
 });

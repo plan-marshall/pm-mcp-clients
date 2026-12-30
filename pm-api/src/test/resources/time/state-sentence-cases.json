@@ -1,0 +1,479 @@
+{
+  "groups": [
+    "operator",
+    "build",
+    "models",
+    "external",
+    "other_work",
+    "paused",
+    "asleep",
+    "runtime"
+  ],
+  "hold_reasons": [
+    "integrity_hold",
+    "condition_hold",
+    "stalled"
+  ],
+  "cases": [
+    {
+      "name": "nothing waits: plan-marshall works",
+      "phase_state": "running",
+      "wait": null,
+      "decision_known": false,
+      "key": "common.time.now.runtime",
+      "pausing": false,
+      "also_paused": false,
+      "time_from": "state"
+    },
+    {
+      "name": "no activity served and nothing waits",
+      "phase_state": null,
+      "wait": null,
+      "decision_known": false,
+      "key": "common.time.now.runtime",
+      "pausing": false,
+      "also_paused": false,
+      "time_from": "state"
+    },
+    {
+      "name": "a model works",
+      "phase_state": "running",
+      "wait": {
+        "group": "models",
+        "reason": "model_job"
+      },
+      "decision_known": false,
+      "key": "common.time.now.models",
+      "pausing": false,
+      "also_paused": false,
+      "time_from": "wait"
+    },
+    {
+      "name": "a build is known to a row only as a wait",
+      "phase_state": "running",
+      "wait": {
+        "group": "build",
+        "reason": "build"
+      },
+      "decision_known": false,
+      "key": "common.time.state.build",
+      "pausing": false,
+      "also_paused": false,
+      "time_from": "wait"
+    },
+    {
+      "name": "an external wait is always CI and reviews: CI",
+      "phase_state": "running",
+      "wait": {
+        "group": "external",
+        "reason": "ci"
+      },
+      "decision_known": false,
+      "key": "common.time.now.external",
+      "pausing": false,
+      "also_paused": false,
+      "time_from": "wait"
+    },
+    {
+      "name": "an external wait is always CI and reviews: a reviewer",
+      "phase_state": "running",
+      "wait": {
+        "group": "external",
+        "reason": "review_bot_window"
+      },
+      "decision_known": false,
+      "key": "common.time.now.external",
+      "pausing": false,
+      "also_paused": false,
+      "time_from": "wait"
+    },
+    {
+      "name": "an external wait is always CI and reviews: the merge queue",
+      "phase_state": "running",
+      "wait": {
+        "group": "external",
+        "reason": "merge_queue"
+      },
+      "decision_known": false,
+      "key": "common.time.now.external",
+      "pausing": false,
+      "also_paused": false,
+      "time_from": "wait"
+    },
+    {
+      "name": "another plan must merge first",
+      "phase_state": "running",
+      "wait": {
+        "group": "other_work",
+        "reason": "merge_mutex"
+      },
+      "decision_known": false,
+      "key": "common.time.now.other_work",
+      "pausing": false,
+      "also_paused": false,
+      "time_from": "wait"
+    },
+    {
+      "name": "another plan must end first",
+      "phase_state": "running",
+      "wait": {
+        "group": "other_work",
+        "reason": "prerequisite"
+      },
+      "decision_known": false,
+      "key": "common.time.now.other_work",
+      "pausing": false,
+      "also_paused": false,
+      "time_from": "wait"
+    },
+    {
+      "name": "the machine sleeps",
+      "phase_state": "running",
+      "wait": {
+        "group": "asleep",
+        "reason": "asleep"
+      },
+      "decision_known": false,
+      "key": "common.time.now.asleep",
+      "pausing": false,
+      "also_paused": false,
+      "time_from": "wait"
+    },
+    {
+      "name": "the runtime's own step",
+      "phase_state": "running",
+      "wait": {
+        "group": "runtime",
+        "reason": "git"
+      },
+      "decision_known": false,
+      "key": "common.time.now.runtime",
+      "pausing": false,
+      "also_paused": false,
+      "time_from": "wait"
+    },
+    {
+      "name": "a group this client does not know keeps the plain word of the state",
+      "phase_state": "running",
+      "wait": {
+        "group": "telepathy",
+        "reason": "mind_reading"
+      },
+      "decision_known": false,
+      "key": "state.plan.running",
+      "pausing": false,
+      "also_paused": false,
+      "time_from": "wait"
+    },
+    {
+      "name": "pausing, a model still works",
+      "phase_state": "pausing",
+      "wait": {
+        "group": "models",
+        "reason": "model_job"
+      },
+      "decision_known": false,
+      "key": "common.time.now.models",
+      "pausing": true,
+      "also_paused": false,
+      "time_from": "wait"
+    },
+    {
+      "name": "pausing, nothing waits",
+      "phase_state": "pausing",
+      "wait": null,
+      "decision_known": false,
+      "key": "common.time.now.runtime",
+      "pausing": true,
+      "also_paused": false,
+      "time_from": "state"
+    },
+    {
+      "name": "paused and nothing waits",
+      "phase_state": "paused",
+      "wait": null,
+      "decision_known": false,
+      "key": "common.time.now.paused",
+      "pausing": false,
+      "also_paused": false,
+      "time_from": "state"
+    },
+    {
+      "name": "paused, the pause is the wait",
+      "phase_state": "paused",
+      "wait": {
+        "group": "paused",
+        "reason": "paused"
+      },
+      "decision_known": false,
+      "key": "common.time.now.paused",
+      "pausing": false,
+      "also_paused": false,
+      "time_from": "wait"
+    },
+    {
+      "name": "a decision, and the plan is paused as well",
+      "phase_state": "paused",
+      "wait": {
+        "group": "operator",
+        "reason": "operator_wait"
+      },
+      "decision_known": true,
+      "key": "common.time.state.decision",
+      "pausing": false,
+      "also_paused": true,
+      "time_from": "wait"
+    },
+    {
+      "name": "something else is asked, and the plan is paused as well",
+      "phase_state": "paused",
+      "wait": {
+        "group": "operator",
+        "reason": "operator_wait"
+      },
+      "decision_known": false,
+      "key": "common.time.now.operator",
+      "pausing": false,
+      "also_paused": true,
+      "time_from": "wait"
+    },
+    {
+      "name": "paused while the machine sleeps",
+      "phase_state": "paused",
+      "wait": {
+        "group": "asleep",
+        "reason": "asleep"
+      },
+      "decision_known": false,
+      "key": "common.time.now.asleep",
+      "pausing": false,
+      "also_paused": true,
+      "time_from": "wait"
+    },
+    {
+      "name": "waits for a decision, the place knows it is one",
+      "phase_state": "waiting_for_you",
+      "wait": {
+        "group": "operator",
+        "reason": "operator_wait"
+      },
+      "decision_known": true,
+      "key": "common.time.state.decision",
+      "pausing": false,
+      "also_paused": false,
+      "time_from": "wait"
+    },
+    {
+      "name": "waits for the operator, the place does not know for what",
+      "phase_state": "waiting_for_you",
+      "wait": {
+        "group": "operator",
+        "reason": "operator_wait"
+      },
+      "decision_known": false,
+      "key": "common.time.now.operator",
+      "pausing": false,
+      "also_paused": false,
+      "time_from": "wait"
+    },
+    {
+      "name": "waits for the operator, the row carries no wait",
+      "phase_state": "waiting_for_you",
+      "wait": null,
+      "decision_known": false,
+      "key": "common.time.now.operator",
+      "pausing": false,
+      "also_paused": false,
+      "time_from": "state"
+    },
+    {
+      "name": "waits for a decision, the row carries no wait",
+      "phase_state": "waiting_for_you",
+      "wait": null,
+      "decision_known": true,
+      "key": "common.time.state.decision",
+      "pausing": false,
+      "also_paused": false,
+      "time_from": "state"
+    },
+    {
+      "name": "a question is open while the activity still reads running",
+      "phase_state": "running",
+      "wait": {
+        "group": "operator",
+        "reason": "operator_wait"
+      },
+      "decision_known": true,
+      "key": "common.time.state.decision",
+      "pausing": false,
+      "also_paused": false,
+      "time_from": "wait"
+    },
+    {
+      "name": "held, the hold is the wait: files changed outside",
+      "phase_state": "held",
+      "wait": {
+        "group": "operator",
+        "reason": "integrity_hold"
+      },
+      "decision_known": false,
+      "key": "common.time.state.held",
+      "pausing": false,
+      "also_paused": false,
+      "time_from": "wait"
+    },
+    {
+      "name": "held, the hold is the wait: a condition",
+      "phase_state": "held",
+      "wait": {
+        "group": "operator",
+        "reason": "condition_hold"
+      },
+      "decision_known": false,
+      "key": "common.time.state.held",
+      "pausing": false,
+      "also_paused": false,
+      "time_from": "wait"
+    },
+    {
+      "name": "held, the hold is the wait: a stall",
+      "phase_state": "held",
+      "wait": {
+        "group": "operator",
+        "reason": "stalled"
+      },
+      "decision_known": false,
+      "key": "common.time.state.held",
+      "pausing": false,
+      "also_paused": false,
+      "time_from": "wait"
+    },
+    {
+      "name": "held, but the first open wait is another one",
+      "phase_state": "held",
+      "wait": {
+        "group": "external",
+        "reason": "ci"
+      },
+      "decision_known": false,
+      "key": "common.time.state.held",
+      "pausing": false,
+      "also_paused": false,
+      "time_from": "hold"
+    },
+    {
+      "name": "held, but the first open wait is a question",
+      "phase_state": "held",
+      "wait": {
+        "group": "operator",
+        "reason": "operator_wait"
+      },
+      "decision_known": true,
+      "key": "common.time.state.held",
+      "pausing": false,
+      "also_paused": false,
+      "time_from": "hold"
+    },
+    {
+      "name": "held and the row carries no wait",
+      "phase_state": "held",
+      "wait": null,
+      "decision_known": false,
+      "key": "common.time.state.held",
+      "pausing": false,
+      "also_paused": false,
+      "time_from": "hold"
+    },
+    {
+      "name": "a hold is the wait while the activity is not yet held",
+      "phase_state": "running",
+      "wait": {
+        "group": "operator",
+        "reason": "integrity_hold"
+      },
+      "decision_known": false,
+      "key": "common.time.state.held",
+      "pausing": false,
+      "also_paused": false,
+      "time_from": "wait"
+    },
+    {
+      "name": "a group this client does not know and no activity: plan-marshall works",
+      "phase_state": null,
+      "wait": {
+        "group": "telepathy",
+        "reason": "mind"
+      },
+      "decision_known": false,
+      "key": "common.time.now.runtime",
+      "pausing": false,
+      "also_paused": false,
+      "time_from": "wait"
+    },
+    {
+      "name": "a group this client does not know while the plan is pausing",
+      "phase_state": "pausing",
+      "wait": {
+        "group": "telepathy",
+        "reason": "mind"
+      },
+      "decision_known": false,
+      "key": "state.plan.pausing",
+      "pausing": true,
+      "also_paused": false,
+      "time_from": "wait"
+    },
+    {
+      "name": "a group this client does not know while the plan is paused",
+      "phase_state": "paused",
+      "wait": {
+        "group": "telepathy",
+        "reason": "mind"
+      },
+      "decision_known": false,
+      "key": "state.plan.paused",
+      "pausing": false,
+      "also_paused": false,
+      "time_from": "wait"
+    },
+    {
+      "name": "a paused plan whose build still runs",
+      "phase_state": "paused",
+      "wait": {
+        "group": "build",
+        "reason": "build"
+      },
+      "decision_known": false,
+      "key": "common.time.state.build",
+      "pausing": false,
+      "also_paused": true,
+      "time_from": "wait"
+    },
+    {
+      "name": "a paused plan that is also held",
+      "phase_state": "paused",
+      "wait": {
+        "group": "operator",
+        "reason": "integrity_hold"
+      },
+      "decision_known": false,
+      "key": "common.time.state.held",
+      "pausing": false,
+      "also_paused": false,
+      "time_from": "wait"
+    },
+    {
+      "name": "an activity this client does not know with a group it knows",
+      "phase_state": "finalizing",
+      "wait": {
+        "group": "models",
+        "reason": "model_call"
+      },
+      "decision_known": false,
+      "key": "common.time.now.models",
+      "pausing": false,
+      "also_paused": false,
+      "time_from": "wait"
+    }
+  ]
+}

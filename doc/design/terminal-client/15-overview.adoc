@@ -706,7 +706,7 @@ Needs you · 2
 * A project's and an epic's mark stands first in its row as its letters in brackets (`[CL]`, `[RH]`); colour is optional and never needed to tell two apart.
 * A plan's own pull request is printed by its number and its URL, the URL on a line of its own, so that it can be opened from the scrollback.
 * By default the tree is the view by plan: plans flat, each naming its epic. `status --by epic` prints the view by epic: the epics with their running and staged plans, and their plans below them; `status --project <id>` prints one project; `status --ended` prints the ended work (<<ended>>).
-* The tree is printed once; it is the view of a screen reader, of a terminal without cursor control, and of a narrow one. `status --watch` prints it again whenever the work or the runtime's line changes (the events that redraw the full-screen view, and those of `system --watch`), says after the first print that it watches and how it ends (`operator.watch.following`), and goes on until the runtime ends the stream (exit `0`) or `Ctrl+C` (exit `130`); a stream that cannot be opened is a refusal on stderr with exit `1`.
+* The tree is printed once; it is the view of a screen reader, of a terminal without cursor control, and of a narrow one. `status --watch` prints it again whenever the work or the runtime's line changes (the events that redraw the full-screen view, and those of `system --watch`), says after the first print that it watches and how it ends (`operator.watch.following`), and goes on until the runtime ends the stream (exit `0`) or `Ctrl+C` (exit `130`; inside the console `Ctrl+C` ends the watch and the console's prompt returns); a stream that cannot be opened is a refusal on stderr with exit `1`.
 
 [#ended]
 == Ended Work

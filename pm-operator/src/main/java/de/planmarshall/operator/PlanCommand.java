@@ -739,14 +739,82 @@ public final class PlanCommand implements Callable<Integer> {
                                                 Map.of("plan", planStr)));
 
         int maxDepth = parseDepth(depth, all);
-        renderNodes(out, tree.nodes(), 1, maxDepth);
+        renderNodes(out, tree.nodes(), 1, new TreeColumns(maxDepth, stateWidth(out, tree.nodes(), locale, maxDepth)));
         out.flush();
     }
 
-    private void renderNodes(PrintWriter out, List<ProcessNode> nodes, int level, int maxDepth) {
+    /**
+     * What every row of the printed tree shares.
+     *
+     * @param maxDepth   the deepest level that is printed
+     * @param stateWidth the width of the state column
+     */
+    private record TreeColumns(int maxDepth, int stateWidth) {
+    }
+
+    private void renderNodes(PrintWriter out, List<ProcessNode> nodes, int level, TreeColumns columns) {
         for (var node : nodes) {
-            renderNode(out, node, level, maxDepth);
+            renderNode(out, node, level, columns);
         }
+    }
+
+    /**
+     * @param out      the writer the tree is printed on
+     * @param nodes    the nodes of the tree
+     * @param locale   the interface locale
+     * @param maxDepth the deepest level that is printed
+     * @return the width of the state column: that of its longest cell as the writer writes it, which
+     *         is the longest state word of the language, or a cell the tree prints that is longer (a
+     *         node that ran more than once, the word of a task or of a job)
+     */
+    private static int stateWidth(PrintWriter out, List<ProcessNode> nodes, String locale, int maxDepth) {
+        var cells = new ArrayList<String>();
+        for (var state : NodeState.values()) {
+            cells.add(PlanViewFormatting.shortState(locale, state));
+        }
+        addStateCells(cells, nodes, locale, 1, maxDepth);
+        int width = 0;
+        for (var cell : cells) {
+            width = Math.max(width, AsciiOutput.cells(out, cell));
+        }
+        return width;
+    }
+
+    /** Adds the state cells of the rows {@link #renderNode} prints for these nodes and below them. */
+    private static void addStateCells(List<String> cells, List<ProcessNode> nodes, String locale, int level,
+                        int maxDepth) {
+        for (var node : nodes) {
+            var state = NodeState.fromValue(node.state());
+            if (node.pruneReason() == null && state != NodeState.NOT_IN_PLAN) {
+                cells.add(nodeStateCell(node, state, locale));
+                if (level < maxDepth) {
+                    addLeafStateCells(cells, node, locale);
+                    addStateCells(cells, node.subNodes(), locale, level + 1, maxDepth);
+                }
+            }
+        }
+    }
+
+    private static void addLeafStateCells(List<String> cells, ProcessNode node, String locale) {
+        for (var task : node.leafTasks()) {
+            cells.add(PlanViewFormatting.shortTaskState(locale, task.status()));
+        }
+        var job = node.leafJob();
+        if (job != null) {
+            cells.add(PlanViewFormatting.shortTaskState(locale, job.status()));
+        }
+    }
+
+    /**
+     * @param node   a node the tree prints
+     * @param state  the node's state
+     * @param locale the interface locale
+     * @return the state cell of the node's row: its word of the plan view, never the name the wire
+     *         gives it, and behind it how often a done node ran when it ran more than once
+     */
+    private static String nodeStateCell(ProcessNode node, NodeState state, String locale) {
+        var word = PlanViewFormatting.shortState(locale, state);
+        return node.runCount() > 1 && state == NodeState.DONE ? word + " " + Glyphs.TIMES + node.runCount() : word;
     }
 
     /**
@@ -790,23 +858,21 @@ public final class PlanCommand implements Callable<Integer> {
         return title.equals(word) || title.startsWith(word + " ");
     }
 
-    private void renderNode(PrintWriter out, ProcessNode node, int level, int maxDepth) {
+    private void renderNode(PrintWriter out, ProcessNode node, int level, TreeColumns columns) {
         var indent = "  ".repeat(level);
         var stateEnum = NodeState.fromValue(node.state());
         // The sign comes from the table the writer writes in, so the plain signs stay distinct
         // (not in plan `.`, not taken `-`) and the cell is measured as written.
         var glyph = Glyphs.stateGlyph(stateEnum, AsciiOutput.isConverting(out));
         var locale = context.clientEnvironment().locale();
-        // The state is its word of the plan view, never the name the wire gives it.
-        var stateName = PlanViewFormatting.shortState(locale, stateEnum);
 
         if (node.pruneReason() != null || stateEnum == NodeState.NOT_IN_PLAN) {
             printNodeNotInPlan(out, locale, indent, signCell(out, null, glyph), node);
             return;
         }
 
-        var runStr = node.runCount() > 1 && stateEnum == NodeState.DONE ? " " + Glyphs.TIMES + node.runCount() : "";
-        var stateCol = stateCell(out, stateName + runStr, locale);
+        int maxDepth = columns.maxDepth();
+        var stateCol = AsciiOutput.pad(out, nodeStateCell(node, stateEnum, locale), columns.stateWidth());
 
         var kindPrefix = kindPrefix(node.kind(), locale);
         var title = OutputSafety.stripControlSequences(node.title());
@@ -819,21 +885,21 @@ public final class PlanCommand implements Callable<Integer> {
                             titleCol, nodeInfo(node, stateEnum, locale));
 
         if ((level + 1) <= maxDepth && !node.leafTasks().isEmpty()) {
-            printLeafTasks(out, locale, node.leafTasks(), level + 1);
+            printLeafTasks(out, node.leafTasks(), level + 1, columns.stateWidth());
         }
 
         var leafJob = node.leafJob();
         if ((level + 1) <= maxDepth && leafJob != null) {
-            printLeafJob(out, locale, leafJob, level + 1);
+            printLeafJob(out, leafJob, level + 1, columns.stateWidth());
         }
 
         if (level < maxDepth && !node.subNodes().isEmpty()) {
-            renderNodes(out, node.subNodes(), level + 1, maxDepth);
+            renderNodes(out, node.subNodes(), level + 1, columns);
         }
     }
 
     private void printNodeNotInPlan(PrintWriter out, String locale, String indent, String glyph, ProcessNode node) {
-        var reason = node.pruneReason() != null ? node.pruneReason().replace('_', ' ') : "";
+        var reason = PlanViewFormatting.pruneReason(locale, node.pruneReason());
         out.println(indent + glyph + " " + MessageCatalogue.format(
                             locale, "operator.plan.tree.not_in_plan", Map.of(
                                                 "title", OutputSafety.stripControlSequences(node.title()),
@@ -873,20 +939,23 @@ public final class PlanCommand implements Callable<Integer> {
         return String.join(Glyphs.SEP, infoParts);
     }
 
-    private void printLeafTasks(PrintWriter out, String locale, List<LeafTask> tasks, int level) {
+    private void printLeafTasks(PrintWriter out, List<LeafTask> tasks, int level, int stateWidth) {
+        var locale = context.clientEnvironment().locale();
         var taskIndent = "  ".repeat(level);
         for (var task : tasks) {
             var taskGlyph = signCell(out, OperatorStyle.stateRole(task.status()),
                                 PlanViewLevel.taskGlyph(task.status(), AsciiOutput.isConverting(out)));
-            var taskStateCol = stateCell(out, PlanViewFormatting.shortTaskState(locale, task.status()), locale);
+            var taskStateCol = AsciiOutput.pad(out, PlanViewFormatting.shortTaskState(locale, task.status()),
+                                stateWidth);
             var taskDesc = OutputSafety.stripControlSequences(task.taskId() + " (" + task.role() + ")");
             var taskInfoParts = new ArrayList<String>();
             if (task.durationSeconds() > 0) {
                 taskInfoParts.add(Display.duration(locale, task.durationSeconds()));
             }
-            if (task.outcome() != null && !task.outcome().isBlank()
-                                && !PlanViewLevel.outcomeImpliedByState(task.status(), task.outcome())) {
-                taskInfoParts.add(closedWord(locale, "plan.task.outcome.", task.outcome()));
+            var taskOutcome = task.outcome();
+            if (taskOutcome != null && !taskOutcome.isBlank()
+                                && !PlanViewLevel.outcomeImpliedByState(task.status(), taskOutcome)) {
+                taskInfoParts.add(closedWord(locale, "plan.task.outcome.", taskOutcome));
             }
             if (task.offTrack() != null) {
                 taskInfoParts.add(MessageCatalogue.format(locale, "operator.plan.tree.off_track",
@@ -897,11 +966,12 @@ public final class PlanCommand implements Callable<Integer> {
         }
     }
 
-    private void printLeafJob(PrintWriter out, String locale, LeafJob job, int level) {
+    private void printLeafJob(PrintWriter out, LeafJob job, int level, int stateWidth) {
+        var locale = context.clientEnvironment().locale();
         var jobIndent = "  ".repeat(level);
         var jobGlyph = signCell(out, OperatorStyle.stateRole(job.status()),
                             PlanViewLevel.taskGlyph(job.status(), AsciiOutput.isConverting(out)));
-        var jobStateCol = stateCell(out, PlanViewFormatting.shortTaskState(locale, job.status()), locale);
+        var jobStateCol = AsciiOutput.pad(out, PlanViewFormatting.shortTaskState(locale, job.status()), stateWidth);
         var jobDesc = MessageCatalogue.format(locale, "plan.node.kind.job", Map.of())
                             + OutputSafety.stripControlSequences(" (" + job.kind() + ")");
         var jobInfoParts = new ArrayList<String>();
@@ -911,29 +981,16 @@ public final class PlanCommand implements Callable<Integer> {
         if (job.waitsSlot()) {
             jobInfoParts.add(MessageCatalogue.format(locale, "operator.plan.tree.waits_slot", Map.of()));
         }
-        if (job.outcome() != null && !job.outcome().isBlank()
-                            && !PlanViewLevel.outcomeImpliedByState(job.status(), job.outcome())) {
-            jobInfoParts.add(closedWord(locale, "plan.job.outcome.", job.outcome()));
+        var jobOutcome = job.outcome();
+        if (jobOutcome != null && !jobOutcome.isBlank()
+                            && !PlanViewLevel.outcomeImpliedByState(job.status(), jobOutcome)) {
+            jobInfoParts.add(closedWord(locale, "plan.job.outcome.", jobOutcome));
         }
         printRow(out, jobIndent, jobGlyph, jobStateCol, jobDesc,
                             String.join(Glyphs.SEP, jobInfoParts));
     }
 
     /**
-     * @param out    the writer the row is printed on
-     * @param text   the state word of a row
-     * @param locale the interface locale
-     * @return the word padded to the state column, which is as wide as the longest state word of
-     *         the language as the writer writes it; a longer cell stands whole
-     */
-    private static String stateCell(PrintWriter out, String text, String locale) {
-        int width = 0;
-        for (var state : NodeState.values()) {
-            width = Math.max(width, AsciiOutput.cells(out, PlanViewFormatting.shortState(locale, state)));
-        }
-        return AsciiOutput.pad(out, text, width);
-    }
-
     /**
      * @param out   the writer the row is printed on
      * @param role  the colour role of the state, or {@code null}

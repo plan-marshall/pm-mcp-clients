@@ -145,7 +145,7 @@ class IdentityMarkCatalogueTest {
         assertAll(
                 () -> assertEquals(expectedNames, named, "the colour and glyph names"),
                 () -> assertEquals(english, markKeys("de"), "the keys of both packs"),
-                () -> assertEquals(62, english.size(), "28 field texts, 10 colours and 24 glyphs"));
+                () -> assertEquals(63, english.size(), "29 field texts, 10 colours and 24 glyphs"));
     }
 
     @Test

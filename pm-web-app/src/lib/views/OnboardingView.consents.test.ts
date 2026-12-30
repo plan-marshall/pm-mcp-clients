@@ -1,0 +1,414 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/svelte';
+import OnboardingView from './OnboardingView.svelte';
+import { runtimeStore } from '../stores/runtime';
+import { makeRuntimeState } from '../test/runtimeState';
+import { apiClient, type OnboardingState } from '../api/client';
+import { scenario } from '../test/scenarioMockFetch';
+import { currentLocale, messagesStore } from '../i18n';
+import { loadMessages } from '../../test/catalogue-fixture';
+
+/**
+ * The consents of the machine's setup (`shared/consents.adoc`, The Consent State): each case
+ * arranges one consent state, renders the one route, and asserts what a person sees and what the
+ * runtime is asked to do.
+ */
+
+/**
+ * @param stateId the state id of the scenario
+ * @param over members the case replaces
+ * @param name the scenario to read
+ * @returns the state as the view receives it, flat, with the operator envelope beside it
+ */
+function scenarioState(
+  stateId: string,
+  over: Record<string, unknown> = {},
+  name: 'onboarding' | 'fully-onboarded' = 'onboarding',
+): OnboardingState {
+  const state = scenario(name).states[stateId];
+  if (!state) throw new Error(`The ${name} scenario has no state ${stateId}`);
+  const representation = state.representation as { facts?: Record<string, unknown> };
+  const links: Record<string, { href: string; next: string }> = {};
+  for (const [id, link] of Object.entries(state.links ?? {})) {
+    links[id] = { href: link.href ?? '', next: link.next };
+  }
+  return {
+    scope: 'machine',
+    state: stateId,
+    summary: '',
+    ...(representation.facts ?? {}),
+    links,
+    operator: state.representation,
+    completed_steps: 0,
+    ...over,
+  } as OnboardingState;
+}
+
+/** @param state the state the runtime stands in @param isOnboarded whether the machine is set up */
+function arrange(state: OnboardingState, isOnboarded = false): void {
+  runtimeStore.set(
+    makeRuntimeState({
+      isOnboarded,
+      currentRoute: 'onboarding',
+      currentState: state,
+      onboarding: state,
+    }),
+  );
+  vi.spyOn(apiClient, 'getOnboardingState').mockResolvedValue(state);
+}
+
+/** @param next the state the runtime answers a step with @returns the spy on the one step call */
+function stepSpy(next: OnboardingState) {
+  return vi.spyOn(apiClient, 'stepOnboarding').mockResolvedValue(next);
+}
+
+/** @returns the buttons drawn as the filled act */
+function filledActs(): string[] {
+  return screen
+    .getAllByRole('button')
+    .filter((button) => button.classList.contains('btn--primary'))
+    .map((button) => button.textContent?.trim() ?? '');
+}
+
+/** @param label the label of a consent's line @returns the value beside it, or `null` */
+function fieldValue(label: string): string | null {
+  const box = screen.getByTestId('consent-box');
+  const term = [...box.querySelectorAll('dt')].find((dt) => dt.textContent?.trim() === label);
+  return term?.nextElementSibling?.textContent?.trim() ?? null;
+}
+
+/** @param language the language of the page */
+function speak(language: 'en' | 'de'): void {
+  currentLocale.set(language);
+  messagesStore.set(loadMessages(language));
+}
+
+beforeEach(() => {
+  localStorage.clear();
+  localStorage.setItem('pm_device_secret', 'secret123');
+  speak('en');
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe('Not now on a consent (WR2-279)', () => {
+  it('says nothing of a decline before one was pressed', () => {
+    arrange(scenarioState('harness.consent'));
+    render(OnboardingView);
+
+    expect(screen.queryByText('Nothing was done.')).toBeNull();
+  });
+
+  it('keeps the screen of a needed consent and says under the title that nothing was done', async () => {
+    const state = scenarioState('harness.consent');
+    arrange(state);
+    const step = stepSpy(state);
+    render(OnboardingView);
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
+
+    await waitFor(() => expect(screen.getByText('Nothing was done.')).toBeInTheDocument());
+    expect(step).toHaveBeenCalledWith('no', { remember: false });
+    const box = screen.getByTestId('consent-box');
+    const line = within(box).getByText('Nothing was done.');
+    expect(line.closest('[role="status"]')).not.toBeNull();
+    // Under the title, above the fields, with the same answers.
+    const heading = within(box).getByRole('heading');
+    expect(heading.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(
+      line.compareDocumentPosition(box.querySelector('dl') as Element) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Look for harnesses' })).toBeInTheDocument();
+  });
+
+  it('says it for the models too, in German', async () => {
+    speak('de');
+    const state = scenarioState('catalogue.consent');
+    arrange(state);
+    stepSpy(state);
+    render(OnboardingView);
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Nicht jetzt' }));
+
+    await waitFor(() => expect(screen.getByText('Es wurde nichts getan.')).toBeInTheDocument());
+  });
+
+  it('says at the start that nothing was done after the automatic run was declined', async () => {
+    arrange(scenarioState('auto.consent'));
+    stepSpy(scenarioState('onboard.mode'));
+    render(OnboardingView);
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
+
+    await waitFor(() => expect(screen.getByTestId('steps-overview')).toBeInTheDocument());
+    expect(screen.getByText('Nothing was done.').closest('[role="status"]')).not.toBeNull();
+  });
+
+  it('forgets the line with the next act', async () => {
+    const state = scenarioState('harness.consent');
+    arrange(state);
+    const step = stepSpy(state);
+    render(OnboardingView);
+    await fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
+    await waitFor(() => expect(screen.getByText('Nothing was done.')).toBeInTheDocument());
+
+    step.mockResolvedValue(scenarioState('harness.choose'));
+    await fireEvent.click(screen.getByRole('button', { name: 'Look for harnesses' }));
+
+    await waitFor(() => expect(screen.queryByTestId('consent-box')).toBeNull());
+    expect(screen.queryByText('Nothing was done.')).toBeNull();
+  });
+
+  it('does not say it where the setup goes on without an optional consent', async () => {
+    arrange(scenarioState('roles.consent'));
+    stepSpy(scenarioState('roles.review'));
+    render(OnboardingView);
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
+
+    await waitFor(() => expect(screen.getByTestId('roles-screen')).toBeInTheDocument());
+    expect(screen.queryByText('Nothing was done.')).toBeNull();
+  });
+});
+
+describe('a consent with one answer (WR2-180)', () => {
+  it.each(['auto.consent', 'harness.add-consent'])(
+    'draws no lone choice in %s, and says that the consent is for this run only',
+    (stateId) => {
+      arrange(scenarioState(stateId));
+      render(OnboardingView);
+
+      expect(screen.queryAllByRole('radio')).toHaveLength(0);
+      expect(screen.getByText('This consent is for this run only.')).toBeInTheDocument();
+    },
+  );
+
+  it('draws no lone choice for a dictation method, and names the remembered answer on the act', async () => {
+    const state = scenarioState('roles.speech-consent', { revision: 3 });
+    arrange(state);
+    const step = stepSpy(scenarioState('roles.speech-write'));
+    render(OnboardingView);
+
+    expect(screen.queryAllByRole('radio')).toHaveLength(0);
+    expect(filledActs()).toEqual(["Yes, and don't ask again"]);
+    expect(screen.getByText('You can withdraw it in the machine settings.')).toBeInTheDocument();
+    expect(screen.queryByText('This consent is for this run only.')).toBeNull();
+
+    await fireEvent.click(screen.getByRole('button', { name: "Yes, and don't ask again" }));
+
+    expect(step).toHaveBeenCalledWith('yes_remember', {
+      remember: true,
+      kind: 'transcribe_browser',
+      revision: 3,
+    });
+  });
+
+  it('keeps both answers where the state offers both, yes chosen', () => {
+    arrange(scenarioState('harness.consent'));
+    render(OnboardingView);
+
+    const choices = screen.getAllByRole('radio');
+    expect(choices).toHaveLength(2);
+    expect(choices[0]).toBeChecked();
+    expect(screen.queryByText('This consent is for this run only.')).toBeNull();
+  });
+
+  it('offers no remembered answer where the state has no link for one', () => {
+    const state = scenarioState('harness.consent');
+    const links = { ...(state.links as Record<string, unknown>) };
+    delete links.yes_remember;
+    arrange({ ...state, links } as OnboardingState);
+    render(OnboardingView);
+
+    expect(screen.queryAllByRole('radio')).toHaveLength(0);
+    expect(screen.getByText('This consent is for this run only.')).toBeInTheDocument();
+  });
+
+  it('lists what the automatic run installs and fetches', () => {
+    arrange(scenarioState('auto.consent'));
+    render(OnboardingView);
+
+    expect(fieldValue('Installs')).toContain('the bundle of each harness it enrols');
+    expect(fieldValue('Fetches')).toContain('the icons of the supported harnesses found');
+  });
+
+  it('labels both lines in German', () => {
+    speak('de');
+    arrange(scenarioState('auto.consent'));
+    render(OnboardingView);
+
+    expect(fieldValue('Installiert')).not.toBeNull();
+    expect(fieldValue('Lädt')).not.toBeNull();
+  });
+});
+
+describe('the consent for the models and the advice (WR2-194)', () => {
+  it('shows both consents, each with what it runs and its tokens', () => {
+    arrange(scenarioState('catalogue.consent'));
+    render(OnboardingView);
+
+    const items = screen.getAllByTestId('consent-item');
+    expect(items).toHaveLength(2);
+    expect(items[0]).toHaveTextContent('List the models of the enrolled harnesses');
+    expect(items[0]).toHaveTextContent('claude models list, opencode models');
+    expect(items[0]).toHaveTextContent('none');
+    expect(items[1]).toHaveTextContent('Ask the steward which models suit which work');
+    expect(items[1]).toHaveTextContent('steward on Claude Code · sonnet-5.5');
+    expect(items[1]).toHaveTextContent('not known yet: first run');
+  });
+
+  it('names both in the filled act, and asks for both', async () => {
+    arrange(scenarioState('catalogue.consent'));
+    const step = stepSpy(scenarioState('catalogue.models'));
+    render(OnboardingView);
+
+    expect(filledActs()).toEqual(['List the models and ask the steward']);
+    await fireEvent.click(screen.getByRole('button', { name: filledActs()[0] }));
+
+    expect(step).toHaveBeenCalledWith('yes', { remember: false });
+  });
+
+  it('makes no advice a choice of the second consent, and the act follows it', async () => {
+    arrange(scenarioState('catalogue.consent'));
+    const step = stepSpy(scenarioState('catalogue.select'));
+    render(OnboardingView);
+
+    expect(screen.queryByTestId('consent-no-advice')).toBeNull();
+    const group = screen.getByRole('radiogroup', {
+      name: 'Ask the steward which models suit which work',
+    });
+    expect(within(group).getByRole('radio', { name: 'Yes' })).toBeChecked();
+    await fireEvent.click(within(group).getByRole('radio', { name: 'No, without advice' }));
+
+    expect(filledActs()).toEqual(['List the models']);
+    await fireEvent.click(screen.getByRole('button', { name: 'List the models' }));
+
+    expect(step).toHaveBeenCalledWith('no_advice', {});
+  });
+
+  it('speaks German in the du form', () => {
+    speak('de');
+    arrange(scenarioState('catalogue.consent'));
+    render(OnboardingView);
+
+    expect(filledActs()).toEqual(['Liste die Modelle auf und frag den steward']);
+    expect(screen.getAllByTestId('consent-item')[1]).toHaveTextContent(
+      'steward auf Claude Code · sonnet-5.5',
+    );
+  });
+
+  it('keeps the one block for a state that serves one consent', () => {
+    const state = scenarioState('catalogue.consent');
+    arrange({ ...state, consents: undefined } as OnboardingState);
+    render(OnboardingView);
+
+    expect(screen.queryAllByTestId('consent-item')).toHaveLength(0);
+    expect(fieldValue('Runs')).toBe('claude models list, opencode models');
+  });
+});
+
+describe('the consent to ask the steward (WR2-198)', () => {
+  it('names the role, the harness and the model in the line of what runs', () => {
+    arrange(scenarioState('roles.consent'));
+    render(OnboardingView);
+
+    expect(fieldValue('Runs')).toBe('steward on Claude Code · sonnet-5.5');
+    expect(fieldValue('Tokens')).toBe('not known yet: first run');
+  });
+
+  it('asks the question once', () => {
+    arrange(scenarioState('roles.consent'));
+    render(OnboardingView);
+
+    expect(screen.getAllByText(/refine the defaults\?/)).toHaveLength(1);
+  });
+
+  it('keeps the line the runtime writes where it writes one', () => {
+    arrange(scenarioState('roles.consent', { runs: 'a task of the steward' }));
+    render(OnboardingView);
+
+    expect(fieldValue('Runs')).toBe('a task of the steward');
+  });
+});
+
+describe('the consent for a dictation method (WR2-202)', () => {
+  it('labels where the audio goes Sends, never Runs', () => {
+    arrange(scenarioState('roles.speech-consent'));
+    render(OnboardingView);
+
+    expect(fieldValue('Sends')).toContain('To the speech service of the browser you use');
+    expect(fieldValue('Runs')).toBeNull();
+  });
+
+  it('asks for the one method the frame shows', () => {
+    arrange(scenarioState('roles.speech-consent'));
+    render(OnboardingView);
+
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(
+      'Allow this method for dictation?',
+    );
+  });
+
+  it('uses the one German wording of the remembered answer', () => {
+    speak('de');
+    arrange(scenarioState('roles.speech-consent'));
+    render(OnboardingView);
+
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(
+      'Diese Methode zum Diktieren erlauben?',
+    );
+    expect(filledActs()).toEqual(['Ja, und nicht wieder fragen']);
+    expect(fieldValue('Sendet')).not.toBeNull();
+  });
+});
+
+describe('the consent of a later run of the harnesses (WR2-209)', () => {
+  it.each(['onboarding', 'fully-onboarded'] as const)(
+    'shows what is looked for, where, what runs, what never happens and the tokens (%s)',
+    (name) => {
+      arrange(scenarioState('harness.reconfigure-consent', {}, name), true);
+      render(OnboardingView);
+
+      const first = scenarioState('harness.consent') as Record<string, unknown>;
+      expect(fieldValue('Looks for')).toBe(first.looks_for);
+      expect(fieldValue('In')).toBe(first.in);
+      expect(fieldValue('Runs')).toBe(first.runs);
+      expect(fieldValue('Never')).toBe(first.never);
+      expect(fieldValue('Tokens')).toBe(first.tokens);
+    },
+  );
+});
+
+describe('two consents of one kind in a row (review, P14)', () => {
+  it('starts the second consent with its own answer, not with the remembered one of the first', async () => {
+    arrange(scenarioState('harness.consent'));
+    stepSpy(scenarioState('harness.consent', { state: 'harness.reconfigure-consent' }));
+    render(OnboardingView);
+
+    await fireEvent.click(screen.getByTestId('consent-remember'));
+    await fireEvent.click(screen.getByRole('button', { name: 'Look for harnesses' }));
+
+    await waitFor(() =>
+      expect(apiClient.stepOnboarding).toHaveBeenCalledWith('yes_remember', { remember: true }),
+    );
+    await waitFor(() => expect(screen.getByTestId('consent-remember')).not.toBeChecked());
+  });
+
+  it('never sends a remembered answer where the second state offers none', async () => {
+    arrange(scenarioState('harness.consent'));
+    const step = stepSpy(scenarioState('harness.add-consent', { kind: 'scan_harnesses' }));
+    render(OnboardingView);
+
+    await fireEvent.click(screen.getByTestId('consent-remember'));
+    await fireEvent.click(screen.getByRole('button', { name: 'Look for harnesses' }));
+    await waitFor(() =>
+      expect(screen.getByText('This consent is for this run only.')).toBeInTheDocument(),
+    );
+    await fireEvent.click(screen.getByRole('button', { name: 'Look for harnesses' }));
+
+    await waitFor(() => expect(step).toHaveBeenLastCalledWith('yes', { remember: false }));
+  });
+});

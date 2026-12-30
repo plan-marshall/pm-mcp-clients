@@ -13,7 +13,7 @@
 
 .state-card__title {
   font-size: var(--text-2xl);
-  font-weight: 700;
+  font-weight: var(--weight-semibold);
   color: var(--color-text-primary);
   margin-bottom: var(--space-2);
 }
@@ -27,6 +27,13 @@
 .state-card__next {
   margin-top: var(--space-4);
   font-size: var(--text-sm);
+}
+
+/* Nothing was done: one quiet line, never the look of an error. */
+.state-card__nothing > p {
+  margin-top: var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
 }
 
 .state-card__scope {
@@ -49,7 +56,7 @@
   margin-bottom: var(--space-6);
 }
 
-.steps-start > .steps-overview {
+.steps-start > ol.steps-overview {
   flex: 1 1 auto;
   min-inline-size: 0;
   margin-bottom: 0;
@@ -59,7 +66,8 @@
   flex: 0 0 auto;
 }
 
-.steps-overview {
+/* The element selector outranks `.list-rows`, whose reset would take the box's inner space away. */
+ol.steps-overview {
   list-style: none;
   display: flex;
   flex-direction: column;
@@ -113,7 +121,7 @@
 }
 
 .completed-row__name {
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
   color: var(--color-text-primary);
 }
 
@@ -131,12 +139,6 @@
   margin-bottom: var(--space-4);
 }
 
-.model-working__status {
-  font-weight: 600;
-  font-size: var(--text-base);
-  color: var(--color-text-primary);
-}
-
 .model-working__estimate {
   font-size: var(--text-sm);
   color: var(--color-text-muted);
@@ -146,6 +148,62 @@
   font-size: var(--text-sm);
   color: var(--color-text-secondary);
   font-style: italic;
+}
+
+/* The items a working state checks: the name, and beside it the item's own mark. */
+.working-items {
+  margin-bottom: var(--space-4);
+}
+
+.working-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.working-item__state {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text-secondary);
+}
+
+.working-item[data-mark='ok'] .working-item__state {
+  color: var(--color-success);
+}
+
+.working-item[data-mark='failed'] .working-item__state {
+  color: var(--color-danger);
+}
+
+/* A record the state reports as finished: the tick and its sentence, and no wait. */
+.working-recorded {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+
+.working-recorded__mark {
+  display: inline-flex;
+  color: var(--color-success);
+}
+
+/* The finished setup: the recorded steps, and the mascot beside them from 768 px up. */
+.completed-body {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+}
+
+.completed-body > .completed-list {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+
+.completed-figure {
+  flex: 0 0 auto;
 }
 
 .detail-list {
@@ -165,7 +223,7 @@
 
 .detail-row dt {
   color: var(--color-text-secondary);
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
 }
 
 .detail-row dd {
@@ -189,7 +247,7 @@
 
 .result-table th {
   color: var(--color-text-secondary);
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
   background-color: var(--color-bg-subtle);
 }
 
@@ -203,13 +261,11 @@ ul.result-list {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 3rem;
-  height: 3rem;
+  width: var(--space-12);
+  height: var(--space-12);
   border-radius: 50%;
   background-color: var(--color-success);
   color: var(--color-on-brand);
-  font-size: 1.5rem;
-  font-weight: bold;
   margin-bottom: var(--space-3);
 }
 
@@ -233,6 +289,10 @@ ul.result-list {
 
   /* A phone: the list takes the width, and the figure keeps no box. */
   .steps-start__figure {
+    display: none;
+  }
+
+  .completed-figure {
     display: none;
   }
 
@@ -271,20 +331,22 @@ ul.result-list {
     border-radius: 0;
   }
 
+  /* Each pair stacks, label above value: a short label is never squeezed beside a long value. */
   .result-list__pair {
     display: flex;
-    justify-content: space-between;
-    gap: var(--space-3);
-    overflow-wrap: anywhere;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-1);
   }
 
   .result-list__label {
     font-size: var(--text-xs);
-    font-weight: 600;
+    font-weight: var(--weight-semibold);
     color: var(--color-text-secondary);
+    overflow-wrap: normal;
   }
 
   .result-list__value {
-    text-align: right;
+    overflow-wrap: anywhere;
   }
 }

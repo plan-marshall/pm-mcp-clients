@@ -40,6 +40,7 @@
   import { proposalDelta } from './choiceProposal';
   import Button from './Button.svelte';
   import WizardFooter from '../templates/WizardFooter.svelte';
+  import { listRole } from '../views/onboarding/listRole';
   import Marker from './Marker.svelte';
   import TextField from './TextField.svelte';
 
@@ -90,6 +91,9 @@
     }
     return true;
   }
+
+  /** Why a model id cannot be added yet: none is typed. */
+  const ADD_EMPTY = 'onboard.catalogue.select.add_empty';
 
   let extraModels: ModelRow[] = [];
   let removedKeys: string[] = [];
@@ -271,7 +275,7 @@
       Object.hasOwn(draftByHarness, harnessId) ? draftByHarness[harnessId] : ''
     ).trim();
     if (!modelId) {
-      addNotice = { harnessId, key: 'onboard.catalogue.select.add_empty' };
+      addNotice = { harnessId, key: ADD_EMPTY };
       return;
     }
     const id = key({ harness_id: harnessId, model_id: modelId });
@@ -362,7 +366,7 @@
       </div>
 
       {#if rows.length > 0}
-        <ul class="choice-screen__list card-list">
+        <ul class="choice-screen__list card-list" {...listRole}>
           {#each rows as row (key(row))}
             {@const rowKey = key(row)}
             {@const isChecked = selected.includes(rowKey)}
@@ -434,10 +438,13 @@
               }}
             />
           </div>
+          <!-- The reason is drawn once: the notice under the field says the same after an empty add. -->
           <Button
             variant="secondary"
             size="md"
             disabled={!draft.trim()}
+            disabledReason={$t(ADD_EMPTY)}
+            showReason={!(addNotice?.harnessId === harnessId && addNotice.key === ADD_EMPTY)}
             on:click={() => addOperatorModel(harnessId)}
             data-testid={`models-add-${harnessId}`}
           >
@@ -462,7 +469,7 @@
     <Button
       variant="primary"
       disabled={notOffered !== undefined || allowed.length === 0}
-      disabledReason={notOffered}
+      disabledReason={notOffered ?? $t('onboard.catalogue.select.none_allowed')}
       loading={busy}
       on:click={() => onRecord(allowed, modified)}
       data-testid="models-record"

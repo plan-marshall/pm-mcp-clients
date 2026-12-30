@@ -378,7 +378,7 @@ class EpicViewLevelTest {
     @DisplayName("an epic whose collection is empty says so")
     void empty() {
         var resource = new EpicResource("e-1", "p", "p", null, "running", true, 0, 1, 0,
-                            null, List.of(), List.of(), 0, null, null, null, List.of(), null, null);
+                            null, List.of(), List.of(), 0, null, null, null, List.of(), null, null, null);
         var view = new EpicViewLevel(CLOCK, resource);
         assertTrue(text(view).contains("Nothing runs in this epic."), text(view));
     }

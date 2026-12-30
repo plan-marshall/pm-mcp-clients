@@ -411,7 +411,11 @@ class EntryFlowTest {
             out.flush();
 
             var text = writer.toString();
-            assertTrue(Pattern.compile("(?m)^ +ssh -L 7420:127\\.0\\.0\\.1:7420 \\S+@\\S+$").matcher(text).find(), text);
+            var command = text.lines().map(String::strip).filter(line -> line.startsWith("ssh -L ")).findFirst().orElse("");
+            var words = List.of(command.split(" "));
+            assertEquals(4, words.size(), text);
+            assertEquals("7420:127.0.0.1:7420", words.get(2), text);
+            assertTrue(words.get(3).contains("@"), text);
         }
 
         @Test

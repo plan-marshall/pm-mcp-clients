@@ -106,6 +106,7 @@ The state of a project is one thing on every screen, a start shows what the plan
 - `project <id>` stands in line 42 of `01-commands.adoc` and has no verb in line 187: it stays, as the read of one project (CR2-022).
 - The follow-up of an entry (CR2-199) needs a design and a member nobody serves: named in the landing, not built.
 - The word the client chooses for a release with `--force` names the pending landings and asks (CR2-164).
+- Left by PLAN-UI3-11 (2026-12-30, `landings/PLAN-UI3-11.md`): the terminal prints no line after `decomposition.committed`, though the design shows one (`18-starting.adoc:420`, `start.decomposition.then`): it prints it, and names only plans that can start (PLAN-UI3-26 corrects the same line in the web app). The German words of a project are "eintragen", "austragen" and "abgeben": the packs `operator`, `overview`, `system` and `workspace` still say "registrieren", and three tests of the cleanup expect it. The German `project.explorer.empty` still names "+ add".
 
 ## Standing Constraints
 
