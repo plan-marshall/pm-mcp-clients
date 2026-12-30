@@ -100,7 +100,7 @@ public final class EnrolHarnessCommand implements Callable<Integer> {
         } catch (HarnessDiscovery.HarnessProbeException e) {
             err.println(MessageCatalogue.format(locale, "enrolment.harness.probe_failed",
                                 Map.of(HarnessEnrolmentResource.FIELD_CLIENT, safeClient,
-                                                    KEY_REASON, OutputSafety.stripControlSequences(e.getMessage()))));
+                                                    KEY_REASON, e.reasonText(locale))));
             err.flush();
             return 1;
         }

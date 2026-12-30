@@ -1076,7 +1076,7 @@ public final class PmConsole {
             refreshSetupBadge(locale(), terminal);
             return;
         }
-        var json = PmOperator.machineReadable(effective);
+        var json = PmOperator.machineReadable(context, effective);
         var hold = !json
                             && TuiScreenDriver.availability(context, terminal,
                             TuiLayout.needed(TuiLayout.View.OVERVIEW)).available();

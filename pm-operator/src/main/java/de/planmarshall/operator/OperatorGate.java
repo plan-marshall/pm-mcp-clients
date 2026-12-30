@@ -125,7 +125,7 @@ public final class OperatorGate {
         try {
             verify();
         } catch (OperatorSecurityException e) {
-            throw new OperatorRefusedException(e.getMessage());
+            throw new OperatorRefusedException(e);
         }
     }
 

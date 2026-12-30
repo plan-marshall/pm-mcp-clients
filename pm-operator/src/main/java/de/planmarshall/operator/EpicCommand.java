@@ -12,15 +12,10 @@ package de.planmarshall.operator;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Collections;
-import java.util.Enumeration;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.ResourceBundle;
 import java.util.concurrent.Callable;
 import org.jspecify.annotations.Nullable;
 
@@ -758,13 +753,14 @@ public final class EpicCommand implements Callable<Integer> {
      * {@code epic next}: reads the epic and starts its next plan, asking whether to start it over
      * the scope when no plan is launchable and the scope is full or the count of running plans is unknown
      * (19-actions.adoc). It takes the one decision path of the menu's {@code next}; the flags answer
-     * the question, and the option descriptions come from the catalogue.
+     * the question, and the option descriptions come from the catalogue the root sets on every verb.
      */
     @Command(name = "next", description = "Advances or plans the next workstream/plan.")
     @OperatorVerb
     static final class NextCommand implements Callable<Integer> {
         private static final String OPTION_KEY = "control.epic.next.option.";
 
+        @Spec
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
 
@@ -787,69 +783,12 @@ public final class EpicCommand implements Callable<Integer> {
             this.context = context;
         }
 
-        /**
-         * Takes the verb's specification and gives its options their descriptions from the catalogue,
-         * in the operator's locale.
-         *
-         * @param built the specification picocli built for the verb
-         */
-        @Spec
-        void bindSpec(CommandSpec built) {
-            this.spec = built;
-            built.resourceBundle(new CatalogueBundle(context.clientEnvironment().locale(), optionKeys()));
-        }
-
-        /**
-         * The catalogue keys of the option descriptions, read from the verb's {@code @Option}
-         * declarations, so an option added with a description key enters the catalogue bundle
-         * without a second list to keep in step.
-         *
-         * @return the description keys of the options, in declaration order
-         */
-        static List<String> optionKeys() {
-            return Arrays.stream(NextCommand.class.getDeclaredFields())
-                                .map(field -> field.getAnnotation(Option.class))
-                                .filter(Objects::nonNull)
-                                .map(Option::descriptionKey)
-                                .filter(key -> !key.isEmpty())
-                                .toList();
-        }
-
         @Override
         public Integer call() throws IOException {
             ActionSupport.refuseBoth(context, spec, overScope, noOverScope, ActionSupport.FlagPair.OVER_SCOPE);
             context.gate().verify();
             return WorkActionDialogue.next(context, ActionSupport.prompt(context, spec, noInput), epicId,
                                 WorkActionDialogue.Answers.ofFlags(overScope, noOverScope));
-        }
-    }
-
-    /**
-     * The texts of a verb's options, read from the message catalogue in one locale, as the resource
-     * bundle picocli renders the help from. It is a plain {@link ResourceBundle}, not a
-     * {@link java.util.ListResourceBundle} that GraalVM would look up at run time.
-     */
-    static final class CatalogueBundle extends ResourceBundle {
-        private final Map<String, String> contents;
-
-        CatalogueBundle(String locale, List<String> keys) {
-            var values = new LinkedHashMap<String, String>();
-            for (var key : keys) {
-                if (MessageCatalogue.hasKey(locale, key)) {
-                    values.put(key, MessageCatalogue.format(locale, key, Map.of()));
-                }
-            }
-            contents = Map.copyOf(values);
-        }
-
-        @Override
-        protected Object handleGetObject(String key) {
-            return contents.get(key);
-        }
-
-        @Override
-        public Enumeration<String> getKeys() {
-            return Collections.enumeration(contents.keySet());
         }
     }
 

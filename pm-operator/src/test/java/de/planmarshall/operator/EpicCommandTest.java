@@ -12,7 +12,6 @@ package de.planmarshall.operator;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.cuioss.test.generator.Generators;
@@ -26,12 +25,13 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Locale;
-import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import org.jline.terminal.impl.DumbTerminal;
 
+import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.testsupport.FakeRuntimeServer;
 import de.planmarshall.api.testsupport.RuntimeFixture;
 import de.planmarshall.mock.StandardScenarios;
@@ -42,13 +42,11 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import picocli.CommandLine;
-import picocli.CommandLine.Model.OptionSpec;
 
 @DisplayName("EpicCommand")
 @EnableGeneratorController
@@ -776,27 +774,26 @@ class EpicCommandTest {
         }
 
         @ParameterizedTest(name = "locale {0}")
-        @ValueSource(strings = {"en_US.UTF-8", "de_DE.UTF-8"})
-        @DisplayName("every description key an option declares is in the catalogue bundle")
-        void everyOptionKeyInBundle(String language) {
+        @ValueSource(strings = {"en", "de"})
+        @DisplayName("the help of epic next carries the catalogue's text of every option, in the operator's language")
+        void helpCarriesTheCataloguesTexts(String locale) {
             var environment = new HashMap<>(fixture.environment());
-            environment.put("LANG", language);
+            environment.put("LANG", "de".equals(locale) ? "de_DE.UTF-8" : "en_US.UTF-8");
+            environment.put("COLUMNS", "200");
             var context = new OperatorContext(environment, tempDir, true);
-            var spec = new CommandLine(new EpicCommand.NextCommand(context)).getCommandSpec();
-            var declared = spec.options().stream()
-                                .map(OptionSpec::descriptionKey)
-                                .filter(key -> key != null && !key.isEmpty())
-                                .toList();
-            var bundle = spec.resourceBundle();
+            var help = new StringWriter();
 
-            assertFalse(declared.isEmpty(), "NextCommand declares no description key");
-            assertNotNull(bundle, "no catalogue bundle is set");
-            List<Executable> checks = declared.stream()
-                                .<Executable>map(key -> () -> assertTrue(bundle.containsKey(key),
-                                                    "option description key not in the catalogue bundle: " + key))
-                                .toList();
-            assertAll(checks);
-            assertEquals(Set.copyOf(declared), Set.copyOf(EpicCommand.NextCommand.optionKeys()));
+            int code = PmOperator.execute(context, new PrintWriter(help), new PrintWriter(help), "epic", "next", "--help");
+
+            var text = TestText.plain(help.toString()).replaceAll("\\s+", " ");
+            assertAll(
+                                () -> assertEquals(0, code, help.toString()),
+                                () -> assertTrue(text.contains(MessageCatalogue.format(locale,
+                                                    "control.epic.next.option.over_scope", Map.of())), text),
+                                () -> assertTrue(text.contains(MessageCatalogue.format(locale,
+                                                    "control.epic.next.option.no_over_scope", Map.of())), text),
+                                () -> assertTrue(text.contains(MessageCatalogue.format(locale,
+                                                    "control.epic.next.option.no_input", Map.of())), text));
         }
     }
 

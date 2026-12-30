@@ -117,10 +117,11 @@ public final class ProjectSelector {
         Objects.requireNonNull(err, "err");
         Objects.requireNonNull(args, "args");
         var locale = context.clientEnvironment().locale();
-        var machineReadable = PmOperator.machineReadable(args);
+        // Only a line the selector answers is read a second time for its flags.
+        var machineReadable = (takesOver(args) || projectDotGiven(args)) && PmOperator.machineReadable(context, args);
         String[] current = args;
         if (asksForProject(current)) {
-            if (!mayAsk(context, current)) {
+            if (!mayAsk(context, current, machineReadable)) {
                 // A machine-readable run never opens the selector: a choice would be human text beside
                 // (or instead of) the one document, so it stops here like a run given --no-input.
                 err.println(OperatorStyle.refused(MessageCatalogue.format(locale, "operator.projects.select.no_input", Map.of())));
@@ -168,9 +169,8 @@ public final class ProjectSelector {
     }
 
     /** A machine-readable run, one without a terminal and one given {@code --no-input} are never asked. */
-    private static boolean mayAsk(OperatorContext context, String[] args) {
-        return !PmOperator.machineReadable(args) && context.isInteractiveTerminal()
-                            && !List.of(args).contains("--no-input");
+    private static boolean mayAsk(OperatorContext context, String[] args, boolean machineReadable) {
+        return !machineReadable && context.isInteractiveTerminal() && !PmOperator.noInput(context, args);
     }
 
     /**
@@ -318,7 +318,7 @@ public final class ProjectSelector {
 
     private static Outcome selectPlan(OperatorContext context, PrintWriter out, PrintWriter err, String[] args,
                         String locale, boolean machineReadable, @Nullable LineReader reader) {
-        if (machineReadable || !context.isInteractiveTerminal() || List.of(args).contains("--no-input")) {
+        if (machineReadable || !context.isInteractiveTerminal() || PmOperator.noInput(context, args)) {
             err.println(OperatorStyle.refused(MessageCatalogue.format(locale, "operator.plan.select.no_input", Map.of())));
             err.flush();
             return Outcome.stopping(NEEDS_INPUT_CODE);
