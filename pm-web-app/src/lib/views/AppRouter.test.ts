@@ -3,7 +3,8 @@ import { fireEvent, render, screen } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { get } from 'svelte/store';
 import AppRouter from './AppRouter.svelte';
-import { runtimeStore, type RuntimeState } from '../stores/runtime';
+import { navigateTo, runtimeStore, type RuntimeState } from '../stores/runtime';
+import { openStartWork } from '../stores/start';
 import { apiClient } from '../api/client';
 import { currentLocale, messagesStore } from '../i18n';
 import { makeRuntimeState } from '../test/runtimeState';
@@ -207,6 +208,54 @@ describe('AppRouter', () => {
 
     expect(shownProps()).toEqual({ projectId: 'a', entryId: null, kind: 'epic' });
     expect(screen.getByTestId('route-view')).not.toBe(mounted);
+  });
+
+  it("opens a plan's start for a start addressed by its project alone, after an epic's entry was open", async () => {
+    // An epic is started, and its start writes the entry it opened and the kind that entry has.
+    openStartWork('a', 'epic');
+    render(AppRouter);
+    expect(shownProps()).toEqual({ projectId: 'a', entryId: null, kind: 'epic' });
+    runtimeStore.update((s) => ({ ...s, startEntryId: 'entry-1', startKind: 'epic' }));
+    await tick();
+    const kinds: unknown[] = [];
+    const stop = runtimeStore.subscribe((s) => kinds.push(s.startEntryId ?? s.startKind));
+
+    // A report's act addresses the start by its project and names no kind.
+    navigateTo('start', { projectId: 'a' });
+    await tick();
+    stop();
+
+    expect(shownProps()).toEqual({ projectId: 'a', entryId: null, kind: 'plan' });
+    // No state between stood without an entry and with the kind of the entry before: no start of
+    // an epic was asked for.
+    expect(kinds.slice(1)).not.toContain('epic');
+  });
+
+  it('opens a new start when the same kind is started again in the project of an open entry', async () => {
+    runtimeStore.set(makeRuntimeState({ currentRoute: 'start', startProjectId: 'a' }));
+    render(AppRouter);
+    // The start writes the entry it opened into the store.
+    runtimeStore.update((s) => ({ ...s, startEntryId: 'entry-1' }));
+    await tick();
+    const mounted = screen.getByTestId('route-view');
+
+    // The find panel's act pushes the project's start: the address names no entry any more.
+    runtimeStore.update((s) => ({ ...s, startEntryId: null }));
+    await tick();
+
+    expect(shownProps()).toEqual({ projectId: 'a', entryId: null, kind: 'plan' });
+    expect(screen.getByTestId('route-view')).not.toBe(mounted);
+  });
+
+  it('keeps the one start mounted when it writes the entry it opened into the store', async () => {
+    runtimeStore.set(makeRuntimeState({ currentRoute: 'start', startProjectId: 'a' }));
+    render(AppRouter);
+    const mounted = screen.getByTestId('route-view');
+
+    runtimeStore.update((s) => ({ ...s, startEntryId: 'entry-1' }));
+    await tick();
+
+    expect(screen.getByTestId('route-view')).toBe(mounted);
   });
 
   it('opens the designer for the project the address named, or for the machine', () => {

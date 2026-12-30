@@ -5,6 +5,8 @@ import {
   handleInlineEditKeyDown,
   createForm,
   createUnsavedChangesGuard,
+  passesLeaveGuards,
+  registerLeaveGuard,
   type FormState,
 } from './index';
 import { currentLocale, messagesStore } from '../i18n';
@@ -755,5 +757,145 @@ describe('lib/forms: The shape of a form', () => {
       await expect(guard.canLeave()).resolves.toBe(false);
       expect(ask).toHaveBeenCalledOnce();
     });
+  });
+});
+
+describe("lib/forms: the app's own route changes ask the mounted guards", () => {
+  /**
+   * Mounts a guard as `UnsavedChangesGuard` does, with the question in the test's hand.
+   *
+   * @param isDirty whether its form holds unsaved changes
+   * @returns the answers to give, whether the question is on screen, and the unmount
+   */
+  function mount(isDirty: () => boolean) {
+    let answer: ((leave: boolean) => void) | null = null;
+    const ask = vi.fn(
+      () =>
+        new Promise<boolean>((resolve) => {
+          answer = resolve;
+        }),
+    );
+    const guard = createUnsavedChangesGuard({ isDirty, ask });
+    const unmount = registerLeaveGuard({ guard, asking: () => answer !== null });
+    return {
+      ask,
+      unmount,
+      /** @param leave the operator's answer */
+      async settle(leave: boolean): Promise<void> {
+        const resolve = answer;
+        answer = null;
+        resolve?.(leave);
+        await Promise.resolve();
+        await Promise.resolve();
+      },
+    };
+  }
+
+  it('lets a change pass while no guard is mounted or its form is clean', () => {
+    const repeat = vi.fn();
+    expect(passesLeaveGuards(repeat)).toBe(true);
+
+    const mounted = mount(() => false);
+    try {
+      expect(passesLeaveGuards(repeat)).toBe(true);
+      expect(mounted.ask).not.toHaveBeenCalled();
+      expect(repeat).not.toHaveBeenCalled();
+    } finally {
+      mounted.unmount();
+    }
+  });
+
+  it('holds a change back and asks, and on Stay repeats nothing and asks again next time', async () => {
+    const mounted = mount(() => true);
+    const repeat = vi.fn();
+    try {
+      expect(passesLeaveGuards(repeat)).toBe(false);
+      expect(mounted.ask).toHaveBeenCalledOnce();
+
+      await mounted.settle(false);
+
+      expect(repeat).not.toHaveBeenCalled();
+      expect(passesLeaveGuards(repeat)).toBe(false);
+      expect(mounted.ask).toHaveBeenCalledTimes(2);
+      await mounted.settle(false);
+    } finally {
+      mounted.unmount();
+    }
+  });
+
+  it('repeats the change exactly once on Leave, and every check inside it passes', async () => {
+    const mounted = mount(() => true);
+    const inner: boolean[] = [];
+    const repeat = vi.fn(() => {
+      // The repeated change runs through the same checks: an opener and the push below it.
+      inner.push(passesLeaveGuards(repeat), passesLeaveGuards(repeat));
+    });
+    try {
+      expect(passesLeaveGuards(repeat)).toBe(false);
+
+      await mounted.settle(true);
+
+      expect(repeat).toHaveBeenCalledOnce();
+      expect(inner).toEqual([true, true]);
+      expect(mounted.ask).toHaveBeenCalledOnce();
+      // The leave is used up: the form is still dirty, so the next change is asked again.
+      expect(passesLeaveGuards(repeat)).toBe(false);
+      expect(mounted.ask).toHaveBeenCalledTimes(2);
+      await mounted.settle(false);
+    } finally {
+      mounted.unmount();
+    }
+  });
+
+  it('holds a further change back while the question is on screen, without a second question', async () => {
+    const mounted = mount(() => true);
+    const first = vi.fn();
+    const second = vi.fn();
+    try {
+      expect(passesLeaveGuards(first)).toBe(false);
+      expect(passesLeaveGuards(second)).toBe(false);
+      expect(mounted.ask).toHaveBeenCalledOnce();
+
+      await mounted.settle(true);
+
+      expect(first).toHaveBeenCalledOnce();
+      expect(second).not.toHaveBeenCalled();
+    } finally {
+      mounted.unmount();
+    }
+  });
+
+  it('reports a repeated change that throws, leaves no rejection unhandled and withdraws the leave', async () => {
+    const mounted = mount(() => true);
+    const failed = new Error('route change failed');
+    const reported = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const unhandled = vi.fn();
+    process.on('unhandledRejection', unhandled);
+    try {
+      passesLeaveGuards(() => {
+        throw failed;
+      });
+      await mounted.settle(true);
+      // A rejection nobody handles is reported a macrotask later.
+      await new Promise<void>((resolve) => setImmediate(resolve));
+
+      expect(reported).toHaveBeenCalledWith(expect.any(String), failed);
+      expect(unhandled).not.toHaveBeenCalled();
+      // The leave is used up: the next change is asked again.
+      expect(passesLeaveGuards(vi.fn())).toBe(false);
+      await mounted.settle(false);
+    } finally {
+      process.off('unhandledRejection', unhandled);
+      reported.mockRestore();
+      mounted.unmount();
+    }
+  });
+
+  it('asks no guard that was unmounted', () => {
+    const mounted = mount(() => true);
+    mounted.unmount();
+
+    expect(passesLeaveGuards(vi.fn())).toBe(true);
+    expect(mounted.ask).not.toHaveBeenCalled();
   });
 });

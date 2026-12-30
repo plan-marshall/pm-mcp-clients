@@ -1,7 +1,10 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/svelte';
 import DecompositionReviewView from './DecompositionReviewView.svelte';
+import { get } from 'svelte/store';
 import type { EpicDecomposition } from '../api/client';
+import { navigateTo, runtimeStore } from '../stores/runtime';
+import { makeRuntimeState } from '../test/runtimeState';
 import { messagesStore } from '../i18n';
 import { loadMessages } from '../../test/catalogue-fixture';
 import { allowDictation } from '../test/voice';
@@ -83,6 +86,64 @@ describe('the decomposition review', () => {
     expect(kv).not.toHaveTextContent('Order');
   });
 
+  it('marks a plan the chat changed, and no other', () => {
+    const base = cut();
+    const changed = cut({
+      workstreams: [
+        base.workstreams[0],
+        {
+          ...base.workstreams[1],
+          staged_plans: [
+            {
+              ...base.workstreams[1].staged_plans[0],
+              origin: { chat_id: 'C-0009', turn_id: 'T-0002' },
+            },
+          ],
+        },
+      ],
+    });
+
+    render(DecompositionReviewView, { props: { decomposition: changed } });
+
+    expect(screen.getByTestId('plan-chat-changed-relay-auth-v2')).toHaveTextContent(
+      'changed in the chat',
+    );
+    expect(screen.queryByTestId('plan-chat-changed-relay-cursor-order')).toBeNull();
+  });
+
+  it('shows on the chat act how many replies arrived while the chat was hidden', () => {
+    render(DecompositionReviewView, { props: { decomposition: cut(), chatCount: 2 } });
+
+    const badge = within(screen.getByTestId('decomposition-chat')).getByTestId('count-badge');
+    expect(badge).toHaveTextContent('2 new replies');
+  });
+
+  it.each([
+    ['en', 'What should the new plan do?'],
+    ['de', 'Was soll der neue Plan leisten?'],
+  ] as const)(
+    'asks what a new plan should do when one is added, in %s (WR2-099)',
+    async (locale, question) => {
+      messagesStore.set(loadMessages(locale));
+      render(DecompositionReviewView, { props: { decomposition: cut() } });
+
+      await fireEvent.click(screen.getByTestId('decomposition-add'));
+
+      expect(
+        within(screen.getByTestId('decomposition-instruction')).getByRole('heading', { level: 3 }),
+      ).toHaveTextContent(question);
+      messagesStore.set(loadMessages('en'));
+    },
+  );
+
+  it('shows no count on the chat act while no reply is unread', () => {
+    render(DecompositionReviewView, { props: { decomposition: cut() } });
+
+    expect(
+      within(screen.getByTestId('decomposition-chat')).queryByTestId('count-badge'),
+    ).toBeNull();
+  });
+
   it('renders Edit as a secondary button, offers no Keep or Drop act in English or German, and shows wire-dropped plans as dropped', async () => {
     const withDropped = cut({
       workstreams: [
@@ -150,6 +211,53 @@ describe('the decomposition review', () => {
     expect(await sentFrom(field)).toMatchObject({ project: 'pm-relay' });
     expect(onInstruct).not.toHaveBeenCalled();
     expect(onDraftAgain).not.toHaveBeenCalled();
+  });
+
+  it('asks before a typed instruction is lost, and not once it was sent (Settle first)', async () => {
+    const leavingAsks = (): boolean => {
+      const leaving = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(leaving);
+      return leaving.defaultPrevented;
+    };
+    render(DecompositionReviewView, { props: { decomposition: cut() } });
+    await fireEvent.click(screen.getByTestId('plan-edit-relay-auth-v2'));
+    const field = within(screen.getByTestId('decomposition-instruction')).getByRole('textbox');
+    expect(leavingAsks()).toBe(false);
+
+    await fireEvent.input(field, { target: { value: 'split the token work' } });
+    await vi.waitFor(() => expect(leavingAsks()).toBe(true));
+
+    await fireEvent.keyDown(field, { key: 'Enter' });
+    await vi.waitFor(() => expect(leavingAsks()).toBe(false));
+  });
+
+  it('asks before the app itself leaves a typed instruction: Stay keeps page and words, Leave goes, a sent one asks nothing', async () => {
+    runtimeStore.set(makeRuntimeState({ currentRoute: 'decomposition' }));
+    render(DecompositionReviewView, { props: { decomposition: cut() } });
+    await fireEvent.click(screen.getByTestId('plan-edit-relay-auth-v2'));
+    const field = within(screen.getByTestId('decomposition-instruction')).getByRole('textbox');
+    await fireEvent.input(field, { target: { value: 'split the token work' } });
+
+    navigateTo('projects');
+
+    expect(await screen.findByTestId('unsaved-changes-dialog')).toBeInTheDocument();
+    await fireEvent.click(screen.getByTestId('confirm-dialog-cancel'));
+    await vi.waitFor(() => expect(screen.queryByTestId('unsaved-changes-dialog')).toBeNull());
+    expect(get(runtimeStore).currentRoute).toBe('decomposition');
+    expect(field).toHaveValue('split the token work');
+
+    navigateTo('projects');
+    await fireEvent.click(await screen.findByTestId('confirm-dialog-confirm'));
+    await vi.waitFor(() => expect(get(runtimeStore).currentRoute).toBe('projects'));
+
+    // Sent words are no unsaved text: the next route change passes unasked.
+    runtimeStore.set(makeRuntimeState({ currentRoute: 'decomposition' }));
+    await fireEvent.keyDown(field, { key: 'Enter' });
+    await vi.waitFor(() => {
+      navigateTo('overview');
+      expect(get(runtimeStore).currentRoute).toBe('overview');
+    });
+    expect(screen.queryByTestId('unsaved-changes-dialog')).toBeNull();
   });
 
   it('passes an instruction on through Compose and reads the change back with signs − and + and hierarchy', async () => {
