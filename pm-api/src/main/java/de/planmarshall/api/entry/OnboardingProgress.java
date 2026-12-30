@@ -19,6 +19,7 @@ import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.json.JsonFormatException;
 import de.planmarshall.api.json.JsonTree;
+import de.planmarshall.api.onboarding.OnboardingAspect;
 
 /**
  * The progress of the machine's onboarding as the runtime status reports it: the state the
@@ -26,8 +27,9 @@ import de.planmarshall.api.json.JsonTree;
  * (01-processes-and-transport.adoc#local-api, the runtime status).
  *
  * @param state     the onboarding state the machine is in, or {@code null} when none is open
- * @param step      the zero-based step reached
- * @param steps     the number of steps of the onboarding
+ * @param step      the number of the last step that is done, as the design numbers the steps (1 to
+ *                  {@value OnboardingAspect#FIRST_RUN_STEPS}), or {@code 0} when none is
+ * @param steps     the number of steps of the onboarding, as the design counts them
  * @param completed whether the onboarding has completed
  */
 public record OnboardingProgress(
@@ -38,7 +40,7 @@ public record OnboardingProgress(
 ) {
 
     /** The number of steps of the machine's onboarding when the status names none. */
-    public static final int DEFAULT_STEPS = 7;
+    public static final int DEFAULT_STEPS = OnboardingAspect.FIRST_RUN_STEPS;
 
     private static final String FIELD_STATE = "state";
     private static final String FIELD_STEP = "step";

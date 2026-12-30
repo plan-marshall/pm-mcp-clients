@@ -24,6 +24,7 @@ import de.planmarshall.api.chat.ProposalKind;
 import de.planmarshall.api.chat.RefKind;
 import de.planmarshall.api.chat.TurnFormat;
 import de.planmarshall.api.chat.TurnRef;
+import de.planmarshall.api.control.ReviewDisposition;
 
 /**
  * The scripted conversation of a chat of the mock runtime, one per subject kind: what the role answers
@@ -72,6 +73,8 @@ final class ChatScripts {
             ```""";
 
     private static final String UNTRUSTED_TEXT = "The issue says: the relay drops the cursor after a restart.";
+    /** The disposition the proposal of an item's chat asks for, a wire value of the review. */
+    private static final String ITEM_AFTER = ReviewDisposition.WATCH.value();
     private static final String LATER_TEXT = "Nothing more to add; ask on.";
 
     /**
@@ -160,13 +163,17 @@ final class ChatScripts {
     }
 
     /**
-     * The proposal of the second reply: the kind follows the subject, and ended work proposes a
-     * follow-up plan.
+     * The proposal of the second reply: the kind follows the subject, ended work proposes a
+     * follow-up plan, and the chat about one item of a register proposes its disposition.
      */
     private static Proposal proposal(ChatSubjectKind subject, ChatScopeKind scope) {
         if (scope == ChatScopeKind.ARCHIVE) {
             return new Proposal(ProposalKind.FOLLOW_UP, "Start a follow-up plan for the missing test.", null, null,
                     "Add the reconnect test the ended work left out.");
+        }
+        if (scope == ChatScopeKind.ITEM) {
+            return new Proposal(ProposalKind.ITEM, "Watch it instead of fixing it now.", null,
+                    ReviewDisposition.OPEN.value(), ITEM_AFTER);
         }
         return switch (subject) {
             case ENTRY -> new Proposal(ProposalKind.DESCRIPTION, "Make the request more precise.", null,

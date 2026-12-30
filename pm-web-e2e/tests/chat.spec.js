@@ -54,8 +54,11 @@ test.describe('the chat about ended work', () => {
     await page.goto(path);
     await page.getByTestId('action-chat').click();
 
-    const chat = page.getByTestId('chat');
+    // The chat about ended work stands beside it, in the page's side column, like any other.
+    await expect(page).toHaveURL(/chat=open/);
+    const chat = page.locator(SIDE).getByTestId('chat');
     await expect(chat).toBeVisible();
+    await expect(page.getByTestId('chat')).toHaveCount(1);
     await expect(chat).toContainText(seededReply);
 
     const composer = page.getByRole('textbox', { name: 'Your message' });
@@ -67,8 +70,8 @@ test.describe('the chat about ended work', () => {
     // The role's one proposal is the follow-up plan; accepting it opens the start.
     const accept = chat.getByRole('button', { name: 'Start a plan with it' });
     await expect(accept).toBeVisible({ timeout: 15000 });
-    // The ended work's own word for the other act of the card.
-    await expect(chat.getByRole('button', { name: 'Discard' })).toBeVisible();
+    // The card's other act is the chat's own word, as for every proposal.
+    await expect(chat.getByRole('button', { name: 'Reject' })).toBeVisible();
     await accept.click();
 
     await expect(chat).toContainText(
@@ -83,11 +86,7 @@ test.describe('the chat about ended work', () => {
   test('opens the ended plan’s chat, answers a message and starts the follow-up plan', async ({
     page,
   }) => {
-    await talkToEndedWork(
-      page,
-      '/plans/docs-typo',
-      'You cancelled it: replaced by relay-v2.',
-    );
+    await talkToEndedWork(page, '/plans/docs-typo', 'You cancelled it: replaced by relay-v2.');
   });
 
   test('opens the ended epic’s chat, answers a message and starts the follow-up plan', async ({
@@ -139,7 +138,10 @@ test.describe("the plan's chat in the side column", () => {
     await expect(page.locator(CHAT)).toContainText(SEEDED_REPLY);
   });
 
-  test('sends, streams a reply, stops it, and keeps the stopped reply', async ({ page, request }) => {
+  test('sends, streams a reply, stops it, and keeps the stopped reply', async ({
+    page,
+    request,
+  }) => {
     await openPlanChat(page);
 
     const composer = page.getByRole('textbox', { name: 'Your message' });
@@ -163,9 +165,7 @@ test.describe("the plan's chat in the side column", () => {
     });
     expect(armed.ok()).toBeTruthy();
     await stop.click();
-    await expect(page.getByTestId('chat-act-failure')).toContainText(
-      'Could not stop the reply.',
-    );
+    await expect(page.getByTestId('chat-act-failure')).toContainText('Could not stop the reply.');
   });
 
   test('asks again for a lost reply and adds one operator turn', async ({ page, request }) => {

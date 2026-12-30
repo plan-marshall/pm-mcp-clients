@@ -227,8 +227,8 @@ class DialogueSourceTest {
     }
 
     @Test
-    @DisplayName("an onboarding source constructed with an aspect list follows that size")
-    void onboardingSourceFollowsInjectedAspectList() throws Exception {
+    @DisplayName("an onboarding source constructed with a shorter aspect list keeps the first run's count")
+    void onboardingSourceKeepsTheFirstRunsCountWithAShorterAspectList() throws Exception {
         fixture.start((request, response) -> {
             if ("/api/v1/onboarding/state".equals(request.target())) {
                 response.json(200, "{\"state\":\"onboard.mode\",\"completed_steps\":0,\"links\":{}}");
@@ -242,7 +242,7 @@ class DialogueSourceTest {
         var source = new OnboardingSource(context.runtime(true), context.gate(), aspects);
         var frame = source.fetch();
 
-        assertEquals(2, frame.totalSteps());
+        assertEquals(OnboardingAspect.FIRST_RUN_STEPS, frame.totalSteps());
     }
 
     @ParameterizedTest(name = "a project setup reporting total_steps {0} reports {1}")

@@ -2,7 +2,7 @@
   import { fromStore } from 'svelte/store';
   import ConsentBox from '../../components/ConsentBox.svelte';
   import { hasMessage, t } from '../../i18n';
-  import { headingTextsOf, type ScreenProps } from './screens';
+  import { headingTextsOf, ownActOf, ownActReasonKey, type ScreenProps } from './screens';
 
   /**
    * Every consent state (`<step>.consent`, `<step>.<action>-consent`): what the runtime looks for,
@@ -12,13 +12,17 @@
 
   /** Takes the accept link; "remember" answers the same step with the remembered flag. */
   function accept(remember: boolean): void {
+    // A state that names its acceptance otherwise is answered by the link the runtime preselects.
     const target = remember
-      ? (view.linkBy('remember', 'yes_remember', 'yes') ?? view.links[view.links.length - 1])
-      : (view.linkBy('yes', 'remember', 'yes_remember') ?? view.links[view.links.length - 1]);
+      ? ownActOf(view, 'remember', 'yes_remember', 'yes')
+      : ownActOf(view, 'yes', 'remember', 'yes_remember');
     if (!target) return;
     const remembered = remember || target.id === 'remember' || target.id === 'yes_remember';
     view.onLink(target.id, { remember: remembered, ...answered });
   }
+
+  /** Why the consent cannot be given, as a catalogue key: the state offers no link that accepts. */
+  const acceptNotOffered = $derived(ownActReasonKey(view, 'yes', 'remember', 'yes_remember'));
 
   /** The consent kind the runtime reports; it decides remembers and the primary label. */
   const consentKind = $derived(view.field('kind') ?? '');
@@ -119,6 +123,7 @@
     canRemember={consentKind !== 'auto_run' && consentKind !== 'verify_harness_profile'}
     {rememberedOnly}
     busy={view.busy}
+    acceptNotOffered={acceptNotOffered ? translator.current(acceptNotOffered) : undefined}
     primaryLabel={view.consentAction()}
     declineWithoutAdviceLabel={noAdvice ? view.linkLabel(noAdvice.id) : undefined}
     onDeclineWithoutAdvice={noAdvice ? () => view.onLink(noAdvice.id) : undefined}

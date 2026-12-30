@@ -134,11 +134,21 @@ export type DecisionScopeTarget =
   | { kind: 'entry'; id: string }
   | { kind: 'workspace'; projectId: string };
 
+/**
+ * What a chat is about, as the client addresses it. A plan, an epic, an entry and a decision are
+ * subjects of their own; the draft of an epic's decomposition, a register of its review and one item
+ * of a register are chats a state of the epic calls, addressed below the epic and following its
+ * events. `id` is the id of what the chat is about: the epic for its draft and its register, the item
+ * for an item.
+ */
 export type ChatTarget =
   | { kind: 'plan'; id: string }
   | { kind: 'epic'; id: string }
   | { kind: 'entry'; id: string }
-  | { kind: 'decision'; id: string; scope: DecisionScopeTarget };
+  | { kind: 'decision'; id: string; scope: DecisionScopeTarget }
+  | { kind: 'decomposition'; id: string }
+  | { kind: 'register'; id: string; register: string }
+  | { kind: 'item'; id: string; epicId: string; register: string };
 
 export interface ChatTurnStartedPayload {
   chat_id: string;

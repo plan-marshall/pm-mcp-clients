@@ -41,6 +41,24 @@
   overflow-wrap: anywhere;
 }
 
+/* The start: the list of steps, and the mascot beside it from 768 px up. */
+.steps-start {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  margin-bottom: var(--space-6);
+}
+
+.steps-start > .steps-overview {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  margin-bottom: 0;
+}
+
+.steps-start__figure {
+  flex: 0 0 auto;
+}
+
 .steps-overview {
   list-style: none;
   display: flex;
@@ -211,6 +229,11 @@ ul.result-list {
 @media (max-width: 767px) {
   .state-card__title {
     font-size: var(--text-xl);
+  }
+
+  /* A phone: the list takes the width, and the figure keeps no box. */
+  .steps-start__figure {
+    display: none;
   }
 
   .completed-row,

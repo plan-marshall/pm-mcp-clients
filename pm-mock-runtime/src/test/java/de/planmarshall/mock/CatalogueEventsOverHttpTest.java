@@ -263,7 +263,7 @@ class CatalogueEventsOverHttpTest {
     }
 
     @Test
-    @DisplayName("a completed step of the onboarding is progress.changed with the steps done of all seven")
+    @DisplayName("a completed step of the onboarding is progress.changed with the steps done of all eight")
     void onboardingStep() throws Exception {
         var language = Generators.fixedValues("de", "en").next();
         try (var runtime = new Runtime(StandardScenarios.ONBOARDING)) {
@@ -279,7 +279,7 @@ class CatalogueEventsOverHttpTest {
                 assertAll(
                         () -> assertEquals("progress.changed", event.event()),
                         () -> assertEquals(1, JsonTree.integer(data, "done")),
-                        () -> assertEquals(7, JsonTree.integer(data, "of")),
+                        () -> assertEquals(8, JsonTree.integer(data, "of")),
                         () -> assertEquals(Set.of("done", "of"), payloadMembers(data)),
                         () -> assertEquals("machine", JsonTree.string(JsonTree.object(data, "scope"), "kind")));
             }

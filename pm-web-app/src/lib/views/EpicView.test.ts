@@ -1135,48 +1135,83 @@ describe('EpicView component', () => {
     expect(screen.getByTestId('review-untrusted')).toHaveTextContent('untrusted');
   });
 
-  it('runs the epic chat open, send, reply and proposal accept on B1 fixtures', async () => {
+  it('opens the chat of the review about the item, and the item shows what an accepted proposal changed without a reload', async () => {
+    const itemChat = '/api/v1/epics/relay-hardening/registers/findings/items/F-0004/chat';
     vi.spyOn(apiClient, 'getEpicResource').mockResolvedValue(mockResource);
-    vi.spyOn(apiClient, 'getEpicReview').mockResolvedValue(mockReview);
-    const chatReadBack = {
-      chat_id: 'C-0005',
-      subject_id: 'relay-hardening',
-      subject_kind: 'epic',
-      role: 'decompose',
-      scope: 'epic',
-      state: 'chat.read-back',
-      turns: [
-        {
-          role: 'operator',
-          text: 'Split the reconnect work',
-          at: '2026-10-16T12:00:00Z',
-          untrusted: false,
+    let accepted = false;
+    const review = vi.spyOn(apiClient, 'getEpicReview').mockImplementation(async () =>
+      accepted
+        ? {
+            ...mockReview,
+            decided: 2,
+            items: mockReview.items.map((item) =>
+              item.item_id === 'F-0004' ? { ...item, state: 'watch' } : item,
+            ),
+          }
+        : mockReview,
+    );
+    vi.spyOn(apiClient, 'subscribePathEvents').mockReturnValue(() => {});
+    const request = vi.spyOn(apiClient, 'request').mockImplementation(async (method, address) => {
+      accepted = accepted || String(address).endsWith('/proposal/accept');
+      return {
+        id: 'C-0005',
+        subject: { kind: 'epic', id: 'relay-hardening/findings/F-0004' },
+        role: { name: 'decompose', model: 'sonnet' },
+        scope: 'item',
+        state: accepted ? 'chat.turn' : 'chat.read-back',
+        context: { knows: [], as_of: '2026-12-29T10:00:00Z' },
+        turns: [
+          {
+            turn_id: 'T-0500',
+            kind: 'proposal',
+            author: 'decompose',
+            status: 'complete',
+            format: 'markdown',
+            untrusted: false,
+            text: 'Watch it instead of fixing it now.',
+            steps: [],
+            refs: [],
+            at: '2026-12-29T10:00:00Z',
+          },
+        ],
+        proposal: {
+          turn_id: 'T-0500',
+          reply_turn_id: 'T-0499',
+          kind: 'item',
+          summary: 'Watch it instead of fixing it now.',
+          before: 'open',
+          after: 'watch',
+          state: accepted ? 'applied' : 'open',
         },
-      ],
-      proposal: {
-        turn_id: 'T-0500',
-        summary: 'Two plans',
-        after: 'split the epic in two plans',
-        untrusted: false,
-      },
-    };
-    const chat = vi.spyOn(apiClient, 'getChat').mockResolvedValue(chatReadBack);
-    const accept = vi.spyOn(apiClient, 'answerSubjectChatProposal').mockResolvedValue({
-      ...chatReadBack,
-      proposal: null,
+        before: null,
+      };
     });
     render(EpicView);
     await screen.findByTestId('epic-title');
-
     await fireEvent.click(screen.getByRole('tab', { name: /Reviews/ }));
     await fireEvent.click(await screen.findByTestId('open-findings-review'));
+    expect(await screen.findByTestId('review-item-F-0004')).toHaveTextContent('open');
+    const readsBefore = review.mock.calls.length;
+
     await fireEvent.click(screen.getByTestId('review-chat'));
 
-    await waitFor(() => expect(chat).toHaveBeenCalledWith('epic:relay-hardening'));
-    await fireEvent.click(await screen.findByTestId('chat-accept'));
-    await waitFor(() => {
-      expect(accept).toHaveBeenCalledWith('epic:relay-hardening', 'T-0500', true);
-    });
+    await waitFor(() => expect(request).toHaveBeenCalledWith('GET', itemChat));
+    const column = within(screen.getByTestId('review-modal')).getByTestId('side-column');
+    await fireEvent.click(await within(column).findByRole('button', { name: 'Accept' }));
+
+    await waitFor(() =>
+      expect(request).toHaveBeenCalledWith('POST', `${itemChat}/proposal/accept`, {
+        turn_id: 'T-0500',
+      }),
+    );
+    await waitFor(() => expect(screen.getByTestId('review-item-F-0004')).toHaveTextContent('watch'));
+    expect(review).toHaveBeenCalledTimes(readsBefore + 1);
+    expect(screen.getByTestId('review-progress')).toHaveTextContent('2 of 3 decided');
+    expect(screen.getByTestId('review-changed-F-0004')).toHaveTextContent(
+      'changed in the chat',
+    );
+    // The review stays open, with its chat beside the item.
+    expect(screen.getByTestId('review-modal')).toContainElement(column);
   });
 
   it('shows that no task is measured yet where the epic reports none', async () => {
@@ -2036,7 +2071,7 @@ describe('EpicView component', () => {
     );
   });
 
-  it('shows the chat panel, not a dead act, in the compact head beside a plan', async () => {
+  it('opens the page of the epic with its chat from the compact head beside a plan', async () => {
     vi.spyOn(apiClient, 'getEpicActions').mockResolvedValue({
       subject_id: 'relay-hardening',
       subject_kind: 'epic',
@@ -2049,11 +2084,16 @@ describe('EpicView component', () => {
 
     render(EpicView);
     await screen.findByTestId('epic-title');
-    const chat = await screen.findByTestId('action-chat');
-    await fireEvent.click(chat);
-
-    expect(await screen.findByTestId('chat-panel')).toBeInTheDocument();
     expect(screen.queryByTestId('side-column')).toBeNull();
+    await fireEvent.click(await screen.findByTestId('action-chat'));
+
+    // The list column has no side column of its own: the act opens the epic's page, whose side
+    // column holds the chat, and the plan that stood beside the epic leaves the address.
+    await waitFor(() => expect(window.location.pathname).toBe('/epics/relay-hardening'));
+    expect(window.location.search).toContain('chat=open');
+    expect(window.location.search).not.toContain('open=plan');
+    expect(get(runtimeStore).chatOpen).toBe(true);
+    expect(await screen.findByTestId('side-column')).toBeInTheDocument();
   });
 
   it('connects no chat store for an epic that stands in a list column', async () => {
@@ -2192,7 +2232,7 @@ describe('EpicView component', () => {
     };
   }
 
-  it('opens the shared chat, and docks no live chat column, for an ended epic opened with chat=open', async () => {
+  it('puts the chat of an ended epic into the side column, and not into the panel of its acts', async () => {
     vi.spyOn(apiClient, 'getEpicResource').mockResolvedValue({
       ...mockResource,
       state: 'ended',
@@ -2209,13 +2249,28 @@ describe('EpicView component', () => {
 
     render(EpicView);
 
-    // The address's chat opens the shared chat the panel draws for an ended epic: the store reads
-    // the epic's archived chat, and the transcript stands in it.
-    expect(await screen.findByTestId('chat')).toBeInTheDocument();
-    expect(request).toHaveBeenCalledWith('GET', '/api/v1/epics/relay-hardening/chat');
-    expect(await screen.findByText('You cancelled it: replaced by relay-v2.')).toBeInTheDocument();
-    // No live chat column is docked beside an ended epic.
-    expect(screen.queryByTestId('side-column')).toBeNull();
+    // The address's chat stands beside the ended epic like any other: the side column holds the
+    // one chat of the page, which reads the epic's own chat about its archived record.
+    const column = await screen.findByTestId('side-column');
+    expect(screen.getByTestId('triage-page')).toContainElement(column);
+    const chat = await within(column).findByTestId('chat');
+    expect(screen.getAllByTestId('chat')).toEqual([chat]);
+    expect(screen.getByTestId('object-page')).not.toContainElement(chat);
+    expect(
+      await within(column).findByText('You cancelled it: replaced by relay-v2.'),
+    ).toBeInTheDocument();
+    expect(within(column).getByText('read only: the archive stays as it is')).toBeInTheDocument();
+    const chatReads = request.mock.calls
+      .filter(([, path]) => String(path).endsWith('/chat'))
+      .map(([method, path]) => `${method} ${path}`);
+    // By the epic, never by its project or a plan of it.
+    expect(chatReads).toEqual(['GET /api/v1/epics/relay-hardening/chat']);
+
+    // Hidden, the focus goes to the page's chat act: the address opened this chat, no act did.
+    await fireEvent.click(within(column).getByRole('button', { name: 'Hide the chat' }));
+    await waitFor(() => expect(screen.queryByTestId('side-column')).toBeNull());
+    expect(get(runtimeStore).chatOpen).toBe(false);
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('action-chat')));
   });
 
   it('answers a message in an ended epic’s chat and shows the reply', async () => {
@@ -2410,10 +2465,12 @@ describe('EpicView component', () => {
     await waitFor(() => expect(get(runtimeStore).currentEpicResource?.epic_id).toBe('relay-v2'));
     expect(await screen.findByTestId('chat')).toBeInTheDocument();
 
-    // A's stream is released once, and the ended chat replaces the live column: the view itself
-    // subscribes to no live chat for B.
+    // A's stream is released once, and the chat about B's archive takes the side column: the view
+    // itself subscribes to no live chat for B.
     await waitFor(() => expect(released).toHaveBeenCalledTimes(1));
-    expect(screen.queryByTestId('side-column')).toBeNull();
+    expect(
+      await within(screen.getByTestId('side-column')).findByText('read only: the archive stays as it is'),
+    ).toBeInTheDocument();
     // The ended chat's own store follows B's stream, exactly once: the view opened no live one.
     expect(
       pathEvents.mock.calls.filter(([path]) => String(path).includes('/epics/relay-v2/events')),
@@ -2473,20 +2530,27 @@ describe('EpicView component', () => {
     // decides, not the running resource the failed read left on screen.
     deliver!('scope.ended');
 
-    // The ended chat replaces the live one, and the page never docks a column for it.
-    await waitFor(() => expect(screen.getByTestId('chat')).toBeInTheDocument());
-    expect(screen.queryByTestId('side-column')).toBeNull();
+    // The chat about the archive replaces the live one in the side column.
+    expect(
+      await within(screen.getByTestId('side-column')).findByText('read only: the archive stays as it is'),
+    ).toBeInTheDocument();
+    expect(screen.getAllByTestId('chat')).toHaveLength(1);
   });
 
-  it('releases the live chat store when a running epic ends while its chat is open', async () => {
+  it('keeps no live stream of an epic that ends while its chat is open', async () => {
     vi.spyOn(apiClient, 'getEpicProcess')
       .mockResolvedValueOnce(mockEpic)
       .mockResolvedValue({ ...mockEpic, state: 'ended' });
     vi.spyOn(apiClient, 'getEpicResource')
       .mockResolvedValueOnce(mockResource)
       .mockResolvedValue({ ...mockResource, state: 'ended', terminal_reason: 'completed' });
-    const released = vi.fn();
-    const pathEvents = vi.spyOn(apiClient, 'subscribePathEvents').mockReturnValue(released);
+    // One release per stream, in the order the streams were opened: the live chat's is the first.
+    const releases: Array<ReturnType<typeof vi.fn>> = [];
+    const pathEvents = vi.spyOn(apiClient, 'subscribePathEvents').mockImplementation(() => {
+      const release = vi.fn();
+      releases.push(release);
+      return release;
+    });
     vi.spyOn(apiClient, 'request').mockImplementation((_method, path) => {
       const target = String(path);
       if (target.endsWith('/chat')) {
@@ -2512,17 +2576,23 @@ describe('EpicView component', () => {
     runtimeStore.update((state) => ({ ...state, chatOpen: true, chatTurn: null }));
 
     render(EpicView);
-    expect(await screen.findByTestId('chat')).toBeInTheDocument();
+    const column = await screen.findByTestId('side-column');
+    expect(await within(column).findByTestId('chat')).toBeInTheDocument();
+    expect(within(column).queryByText('read only: the archive stays as it is')).toBeNull();
     expect(pathEvents).toHaveBeenCalledTimes(1);
-    expect(pathEvents.mock.results[0]?.value).toBe(released);
 
     deliver!('scope.ended');
 
-    // The ended chat replaces the live panel, and the page releases its store: the stream the
-    // running epic opened no longer serves a visible purpose, and it is closed once.
-    await waitFor(() => expect(screen.getByTestId('chat')).toBeInTheDocument());
-    await waitFor(() => expect(screen.queryByTestId('side-column')).toBeNull());
-    await waitFor(() => expect(released).toHaveBeenCalledTimes(1));
+    // The chat about the archive takes the live chat's place in the side column, and the page
+    // releases the store it held: the stream the running epic's chat opened is closed, once, and
+    // the one stream that is open then is the archive chat's own.
+    expect(
+      await within(screen.getByTestId('side-column')).findByText('read only: the archive stays as it is'),
+    ).toBeInTheDocument();
+    await waitFor(() => expect(releases[0]).toHaveBeenCalledTimes(1));
+    expect(pathEvents).toHaveBeenCalledTimes(2);
+    expect(releases[1]).not.toHaveBeenCalled();
+    expect(get(runtimeStore).chatOpen).toBe(true);
   });
 
   describe('Up link at every width and parent isolation (PLAN-209 D3)', () => {
