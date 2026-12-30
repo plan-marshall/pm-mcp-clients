@@ -790,7 +790,7 @@ public class ScenarioLoader {
                 if (byCommit.put(commit.sha(), new DecodedCapture(answer, contents, Map.of())) != null) {
                     throw new ScenarioValidationException(scenario, null,
                             "facts.runtime." + FIXTURE_PLAN_CHANGES,
-                            "the changes of " + captured.planId() + " name the commit " + commit.sha()
+                            changesOf(captured) + " name the commit " + commit.sha()
                                     + " twice");
                 }
             }
@@ -819,7 +819,7 @@ public class ScenarioLoader {
                 .findFirst()
                 .orElseThrow(() -> new ScenarioValidationException(scenario, null,
                         "facts.runtime." + FIXTURE_PLAN_CHANGES,
-                        "the changes of " + captured.planId() + " name the commit " + sha
+                        changesOf(captured) + " name the commit " + sha
                                 + ", which is none of the commits of its list"));
     }
 
@@ -868,7 +868,7 @@ public class ScenarioLoader {
      */
     private static Map<String, PlanChangeFile> readContents(Map<String, Object> entry,
             PlanChangesCaptured captured, String scenario) {
-        requireWithinTheBound(captured, "the changes of " + captured.planId() + " list ", scenario);
+        requireWithinTheBound(captured, changesOf(captured) + " list ", scenario);
         requirePathOrder(captured, scenario);
         var contents = new LinkedHashMap<String, PlanChangeFile>();
         if (entry.containsKey(FIXTURE_CONTENTS)) {
@@ -876,6 +876,14 @@ public class ScenarioLoader {
         }
         requireContentsForEveryFile(captured, contents, scenario);
         return contents;
+    }
+
+    /**
+     * @param captured the captured answer of a plan
+     * @return how a refusal about the plan's changes starts
+     */
+    private static String changesOf(PlanChangesCaptured captured) {
+        return "the changes of " + captured.planId();
     }
 
     /**
@@ -955,7 +963,7 @@ public class ScenarioLoader {
     private static String changeDisagreement(PlanChangesCaptured captured, ChangeSize declared) {
         var listed = captured.totals();
         if (!captured.truncated()) {
-            return "the changes of " + captured.planId() + " do not add up to the plan's size of change:"
+            return changesOf(captured) + " do not add up to the plan's size of change:"
                     + " files " + listed.files() + "/" + declared.files()
                     + ", insertions " + listed.insertions() + "/" + declared.insertions()
                     + ", deletions " + listed.deletions() + "/" + declared.deletions()
@@ -1464,7 +1472,7 @@ public class ScenarioLoader {
             if (!agreesWith(captured, announced.size())) {
                 var totals = captured.totals();
                 throw new ScenarioValidationException(scenario, stateId, field,
-                        "the changes of " + captured.planId()
+                        changesOf(captured)
                                 + " do not add up to the size the announcement names:"
                                 + " files " + totals.files()
                                 + (captured.truncated() ? " (+" + captured.filesOmitted() + " omitted)" : "")
