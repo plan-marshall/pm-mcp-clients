@@ -11,6 +11,7 @@ package de.planmarshall.operator.system;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -33,6 +34,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 @DisplayName("system --watch prints the view again as figures change (TE-209)")
 class SystemWatchD4Test {
@@ -76,9 +79,10 @@ class SystemWatchD4Test {
                             base.cleanup(), base.window(), base.project()).toMap());
     }
 
-    @Test
-    @DisplayName("a system.update event prints the snapshot again")
-    void watchPrintsOnUpdate() throws Exception {
+    @ParameterizedTest
+    @ValueSource(strings = {"system.metrics", "runtime.draining", "runtime.drain_withdrawn"})
+    @DisplayName("an event the runtime sends for the figures prints the snapshot again (CR2-281)")
+    void watchPrintsOnTheRuntimesEvents(String eventName) throws Exception {
         var reads = new AtomicInteger();
         var first = snapshotJson("0.9.1");
         var second = snapshotJson("0.9.2");
@@ -87,7 +91,7 @@ class SystemWatchD4Test {
                 response.json(200, reads.getAndIncrement() == 0 ? first : second);
             } else if ("/api/v1/events".equals(request.target())) {
                 try (var stream = response.events(200)) {
-                    stream.send("system.update", "{}");
+                    stream.send(eventName, "{}");
                 }
             } else {
                 response.send(404, null, "");
@@ -103,6 +107,59 @@ class SystemWatchD4Test {
                             () -> assertEquals(0, code, text + err.toString()),
                             () -> assertTrue(text.contains("0.9.1"), text),
                             () -> assertTrue(text.contains("0.9.2"), text),
+                            () -> assertTrue(text.contains("Watching: printed again when it changes. Ctrl+C ends it."),
+                                                text),
                             () -> assertTrue(reads.get() >= 2, "reads: " + reads.get()));
+    }
+
+    @Test
+    @DisplayName("a stream that cannot be opened is a refusal on stderr with exit 1, never a silent end (CC-073)")
+    void watchRefusesWithoutAStream() throws Exception {
+        var first = snapshotJson("0.9.1");
+        fixture.start((request, response) -> {
+            if (request.target().startsWith("/api/v1/system")) {
+                response.json(200, first);
+            } else {
+                response.send(503, null, "");
+            }
+        });
+        var env = fixture.environment();
+        var context = new OperatorContext(env, tempDir, true, ClientEnvironment.capture(env));
+
+        int code = PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), "system", "--watch");
+
+        assertAll(
+                            () -> assertEquals(1, code, out.toString() + err),
+                            () -> assertFalse(err.toString().isBlank(), "the refusal is said: " + out));
+    }
+
+    @Test
+    @DisplayName("a runtime that does not answer the watch is a refusal on stderr with exit 1, never 'not running'"
+                        + " with exit 0")
+    void watchRefusesWhenTheRuntimeDoesNotAnswer() {
+        // The record names a live process, and nothing listens where the watch opens its stream.
+        var env = fixture.environment();
+        var context = new OperatorContext(env, tempDir, true, ClientEnvironment.capture(env));
+
+        int code = PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), "system", "--watch");
+
+        assertAll(
+                            () -> assertEquals(1, code, out.toString() + err),
+                            () -> assertFalse(err.toString().isBlank(), "the refusal is said: " + out),
+                            () -> assertEquals("", out.toString()));
+    }
+
+    @Test
+    @DisplayName("without --watch, a runtime that does not answer is said as not running, with exit 0")
+    void printSaysNotRunningWhenTheRuntimeDoesNotAnswer() {
+        var env = fixture.environment();
+        var context = new OperatorContext(env, tempDir, true, ClientEnvironment.capture(env));
+
+        int code = PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), "system");
+
+        assertAll(
+                            () -> assertEquals(0, code, out.toString() + err),
+                            () -> assertTrue(out.toString().contains("The runtime is not running."), out.toString()),
+                            () -> assertEquals("", err.toString()));
     }
 }

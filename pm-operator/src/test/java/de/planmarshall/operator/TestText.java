@@ -18,6 +18,9 @@ public final class TestText {
 
     private static final Pattern SGR = Pattern.compile("\u001b\\[[0-9;]*m");
 
+    /** The opening and the closing sequence of a terminal hyperlink (OSC 8). */
+    private static final Pattern LINK = Pattern.compile("\u001b]8;;[^\u001b\u0007]*(?:\u001b\\\\|\u0007)");
+
     private TestText() {
     }
 
@@ -36,6 +39,14 @@ public final class TestText {
      */
     public static String unwrapped(String text) {
         return text.replaceAll("\\s+", " ");
+    }
+
+    /**
+     * @param text the rendered text
+     * @return the text with every terminal hyperlink (OSC 8) reduced to its label
+     */
+    public static String unlinked(String text) {
+        return LINK.matcher(text).replaceAll("");
     }
 
     /**

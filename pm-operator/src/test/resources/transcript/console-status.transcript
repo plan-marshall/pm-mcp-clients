@@ -5,9 +5,6 @@ pm-mcpd 0.1.0-SNAPSHOT running · web off · 7 unread reports
 pm › status
 runtime   running
 version   0.1.0-SNAPSHOT
-pid       none
 listener  unix
-socket    none
-started   none
 web       none
 pm › exit

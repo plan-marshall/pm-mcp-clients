@@ -16,12 +16,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
+import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.stream.Collectors;
 
+import de.planmarshall.api.display.Display;
 import de.planmarshall.api.report.PlanCompletionReport;
-import de.planmarshall.api.report.ReportItem;
 import de.planmarshall.operator.tui.TuiRow;
 
 import org.junit.jupiter.api.DisplayName;
@@ -151,7 +152,7 @@ class PlanCompletionLevelTest {
         var level = new PlanCompletionLevel(PlanCompletionReport.fromJson(minimal));
         var text = level.rows("en").stream().map(TuiRow::line).collect(Collectors.joining("\n"));
         assertAll(
-                            () -> assertTrue(text.contains(ReportItem.formatTime(endedAt)), text),
+                            () -> assertTrue(text.contains(Display.time("en", endedAt, Display.TimeStyle.SHORT, Clock.systemDefaultZone())), text),
                             () -> assertTrue(text.contains("5 min"), text),
                             () -> assertFalse(text.contains("Deliverables"), text),
                             () -> assertFalse(text.contains("Decisions"), text),

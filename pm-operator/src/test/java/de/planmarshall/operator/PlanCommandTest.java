@@ -24,6 +24,8 @@ import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -36,6 +38,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.jline.terminal.impl.DumbTerminal;
 
 import de.planmarshall.api.MachinePaths;
+import de.planmarshall.api.display.Display;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.testsupport.FakeRuntimeServer;
 import de.planmarshall.api.testsupport.RuntimeFixture;
@@ -51,6 +54,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 @DisplayName("PlanCommand")
 @EnableGeneratorController
@@ -200,6 +204,222 @@ class PlanCommandTest {
 
     private static String plain(String line) {
         return line.replaceAll("\u001b\\[[0-9;]*m", "");
+    }
+
+    @Nested
+    @DisplayName("the printed plan and its report say words, not wire values (PLAN-UI3-15)")
+    class PrintedWords {
+
+        private final String planId = "plan-" + Generators.letterStrings(4, 8).next().toLowerCase();
+
+        private String tree() {
+            return """
+                                {"plan_id":"%s","current_phase":"execute","phase_state":"waiting_for_operator",
+                                 "nodes":[
+                                   {"node_id":"n1","title":"alpha","kind":"state","state":"done","sub_nodes":[],"leaf_tasks":[]},
+                                   {"node_id":"n2","title":"beta","kind":"state","state":"waiting_for_operator","sub_nodes":[],
+                                    "leaf_tasks":[{"task_id":"TASK-1","role":"tester","status":"running"}]},
+                                   {"node_id":"n3","title":"gamma","kind":"state","state":"not_taken","sub_nodes":[],"leaf_tasks":[]},
+                                   {"node_id":"n4","title":"delta","kind":"state","state":"running","sub_nodes":[],"leaf_tasks":[]}]}
+                                """.formatted(planId);
+        }
+
+        private String completion(String members) {
+            return "{\"plan_id\":\"" + planId + "\",\"outcome\":\"merged\"," + members + "}";
+        }
+
+        @Test
+        @DisplayName("the tree says 'waiting' and 'not taken', never a wire name (CR2-090)")
+        void treeSaysWords() throws Exception {
+            serve("/api/v1/plans/" + planId + "/process", tree());
+
+            int code = execute("plan", planId, "--print", "--all");
+            var output = plain(out.toString());
+
+            assertAll(
+                                () -> assertEquals(0, code, err.toString()),
+                                () -> assertTrue(output.contains("waiting   beta"), output),
+                                () -> assertTrue(output.contains("not taken gamma"), output),
+                                () -> assertTrue(output.contains(planId + " \u00b7 execute \u00b7 waiting for you"), output),
+                                () -> assertFalse(output.contains("_"), output));
+        }
+
+        @Test
+        @DisplayName("the German tree says its states in German (CR2-118)")
+        void treeSaysGermanWords() throws Exception {
+            serve("/api/v1/plans/" + planId + "/process", tree());
+
+            int code = executeWithLocale("de", "plan", planId, "--print", "--all");
+            var output = plain(out.toString());
+
+            assertAll(
+                                () -> assertEquals(0, code, err.toString()),
+                                () -> assertTrue(output.contains("fertig"), output),
+                                () -> assertTrue(output.contains("l\u00e4uft"), output),
+                                () -> assertFalse(output.contains(" done "), output),
+                                () -> assertFalse(output.contains(" running "), output));
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @ValueSource(strings = {"en", "de"})
+        @DisplayName("the state column is as wide as the longest cell the tree prints: a repeated node and a task that"
+                            + " waits for a slot move no title (CR2-044)")
+        void stateColumnHoldsItsLongestCell(String locale) throws Exception {
+            var first = "N" + Generators.letterStrings(6, 9).next();
+            var second = "N" + Generators.letterStrings(6, 9).next();
+            var third = "N" + Generators.letterStrings(6, 9).next();
+            var waitingTask = "TASK-" + Generators.integers(100, 499).next();
+            var runningTask = "TASK-" + Generators.integers(500, 999).next();
+            var runs = Generators.integers(10, 99).next();
+            serve("/api/v1/plans/" + planId + "/process", """
+                                {"plan_id":"%s","current_phase":"execute","phase_state":"running",
+                                 "nodes":[
+                                   {"node_id":"n1","title":"%s","kind":"state","state":"done","run_count":%d,
+                                    "sub_nodes":[],"leaf_tasks":[]},
+                                   {"node_id":"n2","title":"%s","kind":"state","state":"running","sub_nodes":[],
+                                    "leaf_tasks":[{"task_id":"%s","role":"tester","status":"waits_slot"},
+                                                  {"task_id":"%s","role":"tester","status":"running"}]},
+                                   {"node_id":"n3","title":"%s","kind":"state","state":"planned","sub_nodes":[],
+                                    "leaf_tasks":[]}]}
+                                """.formatted(planId, first, runs, second, waitingTask, runningTask, third));
+
+            int code = executeWithLocale(locale, "plan", planId, "--print", "--all");
+            var lines = plain(out.toString()).lines().toList();
+            var nodeStarts = new ArrayList<Integer>();
+            for (var title : List.of(first, second, third)) {
+                nodeStarts.add(lines.stream().mapToInt(line -> line.indexOf(" " + title)).filter(start -> start > 0)
+                                    .findFirst().orElse(-1));
+            }
+            var taskStarts = new ArrayList<Integer>();
+            for (var task : List.of(waitingTask, runningTask)) {
+                taskStarts.add(lines.stream().mapToInt(line -> line.indexOf(" " + task + " (")).filter(start -> start > 0)
+                                    .findFirst().orElse(-1));
+            }
+
+            assertAll(
+                                () -> assertEquals(0, code, err.toString()),
+                                () -> assertTrue(nodeStarts.getFirst() > 0 && taskStarts.getFirst() > 0, out.toString()),
+                                () -> assertEquals(1, nodeStarts.stream().distinct().count(), out.toString()),
+                                () -> assertEquals(1, taskStarts.stream().distinct().count(), out.toString()),
+                                () -> assertEquals(nodeStarts.getFirst() + 2, taskStarts.getFirst(),
+                                                    "a task stands one level below its node, in the same columns: " + out));
+        }
+
+        @Test
+        @DisplayName("a decision is its id and question, and below them the answer with who gave it and where (CR2-286)")
+        void decisionNamesItsAnswer() throws Exception {
+            var answer = "Rebase " + Generators.letterStrings(4, 8).next();
+            var device = Generators.letterStrings(4, 8).next();
+            serve("/api/v1/plans/" + planId + "/completion", completion("""
+                                "decisions":[
+                                  {"id":"Q-4","question":"Which base?","answer":"%s","by":"operator","channel":"web","device":"%s"},
+                                  {"id":"Q-5","question":"Which test?","answer":"The fast one","by":"operator","channel":"cli"},
+                                  {"id":"Q-6","question":"Keep it?","answer":"Yes","by":"delegated"}]
+                                """.formatted(answer, device)));
+
+            int code = execute("plan", "report", planId);
+            var lines = out.toString().lines().map(String::strip).toList();
+
+            assertAll(
+                                () -> assertEquals(0, code, err.toString()),
+                                () -> assertTrue(lines.contains("Q-4 Which base?"), out.toString()),
+                                () -> assertTrue(lines.contains(answer + " \u00b7 you, the web app (" + device + ")"),
+                                                    out.toString()),
+                                () -> assertTrue(lines.contains("The fast one \u00b7 you, the console"), out.toString()),
+                                () -> assertTrue(lines.contains("Yes \u00b7 left to the plan"), out.toString()));
+        }
+
+        @Test
+        @DisplayName("a German report without a pause says nothing of one, and a pause is 'pausiert' (CR2-276)")
+        void germanReportWithoutPause() throws Exception {
+            var times = "\"started_at\":\"2026-03-01T08:40:00Z\",\"ended_at\":\"2026-03-01T11:20:00Z\","
+                                + "\"duration_seconds\":9600,\"paused_seconds\":";
+            serve("/api/v1/plans/" + planId + "/completion", completion(times + "0"));
+
+            int code = executeWithLocale("de", "plan", "report", planId);
+            var without = out.toString();
+            fixture.close();
+            fixture = RuntimeFixture.create();
+            PmOperatorTest.writeLiveRecord(fixture);
+            out = new StringWriter();
+            serve("/api/v1/plans/" + planId + "/completion", completion(times + "1200"));
+            int pausedCode = executeWithLocale("de", "plan", "report", planId);
+
+            assertAll(
+                                () -> assertEquals(0, code, err.toString()),
+                                () -> assertEquals(0, pausedCode, err.toString()),
+                                () -> assertFalse(without.contains("von dir"), without),
+                                () -> assertFalse(without.contains("\u00b7 keine"), without),
+                                () -> assertTrue(out.toString().contains("\u00b7 20 min von dir pausiert"), out.toString()));
+        }
+
+        @Test
+        @DisplayName("the head says when the plan ended as the moment, in the interface language (CR2-270)")
+        void headSaysTheMoment() throws Exception {
+            var ended = Instant.now().minus(Duration.ofDays(20 + Generators.integers(0, 40).next()));
+            serve("/api/v1/plans/" + planId + "/completion", completion("\"ended_at\":\"" + ended + "\""));
+
+            int code = executeWithLocale("de", "plan", "report", planId);
+            var head = out.toString().lines().findFirst().orElse("");
+
+            assertAll(
+                                () -> assertEquals(0, code, err.toString()),
+                                () -> assertFalse(head.contains("d ago"), head),
+                                () -> assertTrue(head.endsWith(Display.time("de", ended, Display.TimeStyle.SHORT,
+                                                    Clock.systemDefaultZone())), head));
+        }
+
+        @Test
+        @DisplayName("a plan that ended without a deliverable names no phase the runtime did not serve (CR2-266)")
+        void noDeliverablesNamesNoPhase() throws Exception {
+            serve("/api/v1/plans/" + planId + "/completion", completion("\"deliverables\":[]"));
+
+            int code = execute("plan", "report", planId);
+
+            assertAll(
+                                () -> assertEquals(0, code, err.toString()),
+                                () -> assertTrue(out.toString().contains("no deliverables yet"), out.toString()),
+                                () -> assertFalse(out.toString().contains("refine"), out.toString()));
+        }
+
+        @Test
+        @DisplayName("the token section labels its total, separates the waste from its share and words the coverage (CR2-111, CR2-268)")
+        void tokenSectionIsWorded() throws Exception {
+            startCompletionReportFixture();
+
+            int code = execute("plan", "report", "fix-relay", "--tokens");
+            var lines = out.toString().lines().map(String::strip).toList();
+
+            assertAll(
+                                () -> assertEquals(0, code, err.toString()),
+                                () -> assertTrue(lines.stream().anyMatch(line -> line.startsWith("Tokens ")
+                                                    && line.contains("412 k") && line.contains("2 h 40 min")), out.toString()),
+                                () -> assertTrue(lines.stream().anyMatch(line -> line.matches(
+                                                    "Waste\\s+52 k tokens \\(13 % of measured\\)")), out.toString()),
+                                () -> assertTrue(lines.stream().anyMatch(line -> line.matches(
+                                                                        "Coverage\\s+3 of 41 tasks not measured: their worker was terminated")),
+                                                    out.toString()));
+        }
+
+        @Test
+        @DisplayName("a component the harness did not report reads 'not reported', never 0 (CR2-269)")
+        void componentNotReported() throws Exception {
+            serve("/api/v1/plans/" + planId + "/completion", completion("""
+                                "tokens":{"total":38000,"input":35000,"output":3000,"floor":false,
+                                  "coverage":{"total_tasks":1,"unmeasured":0,"workers":1,"models":1},
+                                  "by_phase":[{"name":"refine","total":38000,"input":35000,"output":3000,"floor":false,
+                                    "unmeasured":0,"components":{"input":25000,"cache_read":10000,"output":2500}}]}
+                                """));
+
+            int code = execute("plan", "report", planId, "--tokens", "--components");
+            var output = out.toString();
+
+            assertAll(
+                                () -> assertEquals(0, code, err.toString()),
+                                () -> assertTrue(output.contains("cache read 10 k"), output),
+                                () -> assertTrue(output.contains("cache write not reported"), output),
+                                () -> assertTrue(output.contains("reasoning not reported"), output));
+        }
     }
 
     private void serve(String path, String body) throws IOException {
@@ -514,8 +734,8 @@ class PlanCommandTest {
         assertAll(
                             () -> assertEquals(0, code, err.toString()),
                             () -> assertTrue(output.contains(planId + " · execute · running"), output),
-                            // a task at work is `executing` and draws the running glyph (16-plan-view.adoc#full-screen-leaf)
-                            () -> assertTrue(output.contains("▶ executing " + taskId + " (implement)"), output),
+                            // a task at work draws the running glyph and says the plan view's word, not the wire's
+                            () -> assertTrue(output.contains("▶ running   " + taskId + " (implement)"), output),
                             () -> assertTrue(server.requests().stream()
                                                                     .noneMatch(request -> ("/api/v1/plans/" + planId).equals(request.target())),
                                                 server.requests().toString())
@@ -634,10 +854,13 @@ class PlanCommandTest {
         void decisionsByTheirRecord() throws Exception {
             var output = render();
             assertAll(
-                                () -> assertTrue(output.contains("(left to the plan)"), output),
-                                () -> assertTrue(output.contains("Q-2 (a quorum)"), output),
-                                () -> assertTrue(output.contains("Q-3 (withdrawn)"), output),
-                                () -> assertTrue(output.contains("Q-4 (you, web)"), output),
+                                () -> assertTrue(output.lines().anyMatch(line -> "left to the plan".equals(line.strip())),
+                                                    output),
+                                () -> assertTrue(output.contains("Q-2" + System.lineSeparator()), output),
+                                () -> assertTrue(output.lines().anyMatch(line -> "a quorum".equals(line.strip())), output),
+                                () -> assertTrue(output.lines().anyMatch(line -> "withdrawn".equals(line.strip())), output),
+                                () -> assertTrue(output.lines().anyMatch(line -> "you, the web app".equals(line.strip())),
+                                                    output),
                                 () -> assertFalse(output.contains("delegated"), output));
         }
 
@@ -656,7 +879,8 @@ class PlanCommandTest {
 
             assertAll(
                                 () -> assertEquals(0, code, err.toString()),
-                                () -> assertTrue(out.toString().contains("Q-9 (du)"), out.toString()),
+                                () -> assertTrue(out.toString().lines().anyMatch(line -> "du".equals(line.strip())),
+                                                    out.toString()),
                                 () -> assertFalse(out.toString().contains("(you)"), out.toString()));
         }
 

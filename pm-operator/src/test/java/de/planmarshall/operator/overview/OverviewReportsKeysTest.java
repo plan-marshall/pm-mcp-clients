@@ -461,8 +461,8 @@ class OverviewReportsKeysTest {
         }
 
         @Test
-        @DisplayName("a plan the runtime does not serve opens the epic of the report instead")
-        void refusedPlanOpensTheEpic() throws Exception {
+        @DisplayName("a plan the runtime does not serve is refused: the epic is not opened in its place and the report stays unread (CR2-267)")
+        void refusedPlanKeepsTheReport() throws Exception {
             extraReports.add(report("rep-revised", ",\"plan_id\":\"" + plan + "\",\"epic_id\":\"" + epic + "\"",
                                 "plan.revised"));
             serveEpic();
@@ -471,8 +471,9 @@ class OverviewReportsKeysTest {
 
             keys.handle(TuiKeyAction.OPEN);
 
-            assertEquals(TuiLevel.Kind.EPIC, app.stack().level().kind());
-            assertEquals(List.of("POST /api/v1/reports/rep-revised/read {}"), calls);
+            assertEquals(TuiLevel.Kind.REPORTS, app.stack().level().kind());
+            assertEquals(NOT_FOUND_REFUSAL, statusLine());
+            assertEquals(List.of(), calls);
         }
 
         @Test

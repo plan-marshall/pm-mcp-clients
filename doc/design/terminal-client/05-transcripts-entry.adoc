@@ -266,8 +266,11 @@ pm !1 › config roles --project .
 Roles · project pm-mcp-clients · Give every role a harness and a model
 …
 pm !1 › questions
-  Q-007   fix-relay   The change conflicts with main in RelayServer.java.
-       recommended: Rebase onto main        waiting since 14:34
+Open questions · 1
+  Q-007  plan fix-relay  execute · blocks the plan · can be undone
+         "The change conflicts with main in RelayServer.java."
+         recommended: Rebase onto main   waiting since 14:34
+Answer one: answer <id>
 pm !1 › answer Q-007
 Question Q-007 · plan fix-relay · phase 5 execute · blocks the plan
   The change conflicts with main in RelayServer.java.
@@ -323,14 +326,20 @@ pm !1 ›
 ! Decide Q-004  Which workstream goes first? · blocks the epic · 1) the store first  →  answer storage-v2/Q-004
 ! Restart  session-log · the worker has not reported for 30 minutes  →  plan session-log
 pm !4 › questions
-  Q-007                fix-relay     The change conflicts with main in RelayServer.java.
-                       recommended: Rebase onto main             waiting since 14:34
-  storage-v2/Q-004     storage-v2    Which workstream goes first?
-                       recommended: the store first              waiting since 14:50
-  WR-2                 fix-relay     waiver request: ci_check:integration-tests
-                                                                  waiting since 13:10
+Open questions · 3
+  Q-007             plan fix-relay    execute · blocks the plan · can be undone
+                    "The change conflicts with main in RelayServer.java."
+                    recommended: Rebase onto main   waiting since 14:34
+  storage-v2/Q-004  epic storage-v2   outline · blocks the epic · can be undone
+                    "Which workstream goes first?"
+                    recommended: the store first   waiting since 14:50
+  WR-2              plan fix-relay    waiver request: CI check · integration-tests
+                    "The test needs a second machine the CI does not have."   waiting since 13:10
+Answer one: answer <id>
 pm !4 ›
 ----
+
+* The list is titled with its count alone (`operator.questions.open_pending`, `operator.questions.waivers_pending` when it holds waiver requests only). The id and the scope are columns as wide as their longest cell, so a waiver request and a question stand in the same columns and every later line starts below the scope. The scope is said in the interface language from the decision's scope and name, never from the runtime's English subject (`Plan fix-relay`, `Einrichtung von pm-mcp-clients`). `waiting since` names the moment by the rule of the short time, so another day reads `16 Oct, 16:02` and never a bare clock time. The list ends with the command that answers one (`operator.questions.answer_hint`; outside the console `Answer one: pm-operator answer <id>`).
 
 * Each notice names the command that opens it (xref:04-console.adoc#pushed[The Console, Pushed], the table of the kinds); `Q-004` is open in another scope too, so the console prints its full form.
 

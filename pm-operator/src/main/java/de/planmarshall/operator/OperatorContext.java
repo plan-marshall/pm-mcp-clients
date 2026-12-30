@@ -466,7 +466,8 @@ public final class OperatorContext {
     /**
      * @return the innermost scoped terminal, or {@code null} when no scope is set
      */
-    private @Nullable Terminal scopedTerminal() {
+    @Nullable
+    Terminal scopedTerminal() {
         synchronized (scopedTerminals) {
             return scopedTerminals.peek();
         }
