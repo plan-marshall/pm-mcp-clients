@@ -221,6 +221,8 @@ On the operator's word ("yes"). Nine read-only sub-agents located 776 findings i
 - 2026-12-30 — The operator: "for the runbook, consider deccomposing the plans again ,saying at most 6 deliverables (sof-cap). If necessary create additional plan". Ten specs divided, nine plans added (PLAN-UI3-28 to -36). Deliverables moved whole; what other plans wait for went into plans of their own that run early (-29, -36), the code audit's findings into plans that follow the one that changes the same views.
 - 2026-12-30 — From the landing of PLAN-UI3-4, decided by the orchestrator (all above 69): what gave way is counted over every missing position, on one line (90, the contract); an item without a `disposition` is open in both clients (80, Java and core's record); a recorded wait that is open speaks before an unrecorded one, as built, and `time.adoc` gets the exception (80); an unknown prune reason stays as each client shows it (75). The findings are in PLAN-UI3-8, -28, -29, -32 and -36; no plan was added.
 - 2026-12-30 — From the document review #1072: the id of an added harness is `harness_id` in form and state, with PLAN-UI3-21 (90). The device of an answer stood in PLAN-UI3-29 already.
+- 2026-12-31 — The operator: "For the next plans: use the opencode form (- instead of :)". Every plan emitted from now on goes out as `/plan-marshall-runbook-lane plan=<spec>`; the staged specs follow. PLAN-UI3-7 was emitted in the older form just before.
+- 2026-12-31 — The operator: "yes" to drafting the asks to core and to the daemon as one request each. Both are shown before anything is sent.
 
 ## Open Defects
 
