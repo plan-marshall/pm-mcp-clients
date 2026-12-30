@@ -243,8 +243,8 @@ describe('the catalogue carries every text of the package', () => {
       'onboard.entry.step.plans',
       'onboard.mode.auto',
       'onboard.mode.guided',
-      'onboard.language.interface_label',
-      'onboard.language.model_label',
+      'onboard.language.choose.model_title',
+      'onboard.language.choose.terminal_other',
       'onboard.harness.choose.found',
       'onboard.harness.choose.action',
       'onboard.harness.choose.default_label',
@@ -670,7 +670,7 @@ describe('the catalogue carries the corrected strings of CC-F-05', () => {
     // run time, so only a named key keeps the raw id off the screen; the project onboarding draws
     // every consent answer through that label (PLAN-59 D5c).
     expect(en['onboard.link.yes_remember']).toBe("Yes, and don't ask again");
-    expect(de['onboard.link.yes_remember']).toBe('Ja, und nicht mehr fragen');
+    expect(de['onboard.link.yes_remember']).toBe('Ja, und nicht wieder fragen');
   });
 
   it('pins the German texts of the flow rail, the outline and the Flow / Outline switch', () => {

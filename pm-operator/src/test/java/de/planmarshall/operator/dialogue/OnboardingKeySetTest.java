@@ -109,7 +109,8 @@ class OnboardingKeySetTest {
                                                 "choose_again")),
                             Map.entry("store.unavailable", List.of("recheck", "choose_another", "choose_again")),
                             Map.entry("providers.failed", List.of("recheck", "fix_credential", "continue_without")),
-                            Map.entry("providers.credentials", List.of("continue_without")),
+                            // One act and the way back: no relation of its own beside them.
+                            Map.entry("providers.credentials", List.<String>of()),
                             Map.entry("roles.review", List.of("edit", "ask_steward", "reset_default", "speech")),
                             Map.entry("roles.reconfigure", List.of("speech")),
                             Map.entry("harness.add", List.of("edit")),

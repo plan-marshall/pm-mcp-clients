@@ -29,6 +29,10 @@ describe('ConsentScreen', () => {
       },
       links,
       busy: false,
+      declinedConsent: null,
+      harnessNames: {},
+      arrayField: () => [],
+      onDecline: onLink,
       linkBy: (...ids: string[]) => {
         for (const id of ids) {
           const found = links.find((link) => link.id === id);
@@ -53,20 +57,12 @@ describe('ConsentScreen', () => {
       { id: 'yes_remember', isPrimary: true },
       { id: 'no', isPrimary: false },
     ];
-    const { getByRole, getByTestId, container } = render(ConsentScreen, {
+    const { getByRole, container } = render(ConsentScreen, {
       props: { view: viewFor(onLink, links, () => PRIMARY_LABEL, 'transcribe_browser') },
     });
 
-    expect(container.querySelectorAll('input[type="radio"]')).toHaveLength(1);
-    await fireEvent.click(getByRole('button', { name: PRIMARY_LABEL }));
-    expect(onLink).toHaveBeenCalledWith('yes_remember', {
-      remember: true,
-      kind: 'transcribe_browser',
-      revision: 4,
-    });
-
-    onLink.mockClear();
-    await fireEvent.click(getByTestId('consent-remember'));
+    // One answer is no choice: the act names it, and no lone radio button stands beside it.
+    expect(container.querySelectorAll('input[type="radio"]')).toHaveLength(0);
     await fireEvent.click(getByRole('button', { name: PRIMARY_LABEL }));
     expect(onLink).toHaveBeenCalledWith('yes_remember', {
       remember: true,

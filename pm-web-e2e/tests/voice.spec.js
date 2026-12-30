@@ -86,7 +86,7 @@ async function allowMethods(
   await consent.locator('button.btn--primary').click();
   if (provider) {
     await expect(consent).toContainText('To openai (https://api.openai.example).');
-    await consent.getByTestId('consent-remember').check();
+    // A provider is allowed for later use only: one answer, so no choice is drawn.
     await consent.locator('button.btn--primary').click();
   }
   await expect(page.getByTestId('speech-line-status')).toHaveText(
