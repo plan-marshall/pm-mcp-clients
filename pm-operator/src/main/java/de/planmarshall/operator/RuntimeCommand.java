@@ -381,7 +381,8 @@ public final class RuntimeCommand implements Callable<Integer> {
                 throw new OperatorRefusedException("runtime stop --withdraw", response);
             }
             var err = spec.commandLine().getErr();
-            err.println(style.paint(Style.Role.DANGER, MessageCatalogue.format(locale, refusal, Map.of())));
+            err.println(style.paint(Style.Role.DANGER,
+                                OperatorStyle.refused(MessageCatalogue.format(locale, refusal, Map.of()))));
             err.flush();
             return PmOperator.EXIT_FAILURE;
         }

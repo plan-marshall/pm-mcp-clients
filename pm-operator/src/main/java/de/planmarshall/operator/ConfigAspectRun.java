@@ -252,7 +252,7 @@ final class ConfigAspectRun {
             err.flush();
             return outcome(source, PmOperator.EXIT_FAILURE);
         } catch (IOException _) {
-            err.println(MessageCatalogue.format(locale, "operator.config.aspect_failed", Map.of(ASPECT, aspect)));
+            err.println(OperatorStyle.refused(MessageCatalogue.format(locale, "operator.config.aspect_failed", Map.of(ASPECT, aspect))));
             err.flush();
             return outcome(source, PmOperator.EXIT_FAILURE);
         }

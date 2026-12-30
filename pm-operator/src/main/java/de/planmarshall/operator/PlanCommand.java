@@ -553,8 +553,8 @@ public final class PlanCommand implements Callable<Integer> {
 
     private int noSuchFile(String locale) {
         var err = spec.commandLine().getErr();
-        err.println(MessageCatalogue.format(locale, "plan.changes.file_not_found",
-                            Map.of("path", OutputSafety.stripControlSequences(changesFile))));
+        err.println(OperatorStyle.refused(MessageCatalogue.format(locale, "plan.changes.file_not_found",
+                            Map.of("path", OutputSafety.stripControlSequences(changesFile)))));
         err.flush();
         return 1;
     }
@@ -1339,8 +1339,8 @@ public final class PlanCommand implements Callable<Integer> {
                     // Ignore unparseable 409 body
                 }
                 var err = spec.commandLine().getErr();
-                err.println(MessageCatalogue.format(context.locale(), "operator.reports.not_ended",
-                                    Map.of("plan", planId, KEY_STATE, stateWord(context.locale(), state))));
+                err.println(OperatorStyle.refused(MessageCatalogue.format(context.locale(), "operator.reports.not_ended",
+                                    Map.of("plan", planId, KEY_STATE, stateWord(context.locale(), state)))));
                 err.flush();
                 return 1;
             }
@@ -1923,7 +1923,7 @@ public final class PlanCommand implements Callable<Integer> {
                 // A change another client overtook is refused: its line goes to stderr.
                 out.flush();
                 var err = spec.commandLine().getErr();
-                err.println(MessageCatalogue.format(locale, "common.conflict.changed", Map.of(KEY_VALUE, current)));
+                err.println(OperatorStyle.refused(MessageCatalogue.format(locale, "common.conflict.changed", Map.of(KEY_VALUE, current))));
                 err.flush();
                 return 1;
             }
@@ -1973,13 +1973,15 @@ public final class PlanCommand implements Callable<Integer> {
             out.flush();
             var err = spec.commandLine().getErr();
             var reason = choiceReason(aspect, value);
+            var coded = refusal != null && refusal.code() != null;
             if (reason != null) {
-                err.println(reason);
+                // The refusal's own three lines carry the mark where the runtime sent a code.
+                err.println(coded ? reason : OperatorStyle.refused(reason));
             }
-            if (refusal != null && refusal.code() != null) {
+            if (coded) {
                 RefusalRenderer.render(err, context.locale(), refusal);
             } else if (reason == null) {
-                err.println(neutralLine(aspect, value));
+                err.println(OperatorStyle.refused(neutralLine(aspect, value)));
             }
             err.flush();
             return 1;

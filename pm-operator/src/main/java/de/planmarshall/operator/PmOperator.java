@@ -506,7 +506,7 @@ public final class PmOperator implements Callable<Integer> {
             params.put("act", act);
             RefusalRenderer.renderParts(err, context.locale(), OperatorStyle.of(context, null), refusalKey, params);
         } else {
-            err.println(act + ": " + message);
+            err.println(OperatorStyle.refused(act + ": " + message));
             err.flush();
         }
         return refusal.exitCode();
@@ -547,7 +547,7 @@ public final class PmOperator implements Callable<Integer> {
         if (machineReadable) {
             RefusalRenderer.renderJsonFault(err, message);
         } else {
-            err.println(command.getCommandName() + ": " + message);
+            err.println(OperatorStyle.refused(command.getCommandName() + ": " + message));
             err.flush();
         }
         return EXIT_FAILURE;

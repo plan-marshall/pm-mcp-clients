@@ -123,7 +123,7 @@ public final class ProjectSelector {
             if (!mayAsk(context, current)) {
                 // A machine-readable run never opens the selector: a choice would be human text beside
                 // (or instead of) the one document, so it stops here like a run given --no-input.
-                err.println(MessageCatalogue.format(locale, "operator.projects.select.no_input", Map.of()));
+                err.println(OperatorStyle.refused(MessageCatalogue.format(locale, "operator.projects.select.no_input", Map.of())));
                 err.flush();
                 return Outcome.stopping(NEEDS_INPUT_CODE);
             }
@@ -134,7 +134,7 @@ public final class ProjectSelector {
             if (projects.isEmpty()) {
                 // Nothing to choose stops the verb with a failure: its line goes to stderr like the
                 // selector's other refusals.
-                err.println(MessageCatalogue.format(locale, "project.explorer.empty", Map.of()));
+                err.println(OperatorStyle.refused(MessageCatalogue.format(locale, "project.explorer.empty", Map.of())));
                 err.flush();
                 return Outcome.stopping(FAILURE_CODE);
             }
@@ -319,7 +319,7 @@ public final class ProjectSelector {
     private static Outcome selectPlan(OperatorContext context, PrintWriter out, PrintWriter err, String[] args,
                         String locale, boolean machineReadable, @Nullable LineReader reader) {
         if (machineReadable || !context.isInteractiveTerminal() || List.of(args).contains("--no-input")) {
-            err.println(MessageCatalogue.format(locale, "operator.plan.select.no_input", Map.of()));
+            err.println(OperatorStyle.refused(MessageCatalogue.format(locale, "operator.plan.select.no_input", Map.of())));
             err.flush();
             return Outcome.stopping(NEEDS_INPUT_CODE);
         }
@@ -329,7 +329,7 @@ public final class ProjectSelector {
             return Outcome.stopping(FAILURE_CODE);
         }
         if (plans.isEmpty()) {
-            err.println(MessageCatalogue.format(locale, "operator.plan.select.empty", Map.of()));
+            err.println(OperatorStyle.refused(MessageCatalogue.format(locale, "operator.plan.select.empty", Map.of())));
             err.flush();
             return Outcome.stopping(FAILURE_CODE);
         }
@@ -368,7 +368,7 @@ public final class ProjectSelector {
             }
             return plans.stream().filter(plan -> plan.project().equalsIgnoreCase(projectFilter)).toList();
         } catch (IOException failure) {
-            err.println(OutputSafety.stripControlSequences(OperatorRefusedException.screenText(failure, locale)));
+            err.println(OperatorStyle.refused(OutputSafety.stripControlSequences(OperatorRefusedException.screenText(failure, locale))));
             err.flush();
             return null;
         }
@@ -428,7 +428,7 @@ public final class ProjectSelector {
             try {
                 terminal = context.createTerminal();
             } catch (IOException _) {
-                err.println(MessageCatalogue.format(locale, "operator.plan.select.no_input", Map.of()));
+                err.println(OperatorStyle.refused(MessageCatalogue.format(locale, "operator.plan.select.no_input", Map.of())));
                 err.flush();
                 return new PlanDecision(null, false, NEEDS_INPUT_CODE);
             }
@@ -658,7 +658,7 @@ public final class ProjectSelector {
             }
             return order(ProjectExplorer.fromJson(response.bodyText()));
         } catch (IOException failure) {
-            err.println(OutputSafety.stripControlSequences(OperatorRefusedException.screenText(failure, locale)));
+            err.println(OperatorStyle.refused(OutputSafety.stripControlSequences(OperatorRefusedException.screenText(failure, locale))));
             err.flush();
             return null;
         }
@@ -705,7 +705,7 @@ public final class ProjectSelector {
         try {
             terminal = context.createTerminal();
         } catch (IOException _) {
-            err.println(MessageCatalogue.format(locale, "operator.projects.select.no_input", Map.of()));
+            err.println(OperatorStyle.refused(MessageCatalogue.format(locale, "operator.projects.select.no_input", Map.of())));
             err.flush();
             return Decision.noInput();
         }

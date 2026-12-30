@@ -688,8 +688,8 @@ public final class CleanupCommand implements Callable<Integer> {
             var raw = OutputSafety.stripControlSequences(token);
             var item = findItem(items, raw);
             if (item == null) {
-                err.println(MessageCatalogue.format(context.clientEnvironment().locale(),
-                                    NOT_IN_JOB, Map.of("item", raw)));
+                err.println(OperatorStyle.refused(MessageCatalogue.format(context.clientEnvironment().locale(),
+                                    NOT_IN_JOB, Map.of("item", raw))));
                 err.flush();
                 return null;
             }
@@ -1363,14 +1363,14 @@ public final class CleanupCommand implements Callable<Integer> {
     private int deleteRefused(PrintWriter err, String body) {
         var decided = decidedElsewhere(body);
         if (decided != null) {
-            err.println(MessageCatalogue.format(context.clientEnvironment().locale(),
+            err.println(OperatorStyle.refused(MessageCatalogue.format(context.clientEnvironment().locale(),
                                 "system.cleanup.decided_elsewhere",
                                 Map.of("who", OutputSafety.stripControlSequences(decided.who()),
-                                                    "decision", decided.decision())));
+                                                    "decision", decided.decision()))));
             err.flush();
             return 1;
         }
-        err.println(MessageCatalogue.get(context.clientEnvironment().locale(), "operator.cleanup.runtime_stopping"));
+        err.println(OperatorStyle.refused(MessageCatalogue.get(context.clientEnvironment().locale(), "operator.cleanup.runtime_stopping")));
         err.flush();
         return 1;
     }

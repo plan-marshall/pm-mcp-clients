@@ -145,7 +145,7 @@ class EnrolHarnessCommandTest {
     }
 
     @Test
-    @DisplayName("shows the recorded and detected values side by side and reports a re-baseline")
+    @DisplayName("shows the recorded and the detected values and reports a re-baseline")
     void rebaselinesChangedHarness() throws Exception {
         var executable = executable("claude", "2.5.0", 0);
         var digest = sha256(executable);
@@ -193,10 +193,10 @@ class EnrolHarnessCommandTest {
         assertAll(
                             () -> assertEquals(0, code, out + err.toString()),
                             () -> assertTrue(sha > 0 && path > 0, out.toString()),
-                            () -> assertEquals("  Recorded  " + recordedSha, lines.get(sha + 1)),
-                            () -> assertEquals("  Detected  " + digest, lines.get(sha + 2)),
-                            () -> assertEquals("  Recorded  " + recordedPath, lines.get(path + 1)),
-                            () -> assertEquals("  Detected  " + executable, lines.get(path + 2)),
+                            () -> assertEquals("  Recorded " + recordedSha, lines.get(sha + 1)),
+                            () -> assertEquals("  Detected " + digest, lines.get(sha + 2)),
+                            () -> assertEquals("  Recorded " + recordedPath, lines.get(path + 1)),
+                            () -> assertEquals("  Detected " + executable, lines.get(path + 2)),
                             () -> assertTrue(lines.stream().filter(line -> !line.contains(recordedPath))
                                                 .allMatch(line -> line.length() <= 80), out.toString()));
     }

@@ -328,8 +328,8 @@ public final class AcceptEditCommand implements Callable<Integer> {
         if (digestResponse.status() != 200) {
             // The line names the store; its cause is the refusal's own text, never the HTTP status.
             var refusal = new OperatorRefusedException("accept-edit", digestResponse);
-            err.println(MessageCatalogue.format(locale, "enrolment.accept.failed",
-                                Map.of("path", shown, "reason", refusal.message(locale))));
+            err.println(OperatorStyle.refused(MessageCatalogue.format(locale, "enrolment.accept.failed",
+                                Map.of("path", shown, "reason", refusal.message(locale)))));
             err.flush();
             return refusal.exitCode();
         }

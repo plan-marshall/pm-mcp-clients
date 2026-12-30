@@ -248,8 +248,8 @@ public final class AnswerCommand implements Callable<Integer> {
         } catch (ActUnknownException _) {
             out.flush();
             var err = spec.commandLine().getErr();
-            err.println(MessageCatalogue.format(locale, "operator.decision.act_unknown",
-                                Map.of(ID_KEY, TerminalSanitizer.sanitizeLine(questionId))));
+            err.println(OperatorStyle.refused(MessageCatalogue.format(locale, "operator.decision.act_unknown",
+                                Map.of(ID_KEY, TerminalSanitizer.sanitizeLine(questionId)))));
             err.flush();
             return 1;
         }
@@ -364,8 +364,8 @@ public final class AnswerCommand implements Callable<Integer> {
             return false;
         }
         var err = spec.commandLine().getErr();
-        err.println(MessageCatalogue.format(locale, "operator.decision.unknown_scope",
-                            Map.of(ID_KEY, TerminalSanitizer.sanitizeLine(questionId))));
+        err.println(OperatorStyle.refused(MessageCatalogue.format(locale, "operator.decision.unknown_scope",
+                            Map.of(ID_KEY, TerminalSanitizer.sanitizeLine(questionId)))));
         err.flush();
         return false;
     }
@@ -373,12 +373,12 @@ public final class AnswerCommand implements Callable<Integer> {
     private void printAmbiguous(List<DecisionAddress> named, boolean byFullAddress, String locale) {
         var err = spec.commandLine().getErr();
         if (byFullAddress) {
-            err.println(MessageCatalogue.format(locale, "operator.decision.ambiguous_scope",
-                                Map.of(ADDRESS_KEY, TerminalSanitizer.sanitizeLine(named.getFirst().address()))));
+            err.println(OperatorStyle.refused(MessageCatalogue.format(locale, "operator.decision.ambiguous_scope",
+                                Map.of(ADDRESS_KEY, TerminalSanitizer.sanitizeLine(named.getFirst().address())))));
             named.stream().filter(DecisionAddress::ofPlan)
                                 .forEach(open -> printCandidate(err, locale, open.id() + " --plan " + open.scopeId()));
         } else {
-            err.println(MessageCatalogue.format(locale, "operator.decision.ambiguous", Map.of(ID_KEY, questionId)));
+            err.println(OperatorStyle.refused(MessageCatalogue.format(locale, "operator.decision.ambiguous", Map.of(ID_KEY, questionId))));
             named.forEach(open -> printCandidate(err, locale, open.address()));
         }
         err.flush();
@@ -398,8 +398,8 @@ public final class AnswerCommand implements Callable<Integer> {
     /** Says that the decision could not be read, so that nothing was sent. */
     private void notRead(String locale) {
         var err = spec.commandLine().getErr();
-        err.println(MessageCatalogue.format(locale, "operator.decision.unreadable",
-                            Map.of(ID_KEY, TerminalSanitizer.sanitizeLine(questionId))));
+        err.println(OperatorStyle.refused(MessageCatalogue.format(locale, "operator.decision.unreadable",
+                            Map.of(ID_KEY, TerminalSanitizer.sanitizeLine(questionId)))));
         err.flush();
     }
 
@@ -449,7 +449,7 @@ public final class AnswerCommand implements Callable<Integer> {
             return PlanCommand.refuseRead(spec.commandLine().getErr(), locale, verb, qResponse);
         }
         var err = spec.commandLine().getErr();
-        err.println(MessageCatalogue.format(locale, "operator.decision.not_found", Map.of(ID_KEY, questionId)));
+        err.println(OperatorStyle.refused(MessageCatalogue.format(locale, "operator.decision.not_found", Map.of(ID_KEY, questionId))));
         err.flush();
         return 1;
     }
@@ -756,7 +756,7 @@ public final class AnswerCommand implements Callable<Integer> {
     private int refused(String line) {
         spec.commandLine().getOut().flush();
         var err = spec.commandLine().getErr();
-        err.println(line);
+        err.println(OperatorStyle.refused(line));
         err.flush();
         return 1;
     }
@@ -979,7 +979,7 @@ public final class AnswerCommand implements Callable<Integer> {
     private int unreadable(PrintWriter out, String locale) {
         out.flush();
         var err = spec.commandLine().getErr();
-        err.println(MessageCatalogue.format(locale, "operator.decision.parts_unreadable", Map.of(ID_KEY, questionId)));
+        err.println(OperatorStyle.refused(MessageCatalogue.format(locale, "operator.decision.parts_unreadable", Map.of(ID_KEY, questionId))));
         err.flush();
         return 1;
     }
@@ -1287,8 +1287,8 @@ public final class AnswerCommand implements Callable<Integer> {
             // A one-shot refusal names its cause on stderr, as not_found and parts_unreadable do.
             out.flush();
             var err = spec.commandLine().getErr();
-            err.println(MessageCatalogue.format(locale, "operator.decision.input_error",
-                                Map.of("message", TerminalSanitizer.sanitizeLine(e.getMessage()))));
+            err.println(OperatorStyle.refused(MessageCatalogue.format(locale, "operator.decision.input_error",
+                                Map.of("message", TerminalSanitizer.sanitizeLine(e.getMessage())))));
             err.flush();
             return 1;
         }

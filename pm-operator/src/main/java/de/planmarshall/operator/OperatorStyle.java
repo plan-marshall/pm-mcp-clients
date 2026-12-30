@@ -33,6 +33,7 @@ public class OperatorStyle {
 
     /** The mark a line of success begins with. */
     private static final String DONE_MARK = Glyphs.CHECK + " ";
+    private static final String REFUSED_MARK = Glyphs.CROSS + " ";
 
     /**
      * @param context the operator context
@@ -148,6 +149,25 @@ public class OperatorStyle {
         var indentation = line.substring(0, line.length() - text.length());
         var marked = text.startsWith(DONE_MARK) ? text : DONE_MARK + text;
         return indentation + style.paint(Style.Role.DONE, marked);
+    }
+
+    /**
+     * A line of refusal as every verb prints it: the leading {@code ✗}
+     * ({@code 03-dialogues.adoc#refusals}). The mark is added where the text carries none, the
+     * indentation stays before it, and a line that is painted already is left as it is.
+     *
+     * @param line the composed line, with or without its mark
+     * @return the line with its mark
+     */
+    public static String refused(String line) {
+        if (line.indexOf(ESCAPE) >= 0) {
+            return line;
+        }
+        var text = line.stripLeading();
+        if (text.startsWith(REFUSED_MARK)) {
+            return line;
+        }
+        return line.substring(0, line.length() - text.length()) + REFUSED_MARK + text;
     }
 
     /**

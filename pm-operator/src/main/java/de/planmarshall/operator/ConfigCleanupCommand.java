@@ -437,7 +437,7 @@ final class ConfigCleanupCommand implements Callable<Integer> {
             }
             if (current == null) {
                 var err = spec.commandLine().getErr();
-                err.println(MessageCatalogue.format(locale, ConfigCommand.NO_SETTING, Map.of()));
+                err.println(OperatorStyle.refused(MessageCatalogue.format(locale, ConfigCommand.NO_SETTING, Map.of())));
                 err.flush();
                 return PmOperator.EXIT_FAILURE;
             }

@@ -170,8 +170,8 @@ class StartRendererTest {
     @Test
     @DisplayName("the recipes, a recipe's parameters and the sources of the ready step stand in columns (CR2-044)")
     void rowsStandInColumns() {
-        var depth = new RecipeParameter("depth", "standard", List.of(), true, false, null);
-        var modules = new RecipeParameter("modules", "all", List.of(), true, false, null);
+        var depth = new RecipeParameter("depth", "standard", List.of(), true, true, null);
+        var modules = new RecipeParameter("modules", "all", List.of(), true, true, null);
         var recipes = List.of(
                             new RecipeRef("code-review", "code-review", "a review", "domain", false, List.of(depth, modules)),
                             new RecipeRef("audit", "audit", "a blocked recipe", "project", false, List.of()));

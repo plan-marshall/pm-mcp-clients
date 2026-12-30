@@ -77,7 +77,6 @@ class EnrolCatalogueTest {
                 "enrolment.accept.refused.stale",
                 "enrolment.accept.failed",
                 "enrolment.harness.title",
-                "enrolment.harness.metric",
                 "enrolment.harness.recorded",
                 "enrolment.harness.detected",
                 "enrolment.harness.path",

@@ -243,10 +243,10 @@ public final class RolesCommand implements Callable<Integer> {
                 throw roleNotFound(VERB_SHOW, role, response);
             }
             if (response.status() >= 400 && response.status() < 500) {
-                err.println(MessageCatalogue.format(locale, "operator.roles.show.failed",
+                err.println(OperatorStyle.refused(MessageCatalogue.format(locale, "operator.roles.show.failed",
                                     Map.of("role", OutputSafety.stripControlSequences(role),
                                                         FIELD_REASON, new OperatorRefusedException(VERB_SHOW,
-                                                        response).message(locale))));
+                                                        response).message(locale)))));
                 err.flush();
                 return 1;
             }
@@ -341,9 +341,9 @@ public final class RolesCommand implements Callable<Integer> {
                 throw roleNotFound(VERB_QUALIFY, role, detailResponse);
             }
             if (detailResponse.status() != 200) {
-                err.println(MessageCatalogue.format(locale, "operator.roles.qualify.failed",
+                err.println(OperatorStyle.refused(MessageCatalogue.format(locale, "operator.roles.qualify.failed",
                                     Map.of("role", safeRole, FIELD_REASON, new OperatorRefusedException(
-                                                        VERB_QUALIFY, detailResponse).message(locale))));
+                                                        VERB_QUALIFY, detailResponse).message(locale)))));
                 err.flush();
                 return 1;
             }

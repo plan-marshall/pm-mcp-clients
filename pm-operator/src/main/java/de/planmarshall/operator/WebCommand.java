@@ -572,17 +572,17 @@ public final class WebCommand implements Callable<Integer> {
                 var chosen = listed.get(position - 1);
                 var shownId = shownId();
                 if (shownId != null && !chosen.id().equals(shownId)) {
-                    failures.println(MessageCatalogue.format(locale, "operator.devices.revoke_position_changed",
+                    failures.println(OperatorStyle.refused(MessageCatalogue.format(locale, "operator.devices.revoke_position_changed",
                                         Map.of("position", position,
                                                             "expected", TerminalSanitizer.sanitizeLine(shownId),
                                                             "actual", TerminalSanitizer.sanitizeLine(chosen.id()),
-                                                            LABEL, TerminalSanitizer.sanitizeLine(chosen.label()))));
+                                                            LABEL, TerminalSanitizer.sanitizeLine(chosen.label())))));
                     failures.flush();
                     return new TargetOutcome(null, 1);
                 }
                 if (shownId == null && yes) {
-                    failures.println(MessageCatalogue.format(locale,
-                                        "operator.devices.revoke_position_needs_id", Map.of("position", position)));
+                    failures.println(OperatorStyle.refused(MessageCatalogue.format(locale,
+                                        "operator.devices.revoke_position_needs_id", Map.of("position", position))));
                     failures.flush();
                     return new TargetOutcome(null, 1);
                 }
@@ -924,7 +924,8 @@ public final class WebCommand implements Callable<Integer> {
     /** Prints the line of an answer that contradicts the verb: a state of the runtime, exit {@code 1}. */
     private static int contradicted(OperatorContext context, CommandSpec spec, String key, Map<String, Object> params) {
         var err = spec.commandLine().getErr();
-        err.println(OperatorStyle.paintByLeadingGlyph(text(localeFor(context), key, params), OperatorStyle.of(context)));
+        err.println(OperatorStyle.paintByLeadingGlyph(OperatorStyle.refused(text(localeFor(context), key, params)),
+                            OperatorStyle.of(context)));
         err.flush();
         return PmOperator.EXIT_FAILURE;
     }
