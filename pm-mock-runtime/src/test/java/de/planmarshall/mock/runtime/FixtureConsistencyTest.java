@@ -27,6 +27,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
@@ -278,6 +280,47 @@ class FixtureConsistencyTest {
                 var roles = aspect(settings, "roles");
                 assertNotNull(roles);
                 assertEquals(leadingNumber(JsonTree.string(roles, "summary")), leadingNumber(step));
+            }
+        }
+
+        @Test
+        @DisplayName("the figures beside an aspect's sentence are the ones the sentence names")
+        void aspectValuesAgreeWithTheSentence() throws Exception {
+            try (var engine = engine(StandardScenarios.ONBOARDING)) {
+                var settings = get(engine, "/api/v1/machine/settings");
+                var roles = aspect(settings, "roles");
+                var roleValues = JsonTree.object(roles, "values");
+                assertNotNull(roleValues, "the roles aspect carries its figures");
+                assertEquals(leadingNumber(JsonTree.string(roles, "summary")),
+                        String.valueOf(JsonTree.integer(roleValues, "role_count")));
+                var models = aspect(settings, "catalogue");
+                var modelValues = JsonTree.object(models, "values");
+                assertNotNull(modelValues, "the models aspect carries its figures");
+                assertEquals(leadingNumber(JsonTree.string(models, "summary")),
+                        String.valueOf(JsonTree.integer(modelValues, "model_count")));
+            }
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @ValueSource(strings = {StandardScenarios.ONBOARDING, StandardScenarios.FULLY_ONBOARDED})
+        @DisplayName("the roles of the settings record offer the steward, as the settings' own state offers its link")
+        void theRecordOffersTheStewardTheSettingsStateOffers(String scenarioName) throws Exception {
+            try (var engine = engine(scenarioName)) {
+                var settings = get(engine, "/api/v1/machine/settings");
+                var state = engine.currentScenario().state("settings.choose");
+                assertNotNull(state, "settings.choose");
+                var offering = new ArrayList<String>();
+                for (var element : JsonTree.asArray(settings.get("aspects"))) {
+                    var entry = JsonTree.asObject(element);
+                    if (entry.get("acts") != null) {
+                        offering.add(JsonTree.string(entry, "aspect") + "=" + entry.get("acts"));
+                    }
+                }
+
+                assertTrue(state.links().containsKey("reconfigure:steward"), state.links().keySet().toString());
+                // The record says it on the roles, and on no other aspect: the page reads the offer
+                // there, since the state a set-up machine rests in offers the settings only.
+                assertEquals(List.of("roles=[steward]"), offering);
             }
         }
 

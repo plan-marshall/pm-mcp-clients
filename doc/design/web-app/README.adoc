@@ -270,7 +270,7 @@ The other two-column views (the sources beside the start's chat) split at `2fr 1
 
 |Phone
 |< `768px`
-|One column throughout; the rail is hidden and the bottom bar (What waits, Running work, Decisions, More) carries the destinations, with a visible label each and the rest in the More sheet; the top bar keeps the path and the search trigger; the breadcrumb is the page and the way up; a table becomes a list of rows, each row a labelled pair (the terminal's field list, link:../terminal-client/03-dialogues.adoc#state-frame[Terminal Client, The Frame of a State]); a dialogue takes the whole body; a badge stays visible but never widens its row.
+|One column throughout; the rail is hidden and the bottom bar (What waits, Running work, Decisions, More) carries the destinations, with a visible label each and the rest in the More sheet; the top bar keeps the path and the search trigger; the breadcrumb is the page and the way up; a table keeps its columns and scrolls sideways inside its own scroll area (link:components.adoc#data-table[Components, DataTable]); a dialogue takes the whole body; a badge stays visible but never widens its row.
 |===
 
 The viewport decides the frame: the rail or the bottom bar, and `--control-height`. A part placed in a column, in the side column or in the designer's workspace switches on the width of its host (a container query), never on the viewport, as the column window does (link:navigation.adoc#window[Navigation, The Column Window]).

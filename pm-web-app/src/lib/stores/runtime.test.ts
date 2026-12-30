@@ -56,6 +56,7 @@ import {
   storeCredential,
   loadOnboardingState,
   openMachineAspect,
+  openMachineAspectAsked,
   selectObjectTab,
   selectPlanNode,
   stepOnboarding,
@@ -69,6 +70,7 @@ import { makeRuntimeState } from '../test/runtimeState';
 import { readRememberedPlace, writeRememberedPlace } from '../navigation/rememberedPlace';
 import { formatAddress } from '../routes';
 import { resetOpenedFromOutside } from '../navigation/history';
+import { passesLeaveGuards, registerLeaveGuard } from '../forms';
 import { IDENTITY_MARK_EVENTS, PROJECT_REFRESH_EVENTS } from './refreshEvents';
 import { attentionStore, resetAttention } from './attention';
 import { translate } from '../i18n';
@@ -2766,6 +2768,21 @@ describe('the onboarding step of a state', () => {
     expect(get(runtimeStore).onboardingRefusal).toBeTruthy();
   });
 
+  it('reads the state again when the act is one the state no longer offers', async () => {
+    runtimeStore.set(makeRuntimeState());
+    vi.spyOn(apiClient, 'stepOnboarding').mockRejectedValue(new Error('act_not_available'));
+    const read = vi
+      .spyOn(apiClient, 'getOnboardingState')
+      .mockResolvedValue({ state: 'harness.choose' } as never);
+
+    await stepOnboarding('set', {});
+
+    // Another client moved the runtime on: the screen follows it, and says why the act did nothing.
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(get(runtimeStore).onboarding?.state).toBe('harness.choose');
+    expect(get(runtimeStore).onboardingRefusal).toBeTruthy();
+  });
+
   it('says the refusal of an older revision also where the state cannot be read again', async () => {
     runtimeStore.set(makeRuntimeState());
     vi.spyOn(apiClient, 'stepOnboarding').mockRejectedValue(new Error('conflict'));
@@ -5316,6 +5333,24 @@ describe('one aspect of the machine’s setup run again', () => {
       expect(get(runtimeStore).onboardingUnopened).toBeFalsy();
     });
 
+    it('does not pull away a person who went to another tab of the settings meanwhile', async () => {
+      const read = heldRead();
+      vi.spyOn(apiClient, 'stepOnboarding').mockResolvedValue(
+        offering('language.reconfigure', 'back', 'set'),
+      );
+      const startedOn = get(runtimeStore).currentRoute;
+
+      const opening = openMachineAspect('language');
+      selectObjectTab('browser');
+      read.answer(offering('settings.choose', 'reconfigure:language'));
+
+      expect(await opening).toBe(true);
+      // The Change was asked on another tab: the person reads this one, and stays on it.
+      expect(get(runtimeStore).currentRoute).toBe(startedOn);
+      expect(get(runtimeStore).objectTab).toBe('browser');
+      expect(get(runtimeStore).onboardingUnopened).toBeFalsy();
+    });
+
     it('takes the later run of another aspect as not opened', async () => {
       const read = heldRead();
       vi.spyOn(apiClient, 'stepOnboarding').mockResolvedValue(
@@ -5343,5 +5378,310 @@ describe('one aspect of the machine’s setup run again', () => {
       expect(get(runtimeStore).onboardingRefusal).toBeFalsy();
       expect(get(runtimeStore).onboardingUnopened).toBeFalsy();
     });
+  });
+});
+
+/**
+ * A form with a change that is not saved holds the route changes of the store (review R2, R5): the
+ * person's act is asked once, where it starts, and what the app does after it is not asked again.
+ */
+describe('a route change of the store while a form holds unsaved changes', () => {
+  /** What the guard of a changed form was asked, and the way to leave it was handed. */
+  let asked: Array<() => Promise<void>>;
+  /** Takes the changed form away again. */
+  let unmountForm: () => void = () => {};
+  /** Whether the changed form's question is on screen. */
+  let questionOpen = false;
+
+  /** Mounts a changed form whose question the test answers: each entry of `asked` chooses Leave. */
+  function mountChangedForm(): void {
+    unmountForm = registerLeaveGuard({
+      guard: {
+        shouldAsk: () => true,
+        canLeave: () =>
+          new Promise<boolean>((resolve) => {
+            asked.push(async () => {
+              resolve(true);
+              await Promise.resolve();
+              await Promise.resolve();
+            });
+          }),
+      },
+      asking: () => questionOpen,
+    });
+  }
+
+  /**
+   * @param state the state's id
+   * @param links the ids of the links the state offers
+   * @returns the state as the runtime reports it
+   */
+  function offering(state: string, ...links: string[]): never {
+    return {
+      state,
+      links: Object.fromEntries(links.map((id) => [id, { href: `/api/v1/onboarding/${id}` }])),
+    } as never;
+  }
+
+  beforeEach(() => {
+    asked = [];
+    questionOpen = false;
+    window.history.replaceState({ path: '/settings', pmApp: true }, '', '/settings?tab=retention');
+    runtimeStore.set(makeRuntimeState({ currentRoute: 'settings', isOnboarded: true }));
+    vi.spyOn(apiClient, 'isPaired').mockReturnValue(true);
+    mountChangedForm();
+  });
+
+  afterEach(() => {
+    unmountForm();
+  });
+
+  describe('Change of an aspect (R2)', () => {
+    it('sends nothing to the runtime and leaves the address alone while the question stands', async () => {
+      const read = vi.spyOn(apiClient, 'getOnboardingState');
+      const step = vi.spyOn(apiClient, 'stepOnboarding');
+
+      const opened = await openMachineAspect('language');
+
+      expect(opened).toBe(false);
+      expect(asked).toHaveLength(1);
+      expect(read).not.toHaveBeenCalled();
+      expect(step).not.toHaveBeenCalled();
+      expect(window.location.pathname + window.location.search).toBe('/settings?tab=retention');
+      expect(get(runtimeStore).currentRoute).toBe('settings');
+      expect(get(runtimeStore).onboardingUnopened).toBeFalsy();
+    });
+
+    it('sends the step once and opens the route once after Leave', async () => {
+      vi.spyOn(apiClient, 'getOnboardingState').mockResolvedValue(
+        offering('settings.choose', 'reconfigure:language'),
+      );
+      const step = vi
+        .spyOn(apiClient, 'stepOnboarding')
+        .mockResolvedValue(offering('language.reconfigure', 'back', 'set'));
+      await openMachineAspect('language');
+      const entries = window.history.length;
+
+      await asked[0]();
+
+      await vi.waitFor(() => expect(get(runtimeStore).currentRoute).toBe('onboarding'));
+      expect(step).toHaveBeenCalledTimes(1);
+      // The leave was confirmed once: the repeated act asks nobody again.
+      expect(asked).toHaveLength(1);
+      expect(window.location.pathname + window.location.search).toBe('/onboarding');
+      expect(window.history).toHaveLength(entries + 1);
+    });
+
+    it('does not pull the person back who went elsewhere while the step was held (second reading T4)', async () => {
+      let answer: (state: never) => void = () => {};
+      vi.spyOn(apiClient, 'getOnboardingState').mockReturnValue(
+        new Promise<never>((resolve) => {
+          answer = resolve;
+        }),
+      );
+      const step = vi
+        .spyOn(apiClient, 'stepOnboarding')
+        .mockResolvedValue(offering('language.reconfigure', 'back', 'set'));
+      await openMachineAspect('language');
+      await asked[0]();
+      // The page was left a second time, for the projects, while the runtime had not answered.
+      unmountForm();
+      navigateTo('projects');
+
+      answer(offering('settings.choose', 'reconfigure:language'));
+
+      await vi.waitFor(() => expect(step).toHaveBeenCalledOnce());
+      await vi.waitFor(() =>
+        expect(get(runtimeStore).onboarding?.state).toBe('language.reconfigure'),
+      );
+      expect(get(runtimeStore).currentRoute).toBe('projects');
+      expect(window.location.pathname).toBe('/projects');
+      expect(get(runtimeStore).onboardingUnopened).toBeFalsy();
+    });
+
+    it('asks before the route opens for a form that was changed while the step was opened', async () => {
+      // The page was unchanged when Change was pressed: nothing was asked there.
+      unmountForm();
+      let answer: (state: never) => void = () => {};
+      vi.spyOn(apiClient, 'getOnboardingState').mockReturnValue(
+        new Promise<never>((resolve) => {
+          answer = resolve;
+        }),
+      );
+      const step = vi
+        .spyOn(apiClient, 'stepOnboarding')
+        .mockResolvedValue(offering('language.reconfigure', 'back', 'set'));
+      const opening = openMachineAspect('language');
+      // The person changes a form of the page while the runtime has not answered.
+      mountChangedForm();
+
+      answer(offering('settings.choose', 'reconfigure:language'));
+      await opening;
+
+      expect(step).toHaveBeenCalledOnce();
+      expect(asked).toHaveLength(1);
+      expect(get(runtimeStore).currentRoute).toBe('settings');
+      await asked[0]();
+      expect(get(runtimeStore).currentRoute).toBe('onboarding');
+    });
+
+    it('asks for a form the view changed again after Leave, where the view asked itself', async () => {
+      let answer: (state: never) => void = () => {};
+      vi.spyOn(apiClient, 'getOnboardingState').mockReturnValue(
+        new Promise<never>((resolve) => {
+          answer = resolve;
+        }),
+      );
+      vi.spyOn(apiClient, 'stepOnboarding').mockResolvedValue(
+        offering('language.reconfigure', 'back', 'set'),
+      );
+      let opening: Promise<boolean> | null = null;
+      passesLeaveGuards(() => {
+        opening = openMachineAspectAsked('language');
+      });
+      // Leave: the view drops what its forms held; the stub stands for a form changed after that.
+      await asked[0]();
+
+      answer(offering('settings.choose', 'reconfigure:language'));
+      await opening;
+
+      expect(asked).toHaveLength(2);
+      expect(get(runtimeStore).currentRoute).toBe('settings');
+    });
+
+    it('opens no route under a question that stands: the person is deciding where to go', async () => {
+      let answer: (state: never) => void = () => {};
+      vi.spyOn(apiClient, 'getOnboardingState').mockReturnValue(
+        new Promise<never>((resolve) => {
+          answer = resolve;
+        }),
+      );
+      vi.spyOn(apiClient, 'stepOnboarding').mockResolvedValue(
+        offering('language.reconfigure', 'back', 'set'),
+      );
+      const opening = openMachineAspect('language');
+      await asked[0]();
+      // The person asked for another destination meanwhile, and its question is on screen.
+      questionOpen = true;
+
+      answer(offering('settings.choose', 'reconfigure:language'));
+      await vi.waitFor(() =>
+        expect(get(runtimeStore).onboarding?.state).toBe('language.reconfigure'),
+      );
+      await opening;
+
+      expect(get(runtimeStore).currentRoute).toBe('settings');
+    });
+
+    it('opens the step without a second question for a caller that asked itself, after Leave (second reading T3)', async () => {
+      vi.spyOn(apiClient, 'getOnboardingState').mockResolvedValue(
+        offering('settings.choose', 'reconfigure:language'),
+      );
+      vi.spyOn(apiClient, 'stepOnboarding').mockResolvedValue(
+        offering('language.reconfigure', 'back', 'set'),
+      );
+      let opened: Promise<boolean> | null = null;
+      // The view asks the forms itself, and makes the act again once the person chose to leave.
+      passesLeaveGuards(() => {
+        opened = openMachineAspectAsked('language');
+      });
+
+      // Leave: the view puts its forms back, so nothing is changed when the step answers.
+      unmountForm();
+      await asked[0]();
+
+      await expect(opened).resolves.toBe(true);
+      expect(asked).toHaveLength(1);
+      expect(get(runtimeStore).currentRoute).toBe('onboarding');
+    });
+  });
+
+  describe('the onboarding of a project (second reading T9)', () => {
+    it('changes neither the selection nor the address while the question stands', () => {
+      runtimeStore.update((s) => ({ ...s, selectedProjectId: 'p-1' }));
+
+      openProjectOnboarding('ent-cui');
+
+      expect(asked).toHaveLength(1);
+      expect(get(runtimeStore)).toMatchObject({
+        currentRoute: 'settings',
+        selectedProjectId: 'p-1',
+      });
+      expect(get(runtimeStore).selectedOnboardingId).not.toBe('ent-cui');
+      expect(window.location.pathname + window.location.search).toBe('/settings?tab=retention');
+    });
+
+    it('opens the run with one entry after Leave, and asks nobody again', async () => {
+      openProjectOnboarding('ent-cui');
+      const entries = window.history.length;
+
+      await asked[0]();
+
+      expect(asked).toHaveLength(1);
+      expect(get(runtimeStore)).toMatchObject({
+        currentRoute: 'project-onboarding',
+        selectedOnboardingId: 'ent-cui',
+      });
+      expect(window.location.pathname).toBe('/projects/onboarding/ent-cui');
+      expect(window.history).toHaveLength(entries + 1);
+    });
+  });
+
+  describe('what the app does after the person’s act (R5)', () => {
+    it('asks once for Running work, at the click, and nothing when the projects arrive', async () => {
+      writeRememberedPlace({ project: 'p-1' });
+      const projects = vi
+        .spyOn(apiClient, 'getProjects')
+        .mockResolvedValue({ projects: [{ project_id: 'p-1', active_plans_count: 0 }] } as never);
+
+      await openRunningWork();
+
+      // Stay: the page is the settings, nothing was read for a place the person did not go to.
+      expect(asked).toHaveLength(1);
+      expect(projects).not.toHaveBeenCalled();
+      expect(get(runtimeStore).currentRoute).toBe('settings');
+    });
+
+    it('opens Running work and settles it unasked after Leave', async () => {
+      writeRememberedPlace({ project: 'p-1' });
+      vi.spyOn(apiClient, 'getProjects').mockResolvedValue({
+        projects: [{ project_id: 'p-1', active_plans_count: 0 }],
+      } as never);
+      await openRunningWork();
+
+      await asked[0]();
+
+      // The remembered project runs nothing: the list of projects takes the place, unasked.
+      await vi.waitFor(() => expect(get(runtimeStore).currentRoute).toBe('projects'));
+      expect(asked).toHaveLength(1);
+    });
+
+    it('leaves a plan that is gone without a question: its page cannot stay', () => {
+      window.history.replaceState(
+        { path: '/plans/fix-relay', pmApp: true },
+        '',
+        '/plans/fix-relay',
+      );
+      runtimeStore.set(makeRuntimeState({ currentRoute: 'plan', selectedPlanId: 'fix-relay' }));
+
+      leaveGoneObject({ kind: 'plan', id: 'fix-relay', name: 'Fix Relay Transport' }, 'p-1');
+
+      expect(asked).toHaveLength(0);
+      expect(get(runtimeStore)).toMatchObject({
+        currentRoute: 'overview',
+        goneNotice: 'Fix Relay Transport no longer exists.',
+      });
+      expect(window.location.pathname + window.location.search).toBe('/overview?project=p-1');
+    });
+  });
+
+  it('holds a destination the person opens, and passes it after Leave (as before)', async () => {
+    navigateTo('projects');
+    expect(get(runtimeStore).currentRoute).toBe('settings');
+
+    await asked[0]();
+
+    expect(get(runtimeStore).currentRoute).toBe('projects');
+    expect(passesLeaveGuards(vi.fn())).toBe(false);
   });
 });

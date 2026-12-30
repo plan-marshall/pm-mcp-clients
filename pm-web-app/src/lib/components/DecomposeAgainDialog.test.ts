@@ -250,11 +250,11 @@ describe('DecomposeAgainDialog', () => {
 
       const question = await screen.findByTestId('decompose-again-leave');
       expect(question).toHaveTextContent(
-        'Your changes are not saved. If you leave, they are lost.',
+        'Your changes are not saved. If you close the dialogue, they are lost.',
       );
       expect(onClose).not.toHaveBeenCalled();
 
-      await fireEvent.click(within(question).getByRole('button', { name: 'Stay on the page' }));
+      await fireEvent.click(within(question).getByRole('button', { name: 'Keep editing' }));
 
       await vi.waitFor(() => expect(screen.queryByTestId('decompose-again-leave')).toBeNull());
       expect(onClose).not.toHaveBeenCalled();
@@ -268,7 +268,7 @@ describe('DecomposeAgainDialog', () => {
 
       await fireEvent.click(screen.getByTestId('decompose-again-cancel'));
       const question = await screen.findByTestId('decompose-again-leave');
-      await fireEvent.click(within(question).getByRole('button', { name: 'Leave the page' }));
+      await fireEvent.click(within(question).getByRole('button', { name: 'Close without saving' }));
 
       await vi.waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
       expect(instruct).not.toHaveBeenCalled();
