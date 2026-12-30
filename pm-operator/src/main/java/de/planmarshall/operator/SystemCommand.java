@@ -123,7 +123,7 @@ public final class SystemCommand implements Callable<Integer> {
      * @throws OperatorRefusedException when the stream cannot be opened
      */
     private int followSystem(PrintWriter out) throws IOException {
-        return PrintedWatch.follow(context, out, "system --watch", PrintedWatch::changesSystem,
+        return PrintedWatch.follow(context, new PrintedWatch.Streams(out, spec.commandLine().getErr()), "system --watch", PrintedWatch::changesSystem,
                             () -> printSystem(out));
     }
 

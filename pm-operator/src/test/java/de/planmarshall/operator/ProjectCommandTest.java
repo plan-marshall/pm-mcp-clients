@@ -483,7 +483,7 @@ class ProjectCommandTest {
         int code = execute("project", "add", "/git/cui-parent", "--no-input");
         assertAll(
                             () -> assertEquals(ProjectCommand.EXIT_NEEDS_INPUT, code, out.toString()),
-                            () -> assertTrue(err.toString().contains("--pilot"), err.toString())
+                            () -> assertTrue(out.toString().contains("Needs a choice: --pilot"), out + err.toString())
         );
     }
 

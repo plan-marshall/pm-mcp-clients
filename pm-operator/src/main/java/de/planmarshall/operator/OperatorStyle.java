@@ -59,8 +59,9 @@ public class OperatorStyle {
      * Makes a label of a printed line a terminal hyperlink (OSC 8) where the terminal takes escape
      * sequences, as a plan's pull request number is one ({@code 19-actions.adoc}): the capability
      * that sends the clipboard's sequence decides. A pipe, a dumb terminal and a locale without
-     * UTF-8 get the plain label, and so does a label without an address. The writer of printed
-     * lines counts the sequence as no cell.
+     * UTF-8 get the plain label, and so does a label without an address or with one that is no web
+     * address ({@link WebAddress}): the address is another program's text, and a terminal opens
+     * what a link names. The writer of printed lines counts the sequence as no cell.
      *
      * @param context the operator context
      * @param url     the address, or {@code null}
@@ -71,7 +72,7 @@ public class OperatorStyle {
         var environment = context.clientEnvironment().buildEnvironment();
         var linked = !Glyphs.asciiMode(environment) && TerminalCapability.forEnvironment(
                             context.isInteractiveTerminal(), environment, context.activeTerminalType()).oscEnabled();
-        return OverviewFormatting.osc8Link(linked ? url : null, label);
+        return OverviewFormatting.osc8Link(linked && WebAddress.of(url).isPresent() ? url : null, label);
     }
 
     /**

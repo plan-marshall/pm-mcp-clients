@@ -538,7 +538,7 @@ class WebVerbsResultTest {
                                 () -> assertEquals(1, exit, out + err.toString()),
                                 () -> assertEquals(List.of(), List.copyOf(opened)),
                                 () -> assertEquals("\u2717 The runtime served an address that is no web address: " + address
-                                                    + ". Nothing was opened.", refusal),
+                                                    + ". No browser was opened.", refusal),
                                 () -> assertFalse(out.toString().contains("Browser opened"), out.toString())
             );
         }

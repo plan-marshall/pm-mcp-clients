@@ -175,7 +175,7 @@ final class StatusCommand implements Callable<Integer> {
         }
 
         if (watch) {
-            return PrintedWatch.follow(context, out, "status --watch", PrintedWatch::changesStatus,
+            return PrintedWatch.follow(context, new PrintedWatch.Streams(out, spec.commandLine().getErr()), "status --watch", PrintedWatch::changesStatus,
                                 () -> printWhole(out, null));
         }
         printWhole(out, status);

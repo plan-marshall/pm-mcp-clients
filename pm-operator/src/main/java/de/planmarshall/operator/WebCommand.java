@@ -11,7 +11,6 @@ package de.planmarshall.operator;
 
 import java.io.IOException;
 import java.io.PrintWriter;
-import java.net.URI;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.format.DateTimeFormatter;
@@ -135,14 +134,15 @@ public final class WebCommand implements Callable<Integer> {
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
 
-        @Option(names = "--lan", description = "HTTPS on all interfaces.")
+        @Option(names = "--lan", descriptionKey = "operator.web.option.lan", description = "HTTPS on all interfaces.")
         boolean lan;
 
         @Option(names = "--port", paramLabel = "N", defaultValue = "" + DEFAULT_PORT,
-                            description = "TCP port, default ${DEFAULT-VALUE}.")
+                            descriptionKey = "operator.web.option.port", description = "TCP port, default ${DEFAULT-VALUE}.")
         int port;
 
-        @Option(names = {"-y", "--yes"}, description = "With --lan: opens the network listener without asking.")
+        @Option(names = {"-y", "--yes"}, descriptionKey = "operator.web.option.yes_lan",
+                            description = "With --lan: opens the network listener without asking.")
         boolean yes;
 
         EnableCommand(OperatorContext context) {
@@ -157,7 +157,7 @@ public final class WebCommand implements Callable<Integer> {
             }
             context.gate().verify();
             var web = put(context, spec, true, false, port);
-            if (web == null || !Boolean.TRUE.equals(web.get(ENABLED)) || !Boolean.TRUE.equals(web.get("open"))) {
+            if (web == null || Boolean.FALSE.equals(opened(web))) {
                 return contradicted(context, spec, "operator.web.not_open", Map.of());
             }
             var served = servedPort(web, port);
@@ -173,7 +173,7 @@ public final class WebCommand implements Callable<Integer> {
         private final OperatorContext context;
 
         @Option(names = "--port", paramLabel = "N", defaultValue = "" + DEFAULT_PORT,
-                            description = "TCP port, default ${DEFAULT-VALUE}.")
+                            descriptionKey = "operator.web.option.port", description = "TCP port, default ${DEFAULT-VALUE}.")
         int port;
 
         DisableCommand(OperatorContext context) {
@@ -185,7 +185,7 @@ public final class WebCommand implements Callable<Integer> {
             requirePort(context, spec, port);
             context.gate().verify();
             var web = put(context, spec, false, false, port);
-            if (web != null && Boolean.TRUE.equals(web.get(ENABLED))) {
+            if (web != null && Boolean.TRUE.equals(opened(web))) {
                 return contradicted(context, spec, "operator.web.still_open",
                                     Map.of(PORT, String.valueOf(servedPort(web, port))));
             }
@@ -200,7 +200,7 @@ public final class WebCommand implements Callable<Integer> {
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
 
-        @Option(names = "--label", description = "Device label to record with pairing")
+        @Option(names = "--label", descriptionKey = "operator.web.option.label", description = "Device label to record with pairing")
         @Nullable
         String label;
 
@@ -234,12 +234,13 @@ public final class WebCommand implements Callable<Integer> {
                 var validUntil = pairing.validUntil(context.clock());
                 var named = label != null && !label.isBlank()
                                     ? MessageCatalogue.format(locale, "operator.web.pair_code_for",
-                                                        Map.of(LABEL, TerminalSanitizer.sanitizeLine(label), "code", issued,
-                                                                            "time", validUntil))
+                                                        Map.of(LABEL, TerminalSanitizer.sanitizeLine(label), "code",
+                                                                            pairing.code(), "time", validUntil))
                                     : MessageCatalogue.format(locale, "operator.web.pair_code",
-                                                        Map.of("code", issued, "time", validUntil));
+                                                        Map.of("code", pairing.code(), "time", validUntil));
                 out.println(OperatorStyle.paintByLeadingGlyph(named, OperatorStyle.of(context)));
-                out.println(MessageCatalogue.format(locale, "operator.web.pair_url", Map.of("url", url)));
+                // the code and the address as the record holds them: without the answer's control sequences
+                out.println(MessageCatalogue.format(locale, "operator.web.pair_url", Map.of("url", pairing.url())));
                 out.println();
                 QrCodePrinter.print(context, out, pairing, 0);
                 out.flush();
@@ -256,14 +257,16 @@ public final class WebCommand implements Callable<Integer> {
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
 
-        @Option(names = "--pair", description = "Force new pairing code even if browser already paired")
+        @Option(names = "--pair", descriptionKey = "operator.web.option.pair",
+                            description = "Force new pairing code even if browser already paired")
         boolean pair;
 
-        @Option(names = {"-y", "--yes"},
+        @Option(names = {"-y", "--yes"}, descriptionKey = "operator.web.option.yes_open",
                             description = "Opens a closed listener and issues a pairing code without asking.")
         boolean yes;
 
-        @Option(names = "--no-input", description = "Never ask; without --yes nothing is opened")
+        @Option(names = "--no-input", descriptionKey = "operator.web.option.no_input_open",
+                            description = "Never ask; without --yes nothing is opened")
         boolean noInput;
 
         OpenCommand(OperatorContext context) {
@@ -300,9 +303,18 @@ public final class WebCommand implements Callable<Integer> {
             }
             var url = needsCode ? flow.issuePairingCode(runtime, port, PairingVerb.OPEN).url() : LOOPBACK_URL_PREFIX + port;
 
+            // The address is the runtime's text and goes to the program that opens the browser: only
+            // a web address is handed over, a file or an option of that program never.
+            var address = WebAddress.of(url);
+            if (address.isEmpty()) {
+                RefusalRenderer.local(spec.commandLine().getErr(), context, "operator.web.open_refused",
+                                    Map.of("url", url));
+                return PmOperator.EXIT_FAILURE;
+            }
             try {
-                context.openBrowser(URI.create(url));
-                out.println(MessageCatalogue.format(localeFor(context), "operator.web.browser_opened", Map.of("url", url)));
+                context.openBrowser(address.get());
+                out.println(OperatorStyle.done(MessageCatalogue.format(localeFor(context),
+                                    "operator.web.browser_opened", Map.of("url", url)), OperatorStyle.of(context)));
             } catch (IOException e) {
                 var locale = localeFor(context);
                 out.println(MessageCatalogue.format(locale, "operator.web.no_browser",
@@ -399,26 +411,28 @@ public final class WebCommand implements Callable<Integer> {
         private final OperatorContext context;
 
         @Parameters(index = "0", arity = "0..1", defaultValue = LIST, completionCandidates = Actions.class,
-                            description = "Action: ${COMPLETION-CANDIDATES}")
+                            descriptionKey = "operator.web.option.device_action", description = "Action: ${COMPLETION-CANDIDATES}")
         @Nullable
         String action;
 
-        @Parameters(index = "1", arity = "0..1", description = "Device ID for rename or revoke")
+        @Parameters(index = "1", arity = "0..1", descriptionKey = "operator.web.option.device_id",
+                            description = "Device ID for rename or revoke")
         @Nullable
         String deviceId;
 
-        @Parameters(index = "2", arity = "0..1",
+        @Parameters(index = "2", arity = "0..1", descriptionKey = "operator.web.option.device_label",
                             description = "New label for rename; for revoke <n>, the id the list showed at that position")
         @Nullable
         String newLabel;
 
-        @Option(names = OPTION_OTHERS, description = "With revoke: all other paired devices")
+        @Option(names = OPTION_OTHERS, descriptionKey = "operator.web.option.others", description = "With revoke: all other paired devices")
         boolean others;
 
-        @Option(names = OPTION_ALL, description = "With revoke: all paired devices")
+        @Option(names = OPTION_ALL, descriptionKey = "operator.web.option.all", description = "With revoke: all paired devices")
         boolean all;
 
-        @Option(names = {"-y", "--yes"}, description = "Confirm without prompting")
+        @Option(names = {"-y", "--yes"}, descriptionKey = "operator.web.option.yes_devices",
+                            description = "Confirm without prompting")
         boolean yes;
 
         DevicesCommand(OperatorContext context) {
@@ -904,6 +918,23 @@ public final class WebCommand implements Callable<Integer> {
     }
 
     /** @return the port the runtime answered, or the one asked for where the answer names none */
+    /**
+     * Reads whether an answer of {@code PUT /api/v1/web} names web access open, as the entry reads
+     * the status: by {@code open} or by {@code enabled}, whichever the runtime sends.
+     *
+     * @param web the answer
+     * @return whether web access is open, or {@code null} where the answer names neither member:
+     *         an answer that says nothing contradicts nothing
+     */
+    private static @Nullable Boolean opened(Map<String, Object> web) {
+        var open = web.get("open");
+        var enabled = web.get(ENABLED);
+        if (!(open instanceof Boolean) && !(enabled instanceof Boolean)) {
+            return null;
+        }
+        return Boolean.TRUE.equals(open) || Boolean.TRUE.equals(enabled);
+    }
+
     private static int servedPort(Map<String, Object> web, int asked) {
         var served = JsonTree.number(web, PORT);
         return served != null ? served.intValue() : asked;

@@ -32,7 +32,9 @@ import org.jspecify.annotations.Nullable;
  * ({@code 15-overview.adoc#status-tree}, {@code 25-system.adoc#commands}).
  *
  * <p>A stream that cannot be opened is a refusal: a watch that never started must not look like
- * one that ended.
+ * one that ended. A stream that is lost while it is followed is said too, on the error stream
+ * with exit {@code 1}: the operator ends a watch, so one that ends by itself has lost the runtime,
+ * and a silent end would leave the last print standing as if it were still true.
  */
 final class PrintedWatch {
 
@@ -41,6 +43,15 @@ final class PrintedWatch {
                         "runtime.drain_withdrawn");
 
     private PrintedWatch() {
+    }
+
+    /**
+     * The two outputs of the verb that watches.
+     *
+     * @param out the verb's output
+     * @param err the verb's error output
+     */
+    record Streams(PrintWriter out, PrintWriter err) {
     }
 
     /** One print of the watched view. */
@@ -76,16 +87,18 @@ final class PrintedWatch {
      * it.
      *
      * @param context the operator context
-     * @param out     the verb's output
+     * @param streams the verb's output and its error output
      * @param verb    the verb as the operator typed it, for the refusal
      * @param changes whether an event of the given name changes the view
      * @param view    the print of the view
-     * @return {@code 0} when the runtime ended the stream
+     * @return {@code 1} when the stream ended or broke, which is said on the error output; the
+     *         operator's {@code Ctrl+C} ends the process and never returns here
      * @throws IOException              when the runtime cannot be read
      * @throws OperatorRefusedException when the stream cannot be opened
      */
-    static int follow(OperatorContext context, PrintWriter out, String verb, Predicate<String> changes,
+    static int follow(OperatorContext context, Streams streams, String verb, Predicate<String> changes,
                         View view) throws IOException {
+        var out = streams.out();
         var locale = context.clientEnvironment().locale();
         try (var exchange = context.runtime(false).open(HttpRequest.get("/api/v1/events"))) {
             if (exchange.status() != 200) {
@@ -110,13 +123,16 @@ final class PrintedWatch {
                 }
             }
         }
-        return 0;
+        out.flush();
+        RefusalRenderer.local(streams.err(), context, "operator.watch.stream_lost", Map.of("verb", verb));
+        streams.err().flush();
+        return PmOperator.EXIT_FAILURE;
     }
 
     /**
      * @param events the stream
-     * @return the next event, or {@code null} when the stream ended or broke: a stream that was
-     *         followed ends the watch, it is no failure of the verb
+     * @return the next event, or {@code null} when the stream ended or broke: either way the watch
+     *         has lost the runtime, which its caller says
      */
     private static @Nullable SseEvent nextOrEnd(SseReader events) {
         try {

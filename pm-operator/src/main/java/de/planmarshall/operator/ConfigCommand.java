@@ -720,13 +720,18 @@ public final class ConfigCommand implements Callable<Integer> {
      * @param locale the interface locale
      * @param aspect the aspect that owns the key, or {@code null}
      * @param key    a configuration key
-     * @return the setting's label as the aspect's dialogue names it; the key itself where no aspect
-     *         owns it or the catalogue has no label for it
+     * @return the setting's label: the one the catalogue holds for the key, else the one the
+     *         aspect's dialogue names its field by; the key itself where no aspect owns it or the
+     *         catalogue has no label for it
      */
     private static String label(String locale, @Nullable String aspect, String key) {
         var safe = TerminalSanitizer.sanitizeLine(key);
         if (aspect == null) {
             return safe;
+        }
+        var own = "operator.config.show.label." + key;
+        if (MessageCatalogue.hasKey(locale, own)) {
+            return MessageCatalogue.format(locale, own, Map.of());
         }
         var field = "onboard.field." + key.substring(key.lastIndexOf('.') + 1);
         return MessageCatalogue.hasKey(locale, field) ? MessageCatalogue.format(locale, field, Map.of()) : safe;

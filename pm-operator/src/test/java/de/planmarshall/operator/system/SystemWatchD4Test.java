@@ -115,7 +115,9 @@ class SystemWatchD4Test {
         var text = out.toString();
 
         assertAll(
-                            () -> assertEquals(0, code, text + err.toString()),
+                            // the fixture ends the stream, which the watch says: only the operator ends a watch
+                            () -> assertEquals(1, code, text + err.toString()),
+                            () -> assertTrue(err.toString().contains("so system --watch ends."), err.toString()),
                             () -> assertTrue(text.contains(firstVersion), text),
                             () -> assertTrue(text.contains(secondVersion), text),
                             () -> assertTrue(text.contains("Watching: printed again when it changes. Ctrl+C ends it."),

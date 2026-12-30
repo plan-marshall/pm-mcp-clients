@@ -197,7 +197,7 @@ class RefusalCauseAndCommandTest {
 
             assertAll(
                                 () -> assertEquals(2, code, errText()),
-                                () -> assertTrue(err.toString().contains("\u001B[31m\u2717 "), err.toString())
+                                () -> assertTrue(err.toString().contains("\u001B[31m\u2717\u001B[0m "), err.toString())
             );
         }
 
@@ -315,7 +315,7 @@ class RefusalCauseAndCommandTest {
             serveNotFound();
             interactive = false;
 
-            var code = execute("config", "language", "--machine", "--project", ".");
+            var code = execute("config", "set", word(), word(), "--machine", "--project", ".");
 
             assertEquals(2, code, errText());
         }
@@ -338,10 +338,13 @@ class RefusalCauseAndCommandTest {
         void consoleNamesTheUnknownSubVerb() throws Exception {
             serveNotFound();
 
-            executeTyping("plan timeline " + word() + "\nexit\n", ENGLISH);
+            var behind = word();
+
+            executeTyping("plan timeline " + behind + "\nexit\n", ENGLISH);
 
             assertAll(
-                                () -> assertTrue(outText().contains("plan has no command timeline."), outText()),
+                                () -> assertTrue(outText().contains("plan has no command in timeline " + behind + "."),
+                                                    outText()),
                                 () -> assertTrue(outText().contains("\u2192 plan --help lists the commands."), outText()),
                                 () -> assertFalse(outText().contains("pm-operator plan --help"), outText())
             );

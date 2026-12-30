@@ -168,7 +168,6 @@ public final class ProjectSelector {
         return namesProject(args) || asksForPlan(args);
     }
 
-    /** A machine-readable run, one without a terminal and one given {@code --no-input} are never asked. */
     /**
      * Prints a refusal of the selector itself: the one {@code ✗} line, or on a machine-readable run
      * the error document, so the error stream of a {@code --json} run carries no human sentence.
@@ -182,6 +181,7 @@ public final class ProjectSelector {
         err.flush();
     }
 
+    /** A machine-readable run, one without a terminal and one given {@code --no-input} are never asked. */
     private static boolean mayAsk(OperatorContext context, String[] args, boolean machineReadable) {
         return !machineReadable && context.isInteractiveTerminal() && !PmOperator.noInput(context, args);
     }

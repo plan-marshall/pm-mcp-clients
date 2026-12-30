@@ -108,9 +108,10 @@ class StatusWatchTest {
 
         assertAll(
                             () -> assertEquals(1, code, text + err),
-                            () -> assertEquals("\u2717 The runtime ended the stream of events, so status --watch ends."
-                                                + " pm-operator status shows whether the runtime runs.",
-                                                TestText.unwrapped(TestText.plain(err.toString())).strip()),
+                            () -> assertEquals(List.of(
+                                                "\u2717 The runtime ended the stream of events, so status --watch ends.",
+                                                "\u2192 pm-operator status shows whether the runtime runs."),
+                                                TestText.plain(err.toString()).lines().toList()),
                             () -> assertTrue(text.contains(before), text),
                             () -> assertTrue(text.contains(after), text),
                             () -> assertTrue(text.contains("Watching: printed again when it changes. Ctrl+C ends it."),
