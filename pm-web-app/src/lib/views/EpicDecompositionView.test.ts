@@ -4,7 +4,7 @@ import { render, screen, fireEvent, within } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { get } from 'svelte/store';
 import EpicDecompositionView from './EpicDecompositionView.svelte';
-import { ruleOf, stylesheetOf } from '../test/stylesheet';
+import { stylesheetOf } from '../test/stylesheet';
 import { apiClient, type EpicDecomposition, type EpicResource } from '../api/client';
 import { ClientError } from '../api/errors';
 import { runtimeStore } from '../stores/runtime';
@@ -344,7 +344,7 @@ describe('EpicDecompositionView', () => {
     expect(loading).toHaveAttribute('data-shape', 'card');
   });
 
-  it('renders the workstreams, plans, and the conflict banner', async () => {
+  it('renders the workstreams, the plans, and the failing check on its plan', async () => {
     vi.spyOn(apiClient, 'getDecomposition').mockResolvedValue(cut());
 
     render(EpicDecompositionView);
@@ -355,8 +355,10 @@ describe('EpicDecompositionView', () => {
     expect(screen.getByTestId('workstream-WS-1')).toHaveTextContent('Reconnect');
     expect(screen.getByTestId('plan-relay-auth-v2')).toHaveTextContent('relay-auth-v2');
     expect(screen.getByTestId('plan-surface-relay-auth-v2')).toHaveTextContent('pm-api/src/cursor');
-    expect(screen.getByTestId('conflict-banner')).toHaveTextContent('1 check fails');
-    expect(screen.getByTestId('plan-conflict-relay-auth-v2')).toBeInTheDocument();
+    expect(screen.getByTestId('plan-status-relay-auth-v2')).toHaveTextContent(
+      'check failed: surface overlaps relay-auth-v2 (pm-api/src/cursor)',
+    );
+    expect(screen.getByTestId('decomposition-checks')).toHaveTextContent('1 check fails');
   });
 
   it('shows the read-back when an instruction is submitted and accepts it', async () => {
@@ -802,7 +804,7 @@ describe('EpicDecompositionView', () => {
 
     render(EpicDecompositionView);
     await screen.findByTestId('plan-edit-relay-auth-v2');
-    expect(screen.getByTestId('conflict-banner')).toBeInTheDocument();
+    expect(screen.getByTestId('plan-status-relay-auth-v2')).toHaveTextContent('check failed');
 
     // An edit's read-back accept fails on the checks: the action error is on screen.
     await fireEvent.click(screen.getByTestId('plan-edit-relay-auth-v2'));
@@ -825,18 +827,19 @@ describe('EpicDecompositionView', () => {
     await fireEvent.keyDown(within(modal).getByRole('textbox'), { key: 'Enter' });
     await vi.waitFor(() => expect(apiClient.instructDecomposition).toHaveBeenCalledTimes(3));
 
-    // A's own refresh then fails: its load error stands beside the read-back and the waiting request.
+    // A's own refresh then fails: its error stands above the draft, the read-back and the waiting request.
     aFails = true;
     onEvent?.('epic.decomposition_changed', cutChangedOf('relay-hardening'));
-    await screen.findByTestId('decomposition-error');
+    await screen.findByTestId('decomposition-read-error');
 
     runtimeStore.update((s) => ({ ...s, selectedEpicId: 'platform-setup' }));
     await vi.waitFor(() =>
       expect(apiClient.getEpicResource).toHaveBeenCalledWith('platform-setup'),
     );
 
-    // While B's resource read runs, nothing of A stands: no banner, no error, no read-back.
-    expect(screen.queryByTestId('conflict-banner')).toBeNull();
+    // While B's resource read runs, nothing of A stands: no failing check, no error, no read-back.
+    expect(screen.queryByTestId('plan-status-relay-auth-v2')).toBeNull();
+    expect(screen.queryByTestId('decomposition-read-error')).toBeNull();
     expect(screen.queryByTestId('decomposition-action-error')).toBeNull();
     expect(screen.queryByTestId('decomposition-error')).toBeNull();
     expect(screen.queryByTestId('read-back')).toBeNull();
@@ -849,7 +852,7 @@ describe('EpicDecompositionView', () => {
     await vi.waitFor(() =>
       expect(screen.getByTestId('decomposition-title')).toHaveTextContent('platform-setup'),
     );
-    expect(screen.queryByTestId('conflict-banner')).toBeNull();
+    expect(screen.queryByTestId('decomposition-read-error')).toBeNull();
     expect(screen.queryByTestId('decomposition-action-error')).toBeNull();
     expect(screen.queryByTestId('read-back')).toBeNull();
     expect(screen.queryByTestId('decomposition-error')).toBeNull();
@@ -879,9 +882,10 @@ describe('EpicDecompositionView', () => {
     // stands as the empty view's error.
     aFails = true;
     onEvent?.('epic.decomposition_changed', cutChangedOf('relay-hardening'));
-    await screen.findByTestId('decomposition-error');
+    await screen.findByTestId('decomposition-read-error');
     runtimeStore.update((s) => ({ ...s, selectedEpicId: null }));
-    await vi.waitFor(() => expect(screen.queryByTestId('decomposition-error')).toBeNull());
+    await vi.waitFor(() => expect(screen.queryByTestId('decomposition-read-error')).toBeNull());
+    expect(screen.queryByTestId('decomposition-error')).toBeNull();
     expect(screen.queryByTestId('decomposition-title')).toBeNull();
   });
 
@@ -917,7 +921,7 @@ describe('EpicDecompositionView', () => {
     expect(document.getElementById(describedBy!)).toHaveTextContent('1 check fails');
   });
 
-  it('shows the check states by word with StatusLabel and icons', async () => {
+  it('shows the check states by word with StatusLabel', async () => {
     const cutWithStates = cut({
       workstreams: [
         {
@@ -998,36 +1002,32 @@ describe('EpicDecompositionView', () => {
     render(EpicDecompositionView);
     await screen.findByTestId('plan-relay-cursor-order');
 
-    // Checked plan: success tone, "checked" word, check icon
+    // Checked plan: success tone, "checked" word
     const checkedPlan = screen.getByTestId('plan-relay-cursor-order');
     expect(checkedPlan.querySelector('.status-label--success')).toBeInTheDocument();
     expect(checkedPlan).toHaveTextContent('checked');
-    expect(checkedPlan.querySelector('[data-icon="state.check"]')).toBeInTheDocument();
 
     // A plan whose checks passed keeps "checked" even where it waits for another plan.
     const waitingPlan = screen.getByTestId('plan-relay-token-rotation');
     expect(waitingPlan.querySelector('.status-label--success')).toBeInTheDocument();
     expect(waitingPlan).toHaveTextContent('checked');
 
-    // Check failed plan: danger tone, "check failed" word with reason, error icon
+    // Check failed plan: danger tone, "check failed" word with reason
     const failedPlan = screen.getByTestId('plan-relay-auth-v2');
     expect(failedPlan.querySelector('.status-label--danger')).toBeInTheDocument();
     expect(failedPlan).toHaveTextContent(
       'check failed: surface overlaps relay-cursor-order (pm-api)',
     );
-    expect(failedPlan.querySelector('[data-icon="state.error"]')).toBeInTheDocument();
 
-    // Edited plan: attention tone, "edited" word, edit icon
+    // Edited plan: attention tone, "edited" word
     const editedPlan = screen.getByTestId('plan-relay-reconnect-docs');
     expect(editedPlan.querySelector('.status-label--attention')).toBeInTheDocument();
     expect(editedPlan).toHaveTextContent('edited');
-    expect(editedPlan.querySelector('[data-icon="act.edit"]')).toBeInTheDocument();
 
     // A locked plan is not "checked": it names why the decomposition leaves it alone.
     const lockedPlan = screen.getByTestId('plan-relay-locked');
     expect(lockedPlan.querySelector('.status-label--neutral')).toBeInTheDocument();
     expect(lockedPlan).toHaveTextContent('locked');
-    expect(lockedPlan.querySelector('[data-icon="state.lock"]')).toBeInTheDocument();
 
     // A plan dropped on a later run says so instead of showing the success tone.
     const droppedPlan = screen.getByTestId('plan-relay-dropped');
@@ -1236,23 +1236,18 @@ describe('EpicDecompositionView', () => {
     expect(card).toHaveTextContent(
       'check failed: plans relay-cursor-order and relay-auth-v2 form a cycle',
     );
-    expect(card.querySelector('[data-icon="state.error"]')).toBeInTheDocument();
   });
 
-  it('puts a failed check’s danger colour on its icon only, never on the card edge or the sentence', async () => {
+  it('puts a failed check’s danger colour on the dot of its state only, never on the card edge', async () => {
     vi.spyOn(apiClient, 'getDecomposition').mockResolvedValue(cut());
 
     render(EpicDecompositionView);
     const card = await screen.findByTestId('plan-relay-cursor-order');
 
     expect(card).not.toHaveClass('plan--error');
-    const icon = card.querySelector('.plan__status-icon');
-    expect(icon).not.toBeNull();
-    expect(icon).toHaveClass('plan__status-icon--danger');
+    expect(card.querySelector('.status-label--danger')).not.toBeNull();
     const sheet = stylesheetOf(path.resolve(__dirname, 'EpicDecompositionView.svelte'));
-    expect(ruleOf(sheet, '.plan__status-icon--danger')).toContain('var(--color-danger)');
-    expect(sheet).not.toMatch(/\.plan--error[^{]*\{[^}]*--color-danger/);
-    expect(sheet).not.toMatch(/\.plan__conflict[^{]*\{[^}]*--color-danger/);
+    expect(sheet).not.toContain('--color-danger');
   });
 
   describe('the chat about the draft', () => {
@@ -1373,7 +1368,7 @@ describe('EpicDecompositionView', () => {
       await vi.waitFor(() =>
         expect(screen.getByTestId('decomposition-checks')).toHaveTextContent('1 check fails'),
       );
-      expect(screen.getByTestId('conflict-banner')).toHaveTextContent(
+      expect(screen.getByTestId('plan-status-relay-auth-v2')).toHaveTextContent(
         'surface overlaps relay-auth-v2',
       );
       expect(read).toHaveBeenCalledTimes(readsBefore + 1);
@@ -1526,6 +1521,281 @@ describe('EpicDecompositionView', () => {
       // The address stops naming a chat the page no longer has.
       expect(get(runtimeStore).chatOpen).toBe(false);
       expect(window.location.search).not.toContain('chat=open');
+    });
+  });
+
+  describe('a read and an act that bring one revision', () => {
+    /** The cut after an edit that resolved the failing check, at the revision it had before. */
+    function resolved(): EpicDecomposition {
+      return cut({ status: 'read_back', findings: [] });
+    }
+
+    it('keeps the checked cut and reads again when a read sent before the check answers after it', async () => {
+      let deliver: ((event: string, data: unknown) => void) | undefined;
+      vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
+        deliver = callback;
+        return () => {};
+      });
+      const read = vi.spyOn(apiClient, 'getDecomposition').mockResolvedValue(cut());
+      vi.spyOn(apiClient, 'instructDecomposition').mockResolvedValue(resolved());
+      let answerCheck: ((value: EpicDecomposition) => void) | undefined;
+      vi.spyOn(apiClient, 'checkDecomposition').mockImplementation(
+        () => new Promise((resolve) => (answerCheck = resolve)),
+      );
+      render(EpicDecompositionView);
+      await fireEvent.click(await screen.findByTestId('plan-edit-relay-auth-v2'));
+      const input = within(screen.getByTestId('instruct-modal')).getByRole('textbox');
+      await fireEvent.input(input, { target: { value: 'the exchange belongs into pm-relay' } });
+      await fireEvent.keyDown(input, { key: 'Enter' });
+      await screen.findByTestId('read-back');
+      let answerRead: ((value: EpicDecomposition) => void) | undefined;
+      read.mockImplementationOnce(() => new Promise((resolve) => (answerRead = resolve)));
+
+      // The read of the event is sent while the check of Accept is under way: one revision, no order.
+      await fireEvent.click(screen.getByTestId('read-back-accept'));
+      deliver?.('epic.decomposition_changed', cutChangedOf('relay-hardening'));
+      await vi.waitFor(() => expect(answerRead).toBeDefined());
+      read.mockResolvedValue({ ...resolved(), status: 'review' });
+      const readsBefore = read.mock.calls.length;
+      answerCheck?.({ ...resolved(), status: 'review' });
+      await vi.waitFor(() =>
+        expect(screen.getByTestId('decomposition-checks')).toHaveTextContent('every check passes'),
+      );
+      // The read was served before the edit: the cut of the revision it brings is the older one.
+      answerRead?.(cut());
+
+      await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(readsBefore + 1));
+      expect(screen.getByTestId('decomposition-checks')).toHaveTextContent('every check passes');
+      expect(screen.getByTestId('agree-commit')).not.toBeDisabled();
+    });
+  });
+
+  describe('a read that fails while a draft is shown', () => {
+    it('keeps the draft and its chat, and says above it that the draft could not be read again', async () => {
+      let deliver: ((event: string, data: unknown) => void) | undefined;
+      vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
+        deliver = callback;
+        return () => {};
+      });
+      localStorage.clear();
+      window.history.replaceState({}, '', '/epics/relay-hardening/decomposition');
+      vi.spyOn(apiClient, 'subscribePathEvents').mockReturnValue(() => {});
+      vi.spyOn(apiClient, 'request').mockResolvedValue({
+        id: 'C-0009',
+        subject: { kind: 'epic', id: 'relay-hardening/decomposition' },
+        role: { name: 'decompose', model: 'sonnet' },
+        scope: 'draft',
+        state: 'chat.turn',
+        context: { knows: [], as_of: '2026-12-29T10:00:00Z' },
+        turns: [],
+        proposal: null,
+        before: null,
+      } as never);
+      const read = vi.spyOn(apiClient, 'getDecomposition').mockResolvedValue(cut());
+      render(EpicDecompositionView);
+      await fireEvent.click(await screen.findByTestId('decomposition-chat'));
+      await screen.findByTestId('side-column');
+      read.mockRejectedValueOnce(new ClientError('network_offline'));
+
+      deliver?.('epic.decomposition_changed', cutChangedOf('relay-hardening'));
+
+      const notice = await screen.findByTestId('decomposition-read-error');
+      expect(notice).toHaveTextContent('The machine is not reachable');
+      expect(screen.getByTestId('plan-relay-auth-v2')).toBeInTheDocument();
+      expect(screen.getByTestId('side-column')).toBeInTheDocument();
+      expect(screen.queryByTestId('decomposition-error')).toBeNull();
+
+      await fireEvent.click(within(notice).getByRole('button', { name: 'Try again' }));
+
+      await vi.waitFor(() => expect(screen.queryByTestId('decomposition-read-error')).toBeNull());
+      expect(screen.getByTestId('plan-relay-auth-v2')).toBeInTheDocument();
+    });
+
+    it('still gives the page to the error when the epic is gone', async () => {
+      let deliver: ((event: string, data: unknown) => void) | undefined;
+      vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
+        deliver = callback;
+        return () => {};
+      });
+      const read = vi.spyOn(apiClient, 'getDecomposition').mockResolvedValue(cut());
+      render(EpicDecompositionView);
+      await screen.findByTestId('plan-relay-auth-v2');
+      read.mockRejectedValueOnce(new ClientError('epic_not_found'));
+
+      deliver?.('epic.decomposition_changed', cutChangedOf('relay-hardening'));
+
+      expect(await screen.findByTestId('decomposition-error')).toHaveTextContent(
+        'There is no such epic',
+      );
+      expect(screen.queryByTestId('plan-relay-auth-v2')).toBeNull();
+    });
+  });
+
+  describe('what a card and the head say', () => {
+    it('shows the objective of each plan and the description of its workstream (WR2-007)', async () => {
+      const served = cut();
+      served.workstreams[1].description = 'the token work';
+      vi.spyOn(apiClient, 'getDecomposition').mockResolvedValue(served);
+
+      render(EpicDecompositionView);
+
+      const objective = await screen.findByTestId('plan-objective-relay-auth-v2');
+      expect(objective).toHaveTextContent('Objective');
+      expect(objective).toHaveTextContent('a token exchange');
+      expect(screen.getByTestId('workstream-about-WS-2')).toHaveTextContent('the token work');
+      // A plan without an objective and a workstream without a description show no empty line.
+      expect(screen.queryByTestId('plan-objective-relay-cursor-order')).toBeNull();
+      expect(screen.queryByTestId('workstream-about-WS-1')).toBeNull();
+    });
+
+    it('names the epic by its title in the heading once it is read (WR2-098)', async () => {
+      vi.spyOn(apiClient, 'getEpicProcess').mockResolvedValue({
+        title: 'Relay hardening',
+      } as Awaited<ReturnType<typeof apiClient.getEpicProcess>>);
+      vi.spyOn(apiClient, 'getDecomposition').mockResolvedValue(cut());
+
+      render(EpicDecompositionView);
+
+      expect(await screen.findByTestId('decomposition-title')).toHaveTextContent(
+        'Relay hardening · decomposition',
+      );
+    });
+
+    it('says the reason of a failing check once, on the plan it concerns (WR2-311)', async () => {
+      vi.spyOn(apiClient, 'getDecomposition').mockResolvedValue(cut());
+
+      render(EpicDecompositionView);
+      const card = await screen.findByTestId('plan-relay-auth-v2');
+
+      const reason = 'surface overlaps relay-auth-v2 (pm-api/src/cursor)';
+      expect(card.textContent?.split(reason)).toHaveLength(2);
+      expect(screen.queryByTestId('plan-conflict-relay-auth-v2')).toBeNull();
+      // Every failing check stands on a card: no banner repeats them.
+      expect(screen.queryByTestId('conflict-banner')).toBeNull();
+      // One mark: the state's dot with its word, no second icon that says the same.
+      expect(card.querySelector('.status-label--danger')).not.toBeNull();
+      expect(card.querySelector('.plan__status-icon')).toBeNull();
+      expect(screen.getByTestId('decomposition-checks')).toHaveTextContent('1 check fails');
+    });
+
+    it('keeps the banner for a failing check that no card of the draft carries (WR2-311)', async () => {
+      vi.spyOn(apiClient, 'getDecomposition').mockResolvedValue(
+        cut({
+          findings: [
+            {
+              severity: 'error',
+              rule: 'claim_unplaced',
+              affected_plans: [],
+              message: 'the point "rotate the token" is placed nowhere',
+            },
+          ],
+        }),
+      );
+
+      render(EpicDecompositionView);
+
+      const banner = await screen.findByTestId('conflict-banner');
+      expect(banner).toHaveTextContent('the point "rotate the token" is placed nowhere');
+    });
+
+    it.each([
+      { locale: 'en', status: 'draft', word: 'draft' },
+      { locale: 'de', status: 'draft', word: 'Entwurf' },
+      { locale: 'de', status: 'read_back', word: 'Rückmeldung' },
+      { locale: 'de', status: 'review', word: 'in Durchsicht' },
+    ])('says the state $status in words in $locale (WR2-097)', async ({ locale, status, word }) => {
+      messagesStore.set(loadMessages(locale));
+      vi.spyOn(apiClient, 'getDecomposition').mockResolvedValue(cut({ status }));
+
+      render(EpicDecompositionView);
+
+      expect(await screen.findByTestId('decomposition-status')).toHaveTextContent(word);
+      messagesStore.set(loadMessages('en'));
+    });
+
+    it.each([
+      { locale: 'en', act: 'add-plan', question: 'What should the new plan do?' },
+      { locale: 'de', act: 'add-plan', question: 'Was soll der neue Plan leisten?' },
+      { locale: 'en', act: 'draft-again', question: 'What should change in the draft?' },
+      { locale: 'de', act: 'draft-again', question: 'Was soll sich am Entwurf ändern?' },
+    ])('asks "$question" for $act in $locale (WR2-099)', async ({ locale, act, question }) => {
+      messagesStore.set(loadMessages(locale));
+      vi.spyOn(apiClient, 'getDecomposition').mockResolvedValue(cut());
+      render(EpicDecompositionView);
+
+      await fireEvent.click(await screen.findByTestId(act));
+
+      const modal = screen.getByTestId('instruct-modal');
+      expect(within(modal).getByRole('heading')).toHaveTextContent(question);
+      expect(modal).not.toHaveTextContent('der neue Plan ändern');
+      messagesStore.set(loadMessages('en'));
+    });
+
+    it('marks a plan the chat changed until the draft is committed', async () => {
+      const served = cut({ findings: [] });
+      served.workstreams[1].staged_plans[0].origin = { chat_id: 'C-0009', turn_id: 'T-0002' };
+      vi.spyOn(apiClient, 'getDecomposition').mockResolvedValue(served);
+      vi.spyOn(apiClient, 'checkDecomposition').mockResolvedValue(served);
+      vi.spyOn(apiClient, 'commitDecomposition').mockResolvedValue({
+        status: 'committed',
+        ledger_revision: 4,
+        launchable_plan_count: 2,
+      });
+
+      render(EpicDecompositionView);
+
+      expect(await screen.findByTestId('plan-chat-changed-relay-auth-v2')).toHaveTextContent(
+        'changed in the chat',
+      );
+      expect(screen.queryByTestId('plan-chat-changed-relay-cursor-order')).toBeNull();
+
+      await fireEvent.click(screen.getByTestId('agree-commit'));
+
+      await screen.findByTestId('decomposition-committed');
+      expect(screen.queryByTestId('plan-chat-changed-relay-auth-v2')).toBeNull();
+    });
+
+    it('counts the replies that arrive while the draft’s chat is hidden on its act', async () => {
+      let emit: (event: string, data: unknown) => void = () => {};
+      localStorage.clear();
+      window.history.replaceState({}, '', '/epics/relay-hardening/decomposition');
+      vi.spyOn(apiClient, 'subscribePathEvents').mockImplementation((_path, onEvent) => {
+        emit = onEvent;
+        return () => {};
+      });
+      vi.spyOn(apiClient, 'request').mockResolvedValue({
+        id: 'C-0009',
+        subject: { kind: 'epic', id: 'relay-hardening/decomposition' },
+        role: { name: 'decompose', model: 'sonnet' },
+        scope: 'draft',
+        state: 'chat.turn',
+        context: { knows: [], as_of: '2026-12-29T10:00:00Z' },
+        turns: [],
+        proposal: null,
+        before: null,
+      } as never);
+      vi.spyOn(apiClient, 'getDecomposition').mockResolvedValue(cut({ findings: [] }));
+      render(EpicDecompositionView);
+      await fireEvent.click(await screen.findByTestId('decomposition-chat'));
+      const column = await screen.findByTestId('side-column');
+      await within(column).findByTestId('chat');
+      await fireEvent.click(within(column).getByRole('button', { name: 'Hide the chat' }));
+      await vi.waitFor(() => expect(screen.queryByTestId('side-column')).toBeNull());
+      expect(within(screen.getByTestId('decomposition-chat')).queryByTestId('count-badge')).toBeNull();
+
+      emit('chat.turn.completed', {
+        chat_id: 'C-0009',
+        turn_id: 'T-9002',
+        kind: 'message',
+        status: 'complete',
+        untrusted: false,
+        text: 'A reply that arrived meanwhile.',
+      });
+
+      const badge = await within(screen.getByTestId('decomposition-chat')).findByTestId(
+        'count-badge',
+      );
+      expect(badge).toHaveTextContent('1 new reply');
     });
   });
 

@@ -85,7 +85,6 @@ class ProjectsCatalogueTest {
                 "project.release.afterwards",
                 "project.release.afterwards_release",
                 "project.release.afterwards_unenrol",
-                "project.release.keep",
                 "project.release.action_release",
                 "project.release.action_unenrol",
                 "project.release.refused",
@@ -189,5 +188,17 @@ class ProjectsCatalogueTest {
 
         var enStep = MessageCatalogue.format("en", "project.adding.step", Map.of("step", 2, "total", 10, "name", "Identity"));
         assertEquals("step 2 of 10: Identity", enStep);
+    }
+
+    @Test
+    @DisplayName("calls the release of a project \"abgeben\" in German also outside the projects area")
+    void shouldCallTheReleaseOfAProjectAbgebenInEveryArea() {
+        assertEquals("Warte einen Moment und starte die Abgabe erneut.",
+                MessageCatalogue.format("de", "error.release_landing_pending.fix", Map.of()));
+        assertEquals(
+                "das Projekt nimmt keine neue Arbeit an: es wurde abgegeben oder ist nicht als Pilot aufgenommen",
+                MessageCatalogue.format("de", "start.commit_refused.lifecycle_closed", Map.of()));
+        assertEquals("Das Abgeben", MessageCatalogue.format("de", "operator.dialogue.label.release", Map.of()));
+        assertEquals("Das Austragen", MessageCatalogue.format("de", "operator.dialogue.label.unenrol", Map.of()));
     }
 }

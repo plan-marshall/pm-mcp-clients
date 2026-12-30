@@ -42,6 +42,7 @@ import de.planmarshall.api.http.HttpResponse;
 import de.planmarshall.api.http.UnixSocketHttpClient;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.project.ProjectReleaseRequest;
+import de.planmarshall.api.start.StartState;
 import de.planmarshall.api.start.StartStateResource;
 import de.planmarshall.mock.scenario.Scenario;
 import de.planmarshall.mock.scenario.StateDefinition;
@@ -203,6 +204,62 @@ class IdentityMarkScenarioTest {
                     () -> assertEquals("Relay Hardening uses RH. Free pairs: RR, RD, RN.",
                             body(second).get("message")));
         }
+    }
+
+    @Test
+    @DisplayName("the create link of an epic's entry takes the chosen mark, and refuses one in use and creates nothing")
+    void entryCreateTakesTheMark() throws Exception {
+        try (var mock = Mock.start()) {
+            var chosen = mark(epicLetters(), tone());
+            var first = openEpicEntry(mock);
+            var second = openEpicEntry(mock);
+            var request = new LinkedHashMap<String, Object>();
+            request.put("title", "Xq " + Generators.letterStrings(6, 12).next());
+            request.put("mark", chosen);
+
+            var created = mock.send("POST", "/api/v1/entries/" + first + "/links/create", request);
+            var refused = mock.send("POST", "/api/v1/entries/" + second + "/links/create", request);
+
+            assertEquals(200, created.status(), created.bodyText());
+            var row = epicOfProject(mock, "pm-mcp-clients",
+                    StartStateResource.fromJson(created.bodyText()).entry().planId());
+            assertNotNull(row, "the started epic is not among the project's epics");
+            var kept = StartStateResource.fromJson(mock.get("/api/v1/entries/" + second).bodyText());
+            assertAll(
+                    () -> assertEquals(chosen, row.get("mark"), "the mark came with the start"),
+                    () -> assertEquals(409, refused.status(), refused.bodyText()),
+                    () -> assertEquals("identity_mark_in_use", body(refused).get("error")),
+                    () -> assertEquals(chosen.get("letters"), body(refused).get("pair")),
+                    () -> assertNotEquals(StartState.EPIC_COMMITTED, kept.entry().state(),
+                            "a start refused for its mark creates nothing"));
+        }
+    }
+
+    @Test
+    @DisplayName("the create link refuses a mark the runtime cannot keep and creates nothing")
+    void entryCreateRefusesAnUnusableMark() throws Exception {
+        try (var mock = Mock.start()) {
+            var entryId = openEpicEntry(mock);
+            var request = new LinkedHashMap<String, Object>();
+            request.put("title", "Xq " + Generators.letterStrings(6, 12).next());
+            request.put("mark", mark("x", "orange"));
+
+            var refused = mock.send("POST", "/api/v1/entries/" + entryId + "/links/create", request);
+
+            var kept = StartStateResource.fromJson(mock.get("/api/v1/entries/" + entryId).bodyText());
+            assertAll(
+                    () -> assertEquals(400, refused.status(), refused.bodyText()),
+                    () -> assertEquals("invalid_arguments", body(refused).get("error")),
+                    () -> assertNotEquals(StartState.EPIC_COMMITTED, kept.entry().state()));
+        }
+    }
+
+    /** @return the id of an epic's entry opened in pm-mcp-clients, which stands at its sources with one */
+    private static String openEpicEntry(Mock mock) throws IOException {
+        var opened = mock.send("POST", "/api/v1/projects/pm-mcp-clients/entries",
+                Map.of("kind", "epic", "objective", Generators.letterStrings(8, 20).next()));
+        assertEquals(201, opened.status(), opened.bodyText());
+        return StartStateResource.fromJson(opened.bodyText()).entryId();
     }
 
     @ParameterizedTest(name = "{0}")
@@ -460,6 +517,23 @@ class IdentityMarkScenarioTest {
             assertAll(
                     () -> assertTrue(enrolled.status() == 200 || enrolled.status() == 201, enrolled.bodyText()),
                     () -> assertEquals(201, entry.status(), entry.bodyText()));
+        }
+    }
+
+    @Test
+    @DisplayName("the act that completes a setup names the project it enrolled")
+    void completedSetupNamesItsProject() throws Exception {
+        try (var mock = Mock.start()) {
+            var checkout = "done-" + Generators.letterStrings(4, 10).next().toLowerCase();
+            mock.send("POST", "/api/v1/project-onboardings", Map.of("path", "~/git/" + checkout));
+
+            var completed = mock.send("POST", "/api/v1/entries/ent-" + checkout + "/links/set",
+                    Map.of("mark", mark(projectLetters(), hue())));
+
+            assertEquals(200, completed.status(), completed.bodyText());
+            assertAll(
+                    () -> assertEquals("project.completed", body(completed).get("state")),
+                    () -> assertEquals(checkout, body(completed).get("project_id")));
         }
     }
 

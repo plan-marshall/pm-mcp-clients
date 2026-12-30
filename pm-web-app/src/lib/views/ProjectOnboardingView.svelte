@@ -11,6 +11,13 @@
   import IdentityMarkChoice from '../components/IdentityMarkChoice.svelte';
   import ConfirmDialog from '../components/ConfirmDialog.svelte';
   import Dialog from '../components/Dialog.svelte';
+  import CopyCommand from '../components/CopyCommand.svelte';
+  import RowMenu, { type RowMenuItem } from '../components/RowMenu.svelte';
+  import ActionBar, { type ActionBarAct } from '../components/ActionBar.svelte';
+  import Link from '../components/Link.svelte';
+  import { actsFor } from '../actions/byState';
+  import { pathForRoute } from '../routes';
+  import { openStartWork } from '../stores/start';
   import { actFailureText, errorCodeOf } from '../api/errors';
   import {
     apiClient,
@@ -27,6 +34,7 @@
     ProjectOnboardingStepStatus,
     StartStateResource,
   } from '../api/client';
+  import { chatDisabledReasonKey } from '../display/chatDisabledReason';
   import { otherProjectMarks, sameMark } from '../display/identityMark';
   import { navigateTo, runtimeStore } from '../stores/runtime';
   import {
@@ -50,6 +58,12 @@
   }
 
   let { projectId = null, onboardingId = null }: Props = $props();
+
+  /** The state of a run whose setup is complete. */
+  const COMPLETED_STATE = 'project.completed';
+
+  /** The command that captures the build environment, where the run names none. */
+  const CAPTURE_COMMAND = 'pm-operator project add';
 
   /** A value the operator wanted to change while another client changed it first. */
   interface OnboardingConflict {
@@ -130,12 +144,11 @@
    */
   const activeProjectId = $derived(projectId ?? run?.project_id ?? null);
   const isNewRun = $derived(!projectId && !run);
-  const isComplete = $derived(run?.state === 'project.completed');
+  const isComplete = $derived(run?.state === COMPLETED_STATE);
   const chatOffered = $derived(Boolean(activeProjectId) && run?.chat_available !== false);
-  const chatReason = $derived(
-    run?.chat_disabled_reason ? $t(run.chat_disabled_reason) : $t('project.chat.disabled.no_role'),
-  );
-  const stepRows = $derived(buildStepRows(run, currentStep));
+  const chatReason = $derived($t(chatReasonKey(run?.chat_disabled_reason)));
+  // A complete run waits at no step: every step of its line is done.
+  const stepRows = $derived(buildStepRows(run, isComplete ? PROJECT_STEPS.length + 1 : currentStep));
 
   /**
    * The identity of the run, from the state where it publishes one and from the checkout otherwise
@@ -160,6 +173,32 @@
     run !== null && currentStep === 3 && !run.build_environment?.captured_at,
   );
   const canSave = $derived(Boolean(activeProjectId || run?.links?.set));
+  /** The name the ready card calls the project by: its recorded name, else its checkout. */
+  const readyName = $derived(identity.name || run?.checkout_path || '');
+  /**
+   * Whether the run being added shows _Continue_, which reads its state again: only at a step that
+   * has no act of its own. The identity step has its one main act, and a step that waits on the
+   * terminal has _Check again_, which is the same read.
+   */
+  const offersContinue = $derived(currentStep !== 2 && !needsTerminal);
+  /**
+   * The menu of the step: abandoning a run being added is a destructive act, so it is an entry of
+   * the menu and asks before it runs (`interaction-affordances.adoc#acts`).
+   */
+  const stepMenuItems = $derived<RowMenuItem[]>(
+    beingAdded
+      ? [
+          {
+            id: 'abandon',
+            label: $t('project.adding.offer_abandon'),
+            destructive: true,
+            onclick: () => {
+              confirmAbandon = true;
+            },
+          },
+        ]
+      : [],
+  );
 
   // A run that reaches the identity step — or a new run — proposes its values again, and keeps the
   // operator's edits while the step stays the one on screen.
@@ -275,6 +314,83 @@
       });
   }
 
+  /**
+   * The words for the reason the setup's chat is not offered. A question the setup raised itself
+   * has no planning role (`no_planning_role`), which the setup says in its own sentence, as it does
+   * where the run names no reason; every other reason is the contract's closed code with its
+   * sentence, and a served value is never handed to the catalogue as a key.
+   *
+   * @param reason the reason the run serves
+   * @returns the catalogue key of its sentence
+   */
+  function chatReasonKey(reason: string | null | undefined): string {
+    const key = chatDisabledReasonKey(reason);
+    if (!reason?.trim() || key === 'start.chat.disabled.no_planning_role') {
+      return 'project.chat.disabled.no_role';
+    }
+    return key;
+  }
+
+  /**
+   * The run after the act that completed it. The act's answer is the run's state: the explorer
+   * lists a completed run no longer, so reading it there would find nothing and offer to start
+   * the setup again. Only wire facts are taken; the answer's summary is the runtime's own sentence
+   * and is not shown.
+   *
+   * @param answer the answer of the act
+   * @param recorded the identity the act recorded
+   * @returns the completed run, with the project it names where it names one
+   */
+  function completedRunOf(
+    answer: ProjectOnboardingState,
+    recorded: IdentityDraft,
+  ): ProjectOnboardingState {
+    return {
+      id: recorded.id,
+      name: recorded.name,
+      project_id: typeof answer.project_id === 'string' ? answer.project_id : null,
+      onboarding_id: run?.onboarding_id,
+      checkout_path: run?.checkout_path,
+      state: COMPLETED_STATE,
+      step: PROJECT_STEPS.length,
+      total_steps: answer.total_steps ?? PROJECT_STEPS.length,
+      chat_available: false,
+      links: {},
+    };
+  }
+
+  /**
+   * The three actions of a project the ready card offers (`project-onboarding.adoc`, ✓ Ready): the
+   * ones the project's row offers for a ready project, with the roles of that table.
+   */
+  const READY_ACTS: ReadonlySet<string> = new Set(['open_running_work', 'add_plan', 'add_epic']);
+
+  const readyActs = $derived<ActionBarAct[]>(
+    actsFor('project', 'ready')
+      .filter((act) => READY_ACTS.has(act.id))
+      .map((act) => ({
+        id: act.id,
+        label: $t(act.labelKey),
+        advisory: act.advisoryKey ? $t(act.advisoryKey) : undefined,
+        role: act.role,
+      })),
+  );
+
+  /**
+   * Runs one of the ready card's actions, as the project's row runs it.
+   *
+   * @param act the act chosen
+   */
+  function runReadyAct(act: string): void {
+    if (!activeProjectId) return;
+    if (act === 'add_plan' || act === 'add_epic') {
+      openStartWork(activeProjectId, act === 'add_epic' ? 'epic' : 'plan');
+      return;
+    }
+    // The project's page opens on its running work.
+    navigateTo('project', { projectId: activeProjectId });
+  }
+
   /** Records the identity with its mark and moves the run on. */
   async function saveIdentity(): Promise<void> {
     if (isSubmitting || awaitingMark) return;
@@ -319,7 +435,12 @@
       try {
         // The `set` link's own href is what the runtime publishes for this act; the client never
         // rebuilds it (project-onboarding.adoc#entry).
-        await apiClient.actByHref(setHref, payload);
+        const answer = await apiClient.actByHref<ProjectOnboardingState | null>(setHref, payload);
+        if (answer?.state === COMPLETED_STATE) {
+          run = completedRunOf(answer, identity);
+          beingAdded = null;
+          return;
+        }
         // The reload selects the same being-added run this screen shows, by its checkout, so a run
         // started from the checkout form (which has no `onboardingId`) stays on screen.
         await load(run?.checkout_path ?? undefined);
@@ -733,7 +854,7 @@
             {$t('project.onboarding.title_new')}
           {/if}
         </h1>
-        {#if run}
+        {#if run && !isComplete}
           <p class="project-onboarding__progress">
             {$t('project.adding.step', {
               step: currentStep,
@@ -804,16 +925,32 @@
           <span class="badge-success" aria-hidden="true"><Icon name="state.check" size={16} /></span
           >
           <h2 class="state-card__title">
-            {$t('project.ready.title', { project: run?.checkout_path ?? '' })}
+            {#if activeProjectId}
+              <Link
+                href={pathForRoute('project', { projectId: activeProjectId }) ?? ''}
+                label={$t('project.ready.title', { project: readyName })}
+              />
+            {:else}
+              {$t('project.ready.title', { project: readyName })}
+            {/if}
           </h2>
           {#if run?.summary}
             <p class="state-card__summary">{run.summary}</p>
           {/if}
         </div>
+        <!-- The three actions of the project; a run that names no project leads to the projects. -->
         <div class="state-card__actions">
-          <Button variant="secondary" on:click={() => navigateTo('projects')}>
-            {$t('onboard.completed.to_projects')}
-          </Button>
+          {#if activeProjectId}
+            <ActionBar acts={readyActs} onAct={runReadyAct} />
+          {:else}
+            <Button
+              variant="secondary"
+              on:click={() => navigateTo('projects')}
+              data-testid="project-ready-to-projects"
+            >
+              {$t('project.ready.to_projects')}
+            </Button>
+          {/if}
         </div>
       </div>
     {:else if isNewRun}
@@ -942,40 +1079,34 @@
               })}
             </p>
             <p class="needs-terminal__command-label">{$t('project.needs_terminal.command')}</p>
-            <code class="needs-terminal__command mono" data-testid="project-needs-terminal-command"
-              >{run.build_environment?.command ?? 'pm-operator project add'}</code
-            >
+            <span data-testid="project-needs-terminal-command">
+              <CopyCommand command={run.build_environment?.command ?? CAPTURE_COMMAND} />
+            </span>
             <p class="needs-terminal__line">{$t('project.needs_terminal.after')}</p>
           </section>
-        {:else if currentStep <= 3}
+        {:else if currentStep === 3 && run.build_environment?.captured_at}
+          <!-- The build environment belongs to the enrolment (project-onboarding.adoc#build-environment);
+               while none is captured, the step above says what is missing and how to supply it. -->
           <section class="build-env" data-testid="project-build-environment">
             <h3 class="build-env__title">{$t('project.onboarding.build_env.title')}</h3>
-            {#if run.build_environment?.captured_at}
-              <p class="build-env__line">
-                {$t('project.enrolment.build_env.captured', {
-                  time: formatCapturedAt(run.build_environment.captured_at),
-                })}
-                · {captureSource(run.build_environment)}
-              </p>
-              {#if run.build_environment.variables}
-                <details class="build-env__details">
-                  <summary>{$t('project.onboarding.build_env.variables')}</summary>
-                  <dl class="build-env__variables">
-                    {#each Object.entries(run.build_environment.variables) as [name, value]}
-                      <div class="build-env__variable">
-                        <dt class="mono">{name}</dt>
-                        <dd class="mono">{value}</dd>
-                      </div>
-                    {/each}
-                  </dl>
-                </details>
-              {/if}
-            {:else}
-              <p class="build-env__line">
-                {$t('project.enrolment.build_env.none', {
-                  command: run.build_environment?.command ?? 'pm-operator project add',
-                })}
-              </p>
+            <p class="build-env__line">
+              {$t('project.enrolment.build_env.captured', {
+                time: formatCapturedAt(run.build_environment.captured_at),
+              })}
+              · {captureSource(run.build_environment)}
+            </p>
+            {#if run.build_environment.variables}
+              <details class="build-env__details">
+                <summary>{$t('project.onboarding.build_env.variables')}</summary>
+                <dl class="build-env__variables">
+                  {#each Object.entries(run.build_environment.variables) as [name, value]}
+                    <div class="build-env__variable">
+                      <dt class="mono">{name}</dt>
+                      <dd class="mono">{value}</dd>
+                    </div>
+                  {/each}
+                </dl>
+              </details>
             {/if}
           </section>
         {/if}
@@ -1037,17 +1168,9 @@
               <span class="step-chat__reason" data-testid="project-chat-disabled">{chatReason}</span>
             {/if}
           </div>
+          <!-- The main act first, then the other acts, then the menu; a phone stacks them in this
+               order, so the act that discards the run is never the first one. -->
           <div class="state-card__acts">
-            {#if needsTerminal}
-              <Button
-                variant="secondary"
-                loading={isRefreshing}
-                on:click={checkAgain}
-                data-testid="project-needs-terminal-check"
-              >
-                {$t('project.needs_terminal.check_again')}
-              </Button>
-            {/if}
             {#if currentStep === 2}
               <Button
                 variant="primary"
@@ -1058,6 +1181,16 @@
                 data-testid="project-identity-save"
               >
                 {$t('project.identity.save')}
+              </Button>
+            {/if}
+            {#if needsTerminal}
+              <Button
+                variant="secondary"
+                loading={isRefreshing}
+                on:click={checkAgain}
+                data-testid="project-needs-terminal-check"
+              >
+                {$t('project.needs_terminal.check_again')}
               </Button>
             {/if}
             {#if activeProjectId}
@@ -1071,7 +1204,7 @@
                   {linkLabel(id)}
                 </Button>
               {/each}
-            {:else}
+            {:else if offersContinue}
               <Button
                 variant="secondary"
                 loading={isSubmitting}
@@ -1080,16 +1213,14 @@
               >
                 {$t('project.adding.continue')}
               </Button>
-              {#if beingAdded}
-                <Button
-                  variant="secondary"
-                  on:click={() => (confirmAbandon = true)}
-                  data-testid="project-abandon"
-                >
-                  {$t('project.adding.abandon')}
-                </Button>
-              {/if}
             {/if}
+            <RowMenu
+              items={stepMenuItems}
+              label={$t('project.action.more_for', { project: readyName })}
+              advisory={$t('web.common.more.title')}
+              confirmDestructive={false}
+              data-testid="project-step-menu"
+            />
           </div>
         </div>
       </div>
@@ -1153,7 +1284,7 @@
   <ConfirmDialog
     open={true}
     title={$t('project.adding.abandon_title', { path: beingAdded.checkout_path })}
-    consequences={[$t('project.adding.abandon_confirm', { path: beingAdded.checkout_path })]}
+    consequences={[$t('project.adding.abandon_confirm')]}
     actionLabel={$t('project.adding.abandon')}
     cancelLabel={$t('common.action.cancel')}
     busy={false}
@@ -1218,17 +1349,6 @@
     font-size: var(--text-sm);
     color: var(--color-text-secondary);
     margin: 0;
-  }
-
-  .needs-terminal__command {
-    display: block;
-    padding: var(--space-1) var(--space-2);
-    border-radius: var(--radius-sm);
-    background-color: var(--color-bg-surface);
-    color: var(--color-text-primary);
-    font-size: var(--text-sm);
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
   }
 
   .project-onboarding {
@@ -1594,9 +1714,13 @@
     }
 
     .state-card__actions,
-    .state-card__acts,
     .conflict__actions {
       flex-direction: column-reverse;
+      align-items: stretch;
+    }
+
+    .state-card__acts {
+      flex-direction: column;
       align-items: stretch;
     }
 

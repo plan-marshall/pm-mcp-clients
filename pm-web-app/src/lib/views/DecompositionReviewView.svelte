@@ -3,6 +3,7 @@
   import Icon from '../components/Icon.svelte';
   import Button from '../components/Button.svelte';
   import Compose from '../components/Compose.svelte';
+  import CountBadge from '../components/CountBadge.svelte';
   import VoiceInput from '../components/VoiceInput.svelte';
   import KeyValueList, { type KeyValueItem } from '../components/KeyValueList.svelte';
   import type {
@@ -29,6 +30,8 @@
   export let onDraftAgain: (instruction: string) => void = () => {};
   export let onAgree: () => void = () => {};
   export let onChat: () => void = () => {};
+  /** The replies that arrived while the draft's chat was hidden, counted on its act. */
+  export let chatCount = 0;
 
   let editing: string | null = null;
   let adding = false;
@@ -206,6 +209,15 @@
                       {$t('start.decomposition.change', { change: plan.status })}
                     </span>
                   {/if}
+                  {#if plan.origin && decomposition?.status !== 'commit'}
+                    <!-- The chat changed the row: it says so until the draft is committed. -->
+                    <span
+                      class="decomposition-review__status"
+                      data-testid={`plan-chat-changed-${plan.plan_id}`}
+                    >
+                      {$t('control.chat.changed_in_chat')}
+                    </span>
+                  {/if}
                   <span
                     class="decomposition-review__surface"
                     data-testid={`plan-surface-${plan.plan_id}`}
@@ -254,9 +266,9 @@
     {#if editing || adding}
       <section class="decomposition-review__instruction" data-testid="decomposition-instruction">
         <h3>
-          {$t('start.decomposition.instruct.title', {
-            plan: editing ?? $t('start.decomposition.new_plan'),
-          })}
+          {editing
+            ? $t('start.decomposition.instruct.title', { plan: editing })
+            : $t('decomposition.instruct.add.title')}
         </h3>
         {#if editing}
           <p class="decomposition-review__plan-title">{editing}</p>
@@ -337,6 +349,12 @@
           onclick={onChat}
         >
           {$t('start.decomposition.chat')}
+          {#if chatCount > 0}
+            <CountBadge
+              count={chatCount}
+              label={$t('control.chat.replies', { count: chatCount })}
+            />
+          {/if}
         </Button>
       {/if}
       <Button

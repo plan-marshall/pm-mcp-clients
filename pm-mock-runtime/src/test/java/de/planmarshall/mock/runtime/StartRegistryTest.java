@@ -745,6 +745,123 @@ class StartRegistryTest {
     }
 
     @Nested
+    @DisplayName("Continue")
+    class Continuing {
+
+        @ParameterizedTest(name = "a {1} {0}")
+        @CsvSource({"issue, flagged", "pull_request, flagged", "issue, unscreened", "pull_request, unscreened"})
+        @DisplayName("waits until a flagged or an unscreened source is accepted")
+        void waitsForTheAcceptance(String kind, String state) throws Exception {
+            var sourceId = "src-" + lowerLetters();
+            var entryId = seedPlanEntryWith(List.of(Map.of("source_id", sourceId, "kind", kind, "state", state,
+                    "verdict", state, "trust", "untrusted", "reference", lowerLetters())));
+
+            var open = registry.find(entryId).entry();
+            var accepted = registry.act(entryId, "accept:" + sourceId, Map.of("reason", lowerLetters()));
+
+            assertNotNull(accepted);
+            assertAll(
+                    () -> assertFalse(open.canContinue(), "a source whose verdict is open holds Continue back"),
+                    () -> assertTrue(accepted.entry().canContinue(), "the accepted source is stored"));
+        }
+
+        @Test
+        @DisplayName("refuses the act while a flagged source is not accepted")
+        void refusesTheActOnAnOpenVerdict() {
+            var entryId = seedPlanEntryWith(List.of(Map.of("source_id", "src-" + lowerLetters(),
+                    "kind", "pull_request", "state", "flagged", "verdict", "flagged", "trust", "untrusted",
+                    "reference", lowerLetters())));
+
+            var refused = assertThrows(StartRegistry.ActRefused.class,
+                    () -> registry.act(entryId, StartStateResource.LINK_START, Map.of()));
+
+            assertEquals("act_not_available", refused.error());
+        }
+    }
+
+    @Nested
+    @DisplayName("The title the ready step proposes")
+    class ProposedTitle {
+
+        @ParameterizedTest(name = "of a {0}")
+        @CsvSource({"plan", "epic"})
+        @DisplayName("comes from the first description, never from the name the entry was seeded with")
+        void comesFromTheFirstDescription(String kind) {
+            var described = lowerLetters();
+            var entryId = seedEntry(Map.of("kind", kind, "state", "start.ready", "title", "name " + lowerLetters(),
+                    "sources", List.of(source("issue", lowerLetters(), lowerLetters()),
+                            source("description", described, null))));
+
+            var ready = registry.find(entryId).ready();
+
+            assertNotNull(ready);
+            assertEquals(described, ready.title());
+            assertEquals(described, ready.planId(), "the id is derived from the proposed title");
+        }
+
+        @Test
+        @DisplayName("comes from the first issue's title where no description is a source")
+        void comesFromTheFirstIssue() {
+            var issueTitle = lowerLetters();
+            var entryId = seedEntry(Map.of("state", "start.ready", "title", "name " + lowerLetters(),
+                    "sources", List.of(source("documents", lowerLetters(), null),
+                            source("issue", lowerLetters(), issueTitle))));
+
+            var ready = registry.find(entryId).ready();
+
+            assertNotNull(ready);
+            assertEquals(issueTitle, ready.title());
+        }
+
+        @Test
+        @DisplayName("comes from the first document's name where neither a description nor an issue is a source")
+        void comesFromTheFirstDocument() {
+            var document = lowerLetters();
+            var entryId = seedEntry(Map.of("state", "start.ready", "title", "name " + lowerLetters(),
+                    "sources", List.of(source("documents", document, null))));
+
+            var ready = registry.find(entryId).ready();
+
+            assertNotNull(ready);
+            assertEquals(document, ready.title());
+        }
+
+        @Test
+        @DisplayName("is none where no source gives one, and the work is then named by what the operator types")
+        void isNoneForLocalChangesAlone() throws Exception {
+            var typed = lowerLetters();
+            var entryId = seedEntry(Map.of("state", "start.ready", "title", "name " + lowerLetters(),
+                    "sources", List.of(source("local_changes", lowerLetters(), null))));
+
+            var ready = registry.find(entryId).ready();
+            var created = registry.act(entryId, "create", Map.of("title", typed));
+
+            assertNotNull(ready);
+            assertNotNull(created);
+            assertNull(ready.title());
+            assertEquals(typed, created.entry().title());
+            assertEquals(typed, created.entry().planId());
+        }
+
+        private static Map<String, Object> source(String kind, String reference, @Nullable String title) {
+            var source = new LinkedHashMap<String, Object>();
+            source.put("source_id", "src-" + lowerLetters());
+            source.put("kind", kind);
+            source.put("state", "stored");
+            source.put("reference", reference);
+            if ("issue".equals(kind)) {
+                // A stored source from outside the machine names the verdict of its screening.
+                source.put("verdict", "clean");
+                source.put("trust", "trusted");
+            }
+            if (title != null) {
+                source.put("title", title);
+            }
+            return source;
+        }
+    }
+
+    @Nested
     @DisplayName("The follow-up plan of ended work")
     class FollowUp {
 

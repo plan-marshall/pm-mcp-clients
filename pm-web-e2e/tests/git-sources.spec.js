@@ -106,7 +106,11 @@ test.describe('Web Client Git Plan Sources (UC-STA-7, UC-STA-9)', () => {
 
     await page.getByTestId('source-continue').click();
     await expect(page.getByTestId('recipe-ready')).toBeVisible({ timeout: 15000 });
+    // The local changes alone propose no title: the start waits for one and says so.
+    await expect(page.getByTestId('ready-start')).toHaveAttribute('aria-disabled', 'true');
+    await expect(page.getByTestId('recipe-ready')).toContainText('Give the plan a title');
+    await page.getByTestId('ready-title').fill('Land the local changes');
     await page.getByTestId('ready-start').click();
-    await expect(page.getByTestId('started-title')).toBeVisible();
+    await expect(page.getByTestId('started-title')).toContainText('Land the local changes');
   });
 });

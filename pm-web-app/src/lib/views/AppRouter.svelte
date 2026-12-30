@@ -26,19 +26,28 @@
    * the store rather than the other way round.
    */
 
-  /** The start the store asked for last by its project and kind, without an entry. */
+  /** The start the store asked for last by its project, its kind and its turn, without an entry. */
   let askedStart = '';
+  /** Counts the starts that were asked for while an entry stood open. */
+  let startTurn = 0;
+  /** Whether the start addressed an entry when the key was last derived. */
+  let entryAddressed = false;
 
   /**
-   * What makes a start another one: the project and the kind it was asked for. An entry is opened
-   * and followed by the view itself, and the view writes the entry it opened and the project its
-   * entry names into the store; neither is a new start, so the key stands still while an entry is
-   * addressed. One opened entry is one instance and one read.
+   * What makes a start another one: the project and the kind it was asked for, and being asked for
+   * while an entry stood open. An entry is opened and followed by the view itself, and the view
+   * writes the entry it opened and the project its entry names into the store; neither is a new
+   * start, so the key stands still while an entry is addressed. One opened entry is one instance
+   * and one read. An address that names no entry any more is a start asked for anew, also for the
+   * project and the kind of the entry that was shown: the view never takes its own entry away.
    */
   const startKey = $derived.by(() => {
-    if (!$runtimeStore.startEntryId) {
-      askedStart = `${$runtimeStore.startProjectId ?? ''}|${$runtimeStore.startKind ?? 'plan'}`;
+    const addressed = Boolean($runtimeStore.startEntryId);
+    if (!addressed) {
+      if (entryAddressed) startTurn += 1;
+      askedStart = `${$runtimeStore.startProjectId ?? ''}|${$runtimeStore.startKind ?? 'plan'}|${startTurn}`;
     }
+    entryAddressed = addressed;
     return askedStart;
   });
 </script>

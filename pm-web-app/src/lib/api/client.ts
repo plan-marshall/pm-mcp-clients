@@ -2184,6 +2184,8 @@ export interface StagedPlanRecord {
   expected_surface: string[];
   dependencies: string[];
   status: string;
+  /** The chat that changed the staged plan: the wire's `origin` (`{kind, chat_id, turn_id}`). */
+  origin?: { chat_id: string; turn_id: string } | null;
 }
 
 export interface WorkstreamRecord {

@@ -501,7 +501,7 @@ describe('ProjectExplorerView component', () => {
   it('abandons a being-added run after its confirmation', async () => {
     render(ProjectExplorerView);
 
-    await fireEvent.click(await screen.findByTestId('abandon-onboarding-btn'));
+    await chooseAbandon();
     const modal = await screen.findByTestId('abandon-modal');
     await fireEvent.click(within(modal).getByTestId('confirm-dialog-confirm'));
 
@@ -597,22 +597,24 @@ describe('ProjectExplorerView component', () => {
     );
   });
 
-  it('refuses an unenrol while work runs, with the way out', async () => {
+  it('names the way out of a refused unenrolment also where the running work cannot be read', async () => {
     vi.spyOn(apiClient, 'unenrolProject').mockRejectedValue(new Error('scope_active'));
+    vi.spyOn(apiClient, 'getProjectDetail').mockRejectedValue(new ClientError('network_offline'));
 
     render(ProjectExplorerView);
-
-    const row = await screen.findByTestId('project-row-pm-mcp-clients');
-    await fireEvent.click(
-      within(row).getByRole('button', { name: 'Actions for pm-mcp-clients' }),
-    );
-    await fireEvent.click(await screen.findByTestId('action-unenrol'));
+    await chooseRowAct('pm-mcp-clients', 'unenrol');
     const modal = await screen.findByTestId('unenrol-modal');
     await fireEvent.click(within(modal).getByTestId('confirm-dialog-confirm'));
 
-    const banner = await screen.findByTestId('unenrol-error-banner');
-    expect(banner).toHaveTextContent('cannot be unenrolled while work runs');
-    expect(banner).toHaveTextContent('release the project');
+    const refused = await screen.findByTestId('unenrol-refused');
+    expect(refused).toHaveTextContent('cannot be unenrolled while work runs');
+    expect(refused).toHaveTextContent('release the project');
+    expect(within(refused).queryByTestId('unenrol-refused-work')).toBeNull();
+    expect(within(refused).getByTestId('unenrol-refused-release')).toHaveTextContent(
+      'Release the project…',
+    );
+    await fireEvent.click(within(refused).getByTestId('unenrol-refused-close'));
+    expect(screen.queryByTestId('unenrol-refused')).toBeNull();
   });
 
   it('reports a release the runtime refuses', async () => {
@@ -631,6 +633,291 @@ describe('ProjectExplorerView component', () => {
     await fireEvent.click(screen.getByTestId('confirm-dialog-confirm'));
 
     expect(await screen.findByTestId('release-error-banner')).toBeInTheDocument();
+  });
+
+  /**
+   * Opens the row menu of a project and presses one of its entries.
+   *
+   * @param projectId the project of the row
+   * @param act the id of the entry
+   */
+  async function chooseRowAct(projectId: string, act: string): Promise<void> {
+    const row = await screen.findByTestId(`project-row-${projectId}`);
+    await fireEvent.click(within(row).getByTestId(`row-menu-${projectId}`));
+    await fireEvent.click(await within(row).findByTestId(`action-${act}`));
+  }
+
+  /** Opens the menu of the project being added and presses _Abandon…_. */
+  async function chooseAbandon(): Promise<void> {
+    const being = await screen.findByTestId('being-added-row');
+    await fireEvent.click(within(being).getByTestId('being-added-menu'));
+    await fireEvent.click(await within(being).findByTestId('action-abandon'));
+  }
+
+  /**
+   * Runs a body with the German catalogue, and restores the English one.
+   *
+   * @param body what runs in German
+   */
+  async function inGerman(body: () => Promise<void>): Promise<void> {
+    currentLocale.set('de');
+    messagesStore.set(loadMessages('de'));
+    try {
+      await body();
+    } finally {
+      currentLocale.set('en');
+      messagesStore.set(loadMessages('en'));
+    }
+  }
+
+  it('lists the favourites first and the projects being added after Recent (WR2-146)', async () => {
+    render(ProjectExplorerView);
+
+    await screen.findByTestId('section-favourites');
+    const order = Array.from(
+      screen.getByTestId('project-explorer-view').querySelectorAll('[data-testid^="section-"]'),
+    ).map((section) => section.getAttribute('data-testid'));
+    expect(order).toEqual([
+      'section-favourites',
+      'section-recent',
+      'section-being-added',
+      'section-all-projects',
+    ]);
+  });
+
+  it('counts only the work that runs: nothing on an idle row, no "0 epics" beside plans (WR2-147)', async () => {
+    render(ProjectExplorerView);
+
+    const idle = await screen.findByTestId('project-row-API-Sheriff');
+    expect(idle.querySelector('.project-counts')).toBeNull();
+    expect(idle).not.toHaveTextContent('0 plans');
+    const plansOnly = screen.getByTestId('project-row-pm-mcp-core');
+    expect(plansOnly.querySelector('.project-counts')).toHaveTextContent(/^\s*2 plans\s*$/);
+    const both = screen.getByTestId('project-row-pm-mcp-clients');
+    expect(both.querySelector('.project-counts')).toHaveTextContent('3 plans · 1 epic');
+  });
+
+  it('says what a release ends and what stays in two labelled parts, and what comes afterwards (WR2-011)', async () => {
+    render(ProjectExplorerView);
+    await chooseRowAct('pm-mcp-clients', 'release');
+
+    const modal = await screen.findByTestId('release-modal');
+    const ends = within(modal).getByTestId('release-what-ends');
+    expect(within(ends).getByText('What ends')).toBeInTheDocument();
+    expect(ends).toHaveTextContent('3 plans, each ended as released and archived');
+    expect(ends).not.toHaveTextContent('the repository');
+    const stays = within(modal).getByTestId('release-what-stays');
+    expect(within(stays).getByText('What stays')).toBeInTheDocument();
+    expect(stays).toHaveTextContent('the repository: branches, worktrees, pull requests');
+    // What stays is no consequence: only what ends is drawn in the danger colour.
+    expect(stays.querySelector('.release-facts__value--ends')).toBeNull();
+    expect(ends.querySelector('.release-facts__value--ends')).not.toBeNull();
+    const afterwards = within(modal).getByTestId('release-afterwards');
+    expect(within(afterwards).getByText('Afterwards')).toBeInTheDocument();
+    expect(afterwards).toHaveTextContent('can be enrolled again with its values');
+  });
+
+  it('leaves "What ends" out of the release of a project that runs nothing (WR2-011)', async () => {
+    render(ProjectExplorerView);
+    await chooseRowAct('API-Sheriff', 'release');
+
+    const modal = await screen.findByTestId('release-modal');
+    expect(within(modal).queryByTestId('release-what-ends')).toBeNull();
+    expect(within(modal).getByTestId('release-what-stays')).toBeInTheDocument();
+  });
+
+  it('asks in German whether the adding is discarded, and leaves the question with the shared word (WR2-012)', async () => {
+    await inGerman(async () => {
+      render(ProjectExplorerView);
+      await chooseAbandon();
+
+      const modal = await screen.findByTestId('abandon-modal');
+      expect(
+        within(modal).getByRole('heading', { name: 'Hinzufügen von ~/git/cui-parent verwerfen?' }),
+      ).toBeInTheDocument();
+      expect(modal).toHaveTextContent('Es wurde nichts eingetragen.');
+      expect(within(modal).getByTestId('confirm-dialog-cancel')).toHaveTextContent('Abbrechen');
+      expect(within(modal).getByTestId('confirm-dialog-confirm')).toHaveTextContent(/^\s*Verwirf es\s*$/);
+    });
+  });
+
+  it('does not repeat the title of the abandon question below it (WR2-012)', async () => {
+    render(ProjectExplorerView);
+    await chooseAbandon();
+
+    const modal = await screen.findByTestId('abandon-modal');
+    expect(within(modal).getAllByText(/Abandon adding/)).toHaveLength(1);
+    expect(modal).toHaveTextContent('Nothing was enrolled.');
+  });
+
+  it('keeps Continue and Abandon… of a project being added in its row menu, no button in the row (WR2-150)', async () => {
+    render(ProjectExplorerView);
+
+    const being = await screen.findByTestId('being-added-row');
+    expect(within(being).queryByTestId('abandon-onboarding-btn')).toBeNull();
+    expect(within(being).queryByTestId('continue-onboarding-btn')).toBeNull();
+    await fireEvent.click(
+      within(being).getByRole('button', { name: 'Actions for ~/git/cui-parent' }),
+    );
+    expect(await within(being).findByTestId('action-continue')).toHaveTextContent('Continue');
+    expect(within(being).getByTestId('action-abandon')).toHaveTextContent('Abandon…');
+  });
+
+  it('opens the run of a project being added from its row menu (WR2-150)', async () => {
+    render(ProjectExplorerView);
+
+    const being = await screen.findByTestId('being-added-row');
+    await fireEvent.click(within(being).getByTestId('being-added-menu'));
+    await fireEvent.click(await within(being).findByTestId('action-continue'));
+
+    await waitFor(() => expect(get(runtimeStore).currentRoute).toBe('project-onboarding'));
+  });
+
+  it('leaves each of the three questions with the one shared word (WR2-167)', async () => {
+    render(ProjectExplorerView);
+
+    await chooseRowAct('pm-mcp-clients', 'release');
+    const release = await screen.findByTestId('release-modal');
+    expect(within(release).getByTestId('confirm-dialog-cancel')).toHaveTextContent('Cancel');
+    await fireEvent.click(within(release).getByTestId('confirm-dialog-cancel'));
+
+    await chooseRowAct('pm-mcp-clients', 'unenrol');
+    const unenrol = await screen.findByTestId('unenrol-modal');
+    expect(within(unenrol).getByTestId('confirm-dialog-cancel')).toHaveTextContent('Cancel');
+    await fireEvent.click(within(unenrol).getByTestId('confirm-dialog-cancel'));
+
+    await chooseAbandon();
+    const abandon = await screen.findByTestId('abandon-modal');
+    expect(within(abandon).getByTestId('confirm-dialog-cancel')).toHaveTextContent('Cancel');
+  });
+
+  it('calls each act by one German word in menu, title and button (WR2-167)', async () => {
+    await inGerman(async () => {
+      render(ProjectExplorerView);
+
+      const row = await screen.findByTestId('project-row-pm-mcp-clients');
+      await fireEvent.click(within(row).getByTestId('row-menu-pm-mcp-clients'));
+      expect(await within(row).findByTestId('action-release')).toHaveTextContent('Gib es ab…');
+      expect(within(row).getByTestId('action-unenrol')).toHaveTextContent('Trage es aus…');
+      await fireEvent.click(within(row).getByTestId('action-release'));
+      const release = await screen.findByTestId('release-modal');
+      expect(
+        within(release).getByRole('heading', { name: 'pm-mcp-clients abgeben?' }),
+      ).toBeInTheDocument();
+      expect(within(release).getByTestId('confirm-dialog-confirm')).toHaveTextContent(
+        'Gib das Projekt ab',
+      );
+      expect(within(release).getByTestId('release-reason-input')).toHaveAttribute(
+        'placeholder',
+        'Grund für die Abgabe des Projekts',
+      );
+      await fireEvent.click(within(release).getByTestId('confirm-dialog-cancel'));
+
+      await chooseRowAct('pm-mcp-clients', 'unenrol');
+      const unenrol = await screen.findByTestId('unenrol-modal');
+      expect(
+        within(unenrol).getByRole('heading', { name: 'pm-mcp-clients austragen?' }),
+      ).toBeInTheDocument();
+      expect(within(unenrol).getByTestId('confirm-dialog-confirm')).toHaveTextContent(
+        'Trage das Projekt aus',
+      );
+    });
+  });
+
+  it('replaces the question of an unenrolment that is refused while work runs by the running work, with Close and Release the project… (WR2-172)', async () => {
+    vi.spyOn(apiClient, 'unenrolProject').mockRejectedValue(
+      Object.assign(new Error('scope_active'), { status: 409, code: 'scope_active' }),
+    );
+    vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue({
+      project_id: 'pm-mcp-clients',
+      display_name: 'pm-mcp-clients',
+      plans: [
+        {
+          plan_id: 'fix-relay',
+          title: 'Fix Relay Transport',
+          current_phase: 'execute',
+          phase_state: 'running',
+        },
+      ],
+      epics: [
+        {
+          epic_id: 'relay-hardening',
+          title: 'Relay Hardening',
+          running_plans_count: 1,
+          staged_plans_count: 0,
+          plans: [],
+        },
+      ],
+      alongside_landings: [],
+    });
+    render(ProjectExplorerView);
+    await chooseRowAct('pm-mcp-clients', 'unenrol');
+    await fireEvent.click(
+      within(await screen.findByTestId('unenrol-modal')).getByTestId('confirm-dialog-confirm'),
+    );
+
+    const refused = await screen.findByTestId('unenrol-refused');
+    expect(screen.queryByTestId('unenrol-modal')).toBeNull();
+    expect(
+      within(refused).getByRole('heading', {
+        name: 'pm-mcp-clients cannot be unenrolled while work runs',
+      }),
+    ).toBeInTheDocument();
+    expect(await within(refused).findByRole('link', { name: 'Fix Relay Transport' })).toHaveAttribute(
+      'href',
+      '/plans/fix-relay',
+    );
+    expect(within(refused).getByRole('link', { name: 'Relay Hardening' })).toHaveAttribute(
+      'href',
+      '/epics/relay-hardening',
+    );
+    expect(refused).toHaveTextContent('End them first, or release the project, which ends them.');
+    expect(within(refused).getByTestId('unenrol-refused-close')).toHaveTextContent('Close');
+
+    await fireEvent.click(within(refused).getByTestId('unenrol-refused-release'));
+    expect(screen.queryByTestId('unenrol-refused')).toBeNull();
+    expect(
+      within(await screen.findByTestId('release-modal')).getByRole('heading', {
+        name: 'Release pm-mcp-clients?',
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it('offers Enrol again on a released row in the place of a grey Add a plan (WR2-148)', async () => {
+    render(ProjectExplorerView);
+
+    const row = await screen.findByTestId('project-row-legacy-portal');
+    expect(within(row).queryByTestId('add-plan-legacy-portal')).toBeNull();
+    const enrol = within(row).getByTestId('enrol-again-legacy-portal');
+    expect(enrol).toHaveTextContent('Enrol again');
+    expect(enrol).toBeEnabled();
+    await fireEvent.click(enrol);
+    await waitFor(() => expect(get(runtimeStore).currentRoute).toBe('project-onboarding'));
+  });
+
+  it('names the button of the empty list as it is written, in both languages (WR2-333)', async () => {
+    vi.spyOn(apiClient, 'getProjectExplorer').mockResolvedValue({
+      favourites: [],
+      recent: [],
+      all_projects: [],
+      being_added: [],
+    });
+
+    render(ProjectExplorerView);
+    const empty = await screen.findByTestId('empty-projects-state');
+    expect(empty.querySelector('.empty-state__text')).toHaveTextContent(
+      'No project is enrolled yet. “Add a project” starts one.',
+    );
+
+    cleanup();
+    runtimeStore.set(state());
+    await inGerman(async () => {
+      render(ProjectExplorerView);
+      const leer = await screen.findByTestId('empty-projects-state');
+      expect(leer.querySelector('.empty-state__text')).toHaveTextContent(
+        'Noch ist kein Projekt eingetragen. Mit „Füge ein Projekt hinzu“ legst du eines an.',
+      );
+    });
   });
 });
 
@@ -1097,6 +1384,100 @@ describe('the one project page', () => {
     await waitFor(() =>
       expect(within(work).getByRole('button', { name: 'Try again' })).toBeVisible(),
     );
+  });
+
+  it('says under the heading of the values what could not be read (WR2-152)', async () => {
+    vi.spyOn(apiClient, 'getProjectSettings').mockRejectedValue(new ClientError('network_offline'));
+    runtimeStore.set(
+      state({ currentRoute: 'project', selectedProjectId: 'pm-mcp-clients', objectTab: 'setup' }),
+    );
+
+    render(ProjectExplorerView);
+
+    const setup = await screen.findByTestId('project-page-setup');
+    const failure = await within(setup).findByTestId('setup-values-unread');
+    const heading = within(setup).getByRole('heading', { name: 'Values of the project' });
+    expect(
+      heading.compareDocumentPosition(failure) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it('keeps Setup out of the head, where its tab stands right below (WR2-334)', async () => {
+    render(ProjectExplorerView);
+
+    const head = await screen.findByTestId('project-page-acts');
+    await fireEvent.click(within(head).getByTestId('action-bar-overflow'));
+    await within(head).findByTestId('action-release');
+    expect(within(head).queryByTestId('action-setup')).toBeNull();
+    expect(screen.getByRole('tab', { name: 'Setup' })).toBeInTheDocument();
+  });
+
+  it('offers Ended work once on the work tab of a released project, and in the head on its setup tab (WR2-334)', async () => {
+    runtimeStore.set(
+      state({ currentRoute: 'project', selectedProjectId: 'legacy-portal', objectTab: null }),
+    );
+    vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue({
+      project_id: 'legacy-portal',
+      display_name: 'legacy-portal',
+      plans: [],
+      epics: [],
+      alongside_landings: [],
+    });
+
+    render(ProjectExplorerView);
+
+    await screen.findByTestId('project-ended-toggle');
+    expect(screen.getAllByRole('button', { name: 'Ended work' })).toHaveLength(1);
+    expect(
+      within(screen.getByTestId('project-page-acts')).queryByTestId('action-ended_work'),
+    ).toBeNull();
+
+    await fireEvent.click(screen.getByRole('tab', { name: 'Setup' }));
+    expect(
+      await within(screen.getByTestId('project-page-acts')).findByTestId('action-ended_work'),
+    ).toBeInTheDocument();
+  });
+
+  it('draws an ended row without an id as plain text, never as a link that leads nowhere', async () => {
+    vi.spyOn(apiClient, 'getEndedWork').mockResolvedValue({
+      project_id: 'pm-mcp-clients',
+      page: 1,
+      total_pages: 1,
+      has_newer: false,
+      has_older: false,
+      items: [
+        { kind: 'plan', title: 'A plan without an id', outcome: 'completed', ended_at: '2026-10-15T10:00:00Z' },
+        { kind: 'epic', title: 'An epic without an id', ended_at: '2026-10-14T10:00:00Z' },
+      ],
+    });
+    render(ProjectExplorerView);
+
+    await fireEvent.click(await screen.findByTestId('project-ended-toggle'));
+    const rows = await screen.findByTestId('project-ended-rows');
+    expect(within(rows).getByText('A plan without an id')).toBeInTheDocument();
+    expect(within(rows).getByText('An epic without an id')).toBeInTheDocument();
+    expect(rows.querySelectorAll('a')).toHaveLength(0);
+    expect(rows.querySelectorAll('li')).toHaveLength(2);
+  });
+
+  // Reads the style source: jsdom lays nothing out, so the air between the parts is read where it
+  // is written.
+  it('gives the parts of the setup tab air: a section spaces its heading from its content (WR2-153, style source)', async () => {
+    const sheet = stylesheetOf(path.resolve(__dirname, 'ProjectExplorerView.svelte'));
+    const section = ruleOf(sheet, '.settings-section');
+    expect(section).toMatch(/display:\s*flex;/);
+    expect(section).toMatch(/gap:\s*var\(--space-3\);/);
+    expect(section).toMatch(/margin-block-start:\s*var\(--space-4\);/);
+    // A unit of the process is one line: its name, its id, its level and its act.
+    expect(ruleOf(sheet, '.process-row')).toMatch(/display:\s*flex;/);
+
+    runtimeStore.set(
+      state({ currentRoute: 'project', selectedProjectId: 'pm-mcp-clients', objectTab: 'setup' }),
+    );
+    render(ProjectExplorerView);
+    const unit = await screen.findByTestId('project-process-unit-phase-6-finalize');
+    expect(unit).toHaveClass('process-row');
+    expect(unit).not.toHaveClass('setting-row');
   });
 
   it('offers Continue the setup first on a project that is not ready', async () => {

@@ -209,6 +209,33 @@ describe('AppRouter', () => {
     expect(screen.getByTestId('route-view')).not.toBe(mounted);
   });
 
+  it('opens a new start when the same kind is started again in the project of an open entry', async () => {
+    runtimeStore.set(makeRuntimeState({ currentRoute: 'start', startProjectId: 'a' }));
+    render(AppRouter);
+    // The start writes the entry it opened into the store.
+    runtimeStore.update((s) => ({ ...s, startEntryId: 'entry-1' }));
+    await tick();
+    const mounted = screen.getByTestId('route-view');
+
+    // The find panel's act pushes the project's start: the address names no entry any more.
+    runtimeStore.update((s) => ({ ...s, startEntryId: null }));
+    await tick();
+
+    expect(shownProps()).toEqual({ projectId: 'a', entryId: null, kind: 'plan' });
+    expect(screen.getByTestId('route-view')).not.toBe(mounted);
+  });
+
+  it('keeps the one start mounted when it writes the entry it opened into the store', async () => {
+    runtimeStore.set(makeRuntimeState({ currentRoute: 'start', startProjectId: 'a' }));
+    render(AppRouter);
+    const mounted = screen.getByTestId('route-view');
+
+    runtimeStore.update((s) => ({ ...s, startEntryId: 'entry-1' }));
+    await tick();
+
+    expect(screen.getByTestId('route-view')).toBe(mounted);
+  });
+
   it('opens the designer for the project the address named, or for the machine', () => {
     runtimeStore.set(makeRuntimeState({ currentRoute: 'designer', designerProjectId: 'core' }));
     const { unmount } = render(AppRouter);

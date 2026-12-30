@@ -1,6 +1,8 @@
 import { describe, it, expect, vi } from 'vitest';
+import path from 'node:path';
 import { render, screen, fireEvent } from '@testing-library/svelte';
 import EpicAdoptView from './EpicAdoptView.svelte';
+import { ruleOf, stylesheetOf } from '../test/stylesheet';
 
 describe('EpicAdoptView', () => {
   it('renders adoptable epics with primary Adopt button and secondary Start a new epic button (acts by role)', async () => {
@@ -54,6 +56,27 @@ describe('EpicAdoptView', () => {
 
     await fireEvent.click(second);
     expect(onAdopt).toHaveBeenCalledWith('storage-migration');
+  });
+
+  it('draws each epic as a row with a divider, never as a box inside the card (WR2-341)', () => {
+    render(EpicAdoptView, {
+      props: {
+        epics: [
+          { epic_id: 'relay-hardening', title: 'relay-hardening' },
+          { epic_id: 'storage-migration', title: 'storage-migration' },
+        ],
+        projectId: 'pm-mcp-clients',
+      },
+    });
+    const stylesheet = stylesheetOf(path.resolve(__dirname, 'EpicAdoptView.svelte'));
+
+    const row = screen.getByTestId('adoptable-relay-hardening');
+    expect(row).toHaveClass('list-row');
+    expect(row.closest('ul')).toHaveClass('list-rows');
+    expect(row.closest('ul')).not.toHaveClass('card-list');
+    const rule = ruleOf(stylesheet, '.epic-adopt__item');
+    expect(rule).not.toMatch(/border(-radius)?:/);
+    expect(rule).toContain('border-block-end: 1px solid var(--color-border)');
   });
 
   it('renders a failed adoption under ErrorState with cause and ghost Try again / Abandon buttons (D3)', async () => {

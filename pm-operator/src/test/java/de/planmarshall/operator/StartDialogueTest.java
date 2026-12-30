@@ -377,7 +377,7 @@ class StartDialogueTest {
         assertAll(
                             () -> assertEquals(1, outcome.code(), outcome.toString()),
                             () -> assertRefusalOnStderr(outcome, "is not ready: credential sonar"),
-                            () -> assertRefusalOnStderr(outcome, "Continue the project's onboarding"));
+                            () -> assertRefusalOnStderr(outcome, "Continue the setup"));
     }
 
     @Test

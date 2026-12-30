@@ -609,6 +609,24 @@ describe('OverviewView component', () => {
     expect(error).toHaveTextContent('The request took too long');
   });
 
+  it('puts the id of the project into the command a failed detail read offers to copy (WR2-031)', async () => {
+    vi.spyOn(apiClient, 'getProjectDetail').mockRejectedValue(new Error('enrolment_tampered'));
+
+    render(OverviewView);
+
+    const error = await screen.findByTestId('overview-detail-error');
+    expect(error).toHaveTextContent('pm-operator accept-edit enrolment pm-mcp-clients.');
+  });
+
+  it('puts the id of the project into the command a failed ended-work read offers to copy (WR2-031)', async () => {
+    vi.spyOn(apiClient, 'getEndedWork').mockRejectedValue(new Error('enrolment_tampered'));
+    render(OverviewView);
+    await fireEvent.click(await screen.findByText('Ended work'));
+
+    const error = await screen.findByTestId('overview-ended-error');
+    expect(error).toHaveTextContent('pm-operator accept-edit enrolment pm-mcp-clients.');
+  });
+
   it('renders plans by default with progress, attention badges, and off-track warning', async () => {
     render(OverviewView);
 
@@ -2420,6 +2438,83 @@ describe('OverviewView component', () => {
         '0 running · 0 staged',
       );
       expect(within(updatedCard).queryByText('Task')).toBeNull();
+    });
+  });
+
+  describe('Decompose again of an epic row asks for the instruction first (WR2-139)', () => {
+    /** Opens the epic row's menu with the act offered and chooses it. */
+    async function chooseDecomposeAgain(): Promise<HTMLElement> {
+      vi.spyOn(apiClient, 'getEpicActions').mockResolvedValue({
+        subject_id: 'epc-client-work',
+        subject_kind: 'epic',
+        state: 'running',
+        actions: [
+          { action: 'next', available: true },
+          { action: 'decompose', available: true },
+        ],
+      });
+      runtimeStore.update((s) => ({ ...s, lensGroup: 'epic' }));
+      render(OverviewView);
+      const epicCard = await screen.findByTestId('epic-card');
+      await fireEvent.click(within(epicCard).getByRole('button', { name: /client work/ }));
+      await fireEvent.click(
+        within(await screen.findByRole('menu')).getByTestId('action-decompose'),
+      );
+      return screen.findByTestId('decompose-again-dialog');
+    }
+
+    it('asks what should be cut differently and stays on the overview until it is sent', async () => {
+      const instruct = vi.spyOn(apiClient, 'instructDecomposition');
+
+      const dialog = await chooseDecomposeAgain();
+
+      expect(within(dialog).getByRole('heading')).toHaveTextContent('Decompose again');
+      expect(
+        within(dialog).getByRole('textbox', { name: 'What should be cut differently?' }),
+      ).toHaveValue('');
+      expect(get(runtimeStore).currentRoute).toBe('overview');
+      expect(instruct).not.toHaveBeenCalled();
+    });
+
+    it('sends the instruction as a new draft and opens the decomposition with it', async () => {
+      const instruct = vi.spyOn(apiClient, 'instructDecomposition').mockResolvedValue({
+        epic_id: 'epc-client-work',
+        status: 'read_back',
+        revision: 4,
+        workstreams: [],
+        findings: [],
+      });
+      const dialog = await chooseDecomposeAgain();
+      const field = within(dialog).getByRole('textbox');
+
+      await fireEvent.input(field, { target: { value: 'split the auth workstream' } });
+      await fireEvent.keyDown(field, { key: 'Enter' });
+
+      await waitFor(() => expect(get(runtimeStore).currentRoute).toBe('decomposition'));
+      expect(instruct).toHaveBeenCalledWith('pm-mcp-clients', 'epc-client-work', {
+        plan_id: null,
+        instruction: 'split the auth workstream',
+        action: 'rewrite',
+      });
+      expect(get(runtimeStore).selectedProjectId).toBe('pm-mcp-clients');
+      expect(get(runtimeStore).selectedEpicId).toBe('epc-client-work');
+    });
+
+    it('says a refusal in the dialog and keeps the words and the overview', async () => {
+      vi.spyOn(apiClient, 'instructDecomposition').mockRejectedValue(
+        new ClientError('network_offline'),
+      );
+      const dialog = await chooseDecomposeAgain();
+      const field = within(dialog).getByRole('textbox');
+
+      await fireEvent.input(field, { target: { value: 'drop the docs plan' } });
+      await fireEvent.keyDown(field, { key: 'Enter' });
+
+      expect(await within(dialog).findByTestId('decompose-again-error')).toHaveTextContent(
+        'The machine is not reachable',
+      );
+      expect(field).toHaveValue('drop the docs plan');
+      expect(get(runtimeStore).currentRoute).toBe('overview');
     });
   });
 });

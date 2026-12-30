@@ -6,18 +6,19 @@
   import Compose from '../components/Compose.svelte';
   import VoiceInput from '../components/VoiceInput.svelte';
   import StatusLabel from '../components/StatusLabel.svelte';
-  import Icon from '../components/Icon.svelte';
+  import CountBadge from '../components/CountBadge.svelte';
   import ErrorState from '../components/ErrorState.svelte';
   import EmptyState from '../components/EmptyState.svelte';
   import Skeleton from '../components/Skeleton.svelte';
   import Chat from '../components/Chat.svelte';
   import WizardPage from '../templates/WizardPage.svelte';
+  import UnsavedChangesGuard from '../forms/UnsavedChangesGuard.svelte';
   import { watchApplied } from '../chat/appliedWatch';
   import { returnFocusAfterChat } from '../chat/focus';
   import { chatStoreFor, releaseChatStore } from '../chat/registry';
   import type { ChatStore } from '../chat/store';
   import type { ChatTarget } from '../chat/types';
-  import { replacesCut } from '../display/cutFreshness';
+  import { createCutOrder } from '../display/cutFreshness';
   import { errorCodeOf, missingObjectCodeOf } from '../api/errors';
   import {
     apiClient,
@@ -52,6 +53,16 @@
   let errorMessage = $state<string | null>(null);
   /** The code of a failed cut read, which replaces the cut with the error pattern. */
   let loadError = $state<string | null>(null);
+  /**
+   * The code of a read that failed while a draft was shown: the draft and its chat stay, and the
+   * failure stands above them with the act that reads again.
+   */
+  let readError = $state<string | null>(null);
+  /**
+   * The order of the answers that bring a cut, reads and acts alike: an instruction and a check
+   * keep the revision, so the revision alone does not say which of two answers is the later one.
+   */
+  const cutOrder = createCutOrder();
   let busy = $state(false);
   /**
    * The act generation: a switch starts a new one, and an answer of the previous epic clears the
@@ -66,7 +77,10 @@
   let instruction = $state('');
   /** The code of a failed instruct submit, drawn inside the dialog the person is still in. */
   let dialogError = $state('');
-  let readBack = $state<{ before: EpicDecomposition; after: EpicDecomposition } | null>(null);
+  /** The read-back of an instruction; `sent` is the mark its request took in the order of the cuts. */
+  let readBack = $state<{ before: EpicDecomposition; after: EpicDecomposition; sent: number } | null>(
+    null,
+  );
   /** The id of the hint that says the change stays, which the closing act is described by. */
   const closeHintId = uniqueId('read-back-hint');
 
@@ -122,6 +136,18 @@
   });
   $effect(() => {
     chatStore?.setVisible(chatShown);
+  });
+  /** The replies that arrived while the chat was hidden, which the act that opens it counts. */
+  let chatHiddenReplies = $state(0);
+  $effect(() => {
+    const store = chatStore;
+    if (store === null) {
+      chatHiddenReplies = 0;
+      return;
+    }
+    return store.subscribe((value) => {
+      chatHiddenReplies = value.hiddenReplies;
+    });
   });
   // A committed cut is no draft: its chat goes, also when it was hidden.
   $effect(() => {
@@ -190,6 +216,7 @@
     readBack = null;
     errorMessage = null;
     loadError = null;
+    readError = null;
     // The previous epic's request keeps running, but its busy flag belongs to it: the new epic's
     // Agree and Send are not held shut by work the person has already left.
     busy = false;
@@ -231,6 +258,32 @@
   /** Counts the visits of an epic: a switch starts a new one, also back to the epic before. */
   let visit = 0;
 
+  /**
+   * Shows the cut an answer brought where it is the later one. Where nothing orders it against
+   * the cut that is shown (one revision, and the two requests were under way together), the page
+   * keeps what it shows and reads the cut again: that read is sent after both.
+   *
+   * @param arrived the cut the answer brought
+   * @param sent the mark the request took when it was sent
+   * @returns whether the cut is shown now
+   */
+  function takeCut(arrived: EpicDecomposition, sent: number): boolean {
+    const verdict = cutOrder.judge(cut, arrived, sent);
+    if (verdict === 'replace') {
+      cut = arrived;
+      return true;
+    }
+    if (verdict === 'read-again') readAgain();
+    return false;
+  }
+
+  /** Reads the cut again behind the page, without the skeleton. */
+  function readAgain(): void {
+    load(false).catch(() => {
+      // `load` shows its own failure above the draft; nothing is left to report here.
+    });
+  }
+
   async function load(initial = false) {
     if (!epicId) return;
     // The epic this load serves, captured before any await: the route may change while a read
@@ -271,27 +324,27 @@
           // The cut is the page's subject; a failed title read is retried on the next load.
         }
       }
+      const sent = cutOrder.sent();
       const nextCut = await apiClient.getDecomposition(projectId, targetId);
-      // The cut of the epic that is shown is ordered by its revision, not by which read started
-      // last: an earlier read can bring the newer cut. An answer for another epic is dropped.
+      // The cut of the epic that is shown is ordered by its revision and, within one revision, by
+      // the order of the cuts, never by which read started or answered last. An answer for
+      // another epic is dropped.
       if (targetId !== epicId || visited !== visit || destroyed) return;
-      if (!replacesCut(cut, nextCut)) return;
-      // Two reads of one revision can differ in their checks: there the read that started last counts.
-      if (
-        cut?.epic_id === nextCut.epic_id &&
-        cut.revision === nextCut.revision &&
-        generation !== loadGeneration
-      ) {
-        return;
-      }
-      cut = nextCut;
+      if (generation === loadGeneration) readError = null;
+      if (!takeCut(nextCut, sent)) return;
       // A committed cut has no chat: an address that still names one stops naming it.
       if (nextCut.status === 'commit' && $runtimeStore.chatOpen) setChatOpen(false);
     } catch (err: unknown) {
       if (generation !== loadGeneration) return;
       // Only the epic's own read says that there is no such epic; its cut may be missing alone.
-      loadError =
+      const code =
         projectResolvedFor === targetId ? errorCodeOf(err) : missingObjectCodeOf(err, 'epic');
+      // A draft that is shown stays with its chat; only an epic that is gone takes the page.
+      if (cut !== null && code !== 'epic_not_found') {
+        readError = code;
+      } else {
+        loadError = code;
+      }
     } finally {
       // The newest read owns the loading state, whether it is the initial one or a reload that
       // overtook it: leaving it to the initial read alone would strand the skeleton when an event
@@ -306,6 +359,47 @@
   }
 
   let errorFindings = $derived(cut ? cut.findings.filter((f) => f.severity === 'error') : []);
+
+  /** The ids of the plans the draft shows a card for. */
+  let shownPlanIds = $derived(
+    new Set(
+      (cut?.workstreams ?? []).flatMap((workstream) =>
+        workstream.staged_plans.map((plan) => plan.plan_id),
+      ),
+    ),
+  );
+
+  /**
+   * The failing checks no card carries: a check says its reason once, on the plans it concerns,
+   * and only one that concerns no plan of the draft stands above them.
+   */
+  let unplacedFindings = $derived(
+    errorFindings.filter(
+      (finding) => !finding.affected_plans.some((planId) => shownPlanIds.has(planId)),
+    ),
+  );
+
+  /** The states of a decomposition the catalogue has a word for (`DecompositionState` of `pm-api`). */
+  const STATES = new Set(['draft', 'check', 'review', 'read_back', 'commit', 'held']);
+
+  /** The word of the cut's state, with the wire value as the last resort for a state not known here. */
+  let stateWord = $derived.by(() => {
+    if (!cut) return '';
+    return STATES.has(cut.status) ? $t(`decomposition.state.${cut.status}`) : cut.status;
+  });
+
+  /** The epic's name in the heading: its title once it is read, its id until then. */
+  let epicName = $derived.by(() => {
+    const named = $runtimeStore.currentEpicTitle;
+    return named?.epicId === epicId && named.title ? named.title : (cut?.epic_id ?? epicId);
+  });
+
+  /** The question the instruct dialog asks: a new plan and a new draft have nothing to change yet. */
+  let instructTitle = $derived.by(() => {
+    if (instructAction === 'add') return $t('decomposition.instruct.add.title');
+    if (instructAction === 'rewrite') return $t('decomposition.instruct.rewrite.title');
+    return $t('decomposition.instruct.title', { plan: instructPlanId ?? '' });
+  });
 
   function conflictsFor(planId: string) {
     if (!cut) return [];
@@ -336,7 +430,6 @@
   interface PlanCheckState {
     tone: 'success' | 'danger' | 'neutral' | 'attention';
     label: string;
-    icon: string;
   }
 
   function checkStateOf(plan: StagedPlanRecord): PlanCheckState {
@@ -345,7 +438,6 @@
       return {
         tone: 'neutral',
         label: $t('decomposition.check.dropped'),
-        icon: 'state.dot',
       };
     }
     if (conflicts.length > 0) {
@@ -353,28 +445,24 @@
       return {
         tone: 'danger',
         label: $t('decomposition.check.failed', { reason }),
-        icon: 'state.error',
       };
     }
     if (plan.status === 'locked') {
       return {
         tone: 'neutral',
         label: $t('decomposition.check.locked'),
-        icon: 'state.lock',
       };
     }
     if (plan.status === 'committed') {
       return {
         tone: 'success',
         label: $t('decomposition.check.committed'),
-        icon: 'state.check',
       };
     }
     if (plan.status === 'changed') {
       return {
         tone: 'attention',
         label: $t('decomposition.check.edited'),
-        icon: 'act.edit',
       };
     }
     // A plan whose checks passed is checked, whether or not another plan lands before it: a
@@ -382,7 +470,6 @@
     return {
       tone: 'success',
       label: $t('decomposition.check.checked'),
-      icon: 'state.check',
     };
   }
 
@@ -410,9 +497,10 @@
         instruction: instruction.trim(),
         action: instructAction,
       };
+      const sent = cutOrder.sent();
       const after = await apiClient.instructDecomposition(projectId, targetId, request);
       if (generation !== actionGeneration) return;
-      readBack = { before, after };
+      readBack = { before, after, sent };
       instructOpen = false;
     } catch (err: unknown) {
       // The person is still in the dialog, so its failure is drawn there, not behind its backdrop.
@@ -426,8 +514,9 @@
 
   async function acceptReadBack(): Promise<void> {
     if (!readBack) return;
-    // A cut read meanwhile may be newer than the one the read-back was made from.
-    if (replacesCut(cut, readBack.after)) cut = readBack.after;
+    // A cut read meanwhile may be later than the one the read-back was made from; the check below
+    // brings the cut in either case.
+    if (cutOrder.judge(cut, readBack.after, readBack.sent) === 'replace') cut = readBack.after;
     readBack = null;
     // An edit can resolve a check: re-run the server's checks so the commit gate follows the
     // changed plan instead of the findings of the cut before the edit. The epic this check serves
@@ -437,9 +526,10 @@
     busy = true;
     errorMessage = null;
     try {
+      const sent = cutOrder.sent();
       const checked = await apiClient.checkDecomposition(projectId, targetId);
       if (generation !== actionGeneration) return;
-      if (replacesCut(cut, checked)) cut = checked;
+      takeCut(checked, sent);
     } catch (err: unknown) {
       if (generation === actionGeneration) errorMessage = errorCodeOf(err);
     } finally {
@@ -460,9 +550,10 @@
     busy = true;
     errorMessage = null;
     try {
+      const sent = cutOrder.sent();
       const checked = await apiClient.checkDecomposition(projectId, targetId);
       if (generation !== actionGeneration) return;
-      if (replacesCut(cut, checked)) cut = checked;
+      takeCut(checked, sent);
       if (everyCheckPasses(checked)) {
         const committedCut = await apiClient.commitDecomposition(projectId, targetId);
         if (generation !== actionGeneration) return;
@@ -541,7 +632,7 @@
 {#snippet draftChat()}
   {#if chatStore}
     <Chat
-      subject={{ kind: 'decomposition', id: epicId, title: $t('decomposition.title', { epic: epicId }) }}
+      subject={{ kind: 'decomposition', id: epicId, title: $t('decomposition.title', { epic: epicName }) }}
       scope="draft"
       project={projectId || null}
       store={chatStore}
@@ -577,20 +668,32 @@
         <ErrorState code={errorMessage} titleLevel={2} />
       </div>
     {/if}
+    {#if readError !== null}
+      <div data-testid="decomposition-read-error">
+        <ErrorState
+          code={readError}
+          params={{ project_id: projectId || '…' }}
+          actionLabel={$t('common.action.retry')}
+          onAct={readAgain}
+          titleLevel={2}
+          compact
+        />
+      </div>
+    {/if}
     <header class="decomposition__header">
       <h1 class="decomposition__title" data-testid="decomposition-title">
-        {$t('decomposition.title', { epic: cut.epic_id })}
+        {$t('decomposition.title', { epic: epicName })}
       </h1>
       <div class="decomposition__head-actions">
-        <span class="badge" data-testid="decomposition-status">{cut.status}</span>
+        <span class="badge" data-testid="decomposition-status">{stateWord}</span>
       </div>
     </header>
 
-    {#if errorFindings.length > 0}
+    {#if unplacedFindings.length > 0}
       <div class="conflict-banner" role="alert" data-testid="conflict-banner">
-        <strong>{$t('decomposition.checks_fail', { count: errorFindings.length })}</strong>
+        <strong>{$t('decomposition.checks_fail', { count: unplacedFindings.length })}</strong>
         <ul>
-          {#each errorFindings as finding}
+          {#each unplacedFindings as finding (finding)}
             <li data-testid="conflict-finding">{finding.message}</li>
           {/each}
         </ul>
@@ -616,14 +719,16 @@
           <h2 class="workstream__title">
             {$t('decomposition.workstream', { id: workstream.id, name: workstream.name })}
           </h2>
+          {#if workstream.description}
+            <p class="workstream__about" data-testid="workstream-about-{workstream.id}">
+              {workstream.description}
+            </p>
+          {/if}
           <div class="plans">
             {#each workstream.staged_plans as plan (plan.plan_id)}
               {@const check = checkStateOf(plan)}
               <div class="plan" data-testid="plan-{plan.plan_id}">
                 <div class="plan__status" data-testid="plan-status-{plan.plan_id}">
-                  <span class="plan__status-icon plan__status-icon--{check.tone}" aria-hidden="true"
-                    ><Icon name={check.icon} size={16} /></span
-                  >
                   <StatusLabel tone={check.tone} label={check.label} />
                 </div>
                 <div class="plan__head">
@@ -631,7 +736,18 @@
                   {#if changeMarker(plan)}
                     <span class="plan__tag" data-testid="plan-change">{changeMarker(plan)}</span>
                   {/if}
+                  {#if plan.origin && !cutCommitted}
+                    <span class="plan__tag" data-testid="plan-chat-changed-{plan.plan_id}">
+                      {$t('control.chat.changed_in_chat')}
+                    </span>
+                  {/if}
                 </div>
+                {#if plan.objective}
+                  <div class="plan__objective" data-testid="plan-objective-{plan.plan_id}">
+                    <span class="plan__label">{$t('decomposition.objective')}</span>
+                    <span>{plan.objective}</span>
+                  </div>
+                {/if}
                 <div class="plan__surface" data-testid="plan-surface-{plan.plan_id}">
                   <span class="plan__label">{$t('decomposition.surface')}</span>
                   <span class="mono">{surfaceOf(plan)}</span>
@@ -642,11 +758,6 @@
                     <span class="mono">{plan.dependencies.join(', ')}</span>
                   </div>
                 {/if}
-                {#each conflictsFor(plan.plan_id) as conflict (conflict.message)}
-                  <div class="plan__conflict" data-testid="plan-conflict-{plan.plan_id}">
-                    {conflict.message}
-                  </div>
-                {/each}
                 <div class="plan__actions">
                   <Button
                     variant="secondary"
@@ -720,6 +831,12 @@
           onclick={openChat}
         >
           {$t('decomposition.chat')}
+          {#if chatHiddenReplies > 0}
+            <CountBadge
+              count={chatHiddenReplies}
+              label={$t('control.chat.replies', { count: chatHiddenReplies })}
+            />
+          {/if}
         </Button>
       {/if}
       <span class="checks" data-testid="decomposition-checks">
@@ -755,11 +872,10 @@
 </div>
 </WizardPage>
 
+<UnsavedChangesGuard dirty={instructOpen && instruction.trim().length > 0} />
 <Dialog
   open={instructOpen}
-  title={$t('decomposition.instruct.title', {
-    plan: instructPlanId ?? $t('decomposition.new_plan'),
-  })}
+  title={instructTitle}
   onClose={() => (instructOpen = false)}
   testid="instruct-modal"
 >
@@ -864,6 +980,12 @@
     border-block-end: 1px solid var(--color-border);
   }
 
+  .workstream__about {
+    margin: 0 0 var(--space-2);
+    color: var(--color-text-secondary);
+    font-size: var(--text-sm);
+  }
+
   .plans {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
@@ -878,10 +1000,6 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-1);
-  }
-
-  .plan__status-icon--danger {
-    color: var(--color-danger);
   }
 
   .plan__head {
@@ -909,8 +1027,8 @@
     margin-right: var(--space-1);
   }
 
-  .plan__conflict {
-    font-size: var(--text-xs);
+  .plan__objective {
+    font-size: var(--text-sm);
   }
 
   .plan__actions {

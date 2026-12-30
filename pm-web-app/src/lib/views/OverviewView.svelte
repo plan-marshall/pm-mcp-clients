@@ -8,6 +8,7 @@
   import Skeleton from '../components/Skeleton.svelte';
   import { errorCodeOf } from '../api/errors';
   import FilterInput from '../components/FilterInput.svelte';
+  import DecomposeAgainDialog from '../components/DecomposeAgainDialog.svelte';
   import WorkControlPanel from '../components/WorkControlPanel.svelte';
   import KindMark from '../components/KindMark.svelte';
   import SubjectMark from '../components/SubjectMark.svelte';
@@ -120,6 +121,8 @@
   let controlSubject: { kind: 'plan' | 'epic'; id: string } | null = null;
   /** The mounted headless panel, whose exported `runAct` is the one act runner. */
   let controlPanel: { runAct: (id: string) => Promise<void> } | null = null;
+  /** The epic whose _Decompose again_ asks for its instruction; `null` while nothing is asked. */
+  let decomposeEpicId: string | null = null;
 
   /** The filter of the running-work lists; the project tiles are navigation, not list items. */
   let runningQuery = '';
@@ -1364,6 +1367,7 @@
           <div data-testid="overview-ended-error">
             <ErrorState
               code={endedError}
+              params={{ project_id: selectedProjectId || '…' }}
               actionLabel={$t('common.action.retry')}
               onAct={() => void loadEndedWork(selectedProjectId ?? '', failedEndedPage)}
               titleLevel={3}
@@ -1602,6 +1606,7 @@
           <div data-testid="overview-detail-error">
             <ErrorState
               code={detailError}
+              params={{ project_id: selectedProjectId || '…' }}
               actionLabel={$t('common.action.retry')}
               onAct={() => void loadProjectDetail(selectedProjectId ?? '')}
               titleLevel={3}
@@ -1898,12 +1903,19 @@
       }}
       onDecompose={() => {
         if (controlSubject?.kind === 'epic') {
-          openEpicView(controlSubject.id);
+          decomposeEpicId = controlSubject.id;
         }
       }}
       onChanged={refreshAll}
     />
   {/if}
+  <!-- Beside the runner, not inside it: the runner leaves with its subject, the question stays. -->
+  <DecomposeAgainDialog
+    open={decomposeEpicId !== null}
+    epicId={decomposeEpicId ?? ''}
+    projectId={selectedProjectId ?? ''}
+    onClose={() => (decomposeEpicId = null)}
+  />
 </div>
 
 <style>

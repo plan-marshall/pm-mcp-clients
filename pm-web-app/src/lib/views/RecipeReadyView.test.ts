@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import path from 'node:path';
 import { render, screen, fireEvent } from '@testing-library/svelte';
 import RecipeReadyView from './RecipeReadyView.svelte';
-import { stylesheetOf } from '../test/stylesheet';
+import { ruleOf, stylesheetOf } from '../test/stylesheet';
 import { styleRulesOf } from '../../test/templateStyle';
 
 /**
@@ -63,6 +63,60 @@ describe('RecipeReadyView', () => {
     expect(screen.getByTestId('recipe-ready').querySelector('.btn--primary')).toBeNull();
   });
 
+  it('asks for a title while there is none, and derives nothing from it yet (WR2-169)', () => {
+    render(RecipeReadyView, {
+      props: { mode: 'ready', title: '', planId: 'started-work', idFromTitle: true, kind: 'plan' },
+    });
+
+    const title = screen.getByTestId('ready-title');
+    expect(document.getElementById(title.getAttribute('aria-describedby')!)).toHaveTextContent(
+      'Give the plan a title',
+    );
+    // The id is not from a title that does not exist.
+    expect(screen.queryByText('← from the title')).toBeNull();
+  });
+
+  it('says where the id comes from once there is a title', () => {
+    render(RecipeReadyView, {
+      props: { mode: 'ready', title: 'Relay', planId: 'relay', idFromTitle: true, kind: 'plan' },
+    });
+
+    expect(screen.getByText('← from the title')).toBeInTheDocument();
+    expect(screen.queryByText('Give the plan a title')).toBeNull();
+  });
+
+  it('shows how the epic starts its plans, how many at once and how many common files, together (WR2-175)', () => {
+    render(RecipeReadyView, {
+      props: {
+        mode: 'ready',
+        title: 'Relay',
+        planId: 'relay',
+        kind: 'epic',
+        epicAutoStart: true,
+        epicAutoStartOrigin: 'project',
+        parallelizationScope: 2,
+        overlapMaxFiles: 3,
+      },
+    });
+
+    const values = screen.getByTestId('epic-in-force');
+    expect(values).toContainElement(screen.getByTestId('epic-auto-start'));
+    expect(values).toHaveTextContent('Starts its plans: by itself (from the project)');
+    expect(screen.getByTestId('epic-scope')).toHaveTextContent('Plans at once: 2');
+    expect(screen.getByTestId('epic-overlap')).toHaveTextContent('Common files allowed: 3');
+    // The values do not sit on the rule under them.
+    const css = stylesheetOf(path.resolve(__dirname, './RecipeReadyView.svelte'));
+    expect(ruleOf(css, '.recipe-ready__in-force')).toContain('padding-block-end: var(--space-3)');
+  });
+
+  it('shows none of an epic’s values for a plan', () => {
+    render(RecipeReadyView, {
+      props: { mode: 'ready', title: 'Relay', planId: 'relay', kind: 'plan' },
+    });
+
+    expect(screen.queryByTestId('epic-in-force')).toBeNull();
+  });
+
   it('submits on Enter through the shared guard, and sends nothing on an IME confirm', async () => {
     const onSubmit = vi.fn();
     render(RecipeReadyView, {
@@ -115,7 +169,12 @@ describe('RecipeReadyView', () => {
 
     const sheet = stylesheetOf(path.resolve(__dirname, 'RecipeReadyView.svelte'));
     const body = styleRulesOf(sheet)
-      .filter((rule) => rule.selector.split(',').map((part) => part.trim()).includes('.recipe-ready__source'))
+      .filter((rule) =>
+        rule.selector
+          .split(',')
+          .map((part) => part.trim())
+          .includes('.recipe-ready__source'),
+      )
       .map((rule) => rule.body)
       .join('\n');
     expect(body).toContain('border-block-end: 1px solid var(--color-border)');

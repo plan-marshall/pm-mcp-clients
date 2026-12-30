@@ -1,12 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { get } from 'svelte/store';
 import path from 'node:path';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/svelte';
 import ProjectOnboardingView from './ProjectOnboardingView.svelte';
 import { blockOf, ruleOf, stylesheetOf } from '../test/stylesheet';
 import { apiClient, type ProjectExplorer, type ProjectOnboardingState } from '../api/client';
 import { currentLocale, messagesStore } from '../i18n';
+import { runtimeStore } from '../stores/runtime';
 import { ClientError } from '../api/errors';
-import { loadMessages } from '../../test/catalogue-fixture';
+import { loadMessages, loadPropertiesFile } from '../../test/catalogue-fixture';
 
 const RUN: ProjectOnboardingState = {
   project_id: 'pm-mcp-clients',
@@ -361,11 +363,11 @@ describe('ProjectOnboardingView component', () => {
     expect(loadSpy).toHaveBeenCalledTimes(2);
   });
 
-  it('disables the setup chat with its catalogue reason when no role is configured', async () => {
+  it('says in the setup’s own words that its question has no planning role', async () => {
     vi.spyOn(apiClient, 'getProjectOnboarding').mockResolvedValue({
       ...RUN,
       chat_available: false,
-      chat_disabled_reason: 'project.chat.disabled.no_role',
+      chat_disabled_reason: 'no_planning_role',
     });
 
     render(ProjectOnboardingView, { projectId: 'pm-mcp-clients' });
@@ -374,6 +376,45 @@ describe('ProjectOnboardingView component', () => {
     expect(screen.getByTestId('project-chat-disabled')).toHaveTextContent(
       'No planning role is configured for these questions.',
     );
+  });
+
+  it.each([
+    [
+      'role_undefined',
+      'the role the chat goes to does not exist or is invalid; check the roles in the setup',
+    ],
+    [
+      'role_unqualified',
+      'no configuration of the role the chat goes to qualifies yet; qualify one in the setup',
+    ],
+  ])('gives the closed reason %s of a chat that is not offered its words', async (code, words) => {
+    vi.spyOn(apiClient, 'getProjectOnboarding').mockResolvedValue({
+      ...RUN,
+      chat_available: false,
+      chat_disabled_reason: code,
+    });
+
+    render(ProjectOnboardingView, { projectId: 'pm-mcp-clients' });
+
+    const reason = await screen.findByTestId('project-chat-disabled');
+    expect(reason).toHaveTextContent(words);
+    expect(reason).not.toHaveTextContent(code);
+  });
+
+  it('never prints a reason it does not know, and never reads it as a message key', async () => {
+    vi.spyOn(apiClient, 'getProjectOnboarding').mockResolvedValue({
+      ...RUN,
+      chat_available: false,
+      // A key of the catalogue, served where a reason code belongs: it is no reason.
+      chat_disabled_reason: 'project.identity.save',
+    });
+
+    render(ProjectOnboardingView, { projectId: 'pm-mcp-clients' });
+
+    const reason = await screen.findByTestId('project-chat-disabled');
+    expect(reason).not.toHaveTextContent('Record the identity');
+    expect(reason).not.toHaveTextContent('project.identity.save');
+    expect(reason).toHaveTextContent('the runtime names a reason');
   });
 
   it('shows the setup chat turns and marks an untrusted one', async () => {
@@ -519,7 +560,56 @@ describe('ProjectOnboardingView component', () => {
     await waitFor(() => expect(screen.getByTestId('project-onboarding-step')).toBeInTheDocument());
     expect(screen.getByTestId('project-step-2')).toHaveAttribute('aria-current', 'step');
     expect(screen.getByText('~/git/cui-parent')).toBeInTheDocument();
-    expect(screen.getByTestId('project-continue')).toBeInTheDocument();
+  });
+
+  it('offers one main act at the identity step, first in its row, and no Continue beside it (WR2-154)', async () => {
+    vi.spyOn(apiClient, 'getProjectExplorer').mockResolvedValue(BEING_ADDED);
+
+    render(ProjectOnboardingView, { onboardingId: 'ent-cui' });
+
+    const save = await screen.findByTestId('project-identity-save');
+    expect(screen.queryByTestId('project-continue')).toBeNull();
+    const acts = screen.getByTestId('project-onboarding-step').querySelector('.state-card__acts');
+    expect(acts?.firstElementChild?.contains(save)).toBe(true);
+    expect(acts?.querySelectorAll('.btn--primary')).toHaveLength(1);
+  });
+
+  it('keeps Continue for a step of a run being added that has no act of its own', async () => {
+    vi.spyOn(apiClient, 'getProjectExplorer').mockResolvedValue({
+      ...EMPTY_EXPLORER,
+      being_added: [{ ...BEING_ADDED.being_added[0], current_step: 'Own settings', step_number: 4 }],
+    });
+    vi.spyOn(apiClient, 'getEntry').mockResolvedValue({
+      state: 'project.operator',
+      step: 4,
+      total_steps: 10,
+      links: {},
+    } as never);
+
+    render(ProjectOnboardingView, { onboardingId: 'ent-cui' });
+
+    expect(await screen.findByTestId('project-continue')).toHaveTextContent('Continue');
+  });
+
+  it('stacks the acts on a phone with the main act first, never the act that discards the run (WR2-154)', () => {
+    const sheet = stylesheetOf(path.resolve(__dirname, 'ProjectOnboardingView.svelte'));
+    const phone = blockOf(sheet, '@media (max-width: 640px)');
+
+    // The row is not turned round: turned round, the menu with _Abandon…_ would stand first.
+    expect(phone).not.toMatch(/\.state-card__acts\s*[,{][^}]*column-reverse/);
+    expect(ruleOf(phone, '.state-card__acts')).toContain('flex-direction: column;');
+  });
+
+  it('offers Abandon… in the menu of the step, not as a visible button (WR2-150)', async () => {
+    vi.spyOn(apiClient, 'getProjectExplorer').mockResolvedValue(BEING_ADDED);
+
+    render(ProjectOnboardingView, { onboardingId: '~/git/cui-parent' });
+
+    const menu = await screen.findByTestId('project-step-menu');
+    expect(screen.queryByTestId('project-abandon')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Abandon' })).toBeNull();
+    await fireEvent.click(menu);
+    expect(await screen.findByTestId('action-abandon')).toHaveTextContent('Abandon…');
   });
 
   it('abandons a pre-enrolment run only after the operator confirms', async () => {
@@ -528,15 +618,216 @@ describe('ProjectOnboardingView component', () => {
 
     render(ProjectOnboardingView, { onboardingId: '~/git/cui-parent' });
 
-    await waitFor(() => expect(screen.getByTestId('project-abandon')).toBeInTheDocument());
-    await fireEvent.click(screen.getByTestId('project-abandon'));
+    await fireEvent.click(await screen.findByTestId('project-step-menu'));
+    await fireEvent.click(await screen.findByTestId('action-abandon'));
 
-    expect(screen.getByTestId('project-abandon-modal')).toBeInTheDocument();
+    const question = screen.getByTestId('project-abandon-modal');
+    expect(question).toBeInTheDocument();
+    // The question is left with the one shared word, and its act is the only filled one.
+    expect(within(question).getByTestId('confirm-dialog-cancel')).toHaveTextContent('Cancel');
+    expect(within(question).getByTestId('confirm-dialog-confirm')).toHaveTextContent('Abandon');
     expect(abandonSpy).not.toHaveBeenCalled();
 
     await fireEvent.click(screen.getByTestId('confirm-dialog-confirm'));
 
     expect(abandonSpy).toHaveBeenCalledWith('/api/v1/entries/ent-cui/abandon');
+  });
+
+  describe('the end of a setup (WR2-030)', () => {
+    /** The answer of the act that completes the run, as the mock serves it. */
+    const COMPLETED = {
+      state: 'project.completed',
+      step: 10,
+      total_steps: 10,
+      summary: 'ent-cui is ready',
+      links: {},
+    };
+
+    /** Records the identity of the run being added; the explorer lists it no longer afterwards. */
+    async function recordTheIdentity(answer: Record<string, unknown>): Promise<void> {
+      vi.spyOn(apiClient, 'getProjectExplorer')
+        .mockResolvedValueOnce(BEING_ADDED)
+        .mockResolvedValue(EMPTY_EXPLORER);
+      vi.spyOn(apiClient, 'actByHref').mockResolvedValue(answer as never);
+      render(ProjectOnboardingView, { onboardingId: 'ent-cui' });
+      await fireEvent.click(await screen.findByTestId('project-identity-save'));
+    }
+
+    it('ends with the card that says the project is ready, not with the form that starts a setup', async () => {
+      await recordTheIdentity(COMPLETED);
+
+      const card = await screen.findByTestId('project-onboarding-complete');
+      expect(card).toHaveTextContent('cui-parent is ready');
+      expect(screen.queryByTestId('project-checkout-step')).toBeNull();
+      expect(screen.queryByTestId('project-checkout-start')).toBeNull();
+      // The entry's id is the runtime's: the card does not print the sentence that carries it.
+      expect(card).not.toHaveTextContent('ent-cui');
+    });
+
+    it('says so in German', async () => {
+      messagesStore.set(loadMessages('de'));
+      currentLocale.set('de');
+      try {
+        await recordTheIdentity(COMPLETED);
+
+        const card = await screen.findByTestId('project-onboarding-complete');
+        expect(card).toHaveTextContent('cui-parent ist bereit');
+        expect(within(card).getByTestId('project-ready-to-projects')).toHaveTextContent(
+          'Öffne die Projekte',
+        );
+      } finally {
+        currentLocale.set('en');
+        messagesStore.set(loadMessages('en'));
+      }
+    });
+
+    it('marks every step done and names no step the run would wait at', async () => {
+      await recordTheIdentity(COMPLETED);
+
+      await screen.findByTestId('project-onboarding-complete');
+      for (const step of [1, 2, 10]) {
+        const item = screen.getByTestId(`project-step-${step}`);
+        expect(item).toHaveClass('step-line__item--done');
+        expect(item).not.toHaveAttribute('aria-current');
+      }
+      expect(screen.queryByText(/step 10 of 10/)).toBeNull();
+    });
+
+    it('offers the three actions of the project, as its row does, with one main act', async () => {
+      await recordTheIdentity({ ...COMPLETED, project_id: 'cui-parent' });
+
+      const card = await screen.findByTestId('project-onboarding-complete');
+      expect(within(card).queryByTestId('project-ready-open')).toBeNull();
+      const running = within(card).getByTestId('action-open_running_work');
+      expect(running).toHaveTextContent('Open running work');
+      expect(running).toHaveClass('btn--primary');
+      expect(within(card).getByTestId('action-add_plan')).toHaveTextContent('Add a plan');
+      expect(within(card).getByTestId('action-add_epic')).toHaveTextContent('Add an epic');
+      expect(within(card).getAllByRole('button')).toHaveLength(3);
+      expect(card.querySelectorAll('.btn--primary')).toHaveLength(1);
+    });
+
+    it.each([
+      ['action-add_plan', 'plan'],
+      ['action-add_epic', 'epic'],
+    ])('starts work in the project from %s', async (testid, kind) => {
+      await recordTheIdentity({ ...COMPLETED, project_id: 'cui-parent' });
+
+      await fireEvent.click(await screen.findByTestId(testid));
+
+      expect(get(runtimeStore).currentRoute).toBe('start');
+      expect(get(runtimeStore).startKind).toBe(kind);
+      expect(get(runtimeStore).startProjectId).toBe('cui-parent');
+    });
+
+    it('opens the running work of the project, and its name leads to the project', async () => {
+      await recordTheIdentity({ ...COMPLETED, project_id: 'cui-parent' });
+
+      const card = await screen.findByTestId('project-onboarding-complete');
+      expect(within(card).getByRole('link', { name: 'cui-parent is ready' })).toHaveAttribute(
+        'href',
+        '/projects/cui-parent',
+      );
+
+      await fireEvent.click(within(card).getByTestId('action-open_running_work'));
+
+      expect(get(runtimeStore).currentRoute).toBe('project');
+      expect(get(runtimeStore).selectedProjectId).toBe('cui-parent');
+    });
+
+    it('leads to the projects where the answer names no project', async () => {
+      await recordTheIdentity(COMPLETED);
+
+      const card = await screen.findByTestId('project-onboarding-complete');
+      const open = within(card).getByTestId('project-ready-to-projects');
+      expect(open).toHaveTextContent('Open the projects');
+      expect(within(card).queryByTestId('action-add_plan')).toBeNull();
+      expect(within(card).queryByRole('link')).toBeNull();
+
+      await fireEvent.click(open);
+
+      expect(get(runtimeStore).currentRoute).toBe('projects');
+    });
+
+    it('offers the three actions on the ready card of an enrolled project', async () => {
+      vi.spyOn(apiClient, 'getProjectOnboarding').mockResolvedValue({
+        ...RUN,
+        step: 10,
+        state: 'project.completed',
+        links: {},
+      });
+
+      render(ProjectOnboardingView, { projectId: 'pm-mcp-clients' });
+
+      const card = await screen.findByTestId('project-onboarding-complete');
+      expect(within(card).getByTestId('action-add_epic')).toBeInTheDocument();
+      await fireEvent.click(within(card).getByTestId('action-add_plan'));
+
+      expect(get(runtimeStore).currentRoute).toBe('start');
+      expect(get(runtimeStore).startProjectId).toBe('pm-mcp-clients');
+    });
+  });
+
+  it('shows the build environment at the enrolment, not at the end of the identity step (WR2-155)', async () => {
+    vi.spyOn(apiClient, 'getProjectExplorer').mockResolvedValue(BEING_ADDED);
+
+    render(ProjectOnboardingView, { onboardingId: 'ent-cui' });
+
+    await screen.findByTestId('project-identity-step');
+    expect(screen.queryByTestId('project-build-environment')).toBeNull();
+    expect(screen.getByTestId('project-onboarding-step')).not.toHaveTextContent(
+      'No build environment captured yet',
+    );
+  });
+
+  it('gives the command of a step that needs the terminal a Copy (WR2-155)', async () => {
+    vi.spyOn(apiClient, 'getProjectOnboarding').mockResolvedValue({
+      ...RUN,
+      build_environment: null,
+    });
+
+    render(ProjectOnboardingView, { projectId: 'pm-mcp-clients' });
+
+    const pattern = await screen.findByTestId('project-needs-terminal');
+    expect(
+      within(pattern).getByRole('button', { name: 'Copy pm-operator project add' }),
+    ).toBeInTheDocument();
+  });
+
+  it('calls the setup by one word in English (WR2-344)', () => {
+    const english = loadMessages('en');
+
+    for (const key of ['project.adding.path_hint', 'project.adding.start_failed']) {
+      expect(english[key], key).not.toMatch(/onboarding/i);
+    }
+    expect(english['project.adding.abandon_failed']).toBe('The setup could not be abandoned');
+    expect(english['project.adding.path_hint']).toBe(
+      'Enter the checkout path on this machine to begin the setup.',
+    );
+  });
+
+  it('calls the enrolment of a project "eintragen" in German, never "registrieren"', () => {
+    // The pack of the projects and their setup; the terminal's own packs are not read here.
+    const german = loadPropertiesFile(
+      path.resolve(__dirname, '../../../../pm-api/src/main/resources/messages/projects.de.properties'),
+    );
+
+    for (const [key, text] of Object.entries(german)) {
+      expect(text, key).not.toMatch(/registrier/i);
+    }
+    expect(german['project.step.enrolment']).toBe('Eintragung');
+    expect(german['project.enrolment.action']).toBe('Trage {project} ein');
+  });
+
+  it('has the sentence for a package manager that is not supported, in both languages', () => {
+    const key = 'project.architecture.other_package_manager';
+
+    expect(loadMessages('en')[key]).toBe(
+      '{package} uses {manager}, which is not supported: no commands are proposed for it.',
+    );
+    expect(loadMessages('de')[key]).toBe(
+      '{package} verwendet {manager}, das nicht unterstützt wird: dafür werden keine Befehle vorgeschlagen.',
+    );
   });
 
   it('replays the identity body when the save hits a conflict', async () => {
@@ -862,7 +1153,7 @@ describe('ProjectOnboardingView component', () => {
     });
   });
 
-  it('keeps a run started from the checkout form selected through save identity, Check again, and Continue', async () => {
+  it('keeps a run started from the checkout form selected through save identity and Check again', async () => {
     const step2Entry = {
       checkout_path: '~/git/new-service',
       current_step: 'Identity',
@@ -910,7 +1201,7 @@ describe('ProjectOnboardingView component', () => {
 
     await waitFor(() => expect(actSpy).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(explorerSpy).toHaveBeenCalledTimes(2));
-    // Now at step 3 with the needs-terminal card; Check again and Continue both retain the run.
+    // Now at step 3 with the needs-terminal card; Check again retains the run.
     await screen.findByTestId('project-needs-terminal');
 
     await fireEvent.click(screen.getByTestId('project-needs-terminal-check'));
@@ -918,10 +1209,8 @@ describe('ProjectOnboardingView component', () => {
     expect(screen.queryByTestId('project-checkout-step')).not.toBeInTheDocument();
     expect(screen.getByTestId('project-needs-terminal')).toBeInTheDocument();
 
-    await fireEvent.click(screen.getByTestId('project-continue'));
-    await waitFor(() => expect(explorerSpy).toHaveBeenCalledTimes(4));
-    expect(screen.queryByTestId('project-checkout-step')).not.toBeInTheDocument();
-    expect(screen.getByTestId('project-onboarding-step')).toBeInTheDocument();
+    // Check again is the read of this step: no second act beside it does the same.
+    expect(screen.queryByTestId('project-continue')).toBeNull();
   });
 
   it('offers the step acts of an enrolled project opened at the address of its run', async () => {

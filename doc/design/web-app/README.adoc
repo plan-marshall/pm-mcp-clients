@@ -461,7 +461,7 @@ Every view and every object has one canonical address, in one scheme: path segme
 
 |`/decomposition`, `/epics/{id}/decomposition`
 |Decomposition
-|Not a lens (link:navigation.adoc#scope[Navigation, Where It Does Not Apply]).
+|Not a lens (link:navigation.adoc#scope[Navigation, Where It Does Not Apply]). The breadcrumb of an epic's decomposition is its epic's, the epic a link to its page, and ends with _Decomposition_ (`decomposition.name`); the heading names the epic by its title.
 
 |`/projects`, `/projects/{id}`
 |Projects and the one project page

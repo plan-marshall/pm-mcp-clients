@@ -1,8 +1,14 @@
 <script lang="ts">
-  import { onDestroy, onMount } from 'svelte';
   import { t, currentLocale } from '../i18n';
   import type { SourceKindOffer, StartSource } from '../api/client';
-  import { failureMessage, offerReason, resetTime, settledSource } from '../start/sourceLabels';
+  import {
+    acceptedSource,
+    failureMessage,
+    offerReason,
+    settledSource,
+  } from '../start/sourceLabels';
+  import { formatAddress } from '../routes';
+  import { chatDisabledReasonKey } from '../display/chatDisabledReason';
   import { displayUnit } from '../display';
   import Icon from './Icon.svelte';
   import Button from './Button.svelte';
@@ -51,31 +57,49 @@
     return offerReason(named, $t);
   }
 
-  $: addItems = offers.map(
-    (offer): ActMenuItem => ({
-      id: offer.kind,
-      label: $t('start.source.add', { kind: $t(`start.source.${offer.kind}`) }),
-      disabled: !offer.available,
-      disabledReason: offer.available ? undefined : plainReason(offer),
-      onclick: () => onAdd(offer.kind),
-    }),
+  $: addItems = offers.map((offer): ActMenuItem => ({
+    id: offer.kind,
+    label: $t('start.source.add', { kind: $t(`start.source.${offer.kind}`) }),
+    disabled: !offer.available,
+    disabledReason: offer.available ? undefined : plainReason(offer),
+    onclick: () => onAdd(offer.kind),
+  }));
+  $: landingRefused = offers.some(
+    (offer) => !offer.available && offer.reason_key === LANDING_REFUSED,
   );
-  $: landingRefused = offers.some((offer) => !offer.available && offer.reason_key === LANDING_REFUSED);
 
-  let now = Date.now();
+  /**
+   * The sentence of the closed chat: the served reason is a code, never a key of the catalogue, and
+   * without one the start's own guard is the reason.
+   */
+  $: chatReasonKey = chatDisabledReason
+    ? chatDisabledReasonKey(chatDisabledReason)
+    : 'start.chat.waits';
+
   let acceptSourceId = '';
   let acceptReason = '';
-  let timer: ReturnType<typeof setInterval> | null = null;
 
-  onMount(() => {
-    timer = setInterval(() => (now = Date.now()), 30_000);
-  });
+  /** Where a credential is added: the credentials of the machine's settings. */
+  const credentialsHref = formatAddress({ route: 'settings', tab: 'credentials' }) ?? '';
 
-  onDestroy(() => {
-    if (timer) clearInterval(timer);
-  });
+  /**
+   * @param source a source
+   * @returns the icon of its line: an accepted source is settled, one that waits for the operator
+   *   keeps the icon of what it waits for
+   */
+  function markOf(source: StartSource): string {
+    if (source.state === 'failed') return 'state.error';
+    if (settledSource(source)) return 'state.check';
+    if (source.state === 'flagged') return 'state.alert';
+    if (source.state === 'unscreened') return 'state.clock';
+    return 'act.start';
+  }
 
   function stateText(source: StartSource): string {
+    if (acceptedSource(source)) {
+      const reason = source.disposition_reason?.trim() ?? '';
+      return $t('start.state.accepted_untrusted', { given: reason ? 'reason' : 'none', reason });
+    }
     if ((source.state === 'failed' || source.state === 'unscreened') && source.failure) {
       const message = failureMessage(source.failure, $currentLocale);
       return $t(message.key, message.args);
@@ -83,11 +107,35 @@
     return $t(`start.state.${source.state}`);
   }
 
-  function countdown(resetsAt?: number | null): string {
-    if (!resetsAt) return '';
-    const seconds = Math.max(0, resetsAt - Math.floor(now / 1000));
-    const minutes = Math.floor(seconds / 60);
-    return `${minutes}:${String(seconds % 60).padStart(2, '0')}`;
+  /**
+   * @param source a source
+   * @returns whether its cause is one a credential of the forge lifts: none at all, or a rate limit
+   *   met without one (`starting-work.adoc#issue`)
+   */
+  function needsCredential(source: StartSource): boolean {
+    if (acceptedSource(source)) return false;
+    const failure = source.failure;
+    return (
+      failure?.cause === 'no_credential' || (failure?.cause === 'rate_limited' && !failure.detail)
+    );
+  }
+
+  /**
+   * @param source a source
+   * @returns whether _Try again_ is offered: for a failure that can be tried again, and for a
+   *   source not screened until the operator accepted it
+   */
+  function canRetry(source: StartSource): boolean {
+    if (source.state === 'unscreened') return !acceptedSource(source);
+    return source.state === 'failed' && source.failure?.cause !== 'no_local_changes';
+  }
+
+  /**
+   * @param source a source
+   * @returns whether the source still waits for the operator's acceptance
+   */
+  function canAccept(source: StartSource): boolean {
+    return (source.state === 'flagged' || source.state === 'unscreened') && !acceptedSource(source);
   }
 
   function beginAccept(sourceId: string): void {
@@ -106,63 +154,58 @@
     return (source.changed_files ?? []).filter((file) => file.untrusted).length;
   }
 
+  /**
+   * @param source a source
+   * @returns whether the line carries the tag: for a text from outside the machine, never for the
+   *   changed files of a pull request, whose own line says it
+   */
   function isUntrusted(source: StartSource): boolean {
-    return (
-      source.trust === 'untrusted' ||
-      Boolean(source.disposition) ||
-      (source.kind === 'pull_request' && changedFiles(source) > 0)
-    );
+    return source.trust === 'untrusted' || Boolean(source.disposition);
   }
 </script>
 
 <section class="source-list" data-testid="source-list">
   <ul class="source-list__lines">
     {#each sources as source (source.source_id)}
-      <li class="source-line" data-testid={`source-${source.source_id}`}>
+      <li
+        class="source-line"
+        class:source-line--failed={source.state === 'failed'}
+        data-testid={`source-${source.source_id}`}
+      >
         <span class="source-line__mark" aria-hidden="true">
-          {#if source.state === 'failed'}<Icon
-              name="state.error"
-              size={16}
-            />{:else if source.state === 'flagged'}<Icon
-              name="state.alert"
-              size={16}
-            />{:else if source.state === 'unscreened'}<Icon
-              name="state.clock"
-              size={16}
-            />{:else if settledSource(source)}<Icon name="state.check" size={16} />{:else}<Icon
-              name="act.start"
-              size={16}
-            />{/if}
+          <Icon name={markOf(source)} size={16} />
         </span>
-        <span class="source-line__kind">{$t(`start.source.${source.kind}`)}</span>
+        <div class="source-line__head">
+          <span class="source-line__kind">{$t(`start.source.${source.kind}`)}</span>
+          <span class="source-line__state" data-testid={`state-${source.source_id}`}>
+            {stateText(source)}
+          </span>
+          {#if needsCredential(source)}
+            <a
+              class="source-line__credential"
+              href={credentialsHref}
+              data-testid={`credential-${source.source_id}`}
+            >
+              {$t('start.credential.add')}
+            </a>
+          {/if}
+          {#if source.trust === 'third_party'}
+            <span class="source-line__badge" data-testid={`by-others-${source.source_id}`}>
+              {$t('start.state.by_others')}
+            </span>
+          {/if}
+          {#if isUntrusted(source)}
+            <span class="source-line__badge" data-testid={`untrusted-${source.source_id}`}>
+              {$t('start.state.untrusted')}
+            </span>
+          {/if}
+        </div>
         <span class="source-line__reference">
           {source.title ?? source.reference}
         </span>
-        <span class="source-line__state" data-testid={`state-${source.source_id}`}>
-          {stateText(source)}
-        </span>
-        {#if source.failure?.cause === 'rate_limited'}
-          <span
-            class="source-line__rate"
-            data-testid={`rate-limit-${source.source_id}`}
-            data-remaining={countdown(source.failure.resets_at)}
-          >
-            {resetTime(source.failure.resets_at, $currentLocale)}
-          </span>
-        {/if}
-        {#if source.trust === 'third_party'}
-          <span class="source-line__badge" data-testid={`by-others-${source.source_id}`}>
-            {$t('start.state.by_others')}
-          </span>
-        {/if}
-        {#if isUntrusted(source)}
-          <span class="source-line__badge" data-testid={`untrusted-${source.source_id}`}>
-            {$t('start.state.untrusted')}
-          </span>
-        {/if}
 
         <span class="source-line__actions">
-          {#if source.state === 'failed' && source.failure?.cause !== 'no_local_changes'}
+          {#if canRetry(source)}
             <Button
               variant="secondary"
               size="sm"
@@ -173,7 +216,7 @@
               {$t('start.source.retry')}
             </Button>
           {/if}
-          {#if source.state === 'flagged' || source.state === 'unscreened'}
+          {#if canAccept(source)}
             <Button
               variant="secondary"
               size="sm"
@@ -207,12 +250,6 @@
               </p>
             {/each}
           </div>
-        {/if}
-
-        {#if source.disposition === 'accept_untrusted' && source.disposition_reason}
-          <p class="source-line__reason" data-testid={`disposition-${source.source_id}`}>
-            {source.disposition_reason}
-          </p>
         {/if}
 
         {#if source.kind === 'pull_request' && changedFiles(source) > 0}
@@ -291,15 +328,12 @@
       variant="secondary"
       data-testid="source-chat"
       disabled={!chatAvailable || busy}
-      disabledReason={chatAvailable ? undefined : $t(chatDisabledReason || 'start.chat.waits')}
+      disabledReason={chatAvailable ? undefined : $t(chatReasonKey)}
       on:click={onChat}
     >
       {$t('start.sources.chat')}
       {#if chatCount > 0}
-        <CountBadge
-          count={chatCount}
-          label={$t('control.chat.replies', { count: chatCount })}
-        />
+        <CountBadge count={chatCount} label={$t('control.chat.replies', { count: chatCount })} />
       {/if}
     </Button>
   </div>
@@ -321,20 +355,37 @@
     gap: 0;
   }
 
-  /* Every source line carries the shared 1px rule in --color-border under it, including the last. */
+  /*
+   * Every source line carries the shared 1px rule in --color-border under it, including the last.
+   * Its parts have one place at every width: the kind, the state and the tags on the first line,
+   * what the source is on the second, the acts at the right end, and what belongs to the source
+   * (flagged spans, changed files, the acceptance) below, under the text.
+   */
   .source-line {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
+    display: grid;
+    grid-template-columns: 1.25rem minmax(0, 1fr) fit-content(45%);
+    grid-template-areas:
+      'mark head acts'
+      'mark what acts';
+    align-items: start;
     gap: var(--space-1) var(--space-2);
     padding-block: var(--space-2);
     border-block-end: 1px solid var(--color-border);
   }
 
   .source-line__mark {
-    width: 1.25rem;
+    grid-area: mark;
     text-align: center;
     font-weight: 700;
+  }
+
+  .source-line__head {
+    grid-area: head;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-1) var(--space-2);
+    min-inline-size: 0;
   }
 
   .source-line__kind {
@@ -342,17 +393,32 @@
   }
 
   .source-line__reference {
+    grid-area: what;
     overflow-wrap: anywhere;
-    flex: 1 1 12rem;
+    min-inline-size: 0;
   }
 
   .source-line__state {
     color: var(--color-text-muted);
+    overflow-wrap: anywhere;
   }
 
-  .source-line__rate {
-    font-variant-numeric: tabular-nums;
-    color: var(--color-attention-text);
+  /* A failed source is told from a stored one by its colour too, the mark and the cause alike. */
+  .source-line--failed .source-line__mark {
+    color: var(--color-danger);
+  }
+
+  .source-line--failed .source-line__state {
+    color: var(--color-danger);
+  }
+
+  .source-line__credential {
+    font-size: var(--text-sm);
+  }
+
+  .source-line__credential:focus-visible {
+    outline: 2px solid transparent;
+    box-shadow: var(--focus-ring);
   }
 
   .source-line__badge {
@@ -364,15 +430,17 @@
   }
 
   .source-line__actions {
+    grid-area: acts;
     display: flex;
     flex-wrap: wrap;
+    justify-content: flex-end;
     gap: var(--space-1);
   }
 
   .source-line__flagged,
   .source-line__files,
   .source-line__accept {
-    flex-basis: 100%;
+    grid-column: 2 / -1;
     display: flex;
     flex-direction: column;
     gap: var(--space-1);
@@ -383,8 +451,7 @@
     font-weight: 600;
   }
 
-  .source-line__span,
-  .source-line__reason {
+  .source-line__span {
     margin: 0;
     color: var(--color-text-muted);
     font-size: var(--text-sm);
@@ -441,15 +508,5 @@
   .source-list__settings:focus-visible {
     outline: 2px solid transparent;
     box-shadow: var(--focus-ring);
-  }
-
-  @media (max-width: 640px) {
-    .source-line {
-      align-items: flex-start;
-    }
-
-    .source-line__reference {
-      flex-basis: 100%;
-    }
   }
 </style>

@@ -7,7 +7,7 @@ async function pairOnDecompositionScenario(page, request) {
 
   await page.goto('/epics/relay-hardening/decomposition');
   await expect(page.getByTestId('decomposition-title')).toContainText(
-    'relay-hardening · decomposition',
+    'Relay Hardening · decomposition',
     { timeout: 15000 },
   );
 }
@@ -24,7 +24,16 @@ test.describe('Epic Decomposition (UC-STA-6)', () => {
     await expect(page.getByTestId('plan-relay-auth-v2')).toContainText('check failed');
     await expect(page.getByTestId('plan-relay-reconnect-backoff')).toContainText('checked');
     await expect(page.getByTestId('plan-surface-relay-auth-v2')).toContainText('pm-api/src/cursor');
-    await expect(page.getByTestId('conflict-banner')).toBeVisible();
+    // The reason stands once, in the state of the plan it concerns; no banner repeats it.
+    await expect(page.getByTestId('plan-status-relay-auth-v2')).toContainText(
+      'check failed: surface overlaps',
+    );
+    await expect(page.getByTestId('conflict-banner')).toHaveCount(0);
+    await expect(page.getByTestId('decomposition-checks')).toContainText('1 check fails');
+    await expect(page.getByTestId('plan-objective-relay-auth-v2')).toContainText(
+      'a token exchange the relay renews by itself',
+    );
+    await expect(page.getByTestId('workstream-about-WS-2')).toContainText('the token work');
     await expect(page.getByTestId('agree-commit')).toHaveAttribute('aria-disabled', 'true');
     await expect(page.getByTestId('agree-commit')).toHaveAttribute('aria-describedby');
   });
@@ -67,6 +76,7 @@ test.describe('Epic Decomposition (UC-STA-6)', () => {
     await page.getByTestId('add-plan').click();
     const modal = page.getByTestId('instruct-modal');
     await expect(modal).toBeVisible();
+    await expect(modal.getByRole('heading')).toHaveText('What should the new plan do?');
     const input = modal.getByRole('textbox');
     await input.fill('add a docs plan for pm-relay');
     await input.press('Enter');

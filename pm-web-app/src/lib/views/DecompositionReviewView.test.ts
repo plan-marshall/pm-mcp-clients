@@ -83,6 +83,64 @@ describe('the decomposition review', () => {
     expect(kv).not.toHaveTextContent('Order');
   });
 
+  it('marks a plan the chat changed, and no other', () => {
+    const base = cut();
+    const changed = cut({
+      workstreams: [
+        base.workstreams[0],
+        {
+          ...base.workstreams[1],
+          staged_plans: [
+            {
+              ...base.workstreams[1].staged_plans[0],
+              origin: { chat_id: 'C-0009', turn_id: 'T-0002' },
+            },
+          ],
+        },
+      ],
+    });
+
+    render(DecompositionReviewView, { props: { decomposition: changed } });
+
+    expect(screen.getByTestId('plan-chat-changed-relay-auth-v2')).toHaveTextContent(
+      'changed in the chat',
+    );
+    expect(screen.queryByTestId('plan-chat-changed-relay-cursor-order')).toBeNull();
+  });
+
+  it('shows on the chat act how many replies arrived while the chat was hidden', () => {
+    render(DecompositionReviewView, { props: { decomposition: cut(), chatCount: 2 } });
+
+    const badge = within(screen.getByTestId('decomposition-chat')).getByTestId('count-badge');
+    expect(badge).toHaveTextContent('2 new replies');
+  });
+
+  it.each([
+    ['en', 'What should the new plan do?'],
+    ['de', 'Was soll der neue Plan leisten?'],
+  ] as const)(
+    'asks what a new plan should do when one is added, in %s (WR2-099)',
+    async (locale, question) => {
+      messagesStore.set(loadMessages(locale));
+      render(DecompositionReviewView, { props: { decomposition: cut() } });
+
+      await fireEvent.click(screen.getByTestId('decomposition-add'));
+
+      expect(
+        within(screen.getByTestId('decomposition-instruction')).getByRole('heading', { level: 3 }),
+      ).toHaveTextContent(question);
+      messagesStore.set(loadMessages('en'));
+    },
+  );
+
+  it('shows no count on the chat act while no reply is unread', () => {
+    render(DecompositionReviewView, { props: { decomposition: cut() } });
+
+    expect(
+      within(screen.getByTestId('decomposition-chat')).queryByTestId('count-badge'),
+    ).toBeNull();
+  });
+
   it('renders Edit as a secondary button, offers no Keep or Drop act in English or German, and shows wire-dropped plans as dropped', async () => {
     const withDropped = cut({
       workstreams: [

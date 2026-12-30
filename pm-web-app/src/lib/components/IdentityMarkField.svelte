@@ -66,6 +66,11 @@
     proposal?: IdentityMarkProposal | null;
     /** For an epic: the mark of its project, the tile behind and the hue of the tones. */
     projectMark?: IdentityMarkRecord | null;
+    /**
+     * For an epic: whether the mark of its project was read. Until then nothing is said to be
+     * missing; once it is known to hold none, the preview says so in place of a tile.
+     */
+    projectMarkKnown?: boolean;
     /** The marks of the other active projects, or of the other active epics of the project. */
     others?: readonly IdentityMarkRecord[];
     /** The refusal of a pair in use, as the runtime sent it. */
@@ -85,6 +90,7 @@
     value = $bindable(),
     proposal = null,
     projectMark = null,
+    projectMarkKnown = true,
     others = [],
     refusal = null,
     showErrors = false,
@@ -156,6 +162,13 @@
   const shownEpic = $derived(subject === 'epic' ? epicMarkOf(shown, projectMark) : null);
   /** The hue the tones are of: the project's. Without it no tone can be drawn or offered. */
   const projectHue = $derived(projectMarkOf(projectMark)?.hue ?? null);
+  /**
+   * Whether the hues stand beside the tones as a second group: an epic of a project without a
+   * mark is offered the ten colours only, and its one group is just _Colour_.
+   */
+  const huesAreSecondGroup = $derived(subject === 'epic' && projectHue !== null);
+  /** Whether no tile of the epic can be drawn because its project is known to hold no mark. */
+  const tileMissing = $derived(subject === 'epic' && projectMarkKnown && projectHue === null);
 
   /**
    * @param next the changed mark
@@ -369,11 +382,11 @@
       {/if}
       <div
         class="mark-field__colour-set"
-        role={subject === 'epic' ? 'group' : undefined}
-        aria-labelledby={subject === 'epic' ? `${fieldId}-hues` : undefined}
+        role={huesAreSecondGroup ? 'group' : undefined}
+        aria-labelledby={huesAreSecondGroup ? `${fieldId}-hues` : undefined}
         data-testid={`${testid}-hues`}
       >
-        {#if subject === 'epic'}
+        {#if huesAreSecondGroup}
           <span class="mark-field__sublabel" id={`${fieldId}-hues`}
             >{$t('common.mark.other_colours')}</span
           >
@@ -420,34 +433,42 @@
 
   <div class="mark-field__preview" data-testid={`${testid}-preview`}>
     <span class="mark-field__label">{$t('common.mark.preview')}</span>
-    <div class="mark-field__preview-box">
-      <div class="mark-field__sizes">
-        {#each MARK_SIZES as size (size)}
-          <span class="mark-field__size" data-size={size}>
-            {#if shownProject}
-              <ProjectMark mark={shownProject} {size} decorative />
-            {:else if shownEpic}
-              <EpicMark mark={shownEpic.mark} project={shownEpic.project} {size} decorative />
-            {/if}
-          </span>
-        {/each}
-        <span class="sr-only">{shownLetters}</span>
-      </div>
-      {#if others.length > 0}
-        <span class="mark-field__sublabel">{$t('common.mark.preview.others')}</span>
-        <div class="mark-field__others" data-testid={`${testid}-others`}>
-          {#each others as other, place (`${place}:${other.letters}`)}
-            {@const otherProject = subject === 'project' ? projectMarkOf(other) : null}
-            {@const otherEpic = subject === 'epic' ? epicMarkOf(other, projectMark) : null}
-            {#if otherProject}
-              <ProjectMark mark={otherProject} size={20} />
-            {:else if otherEpic}
-              <EpicMark mark={otherEpic.mark} project={otherEpic.project} size={20} />
-            {/if}
+    {#if tileMissing}
+      <!-- The tile behind an epic's tile is its project's: without that mark there is none to
+           draw, and the preview says so, never an empty box. -->
+      <p class="mark-field__note" data-testid={`${testid}-preview-missing`}>
+        {$t('common.mark.preview.no_project_mark')}
+      </p>
+    {:else}
+      <div class="mark-field__preview-box">
+        <div class="mark-field__sizes">
+          {#each MARK_SIZES as size (size)}
+            <span class="mark-field__size" data-size={size}>
+              {#if shownProject}
+                <ProjectMark mark={shownProject} {size} decorative />
+              {:else if shownEpic}
+                <EpicMark mark={shownEpic.mark} project={shownEpic.project} {size} decorative />
+              {/if}
+            </span>
           {/each}
+          <span class="sr-only">{shownLetters}</span>
         </div>
-      {/if}
-    </div>
+        {#if others.length > 0}
+          <span class="mark-field__sublabel">{$t('common.mark.preview.others')}</span>
+          <div class="mark-field__others" data-testid={`${testid}-others`}>
+            {#each others as other, place (`${place}:${other.letters}`)}
+              {@const otherProject = subject === 'project' ? projectMarkOf(other) : null}
+              {@const otherEpic = subject === 'epic' ? epicMarkOf(other, projectMark) : null}
+              {#if otherProject}
+                <ProjectMark mark={otherProject} size={20} />
+              {:else if otherEpic}
+                <EpicMark mark={otherEpic.mark} project={otherEpic.project} size={20} />
+              {/if}
+            {/each}
+          </div>
+        {/if}
+      </div>
+    {/if}
   </div>
 </div>
 
@@ -516,6 +537,12 @@
     margin: 0;
     padding: 0;
     border: 0;
+  }
+
+  /* A legend is no item of its field set's flex column, so the gap does not reach it: without
+     this the ring of the chosen colour touches the word above it. */
+  .mark-field__group > .mark-field__label {
+    margin-block-end: var(--space-2);
   }
 
   .mark-field__colour-set {

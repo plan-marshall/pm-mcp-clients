@@ -2750,4 +2750,89 @@ describe('EpicView component', () => {
     expect(screen.getByTestId('epic-settings-common-files')).toHaveValue(4);
     expect(screen.getByTestId('epic-settings-scope-value')).toHaveTextContent('2 of 3 at once');
   });
+
+  describe('Decompose again asks for the instruction first (WR2-139)', () => {
+    /** Draws the epic with the act offered and chooses it from the bar's overflow. */
+    async function chooseDecomposeAgain(): Promise<HTMLElement> {
+      vi.spyOn(apiClient, 'getEpicActions').mockResolvedValue({
+        subject_id: 'relay-hardening',
+        subject_kind: 'epic',
+        state: 'running',
+        actions: [
+          { action: 'next', available: true },
+          { action: 'decompose', available: true },
+        ],
+      });
+      vi.spyOn(apiClient, 'getEpicResource').mockResolvedValue(mockResource);
+      render(EpicView);
+      await screen.findByTestId('epic-title');
+      await fireEvent.click(await screen.findByTestId('action-bar-overflow'));
+      await fireEvent.click(within(await screen.findByRole('menu')).getByTestId('action-decompose'));
+      return screen.findByTestId('decompose-again-dialog');
+    }
+
+    it('asks what should be cut differently and stays on the epic until it is sent', async () => {
+      const instruct = vi.spyOn(apiClient, 'instructDecomposition');
+
+      const dialog = await chooseDecomposeAgain();
+
+      expect(within(dialog).getByRole('heading')).toHaveTextContent('Decompose again');
+      expect(
+        within(dialog).getByRole('textbox', { name: 'What should be cut differently?' }),
+      ).toHaveValue('');
+      expect(get(runtimeStore).currentRoute).toBe('epic');
+      expect(instruct).not.toHaveBeenCalled();
+    });
+
+    it('sends the instruction as a new draft and opens the decomposition with it', async () => {
+      const instruct = vi.spyOn(apiClient, 'instructDecomposition').mockResolvedValue({
+        epic_id: 'relay-hardening',
+        status: 'read_back',
+        revision: 4,
+        workstreams: [],
+        findings: [],
+      });
+      const dialog = await chooseDecomposeAgain();
+      const field = within(dialog).getByRole('textbox');
+
+      await fireEvent.input(field, { target: { value: 'split the auth workstream' } });
+      await fireEvent.keyDown(field, { key: 'Enter' });
+
+      await waitFor(() => expect(get(runtimeStore).currentRoute).toBe('decomposition'));
+      expect(instruct).toHaveBeenCalledWith('pm-mcp-clients', 'relay-hardening', {
+        plan_id: null,
+        instruction: 'split the auth workstream',
+        action: 'rewrite',
+      });
+      expect(get(runtimeStore).selectedEpicId).toBe('relay-hardening');
+    });
+
+    it('says a refusal in the dialog and keeps the words and the epic’s page', async () => {
+      vi.spyOn(apiClient, 'instructDecomposition').mockRejectedValue(
+        new ClientError('network_offline'),
+      );
+      const dialog = await chooseDecomposeAgain();
+      const field = within(dialog).getByRole('textbox');
+
+      await fireEvent.input(field, { target: { value: 'drop the docs plan' } });
+      await fireEvent.keyDown(field, { key: 'Enter' });
+
+      expect(await within(dialog).findByTestId('decompose-again-error')).toHaveTextContent(
+        'The machine is not reachable',
+      );
+      expect(field).toHaveValue('drop the docs plan');
+      expect(get(runtimeStore).currentRoute).toBe('epic');
+    });
+
+    it('sends nothing when the question is left with Cancel', async () => {
+      const instruct = vi.spyOn(apiClient, 'instructDecomposition');
+      const dialog = await chooseDecomposeAgain();
+
+      await fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+
+      await waitFor(() => expect(screen.queryByTestId('decompose-again-dialog')).toBeNull());
+      expect(instruct).not.toHaveBeenCalled();
+      expect(get(runtimeStore).currentRoute).toBe('epic');
+    });
+  });
 });

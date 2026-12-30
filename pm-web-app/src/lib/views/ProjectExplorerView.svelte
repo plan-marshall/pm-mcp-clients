@@ -4,7 +4,7 @@
   import { t, currentLocale, hasMessage } from '../i18n';
   import { formatTime } from '../display/format';
   import { displayState, stateTone } from '../display';
-  import { epicPlans, runningPlanCount } from '../display/projectCounts';
+  import { epicPlans, runningPlanCount, runningWorkText } from '../display/projectCounts';
   import { writeAddress } from '../navigation/history';
   import { pathForRoute, designerLevelOfWireLevel } from '../routes';
   import {
@@ -37,6 +37,7 @@
   import Skeleton from '../components/Skeleton.svelte';
   import TriagePage, { type Level } from '../templates/TriagePage.svelte';
   import ConfirmDialog from '../components/ConfirmDialog.svelte';
+  import Dialog from '../components/Dialog.svelte';
   import TextArea from '../components/TextArea.svelte';
   import { actsFor, type ActSpec } from '../actions/byState';
   import ActionBar, { type ActionBarAct } from '../components/ActionBar.svelte';
@@ -51,6 +52,7 @@
     type ProjectSettingsRecord,
     type ProjectSettingsValue,
     type ProjectDetailResponse,
+    type IdentityMarkRecord,
     type EndedWorkPage,
     type ProjectOnboardingState,
     type WorkflowUnit,
@@ -114,6 +116,13 @@
   let unenrolTarget = $state<EnrolledProject | null>(null);
   let isUnenrolling = $state(false);
   let unenrolError = $state<string | null>(null);
+  /**
+   * The project whose unenrolment the runtime refused because work runs in it: the question gives
+   * way to the dialogue that lists that work (`project-explorer.adoc`, #release).
+   */
+  let unenrolRefused = $state<EnrolledProject | null>(null);
+  /** What runs in that project, once it is read; the dialogue names the way out without it too. */
+  let refusedWork = $state<ProjectDetailResponse | null>(null);
 
   let abandonTarget = $state<BeingAddedProject | null>(null);
   let isAbandoning = $state(false);
@@ -508,16 +517,59 @@
     } catch (err: unknown) {
       // The refusal's own code is what tells the two cases apart; it is never printed.
       if (errorCodeOf(err) === 'scope_active') {
-        unenrolError =
-          $t('project.release.refused', { project: target.display_name }) +
-          '. ' +
-          $t('project.release.refused_hint');
+        unenrolTarget = null;
+        void openUnenrolRefused(target);
       } else {
         unenrolError = actFailureText(err, $t('project.release.unenrol_failed'));
       }
     } finally {
       isUnenrolling = false;
     }
+  }
+
+  /**
+   * Opens the dialogue of an unenrolment that was refused while work runs, and reads that work.
+   *
+   * @param project the project that keeps its enrolment
+   */
+  async function openUnenrolRefused(project: EnrolledProject): Promise<void> {
+    unenrolRefused = project;
+    refusedWork = null;
+    try {
+      const work = await apiClient.getProjectDetail(project.project_id);
+      // The answer belongs to the dialogue that asked: one closed or opened anew takes none.
+      if (unenrolRefused?.project_id === project.project_id) refusedWork = work;
+    } catch {
+      // The dialogue stands without the list: its sentence and Release the project… are the way out.
+    }
+  }
+
+  /** Leaves the refusal for the release of the same project, which ends the work that runs. */
+  function releaseRefusedProject(): void {
+    const project = unenrolRefused;
+    unenrolRefused = null;
+    if (project) askRelease(project);
+  }
+
+  /**
+   * Opens the confirmation of a release.
+   *
+   * @param project the project to release
+   */
+  function askRelease(project: EnrolledProject): void {
+    releaseTarget = project;
+    releaseReason = '';
+    releaseError = null;
+  }
+
+  /**
+   * Opens the confirmation of abandoning a project that is being added.
+   *
+   * @param being the run to abandon
+   */
+  function askAbandon(being: BeingAddedProject): void {
+    abandonTarget = being;
+    abandonError = null;
   }
 
   async function handleConfirmAbandon() {
@@ -814,9 +866,7 @@
         openEnded(project);
         return;
       case 'release':
-        releaseTarget = project;
-        releaseReason = '';
-        releaseError = null;
+        askRelease(project);
         return;
       case 'unenrol':
         unenrolTarget = project;
@@ -920,6 +970,24 @@
   }
 
   /**
+   * The acts the head of the project page offers, in their order. _Setup_ is not among them: its
+   * tab stands right below the head. _Ended work_ of a released project is offered there only
+   * while the work tab, which carries the same act under its list, is not the one shown.
+   *
+   * @param project the project
+   * @returns the ids of the acts, the most important first
+   */
+  function pageActOrder(project: EnrolledProject): string[] {
+    if (project.readiness === 'released') {
+      return activeTab === 'work' ? ['enrol_again', 'unenrol'] : ['enrol_again', 'ended_work', 'unenrol'];
+    }
+    if (project.readiness === 'setup_needs') {
+      return ['continue_setup', 'add_plan', 'add_epic', 'release', 'unenrol'];
+    }
+    return ['add_plan', 'add_epic', 'release', 'unenrol'];
+  }
+
+  /**
    * The acts of the project page's head as the `ActionBar` draws them: one primary, the secondary
    * acts beside it, and everything else — the two destructive acts included — in the overflow.
    *
@@ -927,12 +995,7 @@
    * @returns the bar's acts, the most important first
    */
   function pageActs(project: EnrolledProject): ActionBarAct[] {
-    const order =
-      project.readiness === 'released'
-        ? ['enrol_again', 'ended_work', 'unenrol']
-        : project.readiness === 'setup_needs'
-          ? ['continue_setup', 'add_plan', 'add_epic', 'setup', 'release', 'unenrol']
-          : ['add_plan', 'add_epic', 'setup', 'release', 'unenrol'];
+    const order = pageActOrder(project);
     const byId = new Map(projectActs(project).map((act) => [act.id, act]));
     const acts: ActionBarAct[] = [];
     order.forEach((id, index) => {
@@ -956,12 +1019,54 @@
   }
 
   /**
+   * @param item an ended plan or epic
+   * @returns the id it is opened by, or `null` for a record that names none
+   */
+  function endedItemId(item: EndedWorkPage['items'][number]): string | null {
+    return item.id ?? item.item_id ?? null;
+  }
+
+  /**
+   * @param item an ended plan or epic
+   * @returns the address its row opens, or an empty one for a record without an id: its row is
+   *   then text, never a link that leads nowhere
+   */
+  function endedItemHref(item: EndedWorkPage['items'][number]): string {
+    const id = endedItemId(item);
+    if (!id) return '';
+    return item.kind === 'epic' ? `/epics/${id}` : `/plans/${id}`;
+  }
+
+  /**
+   * The menu of a project that is being added: the run where it stopped, and abandoning it behind
+   * its confirmation (`project-explorer.adoc`, #project-row).
+   *
+   * @param being the run
+   * @returns the menu's items
+   */
+  function beingAddedMenuItems(being: BeingAddedProject) {
+    return [
+      {
+        id: 'continue',
+        label: $t('project.adding.continue'),
+        onclick: () => handleContinueOnboarding(being),
+      },
+      {
+        id: 'abandon',
+        label: $t('project.adding.offer_abandon'),
+        destructive: true,
+        onclick: () => askAbandon(being),
+      },
+    ];
+  }
+
+  /**
    * Opens an ended plan or epic of the project.
    *
    * @param item the ended work row
    */
   function openEndedItem(item: EndedWorkPage['items'][number]): void {
-    const id = item.id ?? item.item_id;
+    const id = endedItemId(item);
     if (!id) return;
     if (item.kind === 'epic') {
       openEpicView(id);
@@ -1036,12 +1141,10 @@
         <SubjectMark kind="project" mark={project.mark} decorative />
       {/snippet}
       {#snippet tags()}
-        <span class="project-counts text-xs text-secondary">
-          {$t('project.explorer.counts', {
-            plans: project.active_plans_count,
-            epics: project.active_epics_count,
-          })}
-        </span>
+        {@const work = runningWorkText(project.active_plans_count, project.active_epics_count, $t)}
+        {#if work}
+          <span class="project-counts text-xs text-secondary">{work}</span>
+        {/if}
         {#if project.last_active}
           <span class="project-last-active text-xs text-muted" title={formatMoment(project.last_active)}
             >{formatRelative(project.last_active)}</span
@@ -1063,17 +1166,29 @@
           onToggle={() => handleToggleFavourite(project)}
           data-testid="star-btn-{project.project_id}"
         />
-        <Button
-          variant="secondary"
-          size="sm"
-          disabled={project.readiness !== 'ready'}
-          showReason={false}
-          disabledReason={addPlanReason(project)}
-          on:click={() => runProjectAct(project, 'add_plan')}
-          data-testid="add-plan-{project.project_id}"
-        >
-          {$t('project.action.add_plan')}
-        </Button>
+        {#if project.readiness === 'released'}
+          <!-- A released project takes no plan: its one visible act is the one that moves it on. -->
+          <Button
+            variant="secondary"
+            size="sm"
+            on:click={() => runProjectAct(project, 'enrol_again')}
+            data-testid="enrol-again-{project.project_id}"
+          >
+            {$t('project.action.enrol_again')}
+          </Button>
+        {:else}
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={project.readiness !== 'ready'}
+            showReason={false}
+            disabledReason={addPlanReason(project)}
+            on:click={() => runProjectAct(project, 'add_plan')}
+            data-testid="add-plan-{project.project_id}"
+          >
+            {$t('project.action.add_plan')}
+          </Button>
+        {/if}
         <RowMenu
           items={rowMenuItems(project)}
           label={rowMenuLabel(project)}
@@ -1092,6 +1207,49 @@
       {/snippet}
     </RowLink>
   </div>
+{/snippet}
+
+{#snippet workRows(work: ProjectDetailResponse, projectMark: IdentityMarkRecord | null)}
+  {#each work.epics as epic (epic.epic_id)}
+    <li>
+      <RowLink href={`/epics/${epic.epic_id}`} title={epic.title}>
+        {#snippet kind()}<SubjectMark kind="epic" mark={epic.mark} {projectMark} decorative />{/snippet}
+        {#snippet tags()}
+          {#if (epic.needs_operator_count ?? 0) > 0}
+            <ReasonBadge
+              reason={epic.needs_operator_kind || 'decision'}
+              count={epic.needs_operator_count ?? 1}
+            />
+          {/if}
+          <span class="text-xs text-secondary"
+            >{$t('project.explorer.plans_count', {
+              count: runningPlanCount(epicPlans(epic, work.plans, work.epics)),
+            })}</span
+          >
+        {/snippet}
+      </RowLink>
+    </li>
+  {/each}
+  {#each work.plans as plan (plan.plan_id)}
+    <li>
+      <RowLink href={`/plans/${plan.plan_id}`} title={plan.title}>
+        {#snippet kind()}<KindMark kind="plan" wordHidden />{/snippet}
+        {#snippet tags()}
+          {#if (plan.needs_operator_count ?? 0) > 0}
+            <ReasonBadge
+              reason={plan.needs_operator_kind || 'decision'}
+              count={plan.needs_operator_count ?? 1}
+            />
+          {/if}
+          <StatusLabel
+            tone={stateTone(plan.phase_state)}
+            label={displayState('plan', plan.phase_state, $t)}
+            fixed
+          />
+        {/snippet}
+      </RowLink>
+    </li>
+  {/each}
 {/snippet}
 
 <div class="project-explorer" data-testid="project-explorer-view">
@@ -1201,7 +1359,9 @@
 
         {#if explorer.all_projects.length === 0 && explorer.being_added.length === 0}
           <div class="empty-state" data-testid="empty-projects-state">
-            <p class="empty-state__text">{$t('project.explorer.empty')}</p>
+            <p class="empty-state__text">
+              {$t('web.project.explorer.empty', { act: $t('project.explorer.add') })}
+            </p>
             <Button variant="primary" shortcut="lens.create" on:click={handleStartOnboarding}>
               + {$t('project.explorer.add')}
             </Button>
@@ -1227,71 +1387,6 @@
             {/if}
           </section>
         {:else}
-          {#if explorer.being_added.length > 0}
-            <section class="explorer-section" data-testid="section-being-added">
-              <h2 class="section-title">{$t('project.adding.title')}</h2>
-              <ul class="project-rows">
-                {#each explorer.being_added as being (being.checkout_path)}
-                  <li class="being-added-row" data-testid="being-added-row">
-                    <!-- The row's keyboard route is the RowLink anchor; this wrapper only carries the
-                         pointer target, so it is a presentation box, never a control. -->
-                    <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
-                    <div
-                      class="being-added-row__inner"
-                      role="presentation"
-                      onclick={(event) => {
-                        const target = event.target as HTMLElement | null;
-                        if (target?.closest('button') !== null) return;
-                        const anchor = target?.closest('a');
-                        if (anchor !== null && !anchor.classList.contains('row-link__title')) return;
-                        event.preventDefault();
-                        handleContinueOnboarding(being);
-                      }}
-                    >
-                      <RowLink
-                        href={pathForRoute('project-onboarding', {
-                          onboardingId: onboardingRunId(being),
-                        }) ?? '/projects/onboarding'}
-                        title={being.checkout_path}
-                      >
-                      {#snippet tags()}
-                        <span class="being-added-step text-sm">
-                          {$t('project.adding.step', {
-                            step: being.step_number,
-                            total: being.total_steps,
-                            name: projectStepLabelOfName(being.current_step, $t, hasMessage),
-                          })}
-                        </span>
-                      {/snippet}
-                      {#snippet acts()}
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          on:click={() => handleContinueOnboarding(being)}
-                          data-testid="continue-onboarding-btn"
-                        >
-                          {$t('project.adding.continue')}
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          on:click={() => {
-                            abandonTarget = being;
-                            abandonError = null;
-                          }}
-                          data-testid="abandon-onboarding-btn"
-                        >
-                          {$t('project.adding.abandon')}
-                        </Button>
-                      {/snippet}
-                    </RowLink>
-                    </div>
-                  </li>
-                {/each}
-              </ul>
-            </section>
-          {/if}
-
           {#if explorer.favourites.length > 0}
             <section class="explorer-section" data-testid="section-favourites">
               <h2 class="section-title">
@@ -1315,6 +1410,60 @@
               <ul class="project-rows">
                 {#each explorer.recent as project (project.project_id)}
                   <li>{@render projectRow(project, -1, false)}</li>
+                {/each}
+              </ul>
+            </section>
+          {/if}
+
+          {#if explorer.being_added.length > 0}
+            <section class="explorer-section" data-testid="section-being-added">
+              <h2 class="section-title">{$t('project.adding.title')}</h2>
+              <ul class="project-rows">
+                {#each explorer.being_added as being (being.checkout_path)}
+                  <li class="being-added-row" data-testid="being-added-row">
+                    <!-- The row's keyboard route is the RowLink anchor; this wrapper only carries the
+                         pointer target, so it is a presentation box, never a control. -->
+                    <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
+                    <div
+                      class="being-added-row__inner"
+                      role="presentation"
+                      onclick={(event) => {
+                        const target = event.target as HTMLElement | null;
+                        if (target?.closest('button') !== null) return;
+                        if (target?.closest('[role="menu"]') !== null) return;
+                        const anchor = target?.closest('a');
+                        if (anchor !== null && !anchor.classList.contains('row-link__title')) return;
+                        event.preventDefault();
+                        handleContinueOnboarding(being);
+                      }}
+                    >
+                      <RowLink
+                        href={pathForRoute('project-onboarding', {
+                          onboardingId: onboardingRunId(being),
+                        }) ?? '/projects/onboarding'}
+                        title={being.checkout_path}
+                      >
+                      {#snippet tags()}
+                        <span class="being-added-step text-sm">
+                          {$t('project.adding.step', {
+                            step: being.step_number,
+                            total: being.total_steps,
+                            name: projectStepLabelOfName(being.current_step, $t, hasMessage),
+                          })}
+                        </span>
+                      {/snippet}
+                      {#snippet acts()}
+                        <RowMenu
+                          items={beingAddedMenuItems(being)}
+                          label={$t('project.action.more_for', { project: being.checkout_path })}
+                          advisory={$t('web.common.more.title')}
+                          confirmDestructive={false}
+                          data-testid="being-added-menu"
+                        />
+                      {/snippet}
+                    </RowLink>
+                    </div>
+                  </li>
                 {/each}
               </ul>
             </section>
@@ -1460,51 +1609,7 @@
                 </p>
               {:else}
                 <ul class="project-rows">
-                  {#each detail.epics as epic (epic.epic_id)}
-                    <li>
-                      <RowLink href={`/epics/${epic.epic_id}`} title={epic.title}>
-                        {#snippet kind()}<SubjectMark
-                            kind="epic"
-                            mark={epic.mark}
-                            projectMark={selectedProjectMark}
-                            decorative
-                          />{/snippet}
-                        {#snippet tags()}
-                          {#if (epic.needs_operator_count ?? 0) > 0}
-                            <ReasonBadge
-                              reason={epic.needs_operator_kind || 'decision'}
-                              count={epic.needs_operator_count ?? 1}
-                            />
-                          {/if}
-                          <span class="text-xs text-secondary"
-                            >{$t('project.explorer.plans_count', {
-                              count: runningPlanCount(epicPlans(epic, detail?.plans, detail?.epics)),
-                            })}</span
-                          >
-                        {/snippet}
-                      </RowLink>
-                    </li>
-                  {/each}
-                  {#each detail.plans as plan (plan.plan_id)}
-                    <li>
-                      <RowLink href={`/plans/${plan.plan_id}`} title={plan.title}>
-                        {#snippet kind()}<KindMark kind="plan" wordHidden />{/snippet}
-                        {#snippet tags()}
-                          {#if (plan.needs_operator_count ?? 0) > 0}
-                            <ReasonBadge
-                              reason={plan.needs_operator_kind || 'decision'}
-                              count={plan.needs_operator_count ?? 1}
-                            />
-                          {/if}
-                          <StatusLabel
-                            tone={stateTone(plan.phase_state)}
-                            label={displayState('plan', plan.phase_state, $t)}
-                            fixed
-                          />
-                        {/snippet}
-                      </RowLink>
-                    </li>
-                  {/each}
+                  {@render workRows(detail, selectedProjectMark)}
                 </ul>
               {/if}
 
@@ -1544,17 +1649,15 @@
                     </p>
                   {:else}
                     <ul class="project-rows" data-testid="project-ended-rows">
-                      {#each endedWork.items as item (item.id ?? item.item_id)}
+                      {#each endedWork.items as item, place (endedItemId(item) ?? `no-id:${place}`)}
                         <!-- The row of running work: the kind mark, the name, then the outcome and
                              the time, which take the line below the name where the row is narrow.
                              The keyboard's route is the row's link; the wrapper carries the pointer. -->
-                        <li data-testid="project-ended-{item.id ?? item.item_id}">
+                        <li data-testid="project-ended-{endedItemId(item) ?? `no-id-${place}`}">
                           <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
                           <div role="presentation" onclick={(event) => onEndedRowClick(event, item)}>
                           <RowLink
-                            href={item.kind === 'epic'
-                              ? `/epics/${item.id ?? item.item_id}`
-                              : `/plans/${item.id ?? item.item_id}`}
+                            href={endedItemHref(item)}
                             title={item.title}
                           >
                             {#snippet kind()}
@@ -1606,7 +1709,10 @@
             {#if settingsLoading}
               <Skeleton shape="card" rows={3} label={$t('project.settings.loading')} />
             {:else if settingsLoadError !== null}
-              <div class="alert alert--danger">
+              <!-- The failure stands under the heading of the part that could not be read, so it
+                   says what was refused and what still stands below it. -->
+              <h2 class="section-title">{$t('project.settings.values')}</h2>
+              <div class="alert alert--danger" data-testid="setup-values-unread">
                 <ErrorState
                   code={settingsLoadError}
                   params={failureParams}
@@ -1756,10 +1862,12 @@
                 <ul class="setting-list list-rows" data-testid="project-process-units">
                   {#each processUnits as unit (unit.name)}
                     <li
-                      class="setting-row list-row"
+                      class="process-row list-row"
                       data-testid={`project-process-unit-${unit.name}`}
                     >
-                      <span>{unit.frontmatter?.display_name || unit.name}</span>
+                      <span class="process-row__name"
+                        >{unit.frontmatter?.display_name || unit.name}</span
+                      >
                       <code class="text-xs text-muted">{unit.name}</code>
                       <span class="text-xs text-muted">
                         {$t(`designer.level.${unit.level_in_force}`)}
@@ -1827,11 +1935,7 @@
               {#if !selectedProject.is_released}
                 <Button
                   variant="secondary"
-                  on:click={() => {
-                    releaseTarget = selectedProject;
-                    releaseReason = '';
-                    releaseError = null;
-                  }}
+                  on:click={() => askRelease(selectedProject)}
                   data-testid="setup-release-btn"
                 >
                   {$t('project.release.offer_release')}
@@ -1861,15 +1965,8 @@
       project: releaseTarget.display_name,
       action: 'release',
     })}
-    consequences={[
-      $t('project.release.ends', {
-        plans: releaseTarget.active_plans_count,
-        epics: releaseTarget.active_epics_count,
-      }),
-      $t('project.release.stays'),
-    ]}
     actionLabel={$t('project.release.action_release')}
-    cancelLabel={$t('project.release.keep')}
+    cancelLabel={$t('common.action.cancel')}
     busy={isReleasing}
     confirmDisabled={releaseReason.trim().length === 0}
     testid="release-modal"
@@ -1878,6 +1975,25 @@
       releaseTarget = null;
     }}
   >
+    <!-- What ends and what stays are two labelled parts: only what ends is a consequence, so only
+         it takes the danger colour (`project-explorer.adoc`, #release). -->
+    <dl class="release-facts">
+      {#if releaseTarget.active_plans_count + releaseTarget.active_epics_count > 0}
+        <div class="release-facts__part" data-testid="release-what-ends">
+          <dt class="release-facts__label">{$t('project.release.what_ends')}</dt>
+          <dd class="release-facts__value release-facts__value--ends">
+            {$t('project.release.ends', {
+              plans: releaseTarget.active_plans_count,
+              epics: releaseTarget.active_epics_count,
+            })}
+          </dd>
+        </div>
+      {/if}
+      <div class="release-facts__part" data-testid="release-what-stays">
+        <dt class="release-facts__label">{$t('project.release.what_stays')}</dt>
+        <dd class="release-facts__value">{$t('project.release.stays')}</dd>
+      </div>
+    </dl>
     <TextArea
       label={$t('project.release.reason')}
       placeholder={$t('project.release.reason_placeholder')}
@@ -1886,6 +2002,14 @@
       dictation={{ project: releaseTarget.project_id }}
       oninput={(event) => (releaseReason = (event.currentTarget as HTMLTextAreaElement).value)}
     />
+    <dl class="release-facts">
+      <div class="release-facts__part" data-testid="release-afterwards">
+        <dt class="release-facts__label">{$t('project.release.afterwards')}</dt>
+        <dd class="release-facts__value">
+          {$t('project.release.afterwards_release', { project: releaseTarget.display_name })}
+        </dd>
+      </div>
+    </dl>
     {#if releaseError}
       <p class="error-text" role="alert" data-testid="release-error-banner">{releaseError}</p>
     {/if}
@@ -1898,7 +2022,7 @@
     title={$t('project.release.unenrol_title', { project: unenrolTarget.display_name })}
     consequences={[$t('project.release.unenrol_explain')]}
     actionLabel={$t('project.release.action_unenrol')}
-    cancelLabel={$t('project.release.keep')}
+    cancelLabel={$t('common.action.cancel')}
     busy={isUnenrolling}
     testid="unenrol-modal"
     onConfirm={handleConfirmUnenrol}
@@ -1910,6 +2034,45 @@
       <p class="error-text" role="alert" data-testid="unenrol-error-banner">{unenrolError}</p>
     {/if}
   </ConfirmDialog>
+{/if}
+
+{#if unenrolRefused}
+  <!-- The unenrolment the runtime refused while work runs: the question is gone, and in its place
+       stand the work that runs, each row opening it, and the release that ends it. -->
+  <Dialog
+    open={true}
+    title={$t('project.release.refused', { project: unenrolRefused.display_name })}
+    testid="unenrol-refused"
+    onClose={() => {
+      unenrolRefused = null;
+    }}
+  >
+    {#if refusedWork && refusedWork.epics.length + refusedWork.plans.length > 0}
+      <ul class="project-rows" data-testid="unenrol-refused-work">
+        {@render workRows(refusedWork, refusedWork.mark ?? unenrolRefused.mark ?? null)}
+      </ul>
+    {/if}
+    <p class="refused-hint">{$t('project.release.refused_hint')}</p>
+
+    <svelte:fragment slot="footer">
+      <Button
+        variant="ghost"
+        on:click={() => {
+          unenrolRefused = null;
+        }}
+        data-testid="unenrol-refused-close"
+      >
+        {$t('common.action.close')}
+      </Button>
+      <Button
+        variant="secondary"
+        on:click={releaseRefusedProject}
+        data-testid="unenrol-refused-release"
+      >
+        {$t('project.release.offer_release')}
+      </Button>
+    </svelte:fragment>
+  </Dialog>
 {/if}
 
 {#if abandonTarget}
@@ -2228,6 +2391,61 @@
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-2);
+  }
+
+  /* A part of the setup tab: its heading stands off its content, and the part off the one above. */
+  .settings-section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    margin-block-start: var(--space-4);
+  }
+
+  /* A unit of the process is one line: its name takes the room, its id, its level and its act
+     follow, and they move to the next line whole where the row is narrow. */
+  .process-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    padding-block: var(--space-2);
+    border-block-end: 1px solid var(--color-border);
+  }
+
+  .process-row__name {
+    flex: 1 1 8rem;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+
+  /* The release: what ends and what stays, each under its label. */
+  .release-facts {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    margin: 0;
+  }
+
+  .release-facts__label {
+    font-size: var(--text-sm);
+    font-weight: var(--weight-semibold);
+    color: var(--color-text-secondary);
+  }
+
+  .release-facts__value {
+    margin: 0;
+    font-size: var(--text-sm);
+    color: var(--color-text-primary);
+  }
+
+  .release-facts__value--ends {
+    color: var(--color-danger);
+  }
+
+  .refused-hint {
+    margin: 0;
+    font-size: var(--text-sm);
+    color: var(--color-text-secondary);
   }
 
   /* The time of an ended row is one piece: it moves to the next line whole, never breaks in two. */

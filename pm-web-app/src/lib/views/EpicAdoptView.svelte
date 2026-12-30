@@ -38,9 +38,9 @@
     </div>
   {:else}
     <h2 class="epic-adopt__title">{$t('start.sources.title', { kind: 'epic' })}</h2>
-    <ul class="epic-adopt__list card-list">
+    <ul class="epic-adopt__list list-rows">
       {#each epics as epic, index (epic.epic_id)}
-        <li class="epic-adopt__item" data-testid={`adoptable-${epic.epic_id}`}>
+        <li class="epic-adopt__item list-row" data-testid={`adoptable-${epic.epic_id}`}>
           <p class="epic-adopt__offer">
             {$t('start.epic.adopt.offer', { epic: epic.title, project: projectId })}
           </p>
@@ -75,24 +75,18 @@
     font-size: var(--text-lg, 1.125rem);
   }
 
-  .epic-adopt__list {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2, 0.5rem);
-  }
-
+  /*
+   * An epic is a row of the card, with the shared 1px rule under it: a part nested in a card draws
+   * a divider, never a second surface (components.adoc, Card).
+   */
   .epic-adopt__item {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: var(--space-2, 0.5rem);
-    padding: var(--space-2, 0.5rem);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
+    padding-block: var(--space-2, 0.5rem);
+    border-block-end: 1px solid var(--color-border);
   }
 
   .epic-adopt__offer,

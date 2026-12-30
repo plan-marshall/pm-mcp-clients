@@ -1,40 +1,47 @@
 import { describe, it, expect } from 'vitest';
 import { formatString } from '../i18n';
+import { source } from '../test/startFixtures';
 import {
   failureMessage,
   readForgeReference,
   repositoryFromRemote,
   repositoryOf,
   resetTime,
+  settledSource,
 } from './sourceLabels';
 
 describe('reading an issue or pull-request reference', () => {
   it('recognises the forges this machine knows', () => {
-    expect(readForgeReference('https://codeberg.org/forgejo/forgejo/issues/4711')).toEqual({
-      forge: 'Codeberg',
-      repository: 'forgejo/forgejo',
-      number: '4711',
-      url: 'https://codeberg.org/forgejo/forgejo/issues/4711',
-    });
+    expect(readForgeReference('https://codeberg.org/forgejo/forgejo/issues/4711', 'issue')).toEqual(
+      {
+        forge: 'Codeberg',
+        repository: 'forgejo/forgejo',
+        number: '4711',
+        url: 'https://codeberg.org/forgejo/forgejo/issues/4711',
+      },
+    );
     expect(
-      readForgeReference('https://github.com/plan-marshall/pm-mcp-clients/pull/214')?.number,
+      readForgeReference('https://github.com/plan-marshall/pm-mcp-clients/pull/214', 'pull_request')
+        ?.number,
     ).toBe('214');
-    expect(readForgeReference('https://gitlab.com/group/project/issues/7')?.forge).toBe('GitLab');
+    expect(readForgeReference('https://gitlab.com/group/project/issues/7', 'issue')?.forge).toBe(
+      'GitLab',
+    );
   });
 
   it('reads a bare number as the project repository', () => {
-    expect(readForgeReference('212', 'plan-marshall/pm-mcp-clients')).toEqual({
+    expect(readForgeReference('212', 'issue', 'plan-marshall/pm-mcp-clients')).toEqual({
       forge: 'GitHub',
       repository: 'plan-marshall/pm-mcp-clients',
       number: '212',
       url: 'https://github.com/plan-marshall/pm-mcp-clients/issues/212',
     });
-    expect(readForgeReference('#212', 'plan-marshall/pm-mcp-clients')?.number).toBe('212');
+    expect(readForgeReference('#212', 'issue', 'plan-marshall/pm-mcp-clients')?.number).toBe('212');
   });
 
   it('reads a bare number on the forge of a non-GitHub remote', () => {
     expect(
-      readForgeReference('123', 'forgejo/forgejo', 'Codeberg', 'https://codeberg.org'),
+      readForgeReference('123', 'issue', 'forgejo/forgejo', 'Codeberg', 'https://codeberg.org'),
     ).toEqual({
       forge: 'Codeberg',
       repository: 'forgejo/forgejo',
@@ -43,10 +50,35 @@ describe('reading an issue or pull-request reference', () => {
     });
   });
 
+  it('builds the address of a pull request for the number of a pull request (WR2-271)', () => {
+    expect(readForgeReference('214', 'pull_request', 'plan-marshall/pm-mcp-clients')?.url).toBe(
+      'https://github.com/plan-marshall/pm-mcp-clients/pull/214',
+    );
+    expect(
+      readForgeReference(
+        '#5',
+        'pull_request',
+        'forgejo/forgejo',
+        'Codeberg',
+        'https://codeberg.org',
+      )?.url,
+    ).toBe('https://codeberg.org/forgejo/forgejo/pulls/5');
+    expect(
+      readForgeReference('7', 'pull_request', 'group/project', 'GitLab', 'https://gitlab.com')?.url,
+    ).toBe('https://gitlab.com/group/project/-/merge_requests/7');
+    // The addresses it builds are addresses it reads.
+    expect(
+      readForgeReference('https://codeberg.org/forgejo/forgejo/pulls/5', 'pull_request')?.number,
+    ).toBe('5');
+    expect(
+      readForgeReference('https://gitlab.com/group/project/-/merge_requests/7', 'pull_request'),
+    ).toMatchObject({ repository: 'group/project', number: '7' });
+  });
+
   it('names no reference for an unknown forge or a plain word', () => {
-    expect(readForgeReference('https://example.com/a/b/issues/1')).toBeNull();
-    expect(readForgeReference('not a reference')).toBeNull();
-    expect(readForgeReference('https://github.com/a/b')).toBeNull();
+    expect(readForgeReference('https://example.com/a/b/issues/1', 'issue')).toBeNull();
+    expect(readForgeReference('not a reference', 'issue')).toBeNull();
+    expect(readForgeReference('https://github.com/a/b', 'issue')).toBeNull();
   });
 
   it('names the repository of a reference', () => {
@@ -106,4 +138,35 @@ describe('the text of a failed source', () => {
   it('shows no time where no reset is named', () => {
     expect(resetTime(null)).toBe('');
   });
+});
+
+describe('a source that owes nothing more (WR2-013)', () => {
+  it.each(['flagged', 'unscreened'] as const)(
+    'does not trust a %s source before the operator accepted it, whatever its verdict',
+    (state) => {
+      expect(settledSource(source({ state, verdict: state, trust: 'untrusted' }))).toBe(false);
+      expect(
+        settledSource(
+          source({
+            state,
+            verdict: state,
+            trust: 'untrusted',
+            disposition: 'accept_untrusted',
+            disposition_reason: 'read as data',
+          }),
+        ),
+      ).toBe(true);
+    },
+  );
+
+  it.each(['stored', 'copied', 'moved'] as const)('trusts a %s source', (state) => {
+    expect(settledSource(source({ state }))).toBe(true);
+  });
+
+  it.each(['checking', 'fetching', 'screening', 'failed'] as const)(
+    'waits for a %s source',
+    (state) => {
+      expect(settledSource(source({ state }))).toBe(false);
+    },
+  );
 });
