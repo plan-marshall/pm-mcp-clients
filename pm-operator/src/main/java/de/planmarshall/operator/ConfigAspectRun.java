@@ -99,6 +99,15 @@ final class ConfigAspectRun {
         }
 
         /**
+         * @param option an option of a verb as it is typed
+         * @return the fact of a state it answers, the reverse of the option a fact is named by
+         */
+        private static String factOf(String option) {
+            var name = option.substring(VALUE_FLAG.length());
+            return STORE_OPTION.equals(name) ? STORE_FACT : name.replace('-', '_');
+        }
+
+        /**
          * @param facts the facts the verb answers a state with
          * @return the answers of a verb that carries only facts
          */
@@ -362,15 +371,6 @@ final class ConfigAspectRun {
      *               flag name
      * @return the option the operator typed for it
      */
-    /**
-     * @param option an option of a verb as it is typed
-     * @return the fact of a state it answers, the reverse of {@link #optionName(String)}
-     */
-    private static String factOf(String option) {
-        var name = option.substring(VALUE_FLAG.length());
-        return STORE_OPTION.equals(name) ? STORE_FACT : name.replace('-', '_');
-    }
-
     private static String optionName(String unused) {
         if (unused.startsWith(CONSENT_MARKER)) {
             return VALUE_FLAG + CONSENT + " " + unused.substring(CONSENT_MARKER.length());
