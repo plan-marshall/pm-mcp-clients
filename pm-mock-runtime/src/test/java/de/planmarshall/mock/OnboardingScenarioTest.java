@@ -1363,6 +1363,29 @@ class OnboardingScenarioTest {
             }
         }
 
+        @ParameterizedTest
+        @ValueSource(strings = {StandardScenarios.ONBOARDING, StandardScenarios.FULLY_ONBOARDED})
+        @DisplayName("a later run of the providers records the providers its set names, and proposes them again")
+        void shouldRecordTheProvidersOfALaterRun(String scenario) throws Exception {
+            try (var runtime = MockRuntime.start(scenario)) {
+                var client = new UnixSocketHttpClient(runtime.socketPath());
+                var auth = "Bearer " + runtime.token();
+                runtime.goToState("providers.select@later");
+
+                assertEquals(200, stepStatus(client, auth, "{\"link\":\"set\",\"providers\":[\"sonar\"]}"));
+
+                var config = client.send(HttpRequest.get("/api/v1/config").withHeader("Authorization", auth));
+                var body = new String(config.body(), StandardCharsets.UTF_8);
+                runtime.goToState("providers.select@later");
+                var again = client.send(HttpRequest.get("/api/v1/onboarding/state").withHeader("Authorization", auth));
+                var served = new String(again.body(), StandardCharsets.UTF_8);
+                assertAll(
+                        () -> assertTrue(body.contains("\"sonar\""), body),
+                        () -> assertFalse(body.contains("github"), body),
+                        () -> assertTrue(served.contains("\"use\":\"sonar\""), served));
+            }
+        }
+
         @Test
         @DisplayName("the later run of the roles serves the recorded rows in both scenarios")
         void shouldServeTheRecordedRolesInBothScenarios() {

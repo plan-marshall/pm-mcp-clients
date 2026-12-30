@@ -66,6 +66,10 @@ public final class AspectRunSource implements StateDialogue.Source {
     private final String locale;
     private final String scopePath;
     private final String stepScopePath;
+    private static final String FIELD_USE = "use";
+    private static final String FIELD_WITHOUT = "without";
+    private static final String FIELD_PROVIDERS = "providers";
+
     private final Map<String, String> facts;
     private final Set<String> consents;
     private final Flags flags;
@@ -405,6 +409,48 @@ public final class AspectRunSource implements StateDialogue.Source {
         return send(chosenLinkId, answered, Map.of());
     }
 
+    /**
+     * The choice of the providers is answered in one body by both clients: the list of the providers
+     * that results ({@code providers}). The verb names what to add ({@code use}) and what to leave
+     * out ({@code without}) of the providers the state reports as used, so the two are replaced by
+     * the list they lead to.
+     *
+     * @param body     the body of the step, changed in place
+     * @param answered the state the answer belongs to
+     */
+    private static void answerProvidersAsOneList(Map<String, Object> body, StateDialogue.Frame answered) {
+        if (!answered.facts().containsKey(FIELD_USE)
+                            || (!body.containsKey(FIELD_USE) && !body.containsKey(FIELD_WITHOUT))) {
+            return;
+        }
+        var chosen = new LinkedHashSet<>(providerIds(answered.facts().get(FIELD_USE)));
+        chosen.addAll(providerIds(body.remove(FIELD_USE)));
+        chosen.removeAll(providerIds(body.remove(FIELD_WITHOUT)));
+        body.put(FIELD_PROVIDERS, List.copyOf(chosen));
+    }
+
+    /**
+     * @param value a list of provider ids, or their names separated by commas
+     * @return the ids it names, in their order
+     */
+    private static List<String> providerIds(@Nullable Object value) {
+        var ids = new ArrayList<String>();
+        if (value instanceof List<?> list) {
+            for (var entry : list) {
+                if (entry instanceof String id && !id.isBlank()) {
+                    ids.add(id.strip());
+                }
+            }
+        } else if (value instanceof String text) {
+            for (var id : text.split(",")) {
+                if (!id.isBlank()) {
+                    ids.add(id.strip());
+                }
+            }
+        }
+        return ids;
+    }
+
     private StateDialogue.Frame send(String chosenLinkId, StateDialogue.@Nullable Frame answered,
                         Map<String, Object> values) throws IOException {
         gate.verifyAct();
@@ -417,6 +463,9 @@ public final class AspectRunSource implements StateDialogue.Source {
             }
         }
         body.putAll(values);
+        if (answered != null) {
+            answerProvidersAsOneList(body, answered);
+        }
         // A typed value named link never overwrites the link id the state is answering.
         body.put("link", chosenLinkId);
         var response = runtime.send(HttpRequest.json("POST", stepScopePath, JsonTree.write(body)));

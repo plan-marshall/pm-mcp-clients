@@ -1084,6 +1084,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private @Nullable String machineHarnessDefault;
     /** Whether the providers' later run verified them. */
     private volatile boolean machineProvidersVerified;
+    /** The providers the machine uses, guarded by {@code onboardingLock}. */
+    private List<String> machineProviders = List.of(CONST_GITHUB);
 
     /** How many items of what waits one page of {@code GET /api/v1/machine/needs-operator} serves. */
     private static final int NEEDS_PAGE_SIZE = 20;
@@ -11047,6 +11049,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             machineLanguageModel = LANGUAGE_CODE_ENGLISH;
             machineCredentialStore = "os";
             machineProvidersVerified = false;
+            machineProviders = List.of(CONST_GITHUB);
             machineHarnesses.clear();
             machineHarnessDefault = null;
             onboardingAuto = false;
@@ -11276,6 +11279,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         if (state != null && state.representation() instanceof Map<?, ?> declared) {
             var rep = speechRegistry.represent(stateId, declared);
             proposeRecordedLanguage(stateId, rep);
+            proposeRecordedProviders(stateId, rep);
             copyOperatorFacts(rep, body);
             copyOperatorScope(rep, body);
             var revision = rep.get(OperatorStateResource.FIELD_REVISION);
@@ -11832,9 +11836,52 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             return;
         }
         if (STATE_PROVIDERS_LATER.equals(state)) {
+            recordProviders(body);
             var verify = Boolean.parseBoolean(JsonTree.string(body, KEY_VERIFY));
             machineProvidersVerified = verify && providerCheckSucceeds(state);
         }
+    }
+
+    /**
+     * Records the providers a later run chose: the list both clients send ({@code providers}). A body
+     * without the list keeps what is recorded.
+     *
+     * @param body the step's request body
+     */
+    private void recordProviders(Map<String, Object> body) {
+        if (!(body.get(KEY_PROVIDERS) instanceof List<?> chosen)) {
+            return;
+        }
+        var ids = new ArrayList<String>();
+        for (var entry : chosen) {
+            if (entry instanceof String id && !id.isBlank() && !ids.contains(id)) {
+                ids.add(id);
+            }
+        }
+        synchronized (onboardingLock) {
+            machineProviders = List.copyOf(ids);
+        }
+    }
+
+    /**
+     * A later run of the providers proposes the providers the machine uses.
+     *
+     * @param stateId        the state that is served
+     * @param representation the representation to serve, completed in place
+     */
+    private void proposeRecordedProviders(@Nullable String stateId, Map<Object, Object> representation) {
+        if (!STATE_PROVIDERS_LATER.equals(stateId)) {
+            return;
+        }
+        var facts = new LinkedHashMap<String, Object>();
+        var declared = JsonTree.asObject(representation.get(OperatorStateResource.FIELD_FACTS));
+        if (declared != null) {
+            facts.putAll(declared);
+        }
+        synchronized (onboardingLock) {
+            facts.put("use", String.join(",", machineProviders));
+        }
+        representation.put(OperatorStateResource.FIELD_FACTS, facts);
     }
 
     /**
@@ -12005,7 +12052,12 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             values.put("models.allowed", "4");
             values.put("roles.assigned", "31");
             values.put("credentials.store", machineCredentialStore);
-            values.put("providers.enabled", machineProvidersVerified ? CONST_GITHUB + " (verified)" : CONST_GITHUB);
+            String enabled;
+            synchronized (onboardingLock) {
+                enabled = String.join(", ", machineProviders);
+            }
+            values.put("providers.enabled", machineProvidersVerified && !enabled.isEmpty()
+                    ? enabled + " (verified)" : enabled);
         }
         return values;
     }
