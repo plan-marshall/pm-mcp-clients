@@ -547,7 +547,9 @@ class CatalogueEventsOverHttpTest {
                 "report.sent | \"report_id\":\"r-1\",\"from\":{\"project_id\":\"p\"} | kind",
                 "decision.changed | \"address\":\"p/Q-1\" | revision",
                 "activity.changed | \"plan_id\":\"p\" | activity",
-                "hold.cleared | \"hold_id\":\"h-1\",\"kind\":\"integrity\" | cleared_by"})
+                "hold.cleared | \"hold_id\":\"h-1\",\"kind\":\"integrity\" | cleared_by",
+                "hold.opened | \"hold_id\":\"h-1\" | kind",
+                "hold.changed | \"kind\":\"integrity\" | hold_id"})
         @DisplayName("with an event that lacks a member its record requires does not load: state, event and member")
         void refusesAMissingRequiredMember(String event, String members, String missing, @TempDir Path directory)
                 throws Exception {

@@ -130,9 +130,18 @@ class ActivityPagesTest {
     void endsWithAnEmptyPage() throws Exception {
         var first = TaskActivity.fromJson(page(1, true, written(1)));
 
-        var whole = ActivityPages.readFurther(first, PATH, _ -> answer(page(2, false)));
+        var asked = new ArrayList<String>();
 
-        assertEquals(List.of(1L), positions(whole));
+        var whole = ActivityPages.readFurther(first, PATH, request -> {
+            asked.add(request.target());
+            return answer(page(2, true));
+        });
+
+        assertAll(
+                () -> assertEquals(List.of(PATH + "?cursor=1"), asked, "a page without an entry is not followed"),
+                () -> assertEquals(List.of(1L), positions(whole)),
+                () -> assertEquals(1L, whole.nextCursor()),
+                () -> assertTrue(whole.hasMore()));
     }
 
     @ParameterizedTest(name = "first position {0}: {1} gave way")
