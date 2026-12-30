@@ -1009,14 +1009,17 @@
   /**
    * Follows the free id of a taken id: remembered from the answer that refused the taken one,
    * with the title it was proposed under, and forgotten once the runtime proposes another id or
-   * another title. Only a taken id is answered with a free one: an id refused for another reason
+   * another title (an answer without the ready step proposes nothing and forgets nothing). Only a taken id is answered with a free one: an id refused for another reason
    * is still made from the title.
    *
    * @param start the start the runtime answered
    */
   function followFreeId(start: StartState): void {
-    const proposed = start.ready?.plan_id ?? null;
-    const title = start.ready?.title ?? null;
+    // An answer of another step proposes nothing: the id is remembered across a step back to the
+    // sources, and the entry that goes takes it along.
+    if (!start.ready) return;
+    const proposed = start.ready.plan_id ?? null;
+    const title = start.ready.title ?? null;
     if (start.commit_refused?.reason === 'plan_id_taken') {
       refusedFreeId = proposed;
       refusedFreeTitle = title;

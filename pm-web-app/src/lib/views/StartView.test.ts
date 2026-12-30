@@ -2915,6 +2915,38 @@ describe('the answer to a creation', () => {
     expect(idHint()).toHaveTextContent(FROM_TITLE);
   });
 
+  it('keeps the free id without the line across a step back to the sources', async () => {
+    arrange('plan', refusedAnswer('plan'));
+    let announce: (event: string, data: unknown) => void = () => {};
+    vi.mocked(apiClient.subscribeEntryEvents).mockImplementation((_id, callback) => {
+      announce = callback as typeof announce;
+      return () => {};
+    });
+    render(StartView, { projectId: PROJECT, kind: 'plan' });
+    await fireEvent.input(await screen.findByTestId('ready-id'), {
+      target: { value: 'relay-auth' },
+    });
+    await fireEvent.click(screen.getByTestId('ready-start'));
+    await screen.findByTestId('start-create-refused');
+
+    // The step of the sources answers without a ready step, and proposes nothing.
+    vi.mocked(apiClient.getEntry).mockResolvedValue(sources());
+    announce(ENTRY_REFRESH_EVENTS[0], {});
+    await screen.findByTestId('start-sources-step');
+    // Back at ② the runtime proposes the free id again, now without the cause.
+    vi.mocked(apiClient.getEntry).mockResolvedValue(
+      representation({
+        entry: entry({ state: 'start.ready', plan_id: 'relay-auth-2' }),
+        ready: { ...READY, plan_id: 'relay-auth-2' },
+      }),
+    );
+    announce(ENTRY_REFRESH_EVENTS[0], {});
+
+    expect(await screen.findByTestId('ready-id')).toHaveValue('relay-auth-2');
+    expect(screen.getByTestId('ready-title')).toBeInTheDocument();
+    expect(screen.queryByText(FROM_TITLE)).toBeNull();
+  });
+
   it('says of an id refused for another reason than a taken one still that it is from the title', async () => {
     // A pointer that does not fit is answered with no free id: the id shown is the title's.
     arrange(
