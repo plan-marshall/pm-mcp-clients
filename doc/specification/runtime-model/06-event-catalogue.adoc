@@ -23,7 +23,7 @@ Streams: *R* the runtime-wide stream, *P* a plan's, *E* an epic's, *W* a project
 |Event |Streams |Payload
 
 |`reset` |all |none: the events after the client's `Last-Event-ID` are no longer held, or the runtime started since; the client reads the scope's resources again
-|`stream.closed` |all |`reason` (`device_revoked`, `device_expired` (the device's idle expiry, link:../../../../plan-marshall-documentation/doc/specification/cli-and-security/03-web-server.adoc#devices[CLI, Coordination & Security Specification, Devices in Both Clients]), `listener_closed`, `runtime_stopping`, `scope_ended`), for `device_revoked` the channel and device that revoked it and when: the stream ends after it; `scope_ended` names the scope's successor stream where there is one (an entry's started scope, a project onboarding's workspace scope). Applies to a single connection only and is never held in the replay buffer after a reconnect.
+|`stream.closed` |all |`reason` (`device_revoked`, `device_expired` (the device's idle expiry, link:../../../../plan-marshall-documentation/doc/specification/cli-and-security/03-web-server.adoc#devices[CLI, Coordination & Security Specification, Devices in Both Clients]), `listener_closed`, `runtime_stopping`, `scope_ended`), for `device_revoked` `channel`, `device`, and `revoked_at`: the stream ends after it; `scope_ended` names `successor` where there is one (an entry's started scope, a project onboarding's workspace scope). Applies to a single connection only and is never held in the replay buffer after a reconnect.
 |===
 
 === Runtime, System & Cleanup
@@ -39,14 +39,14 @@ Streams: *R* the runtime-wide stream, *P* a plan's, *E* an epic's, *W* a project
 |`runtime.upgraded` |R |`from_version`, `to_version` (sent by the successor after its start)
 |`runtime.upgrade_failed` |R |`version`, `reason` (one of the closed set of an upgrade's failure reasons, link:https://github.com/plan-marshall/pm-mcp-core/blob/main/doc/specification/runtime-lifecycle/01-startup-recovery-drain.adoc#upgrade-failure-reasons[The Runtime's Lifecycle, Upgrade failure reasons]), `rolled_back`
 |`system.metrics` |R |the metrics that changed, each with its labels and value or `unavailable` (link:https://github.com/plan-marshall/pm-mcp-core/blob/main/doc/specification/runtime-lifecycle/03-runtime-metrics.adoc#runtime-metrics[The Runtime's Metrics])
-|`cleanup.job_opened` |R |`job_id`, the counts per kind, the space it frees (link:https://github.com/plan-marshall/pm-mcp-core/blob/main/doc/specification/timeouts/03-retention-harness-config.adoc#cleanup[Timeouts & Budgets Specification, One Cleanup])
+|`cleanup.job_opened` |R |`job_id`, `counts`, `freed_bytes` (link:https://github.com/plan-marshall/pm-mcp-core/blob/main/doc/specification/timeouts/03-retention-harness-config.adoc#cleanup[Timeouts & Budgets Specification, One Cleanup])
 |`cleanup.decided` |R |`job_id`, `decision` (`delete`, `remind`, `ignore`), `remind_at`
 |`cleanup.progress` |R |`job_id`, `done`, `failed`, `total`
 |`cleanup.done` |R |`job_id`, `deleted`, `failed`, `kept`
 |`device.paired`, `device.renamed`, `device.revoked` |R |`device_id`, `label`, `paired_from`; a pairing code never travels in an event (link:../cli-and-security/01-cli-and-installer.adoc#fresh-code[CLI, Coordination & Security Specification, A Fresh Code after a Redemption])
 |`listener.changed` |R |`listener` (`loopback`, `lan`), `state` (`open`, `closed`, `port_occupied`), `port`
-|`settings.changed` |R, M, W, P |`level` (`machine`, `project`, `plan`), the keys changed, the new `revision`, the channel
-|`favourites.changed` |R |the favourite projects by `project_id` in their order, the channel (link:../../../../plan-marshall-documentation/doc/specification/runtime-model/02-local-api-resources.adoc#project-explorer[The Projects of the Machine])
+|`settings.changed` |R, M, W, P |`level` (`machine`, `project`, `plan`), `keys`, `revision`, `channel`
+|`favourites.changed` |R |`project_ids` (the favourite projects in their order), `channel` (link:../../../../plan-marshall-documentation/doc/specification/runtime-model/02-local-api-resources.adoc#project-explorer[The Projects of the Machine])
 |`workflow.unit_put`, `workflow.unit_deleted` |R |`unit`, `level` (`machine`, `project`), `project_id` for a project's unit, the channel (link:https://github.com/plan-marshall/pm-mcp-core/blob/main/doc/specification/workflow-dsl/04-ast-node-model.adoc#process-designer[Workflow DSL Specification, Designing a Process])
 |===
 
@@ -66,10 +66,10 @@ Streams: *R* the runtime-wide stream, *P* a plan's, *E* an epic's, *W* a project
 |`activity.changed` |R, P, E |`plan_id`, `activity` (`running`, `pausing`, `paused`), derived from the plan's `pause` record and never stored apart from it, the pause's `point` (`task` or `phase` while `pausing`, link:https://github.com/plan-marshall/pm-mcp-core/blob/main/doc/specification/runtime-lifecycle/02-plan-pause-and-stalled-plans.adoc#plan-pause[Pausing and Starting a Plan]); a wait for the operator is no activity but `needs_operator.changed`, and a stalled plan is held (`hold.opened` of kind `stalled`), as is a plan whose CI wait is overdue (of kind `overdue`, link:https://github.com/plan-marshall/pm-mcp-core/blob/main/doc/specification/runtime-lifecycle/02-plan-pause-and-stalled-plans.adoc#overdue-waits[Overdue Waits])
 |`plan.revision_queued` |R, P, E |`plan_id`, and the plan's `queued_revision` as the plan's resource gives it (link:../../../../plan-marshall-documentation/doc/specification/runtime-model/01-processes-and-transport.adoc#local-api[Local API]), or absent, its `chat_open` derived when it is sent; sent when a revision accepted in a chat is queued, when the chat that proposed it ends, and when it leaves the queue, applied, refused, or lapsed (link:../../../../plan-marshall-documentation/doc/specification/runtime-model/02-local-api-resources.adoc#chat-proposal-states[A Proposal's States])
 |`needs_operator.changed` |R, P, E, W |`kind` and `id` of the summarized scope or project, or the machine (runtime-wide only), the new summary (link:../../../../plan-marshall-documentation/doc/specification/runtime-model/02-local-api-resources.adoc#needs-operator[What Needs the Operator])
-|`condition.raised`, `condition.cleared` |R, P, E, W |the scope, `condition`, `cleared_by` (`self`, `operator`)
-|`hold.opened`, `hold.changed`, `hold.cleared` |R, P, E, W, N |the scope, `hold_id`, `kind`, `cleared_by` (`act`, `self`) (link:https://github.com/plan-marshall/pm-mcp-core/blob/main/doc/specification/state-catalogue/01-conventions-generic-conditions.adoc#holds[State Catalogue Specification, Holds and Their Acts])
-|`epic.row_changed` |R, E |`epic_id`, `plan_id`, `status`, `waits_for` (`dependency`, `lock`, `scope`, `overlap`, `held`) with the plan it waits for, for `held` the cause
-|`plan.change_captured` |R, P, E |`plan_id`, `head`, `files_total`, `insertions_total`, `deletions_total`, the count of unplanned changes (link:../../../../plan-marshall-documentation/doc/specification/runtime-model/02-local-api-resources.adoc#plan-changes[The Plan's Changes])
+|`condition.raised`, `condition.cleared` |R, P, E, W |`condition`, `cleared_by` (`self`, `operator`)
+|`hold.opened`, `hold.changed`, `hold.cleared` |R, P, E, W, N |`hold_id`, `kind`, `cleared_by` (`act`, `self`) (link:https://github.com/plan-marshall/pm-mcp-core/blob/main/doc/specification/state-catalogue/01-conventions-generic-conditions.adoc#holds[State Catalogue Specification, Holds and Their Acts])
+|`epic.row_changed` |R, E |`epic_id`, `plan_id`, `status`, `waits_for` (`dependency`, `lock`, `scope`, `overlap`, `held`), `waits_for_plan`, and for `held` `cause`
+|`plan.change_captured` |R, P, E |`plan_id`, `head`, `files_total`, `insertions_total`, `deletions_total`, `unplanned_total` (link:../../../../plan-marshall-documentation/doc/specification/runtime-model/02-local-api-resources.adoc#plan-changes[The Plan's Changes])
 |`task.off_track` |R, P, E |`plan_id` or `epic_id`, `queue_task_id`, `signal`, `action` (link:https://github.com/plan-marshall/pm-mcp-core/blob/main/doc/specification/model-work/03-supervision-and-recycling.adoc#worker-off-track[Model Work Specification, A Worker Off Track])
 |===
 
@@ -82,7 +82,7 @@ Streams: *R* the runtime-wide stream, *P* a plan's, *E* an epic's, *W* a project
 |`state.entered`, `state.left` |P, E, W, M, N |`node_id`, `state_id`, the state's kind (`operator_wait` among them), `outcome` (on `left`); an operator wait entered tells a client to read the state's representation
 |`subworkflow.called`, `subworkflow.returned` |P, E, W, M, N |`node_id`, the sub-workflow, `outcome` (on `returned`)
 |`step.opened`, `step.closed` |P |`node_id`, `step_id`, `firing`, `outcome` (on `closed`)
-|`instance.changed` |P |`instance_version`, the composition event (link:../../../../plan-marshall-documentation/doc/specification/runtime-model/02-local-api-resources.adoc#process-events[Events of the Process])
+|`instance.changed` |P |`instance_version`, `composition_event` (link:../../../../plan-marshall-documentation/doc/specification/runtime-model/02-local-api-resources.adoc#process-events[Events of the Process])
 |`tokens.changed` |P, E |`total_tokens`, `tokens_in`, `tokens_out`, the coverage
 |`progress.changed` |P, M, W, N |`done`, `of` (the onboarding's steps, a plan's tasks)
 |`check.result` |M, W, N |`check_id`, `result` (`running`, `pass`, `fail`, `skipped`), `cause` and `fix` as message keys with their arguments

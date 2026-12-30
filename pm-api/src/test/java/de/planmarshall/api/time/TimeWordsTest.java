@@ -80,6 +80,7 @@ class TimeWordsTest {
                 common.time.about.unmeasured | The plan waited for something nobody recorded. The part has its own time and names what it was; it is never counted as plan-marshall itself. | Der Plan wartete auf etwas, das niemand aufgezeichnet hat. Der Teil hat seine eigene Zeit und nennt, worauf; er zählt nie als plan-marshall selbst.
                 common.time.state.decision | waits for your decision | wartet auf deine Entscheidung
                 common.time.state.held | held, waits for you | aufgehalten, wartet auf dich
+                common.time.state.unrecorded | waits, not recorded for what | wartet, worauf ist nicht aufgezeichnet
                 common.time.state.ci | waits for CI | wartet auf CI
                 common.time.state.analysis | waits for the analysis | wartet auf die Analyse
                 common.time.state.reviewer | waits for reviewer {name} | wartet auf Reviewer {name}
@@ -176,7 +177,7 @@ class TimeWordsTest {
                 }
             }
             assertFalse(MessageCatalogue.hasKey("en", "common.time.now.unmeasured"),
-                    "what was not measured has no word while it lasts: an open wait always has its time");
+                    "what was not measured has no word of its own: the sentence of the state names a wait nobody recorded");
         }
 
         @Test
@@ -284,7 +285,7 @@ class TimeWordsTest {
                     JsonTree.string(waitMap, "reason"), Instant.EPOCH);
 
             var sentence = StateSentence.of(JsonTree.string(entry, "phase_state"), wait,
-                    Boolean.TRUE.equals(entry.get("decision_known")));
+                    Boolean.TRUE.equals(entry.get("decision_known")), Boolean.TRUE.equals(entry.get("unmeasured")));
 
             assertAll(name,
                     () -> assertEquals(JsonTree.string(entry, "key"), sentence.key()),

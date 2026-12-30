@@ -35,6 +35,8 @@ public record StateSentence(String key, boolean pausing, boolean alsoPaused, Tim
     private static final String KEY_HELD = "common.time.state.held";
     private static final String KEY_DECISION = "common.time.state.decision";
     private static final String KEY_BUILD = "common.time.state.build";
+    private static final String KEY_UNRECORDED = "common.time.state.unrecorded";
+    private static final String WORKS = NOW_PREFIX + "runtime";
     /** The reasons of a wait for the operator that are a hold, not a question. */
     static final Set<String> HOLD_REASONS = Set.of("integrity_hold", "condition_hold", "stalled");
 
@@ -69,9 +71,13 @@ public record StateSentence(String key, boolean pausing, boolean alsoPaused, Tim
      * @param phaseState    the plan's activity, or {@code null} where the runtime sends none
      * @param wait          the short form of the plan's first open wait, or {@code null} while nothing waits
      * @param decisionKnown whether the place knows that what waits for the operator is a decision
+     * @param unmeasured    whether the row says that the state waits for something no writer recorded
+     *                      ({@code unmeasured: true}); where nothing else speaks, the plan then waits and
+     *                      does not work
      * @return the sentence
      */
-    public static StateSentence of(@Nullable String phaseState, @Nullable OpenWait wait, boolean decisionKnown) {
+    public static StateSentence of(@Nullable String phaseState, @Nullable OpenWait wait, boolean decisionKnown,
+                                   boolean unmeasured) {
         var group = wait != null ? TimeGroup.of(wait.group()) : null;
         var hold = wait != null && group == TimeGroup.OPERATOR && HOLD_REASONS.contains(wait.reason());
         if (STATE_HELD.equals(phaseState)) {
@@ -82,7 +88,9 @@ public record StateSentence(String key, boolean pausing, boolean alsoPaused, Tim
         }
         var pausing = STATE_PAUSING.equals(phaseState);
         if (wait == null) {
-            return new StateSentence(keyWithoutWait(phaseState, decisionKnown), pausing, false, TimeFrom.STATE);
+            var key = keyWithoutWait(phaseState, decisionKnown);
+            return new StateSentence(unmeasured && WORKS.equals(key) ? KEY_UNRECORDED : key, pausing, false,
+                    TimeFrom.STATE);
         }
         if (group == null) {
             var key = phaseState != null ? STATE_PREFIX + phaseState : nowOf(TimeGroup.RUNTIME);

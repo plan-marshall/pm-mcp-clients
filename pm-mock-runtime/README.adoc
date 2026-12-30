@@ -476,7 +476,7 @@ python3 -B pm-mock-runtime/scripts/typical-run/typical_run.py
 |ended.merged |The plan has landed, with its completion report
 |ended.handed-back |The plan ended with its pull request handed back
 |time.unmeasured |As `ended.merged`, with a small plan beside it, and without a record of the six kinds of waits the runtime writes none for yet: CI, the merge queue, the merge mutex, a provider's rate limit, a prerequisite and the window of a review bot
-|time.unmeasured-running |The eighth round of the landing waits for its checks, those before it have no record, and the first plan of the epic was deleted
+|time.unmeasured-running |The eighth round of the landing waits for its checks and no writer records that wait: no wait names it, `now` and the row say `unmeasured: true`; the first plan of the epic was deleted
 |===
 
 A round of the landing is one attempt to land: from the start of a run of `finalize`, or from the end of a repair in the branch, to the start of the next attempt. What a round found is repaired by tasks in `execute` or in the branch itself, so a run of `finalize` can hold more than one round.
@@ -505,7 +505,7 @@ Where the time went is counted by the rules of the engine (plan `PLAN-CL-111` of
 * A figure has decimals only where an instant has them. The plan `conflict-rules` runs between the whole seconds, so its figures and those of the epic have three; all others are whole.
 * A plan of the epic was deleted: its tombstone is all that is left of it, when it ended and when it was deleted, and answers for its report too. The operator had it cleaned up on the day after its end; the engine itself offers a plan for it after 30 days. It has no entry among the `plans` of the epic's `time`, and `at_least` says that `operator_seconds` is a minimum.
 
-No state schedules `plan.wait_changed`: the mock derives it from the rows. When it enters another state, it sends the event for every plan both states list with a `state_entered_at` and whose `wait` differs, before the events of the state: with the new `wait`, or without one where the plan waits for nothing any more. A reset sends none, because its `reset` tells a client to read everything again.
+No state schedules `plan.wait_changed`: the mock derives it from the rows. When it enters another state, it sends the event for every plan both states list with a `state_entered_at` and whose `wait` or `unmeasured` differs, before the events of the state: with the new `wait`, or without one where the plan waits for nothing any more, and with `unmeasured: true` where its state waits for something no writer recorded. A reset sends none, because its `reset` tells a client to read everything again.
 
 What the plan leaves out stands where the engine lists it: behind the root's own states, each part by its bare name, with the reason and the unit it belongs to.
 

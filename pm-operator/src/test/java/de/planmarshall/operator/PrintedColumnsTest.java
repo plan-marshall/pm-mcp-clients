@@ -97,12 +97,12 @@ class PrintedColumnsTest {
         var plans = List.of(
                             new ActivePlanSummary(planIds.get(0), titles.get(0), "finalize", "waiting_for_you", null,
                                                 null, null, 1, 2, epicId, epicTitle, null, null, null, "landing_failed",
-                                                1, null, null, null, null, null),
+                                                1, null, null, null, null, null, false),
                             new ActivePlanSummary(planIds.get(1), titles.get(1), "execute", "running", null, null, null,
                                                 2, 3, epicId, epicTitle, null, null, null, "condition", 1, null, null,
-                                                null, null, null),
+                                                null, null, null, false),
                             new ActivePlanSummary(planIds.get(2), titles.get(2), "refine", "held", null, null, null, 0,
-                                                1, null, null, null, null, null, "decision", 1, null, null, null, null, null));
+                                                1, null, null, null, null, null, "decision", 1, null, null, null, null, null, false));
         detail = new ProjectDetailResponse(projectId, projectTitle, plans, List.of(), List.of(), null);
         var since = NOW.minusSeconds(900);
         items = List.of(

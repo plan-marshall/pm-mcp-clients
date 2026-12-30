@@ -88,6 +88,23 @@ class PlanViewCatalogueTest {
     }
 
     @Test
+    @DisplayName("should say the choice of a commit, its row and a commit a rebase replaced, in both languages")
+    void shouldSayTheChangesByCommit() {
+        var en = MessageCatalogue.getMessages("en", "plan_view");
+        var de = MessageCatalogue.getMessages("de", "plan_view");
+
+        assertAll(
+                () -> assertEquals("All changes", en.get("plan.changes.commit.all")),
+                () -> assertEquals("Alle \u00c4nderungen", de.get("plan.changes.commit.all")),
+                () -> assertEquals("{title} \u00b7 {deliverable} \u00b7 {size}", en.get("plan.changes.commit.row")),
+                () -> assertEquals("{title} \u00b7 {deliverable} \u00b7 {size}", de.get("plan.changes.commit.row")),
+                () -> assertEquals("The commit {sha} is no longer in the plan's changes; showing all changes",
+                        en.get("plan.changes.commit.gone")),
+                () -> assertEquals("Der Commit {sha} ist nicht mehr in den \u00c4nderungen des Plans; "
+                        + "alle \u00c4nderungen werden gezeigt", de.get("plan.changes.commit.gone")));
+    }
+
+    @Test
     @DisplayName("should contain the area's literal key set in the English pack")
     void shouldContainAllSpecificationKeys() {
         var en = MessageCatalogue.getMessages("en", "plan_view");
