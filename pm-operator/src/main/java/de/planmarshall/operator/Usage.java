@@ -29,15 +29,30 @@ import picocli.CommandLine.Model.CommandSpec;
 @UtilityClass
 class Usage {
 
-    /** A line a verb refuses itself, in the catalogue's words. */
-    static final class Refusal extends CommandLine.ParameterException {
+    /**
+     * Marks a usage error as a line a verb refuses itself, in the catalogue's words: it travels as the cause
+     * of picocli's exception, so that the refusal needs no exception type below picocli's own.
+     */
+    static final class Raised extends Exception {
 
         @Serial
         private static final long serialVersionUID = 1L;
 
-        Refusal(CommandLine commandLine, String text) {
-            super(commandLine, text);
+        Raised(String text) {
+            super(text);
         }
+    }
+
+    /**
+     * @param error a usage error
+     * @return whether a verb raised it itself through {@link #refuse}, so that its text is the sentence to print
+     */
+    static boolean isRefusal(Throwable error) {
+        return error.getCause() instanceof Raised;
+    }
+
+    private static CommandLine.ParameterException refusal(CommandLine commandLine, String text) {
+        return new CommandLine.ParameterException(commandLine, text, new Raised(text));
     }
 
     /**
@@ -47,8 +62,8 @@ class Usage {
      * @param params the sentence's values
      * @return the usage error to throw before the verb checks the operator or asks the runtime
      */
-    static Refusal refuse(CommandSpec spec, String locale, String key, Map<String, ?> params) {
-        return new Refusal(spec.commandLine(), MessageCatalogue.format(locale, key, params));
+    static CommandLine.ParameterException refuse(CommandSpec spec, String locale, String key, Map<String, ?> params) {
+        return refusal(spec.commandLine(), MessageCatalogue.format(locale, key, params));
     }
 
     /**
@@ -61,7 +76,7 @@ class Usage {
      * @return the usage exit code
      */
     static int print(PrintWriter err, OperatorContext context, CommandLine commandLine, String sentence) {
-        err.println(Objects.requireNonNull(UsageErrors.text(new Refusal(commandLine, sentence), context)));
+        err.println(Objects.requireNonNull(UsageErrors.text(refusal(commandLine, sentence), context)));
         err.flush();
         return CommandLine.ExitCode.USAGE;
     }

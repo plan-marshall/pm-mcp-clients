@@ -59,7 +59,7 @@ final class UsageErrors {
      */
     static @Nullable String text(CommandLine.ParameterException error, OperatorContext context) {
         var command = error.getCommandLine();
-        if (error instanceof Usage.Refusal) {
+        if (Usage.isRefusal(error)) {
             // A verb refused its own line: its sentence, and where the form stands.
             return format(context, "refused", command,
                                 Map.of("text", TerminalSanitizer.sanitizeLine(error.getMessage())));
