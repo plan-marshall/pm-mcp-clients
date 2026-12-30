@@ -1,5 +1,7 @@
 <script lang="ts">
   import { t } from '../../i18n';
+  import { keyedRows } from './keyedRows';
+  import { listRole } from './listRole';
   import ScreenActs from './ScreenActs.svelte';
   import type { ScreenProps } from './screens';
   import StateHeading from './StateHeading.svelte';
@@ -25,6 +27,9 @@
   }
 
   const known = $derived(view.arrayField<InstallHint>('known'));
+
+  /** The hints with a key each: the harness a hint is for. */
+  const hints = $derived(keyedRows(known, (hint) => hint.harness_id));
 </script>
 
 <div class="state-card" data-testid="harness-none">
@@ -34,8 +39,8 @@
 
   {#if known.length > 0}
     <p class="harness-none__intro">{$t('onboard.harness.none.install_one')}</p>
-    <ul class="harness-none__install list-rows" data-testid="harness-none-install">
-      {#each known as hint}
+    <ul class="harness-none__install list-rows" {...listRole} data-testid="harness-none-install">
+      {#each hints as { row: hint, key } (key)}
         <li class="harness-install list-row">
           <span class="harness-install__name mono">{hint.harness_id}</span>
           <span class="harness-install__hint mono">{hint.install_hint}</span>
@@ -74,12 +79,12 @@
   }
 
   .harness-install__name {
-    font-weight: 600;
+    font-weight: var(--weight-semibold);
     color: var(--color-text-primary);
   }
 
   .harness-install__hint {
     color: var(--color-text-secondary);
-    word-break: break-word;
+    overflow-wrap: anywhere;
   }
 </style>
