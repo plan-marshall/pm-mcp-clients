@@ -2561,6 +2561,36 @@ describe('ProjectOnboardingView component', () => {
       await waitFor(() => expect(leavingAsks()).toBe(false));
     });
 
+    it('gives up the person’s own mark on Keep of a conflict: it is neither shown nor sent with the next act', async () => {
+      const step = vi
+        .spyOn(apiClient, 'stepProjectOnboarding')
+        .mockResolvedValueOnce({
+          conflict: true,
+          current_value: 'Clients of PM-MCP',
+          wanted_value: 'pm-mcp-clients',
+        })
+        .mockResolvedValue({ ...RUN, step: 3, state: 'project.enrolment' });
+      await enrolledAtIdentity();
+      await fireEvent.click(screen.getByRole('radio', { name: 'Plum' }));
+      await fireEvent.click(screen.getByTestId('project-identity-save'));
+      await screen.findByTestId('project-conflict');
+      // The refused act carried the person's own mark: only then is there one to give up.
+      expect(step).toHaveBeenLastCalledWith(
+        'pm-mcp-clients',
+        'set',
+        expect.objectContaining({ mark: { letters: 'CL', colour: 'plum' } }),
+      );
+
+      await fireEvent.click(screen.getByTestId('project-conflict-keep'));
+
+      await waitFor(() => expect(screen.getByRole('radio', { name: 'Indigo' })).toBeChecked());
+      expect(screen.getByRole('radio', { name: 'Plum' })).not.toBeChecked();
+      expect(leavingAsks()).toBe(false);
+      await fireEvent.click(screen.getByTestId('project-identity-save'));
+      await waitFor(() => expect(step).toHaveBeenCalledTimes(2));
+      expect(step.mock.calls[1]?.[2]).not.toHaveProperty('mark');
+    });
+
     it('does not carry a changed mark over to another run the page is given', async () => {
       vi.spyOn(apiClient, 'getEntry').mockResolvedValue({
         state: 'project.identity',

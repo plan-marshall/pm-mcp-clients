@@ -210,46 +210,49 @@ test.describe('Web Client Starting Work (UC-STA-1..5)', () => {
   test('leads from "Add a credential" to the credentials of the settings, and "Stay" keeps the start with its text', async ({
     page,
   }) => {
-    // The entry opens with an issue whose forge has no credential on this machine.
-    await page.route('**/api/v1/projects/*/entries', async (route) => {
-      if (route.request().method() !== 'POST') {
-        await route.continue();
+    // The entry holds an issue whose forge has no credential on this machine. The page does not
+    // read the entry once: opening it, every act of its steps (the way to ① is one) and every read
+    // again answer with the whole entry, so each of those answers carries the source. The stream
+    // of the entry's events is no such answer and is left alone.
+    const withoutCredential = {
+      source_id: 'src-issue-no-credential',
+      kind: 'issue',
+      reference: 'https://github.com/plan-marshall/pm-mcp-clients/issues/212',
+      state: 'failed',
+      trust: 'untrusted',
+      failure: { cause: 'no_credential', detail: 'GitHub' },
+    };
+    const ENTRY_ANSWER =
+      /\/api\/v1\/(?:projects\/[^/?]+\/entries|entries\/[^/?]+(?:\/links\/[^/?]+)?)(?:\?.*)?$/;
+    await page.route(ENTRY_ANSWER, async (route) => {
+      const response = await route.fetch();
+      const answered = await response.json().catch(() => null);
+      const entry = answered?.start?.entry;
+      if (!response.ok() || !Array.isArray(entry?.sources)) {
+        await route.fulfill({ response });
         return;
       }
-      const response = await route.fetch();
-      const opened = await response.json();
-      const entry = opened.start.entry;
+      const sources = entry.sources.some(
+        (source) => source.source_id === withoutCredential.source_id,
+      )
+        ? entry.sources
+        : [...entry.sources, withoutCredential];
       await route.fulfill({
         response,
-        json: {
-          ...opened,
-          start: {
-            ...opened.start,
-            entry: {
-              ...entry,
-              sources: [
-                ...entry.sources,
-                {
-                  source_id: 'src-issue-no-credential',
-                  kind: 'issue',
-                  reference: 'https://github.com/plan-marshall/pm-mcp-clients/issues/212',
-                  state: 'failed',
-                  trust: 'untrusted',
-                  failure: { cause: 'no_credential', detail: 'GitHub' },
-                },
-              ],
-            },
-          },
-        },
+        json: { ...answered, start: { ...answered.start, entry: { ...entry, sources } } },
       });
     });
     await openStartSources(page);
-    await addSource(page, 'description');
-    const typed = 'Add a Codeberg provider for issues';
-    await page.getByTestId('description-input').fill(typed);
     const credential = page
       .getByTestId('source-src-issue-no-credential')
       .getByRole('link', { name: 'Add a credential' });
+    // The row with its link stands before anything is typed: a start without it fails here, with
+    // the reason, and not at the click.
+    await expect(credential).toBeVisible();
+    await addSource(page, 'description');
+    const typed = 'Add a Codeberg provider for issues';
+    await page.getByTestId('description-input').fill(typed);
+    await expect(credential).toBeVisible();
     const question = page.getByTestId('unsaved-changes-dialog');
 
     await credential.click();

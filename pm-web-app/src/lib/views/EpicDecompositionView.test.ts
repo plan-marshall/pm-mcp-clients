@@ -1215,6 +1215,39 @@ describe('EpicDecompositionView', () => {
       await vi.waitFor(() => expect(screen.queryByTestId('instruct-modal')).toBeNull());
     });
 
+    it('holds the words read-only while their instruction is being sent', async () => {
+      vi.spyOn(apiClient, 'getDecomposition').mockResolvedValue(cut());
+      const instruct = vi
+        .spyOn(apiClient, 'instructDecomposition')
+        .mockReturnValue(new Promise<EpicDecomposition>(() => {}));
+      render(EpicDecompositionView);
+      const field = await typeAnInstruction('the exchange belongs into pm-relay');
+      expect(field).not.toHaveAttribute('readonly');
+
+      await fireEvent.keyDown(field, { key: 'Enter' });
+
+      // What is typed now would be lost unasked once the instruction is taken.
+      await vi.waitFor(() => expect(instruct).toHaveBeenCalledTimes(1));
+      await vi.waitFor(() => expect(field).toHaveAttribute('readonly'));
+    });
+
+    it('asks nothing about words that are being sent: Escape closes the dialog', async () => {
+      vi.spyOn(apiClient, 'getDecomposition').mockResolvedValue(cut());
+      const instruct = vi
+        .spyOn(apiClient, 'instructDecomposition')
+        .mockReturnValue(new Promise<EpicDecomposition>(() => {}));
+      render(EpicDecompositionView);
+      const field = await typeAnInstruction('the exchange belongs into pm-relay');
+      await fireEvent.keyDown(field, { key: 'Enter' });
+      await vi.waitFor(() => expect(instruct).toHaveBeenCalledTimes(1));
+      await vi.waitFor(() => expect(screen.getByTestId('instruct-submit')).toBeDisabled());
+
+      await fireEvent.keyDown(window, { key: 'Escape' });
+
+      await vi.waitFor(() => expect(screen.queryByTestId('instruct-modal')).toBeNull());
+      expect(screen.queryByTestId('unsaved-changes-dialog')).toBeNull();
+    });
+
     it('leaves another dialog and its words as they are when the instruction of a closed one is answered late', async () => {
       vi.spyOn(apiClient, 'getDecomposition').mockResolvedValue(cut());
       let answer: ((value: EpicDecomposition) => void) | undefined;

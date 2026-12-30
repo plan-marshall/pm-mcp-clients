@@ -210,7 +210,7 @@ function remoteRepository(path: string, forge: string): string | null {
  *   only where it is a web address itself, because `ssh:` and its port open no page
  */
 function remoteParts(remote: string): { hostname: string; path: string; baseUrl: string } | null {
-  const scp = /^[^@\s/]+@([^:\s/]+):([^\s]+)$/.exec(remote);
+  const scp = /^[^@\s/]+@([^:\s/]+):(\S+)$/.exec(remote);
   if (scp?.[1] && scp[2]) {
     return { hostname: scp[1], path: scp[2], baseUrl: `https://${scp[1]}` };
   }

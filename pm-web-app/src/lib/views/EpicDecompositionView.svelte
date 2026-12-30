@@ -965,7 +965,7 @@
 <UnsavedChangesGuard
   bind:this={instructGuard}
   closes="dialogue"
-  dirty={instructOpen && instruction.trim().length > 0}
+  dirty={instructOpen && !busy && instruction.trim().length > 0}
 />
 <Dialog open={instructOpen} title={instructTitle} onClose={closeInstruct} testid="instruct-modal">
   {#if dialogError}
@@ -981,6 +981,7 @@
     inputTestid="instruct-input"
     submitTestid="instruct-submit"
     disabled={busy || instruction.trim().length === 0}
+    readonly={busy}
     tools={microphone}
     onsend={submitInstruct}
   />

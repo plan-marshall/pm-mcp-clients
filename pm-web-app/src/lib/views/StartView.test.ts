@@ -46,6 +46,28 @@ function arrangeOpen(repr = sources()): void {
 }
 
 /**
+ * Waits until the act that awaited an answer has run to its end. The answer reaches the act as
+ * the settled promise of its request, and everything the act does with it is a continuation of
+ * that promise; the message below is delivered as a task of its own, which the loop takes up
+ * only once no continuation is left. So the page is looked at after the point where the late
+ * answer would have acted, however many steps the act takes to get there.
+ *
+ * @param request the promise the request of the act returned, settled by now
+ */
+async function actSettled(request: Promise<unknown> | undefined): Promise<void> {
+  await request?.catch(() => undefined);
+  await new Promise<void>((resolve) => {
+    const channel = new MessageChannel();
+    channel.port1.onmessage = () => {
+      channel.port1.close();
+      resolve();
+    };
+    channel.port2.postMessage(null);
+  });
+  await tick();
+}
+
+/**
  * Opens the one "Add a source" menu and picks a kind.
  *
  * @param kind the source kind the operator adds
@@ -2843,7 +2865,12 @@ describe('the answer to a creation', () => {
       'Relay Hardening could not be created: the id relay-auth was taken meanwhile; relay-auth-2 is free. Nothing was created.',
     );
     expect(screen.queryByTestId('start-started')).toBeNull();
-    expect(screen.getByTestId('ready-id')).toHaveValue('relay-auth-2');
+    const id = screen.getByTestId('ready-id');
+    expect(id).toHaveValue('relay-auth-2');
+    // The free id is the runtime's answer to a taken one: nothing made it from the title.
+    expect(
+      document.getElementById(id.getAttribute('aria-describedby') ?? '')?.textContent ?? '',
+    ).not.toContain('← from the title');
     expect(act).toHaveBeenLastCalledWith('ent-3f9a2c41', 'create', {
       title: 'Relay Hardening',
       plan_slug: 'relay-auth',
@@ -2855,6 +2882,43 @@ describe('the answer to a creation', () => {
     expect(screen.queryByTestId('start-create-refused')).toBeNull();
     // The refused id gave way to the runtime's free one, which nobody typed: it is not sent.
     expect(act).toHaveBeenLastCalledWith('ent-3f9a2c41', 'create', { title: 'Relay Hardening' });
+  });
+
+  it('starts under no id of the title before, once the title was changed after a taken id', async () => {
+    const act = arrange(
+      'plan',
+      refusedAnswer('plan'),
+      representation({
+        entry: entry({
+          state: 'start.committed',
+          title: 'Relay, hardened',
+          plan_id: 'relay-hardened',
+        }),
+      }),
+    );
+    render(StartView, { projectId: PROJECT, kind: 'plan' });
+    const id = await screen.findByTestId('ready-id');
+    const hint = (): string =>
+      document.getElementById(id.getAttribute('aria-describedby') ?? '')?.textContent ?? '';
+    await fireEvent.input(id, { target: { value: 'relay-auth' } });
+    await fireEvent.click(screen.getByTestId('ready-start'));
+    await screen.findByTestId('start-create-refused');
+    expect(id).toHaveValue('relay-auth-2');
+    expect(hint()).not.toContain('← from the title');
+
+    await fireEvent.input(screen.getByTestId('ready-title'), {
+      target: { value: 'Relay, hardened' },
+    });
+
+    // The free id belonged to the title that was refused: beside another one the field is empty
+    // and the runtime makes the id from the title that is sent.
+    expect(id).toHaveValue('');
+    expect(hint()).toContain('← from the title');
+
+    await fireEvent.click(screen.getByTestId('ready-start'));
+
+    expect(await screen.findByTestId('started-title')).toHaveTextContent('Relay, hardened');
+    expect(act).toHaveBeenLastCalledWith('ent-3f9a2c41', 'create', { title: 'Relay, hardened' });
   });
 
   it('sends no id with a title typed over the proposed one, and shows none that is not used', async () => {
@@ -3838,6 +3902,65 @@ describe('nothing typed is passed over, and an act belongs to its entry (PLAN-UI
       await screen.findByTestId('source-src-1');
     });
 
+    it('neither holds, frees nor fails the entry shown now from a start that still waited for its mark', async () => {
+      messagesStore.set(loadMessages('en'));
+      const epicReady = (id: string, title: string): ReturnType<typeof representation> => ({
+        ...representation({
+          entry: entry({ entry_id: id, kind: 'epic', state: 'start-epic.ready' }),
+          ready: { ...READY, title, id_editable: false },
+        }),
+        links: [
+          { id: 'back', rel: 'alt', method: 'POST', href: `/api/v1/entries/${id}/links/back` },
+        ],
+      });
+      arrangeOpen(epicReady('ent-3f9a2c41', 'Relay Hardening'));
+      vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue({
+        project_id: PROJECT,
+        display_name: PROJECT,
+        mark: { letters: 'CL', colour: 'indigo' },
+        epics: [],
+      } as never);
+      // The start of the first entry waits for the proposal of its mark, which is still read.
+      const firstProposal = held<{ letters: string; colour: string }>();
+      const secondProposal = held<{ letters: string; colour: string }>();
+      const proposal = vi
+        .spyOn(apiClient, 'getIdentityMarkProposal')
+        .mockReturnValueOnce(firstProposal.promise)
+        .mockReturnValue(secondProposal.promise);
+      const back = held<never>();
+      const act = vi.spyOn(apiClient, 'actEntry').mockReturnValue(back.promise);
+      const rendered = render(StartView, { projectId: PROJECT, kind: 'epic' });
+      await fireEvent.click(await screen.findByTestId('ready-start'));
+      await vi.waitFor(() => expect(screen.getByTestId('ready-start')).toBeDisabled());
+      vi.mocked(apiClient.getEntry).mockResolvedValue(epicReady('ent-other', 'Web Pairing'));
+
+      await rendered.rerender({ entryId: 'ent-other', projectId: null, kind: 'epic' });
+      await vi.waitFor(() => expect(screen.getByTestId('ready-title')).toHaveValue('Web Pairing'));
+
+      // The wait is the first entry's: the acts of the entry shown now are free.
+      expect(screen.getByTestId('ready-start')).not.toBeDisabled();
+      await fireEvent.click(screen.getByTestId('start-back'));
+      await vi.waitFor(() => expect(act).toHaveBeenCalledWith('ent-other', 'back', {}));
+      expect(screen.getByTestId('ready-start')).toBeDisabled();
+      await vi.waitFor(() => expect(proposal).toHaveBeenCalledTimes(2));
+      // The letters proposed for the entry shown now are no pair, which only a start would name.
+      secondProposal.answer({ letters: 'w', colour: 'tone:1' });
+      await vi.waitFor(() =>
+        expect(
+          within(screen.getByTestId('ready-mark-field')).getByRole('textbox', { name: 'Letters' }),
+        ).not.toHaveValue(''),
+      );
+
+      // The proposal the first entry's start waited for answers, with letters that are no pair.
+      firstProposal.answer({ letters: 'r', colour: 'tone:1' });
+      await actSettled(firstProposal.promise);
+
+      // The other entry's own act is still under way, and the first entry's start says nothing here.
+      expect(screen.getByTestId('ready-start')).toBeDisabled();
+      expect(screen.queryByText('Enter a letter, then a letter or a digit.')).toBeNull();
+      expect(act).toHaveBeenCalledTimes(1);
+    });
+
     it('does not write its failure onto the entry shown now', async () => {
       const first = await leaveAnActBehind();
       const read = vi.mocked(apiClient.getEntry);
@@ -4135,8 +4258,9 @@ describe('the draft of an epic says what holds', () => {
       representation({
         entry: entry({
           kind: 'epic',
-          state: 'start-epic.adopt',
-          adoptable_epics: [{ epic_id: 'relay-hardening', title: 'Relay hardening' }],
+          state: 'start-epic.sources',
+          chat_available: true,
+          chat_disabled_reason: null,
         }),
       }),
     );
@@ -4154,8 +4278,7 @@ describe('the draft of an epic says what holds', () => {
     );
     vi.spyOn(apiClient, 'getDecomposition').mockResolvedValue(draft({ findings: [] }));
     render(StartView, { projectId: PROJECT, kind: 'epic' });
-    await fireEvent.click(await screen.findByTestId('adopt-relay-hardening'));
-    await screen.findByTestId('started-decompose');
+    await screen.findByTestId('source-chat');
     // The entry's chat is opened and hidden again, and a reply arrives while it is hidden.
     setChatOpen(true);
     await vi.waitFor(() =>
@@ -4178,8 +4301,19 @@ describe('the draft of an epic says what holds', () => {
       untrusted: false,
       text: 'A reply of the entry’s chat.',
     });
+    // The entry's chat did count it: the reply is one the page holds when the draft is shown.
+    await vi.waitFor(() =>
+      expect(
+        within(screen.getByTestId('source-chat')).getByTestId('count-badge'),
+      ).toHaveTextContent('1'),
+    );
+    // The epic is started from this step, which shows its draft.
+    await fireEvent.input(screen.getByTestId('description-input'), {
+      target: { value: 'Harden the relay' },
+    });
+    await fireEvent.click(screen.getByTestId('description-add'));
 
-    await fireEvent.click(screen.getByTestId('started-decompose'));
+    await fireEvent.click(await screen.findByTestId('started-decompose'));
     await screen.findByTestId('decomposition-title');
     await tick();
 
@@ -4257,12 +4391,6 @@ describe('the draft of an epic says what holds', () => {
       return checking;
     }
 
-    /** Lets the act that awaited an answer run to its end: its continuations, then the page. */
-    async function answerTaken(): Promise<void> {
-      for (let turn = 0; turn < 10; turn += 1) await Promise.resolve();
-      await tick();
-    }
-
     it.each([
       {
         name: 'an instruction that is taken',
@@ -4287,8 +4415,7 @@ describe('the draft of an epic says what holds', () => {
         await agreeOnAnotherEntry(read);
 
         answer(instructing);
-        await instruct.mock.results.at(-1)?.value.catch(() => {});
-        await answerTaken();
+        await actSettled(instruct.mock.results.at(-1)?.value);
 
         // The check of the entry shown now is still under way: its acts stay held.
         expect(screen.getByTestId('decomposition-add')).toBeDisabled();
@@ -4306,8 +4433,7 @@ describe('the draft of an epic says what holds', () => {
       await agreeOnAnotherEntry(read);
 
       first.answer(draft({ findings: [] }));
-      await check.mock.results[0]?.value;
-      await answerTaken();
+      await actSettled(check.mock.results[0]?.value);
 
       expect(screen.getByTestId('decomposition-add')).toBeDisabled();
       expect(screen.queryByTestId('decomposition-committed')).toBeNull();
@@ -4326,8 +4452,7 @@ describe('the draft of an epic says what holds', () => {
       await agreeOnAnotherEntry(read);
 
       first.fail(new ClientError('timeout'));
-      await check.mock.results[0]?.value.catch(() => {});
-      await answerTaken();
+      await actSettled(check.mock.results[0]?.value);
 
       expect(screen.getByTestId('decomposition-add')).toBeDisabled();
       expect(screen.queryByTestId('decomposition-error')).toBeNull();

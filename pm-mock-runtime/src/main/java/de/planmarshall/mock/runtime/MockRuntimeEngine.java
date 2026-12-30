@@ -870,12 +870,6 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     }
 
     /**
-     * A plan a start flow created in this run, so its process view stays retrievable.
-     *
-     * @param title     the plan's title
-     * @param projectId the project the start named
-     */
-    /**
      * The running work a scenario's fixture lists for a project.
      *
      * @param plans the rows of its running plans
@@ -887,6 +881,12 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         private static final ProjectWork NONE = new ProjectWork(List.of(), List.of());
     }
 
+    /**
+     * A plan a start flow created in this run, so its process view stays retrievable.
+     *
+     * @param title     the plan's title
+     * @param projectId the project the start named
+     */
     private record StartedPlan(String title, String projectId) {
     }
 

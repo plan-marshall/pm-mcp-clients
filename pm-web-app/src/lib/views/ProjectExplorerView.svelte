@@ -193,7 +193,12 @@
   let settingsError = $state('');
   let settingsNotice = $state('');
   let settingsDrafts = $state<Record<string, string>>({});
-  let savingAspects = $state<string[]>([]);
+  /**
+   * The values whose save is under way, each with the project it is saved for: a save that
+   * outlasts its project holds no field of the project shown then, and its answer frees none.
+   * The list is only ever replaced, and an entry is taken out as the object it was put in as.
+   */
+  let savingValues = $state.raw<{ projectId: string; aspect: string }[]>([]);
   let settingsConflict = $state<ProjectSettingsConflict | null>(null);
   /**
    * The values the operator typed into and has not settled (saved, or given up for the other
@@ -952,7 +957,8 @@
     const projectId = requestedProjectId;
     if (!projectId) return;
     const generation = pageGeneration;
-    savingAspects = [...savingAspects, aspect];
+    const saving = { projectId, aspect };
+    savingValues = [...savingValues, saving];
     settingsError = '';
     settingsNotice = '';
     settingsRefreshError = null;
@@ -981,7 +987,7 @@
     } catch {
       if (generation === pageGeneration) settingsError = $t('project.settings.update_failed');
     } finally {
-      savingAspects = savingAspects.filter((busy) => busy !== aspect);
+      savingValues = savingValues.filter((busy) => busy !== saving);
     }
   }
 
@@ -1076,6 +1082,16 @@
   function typeValue(aspect: string, text: string): void {
     if (!typedFields.includes(aspect)) typedFields = [...typedFields, aspect];
     settingsDrafts = { ...settingsDrafts, [aspect]: text };
+  }
+
+  /**
+   * @param aspect a value of the project the page shows
+   * @returns whether a save of that value of that project is under way
+   */
+  function isSaving(aspect: string): boolean {
+    return savingValues.some(
+      (busy) => busy.projectId === requestedProjectId && busy.aspect === aspect,
+    );
   }
 
   /**
@@ -2203,7 +2219,7 @@
                           id="setting-{value.aspect}"
                           options={choices.map((option) => ({ value: option, label: option }))}
                           value={settingsDrafts[value.aspect] ?? ''}
-                          disabled={savingAspects.includes(value.aspect)}
+                          disabled={isSaving(value.aspect)}
                           onchange={(next) => typeValue(value.aspect, next)}
                           testid="setting-input-{value.aspect}"
                         />
@@ -2214,7 +2230,7 @@
                           class="field-input"
                           id="setting-{value.aspect}"
                           value={settingsDrafts[value.aspect] ?? ''}
-                          readonly={savingAspects.includes(value.aspect)}
+                          readonly={isSaving(value.aspect)}
                           oninput={(event) =>
                             typeValue(
                               value.aspect,
@@ -2225,7 +2241,7 @@
                       {/if}
                       <Button
                         variant="secondary"
-                        loading={savingAspects.includes(value.aspect)}
+                        loading={isSaving(value.aspect)}
                         on:click={() => saveSetting(value)}
                         data-testid="save-setting-{value.aspect}"
                       >

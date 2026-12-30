@@ -118,6 +118,29 @@ describe('RecipeReadyView', () => {
     expect(screen.queryByText('Give the plan a title')).toBeNull();
   });
 
+  it('says of the free id of a refusal never that it is from the title, and says it again beside a changed title', async () => {
+    const props = {
+      mode: 'ready' as const,
+      title: 'Relay',
+      proposedTitle: 'Relay',
+      planId: 'relay-auth-2',
+      idFromTitle: true,
+      proposedIdFree: true,
+      kind: 'plan' as const,
+    };
+    const rendered = render(RecipeReadyView, { props });
+
+    // The runtime proposed this id because the typed one was taken: nothing made it from the title.
+    expect(screen.getByTestId('ready-id')).toHaveValue('relay-auth-2');
+    expect(screen.queryByText('← from the title')).toBeNull();
+
+    await rendered.rerender({ ...props, title: 'Relay, hardened' });
+
+    // Beside another title the free id is not the work's: the runtime makes one from that title.
+    expect(screen.getByTestId('ready-id')).toHaveValue('');
+    expect(screen.getByText('← from the title')).toBeInTheDocument();
+  });
+
   it('shows how the epic starts its plans, how many at once and how many common files, together (WR2-175)', () => {
     render(RecipeReadyView, {
       props: {

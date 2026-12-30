@@ -2010,6 +2010,7 @@
         idFromTitle={ready?.id_from_title ?? false}
         title={readyTitle}
         proposedTitle={ready?.title ?? ''}
+        proposedIdFree={state?.commit_refused ? refusesId(state.commit_refused) : false}
         kind={epic ? 'epic' : 'plan'}
         epicAutoStart={ready?.epic_auto_start ?? null}
         epicAutoStartOrigin={ready?.epic_auto_start_origin ?? null}

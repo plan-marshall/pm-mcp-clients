@@ -19,6 +19,11 @@
   export let title = '';
   /** The title the runtime proposes, which a proposed id was made from; `null` where it is `title`. */
   export let proposedTitle: string | null = null;
+  /**
+   * Whether the proposed id is the free one the runtime answered a refused id with: it was made
+   * from no title, so it is never said to come from one.
+   */
+  export let proposedIdFree = false;
   export let kind: 'plan' | 'epic' = 'plan';
   export let epicAutoStart: boolean | null = null;
   export let epicAutoStartOrigin: string | null = null;
@@ -52,6 +57,11 @@
    * it holds, else nothing, because the runtime makes the id from the title that is sent.
    */
   $: idShown = typedId ?? (proposalHolds ? planId : '');
+  /**
+   * The hint stands only beside an id the title gives: not beside a typed one, not without a title,
+   * and not beside the free id of a refusal while that is what the field shows.
+   */
+  $: saysFromTitle = idMadeFromTitle && titled && !(proposedIdFree && proposalHolds);
   $: epicValuesShown =
     kind === 'epic' &&
     (epicAutoStart !== null || parallelizationScope !== null || overlapMaxFiles !== null);
@@ -145,7 +155,7 @@
       readonly={!idEditable}
       disabled={busy}
       mono
-      hint={idMadeFromTitle && titled ? $t('start.ready.id_from_title') : undefined}
+      hint={saysFromTitle ? $t('start.ready.id_from_title') : undefined}
       testid="ready-id"
       oninput={(event) => onId(event.currentTarget.value)}
       onkeydown={handleKeyDown}

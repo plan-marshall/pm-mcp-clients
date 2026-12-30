@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onDestroy } from 'svelte';
   import {
     apiClient,
     identityMarkRefusalOf,
@@ -23,7 +24,8 @@
    *
    * The editor tells its host whether the person changed the mark and has not saved it
    * (`onchanged`), so the form it stands in asks before that change is lost
-   * (components-fields.adoc, Submitting). The proposal the fields read is no change.
+   * (components-fields.adoc, Submitting). The proposal the fields read is no change, and an
+   * editor that is taken away reports that no change is left.
    *
    * _Save the mark_ stands only with the fields: where the proposal cannot be read and no mark is
    * held, there is nothing to save, and the fields' own line offers the read again.
@@ -51,7 +53,7 @@
     onsaved?: (mark: IdentityMarkRecord) => void;
     /**
      * Reports whether the person changed a field of the mark and has not saved it: `true` at the
-     * first change, `false` once a save has succeeded.
+     * first change, `false` once a save has succeeded or the editor is gone with the change.
      */
     onchanged?: (changed: boolean) => void;
     /** The test id of the editor's root; its parts carry it as a prefix. */
@@ -97,6 +99,10 @@
     touched = next;
     onchanged?.(next);
   }
+
+  // An editor that goes takes its fields along, whatever took it away (its tab, or a subject that
+  // offers no mark any more): the host holds no change that nothing can save or show.
+  onDestroy(() => setTouched(false));
 
   const statusText = $derived.by(() => {
     if (result === 'saved') return $t('common.mark.saved');

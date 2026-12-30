@@ -131,10 +131,12 @@ class DecompositionCatalogueTest {
                 MessageCatalogue.format("de", "decomposition.overlaps", Map.of("plans", plans)));
         // The runtime writes the sentence with the paths: a key that took it as its `paths` put the sentence
         // into itself. Neither pack keeps that spelling.
-        assertFalse(MessageCatalogue.getMessages("en", "decomposition").containsKey("decomposition.overlap"),
-                "the decomposition pack keeps no key that nests the runtime's sentence");
-        assertFalse(MessageCatalogue.getMessages("en", "start").containsKey("start.decomposition.overlap"),
-                "the start pack keeps no key that nests the runtime's sentence");
+        for (var locale : MessageCatalogue.SUPPORTED_LOCALES) {
+            assertFalse(MessageCatalogue.getMessages(locale, "decomposition").containsKey("decomposition.overlap"),
+                    "the decomposition pack keeps no key that nests the runtime's sentence, in " + locale);
+            assertFalse(MessageCatalogue.getMessages(locale, "start").containsKey("start.decomposition.overlap"),
+                    "the start pack keeps no key that nests the runtime's sentence, in " + locale);
+        }
     }
 
     /** @return every key of the area that the production code of a client names */

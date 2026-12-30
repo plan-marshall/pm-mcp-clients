@@ -235,6 +235,8 @@ final class StartRegistry {
         private String state;
         private @Nullable String title;
         private @Nullable String planId;
+        /** The title a kept id belongs to: the one of the creation that was refused with it. */
+        private @Nullable String planIdTitle;
         private @Nullable String objective;
         private @Nullable String recipeKey;
         private @Nullable RecipeRef recipe;
@@ -1204,6 +1206,7 @@ final class StartRegistry {
         var nameBefore = entry.title;
         var givenBefore = entry.titleGiven;
         var idBefore = entry.planId;
+        var idTitleBefore = entry.planIdTitle;
         // The work is named by what the operator typed, else by what the ready step proposed.
         entry.title = typed ? title.strip() : workTitle(entry);
         entry.titleGiven = true;
@@ -1214,10 +1217,14 @@ final class StartRegistry {
         var refusal = entry.createRefusal;
         if (refusal != null) {
             refuseCreation(entry, refusal);
+            // The id that stays belongs to the title of this creation: under another title the next
+            // creation derives it again.
+            entry.planIdTitle = entry.title;
             if ((typedId == null || typedId.isBlank()) && refusal != CommitRefusalReason.PLAN_ID_TAKEN) {
                 // An id nobody typed is derived again, so it follows the title the step proposes;
                 // a taken id was replaced by the free one on purpose.
                 entry.planId = idBefore;
+                entry.planIdTitle = idTitleBefore;
             }
             if (!typed) {
                 // A title the step only proposed stays a proposal: nothing was created under it, so
@@ -1263,7 +1270,9 @@ final class StartRegistry {
         if (requestedPlanId != null && !requestedPlanId.isBlank()) {
             return requestedPlanId.strip();
         }
-        if (entry.planId != null) {
+        if (entry.planId != null && Objects.equals(entry.planIdTitle, entry.title)) {
+            // The id an earlier refusal left (the free one, or the one typed then) is the work's
+            // only under the title it was refused with: an id nobody typed follows the title sent.
             return entry.planId;
         }
         return slug(titleOrDefault(entry));

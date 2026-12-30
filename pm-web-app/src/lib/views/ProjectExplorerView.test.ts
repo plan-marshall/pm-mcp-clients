@@ -3005,6 +3005,46 @@ describe('the one project page', () => {
       expect(field).toHaveValue('fix/');
     });
 
+    it('holds the value of the project that saves it only: another project’s field of that name stays open, and the answer frees none of its saves', async () => {
+      await typeAPrefix();
+      let land: (value: {
+        applied: boolean;
+        conflict: boolean;
+        revision: number;
+      }) => void = () => {};
+      const save = vi
+        .mocked(apiClient.saveProjectSettings)
+        .mockImplementationOnce(() => new Promise((resolve) => (land = resolve)))
+        .mockReturnValue(new Promise(() => {}));
+      await fireEvent.click(screen.getByTestId('save-setting-branch_prefix'));
+      await waitFor(() =>
+        expect(screen.getByTestId('setting-input-branch_prefix')).toHaveAttribute('readonly'),
+      );
+
+      // The person leaves for another project while the save of the first one is under way.
+      pushRoute('project', { projectId: 'plan-marshall' });
+      await screen.findByTestId('unsaved-changes-dialog');
+      await answer('leave');
+      await waitFor(() => expect(get(runtimeStore).selectedProjectId).toBe('plan-marshall'));
+      await fireEvent.click(await screen.findByRole('tab', { name: 'Setup' }));
+
+      const other = await screen.findByTestId('setting-input-branch_prefix');
+      await waitFor(() => expect(other).toHaveValue('feature/'));
+      expect(other).not.toHaveAttribute('readonly');
+      await fireEvent.input(other, { target: { value: 'task/' } });
+      await fireEvent.click(screen.getByTestId('save-setting-branch_prefix'));
+      await waitFor(() => expect(save).toHaveBeenCalledTimes(2));
+      expect(save).toHaveBeenLastCalledWith('plan-marshall', 'branch_prefix', 'task/', 7);
+      await waitFor(() => expect(other).toHaveAttribute('readonly'));
+
+      // The first project's save is answered: the save of the project shown now still runs.
+      land({ applied: true, conflict: false, revision: 8 });
+      await tick();
+      await tick();
+
+      expect(other).toHaveAttribute('readonly');
+    });
+
     it('holds a choice still while its save runs', async () => {
       vi.mocked(apiClient.getProjectSettings).mockResolvedValue(
         twoValues('landing.main', 'feature/', 7),
@@ -3322,6 +3362,51 @@ describe('the one project page', () => {
       expect(await screen.findByText('The mark is saved.')).toBeInTheDocument();
       await fireEvent.click(screen.getByRole('tab', { name: 'Work' }));
 
+      expect(await screen.findByTestId('project-page-work')).toBeInTheDocument();
+      expect(screen.queryByTestId('unsaved-changes-dialog')).toBeNull();
+    });
+
+    it('asks nothing about a changed mark whose fields went with the release of the project', async () => {
+      arrangeMarks();
+      const leavingAsks = (): boolean => {
+        const leaving = new Event('beforeunload', { cancelable: true });
+        window.dispatchEvent(leaving);
+        return leaving.defaultPrevented;
+      };
+      runtimeStore.update((held) => ({ ...held, objectTab: 'setup' }));
+      render(ProjectExplorerView);
+      const section = await screen.findByTestId('project-mark-section');
+      await within(section).findByRole('radio', { name: 'Lagoon (proposed)' });
+      await fireEvent.click(within(section).getByRole('radio', { name: 'Rust' }));
+      expect(leavingAsks()).toBe(true);
+      vi.spyOn(apiClient, 'releaseProject').mockResolvedValue({
+        project_id: 'pm-mcp-clients',
+        plans_ended_count: 0,
+        epics_ended_count: 0,
+        entries_deleted_count: 0,
+        released_at: '2026-10-17T10:00:00Z',
+      });
+      const marks = explorerWithMarks();
+      const released = (project: ProjectExplorer['all_projects'][number]) =>
+        project.project_id === 'pm-mcp-clients' ? { ...project, is_released: true } : project;
+      vi.mocked(apiClient.getProjectExplorer).mockResolvedValue({
+        ...marks,
+        favourites: marks.favourites.map(released),
+        recent: marks.recent.map(released),
+        all_projects: marks.all_projects.map(released),
+      });
+
+      await fireEvent.click(screen.getByTestId('setup-release-btn'));
+      const question = await screen.findByTestId('release-modal');
+      await fireEvent.input(screen.getByTestId('release-reason-input'), {
+        target: { value: 'archived' },
+      });
+      await fireEvent.click(within(question).getByTestId('confirm-dialog-confirm'));
+
+      // A released project offers no mark to save: the change went with its fields.
+      await waitFor(() => expect(screen.queryByTestId('project-mark-section')).toBeNull());
+      expect(leavingAsks()).toBe(false);
+      await fireEvent.click(screen.getByRole('tab', { name: 'Work' }));
       expect(await screen.findByTestId('project-page-work')).toBeInTheDocument();
       expect(screen.queryByTestId('unsaved-changes-dialog')).toBeNull();
     });
