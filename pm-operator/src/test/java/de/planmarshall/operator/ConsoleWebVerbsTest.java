@@ -290,12 +290,24 @@ class ConsoleWebVerbsTest {
         private @Nullable FakeRuntimeServer server;
         /** What the runtime's pairing URL carries behind the code, as the text of a JSON string. */
         private String urlTail = "";
+        /** The width {@code COLUMNS} names to the console, or empty where it names none. */
+        private String columns = "";
 
         @AfterEach
         void close() throws IOException {
             if (fixture != null) {
                 fixture.close();
             }
+        }
+
+        @Test
+        @DisplayName("web copy ssh prints the command on one line also where the terminal is narrower than it (CRB-3)")
+        void theCopiedCommandIsNeverBroken() throws Exception {
+            columns = "30";
+
+            var output = console("web copy ssh\nexit\n");
+
+            assertTrue(SSH_COMMAND.matcher(output).find(), output);
         }
 
         @Test
@@ -384,6 +396,9 @@ class ConsoleWebVerbsTest {
             });
             var environment = new HashMap<>(runtime.environment());
             environment.put("LANG", "en_US.UTF-8");
+            if (!columns.isEmpty()) {
+                environment.put("COLUMNS", columns);
+            }
             var written = new ByteArrayOutputStream();
             var input = new ByteArrayInputStream(typed.getBytes(StandardCharsets.UTF_8));
             var context = new OperatorContext(environment, home, true, ClientEnvironment.capture(environment),

@@ -384,6 +384,37 @@ class EntryFlowTest {
         }
 
         @Test
+        @DisplayName("the forwarding command stays one line where the terminal is narrower than it (CRB-3)")
+        void theForwardingCommandIsNeverBroken() throws Exception {
+            fixture.start((request, response) -> {
+                if ("/api/v1/status".equals(request.target())) {
+                    response.json(200, """
+                                        {"status":"ready","onboarded":true,"version":"0.9.0","web":{"enabled":true,"port":7420}}
+                                        """);
+                } else if ("/api/v1/web/devices".equals(request.target())) {
+                    response.json(200, "[]");
+                } else if ("/api/v1/web/pairings".equals(request.target())) {
+                    response.json(201, "{\"code\":\"KXQB-MRTN\",\"url\":\"http://127.0.0.1:7420/pair#code=KXQB-MRTN\"}");
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            var context = new OperatorContext(fixture.environment(), tempDir, true,
+                                ClientEnvironment.capture(fixture.environment()), null,
+                                _ -> {
+                                    throw new IOException("Display not found");
+                                });
+            var writer = new StringWriter();
+            var out = AsciiOutput.of(new PrintWriter(writer), Map.of("COLUMNS", "30", "LANG", "en_US.UTF-8"));
+
+            new EntryFlow(context).run(out, createReader(""));
+            out.flush();
+
+            var text = writer.toString();
+            assertTrue(Pattern.compile("(?m)^ +ssh -L 7420:127\\.0\\.0\\.1:7420 \\S+@\\S+$").matcher(text).find(), text);
+        }
+
+        @Test
         @DisplayName("desktop onboarded when pairing url is invalid shows forwarding directions")
         void desktopOnboardedInvalidPairingUrlFailsGracefully() throws Exception {
             fixture.start((request, response) -> {

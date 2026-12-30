@@ -740,7 +740,10 @@ public final class EntryFlow {
         var validUntil = pairing.validUntil(context.clock());
         out.println(MessageCatalogue.format(locale, "operator.entry.ways_in", Map.of()));
         out.println(MessageCatalogue.format(locale, "operator.entry.forward", Map.of()));
-        out.println(sshCommandLine(locale, port));
+        // A command the operator copies: the writer never breaks it, so the copy is one line.
+        var command = AsciiOutput.verbatim(out);
+        command.println(sshCommandLine(locale, port));
+        command.flush();
         out.println(MessageCatalogue.format(locale, "operator.entry.open", Map.of()));
         out.println(MessageCatalogue.format(locale, "operator.entry.open_url",
                             Map.of("url", LOOPBACK_URL_PREFIX + port + PAIR_CODE + code)));
