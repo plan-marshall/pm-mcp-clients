@@ -173,7 +173,8 @@ function providerNames(
   return record.providers
     .map((entry) => recordOf(entry) ?? {})
     .map((provider) => {
-      const name = providerName(String(provider.provider ?? ''), catalogue);
+      const id = typeof provider.provider === 'string' ? provider.provider : '';
+      const name = providerName(id, catalogue);
       return typeof provider.variant === 'string' && provider.variant !== ''
         ? `${name} (${provider.variant})`
         : name;

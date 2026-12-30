@@ -1002,6 +1002,14 @@ class OnboardingScenarioTest {
         }
 
         @Test
+        @DisplayName("sonar.key leads on to the consent of the check: the token typed there is not asked for again")
+        void shouldNotAskForTheTokenASecondTime() {
+            var scenario = ScenarioLoader.load(StandardScenarios.ONBOARDING);
+
+            assertEquals("providers.verify-consent", linkNext(scenario, "sonar.key", "set"));
+        }
+
+        @Test
         @DisplayName("serves only the catalogue states for the speech link, credentials and consents")
         void shouldServeTheCatalogueStatesForTheFlows() {
             var scenario = ScenarioLoader.load(StandardScenarios.ONBOARDING);
@@ -1042,8 +1050,6 @@ class OnboardingScenarioTest {
                     () -> assertEquals("sonar.key", linkNext(scenario, "providers.select", "sonar")),
                     () -> assertEquals(List.of("back", "set"), linkIds(scenario, "sonar.key")),
                     () -> assertEquals("providers.select", linkNext(scenario, "sonar.key", "back")),
-                    // The token typed here is not asked for a second time.
-                    () -> assertEquals("providers.verify-consent", linkNext(scenario, "sonar.key", "set")),
                     () -> assertEquals(List.of("yes", "yes_remember", "no", LINK_SETTINGS),
                             linkIds(scenario, "harness.reconfigure-consent")),
                     // The later run's consent has one shape in both scenarios.

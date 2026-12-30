@@ -1796,7 +1796,7 @@ public final class StateDialogue {
             }
         }
         if (aspects.contains(OnboardingAspect.PROVIDERS) && (stateId.startsWith("github.") || stateId.startsWith("sonar."))) {
-            return "providers";
+            return STEP_PROVIDERS;
         }
         return ONBOARD_COMPLETED.equals(stateId) ? DONE : null;
     }

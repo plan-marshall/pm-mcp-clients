@@ -11638,7 +11638,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 aspectSummary(OnboardingAspect.LANGUAGE, languageSummary(), machineLanguageInterface),
                 withValues(aspectSummary(OnboardingAspect.HARNESSES,
                         "Claude Code 2.4.1 (default), OpenCode 1.9.0", CONST_CLAUDE),
-                        Map.of("harnesses", List.of(harnessValue("Claude Code", "2.4.1", true),
+                        Map.of(KEY_CHOSEN_HARNESSES, List.of(harnessValue("Claude Code", "2.4.1", true),
                                 harnessValue("OpenCode", "1.9.0", false)))),
                 withValues(aspectSummary(OnboardingAspect.MODELS, "4 models on 2 harnesses", "4"),
                         Map.of("model_count", 4, "harness_count", 2)),
