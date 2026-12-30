@@ -720,8 +720,11 @@ public class ScenarioLoader {
      *                 list of that commit against its parent and the hunks of its files; empty for a
      *                 refusal, for a capture that names no commit, and for a commit's own answer
      */
-    public record DecodedCapture(PlanChangesAnswer answer, Map<String, PlanChangeFile> contents,
-            Map<String, DecodedCapture> commits) {
+    public record DecodedCapture(
+            PlanChangesAnswer answer,
+            Map<String, PlanChangeFile> contents,
+            Map<String, DecodedCapture> commits
+    ) {
 
         public DecodedCapture {
             Objects.requireNonNull(answer, "answer");

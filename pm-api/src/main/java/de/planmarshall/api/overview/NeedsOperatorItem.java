@@ -84,8 +84,15 @@ public record NeedsOperatorItem(
      * @param since   see the record
      * @param blocks  see the record
      */
-    public NeedsOperatorItem(NeedsOperatorKind kind, @Nullable String link, @Nullable WorkLocation project,
-            @Nullable WorkLocation epic, @Nullable WorkLocation plan, @Nullable Instant since, String blocks) {
+    public NeedsOperatorItem(
+            NeedsOperatorKind kind,
+            @Nullable String link,
+            @Nullable WorkLocation project,
+            @Nullable WorkLocation epic,
+            @Nullable WorkLocation plan,
+            @Nullable Instant since,
+            String blocks
+    ) {
         this(kind, link, project, epic, plan, since, blocks, null);
     }
 
