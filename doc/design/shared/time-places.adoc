@@ -8,6 +8,8 @@
 
 link:../README.adoc[Design] » link:time.adoc[The Time of a Plan] » Every Place
 
+_Use cases: link:../../../../plan-marshall-documentation/doc/use-cases/03-plans.adoc#UC-PLN-1[UC-PLN-1], link:../../../../plan-marshall-documentation/doc/use-cases/03-plans.adoc#UC-PLN-4[UC-PLN-4], link:../../../../plan-marshall-documentation/doc/use-cases/03-plans.adoc#UC-PLN-5[UC-PLN-5]_
+
 Status: `AGREED`. A part of link:time.adoc[The Time of a Plan]; its use cases and its rules apply here.
 
 Which time stands in which place, in which order, and what gives way when the place is narrow. The sentence of the state and its time never give way: a long name wraps in the web app and is cut in the terminal, a time is neither.
@@ -278,7 +280,7 @@ The form of the time is specified (link:../../../../plan-marshall-documentation/
 |What is missing |What a client needs |Which place needs it |What a client shows until then
 
 |Six waits have no record
-|CI, reviewers, the merge queue, the turn to merge, a plan that must end first, the limit of a provider. The engine counts them once the runtime writes them down. Blocking holds (`condition_hold`, `stalled`) are specified under `operator`, waiting on runtime emission.
+|CI, reviewers, the merge queue, the turn to merge, a plan that must end first, the limit of a provider. The engine counts them once the runtime writes them down. A blocking hold (`integrity_hold`, `condition_hold`, `stalled`) is none of them: it is an open wait of the group `operator` from the instant it opened. Only a stall that no read of the runtime found leaves no record.
 |The report, the parts
 |They are the part “not measured”
 
@@ -288,12 +290,12 @@ The form of the time is specified (link:../../../../plan-marshall-documentation/
 |The plan’s title leads, as today
 
 |The part of an open hold
-|Specified in `#plan-time` (`condition_hold` / `stalled` under `operator`; `overdue` non-blocking via `needs_operator`), waiting on runtime emission.
+|Specified in `#plan-time` (`integrity_hold`, `condition_hold` and `stalled` under `operator`; `overdue` non-blocking via `needs_operator`); `pm-api` reads it.
 |Every state of a held plan
 |The hold itself says it: “held, waits for you”
 
 |The name of what is awaited
-|Specified in `#plan-time` (`subject.kind` closed enum and one `review_bot_window` wait per awaited reviewer with `label`), waiting on runtime emission.
+|Specified in `#plan-time` (`subject.kind` closed enum and one `review_bot_window` wait per awaited reviewer with `label`); `pm-api` reads it.
 |The state of a plan, the step that is chosen
 |“waits for a review”, without the name
 

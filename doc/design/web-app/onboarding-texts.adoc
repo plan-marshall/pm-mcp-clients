@@ -36,7 +36,7 @@ Every text of the screens above is a key of the message catalogue (link:../share
 |`onboard.entry.title`; the summaries `onboard.step.<step>.summary`; `onboard.mode.auto`, `onboard.mode.guided`
 
 |xref:onboarding.adoc#consent[consent]
-|the title `onboard.<step>.consent.title`; the fields `common.consent.field.looks_for`, `.in`, `.runs`, `.never`, `.tokens` with the values of the step's consent keys; `common.consent.tokens.none`, `.estimate`, `.estimate_runs`, `.unknown`; the choice `common.consent.yes`, `common.consent.yes_remember`; `common.consent.no`, `common.consent.nothing_done`, `common.consent.once_only`, `common.consent.remembered` with the kind's title `common.consent.kind.<kind>` (link:../shared/consents.adoc#texts[Consents, Texts]); the primary button is the step's consent action (`onboard.harness.consent.action`)
+|the title `onboard.<step>.consent.title`; the fields `common.consent.field.looks_for`, `.in`, `.runs`, `.installs`, `.fetches`, `.never`, `.tokens` with the values of the step's consent keys; the line of a model task `common.consent.runs.role`; `common.consent.tokens.none`, `.estimate`, `.estimate_runs`, `.unknown`; the choice `common.consent.yes`, `common.consent.yes_remember`; `common.consent.no`, `common.consent.nothing_done`, `common.consent.once_only`, `common.consent.withdraw_hint`, `common.consent.remembered` with the kind's title `common.consent.kind.<kind>` (link:../shared/consents.adoc#texts[Consents, Texts]); the primary button is the consent's action: the state's own where the catalogue has one (`onboard.<state>.action`, for example `onboard.github.consent.action`), else the action of the kind the state names (`onboard.consent.action.<kind>`), else the label of the link
 
 |xref:onboarding-step-1.adoc#language[language]
 |`onboard.language.choose.model_title`, `.model_intro`, `.model_same`, `.terminal_same`, `.terminal_own`, `.terminal_other`, `.action_one`, `.action_split`; `onboard.language.stay`; `onboard.language.name.<locale>`; `onboard.value.<locale>`
@@ -48,34 +48,37 @@ Every text of the screens above is a key of the message catalogue (link:../share
 |`onboard.harness.icons-consent.title`, `onboard.harness.fetch-icons.title`, `onboard.harness.fetch_icons.failed`, `onboard.harness.scan.title`; `common.consent.withdraw_hint` (link:../shared/consents.adoc#texts[Consents, Texts])
 
 |xref:onboarding.adoc#harness-choose[harness-choose], xref:onboarding.adoc#harness-none[harness-none]
-|`onboard.harness.choose.title`, `.found`, `.supported`, `.no_workers`, `.not_found`, `.default`, `.default_label`, `.new_default`, `.none`, `.at_least_one`, `.action`, `.check`, `.advanced`, `.tokens`, `.usage_complete`, `.usage_partial`, `.usage_partial_missing`, `.usage_not_reported` with `report.tokens.component` for the figures; `onboard.harness.none.title`, `.install_one`; `onboard.link.recheck`, `onboard.link.add`
+|`onboard.harness.choose.title`, `.found`, `.supported`, `.no_workers`, `.not_found`, `.default`, `.default_label`, `.default_purpose`, `.new_default`, `.none`, `.at_least_one`, `.action`, `.check`, `.look_again`, `.advanced`, `.version_unsupported`, `.version_unsupported_range`, `.version_unsupported_unnamed`, `.version_unsupported_unnamed_range`, `.tokens`, `.usage_complete`, `.usage_partial`, `.usage_partial_missing`, `.usage_not_reported` with `report.tokens.component` for the figures; `onboard.harness.none.title`, `.install_one`; `onboard.link.recheck`, `onboard.link.add`
 
 |xref:onboarding.adoc#harness-add[harness-add], xref:onboarding.adoc#harness-add-confirm[harness-add-confirm]
-|`onboard.harness.add.title`, `.executable`, `.name`; `onboard.harness.add-consent.title`; `onboard.harness.verify-profile.title`; `onboard.harness.add-confirm.title`; `onboard.harness.install-profile.title`, `.done`; `onboard.link.back`
+|`onboard.harness.add.title`, `.start_from_hint`, `.call`, `.output.text`, `.output.json_lines`, `.required` with `.required.executable`, `.required.name`, `.required.client_id`; the labels of the form's fields, which are the labels the terminal asks under, one key for both clients: `onboard.field.executable`, `.name`, `.client_id`, `.start_from`, `.arguments`, `.mcp_config`, `.output`, `.usage`, `.version_probe`; `web.onboard.harness_add.executable_hint`; `onboard.harness.unknown.title`, `.add`; `onboard.harness.add-consent.title`, `.title_plain`; `onboard.harness.verify-profile.title`, `.title_plain`, `onboard.harness.verify.stage.<stage>`, `onboard.harness.verify.result.passed`, `.failed`, `.running`, `.not_run`; the act beside a finding `web.onboard.harness.verify.change_field`; `onboard.harness.add-confirm.title`, `.intro`, `.id`, `.profile`, `.workers`, `.workers_yes`; `onboard.harness.install-profile.title`, `.done`; `onboard.link.back`, `onboard.link.known`, `onboard.link.submit`, `onboard.link.edit`
 
 |xref:onboarding.adoc#harness-probe[harness-probe], xref:onboarding.adoc#harness-confirm[harness-confirm]
-|`onboard.harness.probe-consent.title`; `onboard.harness.probe.title`, `.checking`, `.ready`, `.not_ready`, `.logged_in`, `.not_logged_in`, `.cause`, `.fix`, `.recheck`; `onboard.harness.blocked.title`, `.recheck`, `.leave_out`, `.choose_again`; `onboard.harness.confirm.title`, `.primary`, with `onboard.harness.choose.default_label` for the mark; `onboard.harness.enrol.title`, `.done`
+|`onboard.harness.probe-consent.title`, `.title_plain`; `onboard.harness.probe.title`, `.title_plain`, `.checking`, `.ready`, `.not_ready`, `.logged_in`, `.not_logged_in`, `.cause`, `.fix`, `.recheck`; `onboard.harness.blocked.title`, `.title_plain`, `.recheck`, `.leave_out`, `.choose_again`; `onboard.harness.probe-failed.title`; `onboard.harness.confirm.title`, `.title_plain`, `.intro`, `.path`, `.version`, `.digest`, `.tokens`, `.primary`, with `onboard.harness.choose.default` for the mark, in the sentence of the finished record too; the disclosure of a digest `web.common.show_full`, named `web.onboard.harness.confirm.digest_full`; the act beside a command `common.chip.copy`. A `title_plain` is the title without its figure: it heads the screen where the state serves no value for the figure; `onboard.harness.enrol.title`, `.done`
 
 |link:machine-settings.adoc#harnesses[harnesses again]
-|as xref:onboarding.adoc#harness-choose[harness-choose], and `onboard.harness.not-logged-in.title`, `.all-failed.title`, `.probe-failed.title`, `.unknown.title`, `.reconfigure.title`, `.reconfigure-consent.title`; `web.settings.back`, `web.settings.harnesses.reassign`, `web.settings.harnesses.default_locked` (link:machine-settings.adoc#texts[Machine Settings, Texts])
+|as xref:onboarding.adoc#harness-choose[harness-choose], and `onboard.harness.not-logged-in.title`, `onboard.harness.all-failed.title`, `onboard.harness.probe-failed.title`, `onboard.harness.unknown.title`, `onboard.harness.reconfigure.title`, `onboard.harness.reconfigure-consent.title`; `web.settings.back`, `web.settings.harnesses.reassign`, `web.settings.harnesses.default_locked` (link:machine-settings.adoc#texts[Machine Settings, Texts])
 
 |xref:onboarding.adoc#models[models]
-|`onboard.catalogue.consent.title`; `onboard.catalogue.models.title`, `.cannot_list`; `onboard.catalogue.select.title`, `.recommendation`, `.model_id_prompt`, `.model_id_placeholder`, `.add_model`, `.add_empty`, `.add_duplicate`, `.model_for`, `.remove_model`, `.remove_model_for`, `.no_models`, `.action`, with `common.marker.default` and `common.marker.recommended` for the marks; `onboard.catalogue.record.title`, `.done`; `onboard.catalogue.reconfigure.title`
+|`onboard.catalogue.consent.title`; `onboard.catalogue.models.title`, `.cannot_list`; `onboard.catalogue.select.title`, `.recommendation`, `.model_id_prompt`, `.model_id_placeholder`, `.add_model`, `.add_empty`, `.add_duplicate`, `.model_for`, `.remove_model`, `.remove_model_for`, `.no_models`, `.none_allowed`, `.action`, with `common.marker.default` and `common.marker.recommended` for the marks; `onboard.catalogue.record.title`, `.done`; `onboard.catalogue.reconfigure.title`
 
 |xref:onboarding-steps-4-7.adoc#roles[roles]
 |`onboard.roles.review.*` — the title, `defaults`, `ask_steward`, `change`, `advisory_label`, `does`, `needs`, `why`, `lower_tier`, `steward`, `no_departure`, `proposed`, `accept_departure`, `reject_departure`, `open_roles`, `save`, `harness`, `model`, `effort_field`, `no_harness`, `action`; `onboard.roles.origin.*`, `onboard.roles.phase.*`, `onboard.roles.class.*`, `onboard.roles.effort.*`; `onboard.roles.consent.title`, `.runs`, `.never`; `onboard.roles.propose.title`, `.reason`, `.rejected`, `.action_all`, `.action_some`; `onboard.roles.validate.ok`, `onboard.roles.done`
 
+|link:machine-settings.adoc#aspects[roles again, at the steward]
+|`onboard.roles.reconfigure-consent.title`, `onboard.roles.proposed.reconfigure.title`, `onboard.link.reconfigure:steward` (link:machine-settings.adoc#texts[Machine Settings, Texts])
+
 |xref:onboarding-steps-4-7.adoc#credential-store[credential-store]
-|`onboard.store.choose.title`, `.protects_against`, `.does_not_protect_against`, `.unknown.protects`, `.unknown.does_not_protect`, `.action`, `.none`, `common.marker.recommended`; `onboard.store.consent.title`; `onboard.store.check.title`, `.passed`; `onboard.store.unavailable.title` (cause and fix text come from runtime state facts); `onboard.link.choose_another`, `onboard.link.os_unavailable`, `onboard.link.recheck`; `onboard.store.record.title`, `.done`; `onboard.store.confirm-move.title`; `onboard.store.move.failed`, `.key_moved`; `onboard.store.reconfigure.title`
+|`onboard.store.choose.title`, `.protects_against`, `.does_not_protect_against`, `.unknown.protects`, `.unknown.does_not_protect`, `.move_note`, `.current_unavailable`, `.action`, `.move_action`, `.none`, `common.marker.recommended`; `onboard.store.consent.title`; `onboard.store.check.title`, `.passed`; `onboard.store.unavailable.title` (cause and fix text come from runtime state facts); `onboard.link.choose_another`, `onboard.link.os_unavailable`, `onboard.link.recheck`; `onboard.store.record.title`, `.done`; `onboard.store.confirm-move.title`; `onboard.store.move.failed`, `.key_moved`; `onboard.store.reconfigure.title`
 
 |xref:onboarding-steps-4-7.adoc#providers[providers]
-|`onboard.providers.consent.title`, `.looks_for`, `.never`; `onboard.providers.scan.tokens`; `onboard.providers.select.title`, `.available`, `.variant`, `.native`, `.native_only`, `.token_stored`, `.token_missing`, `.review_bots`, `.defaults_note`, `.action`; `onboard.providers.credentials.title`, `.stored_note`, `.action`, `.lan`, `.stored`; `onboard.providers.verify_consent.title`, `.runs`, `.never`; `onboard.providers.verify.*`; `common.check.ready`, `common.check.not_ready`; `onboard.providers.failed.title`, `.enter_token`; `onboard.providers.done`, `.done_not_available`
+|`onboard.providers.consent.title`; `onboard.providers.select.title`, `.available`, `.not_available`, `.variant`, `.variant_of`, `.native`, `.native_only`, `.token_stored`, `.token_missing`, `.defaults_note`, `.action`; `onboard.providers.credentials.title`, `.stored_note`, `.stored_note_unnamed`, `.action`, `.empty`, `.lan`, `.lan_no_command`; `onboard.providers.verify-consent.title`; `onboard.providers.verify.title`, `.ready`, `.not_ready`; `onboard.providers.failed.title`, `.enter_token`; `onboard.providers.record.title`, `.done`; `onboard.providers.verified.title`; `onboard.providers.reconfigure.title`. The lines of a consent (`looks_for`, `runs`, `never`, `tokens`) are the state's own members, not keys
 
 |xref:onboarding-steps-4-7.adoc#plan-defaults[plan-defaults]
 |`onboard.defaults.review.*` — the title, `override_note`, `action`, `action_defaults`, and the axis names `landing`, `method`, `asking`, `posture` with their `*_meaning` sentences; `onboard.defaults.landing.*`, `onboard.defaults.method.*`, `onboard.defaults.asking.*`, each with its `*_detail`; `onboard.defaults.validate.pull_request_ok`, `onboard.defaults.validate.main_per_project`; `onboard.defaults.done`; in a later run the posture `onboard.defaults.posture.unset`, `.minimal`, `.standard`, `.full`, each with its `*_detail`
 
 |xref:onboarding-steps-4-7.adoc#auto[auto]
-|`onboard.auto.consent.title`, `.intro`, `.detail.<kind>`, `.never`, `.tokens`, `.remembered`; `common.consent.once_only`; `common.consent.no`, `common.consent.nothing_done`; `onboard.auto.result.title`, `.action`, `.action_label`, `.aspect`, `.value`, `.reason`; `onboard.auto.aspect.*`; `onboard.link.change`; `onboard.auto.reason.*`, among them `onboard.auto.reason.all_supported`
+|`onboard.auto.consent.title`, `.detail.<kind>`; `common.consent.once_only`; `common.consent.no`, `common.consent.nothing_done`; `onboard.auto.result.title`, `.action`, `.action_label`, `.aspect`, `.value`, `.reason`; `onboard.auto.aspect.*`; `onboard.link.change`; `onboard.auto.reason.*`, among them `onboard.auto.reason.all_supported`
 
 |xref:onboarding-steps-4-7.adoc#done[done]
 |`onboard.completed.title`; `project.explorer.add` (link:../shared/project-explorer.adoc#texts[Project Explorer])
@@ -119,6 +122,10 @@ The keys of the speech role in the roles step (xref:onboarding-steps-4-7.adoc#sp
 |`onboard.roles.speech.consent.title`
 |Allow these methods for dictation?
 |Diese Methoden zum Diktieren erlauben?
+
+|`web.onboard.roles.speech.consent.title` (the web app asks one method on each screen)
+|Allow this method for dictation?
+|Diese Methode zum Diktieren erlauben?
 
 |`onboard.roles.speech.model_file`
 |Model file
@@ -179,6 +186,14 @@ The keys of the speech role in the roles step (xref:onboarding-steps-4-7.adoc#sp
 |`onboard.roles.speech.provider_invalid`
 |{field, select, provider_id {Up to 32 lower-case letters, digits and hyphens, beginning with a letter.} base_url {An address with https:// and without a path, such as https://api.example.com.} model_id {At most 128 characters.} other {3 to 64 lower-case letters, digits and hyphens, with no hyphen at the beginning or the end.}}
 |{field, select, provider_id {Bis zu 32 Kleinbuchstaben, Ziffern und Bindestriche, am Anfang ein Buchstabe.} base_url {Eine Adresse mit https:// und ohne Pfad, etwa https://api.example.com.} model_id {Höchstens 128 Zeichen.} other {3 bis 64 Kleinbuchstaben, Ziffern und Bindestriche, am Anfang und Ende kein Bindestrich.}}
+
+|`onboard.roles.speech.required`
+|Give {fields}.
+|Gib {fields} an.
+
+|`onboard.roles.speech.required.model_file`, `.provider_id`, `.base_url`, `.model_id`, `.credential_key`
+|the model file · the provider · the base URL · the model · the credential key
+|die Modelldatei · den Provider · die Basis-URL · das Modell · den Credential-Schlüssel
 
 |`onboard.roles.speech.token_missing`
 |token missing
@@ -260,7 +275,7 @@ The keys of the speech role in the roles step (xref:onboarding-steps-4-7.adoc#sp
 |{steps, plural, one {One step} other {# steps}}. Nothing on this machine is looked at, run, or changed until you say so in that step. You can stop at any point; the next visit, here or in pm-operator, continues where you stopped.
 |{steps, plural, one {Ein Schritt} other {# Schritte}}. Auf dieser Maschine wird nichts angesehen, ausgeführt oder geändert, bevor du es in dem Schritt erlaubst. Du kannst jederzeit aufhören; der nächste Besuch, hier oder in pm-operator, macht dort weiter, wo du aufgehört hast.
 
-|`web.consent.withdraw_hint`
+|`common.consent.withdraw_hint`
 |you can withdraw it in the settings
 |du kannst sie in den Einstellungen zurücknehmen
 
@@ -280,7 +295,7 @@ The keys of the speech role in the roles step (xref:onboarding-steps-4-7.adoc#sp
 |Show in full
 |Zeige alles
 
-|`web.model.leave_note`
+|`common.model.leave_note`
 |You can leave this page; the work continues, and the next visit shows its result.
 |Du kannst diese Seite verlassen; die Arbeit läuft weiter, und der nächste Besuch zeigt ihr Ergebnis.
 
@@ -288,9 +303,9 @@ The keys of the speech role in the roles step (xref:onboarding-steps-4-7.adoc#sp
 |Continue without the advice
 |Mach ohne den Rat weiter
 
-|`web.onboard.harness.advanced`
-|Advanced
-|Erweitert
+|`web.onboard.harness.run_in_terminal`
+|Run this in a terminal of this machine:
+|Führe das in einem Terminal dieser Maschine aus:
 
 |`web.onboard.harness.install_page`
 |opens the installation page in a new tab
@@ -311,6 +326,126 @@ The keys of the speech role in the roles step (xref:onboarding-steps-4-7.adoc#sp
 |`web.onboard.catalogue_consent.action`
 |{advice, select, no {List the models} other {List the models and ask the steward}}
 |{advice, select, no {Liste die Modelle auf} other {Liste die Modelle auf und frag den steward}}
+
+|`onboard.catalogue.consent.item.probe_harness_models`
+|List the models of {harnesses}
+|Liste die Modelle von {harnesses} auf
+
+|`onboard.catalogue.consent.item.probe_harness_models_unnamed`
+|List the models of the enrolled harnesses
+|Liste die Modelle der eingeschriebenen Harnesses auf
+
+|`onboard.catalogue.consent.item.model_advice`
+|Ask the steward which models suit which work
+|Frag den steward, welche Modelle zu welcher Arbeit passen
+
+|`common.consent.field.installs`
+|Installs
+|Installiert
+
+|`common.consent.field.fetches`
+|Fetches
+|Lädt
+
+|`common.consent.runs.role`
+|{role} on {harness} · {model}
+|{role} auf {harness} · {model}
+
+|`onboard.catalogue.models.listed`
+|{count, plural, one {# model} other {# models}}
+|{count, plural, one {# Modell} other {# Modelle}}
+
+|`onboard.roles.review.defaults_some`
+|The default assignment is applied to {defaults} of {count} roles.
+|Die Vorgabezuweisung wird auf {defaults} von {count} Rollen angewendet.
+
+|`onboard.roles.review.count.steward`
+|{count, plural, one {The steward proposes # departure: accept or reject it.} other {The steward proposes # departures: accept or reject each.}}
+|{count, plural, one {Der steward schlägt # Abweichung vor: nimm sie an oder lehne sie ab.} other {Der steward schlägt # Abweichungen vor: nimm jede an oder lehne sie ab.}}
+
+|`onboard.roles.review.count.accepted`
+|{count, plural, one {# departure is accepted.} other {# departures are accepted.}}
+|{count, plural, one {# Abweichung ist angenommen.} other {# Abweichungen sind angenommen.}}
+
+|`onboard.roles.review.count.changed`
+|{count, plural, one {# role is changed.} other {# roles are changed.}}
+|{count, plural, one {# Rolle ist geändert.} other {# Rollen sind geändert.}}
+
+|`onboard.roles.review.count.unmet`
+|{count, plural, one {# role is open.} other {# roles are open.}}
+|{count, plural, one {# Rolle ist offen.} other {# Rollen sind offen.}}
+
+|`onboard.roles.review.choose_model`
+|Choose a model
+|Wähle ein Modell
+
+|`onboard.store.choose.move_note`
+|The choice holds until you change it; a change moves the tokens and never leaves a copy behind.
+|Die Wahl gilt, bis du sie änderst; eine Änderung verschiebt die Tokens und lässt nie eine Kopie zurück.
+
+|`onboard.providers.select.token_missing`
+|token missing
+|Token fehlt
+
+|`onboard.providers.select.variant`, `.variant_of`
+|{provider}: variant; {provider}: {variant}
+|{provider}: Variante; {provider}: {variant}
+
+|`onboard.providers.select.native`, `.native_only`
+|native; native only
+|nativ; nur nativ
+
+|`onboard.providers.select.defaults_note`
+|These are the defaults for every project; a project's setup and a single plan can override them.
+|Das sind die Vorgaben für jedes Projekt; die Einrichtung eines Projekts und ein einzelner Plan können sie überschreiben.
+
+|`onboard.providers.credentials.stored_note`, `.stored_note_unnamed`
+|Stored in the credential store of this machine ({store}); it is never shown again and never reaches a model or a log. Where the state names no store: Stored in this machine's credential store; … The store's name stands in brackets, so the sentence reads with every name a store has.
+|Im Zugangsdaten-Speicher dieser Maschine ({store}) gespeichert; er wird nie wieder angezeigt und erreicht nie ein Modell oder ein Log. Ohne genannten Speicher: Im Zugangsdaten-Speicher dieser Maschine gespeichert; …
+
+|`onboard.providers.credentials.action`
+|Store and check it
+|Speichere und prüfe ihn
+
+|`onboard.providers.credentials.empty`
+|Enter the token first.
+|Gib zuerst den Token ein.
+
+|`onboard.providers.credentials.lan`
+|Tokens are entered on this machine only. In a terminal of it, run this command, then check again.
+|Tokens werden nur auf dieser Maschine eingegeben. Führe in einem Terminal der Maschine diesen Befehl aus und prüfe dann erneut.
+
+|`onboard.providers.credentials.lan_no_command`
+|Tokens are entered on this machine only. Open this page on the machine itself and enter the token there.
+|Tokens werden nur auf dieser Maschine eingegeben. Öffne diese Seite auf der Maschine selbst und gib den Token dort ein.
+
+|`onboard.github.consent.action`
+|Check the GitHub CLI
+|Prüfe die GitHub-CLI
+
+|`web.onboard.reconfigure.unread`
+|The recorded values could not be read. Nothing was changed.
+|Die gespeicherten Werte konnten nicht gelesen werden. Es wurde nichts geändert.
+
+|`web.onboard.reconfigure.recorded`
+|This is what is recorded now. There is nothing else to choose from here.
+|Das ist jetzt gespeichert. Hier gibt es nichts anderes zur Auswahl.
+
+|`web.onboard.reconfigure.recorded_none`
+|Nothing is recorded here yet.
+|Hier ist noch nichts gespeichert.
+
+|`onboard.store.choose.current_unavailable`
+|{store}, where the tokens are kept now, is not available. Choosing another store moves the tokens.
+|{store}, wo die Tokens jetzt liegen, ist nicht verfügbar. Wenn du einen anderen Speicher wählst, werden die Tokens verschoben.
+
+|`onboard.store.choose.move_action`
+|Move the tokens to {store}
+|Die Tokens nach {store} verschieben
+
+|`onboard.catalogue.select.none_allowed`
+|Allow at least one model first.
+|Erlaube zuerst mindestens ein Modell.
 
 |`web.onboard.roles.group`
 |Group
@@ -374,7 +509,7 @@ The keys of the speech role in the roles step (xref:onboarding-steps-4-7.adoc#sp
 
 |`web.onboard.auto_result.no_model`
 |No model was asked; you can ask the steward to refine the roles in the machine settings.
-|Es wurde kein Modell gefragt; du kannst den steward die Roles in den Einstellungen der Maschine verfeinern lassen.
+|Es wurde kein Modell gefragt; du kannst den steward die Rollen in den Einstellungen der Maschine verfeinern lassen.
 
 |`web.onboard.completed.next`
 |Next: add a project and set it up.
@@ -387,4 +522,12 @@ The keys of the speech role in the roles step (xref:onboarding-steps-4-7.adoc#sp
 |`web.onboard.working`
 |Working …
 |Arbeitet …
+
+|`web.onboard.recorded`
+|Recorded
+|Gespeichert
+
+|`web.onboard.reconfigure.intro`
+|Change what you want. Your present values are filled in.
+|Ändere, was du willst. Deine jetzigen Werte sind eingetragen.
 |===

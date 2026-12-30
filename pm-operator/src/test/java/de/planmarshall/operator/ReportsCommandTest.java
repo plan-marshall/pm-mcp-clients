@@ -583,8 +583,36 @@ class ReportsCommandTest {
                             () -> assertEquals(0, code, out + err.toString()),
                             () -> assertTrue(out.toString().contains(project), out.toString()),
                             () -> assertEquals(List.of("GET /api/v1/reports/" + reportId,
-                                                "POST /api/v1/reports/" + reportId + "/read",
-                                                "GET /api/v1/projects/" + project), requests));
+                                                "GET /api/v1/projects/" + project,
+                                                "POST /api/v1/reports/" + reportId + "/read"), requests));
+    }
+
+    @Test
+    @DisplayName("reports open leaves a report unread whose detail the runtime refuses to show")
+    void reportsOpenLeavesUnreadWhatTheRuntimeRefuses() throws Exception {
+        var reportId = "rep-" + Generators.integers(1000, 9999).next();
+        var plan = "plan-" + Generators.letterStrings(4, 8).next().toLowerCase(Locale.ROOT);
+        var task = "TASK-" + Generators.integers(1, 999).next();
+        var detail = "/api/v1/plans/" + plan + "/tasks/" + task + "/activity";
+        var requests = new CopyOnWriteArrayList<String>();
+        fixture.start((request, response) -> {
+            requests.add(request.method() + " " + request.target());
+            if (("/api/v1/reports/" + reportId).equals(request.target())) {
+                response.json(200, "{\"id\":\"%s\",\"detail\":\"%s\"}".formatted(reportId, detail));
+            } else if (request.target().startsWith("/api/v1/reports/")) {
+                response.json(200, "{\"ok\":true}");
+            } else {
+                response.json(404, "{\"error\":\"not_found\"}");
+            }
+        });
+
+        int code = execute("reports", "open", reportId);
+
+        assertAll(
+                            () -> assertEquals(1, code, out + err.toString()),
+                            () -> assertFalse(err.toString().isBlank(), "the refusal of the detail is said: " + out),
+                            () -> assertFalse(requests.contains("POST /api/v1/reports/" + reportId + "/read"),
+                                                "what was not shown stays unread: " + requests));
     }
 
     /** The acts {@code project} has a command for, by the command's name. */

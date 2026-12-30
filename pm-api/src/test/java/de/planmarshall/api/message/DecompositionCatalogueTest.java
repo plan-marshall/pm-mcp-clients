@@ -91,9 +91,26 @@ class DecompositionCatalogueTest {
         assertEquals("1 check fails",
                 MessageCatalogue.format("en", "decomposition.checks_fail", Map.of("count", 1)));
 
+        // The line after `committed` is one key for both pages that agree a decomposition.
         assertEquals("can start now: relay-cursor-order; it starts none by itself",
-                MessageCatalogue.format("en", "decomposition.then",
-                        Map.of("mode", "manual", "plans", "relay-cursor-order")));
+                MessageCatalogue.format("en", "start.decomposition.then",
+                        Map.of("mode", "manual", "plans", "relay-cursor-order", "running", 0, "scope", 1)));
+        assertEquals("the epic starts its plans by itself (1 of 2 at once)",
+                MessageCatalogue.format("en", "start.decomposition.then",
+                        Map.of("mode", "automatic", "plans", "", "running", 1, "scope", 2)));
+        assertEquals("the epic starts its plans by itself, up to 2 at once",
+                MessageCatalogue.format("en", "start.decomposition.then",
+                        Map.of("mode", "automatic_uncounted", "plans", "", "running", 0, "scope", 2)));
+        assertEquals("das Epic startet seine Pl\u00e4ne selbst (1 von 2 gleichzeitig)",
+                MessageCatalogue.format("de", "start.decomposition.then",
+                        Map.of("mode", "automatic", "plans", "", "running", 1, "scope", 2)));
+        assertTrue(MessageCatalogue.getMessages("en", "decomposition").keySet().stream()
+                .noneMatch("decomposition.then"::equals), "the line has one spelling, in the start pack");
+
+        assertEquals("The draft changed while you agreed. Read it and agree again.",
+                MessageCatalogue.format("en", "decomposition.agree_changed", Map.of()));
+        assertEquals("Der Entwurf hat sich ge\u00e4ndert, w\u00e4hrend du zugestimmt hast. Lies ihn und stimme erneut zu.",
+                MessageCatalogue.format("de", "decomposition.agree_changed", Map.of()));
 
         assertEquals("relay-hardening \u00b7 Zerlegung",
                 MessageCatalogue.format("de", "decomposition.title", Map.of("epic", "relay-hardening")));

@@ -34,7 +34,6 @@
 </script>
 
 <script lang="ts">
-  import { untrack } from 'svelte';
   import type { IdentityMarkRefusal } from '../api/client';
   import { epicMarkOf, projectMarkOf, toneColour } from '../display/identityMark';
   import { t } from '../i18n';
@@ -66,6 +65,11 @@
     proposal?: IdentityMarkProposal | null;
     /** For an epic: the mark of its project, the tile behind and the hue of the tones. */
     projectMark?: IdentityMarkRecord | null;
+    /**
+     * For an epic: whether the mark of its project was read. Until then nothing is said to be
+     * missing; once it is known to hold none, the preview says so in place of a tile.
+     */
+    projectMarkKnown?: boolean;
     /** The marks of the other active projects, or of the other active epics of the project. */
     others?: readonly IdentityMarkRecord[];
     /** The refusal of a pair in use, as the runtime sent it. */
@@ -85,6 +89,7 @@
     value = $bindable(),
     proposal = null,
     projectMark = null,
+    projectMarkKnown = true,
     others = [],
     refusal = null,
     showErrors = false,
@@ -97,35 +102,20 @@
 
   /** Whether the Letters field was left once: its error is shown from then on, not while typing. */
   let lettersLeft = $state(false);
-  /** What the tile shows; a mark that arrives with a glyph opens on it. */
-  let tileKind = $state<'letters' | 'glyph'>(initialKind());
-  /** The glyph chosen last, so that a look at Letters does not lose it. */
-  let keptGlyph = $state<string | undefined>(initialGlyph());
-  /** The glyph of the mark as the control last saw it, to tell a new one from the same again. */
-  let seenGlyph = initialGlyph();
-
-  // A mark that is replaced from outside, as one saved in another browser is, brings its own tile:
-  // the control and the remembered glyph follow it. A press on the control changes the mark by
-  // itself and arrives here as the glyph it just set or took away, which changes nothing more.
-  $effect(() => {
-    const glyph = value.glyph ?? undefined;
-    if (glyph === seenGlyph) return;
-    seenGlyph = glyph;
-    untrack(() => {
-      if (glyph) keptGlyph = glyph;
-      tileKind = glyph ? 'glyph' : 'letters';
-    });
-  });
-
-  /** @returns what the tile of the mark the form opened with shows */
-  function initialKind(): 'letters' | 'glyph' {
-    return value.glyph ? 'glyph' : 'letters';
-  }
-
-  /** @returns the glyph of the mark the form opened with */
-  function initialGlyph(): string | undefined {
-    return value.glyph ?? undefined;
-  }
+  /** The glyph of the mark as it is held, by its value: a new record of the same mark is no change. */
+  const heldGlyph = $derived(value.glyph ?? undefined);
+  /**
+   * What the tile shows. It follows the mark: one that is replaced from outside, as one saved in
+   * another browser is, brings its own tile. A press on the control stands until the mark's glyph
+   * changes again, so _Glyph_ stays chosen while no glyph is picked yet.
+   */
+  let tileKind = $derived<'letters' | 'glyph'>(heldGlyph ? 'glyph' : 'letters');
+  /**
+   * The glyph a look at Letters took away, so that _Glyph_ brings it back; the glyph the mark holds
+   * comes first, whoever set it.
+   */
+  let setAside = $state<string | undefined>(undefined);
+  const keptGlyph = $derived(heldGlyph ?? setAside);
 
   const lettersValid = $derived(isMarkLetters(value.letters));
   const lettersError = $derived.by(() => {
@@ -156,6 +146,13 @@
   const shownEpic = $derived(subject === 'epic' ? epicMarkOf(shown, projectMark) : null);
   /** The hue the tones are of: the project's. Without it no tone can be drawn or offered. */
   const projectHue = $derived(projectMarkOf(projectMark)?.hue ?? null);
+  /**
+   * Whether the hues stand beside the tones as a second group: an epic of a project without a
+   * mark is offered the ten colours only, and its one group is just _Colour_.
+   */
+  const huesAreSecondGroup = $derived(subject === 'epic' && projectHue !== null);
+  /** Whether no tile of the epic can be drawn because its project is known to hold no mark. */
+  const tileMissing = $derived(subject === 'epic' && projectMarkKnown && projectHue === null);
 
   /**
    * @param next the changed mark
@@ -189,20 +186,28 @@
    */
   function takePair(pair: string): void {
     emit({ ...value, letters: pair });
+    const field = document.getElementById(`${fieldId}-letters`);
+    // A pair taken by its button is a change the person made, as typed letters are. A button
+    // raises no event of a field by itself, so the field that now holds the pair reports it: a
+    // form around the mark that listens for changes counts it. The proposal a page writes into
+    // the fields comes another way and raises nothing.
+    field?.dispatchEvent(new Event('change', { bubbles: true }));
     // The list of free pairs leaves with the refusal, and the pressed button with it: the focus
     // goes to the field that now holds the pair, never to the page.
-    document.getElementById(`${fieldId}-letters`)?.focus();
+    field?.focus();
   }
 
   /**
    * @param kind what the tile shall show
    */
   function selectKind(kind: string): void {
+    const glyph = keptGlyph;
     tileKind = kind === 'glyph' ? 'glyph' : 'letters';
     if (tileKind === 'letters') {
+      setAside = glyph;
       if (value.glyph) emit({ letters: value.letters, colour: value.colour });
-    } else if (keptGlyph && value.glyph !== keptGlyph) {
-      emit({ ...value, glyph: keptGlyph });
+    } else if (glyph && value.glyph !== glyph) {
+      emit({ ...value, glyph });
     }
   }
 
@@ -210,7 +215,7 @@
    * @param glyph the glyph a person picked
    */
   function selectGlyph(glyph: string): void {
-    keptGlyph = glyph;
+    setAside = glyph;
     emit({ ...value, glyph });
   }
 
@@ -369,11 +374,11 @@
       {/if}
       <div
         class="mark-field__colour-set"
-        role={subject === 'epic' ? 'group' : undefined}
-        aria-labelledby={subject === 'epic' ? `${fieldId}-hues` : undefined}
+        role={huesAreSecondGroup ? 'group' : undefined}
+        aria-labelledby={huesAreSecondGroup ? `${fieldId}-hues` : undefined}
         data-testid={`${testid}-hues`}
       >
-        {#if subject === 'epic'}
+        {#if huesAreSecondGroup}
           <span class="mark-field__sublabel" id={`${fieldId}-hues`}
             >{$t('common.mark.other_colours')}</span
           >
@@ -420,34 +425,42 @@
 
   <div class="mark-field__preview" data-testid={`${testid}-preview`}>
     <span class="mark-field__label">{$t('common.mark.preview')}</span>
-    <div class="mark-field__preview-box">
-      <div class="mark-field__sizes">
-        {#each MARK_SIZES as size (size)}
-          <span class="mark-field__size" data-size={size}>
-            {#if shownProject}
-              <ProjectMark mark={shownProject} {size} decorative />
-            {:else if shownEpic}
-              <EpicMark mark={shownEpic.mark} project={shownEpic.project} {size} decorative />
-            {/if}
-          </span>
-        {/each}
-        <span class="sr-only">{shownLetters}</span>
-      </div>
-      {#if others.length > 0}
-        <span class="mark-field__sublabel">{$t('common.mark.preview.others')}</span>
-        <div class="mark-field__others" data-testid={`${testid}-others`}>
-          {#each others as other, place (`${place}:${other.letters}`)}
-            {@const otherProject = subject === 'project' ? projectMarkOf(other) : null}
-            {@const otherEpic = subject === 'epic' ? epicMarkOf(other, projectMark) : null}
-            {#if otherProject}
-              <ProjectMark mark={otherProject} size={20} />
-            {:else if otherEpic}
-              <EpicMark mark={otherEpic.mark} project={otherEpic.project} size={20} />
-            {/if}
+    {#if tileMissing}
+      <!-- The tile behind an epic's tile is its project's: without that mark there is none to
+           draw, and the preview says so, never an empty box. -->
+      <p class="mark-field__note" data-testid={`${testid}-preview-missing`}>
+        {$t('common.mark.preview.no_project_mark')}
+      </p>
+    {:else}
+      <div class="mark-field__preview-box">
+        <div class="mark-field__sizes">
+          {#each MARK_SIZES as size (size)}
+            <span class="mark-field__size" data-size={size}>
+              {#if shownProject}
+                <ProjectMark mark={shownProject} {size} decorative />
+              {:else if shownEpic}
+                <EpicMark mark={shownEpic.mark} project={shownEpic.project} {size} decorative />
+              {/if}
+            </span>
           {/each}
+          <span class="sr-only">{shownLetters}</span>
         </div>
-      {/if}
-    </div>
+        {#if others.length > 0}
+          <span class="mark-field__sublabel">{$t('common.mark.preview.others')}</span>
+          <div class="mark-field__others" data-testid={`${testid}-others`}>
+            {#each others as other, place (`${place}:${other.letters}`)}
+              {@const otherProject = subject === 'project' ? projectMarkOf(other) : null}
+              {@const otherEpic = subject === 'epic' ? epicMarkOf(other, projectMark) : null}
+              {#if otherProject}
+                <ProjectMark mark={otherProject} size={20} />
+              {:else if otherEpic}
+                <EpicMark mark={otherEpic.mark} project={otherEpic.project} size={20} />
+              {/if}
+            {/each}
+          </div>
+        {/if}
+      </div>
+    {/if}
   </div>
 </div>
 
@@ -516,6 +529,12 @@
     margin: 0;
     padding: 0;
     border: 0;
+  }
+
+  /* A legend is no item of its field set's flex column, so the gap does not reach it: without
+     this the ring of the chosen colour touches the word above it. */
+  .mark-field__group > .mark-field__label {
+    margin-block-end: var(--space-2);
   }
 
   .mark-field__colour-set {

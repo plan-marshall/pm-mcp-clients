@@ -4,12 +4,7 @@
   import FormStatus, { type FormStatusTone } from '../components/FormStatus.svelte';
   import Button from '../components/Button.svelte';
   import { t } from '../i18n';
-  import {
-    createForm,
-    createFormKeyboard,
-    handleTextAreaKeyDown,
-    handleInlineEditKeyDown,
-  } from '../forms';
+  import { createForm, handleTextAreaKeyDown } from '../forms';
   import UnsavedChangesGuard from '../forms/UnsavedChangesGuard.svelte';
 
   /** The title field is driven by the form module: its value, its blur check and its reason. */
@@ -76,8 +71,17 @@
     submitted = false;
   }
 
-  /** The form's Enter submit, which skips the Enter that confirms an IME composition. */
-  const keyboard = createFormKeyboard(handleSubmit);
+  /**
+   * Escape cancels the form. Enter is the browser's own: the form has a submit button, so Enter in
+   * its one-line field submits it, and never for the Enter that confirms an IME composition.
+   *
+   * @param event a key pressed in the form
+   */
+  function handleKeyDown(event: KeyboardEvent): void {
+    if (event.key !== 'Escape') return;
+    event.preventDefault();
+    handleCancel();
+  }
 </script>
 
 <UnsavedChangesGuard {dirty}>
@@ -89,12 +93,7 @@
       e.preventDefault();
       handleSubmit();
     }}
-    onkeydown={(e) => {
-      keyboard.keydown(e);
-      handleInlineEditKeyDown(e, handleCancel);
-    }}
-    onkeyup={keyboard.keyup}
-    oncompositionend={keyboard.compositionend}
+    onkeydown={handleKeyDown}
   >
     <TextField
       value={$form.values.title}

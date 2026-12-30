@@ -93,6 +93,8 @@ class ScreenCaptureIT {
     /** One line per capture of a run: name, {@code OK} or {@code FAIL}, milliseconds, message. */
     static final String RESULTS = "results.tsv";
     private static final String OK = "OK";
+    /** The ending of a state that is entered without its automatic move. */
+    private static final String HELD = "@held";
     /** Separates the steps of the keys before a capture: each step writes a screen of its own. */
     private static final String STEP = ";;";
     /** The size of a line that runs without a terminal. */
@@ -277,7 +279,12 @@ class ScreenCaptureIT {
                                  .build())) {
             MockMachine.recordLiveRuntime(runtime);
             for (var state : capture.states()) {
-                runtime.goToState(state);
+                // `state@held` shows a state that moves on by itself: it is entered without its move.
+                if (state.endsWith(HELD)) {
+                    runtime.goToStateHeld(state.substring(0, state.length() - HELD.length()));
+                } else {
+                    runtime.goToState(state);
+                }
             }
             if (capture.piped()) {
                 runPiped(runtime, capture, output);

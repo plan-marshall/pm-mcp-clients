@@ -3,11 +3,12 @@
   import Button from '../../components/Button.svelte';
   import MascotFigure from '../../components/MascotFigure.svelte';
   import WizardFooter from '../../templates/WizardFooter.svelte';
+  import { listRole } from './listRole';
   import type { ScreenProps } from './screens';
 
   /**
-   * The mode screen (`onboard.mode`, `onboard.entry`, `onboard.summary`): the eight steps the
-   * machine goes through, and the two ways to begin.
+   * The mode screen (`onboard.mode`, `onboard.entry`): the eight steps the machine goes through,
+   * and the two ways to begin.
    */
   let { view }: ScreenProps = $props();
 
@@ -21,10 +22,16 @@
     <p class="state-card__summary">
       {$t('web.onboard.entry.intro', { steps: view.machineSteps.length })}
     </p>
+    <!-- A declined consent led back here (the automatic run's): the place stands before its line. -->
+    <div class="state-card__nothing" role="status">
+      {#if view.declinedConsent !== null}
+        <p>{$t('common.consent.nothing_done')}</p>
+      {/if}
+    </div>
   </div>
 
   <div class="steps-start">
-    <ol class="steps-overview list-rows" data-testid="steps-overview">
+    <ol class="steps-overview list-rows" data-testid="steps-overview" {...listRole}>
       {#each view.machineSteps as step (step)}
         <li>
           <strong>{step}. {$t(`onboard.step.${view.stepKey(step)}`)}</strong>
@@ -40,7 +47,7 @@
 
   <WizardFooter class="state-card__actions">
     {#if view.links.length > 0}
-      {#each view.links as { id, isPrimary }}
+      {#each view.links as { id, isPrimary } (id)}
         <Button
           variant={isPrimary ? 'primary' : 'secondary'}
           loading={view.busy}

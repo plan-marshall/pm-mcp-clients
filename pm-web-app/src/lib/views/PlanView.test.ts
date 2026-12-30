@@ -635,7 +635,7 @@ describe('PlanView component', () => {
           title: 'refine',
           kind: 'phase',
           state: 'not_in_plan',
-          prune_reason: 'lane_choice',
+          prune_reason: 'other_lane',
           run_count: 0,
           current_run: 0,
           duration_seconds: 0,
@@ -647,7 +647,7 @@ describe('PlanView component', () => {
           title: 'outline',
           kind: 'phase',
           state: 'not_in_plan',
-          prune_reason: 'lane_choice',
+          prune_reason: 'other_lane',
           run_count: 0,
           current_run: 0,
           duration_seconds: 0,
@@ -662,8 +662,8 @@ describe('PlanView component', () => {
 
     const prunedBox = await screen.findByTestId('not-in-plan-box');
     // The reason reaches the screen as its catalogue word, never as the raw wire value.
-    expect(prunedBox).toHaveTextContent('not in this plan: refine, outline (the land lane)');
-    expect(prunedBox).not.toHaveTextContent('lane_choice');
+    expect(prunedBox).toHaveTextContent('not in this plan: refine, outline (the planning lane this plan did not take)');
+    expect(prunedBox).not.toHaveTextContent('other_lane');
   });
 
   it('does not render an in-page back button (D3)', async () => {
@@ -1400,7 +1400,7 @@ describe('PlanView component', () => {
               run_count: 0,
               current_run: 0,
               duration_seconds: 0,
-              prune_reason: 'unneeded_step',
+              prune_reason: 'plan_default',
               sub_nodes: [],
               leaf_tasks: [prunedTask],
             },
@@ -1416,8 +1416,8 @@ describe('PlanView component', () => {
 
     expect(screen.queryByTestId('select-node-execute.pruned')).not.toBeInTheDocument();
     expect(screen.getByTestId('not-in-plan-box')).toHaveTextContent('removed step');
-    expect(screen.getByTestId('not-in-plan-box')).toHaveTextContent('step not needed');
-    expect(screen.getByTestId('not-in-plan-box')).not.toHaveTextContent('unneeded_step');
+    expect(screen.getByTestId('not-in-plan-box')).toHaveTextContent('a way of working this plan did not choose');
+    expect(screen.getByTestId('not-in-plan-box')).not.toHaveTextContent('plan_default');
 
     const narrative = await screen.findByTestId('node-narrative');
     expect(narrative).not.toHaveTextContent('removed step');
@@ -4815,6 +4815,36 @@ describe('PlanView tab set and column layout (PLAN-55 D2)', () => {
     reportBox(column, 719, 600);
     await tick();
     expect(host).toHaveAttribute('data-layout', 'stacked');
+  });
+
+  it('observes the column once, also across a read of the process (WC-179)', async () => {
+    const getPlanProcess = vi
+      .spyOn(apiClient, 'getPlanProcess')
+      .mockImplementation(async () => ({ ...capturedPlan }));
+    let onEvent: ((event: string, data?: unknown) => void) | undefined;
+    vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
+      onEvent = callback;
+      return () => {};
+    });
+    const observe = vi.spyOn(globalThis.ResizeObserver.prototype, 'observe');
+
+    render(PlanView);
+    await screen.findByTestId('plan-title');
+    const column = screen.getByTestId('object-page-main');
+    const observed = (): number => observe.mock.calls.filter(([target]) => target === column).length;
+    await waitFor(() => expect(observed()).toBe(1));
+
+    // Every event of the runtime reads the process again and replaces the plan the view holds.
+    onEvent?.('activity.changed');
+    await waitFor(() => expect(getPlanProcess).toHaveBeenCalledTimes(2));
+    await tick();
+    await tick();
+
+    // The column is the same element: it is still measured, by the observer it had.
+    expect(observed()).toBe(1);
+    reportBox(column, 720, 600);
+    await tick();
+    expect(screen.getByTestId('plan-panel-host')).toHaveAttribute('data-layout', 'side');
   });
 
   it('lays the changes side by side at a 720 px column and stacked at 719 px', async () => {

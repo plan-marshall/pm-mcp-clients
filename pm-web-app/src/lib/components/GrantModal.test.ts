@@ -8,9 +8,17 @@ describe('GrantModal', () => {
 
     const dialog = screen.getByRole('dialog', { name: 'Read issues of cuioss/cui-http?' });
 
-    expect(within(dialog).getByTestId('grant-once')).toHaveTextContent('this time');
-    expect(within(dialog).getByTestId('grant-project')).toHaveTextContent('for this project');
+    expect(within(dialog).getByTestId('grant-once')).toHaveTextContent('Only this time');
+    expect(within(dialog).getByTestId('grant-project')).toHaveTextContent('For this project');
     expect(within(dialog).getByTestId('grant-no')).toHaveTextContent('No');
+  });
+
+  it('writes every answer with a capital, as every other button is (WR2-340)', () => {
+    render(GrantModal, { props: { open: true, repository: 'cuioss/cui-http' } });
+
+    for (const id of ['grant-once', 'grant-project', 'grant-no']) {
+      expect(screen.getByTestId(id).textContent?.trim()).toMatch(/^\p{Lu}/u);
+    }
   });
 
   it('gives the three answers by the hierarchy, the narrowest grant primary', () => {

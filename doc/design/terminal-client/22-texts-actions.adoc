@@ -371,8 +371,8 @@ the area `operator`:
 |{action} senden? Diese Version kennt die Wirkung nicht.
 
 |`operator.actions.hold.consent_explain`
-|Yes sends the act, and it cannot be taken back; no sends nothing, and {kind, select, epic {the epic} other {the plan}} stays held.
-|Ja sendet die Handlung, und sie lässt sich nicht zurücknehmen; Nein sendet nichts, und {kind, select, epic {das Epic} other {der Plan}} bleibt aufgehalten.
+|Yes sends the act, and it cannot be taken back; no sends nothing, and {kind, select, epic {the epic stays held} landing {the hold stays} other {the plan stays held}}.
+|Ja sendet die Handlung, und sie lässt sich nicht zurücknehmen; Nein sendet nichts, und {kind, select, epic {das Epic bleibt aufgehalten} landing {der Halt bleibt} other {der Plan bleibt aufgehalten}}.
 
 |`operator.actions.hold.goes_on`
 |{plan} goes on with the change

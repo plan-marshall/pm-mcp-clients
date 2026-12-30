@@ -2750,4 +2750,80 @@ describe('EpicView component', () => {
     expect(screen.getByTestId('epic-settings-common-files')).toHaveValue(4);
     expect(screen.getByTestId('epic-settings-scope-value')).toHaveTextContent('2 of 3 at once');
   });
+
+  describe('Decompose again asks for the instruction first (WR2-139)', () => {
+    /** Draws the epic with the act offered and chooses it from the bar's overflow. */
+    async function chooseDecomposeAgain(): Promise<HTMLElement> {
+      vi.spyOn(apiClient, 'getEpicActions').mockResolvedValue({
+        subject_id: 'relay-hardening',
+        subject_kind: 'epic',
+        state: 'running',
+        actions: [
+          { action: 'next', available: true },
+          { action: 'decompose', available: true },
+        ],
+      });
+      vi.spyOn(apiClient, 'getEpicResource').mockResolvedValue(mockResource);
+      render(EpicView);
+      await screen.findByTestId('epic-title');
+      await fireEvent.click(await screen.findByTestId('action-bar-overflow'));
+      await fireEvent.click(within(await screen.findByRole('menu')).getByTestId('action-decompose'));
+      return screen.findByTestId('decompose-again-dialog');
+    }
+
+    it('asks first, stays on the epic, and sends for this epic and its project', async () => {
+      const instruct = vi.spyOn(apiClient, 'instructDecomposition').mockResolvedValue({
+        epic_id: 'relay-hardening',
+        status: 'read_back',
+        revision: 4,
+        workstreams: [],
+        findings: [],
+      });
+
+      const dialog = await chooseDecomposeAgain();
+
+      expect(get(runtimeStore).currentRoute).toBe('epic');
+      expect(instruct).not.toHaveBeenCalled();
+      const field = within(dialog).getByRole('textbox');
+      await fireEvent.input(field, { target: { value: 'split the auth workstream' } });
+      await fireEvent.keyDown(field, { key: 'Enter' });
+      await waitFor(() => expect(get(runtimeStore).currentRoute).toBe('decomposition'));
+      expect(instruct).toHaveBeenCalledWith(
+        'pm-mcp-clients',
+        'relay-hardening',
+        expect.objectContaining({ instruction: 'split the auth workstream' }),
+      );
+    });
+
+    it('takes the question away with the epic it was asked for, and its late answer opens nothing', async () => {
+      let answer: (() => void) | undefined;
+      vi.spyOn(apiClient, 'instructDecomposition').mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            answer = () =>
+              resolve({
+                epic_id: 'relay-hardening',
+                status: 'read_back',
+                revision: 4,
+                workstreams: [],
+                findings: [],
+              });
+          }),
+      );
+      const dialog = await chooseDecomposeAgain();
+      const field = within(dialog).getByRole('textbox');
+      await fireEvent.input(field, { target: { value: 'split the auth workstream' } });
+      await fireEvent.keyDown(field, { key: 'Enter' });
+      await waitFor(() => expect(answer).toBeDefined());
+
+      runtimeStore.update((state) => ({ ...state, selectedEpicId: 'relay-v2' }));
+
+      await waitFor(() => expect(screen.queryByTestId('decompose-again-dialog')).toBeNull());
+      answer?.();
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(get(runtimeStore).currentRoute).toBe('epic');
+      expect(get(runtimeStore).selectedEpicId).toBe('relay-v2');
+    });
+  });
 });

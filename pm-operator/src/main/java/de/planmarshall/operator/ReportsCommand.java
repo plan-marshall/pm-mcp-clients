@@ -501,9 +501,12 @@ public final class ReportsCommand implements Callable<Integer> {
                 err.flush();
                 return 1;
             }
-            // The detail is read in the same act as the report
-            markRead(safeId);
-            return PmOperator.execute(context, out, err, args.toArray(new String[0]));
+            // The report is read once its detail was shown: a detail the runtime refuses leaves it unread.
+            int shown = PmOperator.execute(context, out, err, args.toArray(new String[0]));
+            if (shown == 0) {
+                markRead(safeId);
+            }
+            return shown;
         }
 
         /**

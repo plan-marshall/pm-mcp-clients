@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { get } from 'svelte/store';
-import { navigationEpochOf, runtimeStore } from './runtime';
+import { navigateTo, navigationEpochOf, runtimeStore } from './runtime';
 import { openStartEntry, openStartWork } from './start';
 import { makeRuntimeState } from '../test/runtimeState';
 
@@ -27,6 +27,34 @@ describe('opening the start screen', () => {
       startEntryId: null,
       startKind: expected,
     });
+  });
+
+  it('starts a plan where the start is addressed by its project and names no kind, whatever was started last', () => {
+    // Arrange: an epic was started, and its entry is open
+    openStartWork('pm-mcp-clients', 'epic');
+    runtimeStore.update((state) => ({ ...state, startEntryId: 'ent-1', startKind: 'epic' }));
+
+    // Act
+    navigateTo('start', { projectId: 'pm-mcp-clients' });
+
+    // Assert
+    expect(get(runtimeStore)).toMatchObject({
+      currentRoute: 'start',
+      startProjectId: 'pm-mcp-clients',
+      startEntryId: null,
+      startKind: 'plan',
+    });
+  });
+
+  it('keeps the kind of the entry an address names', () => {
+    // Arrange
+    runtimeStore.update((state) => ({ ...state, startKind: 'epic' }));
+
+    // Act
+    openStartEntry('ent-7', 'pm-mcp-clients');
+
+    // Assert
+    expect(get(runtimeStore).startKind).toBe('epic');
   });
 
   it.each([

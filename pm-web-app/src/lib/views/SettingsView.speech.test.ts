@@ -112,6 +112,8 @@ describe('the speech role in the machine settings', () => {
 
     await fireEvent.click(screen.getByRole('tab', { name: 'Consents' }));
     await fireEvent.click(await screen.findByTestId('withdraw-transcribe_browser'));
+    // The question in place: withdrawing is its second act.
+    await fireEvent.click(screen.getByTestId('withdraw-confirm-transcribe_browser'));
     await waitFor(() =>
       expect(withdrawSpy).toHaveBeenCalledWith('consent:transcribe_browser', null, 4),
     );
