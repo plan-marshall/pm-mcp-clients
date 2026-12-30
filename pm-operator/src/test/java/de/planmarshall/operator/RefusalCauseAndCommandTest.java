@@ -558,6 +558,21 @@ class RefusalCauseAndCommandTest {
         }
 
         @Test
+        @DisplayName("a refusal a verb renders itself names its commands as they are typed in the console (R2-N3)")
+        void consoleFixOfAVerbsOwnRender() throws Exception {
+            var code = "x_" + word();
+            serve((_, response) -> response.send(404, null, "{\"error\":\"" + code + "\"}"));
+
+            executeTyping("plan " + word() + " --print\nexit\n", ENGLISH);
+
+            assertAll(
+                                () -> assertTrue(TestText.unwrapped(outText()).contains(
+                                                    "pm-operator --version and status show both versions"), outText()),
+                                () -> assertFalse(TestText.unwrapped(outText()).contains("pm-operator status show"), outText())
+            );
+        }
+
+        @Test
         @DisplayName("epic <unknown> names the epic and the command that lists the epics (CR2-159)")
         void unknownEpicIsNamed() throws Exception {
             serveNotFound();
