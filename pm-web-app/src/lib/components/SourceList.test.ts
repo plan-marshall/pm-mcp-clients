@@ -1,7 +1,9 @@
 import { describe, it, expect, vi } from 'vitest';
 import path from 'node:path';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
+import { get } from 'svelte/store';
 import SourceList from './SourceList.svelte';
+import { messagesStore } from '../i18n';
 import { ruleOf, stylesheetOf } from '../test/stylesheet';
 import { source } from '../test/startFixtures';
 
@@ -380,6 +382,31 @@ describe('SourceList', () => {
       expect(onUnsentChange).toHaveBeenLastCalledWith(false);
     });
 
+    it('keeps the form, the reason and its report where the acceptance failed', async () => {
+      const onUnsentChange = vi.fn();
+      const onAccept = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+      render(SourceList, { props: { sources: waiting, offers: [], onAccept, onUnsentChange } });
+
+      await fireEvent.click(screen.getByTestId('accept-src-u'));
+      await fireEvent.input(screen.getByTestId('accept-reason-src-u'), {
+        target: { value: 'read as data' },
+      });
+      await fireEvent.submit(screen.getByTestId('accept-form-src-u'));
+
+      await waitFor(() => expect(onAccept).toHaveBeenCalledWith('src-u', 'read as data'));
+      await waitFor(() =>
+        expect(screen.getByTestId('accept-confirm-src-u')).not.toHaveClass('btn--loading'),
+      );
+      expect(screen.getByTestId('accept-reason-src-u')).toHaveValue('read as data');
+      expect(onUnsentChange.mock.calls).toEqual([[true]]);
+
+      // The same reason is sent again, and the form closes once the act succeeded.
+      await fireEvent.submit(screen.getByTestId('accept-form-src-u'));
+      await waitFor(() => expect(screen.queryByTestId('accept-form-src-u')).toBeNull());
+      expect(onAccept).toHaveBeenCalledTimes(2);
+      expect(onUnsentChange.mock.calls).toEqual([[true], [false]]);
+    });
+
     it('accepts with Enter in the field, and never without a reason', async () => {
       const onAccept = vi.fn();
       render(SourceList, { props: { sources: waiting, offers: [], onAccept } });
@@ -449,6 +476,28 @@ describe('SourceList', () => {
       const reason = screen.getByTestId('source-chat').nextElementSibling;
       expect(reason).toHaveTextContent(words);
       expect(reason).not.toHaveTextContent(code);
+    });
+
+    it('says the reason of a closed chat once its sentence arrives with a pack loaded later', async () => {
+      const code = 'a_code_of_tomorrow';
+      const before = get(messagesStore);
+      render(SourceList, {
+        props: { sources: [], offers, chatAvailable: false, chatDisabledReason: code },
+      });
+      const reason = screen.getByTestId('source-chat').nextElementSibling;
+      expect(reason).toHaveTextContent('the runtime names a reason this version');
+
+      try {
+        messagesStore.set({ ...before, [`start.chat.disabled.${code}`]: 'the role is on its way' });
+
+        await waitFor(() =>
+          expect(screen.getByTestId('source-chat').nextElementSibling).toHaveTextContent(
+            'the role is on its way',
+          ),
+        );
+      } finally {
+        messagesStore.set(before);
+      }
     });
 
     it('shows under the grey "+ Local changes" why, with the landing in plain words and the way to the project’s settings (WR2-173)', async () => {

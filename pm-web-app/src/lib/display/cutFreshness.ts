@@ -2,10 +2,12 @@ import type { EpicDecomposition } from '../api/client';
 
 /**
  * Whether two cuts hold the same plans: the same workstreams in the same order, each with the same
- * plans, and each plan with what a person reads of it (title, objective, surface, dependencies).
- * The state of the cut and of a plan, the findings and the revision are left out, because a check
- * changes them without changing what was cut. A page that commits on a person's word compares the
- * cut it showed at that word with the cut the check brought.
+ * plans, and each plan with what a person reads of it: title, objective, surface, dependencies,
+ * and whether it is dropped or locked, which its card says. The state of the cut, the findings and
+ * the revision are left out, because a check rebuilds them without changing what was cut; a
+ * plan's other change marks (`unchanged`, `changed`, `new`) are left out as well, because they
+ * say how the plan came to be as it reads, not what it is. A page that commits on a person's word
+ * compares the cut it showed at that word with the cut the check brought.
  *
  * @param shown the cut the person saw
  * @param checked the cut an answer brought
@@ -28,6 +30,8 @@ function plansOf(cut: EpicDecomposition): string {
         plan.objective ?? '',
         plan.expected_surface,
         plan.dependencies,
+        plan.status === 'dropped',
+        plan.status === 'locked',
       ]),
     ]),
   );

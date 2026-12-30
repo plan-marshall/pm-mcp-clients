@@ -904,7 +904,9 @@ class StartRegistryTest {
             assertAll(
                     () -> assertEquals(issueTitle, refused.ready().title(), "the refused step still proposes"),
                     () -> assertEquals(described, ready.title(),
-                            "a title the ready step proposed is not the work's own after a refusal"));
+                            "a title the ready step proposed is not the work's own after a refusal"),
+                    () -> assertEquals(described, ready.planId(),
+                            "the id nobody typed follows the proposed title"));
         }
 
         @Test

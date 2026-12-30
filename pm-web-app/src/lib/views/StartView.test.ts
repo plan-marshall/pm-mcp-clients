@@ -557,6 +557,84 @@ describe('StartView', () => {
         await vi.waitFor(() => expect(leavingAsks()).toBe(false));
       });
 
+      it('keeps the reason of an accept that failed, and still asks', async () => {
+        arrangeOpen(
+          sources({
+            kind_offers: offersFor('plan'),
+            sources: [
+              source({
+                source_id: 'src-pr-1',
+                kind: 'pull_request',
+                reference: 'https://github.com/plan-marshall/pm-mcp-clients/pull/214',
+                state: 'flagged',
+                trust: 'untrusted',
+                verdict: 'flagged',
+              }),
+            ],
+          }),
+        );
+        const act = vi.spyOn(apiClient, 'actEntry').mockRejectedValue(new ClientError('timeout'));
+        render(StartView, { projectId: PROJECT, kind: 'plan' });
+        await screen.findByTestId('source-list');
+        await fireEvent.click(await screen.findByTestId('accept-src-pr-1'));
+        await fireEvent.input(screen.getByTestId('accept-reason-src-pr-1'), {
+          target: { value: 'read as data' },
+        });
+
+        await fireEvent.click(screen.getByTestId('accept-confirm-src-pr-1'));
+        await vi.waitFor(() =>
+          expect(act).toHaveBeenCalledWith('ent-3f9a2c41', 'accept:src-pr-1', {
+            reason: 'read as data',
+          }),
+        );
+        await vi.waitFor(() =>
+          expect(screen.getByTestId('accept-confirm-src-pr-1')).not.toBeDisabled(),
+        );
+
+        expect(screen.getByTestId('accept-reason-src-pr-1')).toHaveValue('read as data');
+        expect(leavingAsks()).toBe(true);
+      });
+
+      it.each([
+        ['issue', 'issue-input', 'issue-submit'],
+        ['pull_request', 'pr-input', 'pr-submit'],
+      ])(
+        'holds the reference of a %s still while it is sent, asks nothing then, and forgets it once added',
+        async (kind, input, submit) => {
+          arrangeOpen();
+          vi.spyOn(apiClient, 'getProjectExplorer').mockResolvedValue(
+            explorerWith('plan-marshall/pm-mcp-clients'),
+          );
+          let answer: (value: ReturnType<typeof sources>) => void = () => {};
+          const act = vi.spyOn(apiClient, 'actEntry').mockReturnValue(
+            new Promise<ReturnType<typeof sources>>((resolve) => {
+              answer = resolve;
+            }),
+          );
+          render(StartView, { projectId: PROJECT, kind: 'plan' });
+          await screen.findByTestId('source-list');
+          await pickSource(kind);
+          await fireEvent.input(screen.getByTestId(input), { target: { value: '#212' } });
+          await vi.waitFor(() => expect(screen.getByTestId(submit)).not.toBeDisabled());
+          expect(leavingAsks()).toBe(true);
+
+          await fireEvent.click(screen.getByTestId(submit));
+          await vi.waitFor(() => expect(act).toHaveBeenCalledTimes(1));
+
+          // Under way: the text is being sent, so it cannot be changed and leaving loses nothing.
+          expect(screen.getByTestId(input)).toHaveAttribute('readonly');
+          expect(leavingAsks()).toBe(false);
+
+          answer(sources());
+          await vi.waitFor(() => expect(screen.queryByTestId(input)).toBeNull());
+
+          // The form of the kind opens empty the next time.
+          await pickSource(kind);
+          expect(await screen.findByTestId(input)).toHaveValue('');
+          expect(leavingAsks()).toBe(false);
+        },
+      );
+
       it('asks before a typed reference is lost, and not once its form was left', async () => {
         arrangeOpen();
         render(StartView, { projectId: PROJECT, kind: 'plan' });
@@ -3115,6 +3193,24 @@ describe('the identity mark of an epic’s start', () => {
     expect(leavingAsks()).toBe(false);
 
     await fireEvent.input(lettersField('ready-mark-field'), { target: { value: 'RX' } });
+
+    await vi.waitFor(() => expect(leavingAsks()).toBe(true));
+  });
+
+  it('asks before a colour of the mark the person picked is lost', async () => {
+    arrangeReady();
+    render(StartView, { projectId: PROJECT, kind: 'epic' });
+    await vi.waitFor(() => expect(lettersField('ready-mark-field')).toHaveValue('RH'));
+    const leavingAsks = (): boolean => {
+      const leaving = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(leaving);
+      return leaving.defaultPrevented;
+    };
+    expect(leavingAsks()).toBe(false);
+    const colours = within(screen.getByTestId('ready-mark-field')).getAllByRole('radio');
+    const other = colours.find((colour) => !(colour as HTMLInputElement).checked) as HTMLElement;
+
+    await fireEvent.click(other);
 
     await vi.waitFor(() => expect(leavingAsks()).toBe(true));
   });

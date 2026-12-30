@@ -1203,14 +1203,22 @@ final class StartRegistry {
         var typed = title != null && !title.isBlank();
         var nameBefore = entry.title;
         var givenBefore = entry.titleGiven;
+        var idBefore = entry.planId;
         // The work is named by what the operator typed, else by what the ready step proposed.
         entry.title = typed ? title.strip() : workTitle(entry);
         entry.titleGiven = true;
         var argument = entry.kind.epic() ? StartStateResource.ARG_EPIC_SLUG : StartStateResource.ARG_PLAN_SLUG;
-        entry.planId = createdId(entry, JsonTree.string(body, argument));
+        var typedId = JsonTree.string(body, argument);
+        entry.planId = createdId(entry, typedId);
         entry.state = STATE_READY;
-        if (entry.createRefusal != null) {
-            refuseCreation(entry, entry.createRefusal);
+        var refusal = entry.createRefusal;
+        if (refusal != null) {
+            refuseCreation(entry, refusal);
+            if ((typedId == null || typedId.isBlank()) && refusal != CommitRefusalReason.PLAN_ID_TAKEN) {
+                // An id nobody typed is derived again, so it follows the title the step proposes;
+                // a taken id was replaced by the free one on purpose.
+                entry.planId = idBefore;
+            }
             if (!typed) {
                 // A title the step only proposed stays a proposal: nothing was created under it, so
                 // another first source names the work again.

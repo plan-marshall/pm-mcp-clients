@@ -30,7 +30,7 @@ describe('which cut replaces the one a page shows', () => {
     expect(order.judge(null, cut(1), order.sent())).toBe('replace');
   });
 
-  it('offers the rule of the revisions through the order alone', async () => {
+  it('offers the order and the comparison of the plans, and no rule beside them', async () => {
     expect(Object.keys(await import('./cutFreshness')).sort()).toEqual([
       'createCutOrder',
       'sameCutPlans',
@@ -113,7 +113,7 @@ describe('whether two cuts hold the same plans', () => {
     };
   }
 
-  it('takes a check for the same plans: the state, the findings and the revision are the check’s', () => {
+  it('takes a check for the same plans: the cut’s state, the findings and the revision are the check’s, and a change mark is no dropping', () => {
     const checked = planned(
       { status: 'changed' },
       {
@@ -140,6 +140,8 @@ describe('whether two cuts hold the same plans', () => {
       other: planned({}, { workstreams: [{ ...planned().workstreams[0], name: 'Cursors' }] }),
     },
     { name: 'another epic', other: planned({}, { epic_id: 'other' }) },
+    { name: 'a plan now dropped', other: planned({ status: 'dropped' }) },
+    { name: 'a plan now locked', other: planned({ status: 'locked' }) },
   ])('tells $name apart', ({ other }) => {
     expect(sameCutPlans(planned(), other)).toBe(false);
   });

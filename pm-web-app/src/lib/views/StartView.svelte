@@ -373,14 +373,15 @@
 
   /**
    * Whether a form of the page holds text that was typed and not sent: a description, a reference
-   * of an open form, the reason for accepting a source, or a title, an id or the mark at ② Ready. Leaving then asks first; the entry and its sources
-   * wait in the runtime and are never what would be lost.
+   * of an open form, the reason for accepting a source, or a title, an id or the mark at ② Ready.
+   * A reference whose add is under way is being sent and is not counted. Leaving then asks first;
+   * the entry and its sources wait in the runtime and are never what would be lost.
    */
   $: typedAndNotSent =
     (step === 'sources' &&
       (descriptionText.trim().length > 0 ||
-        (issueOpen && issueReference.trim().length > 0) ||
-        (prOpen && prReference.trim().length > 0) ||
+        (issueOpen && !issueSubmitting && issueReference.trim().length > 0) ||
+        (prOpen && !prSubmitting && prReference.trim().length > 0) ||
         acceptReasonTyped)) ||
     (step === 'ready' && readyTouched);
 
@@ -1055,8 +1056,18 @@
     await act(`retry:${sourceId}`);
   }
 
-  async function acceptSource(sourceId: string, reason: string): Promise<void> {
-    await act(`accept:${sourceId}`, { reason });
+  /**
+   * Accepts a flagged or an unscreened source with the person's reason.
+   *
+   * @param sourceId the source
+   * @param reason the reason typed for it
+   * @returns whether the source is accepted now: `false` where the act failed or the entry it
+   *   answered with still holds the source unaccepted, so the list keeps the reason in its form
+   */
+  async function acceptSource(sourceId: string, reason: string): Promise<boolean> {
+    const result = await act(`accept:${sourceId}`, { reason });
+    const accepted = result?.entry?.sources.find((source) => source.source_id === sourceId);
+    return accepted !== undefined && acceptedSource(accepted);
   }
 
   async function continueToReady(): Promise<void> {
@@ -1160,9 +1171,19 @@
 
   async function addIssue(reference: string): Promise<void> {
     issueError = '';
-    // The form goes once the issue is in the entry: after an act that failed it stays with its
-    // reference, which leaving then still asks about.
-    if (await act('add_issue', { reference })) issueOpen = false;
+    // While the act is under way the reference is being sent: its field is held still, and leaving
+    // asks nothing about it.
+    issueSubmitting = true;
+    try {
+      // The form goes once the issue is in the entry, and its reference with it; after an act that
+      // failed it stays with its reference, which leaving then asks about again.
+      if (await act('add_issue', { reference })) {
+        issueOpen = false;
+        issueReference = '';
+      }
+    } finally {
+      issueSubmitting = false;
+    }
   }
 
   function refuseGrant(): void {
@@ -1202,7 +1223,10 @@
       }
       // The form goes once the pull request is in the entry: after an act that failed it stays
       // with its reference, which leaving then still asks about.
-      if (await act('add_pull_request', { reference: parsed.url })) prOpen = false;
+      if (await act('add_pull_request', { reference: parsed.url })) {
+        prOpen = false;
+        prReference = '';
+      }
     } finally {
       prSubmitting = false;
     }
@@ -1976,6 +2000,7 @@
               bind:value={issueReference}
               hint={issueHint}
               error={issueError}
+              readonly={issueSubmitting}
               testid="issue-input"
             />
             <div class="start-view__actions">
@@ -2013,6 +2038,7 @@
               label={$t('start.pr.field')}
               bind:value={prReference}
               error={prError}
+              readonly={prSubmitting}
               testid="pr-input"
             />
             <div class="start-view__actions">

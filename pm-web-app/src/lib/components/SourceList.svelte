@@ -33,7 +33,14 @@
   export let onAdd: (kind: string) => void = () => {};
   export let onRemove: (sourceId: string) => void = () => {};
   export let onRetry: (sourceId: string) => void = () => {};
-  export let onAccept: (sourceId: string, reason: string) => void = () => {};
+  /**
+   * Accepts a source with the operator's reason. An answer of `false` says that the act failed: the
+   * form then stays with what was typed. No answer counts as done.
+   */
+  export let onAccept: (
+    sourceId: string,
+    reason: string,
+  ) => Promise<boolean | void> | boolean | void = () => {};
   /**
    * Told when the reason of an acceptance goes from empty to typed and back, and that none is left
    * once its form is sent, left or gone: text the page that holds the list guards before it is left.
@@ -79,12 +86,11 @@
    * The sentence of the closed chat: the served reason is a code, never a key of the catalogue, and
    * without one the start's own guard is the reason.
    */
-  $: chatReasonKey = chatDisabledReason
-    ? chatDisabledReasonKey(chatDisabledReason)
-    : 'start.chat.waits';
+  $: chatReason = sayChatReason($t, chatDisabledReason);
 
   let acceptSourceId = '';
   let acceptReason = '';
+  let accepting = false;
   let unsent = false;
 
   // The form of a source that left the list closes with it, and its text with the form.
@@ -95,6 +101,15 @@
   $: reportUnsent(acceptReason.trim() !== '');
 
   onDestroy(() => reportUnsent(false));
+
+  /**
+   * @param say the catalogue as it is now: a sentence that arrives with a pack loaded later is
+   *   said from then on
+   * @param reason the served reason of the closed chat
+   */
+  function sayChatReason(say: (key: string) => string, reason: string): string {
+    return say(reason ? chatDisabledReasonKey(reason) : 'start.chat.waits');
+  }
 
   function reportUnsent(hasText: boolean): void {
     if (hasText === unsent) return;
@@ -178,11 +193,24 @@
     trigger?.focus();
   }
 
-  function confirmAccept(): void {
-    if (!acceptSourceId || !acceptReason.trim()) return;
-    onAccept(acceptSourceId, acceptReason.trim());
-    acceptSourceId = '';
-    acceptReason = '';
+  /** Sends the acceptance; the form and its reason stay until the act succeeded. */
+  async function confirmAccept(): Promise<void> {
+    const sourceId = acceptSourceId;
+    const reason = acceptReason.trim();
+    if (!sourceId || !reason || accepting) return;
+    accepting = true;
+    let accepted = false;
+    try {
+      accepted = (await onAccept(sourceId, reason)) !== false;
+    } catch {
+      // The caller says the failure; the form stays, so the reason can be sent again.
+    } finally {
+      accepting = false;
+    }
+    if (accepted && acceptSourceId === sourceId) {
+      acceptSourceId = '';
+      acceptReason = '';
+    }
   }
 
   /**
@@ -342,6 +370,7 @@
                 disabledReason={acceptReason.trim()
                   ? undefined
                   : $t('common.field.reason_required')}
+                loading={accepting}
               >
                 {acceptLabel(source)}
               </Button>
@@ -392,7 +421,7 @@
       variant="secondary"
       data-testid="source-chat"
       disabled={!chatAvailable || busy}
-      disabledReason={chatAvailable ? undefined : $t(chatReasonKey)}
+      disabledReason={chatAvailable ? undefined : chatReason}
       on:click={onChat}
     >
       {$t('start.sources.chat')}

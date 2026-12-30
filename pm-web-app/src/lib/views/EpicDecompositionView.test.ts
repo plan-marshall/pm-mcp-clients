@@ -1815,6 +1815,34 @@ describe('EpicDecompositionView', () => {
       expect(screen.queryByTestId('decomposition-committed')).toBeNull();
     });
 
+    it('commits nothing where the check of Agree brings the same revision with a plan dropped meanwhile', async () => {
+      const passing = cut({ status: 'review', findings: [] });
+      const withDropped = cut({
+        status: 'review',
+        findings: [],
+        workstreams: passing.workstreams.map((workstream) => ({
+          ...workstream,
+          staged_plans: workstream.staged_plans.map((plan) =>
+            plan.plan_id === 'relay-auth-v2' ? { ...plan, status: 'dropped' } : plan,
+          ),
+        })),
+      });
+      vi.spyOn(apiClient, 'getDecomposition').mockResolvedValue(passing);
+      vi.spyOn(apiClient, 'checkDecomposition').mockResolvedValue(withDropped);
+      const commit = vi.spyOn(apiClient, 'commitDecomposition');
+      render(EpicDecompositionView);
+      const agree = await screen.findByTestId('agree-commit');
+      await vi.waitFor(() => expect(agree).not.toBeDisabled());
+
+      await fireEvent.click(agree);
+
+      expect(await screen.findByTestId('decomposition-agree-changed')).toHaveTextContent(
+        'The draft changed while you agreed. Read it and agree again.',
+      );
+      expect(screen.getByTestId('plan-status-relay-auth-v2')).toHaveTextContent('dropped');
+      expect(commit).not.toHaveBeenCalled();
+    });
+
     it('takes the line about the changed draft away when the page is given another epic', async () => {
       let deliver: ((event: string, data: unknown) => void) | undefined;
       vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
