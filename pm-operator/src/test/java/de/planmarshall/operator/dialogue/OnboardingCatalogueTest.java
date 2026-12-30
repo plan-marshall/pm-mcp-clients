@@ -87,7 +87,7 @@ class OnboardingCatalogueTest {
                     for (var locale : LOCALES) {
                         if (!MessageCatalogue.hasKey(locale, "onboard.field." + param)
                                             && !MessageCatalogue.hasKey(locale,
-                                                                "onboard.field." + param.replace('_', '-'))) {
+                                            "onboard.field." + param.replace('_', '-'))) {
                             missing.add(locale + ": " + scenario + " " + state.getKey() + " -> " + param);
                         }
                     }
@@ -115,7 +115,7 @@ class OnboardingCatalogueTest {
             var taken = link != null ? JsonTree.object(link, "params") : null;
             if (taken == null
                                 || "roles.speech".equals(stateId)
-                                                    && SpeechDialogue.LINK_ALLOW.equals(JsonTree.string(link, "id"))) {
+                                && SpeechDialogue.LINK_ALLOW.equals(JsonTree.string(link, "id"))) {
                 continue;
             }
             params.addAll(taken.keySet());

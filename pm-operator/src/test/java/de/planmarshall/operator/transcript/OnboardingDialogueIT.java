@@ -51,28 +51,28 @@ class OnboardingDialogueIT {
      */
     private static List<GuidedStep> guidedPath(String token) {
         return List.of(
-                        new GuidedStep("Choose your languages", "\n"),
-                        new GuidedStep("Look for harnesses on this machine?", "\n2\n1\n"),
-                        new GuidedStep("Choose the harnesses to enrol", "y\n"),
-                        new GuidedStep("Check whether the 2 chosen harnesses are logged in?", "\n"),
-                        new GuidedStep("Enrol 2 harnesses", "y\n"),
-                        new GuidedStep("Ask the harnesses for their models, and a model for advice?", "\n"),
-                        new GuidedStep("Choose the models plans may use", "y\n"),
-                        new GuidedStep("Give every role a harness and a model", "\n1 2\n"),
-                        new GuidedStep("Where this machine keeps its tokens", "\n"),
-                        new GuidedStep("Check the macOS Keychain with a test entry?", "\n"),
-                        new GuidedStep("Look for CLI tools and stored tokens?", "y\n"),
-                        new GuidedStep("Choose what this machine works with", "y\n"),
-                        // Enter takes the act, and Enter again the providers it marks: both available ones.
-                        new GuidedStep("SonarCloud needs a token", "\n\n"),
-                        // The state has one act and no way past it: Enter takes the act, which asks
-                        // for the token with the echo off, and the token leads to the consent.
-                        new GuidedStep("Token (not shown while you type)", "\n"),
-                        new GuidedStep("Check the providers with their tokens?", token + "\n"),
-                        new GuidedStep("Check the providers with their tokens?", "y\n"),
-                        new GuidedStep("How plans run on this machine", "\n"),
-                        new GuidedStep("Review the setup of this machine", "\n"),
-                        new GuidedStep("This machine is ready", "\n"));
+                            new GuidedStep("Choose your languages", "\n"),
+                            new GuidedStep("Look for harnesses on this machine?", "\n2\n1\n"),
+                            new GuidedStep("Choose the harnesses to enrol", "y\n"),
+                            new GuidedStep("Check whether the 2 chosen harnesses are logged in?", "\n"),
+                            new GuidedStep("Enrol 2 harnesses", "y\n"),
+                            new GuidedStep("Ask the harnesses for their models, and a model for advice?", "\n"),
+                            new GuidedStep("Choose the models plans may use", "y\n"),
+                            new GuidedStep("Give every role a harness and a model", "\n1 2\n"),
+                            new GuidedStep("Where this machine keeps its tokens", "\n"),
+                            new GuidedStep("Check the macOS Keychain with a test entry?", "\n"),
+                            new GuidedStep("Look for CLI tools and stored tokens?", "y\n"),
+                            new GuidedStep("Choose what this machine works with", "y\n"),
+                            // Enter takes the act, and Enter again the providers it marks: both available ones.
+                            new GuidedStep("SonarCloud needs a token", "\n\n"),
+                            // The state has one act and no way past it: Enter takes the act, which asks
+                            // for the token with the echo off, and the token leads to the consent.
+                            new GuidedStep("Token (not shown while you type)", "\n"),
+                            new GuidedStep("Check the providers with their tokens?", token + "\n"),
+                            new GuidedStep("Check the providers with their tokens?", "y\n"),
+                            new GuidedStep("How plans run on this machine", "\n"),
+                            new GuidedStep("Review the setup of this machine", "\n"),
+                            new GuidedStep("This machine is ready", "\n"));
     }
 
     /**

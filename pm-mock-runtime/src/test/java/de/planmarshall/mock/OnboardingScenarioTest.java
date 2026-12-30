@@ -1225,9 +1225,9 @@ class OnboardingScenarioTest {
 
         @ParameterizedTest
         @ValueSource(strings = {
-            "{\"link\":\"set\",\"providers\":[{\"provider\":\"github\",\"variant\":\"gh\"}]}",
-            // The terminal names the chosen providers by their ids alone.
-            "{\"link\":\"set\",\"providers\":[\"github\"]}"})
+                "{\"link\":\"set\",\"providers\":[{\"provider\":\"github\",\"variant\":\"gh\"}]}",
+                // The terminal names the chosen providers by their ids alone.
+                "{\"link\":\"set\",\"providers\":[\"github\"]}"})
         @DisplayName("providers.select goes on past the token state when no chosen provider lacks its token")
         void shouldPassTheTokenStateWithoutAProviderThatNeedsOne(String body) throws Exception {
             try (var runtime = MockRuntime.start(StandardScenarios.ONBOARDING)) {
@@ -1257,10 +1257,10 @@ class OnboardingScenarioTest {
 
         @ParameterizedTest
         @ValueSource(strings = {
-            "{\"link\":\"set\",\"providers\":[{\"provider\":\"github\",\"variant\":\"gh\"},"
-                    + "{\"provider\":\"sonar\",\"variant\":\"native\"}]}",
-            "{\"link\":\"set\",\"providers\":[\"sonar\"]}",
-            "{\"link\":\"set\"}"})
+                "{\"link\":\"set\",\"providers\":[{\"provider\":\"github\",\"variant\":\"gh\"},"
+                        + "{\"provider\":\"sonar\",\"variant\":\"native\"}]}",
+                "{\"link\":\"set\",\"providers\":[\"sonar\"]}",
+                "{\"link\":\"set\"}"})
         @DisplayName("providers.select asks for the token of a chosen provider that lacks it, and where the step names no list")
         void shouldAskForTheTokenOfAChosenProvider(String body) throws Exception {
             try (var runtime = MockRuntime.start(StandardScenarios.ONBOARDING)) {
