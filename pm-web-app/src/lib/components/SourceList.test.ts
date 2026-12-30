@@ -339,6 +339,47 @@ describe('SourceList', () => {
       expect(screen.getByTestId('accept-reason-src-f')).toHaveValue('');
     });
 
+    it('says when a reason is typed and not sent, and when it is gone again', async () => {
+      const onUnsentChange = vi.fn();
+      const view = render(SourceList, {
+        props: { sources: waiting, offers: [], onAccept: vi.fn(), onUnsentChange },
+      });
+      const type = (id: string, value: string) =>
+        fireEvent.input(screen.getByTestId(`accept-reason-${id}`), { target: { value } });
+
+      // Opening the form is no text yet.
+      await fireEvent.click(screen.getByTestId('accept-src-u'));
+      expect(onUnsentChange).not.toHaveBeenCalled();
+
+      // Typed, more typed (no second word), emptied.
+      await type('src-u', 'read');
+      await type('src-u', 'read as data');
+      expect(onUnsentChange.mock.calls).toEqual([[true]]);
+      await type('src-u', '');
+      expect(onUnsentChange.mock.calls).toEqual([[true], [false]]);
+
+      // Typed and left with Cancel.
+      await type('src-u', 'read as data');
+      await fireEvent.click(screen.getByTestId('accept-cancel-src-u'));
+      await waitFor(() =>
+        expect(onUnsentChange.mock.calls).toEqual([[true], [false], [true], [false]]),
+      );
+
+      // Typed and sent.
+      await fireEvent.click(screen.getByTestId('accept-src-f'));
+      await type('src-f', 'read as data');
+      await fireEvent.submit(screen.getByTestId('accept-form-src-f'));
+      await waitFor(() => expect(onUnsentChange).toHaveBeenCalledTimes(6));
+      expect(onUnsentChange).toHaveBeenLastCalledWith(false);
+
+      // Typed, and the source leaves the list: the form closes with it.
+      await fireEvent.click(screen.getByTestId('accept-src-u'));
+      await type('src-u', 'read as data');
+      await view.rerender({ sources: waiting.filter((one) => one.source_id !== 'src-u') });
+      await waitFor(() => expect(onUnsentChange).toHaveBeenCalledTimes(8));
+      expect(onUnsentChange).toHaveBeenLastCalledWith(false);
+    });
+
     it('accepts with Enter in the field, and never without a reason', async () => {
       const onAccept = vi.fn();
       render(SourceList, { props: { sources: waiting, offers: [], onAccept } });

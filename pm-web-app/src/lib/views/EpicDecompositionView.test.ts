@@ -1775,6 +1775,46 @@ describe('EpicDecompositionView', () => {
       expect(screen.queryByTestId('decomposition-agree-changed')).toBeNull();
     });
 
+    it('commits nothing and shows the checked draft where the check of Agree brings other plans than the page showed', async () => {
+      const passing = cut({ status: 'review', findings: [] });
+      const recut = cut({
+        status: 'review',
+        findings: [],
+        revision: 4,
+        workstreams: [
+          {
+            id: 'WS-9',
+            name: 'Everything at once',
+            order: 1,
+            staged_plans: [
+              {
+                plan_id: 'relay-all-in-one',
+                title: 'relay-all-in-one',
+                expected_surface: ['pm-relay/src'],
+                dependencies: [],
+                status: 'new',
+              },
+            ],
+          },
+        ],
+      });
+      vi.spyOn(apiClient, 'getDecomposition').mockResolvedValue(passing);
+      vi.spyOn(apiClient, 'checkDecomposition').mockResolvedValue(recut);
+      const commit = vi.spyOn(apiClient, 'commitDecomposition');
+      render(EpicDecompositionView);
+      const agree = await screen.findByTestId('agree-commit');
+      await vi.waitFor(() => expect(agree).not.toBeDisabled());
+
+      await fireEvent.click(agree);
+
+      expect(await screen.findByTestId('decomposition-agree-changed')).toHaveTextContent(
+        'The draft changed while you agreed. Read it and agree again.',
+      );
+      expect(screen.getByTestId('workstream-WS-9')).toHaveTextContent('relay-all-in-one');
+      expect(commit).not.toHaveBeenCalled();
+      expect(screen.queryByTestId('decomposition-committed')).toBeNull();
+    });
+
     it('takes the line about the changed draft away when the page is given another epic', async () => {
       let deliver: ((event: string, data: unknown) => void) | undefined;
       vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
@@ -1807,6 +1847,39 @@ describe('EpicDecompositionView', () => {
         expect(screen.queryByTestId('decomposition-agree-changed')).toBeNull(),
       );
     });
+  });
+
+  it('keeps a failed check above the plans where its only cards say dropped (a plan dropped in two workstreams)', async () => {
+    const dropped = {
+      plan_id: 'relay-docs',
+      title: 'relay-docs',
+      expected_surface: [],
+      dependencies: [],
+      status: 'dropped',
+    };
+    const base = cut();
+    vi.spyOn(apiClient, 'getDecomposition').mockResolvedValue(
+      cut({
+        workstreams: base.workstreams.map((workstream) => ({
+          ...workstream,
+          staged_plans: [...workstream.staged_plans, dropped],
+        })),
+        findings: [
+          {
+            severity: 'error',
+            rule: 'duplicate_plan',
+            affected_plans: ['relay-docs'],
+            message: 'relay-docs stands in two workstreams',
+          },
+        ],
+      }),
+    );
+
+    render(EpicDecompositionView);
+
+    const banner = await screen.findByTestId('conflict-banner');
+    expect(banner).toHaveTextContent('relay-docs stands in two workstreams');
+    expect(screen.getAllByTestId('plan-status-relay-docs')[0]).toHaveTextContent('dropped');
   });
 
   describe('a read that fails while a draft is shown', () => {

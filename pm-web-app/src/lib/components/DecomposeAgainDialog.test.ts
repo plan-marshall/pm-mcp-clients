@@ -188,4 +188,90 @@ describe('DecomposeAgainDialog', () => {
     await vi.waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
     expect(routeAtClose).toEqual(['decomposition']);
   });
+
+  it('holds the words while they are sent and gives them back after a refusal', async () => {
+    const instruction = heldInstruction();
+    ask();
+
+    const field = await send('split the auth workstream');
+
+    await vi.waitFor(() => expect(field).toHaveAttribute('readonly'));
+
+    instruction.refuse(new ClientError('network_offline'));
+
+    await screen.findByTestId('decompose-again-error');
+    expect(field).not.toHaveAttribute('readonly');
+    expect(field).toHaveValue('split the auth workstream');
+  });
+
+  it('names the project in the repair a refusal gives', async () => {
+    vi.spyOn(apiClient, 'instructDecomposition').mockRejectedValue(
+      Object.assign(new Error('enrolment_tampered'), { status: 409, code: 'enrolment_tampered' }),
+    );
+    ask();
+
+    await send('split the auth workstream');
+
+    expect(await screen.findByTestId('decompose-again-error')).toHaveTextContent(
+      'pm-operator accept-edit enrolment pm-mcp-clients.',
+    );
+  });
+
+  it('says that the instruction failed where the failure carries no code', async () => {
+    vi.spyOn(apiClient, 'instructDecomposition').mockRejectedValue(new Error('HTTP 404'));
+    const { onClose } = ask();
+
+    const field = await send('split the auth workstream');
+
+    expect(await screen.findByTestId('decompose-again-error')).not.toBeEmptyDOMElement();
+    expect(field).toHaveValue('split the auth workstream');
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  describe('leaving with words that were not sent', () => {
+    /** Types without sending. */
+    async function typeWords(): Promise<HTMLElement> {
+      const field = within(screen.getByTestId('decompose-again-dialog')).getByRole('textbox');
+      await fireEvent.input(field, { target: { value: 'drop the docs plan' } });
+      return field;
+    }
+
+    it.each([
+      {
+        name: 'Cancel',
+        leave: () => fireEvent.click(screen.getByTestId('decompose-again-cancel')),
+      },
+      { name: 'Escape', leave: () => fireEvent.keyDown(window, { key: 'Escape' }) },
+    ])('asks before $name loses them, and Stay keeps them', async ({ leave }) => {
+      const { onClose } = ask();
+      const field = await typeWords();
+
+      await leave();
+
+      const question = await screen.findByTestId('decompose-again-leave');
+      expect(question).toHaveTextContent(
+        'Your changes are not saved. If you leave, they are lost.',
+      );
+      expect(onClose).not.toHaveBeenCalled();
+
+      await fireEvent.click(within(question).getByRole('button', { name: 'Stay on the page' }));
+
+      await vi.waitFor(() => expect(screen.queryByTestId('decompose-again-leave')).toBeNull());
+      expect(onClose).not.toHaveBeenCalled();
+      expect(field).toHaveValue('drop the docs plan');
+    });
+
+    it('leaves the question when the person chooses to lose them', async () => {
+      const instruct = vi.spyOn(apiClient, 'instructDecomposition');
+      const { onClose } = ask();
+      await typeWords();
+
+      await fireEvent.click(screen.getByTestId('decompose-again-cancel'));
+      const question = await screen.findByTestId('decompose-again-leave');
+      await fireEvent.click(within(question).getByRole('button', { name: 'Leave the page' }));
+
+      await vi.waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+      expect(instruct).not.toHaveBeenCalled();
+    });
+  });
 });

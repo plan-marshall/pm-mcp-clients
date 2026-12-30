@@ -315,11 +315,13 @@ final class StartDialogue {
             documentsMode();
             return;
         }
+        // A flagged or unscreened source waits until it is accepted, as the runtime lets Continue pass
+        // for no other disposition of it.
         var pendingSource = entry.sources().stream()
                             .filter(source -> source.state() == SourceState.FAILED
                                                 || ((source.state() == SourceState.FLAGGED
                                                 || source.state() == SourceState.UNSCREENED)
-                                                && source.disposition() == null))
+                                                && source.blocksContinue()))
                             .findFirst().orElse(null);
         if (pendingSource != null) {
             resolvePending(pendingSource);

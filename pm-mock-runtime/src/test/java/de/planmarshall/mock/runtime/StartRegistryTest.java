@@ -871,6 +871,43 @@ class StartRegistryTest {
         }
 
         @Test
+        @DisplayName("comes from the first of several picked documents, also where its name holds a comma")
+        void comesFromTheFirstOfSeveralDocuments() throws Exception {
+            var first = lowerLetters() + ", " + lowerLetters() + ".adoc";
+            var second = lowerLetters() + ".adoc";
+            var entryId = seedPlanEntry();
+            registry.act(entryId, "pick", Map.of("paths", List.of(first, second)));
+            registry.act(entryId, "documents_mode:copy", Map.of());
+
+            var ready = registry.act(entryId, "start", Map.of()).ready();
+
+            assertNotNull(ready);
+            assertEquals(first, ready.title());
+        }
+
+        @Test
+        @DisplayName("stays proposed after a refused creation that typed none: another first source names the work")
+        void staysProposedAfterARefusedCreation() throws Exception {
+            var issueTitle = lowerLetters();
+            var described = lowerLetters();
+            var entryId = seedEntry(Map.of("sources", List.of(source("issue", lowerLetters(), issueTitle)),
+                    "create_refusal", Map.of("reason", "config_dirty")));
+            registry.act(entryId, "start", Map.of());
+
+            var refused = registry.act(entryId, "create", Map.of());
+            registry.act(entryId, "back", Map.of());
+            registry.act(entryId, "add_description", Map.of("text", described));
+            var ready = registry.act(entryId, "start", Map.of()).ready();
+
+            assertNotNull(refused);
+            assertNotNull(ready);
+            assertAll(
+                    () -> assertEquals(issueTitle, refused.ready().title(), "the refused step still proposes"),
+                    () -> assertEquals(described, ready.title(),
+                            "a title the ready step proposed is not the work's own after a refusal"));
+        }
+
+        @Test
         @DisplayName("is none where no source gives one, and the work is then named by what the operator types")
         void isNoneForLocalChangesAlone() throws Exception {
             var typed = lowerLetters();

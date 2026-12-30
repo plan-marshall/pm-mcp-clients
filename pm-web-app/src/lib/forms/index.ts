@@ -495,10 +495,10 @@ export function passesLeaveGuards(repeat: () => void): boolean {
       repeatingConfirmedLeave = true;
       try {
         repeat();
-      } catch (failure: unknown) {
+      } catch (error_: unknown) {
         // The change runs after the answer, with no caller left to hear of a failure: it is reported
         // here instead of ending as a rejection nobody handles.
-        console.error('[forms] the route change repeated after Leave failed', failure);
+        console.error('[forms] the route change repeated after Leave failed', error_);
       } finally {
         repeatingConfirmedLeave = false;
       }

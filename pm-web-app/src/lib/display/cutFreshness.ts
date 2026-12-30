@@ -1,6 +1,39 @@
 import type { EpicDecomposition } from '../api/client';
 
 /**
+ * Whether two cuts hold the same plans: the same workstreams in the same order, each with the same
+ * plans, and each plan with what a person reads of it (title, objective, surface, dependencies).
+ * The state of the cut and of a plan, the findings and the revision are left out, because a check
+ * changes them without changing what was cut. A page that commits on a person's word compares the
+ * cut it showed at that word with the cut the check brought.
+ *
+ * @param shown the cut the person saw
+ * @param checked the cut an answer brought
+ * @returns `true` when nothing a person reads of the plans differs
+ */
+export function sameCutPlans(shown: EpicDecomposition, checked: EpicDecomposition): boolean {
+  return shown.epic_id === checked.epic_id && plansOf(shown) === plansOf(checked);
+}
+
+/** @returns what a person reads of the cut's plans, in one comparable text */
+function plansOf(cut: EpicDecomposition): string {
+  return JSON.stringify(
+    cut.workstreams.map((workstream) => [
+      workstream.id,
+      workstream.name,
+      workstream.description ?? '',
+      workstream.staged_plans.map((plan) => [
+        plan.plan_id,
+        plan.title,
+        plan.objective ?? '',
+        plan.expected_surface,
+        plan.dependencies,
+      ]),
+    ]),
+  );
+}
+
+/**
  * What a page does with a cut an answer brought: show it in place of the one it shows, drop it, or
  * keep the one it shows and read the cut again.
  */

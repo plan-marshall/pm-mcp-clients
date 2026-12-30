@@ -15,6 +15,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -239,6 +240,8 @@ final class StartRegistry {
         private @Nullable RecipeRef recipe;
         private List<RecipeParameter> parameters = List.of();
         private final List<SourceResource> sources = new ArrayList<>();
+        /** The first document of each pick, by the id of its source: the reference joins all of them. */
+        private final Map<String, String> firstDocuments = new HashMap<>();
         private boolean throughSources;
         private final List<SourceKindOffer> offers = new ArrayList<>();
         private boolean documentsModeAsked;
@@ -967,17 +970,20 @@ final class StartRegistry {
                     ? withTrust(scripted, SourceTrust.THIRD_PARTY) : scripted);
             return;
         }
-        var reference = documentReference(body);
+        var picked = documentPaths(body);
+        var reference = String.join(", ", picked);
         var trust = marked ? SourceTrust.THIRD_PARTY : SourceTrust.TRUSTED;
+        var sourceId = nextSourceId();
+        entry.firstDocuments.put(sourceId, picked.getFirst());
         if (DocumentsMode.ASK.wireValue().equals(documentsMode)) {
             entry.documentsModeAsked = true;
-            entry.sources.add(new SourceResource(nextSourceId(), SourceKind.DOCUMENTS, reference, null,
+            entry.sources.add(new SourceResource(sourceId, SourceKind.DOCUMENTS, reference, null,
                     SourceState.CHECKING, trust, null, null,
                     List.of(), null, null, List.of(), null));
             return;
         }
         var moved = DocumentsMode.MOVE.wireValue().equals(documentsMode);
-        entry.sources.add(new SourceResource(nextSourceId(), SourceKind.DOCUMENTS, reference, null,
+        entry.sources.add(new SourceResource(sourceId, SourceKind.DOCUMENTS, reference, null,
                 moved ? SourceState.MOVED : SourceState.COPIED,
                 trust, null, null, List.of(), null, null, List.of(), null));
     }
@@ -995,17 +1001,17 @@ final class StartRegistry {
 
     /**
      * @param body the pick's body
-     * @return the picked paths as the source's reference, or the default document when the body
+     * @return the picked paths in the order of the pick, or the default document alone when the body
      *         names none
      */
-    private static String documentReference(Map<String, Object> body) {
+    private static List<String> documentPaths(Map<String, Object> body) {
         var paths = JsonTree.asArray(body.get(KEY_PATHS));
         if (paths == null) {
-            return DEFAULT_DOCUMENT;
+            return List.of(DEFAULT_DOCUMENT);
         }
         var named = paths.stream().filter(Objects::nonNull).map(String::valueOf)
                 .filter(path -> !path.isBlank()).toList();
-        return named.isEmpty() ? DEFAULT_DOCUMENT : String.join(", ", named);
+        return named.isEmpty() ? List.of(DEFAULT_DOCUMENT) : named;
     }
 
     private void documentsMode(StartEntry entry, String mode) throws ActRefused {
@@ -1067,6 +1073,7 @@ final class StartRegistry {
 
     private void removeSource(StartEntry entry, String sourceId) {
         entry.sources.removeIf(source -> source.sourceId().equals(sourceId));
+        entry.firstDocuments.remove(sourceId);
     }
 
     private void retrySource(StartEntry entry, String sourceId) throws ActRefused {
@@ -1193,14 +1200,23 @@ final class StartRegistry {
 
     private void create(StartEntry entry, Map<String, Object> body, List<StartEvent> events) {
         var title = JsonTree.string(body, KEY_TITLE);
+        var typed = title != null && !title.isBlank();
+        var nameBefore = entry.title;
+        var givenBefore = entry.titleGiven;
         // The work is named by what the operator typed, else by what the ready step proposed.
-        entry.title = title != null && !title.isBlank() ? title.strip() : workTitle(entry);
+        entry.title = typed ? title.strip() : workTitle(entry);
         entry.titleGiven = true;
         var argument = entry.kind.epic() ? StartStateResource.ARG_EPIC_SLUG : StartStateResource.ARG_PLAN_SLUG;
         entry.planId = createdId(entry, JsonTree.string(body, argument));
         entry.state = STATE_READY;
         if (entry.createRefusal != null) {
             refuseCreation(entry, entry.createRefusal);
+            if (!typed) {
+                // A title the step only proposed stays a proposal: nothing was created under it, so
+                // another first source names the work again.
+                entry.title = nameBefore;
+                entry.titleGiven = givenBefore;
+            }
             return;
         }
         entry.created = true;
@@ -1416,7 +1432,11 @@ final class StartRegistry {
             return pullRequest.title();
         }
         var documents = firstOf(entry, SourceKind.DOCUMENTS);
-        return documents != null ? documents.reference() : null;
+        if (documents == null) {
+            return null;
+        }
+        // A pick of several documents is one source whose reference names them all.
+        return entry.firstDocuments.getOrDefault(documents.sourceId(), documents.reference());
     }
 
     private static @Nullable SourceResource firstOf(StartEntry entry, SourceKind kind) {

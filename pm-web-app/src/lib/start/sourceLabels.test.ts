@@ -129,6 +129,19 @@ describe('reading an issue or pull-request reference', () => {
     expect(forgeUrlKind(url)).not.toBeNull();
   });
 
+  it.each([
+    ['GitHub', 'https://github.com'],
+    ['GitLab', 'https://gitlab.com'],
+    ['Codeberg', 'https://codeberg.org'],
+  ])('reads back as a pull request the address it builds for a number on %s', (forge, baseUrl) => {
+    const built = readForgeReference('7', 'pull_request', 'group/project', forge, baseUrl);
+
+    expect(built).not.toBeNull();
+    expect(forgeUrlKind(built?.url ?? '')).toBe('pull_request');
+    expect(readForgeReference(built?.url ?? '', 'pull_request')?.number).toBe('7');
+    expect(readForgeReference(built?.url ?? '', 'issue')).toBeNull();
+  });
+
   it('names no kind for a number, a word or a URL without a marker', () => {
     expect(forgeUrlKind('214')).toBeNull();
     expect(forgeUrlKind('not a reference')).toBeNull();

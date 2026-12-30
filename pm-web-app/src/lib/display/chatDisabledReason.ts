@@ -4,11 +4,14 @@
  *
  * The runtime names the reason as one of the contract's closed codes (`role_undefined`,
  * `role_unqualified`, `no_planning_role`), bare or as a key of the start's pack, or as the key of
- * the start's own guard (`start.chat.waits`). Each has a sentence in the catalogue. The served
- * value itself is never handed to the catalogue and never printed: a reason this client does not
- * know gets the sentence for an unknown reason. `pm-operator` reads the member the same way
+ * the start's own guard (`start.chat.waits`). Each has a sentence in the catalogue, under
+ * `start.chat.disabled.<code>`, and the catalogue is the one list of the codes this client knows:
+ * a code is known where that key exists, so a sentence added to the packs needs no change here.
+ * The served value is never printed and never read as a key of its own: a reason without a
+ * sentence gets the one for an unknown reason. `pm-operator` reads the member the same way
  * (`StartDialogue.chatReason`).
  */
+import { hasMessage } from '../i18n';
 
 /** The key of the start's own guard, which the runtime serves as it is. */
 const OWN_GUARD = 'start.chat.waits';
@@ -18,13 +21,6 @@ const DISABLED = 'start.chat.disabled.';
 
 /** The prefix a runtime may put before a code when it names it as a key of the start's pack. */
 const PACK = 'start.chat.';
-
-/** The closed codes the contract knows. */
-const CODES: ReadonlySet<string> = new Set([
-  'role_undefined',
-  'role_unqualified',
-  'no_planning_role',
-]);
 
 /** The key of the sentence for a reason this client does not know. */
 const UNKNOWN = `${DISABLED}unknown`;
@@ -42,12 +38,15 @@ function codeOf(reason: string): string {
 
 /**
  * @param reason the reason the runtime serves, or nothing where it serves none
- * @returns the catalogue key of its sentence; the key for an unknown reason for everything that is
- *   no closed code and not the start's own guard, also for no reason at all
+ * @returns the catalogue key of its sentence; the key for an unknown reason for everything the
+ *   catalogue holds no sentence for and that is not the start's own guard, also for no reason at
+ *   all
  */
 export function chatDisabledReasonKey(reason: string | null | undefined): string {
   const served = reason?.trim() ?? '';
   if (served === OWN_GUARD) return OWN_GUARD;
   const code = codeOf(served);
-  return CODES.has(code) ? `${DISABLED}${code}` : UNKNOWN;
+  if (code === '') return UNKNOWN;
+  const key = `${DISABLED}${code}`;
+  return hasMessage(key) ? key : UNKNOWN;
 }

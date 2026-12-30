@@ -2,6 +2,7 @@
   import { onDestroy } from 'svelte';
   import Button from './Button.svelte';
   import Compose from './Compose.svelte';
+  import ConfirmDialog from './ConfirmDialog.svelte';
   import Dialog from './Dialog.svelte';
   import ErrorState from './ErrorState.svelte';
   import UnsavedChangesGuard from '../forms/UnsavedChangesGuard.svelte';
@@ -40,8 +41,13 @@
   let instruction = $state('');
   /** Whether the instruction is being sent. */
   let busy = $state(false);
-  /** The code of a refused instruction, drawn in the dialog the person is still in. */
-  let error = $state('');
+  /**
+   * The code of a refused instruction, drawn in the dialog the person is still in: `null` while
+   * nothing failed, and empty for a failure that carried no code, which is said all the same.
+   */
+  let error = $state<string | null>(null);
+  /** Whether leaving is asked about, because words that were not sent would be lost. */
+  let leaving = $state(false);
 
   /** Whether the page still asks this question; a late answer reads it. */
   let asked = true;
@@ -49,9 +55,22 @@
     asked = false;
   });
 
-  /** Leaves the question, unless its instruction is under way. */
+  /**
+   * Leaves the question, unless its instruction is under way. Words that were not sent are asked
+   * about first, as leaving a changed form is; an empty question is left at once.
+   */
   function close(): void {
     if (busy) return;
+    if (instruction.trim().length > 0) {
+      leaving = true;
+      return;
+    }
+    onClose();
+  }
+
+  /** The person chose to lose the words. */
+  function leave(): void {
+    leaving = false;
     onClose();
   }
 
@@ -64,7 +83,7 @@
     /** Whether the question that sent the instruction still stands, for the same epic. */
     const stands = (): boolean => asked && targetId === epicId && targetProject === projectId;
     busy = true;
-    error = '';
+    error = null;
     try {
       await apiClient.instructDecomposition(targetProject, targetId, {
         plan_id: null,
@@ -92,9 +111,9 @@
   onClose={close}
   testid="decompose-again-dialog"
 >
-  {#if error}
+  {#if error !== null}
     <div data-testid="decompose-again-error">
-      <ErrorState code={error} titleLevel={3} />
+      <ErrorState code={error} params={{ project_id: projectId }} titleLevel={3} />
     </div>
   {/if}
   <Compose
@@ -106,6 +125,7 @@
     inputTestid="decompose-again-input"
     submitTestid="decompose-again-send"
     disabled={busy || instruction.trim().length === 0}
+    readonly={busy}
     onsend={send}
   />
   <svelte:fragment slot="footer">
@@ -114,3 +134,13 @@
     </Button>
   </svelte:fragment>
 </Dialog>
+<ConfirmDialog
+  open={leaving}
+  title={$t('web.form.unsaved.title')}
+  consequences={[$t('web.form.unsaved.body')]}
+  actionLabel={$t('web.form.unsaved.leave')}
+  cancelLabel={$t('web.form.unsaved.stay')}
+  testid="decompose-again-leave"
+  onConfirm={leave}
+  onClose={() => (leaving = false)}
+/>

@@ -28,13 +28,23 @@ const FORGES: ReadonlyArray<{ host: RegExp; forge: string; pullRequestPath: stri
   { host: /(^|\.)codeberg\.org$/i, forge: 'Codeberg', pullRequestPath: 'pulls' },
 ];
 
-/** The path segments that stand before a number, each with the kind of thing the number names. */
-const NUMBER_MARKERS: ReadonlyMap<string, ForgeReferenceKind> = new Map([
-  ['issues', 'issue'],
-  ['pull', 'pull_request'],
-  ['pulls', 'pull_request'],
-  ['merge_requests', 'pull_request'],
-]);
+/** The path an issue has below its repository, on every forge. */
+const ISSUE_PATH = 'issues';
+
+/**
+ * The path segments that stand before a number, each with the kind of thing the number names. The
+ * markers of a pull request are the last segments of the paths the forges build (`FORGES`), so a
+ * path that is built for a number is always one that is read back.
+ */
+const NUMBER_MARKERS: ReadonlyMap<string, ForgeReferenceKind> = new Map<string, ForgeReferenceKind>(
+  [
+    [ISSUE_PATH, 'issue'],
+    ...FORGES.map(({ pullRequestPath }): [string, ForgeReferenceKind] => [
+      pullRequestPath.split('/').at(-1) ?? pullRequestPath,
+      'pull_request',
+    ]),
+  ],
+);
 
 /** The forge of GitLab, whose repositories may lie in nested groups and whose paths may carry `/-/`. */
 const GITLAB = 'GitLab';
@@ -122,7 +132,7 @@ export function forgeUrlKind(reference: string): ForgeReferenceKind | null {
  */
 function numberPath(kind: ForgeReferenceKind, forge: string): string {
   if (kind === 'issue') {
-    return 'issues';
+    return ISSUE_PATH;
   }
   return FORGES.find((candidate) => candidate.forge === forge)?.pullRequestPath ?? 'pull';
 }

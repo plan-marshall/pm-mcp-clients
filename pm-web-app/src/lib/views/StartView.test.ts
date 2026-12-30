@@ -260,7 +260,7 @@ describe('StartView', () => {
      *
      * @returns the act spy whose calls the assertions read
      */
-    async function openDocumentsMode() {
+    async function openDocumentsMode(before: () => Promise<void> = async () => {}) {
       arrangeOpen();
       vi.spyOn(apiClient, 'listProjectFiles').mockResolvedValue(listing());
       const act = vi
@@ -281,6 +281,7 @@ describe('StartView', () => {
 
       render(StartView, { projectId: PROJECT, kind: 'plan' });
       await screen.findByTestId('source-list');
+      await before();
       await pickSource('documents');
       await screen.findByTestId('confined-file-picker');
       await fireEvent.click(screen.getByRole('checkbox', { name: 'pom.xml' }));
@@ -288,6 +289,22 @@ describe('StartView', () => {
       await screen.findByTestId('documents-mode');
       return act;
     }
+
+    it.each([
+      ['issue', 'issue-panel'],
+      ['pull_request', 'pr-panel'],
+    ])(
+      'asks copy or move once documents are picked over an open %s form, which gives way',
+      async (kind, panel) => {
+        await openDocumentsMode(async () => {
+          await pickSource(kind);
+          await screen.findByTestId(panel);
+        });
+
+        expect(screen.getByTestId('documents-mode')).toBeInTheDocument();
+        expect(screen.queryByTestId(panel)).toBeNull();
+      },
+    );
 
     it('takes a dictation into the description, for the project of the start', async () => {
       const { sentFrom } = allowDictation();
@@ -479,6 +496,65 @@ describe('StartView', () => {
 
         await vi.waitFor(() => expect(get(runtimeStore).currentRoute).toBe('projects'));
         expect(screen.queryByTestId('unsaved-changes-dialog')).toBeNull();
+      });
+
+      it.each([
+        ['issue', 'issue-input', 'issue-submit', 'issue-panel'],
+        ['pull_request', 'pr-input', 'pr-submit', 'pr-panel'],
+      ])(
+        'keeps the form of a %s whose act failed, with its reference, and still asks',
+        async (kind, input, submit, panel) => {
+          arrangeOpen();
+          vi.spyOn(apiClient, 'getProjectExplorer').mockResolvedValue(
+            explorerWith('plan-marshall/pm-mcp-clients'),
+          );
+          const act = vi.spyOn(apiClient, 'actEntry').mockRejectedValue(new ClientError('timeout'));
+          render(StartView, { projectId: PROJECT, kind: 'plan' });
+          await screen.findByTestId('source-list');
+          await pickSource(kind);
+          await fireEvent.input(screen.getByTestId(input), { target: { value: '#212' } });
+          await vi.waitFor(() => expect(screen.getByTestId(submit)).not.toBeDisabled());
+
+          await fireEvent.click(screen.getByTestId(submit));
+          await vi.waitFor(() => expect(act).toHaveBeenCalledTimes(1));
+          await vi.waitFor(() => expect(screen.getByTestId(submit)).not.toBeDisabled());
+
+          expect(screen.getByTestId(panel)).toBeInTheDocument();
+          expect(screen.getByTestId(input)).toHaveValue('#212');
+          expect(leavingAsks()).toBe(true);
+        },
+      );
+
+      it('asks before a typed reason for accepting a source is lost, and not once it was left', async () => {
+        arrangeOpen(
+          sources({
+            kind_offers: offersFor('plan'),
+            sources: [
+              source({
+                source_id: 'src-pr-1',
+                kind: 'pull_request',
+                reference: 'https://github.com/plan-marshall/pm-mcp-clients/pull/214',
+                state: 'flagged',
+                trust: 'untrusted',
+                verdict: 'flagged',
+              }),
+            ],
+          }),
+        );
+        render(StartView, { projectId: PROJECT, kind: 'plan' });
+        await screen.findByTestId('source-list');
+        await fireEvent.click(await screen.findByTestId('accept-src-pr-1'));
+        expect(leavingAsks()).toBe(false);
+
+        await fireEvent.input(screen.getByTestId('accept-reason-src-pr-1'), {
+          target: { value: 'read as data' },
+        });
+        await vi.waitFor(() => expect(leavingAsks()).toBe(true));
+
+        await fireEvent.input(screen.getByTestId('accept-reason-src-pr-1'), {
+          target: { value: '' },
+        });
+        await vi.waitFor(() => expect(leavingAsks()).toBe(false));
       });
 
       it('asks before a typed reference is lost, and not once its form was left', async () => {
@@ -1016,6 +1092,13 @@ describe('StartView', () => {
           }),
         }),
       );
+      // The check before the commit answers with the draft the page read last, unless a test says
+      // otherwise.
+      vi.spyOn(apiClient, 'checkDecomposition').mockImplementation(
+        async () =>
+          (await vi.mocked(apiClient.getDecomposition).mock.results.at(-1)
+            ?.value) as EpicDecomposition,
+      );
       const rendered = render(StartView, { projectId: PROJECT, kind: 'epic' });
       await fireEvent.click(await screen.findByTestId('adopt-relay-hardening'));
       await screen.findByTestId('started-title');
@@ -1255,6 +1338,73 @@ describe('StartView', () => {
       expect(await screen.findByTestId('decomposition-loading')).toBeInTheDocument();
       expect(screen.queryByTestId('decomposition-title')).toBeNull();
       expect(screen.queryByTestId('decomposition-read-back')).toBeNull();
+    });
+
+    it('commits nothing where the checked draft is not the one shown, shows it and says so', async () => {
+      await adoptEpic();
+      vi.spyOn(apiClient, 'getDecomposition').mockResolvedValue(CUT);
+      const changed: EpicDecomposition = {
+        ...CUT,
+        workstreams: CUT.workstreams.map((workstream, index) =>
+          index === 0
+            ? {
+                ...workstream,
+                staged_plans: [
+                  ...workstream.staged_plans,
+                  {
+                    plan_id: 'relay-added-meanwhile',
+                    title: 'Added meanwhile',
+                    expected_surface: [],
+                    dependencies: [],
+                    status: 'staged',
+                  },
+                ],
+              }
+            : workstream,
+        ),
+      };
+      const check = vi.spyOn(apiClient, 'checkDecomposition').mockResolvedValue(changed);
+      const commit = vi
+        .spyOn(apiClient, 'commitDecomposition')
+        .mockResolvedValue(undefined as never);
+      await fireEvent.click(screen.getByTestId('started-decompose'));
+
+      await fireEvent.click(await screen.findByTestId('agree-commit'));
+
+      expect(await screen.findByTestId('decomposition-agree-changed')).toHaveTextContent(
+        'The draft changed while you agreed. Read it and agree again.',
+      );
+      expect(check).toHaveBeenCalledWith(PROJECT, 'relay-hardening');
+      expect(commit).not.toHaveBeenCalled();
+      expect(screen.queryByTestId('decomposition-committed')).toBeNull();
+      // The draft that was checked is the one on screen now, to be read.
+      expect(screen.getByTestId('start-view')).toHaveTextContent('Added meanwhile');
+
+      // Agreeing again, to the draft now shown, commits it and the line goes.
+      await fireEvent.click(screen.getByTestId('agree-commit'));
+
+      expect(await screen.findByTestId('decomposition-committed')).toBeInTheDocument();
+      expect(commit).toHaveBeenCalledTimes(1);
+      expect(screen.queryByTestId('decomposition-agree-changed')).toBeNull();
+    });
+
+    it('commits the draft whose check changed only its status and findings', async () => {
+      await adoptEpic();
+      vi.spyOn(apiClient, 'getDecomposition').mockResolvedValue(CUT);
+      vi.spyOn(apiClient, 'checkDecomposition').mockResolvedValue({
+        ...CUT,
+        status: 'checked',
+        findings: [{ severity: 'info', rule: 'surface', affected_plans: [] } as never],
+      });
+      const commit = vi
+        .spyOn(apiClient, 'commitDecomposition')
+        .mockResolvedValue(undefined as never);
+      await fireEvent.click(screen.getByTestId('started-decompose'));
+
+      await fireEvent.click(await screen.findByTestId('agree-commit'));
+
+      expect(await screen.findByTestId('decomposition-committed')).toBeInTheDocument();
+      expect(commit).toHaveBeenCalledTimes(1);
     });
 
     it('keeps the review and names why a commit failed', async () => {
@@ -2950,6 +3100,23 @@ describe('the identity mark of an epic’s start', () => {
 
     expect(act).not.toHaveBeenCalled();
     expect(setMark).not.toHaveBeenCalled();
+  });
+
+  it('asks before letters of the mark the person typed are lost, and not for the proposal', async () => {
+    arrangeReady();
+    render(StartView, { projectId: PROJECT, kind: 'epic' });
+    await vi.waitFor(() => expect(lettersField('ready-mark-field')).toHaveValue('RH'));
+    const leavingAsks = (): boolean => {
+      const leaving = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(leaving);
+      return leaving.defaultPrevented;
+    };
+    // The proposal the page wrote itself is no edit.
+    expect(leavingAsks()).toBe(false);
+
+    await fireEvent.input(lettersField('ready-mark-field'), { target: { value: 'RX' } });
+
+    await vi.waitFor(() => expect(leavingAsks()).toBe(true));
   });
 
   it('starts nothing while the letters are no pair, and names them in the field', async () => {

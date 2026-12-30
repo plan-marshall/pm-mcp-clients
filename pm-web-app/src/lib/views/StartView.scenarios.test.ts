@@ -902,7 +902,9 @@ describe('start-lesson: a claimed, retired and usable lesson', () => {
         lesson_id: 'les-0009',
         title: 'Keep the lesson store append-only',
         summary: 'the ledger is append-only',
-        recorded_at: '2026-10-01T10:00:00Z',
+        // The day is drawn in the machine's own time zone, so the fixture names a local morning:
+        // the row reads 1 Oct wherever the test runs.
+        recorded_at: new Date(2026, 9, 1, 10).toISOString(),
         symbols_cited: ['LessonStore'],
       },
     ]);

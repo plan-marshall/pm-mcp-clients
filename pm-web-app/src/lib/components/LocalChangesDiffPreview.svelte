@@ -15,7 +15,8 @@
   /**
    * The checkout's own changes (UC-STA-9): each changed file shows its additions and its deletions
    * with their sign. A preview that cannot be taken says why in one sentence, with the landing's
-   * name; a preview that could not be read says so and offers the read again.
+   * name or that the checkout has no changes left; a preview that could not be read says so and
+   * offers the read again.
    *
    * The acts are the caller's where it fills the slot `acts` (the start adds the preview as a
    * source); left empty, the capture that lands the changes stands there and waits for the
@@ -34,12 +35,17 @@
   let busy = false;
   let error = '';
 
+  /** The reason of a preview the checkout has no changes for any more. */
+  const NO_LOCAL_CHANGES = 'no_local_changes';
+
   onMount(load);
 
   $: ineligible = preview !== null && !preview.eligible;
-  $: ineligibleSentence = $t('start.sources.local_changes_landing', {
-    landing: displayUnit(preview?.landing, $t),
-  });
+  // A checkout with nothing left to capture is not a landing that refuses the changes.
+  $: ineligibleSentence =
+    preview?.reason === NO_LOCAL_CHANGES
+      ? $t('start.cause.no_local_changes')
+      : $t('start.sources.local_changes_landing', { landing: displayUnit(preview?.landing, $t) });
   $: captureReason = reasonOf(busy, preview, failure, confirmed, ineligibleSentence);
 
   /**

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { EpicDecomposition } from '../api/client';
-import { createCutOrder } from './cutFreshness';
+import { createCutOrder, sameCutPlans } from './cutFreshness';
 
 function cut(revision: number, epicId = 'relay-hardening'): EpicDecomposition {
   return { epic_id: epicId, status: 'review', revision, workstreams: [], findings: [] };
@@ -31,7 +31,10 @@ describe('which cut replaces the one a page shows', () => {
   });
 
   it('offers the rule of the revisions through the order alone', async () => {
-    expect(Object.keys(await import('./cutFreshness'))).toEqual(['createCutOrder']);
+    expect(Object.keys(await import('./cutFreshness')).sort()).toEqual([
+      'createCutOrder',
+      'sameCutPlans',
+    ]);
   });
 });
 
@@ -77,5 +80,67 @@ describe('the order of the answers that bring one revision', () => {
     expect(order.judge(cut(4), cut(3), order.sent())).toBe('drop');
 
     expect(order.judge(cut(4), cut(4), next)).toBe('replace');
+  });
+});
+
+describe('whether two cuts hold the same plans', () => {
+  /** A cut of one workstream with one plan, with the members a test changes. */
+  function planned(
+    plan: Partial<EpicDecomposition['workstreams'][number]['staged_plans'][number]> = {},
+    overrides: Partial<EpicDecomposition> = {},
+  ): EpicDecomposition {
+    return {
+      ...cut(3),
+      workstreams: [
+        {
+          id: 'WS-1',
+          name: 'Reconnect',
+          order: 1,
+          staged_plans: [
+            {
+              plan_id: 'relay-cursor-order',
+              title: 'relay-cursor-order',
+              objective: 'one order of the cursors',
+              expected_surface: ['pm-relay/src/cursor'],
+              dependencies: [],
+              status: 'staged',
+              ...plan,
+            },
+          ],
+        },
+      ],
+      ...overrides,
+    };
+  }
+
+  it('takes a check for the same plans: the state, the findings and the revision are the check’s', () => {
+    const checked = planned(
+      { status: 'changed' },
+      {
+        status: 'review',
+        revision: 4,
+        findings: [
+          { severity: 'error', rule: 'surface_overlap', affected_plans: [], message: 'overlap' },
+        ],
+      },
+    );
+
+    expect(sameCutPlans(planned(), checked)).toBe(true);
+  });
+
+  it.each([
+    { name: 'another objective', other: planned({ objective: 'two orders' }) },
+    { name: 'another surface', other: planned({ expected_surface: ['pm-api/src/cursor'] }) },
+    { name: 'another dependency', other: planned({ dependencies: ['relay-auth-v2'] }) },
+    { name: 'another title', other: planned({ title: 'Cursor order' }) },
+    { name: 'another plan', other: planned({ plan_id: 'relay-auth-v2' }) },
+    { name: 'no workstream', other: planned({}, { workstreams: [] }) },
+    {
+      name: 'a renamed workstream',
+      other: planned({}, { workstreams: [{ ...planned().workstreams[0], name: 'Cursors' }] }),
+    },
+    { name: 'another epic', other: planned({}, { epic_id: 'other' }) },
+  ])('tells $name apart', ({ other }) => {
+    expect(sameCutPlans(planned(), other)).toBe(false);
   });
 });

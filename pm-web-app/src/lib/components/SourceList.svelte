@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { tick } from 'svelte';
+  import { onDestroy, tick } from 'svelte';
   import { t, currentLocale } from '../i18n';
   import type { SourceKindOffer, StartSource } from '../api/client';
   import {
@@ -34,6 +34,11 @@
   export let onRemove: (sourceId: string) => void = () => {};
   export let onRetry: (sourceId: string) => void = () => {};
   export let onAccept: (sourceId: string, reason: string) => void = () => {};
+  /**
+   * Told when the reason of an acceptance goes from empty to typed and back, and that none is left
+   * once its form is sent, left or gone: text the page that holds the list guards before it is left.
+   */
+  export let onUnsentChange: (hasText: boolean) => void = () => {};
   export let onChat: () => void = () => {};
 
   /**
@@ -80,6 +85,22 @@
 
   let acceptSourceId = '';
   let acceptReason = '';
+  let unsent = false;
+
+  // The form of a source that left the list closes with it, and its text with the form.
+  $: if (acceptSourceId && !sources.some((one) => one.source_id === acceptSourceId)) {
+    acceptSourceId = '';
+    acceptReason = '';
+  }
+  $: reportUnsent(acceptReason.trim() !== '');
+
+  onDestroy(() => reportUnsent(false));
+
+  function reportUnsent(hasText: boolean): void {
+    if (hasText === unsent) return;
+    unsent = hasText;
+    onUnsentChange(hasText);
+  }
 
   /** Where a credential is added: the credentials of the machine's settings. */
   const credentialsHref = formatAddress({ route: 'settings', tab: 'credentials' }) ?? '';

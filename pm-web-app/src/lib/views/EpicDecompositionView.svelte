@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, onDestroy, untrack } from 'svelte';
-  import { t } from '../i18n';
+  import { hasMessage, t } from '../i18n';
   import Button from '../components/Button.svelte';
   import Dialog from '../components/Dialog.svelte';
   import Compose from '../components/Compose.svelte';
@@ -18,7 +18,7 @@
   import { chatStoreFor, releaseChatStore } from '../chat/registry';
   import type { ChatStore } from '../chat/store';
   import type { ChatTarget } from '../chat/types';
-  import { createCutOrder } from '../display/cutFreshness';
+  import { createCutOrder, sameCutPlans } from '../display/cutFreshness';
   import { whatFollowsTheCommit, type WhatFollows } from '../display/decompositionThen';
   import { errorCodeOf, missingObjectCodeOf } from '../api/errors';
   import {
@@ -377,18 +377,21 @@
 
   let errorFindings = $derived(cut ? cut.findings.filter((f) => f.severity === 'error') : []);
 
-  /** The ids of the plans the draft shows a card for. */
+  /** The ids of the plans whose card says the reason of a failed check (`checkStateOf`). */
   let shownPlanIds = $derived(
     new Set(
       (cut?.workstreams ?? []).flatMap((workstream) =>
-        workstream.staged_plans.map((plan) => plan.plan_id),
+        workstream.staged_plans
+          .filter((plan) => plan.status !== 'dropped')
+          .map((plan) => plan.plan_id),
       ),
     ),
   );
 
   /**
    * The failing checks no card carries: a check says its reason once, on the plans it concerns,
-   * and only one that concerns no plan of the draft stands above them.
+   * and only one whose reason no card says stands above them. A dropped plan's card says
+   * `dropped` and no reason, so a check that concerns dropped plans alone stands above as well.
    */
   let unplacedFindings = $derived(
     errorFindings.filter(
@@ -396,13 +399,15 @@
     ),
   );
 
-  /** The states of a decomposition the catalogue has a word for (`DecompositionState` of `pm-api`). */
-  const STATES = new Set(['draft', 'check', 'review', 'read_back', 'commit', 'held']);
-
-  /** The word of the cut's state, with the wire value as the last resort for a state not known here. */
+  /**
+   * The word of the cut's state. The catalogue is the list of the states that have a word: a state
+   * it carries no key for shows its wire value, and one it gains is said without a change here.
+   */
   let stateWord = $derived.by(() => {
     if (!cut) return '';
-    return STATES.has(cut.status) ? $t(`decomposition.state.${cut.status}`) : cut.status;
+    const say = $t;
+    const key = `decomposition.state.${cut.status}`;
+    return hasMessage(key) ? say(key) : cut.status;
   });
 
   /** The epic's name in the heading: its title once it is read, its id until then. */
@@ -586,15 +591,18 @@
     // must never install the old epic's cut, nor commit under the new epic's ids.
     const targetId = epicId;
     const generation = actionGeneration;
+    // The draft the person agrees to: the one on the page at the click.
+    const agreedTo = cut;
     busy = true;
     errorMessage = null;
     try {
       const sent = cutOrder.sent();
       const checked = await apiClient.checkDecomposition(projectId, targetId);
       if (generation !== actionGeneration) return;
-      // Only the draft the page shows is committed: a check that did not become it (the page kept
-      // another draft of the revision and reads again) agrees to nothing the person has seen.
-      const shown = takeCut(checked, sent);
+      // Only the draft the person saw is committed. A check that did not become the shown draft
+      // (the page kept another draft of the revision and reads again) agrees to nothing seen, and
+      // a check that brings other plans than the page showed at the click is shown, not committed.
+      const shown = takeCut(checked, sent) && sameCutPlans(agreedTo, checked);
       agreeChanged = !shown;
       if (shown && everyCheckPasses(checked)) {
         const committedCut = await apiClient.commitDecomposition(projectId, targetId);

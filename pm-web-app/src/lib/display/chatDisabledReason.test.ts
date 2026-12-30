@@ -1,5 +1,7 @@
 import path from 'node:path';
-import { describe, it, expect } from 'vitest';
+import { afterEach, describe, it, expect } from 'vitest';
+import { get } from 'svelte/store';
+import { messagesStore } from '../i18n';
 import { chatDisabledReasonKey } from './chatDisabledReason';
 import { loadPropertiesFile } from '../../test/catalogue-fixture';
 
@@ -26,11 +28,39 @@ describe('chatDisabledReasonKey', () => {
   });
 
   it.each([['a_code_of_tomorrow'], ['project.identity.save'], [''], ['  '], [null], [undefined]])(
-    'never hands %j to the catalogue: it is an unknown reason',
+    'reads %j, which has no sentence, as an unknown reason',
     (reason) => {
       expect(chatDisabledReasonKey(reason)).toBe('start.chat.disabled.unknown');
     },
   );
+
+  describe('a reason the catalogue gained without this helper being told', () => {
+    const loaded = get(messagesStore);
+    afterEach(() => messagesStore.set(loaded));
+
+    it('gets its sentence as soon as the catalogue carries it', () => {
+      expect(chatDisabledReasonKey('tool_set_advisory')).toBe('start.chat.disabled.unknown');
+
+      messagesStore.set({
+        ...loaded,
+        'start.chat.disabled.tool_set_advisory': 'the tool set of the role is only advisory',
+      });
+
+      expect(chatDisabledReasonKey('tool_set_advisory')).toBe(
+        'start.chat.disabled.tool_set_advisory',
+      );
+      expect(chatDisabledReasonKey('start.chat.tool_set_advisory')).toBe(
+        'start.chat.disabled.tool_set_advisory',
+      );
+    });
+
+    it('still reads a key of another part of the catalogue as an unknown reason', () => {
+      messagesStore.set({ ...loaded, 'project.identity.save': 'Save' });
+
+      expect(chatDisabledReasonKey('project.identity.save')).toBe('start.chat.disabled.unknown');
+      expect(chatDisabledReasonKey('unknown')).toBe('start.chat.disabled.unknown');
+    });
+  });
 
   it('names only keys both packs hold', () => {
     const messages = path.resolve(process.cwd(), '../pm-api/src/main/resources/messages');

@@ -33,7 +33,7 @@
   import Chat from '../components/Chat.svelte';
   import { chatStoreFor, releaseChatStoreByKey } from '../chat/registry';
   import { subjectKeyFor } from '../chat/routes';
-  import { createCutOrder } from '../display/cutFreshness';
+  import { createCutOrder, sameCutPlans } from '../display/cutFreshness';
   import { whatFollowsTheCommit, type WhatFollows } from '../display/decompositionThen';
   import type { ChatStore } from '../chat/store';
   import { isChatEndedState, type ChatTarget } from '../chat/types';
@@ -187,6 +187,8 @@
   let readyTitle = '';
   let readyId = '';
   let readyTouched = false;
+  /** Whether the list of sources holds a typed reason for accepting one, which it reports. */
+  let acceptReasonTyped = false;
   let parameters: Record<string, string> = {};
 
   /** Whether the runtime answered a creation with a state that is neither a start nor a refusal. */
@@ -220,6 +222,8 @@
     after: StagedPlanRecord | null;
   } | null = null;
   let decompositionCommitted = false;
+  /** Whether an agreement met another draft than the one shown: nothing was committed then. */
+  let decompositionAgreeChanged = false;
   let decompositionError = '';
   /**
    * What follows the agreed cut, by the mode of the epic: the plans it started or the ones that can
@@ -369,14 +373,15 @@
 
   /**
    * Whether a form of the page holds text that was typed and not sent: a description, a reference
-   * of an open form, or a title at ② Ready. Leaving then asks first; the entry and its sources
+   * of an open form, the reason for accepting a source, or a title, an id or the mark at ② Ready. Leaving then asks first; the entry and its sources
    * wait in the runtime and are never what would be lost.
    */
   $: typedAndNotSent =
     (step === 'sources' &&
       (descriptionText.trim().length > 0 ||
         (issueOpen && issueReference.trim().length > 0) ||
-        (prOpen && prReference.trim().length > 0))) ||
+        (prOpen && prReference.trim().length > 0) ||
+        acceptReasonTyped)) ||
     (step === 'ready' && readyTouched);
 
   const descriptionKeyboard = createFormKeyboard(() => void addDescription());
@@ -651,6 +656,7 @@
     decompositionReadBack = null;
     decompositionError = '';
     decompositionCommitted = false;
+    decompositionAgreeChanged = false;
     decompositionThen = null;
     forgetEntryInput();
     void load(++entryGeneration);
@@ -1073,6 +1079,9 @@
     ) {
       documentsMode = 'copy';
       documentModeOpen = true;
+      // The documents wait for this answer: a form that stood open under the picker gives way to
+      // the question. What was typed in it stays and is there when its kind is chosen again.
+      closeSourceForms();
     }
   }
 
@@ -1150,9 +1159,10 @@
   }
 
   async function addIssue(reference: string): Promise<void> {
-    issueOpen = false;
     issueError = '';
-    await act('add_issue', { reference });
+    // The form goes once the issue is in the entry: after an act that failed it stays with its
+    // reference, which leaving then still asks about.
+    if (await act('add_issue', { reference })) issueOpen = false;
   }
 
   function refuseGrant(): void {
@@ -1190,8 +1200,9 @@
             : $t('start.cause.unknown_forge');
         return;
       }
-      prOpen = false;
-      await act('add_pull_request', { reference: parsed.url });
+      // The form goes once the pull request is in the entry: after an act that failed it stays
+      // with its reference, which leaving then still asks about.
+      if (await act('add_pull_request', { reference: parsed.url })) prOpen = false;
     } finally {
       prSubmitting = false;
     }
@@ -1467,12 +1478,31 @@
     void loadDecomposition();
   }
 
+  /**
+   * Agrees to the draft on screen. Only the draft the person sees is committed
+   * (`starting-work.adoc#decomposition`): the draft is checked first, and where the checked draft
+   * holds other plans than the one shown at the click, it is shown, one line says so, and nothing
+   * is committed until the person agrees to what is shown now.
+   */
   async function commitDecomposition(): Promise<void> {
+    const agreedTo = decomposition;
+    if (agreedTo === null) return;
     busy = true;
     decompositionError = '';
+    decompositionAgreeChanged = false;
     // The entry the commit is for: an answer that returns to another entry changes nothing there.
     const generation = entryGeneration;
     try {
+      const sent = cutOrder.sent();
+      const checked = await apiClient.checkDecomposition(currentProject, createdId);
+      if (destroyed || generation !== entryGeneration) return;
+      const shown = takeCut(checked, sent);
+      if (!shown || !sameCutPlans(agreedTo, checked)) {
+        decompositionAgreeChanged = true;
+        return;
+      }
+      // A check that fails now holds the act back as the draft's own checks do: it is on screen.
+      if (checked.findings.some((finding) => finding.severity === 'error')) return;
       await apiClient.commitDecomposition(currentProject, createdId);
       if (destroyed || generation !== entryGeneration) return;
       decompositionCommitted = true;
@@ -1768,7 +1798,14 @@
         onSubmit={create}
       />
       {#if epic && currentProject}
-        <section class="start-view__identity" data-testid="ready-mark">
+        <!-- A field of the mark the person changed is unsaved text of this step. The proposal the
+             page writes into the fields raises no event, so it is never counted as an edit. -->
+        <section
+          class="start-view__identity"
+          data-testid="ready-mark"
+          on:input={() => (readyTouched = true)}
+          on:change={() => (readyTouched = true)}
+        >
           <h3 class="start-view__identity-title">{$t('common.mark.title')}</h3>
           <IdentityMarkChoice
             bind:this={markChoice}
@@ -1823,6 +1860,11 @@
           onChat={openChat}
           chatCount={chatHiddenReplies}
         />
+        {#if decompositionAgreeChanged}
+          <p class="start-view__hint" role="status" data-testid="decomposition-agree-changed">
+            {$t('decomposition.agree_changed')}
+          </p>
+        {/if}
         {#if decompositionError}
           <p class="start-view__error" role="alert" data-testid="decomposition-error">
             {decompositionError}
@@ -1876,6 +1918,7 @@
           onRetry={retrySource}
           onAccept={acceptSource}
           onChat={openStartChat}
+          onUnsentChange={(hasText) => (acceptReasonTyped = hasText)}
         />
 
         {#if addDescriptionOpen || (noSourceYet && !otherFormOpen)}

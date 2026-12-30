@@ -1033,6 +1033,12 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      * {@link #controlLock}.
      */
     private final MockIdentityMarks identityMarks = new MockIdentityMarks();
+    /**
+     * The marks of the epic starts that are creating their epic, by the entry's id. A start holds its
+     * mark from the check until the mark is kept or the creation is refused, so the check and the
+     * write are one step for every other writer of an epic's mark; guarded by {@link #controlLock}.
+     */
+    private final Map<String, HeldEpicMark> heldEpicMarks = new LinkedHashMap<>();
     /** The epics a {@code scope.ended} event ended in the current state. */
     private final Set<String> epicsEndedByEvent = ConcurrentHashMap.newKeySet();
 
@@ -5929,6 +5935,11 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                     others.put(id, new MockIdentityMarks.Holder(epic.title(), identityMarks.epic(id)));
                 }
             });
+            heldEpicMarks.forEach((entryId, held) -> {
+                if (projectId.equals(held.projectId())) {
+                    others.put(entryId, new MockIdentityMarks.Holder(held.title(), held.mark()));
+                }
+            });
         }
         if (epicId != null) {
             others.remove(epicId);
@@ -6222,26 +6233,45 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         if (epicEntry != null && refusesEntryMark(response, epicEntry, body, mark)) {
             return;
         }
+        var keptMark = epicEntry != null ? mark : null;
         try {
             var state = startRegistry.act(entryId, act, body);
             if (state == null) {
                 sendEntryNotFound(response, entryId);
                 return;
             }
-            if (epicEntry != null && mark != null) {
-                keepEntryMark(state, mark);
+            if (keptMark != null) {
+                keepEntryMark(state, keptMark);
             }
             response.json(200, state.toMap());
         } catch (StartRegistry.ActRefused refused) {
             response.json(statusOf(refused), Map.of(KEY_ERROR, refused.error(), KEY_MESSAGE, refused.detail(),
                     KEY_STATE, entryId));
+        } finally {
+            if (keptMark != null) {
+                // Kept by now or never: a start that created nothing leaves no mark behind.
+                synchronized (controlLock) {
+                    heldEpicMarks.remove(entryId);
+                }
+            }
         }
+    }
+
+    /**
+     * The mark an epic's start holds while it creates its epic.
+     *
+     * @param projectId the project of the entry
+     * @param title     the title the epic is started under
+     * @param mark      the mark the start asked for
+     */
+    private record HeldEpicMark(String projectId, String title, IdentityMark mark) {
     }
 
     /**
      * Answers the refusal of the mark an epic's start asks for: the mark travels with the start
      * ({@code mark} of the entry's {@code create} link), so a mark that cannot be kept, or a pair
-     * another epic of the project uses, creates nothing.
+     * another epic of the project uses or another start is creating with, creates nothing. A start
+     * that is not refused holds its mark from here on, which the caller releases.
      *
      * @param response the response to write
      * @param entry    the epic's entry, not created yet
@@ -6257,11 +6287,15 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             return true;
         }
         var typed = JsonTree.string(body, KEY_TITLE);
-        var entryTitle = entry.title() != null ? entry.title() : entry.entryId();
+        var seeded = entry.title();
+        var entryTitle = seeded != null ? seeded : entry.entryId();
         var title = typed != null && !typed.isBlank() ? typed.strip() : entryTitle;
         @Nullable Map<String, Object> refusal;
         synchronized (controlLock) {
             refusal = MockIdentityMarks.refusal(title, mark, otherActiveEpics(entry.projectId(), null));
+            if (refusal == null) {
+                heldEpicMarks.put(entry.entryId(), new HeldEpicMark(entry.projectId(), title, mark));
+            }
         }
         if (refusal != null) {
             response.json(409, refusal);

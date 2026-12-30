@@ -91,6 +91,28 @@ describe('LocalChangesDiffPreview', () => {
     ).toHaveTextContent(sentence.textContent?.trim() ?? '');
   });
 
+  it('says that the checkout has no changes left, never that the landing refuses them', async () => {
+    vi.spyOn(apiClient, 'previewLocalChanges').mockResolvedValue({
+      ...PREVIEW,
+      preview_id: undefined,
+      changed_files: [],
+      eligible: false,
+      reason: 'no_local_changes',
+    });
+    render(LocalChangesDiffPreview, { props: { projectId: 'pm-mcp-clients' } });
+
+    const sentence = await screen.findByTestId('local-ineligible');
+    const capture = screen.getByTestId('local-capture');
+    expect(sentence).toHaveTextContent('the checkout has no local changes any more');
+    expect(screen.getByTestId('local-changes')).not.toHaveTextContent(
+      'need a landing that commits',
+    );
+    expect(capture).toHaveAttribute('aria-disabled', 'true');
+    expect(
+      document.getElementById(capture.getAttribute('aria-describedby') as string),
+    ).toHaveTextContent('the checkout has no local changes any more');
+  });
+
   it('announces a preview that could not be read and reads it again (WC-130)', async () => {
     const read = vi
       .spyOn(apiClient, 'previewLocalChanges')
