@@ -138,7 +138,7 @@ This table names the keys for reading; their values are texts of the catalogue, 
 |`w`
 |`o`
 |`continue_without` (skip one provider)
-|`providers.credentials`, `providers.failed`
+|`providers.failed`
 
 |`a`
 |`k`

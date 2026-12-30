@@ -8,6 +8,8 @@
 
 link:../README.adoc[Design] » link:README.adoc[Web App] » link:brand-mark.adoc[Brand Mark and Mascot] » link:brand-mark-mascot.adoc[The Mascot] » Every Place
 
+_Use cases: link:../../../../plan-marshall-documentation/doc/use-cases/02-entry.adoc#UC-ENT-1[UC-ENT-1], link:../../../../plan-marshall-documentation/doc/use-cases/03-plans.adoc#UC-PLN-4[UC-PLN-4]_
+
 Status: `AGREED`. A part of link:brand-mark-mascot.adoc[The Mascot]: every place of the app that says that something is missing, empty or could not be loaded, or that first needs to know which object is meant, with the pose that stands there or the reason why none does. The rules behind it are link:brand-mark-mascot.adoc#surfaces[The Mascot, Surfaces]; a new place is held against them and gets its row here.
 
 [#with-figure]
@@ -243,7 +245,7 @@ These places keep their icon, or their one plain sentence.
 |Setting up the machine: no harness was found |`HarnessNoneScreen` |A step of the setup: it shows its checks and the way on.
 |Setting up the machine: a harness is not ready |`HarnessBlockedScreen` |A step of the setup: it shows its checks and the way on.
 |Setting up the machine: every harness failed its check |`HarnessChooseScreen` |A step of the setup: it shows its checks and the way on.
-|Setting up the machine: the harnesses could not be checked |`ProbeFailedScreen` |A step of the setup: it shows its checks and the way on.
+|Setting up the machine: no harness passed its check |`ProbeFailedScreen` |A step of the setup: it shows its checks and the way on.
 |Setting up the machine: a provider could not be verified |`ProvidersFailedScreen` |A step of the setup: it shows its checks and the way on.
 |Setting up the machine: no store for the tokens is available |`AspectChoice` |A step of the setup: it shows its checks and the way on.
 |Setting up the machine: no model of a harness is allowed |`ModelsChoice` |A step of the setup: it shows its checks and the way on.

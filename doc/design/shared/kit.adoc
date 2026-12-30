@@ -91,9 +91,9 @@ The form asks for the source; the intake then runs its steps and stops only wher
                                                           [Cancel]  [Fetch]
 ----
 
-* *A skill* takes a repository at a commit with a path, an archive with its SHA-256 and its release URL or the choice _announces no releases_, a local directory, or a file to import; each skill of an import runs its own intake. A source without a pin is refused with `pin_missing`, and an archive without either of the two release choices with `release_url_missing`, before anything is fetched.
+* *A skill* takes a repository at a commit with a path, an archive (`release_asset`) with its SHA-256 and its release URL or the choice _announces no releases_, a local directory (`read_from`), or a file to import; each skill of an import runs its own intake. A source without a pin is refused with `pin_missing`, and an archive without either of the two release choices with `release_url_missing`, before anything is fetched.
 * *An MCP server* takes an HTTPS URL or a template of the release, and its credential, entered as every credential (never shown again); a URL without HTTPS is refused.
-* *The steps* show as they run: _Fetched_, _Checked_, _Screened_, _Labelled_. A step that fails ends the intake with its reason and writes nothing: `source_unreachable` with its cause, or the check's report.
+* *The steps* show as they run: _Fetched_, _Checked_, _Screened_, _Labelled_. A step that fails ends the intake (`refused`) with its reason and writes nothing (`source_unreachable` with its cause, or the check's report), and the client sends `confirmed[]` from the operator's confirmation in `confirm` to record the item.
 
 [#refused]
 === The Check Refuses

@@ -130,8 +130,10 @@ describe('DemoFormFixture keyboard walk and validation (Done-when 4.3)', () => {
     const submitBtn = screen.getByRole('button', { name: /save/i });
     expect(submitBtn.getAttribute('aria-disabled')).toBeNull();
 
-    // Press Enter in TextField
-    await fireEvent.keyDown(textInput, { key: 'Enter' });
+    // Enter in the one-line field is the browser's own submission of the form: no handler of
+    // the page takes the key, and the form's submit is what saves.
+    expect(await fireEvent.keyDown(textInput, { key: 'Enter' })).toBe(true);
+    await fireEvent.submit(screen.getByTestId('demo-form-fixture'));
     expect(screen.getByRole('status')).toHaveTextContent(/submitted/i);
   });
 
@@ -177,7 +179,7 @@ describe('DemoFormFixture keyboard walk and validation (Done-when 4.3)', () => {
       render(DemoFormFixture);
       const { title } = await fill();
 
-      await fireEvent.keyDown(title, { key: 'Enter' });
+      await fireEvent.submit(title.closest('form') as HTMLFormElement);
 
       expect(screen.getByRole('status')).toHaveTextContent(/submitted/i);
       expect(changeRoute().cancel).not.toHaveBeenCalled();
@@ -193,7 +195,7 @@ describe('DemoFormFixture keyboard walk and validation (Done-when 4.3)', () => {
         const { title } = await fill();
 
         // The save is pending until the next microtask; the operator types on before it resolves.
-        const saving = fireEvent.keyDown(title, { key: 'Enter' });
+        const saving = fireEvent.submit(title.closest('form') as HTMLFormElement);
         await fireEvent.input(screen.getByTestId(testid), { target: { value: 'Second draft' } });
         await saving;
 
@@ -209,9 +211,9 @@ describe('DemoFormFixture keyboard walk and validation (Done-when 4.3)', () => {
 
       // The first save is still pending when the operator edits the reason and saves again: the
       // events are dispatched at once and awaited only afterwards.
-      const older = fireEvent.keyDown(title, { key: 'Enter' });
+      const older = fireEvent.submit(title.closest('form') as HTMLFormElement);
       const edit = fireEvent.input(reason, { target: { value: 'Second draft' } });
-      const newer = fireEvent.keyDown(title, { key: 'Enter' });
+      const newer = fireEvent.submit(title.closest('form') as HTMLFormElement);
       await Promise.all([older, edit, newer]);
 
       expect(screen.getByRole('status')).toHaveTextContent(/submitted/i);
