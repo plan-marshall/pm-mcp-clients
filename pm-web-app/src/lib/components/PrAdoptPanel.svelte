@@ -11,8 +11,7 @@
    * Adopting a pull request that already exists (`shared/starting-work.adoc` § #pull-request): the
    * reference is a `TextField` that takes a number or a URL, the observed pull request is a `PrChip`,
    * and the acts are the design's `Button`s. A flagged pull request is adopted only once the
-   * operator accepted its screening. _Adopt_ acts on the pull request the card shows: an edit of the
-   * reference drops the observation and its acceptance, and the request names the observed address.
+   * operator accepted its screening.
    */
   export let projectId = '';
   export let onAdopted: (result: PrAdoptResult) => void = () => {};
@@ -54,59 +53,27 @@
             ? $t('git_sources.pr.reason.screening')
             : undefined;
 
-  /**
-   * The count of the observation whose answer still counts. A new observation and every edit of the
-   * reference move it on, so an older answer, good or failed, changes nothing any more.
-   */
-  let observationRun = 0;
-
-  /** An observation and its acceptance belong to the reference they were made for. */
-  function dropObservation(): void {
-    observation = null;
-    accepted = false;
-  }
-
-  /**
-   * The reference was edited: what was observed is dropped, and an observation still on its way is
-   * given up, so the act is free for the reference the field names now.
-   */
-  function referenceEdited(): void {
-    observationRun += 1;
-    observing = false;
-    dropObservation();
-  }
-
   async function observe(): Promise<void> {
-    observationRun += 1;
-    const run = observationRun;
     observing = true;
     error = '';
-    dropObservation();
+    observation = null;
+    accepted = false;
     try {
-      const answer = await apiClient.observePullRequest(projectId, reference.trim());
-      if (run === observationRun) {
-        observation = answer;
-      }
+      observation = await apiClient.observePullRequest(projectId, reference.trim());
     } catch (e) {
-      if (run === observationRun) {
-        error = actFailureText(e, $t('error.unknown.fix'));
-      }
+      error = actFailureText(e, $t('error.unknown.fix'));
     } finally {
-      // Only the newest observation ends the busy state.
-      if (run === observationRun) {
-        observing = false;
-      }
+      observing = false;
     }
   }
 
   async function adopt(): Promise<void> {
-    if (!observation || !canAdopt) return;
     adopting = true;
     error = '';
     try {
       const result = await apiClient.adoptPullRequest({
         project_id: projectId,
-        pr_url: observation.url,
+        pr_url: reference.trim(),
         screening_bypass_reason: flagged && accepted ? 'accepted in the web app' : undefined,
       });
       onAdopted(result);
@@ -123,7 +90,6 @@
     label={$t('git_sources.pr.field')}
     testid="pr-reference-input"
     bind:value={reference}
-    oninput={referenceEdited}
     autocomplete="off"
   />
 

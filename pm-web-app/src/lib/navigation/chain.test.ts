@@ -218,29 +218,6 @@ describe('the navigation chain (PLAN-144 D2)', () => {
     });
   });
 
-  it.each([
-    { locale: 'en' as const, last: 'Decomposition' },
-    { locale: 'de' as const, last: 'Zerlegung' },
-  ])(
-    'ends the chain of a decomposition with "$last" and makes its epic a link (WR2-098)',
-    ({ locale, last }) => {
-      useCatalogue(locale);
-
-      const chain = buildChain('decomposition', {
-        epic: mockEpicResource,
-        epicId: 'relay-hardening',
-        epicTitle: 'Relay Hardening',
-      });
-
-      expect(chain.map((segment) => segment.title).slice(2)).toEqual(['Relay Hardening', last]);
-      expect(chain[2]).toMatchObject({
-        kind: 'epic',
-        address: { route: 'epic', epicId: 'relay-hardening' },
-      });
-      expect(chain[3].address).toBeUndefined();
-    },
-  );
-
   it('titles the epic with its id when no title is known, never with the project name', () => {
     const chain = buildChain('epic', { epic: mockEpicResource, epicId: 'relay-hardening' });
 

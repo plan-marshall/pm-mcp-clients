@@ -116,34 +116,3 @@ export function projectCountsText(project: ProjectSummary, translate: Translate)
   }
   return '';
 }
-
-/**
- * The running work of a project in a row of the project explorer: its active plans and epics,
- * counted apart (`project-explorer.adoc`, A Project — "Work").
- *
- * Only what runs is counted: a kind of which none runs is left out, and a project that runs
- * nothing gets no count at all, never `0 plans · 0 epics`.
- *
- * @param plans the project's active plans
- * @param epics the project's active epics
- * @param translate the catalogue look-up (`$t`) a template passes
- * @returns the count, or an empty string for a project that runs nothing
- */
-export function runningWorkText(
-  plans: number | null | undefined,
-  epics: number | null | undefined,
-  translate: Translate,
-): string {
-  const planCount = Number(plans ?? 0);
-  const epicCount = Number(epics ?? 0);
-  if (planCount > 0 && epicCount > 0) {
-    return translate('project.explorer.counts', { plans: planCount, epics: epicCount });
-  }
-  if (planCount > 0) {
-    return translate('project.explorer.plans_count', { count: planCount });
-  }
-  if (epicCount > 0) {
-    return translate('project.explorer.epics_count', { count: epicCount });
-  }
-  return '';
-}

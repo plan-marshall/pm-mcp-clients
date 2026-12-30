@@ -7,17 +7,15 @@
   import Dialog from './Dialog.svelte';
   import Button from './Button.svelte';
   import TextField from './TextField.svelte';
-  import SegmentedControl from './SegmentedControl.svelte';
   import CheckGroup, { type CheckOption } from './CheckGroup.svelte';
   import CheckField from './CheckField.svelte';
 
   /**
    * The picker of documents inside the project's checkout or the operator's home directory
-   * (starting-work.adoc § #documents): the design `Dialog` with the two places as a switch, the path
-   * the listing shows, one row per directory to tick and to open, and the files as a `CheckGroup`. A
-   * file the runtime refuses is a disabled option that says why. Off the loopback listener there is
-   * nothing to switch: the home directory is a disabled act with its reason, which is the only
-   * place the note of the other devices stands.
+   * (starting-work.adoc § #documents): the design `Dialog` with the two roots, the path the listing
+   * shows, the directories to enter and the files as a `CheckGroup`. A file the runtime refuses is a
+   * disabled option that says why; the home directory is a disabled act with its reason off the
+   * loopback listener.
    */
   export let open = false;
   export let projectId = '';
@@ -62,8 +60,7 @@
     }
   }
 
-  function chooseRoot(next: string): void {
-    if (next !== 'checkout' && next !== 'home') return;
+  function chooseRoot(next: 'checkout' | 'home'): void {
     if (next === 'home' && !loopback) return;
     root = next;
     path = '';
@@ -109,42 +106,20 @@
       .join(', ');
   }
 
-  /**
-   * @param entry an entry of the listing
-   * @returns the reason the runtime refuses it, or `undefined` for one that can be picked
-   */
-  function refusalOf(entry: ConfinedFile): string | undefined {
-    if (!entry.refusal) return undefined;
-    const message = failureMessage(entry.refusal);
-    return $t(message.key, message.args);
-  }
-
-  /**
-   * @param entry a directory
-   * @param checked whether its row is ticked
-   */
-  function pickDirectory(entry: ConfinedFile, checked: boolean): void {
-    const others = selected.filter((value) => value !== entry.path);
-    selected = checked ? [...others, entry.path] : others;
-  }
-
-  $: roots = [
-    { id: 'checkout', label: $t('start.documents.root_checkout') },
-    { id: 'home', label: $t('start.documents.root_home') },
-  ];
   $: directories = (listing?.entries ?? []).filter((entry) => entry.directory);
   $: summary = $t('start.documents.directory', {
     count: (listing?.entries ?? []).filter((entry) => !entry.directory).length,
     types: typesOf(),
   });
-  $: fileOptions = (listing?.entries ?? [])
-    .filter((entry) => !entry.directory)
-    .map((entry): CheckOption => ({
+  $: entryOptions = (listing?.entries ?? []).map((entry): CheckOption => {
+    const message = entry.refusal ? failureMessage(entry.refusal) : null;
+    return {
       value: entry.path,
       label: entry.name,
       disabled: !entry.readable || Boolean(entry.refusal),
-      disabledReason: refusalOf(entry),
-    }));
+      disabledReason: message ? $t(message.key, message.args) : undefined,
+    };
+  });
 
   $: if (open && projectId) {
     const key = `${projectId}|${root}|${path}`;
@@ -154,32 +129,30 @@
   }
 </script>
 
-<Dialog {open} title={$t('start.source.documents')} {onClose} testid="confined-file-picker">
+<Dialog open={open} title={$t('start.source.documents')} {onClose} testid="confined-file-picker">
   <div class="file-picker__roots">
-    {#if loopback}
-      <SegmentedControl
-        options={roots}
-        value={root}
-        label={$t('start.source.documents')}
-        onChange={chooseRoot}
-        data-testid="picker-roots"
-      />
-    {:else}
-      <Button
-        variant="secondary"
-        data-testid="picker-root-home"
-        disabled
-        disabledReason={$t('start.documents.loopback_only')}
-      >
-        {$t('start.documents.root_home')}
-      </Button>
-    {/if}
+    <Button
+      variant={root === 'checkout' ? 'primary' : 'secondary'}
+      data-testid="picker-root-checkout"
+      aria-pressed={root === 'checkout'}
+      on:click={() => chooseRoot('checkout')}
+    >
+      {$t('start.documents.root_checkout')}
+    </Button>
+    <Button
+      variant={root === 'home' ? 'primary' : 'secondary'}
+      data-testid="picker-root-home"
+      aria-pressed={root === 'home'}
+      disabled={!loopback}
+      disabledReason={!loopback ? $t('start.documents.loopback_only') : undefined}
+      on:click={() => chooseRoot('home')}
+    >
+      {$t('start.documents.root_home')}
+    </Button>
   </div>
 
   <TextField
-    label={root === 'checkout'
-      ? $t('start.documents.root_checkout')
-      : $t('start.documents.root_home')}
+    label={root === 'checkout' ? $t('start.documents.root_checkout') : $t('start.documents.root_home')}
     value={path || '/'}
     readonly
     mono
@@ -208,32 +181,23 @@
       <ul class="file-picker__dirs list-rows">
         {#each directories as entry (entry.path)}
           <li class="file-picker__dir list-row">
-            <CheckField
-              checked={selected.includes(entry.path)}
-              label={entry.name}
-              disabled={!entry.readable || Boolean(entry.refusal)}
-              disabledReason={refusalOf(entry)}
-              testid={`picker-pick-${entry.path}`}
-              onchange={(checked) => pickDirectory(entry, checked)}
-            />
             <Button
-              variant="ghost"
+              variant="secondary"
               size="sm"
               data-testid={`picker-enter-${entry.path}`}
-              aria-label={$t('start.documents.open_named', { name: entry.name })}
               on:click={() => enter(entry)}
             >
-              {$t('start.documents.open')}
+              {entry.name}
             </Button>
           </li>
         {/each}
       </ul>
     {/if}
 
-    {#if fileOptions.length > 0}
+    {#if entryOptions.length > 0}
       <CheckGroup
         legend={summary}
-        options={fileOptions}
+        options={entryOptions}
         values={selected}
         onchange={(values) => (selected = values)}
         testid="picker-files"
@@ -248,6 +212,10 @@
       description={$t('start.documents.by_others_hint')}
       testid="picker-by-others"
     />
+  {/if}
+
+  {#if loopback}
+    <p class="file-picker__hint">{$t('start.documents.loopback_only')}</p>
   {/if}
 
   <svelte:fragment slot="footer">
@@ -283,14 +251,11 @@
   }
 
   .file-picker__dir {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-2);
     padding-block: var(--space-2);
     border-block-end: 1px solid var(--color-border);
   }
 
+  .file-picker__hint,
   .file-picker__summary,
   .file-picker__status {
     margin: 0;

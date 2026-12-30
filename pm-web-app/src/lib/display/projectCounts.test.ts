@@ -1,13 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, it, expect } from 'vitest';
-import {
-  epicPlans,
-  planBelongsToEpic,
-  projectCountsText,
-  runningPlanCount,
-  runningWorkText,
-} from './projectCounts';
+import { epicPlans, planBelongsToEpic, projectCountsText, runningPlanCount } from './projectCounts';
 import { loadPropertiesFile } from '../../test/catalogue-fixture';
 import type { Translate } from './index';
 import type { ActiveEpicSummary, ActivePlanSummary, ProjectSummary } from '../api/client';
@@ -240,23 +234,5 @@ describe('epicPlans and planBelongsToEpic', () => {
 
     expect(planBelongsToEpic(titleOnly, first, [first, second])).toBe(false);
     expect(epicPlans(first, [titleOnly], [first, second])).toEqual([]);
-  });
-});
-
-describe('runningWorkText (WR2-147)', () => {
-  it('counts plans and epics apart when both run', () => {
-    expect(runningWorkText(3, 1, translate)).toBe('project.explorer.counts {"plans":3,"epics":1}');
-  });
-
-  it('names the plans alone when no epic runs, and the epics alone when no plan runs', () => {
-    expect(runningWorkText(2, 0, translate)).toBe('project.explorer.plans_count {"count":2}');
-    expect(runningWorkText(0, 1, translate)).toBe('project.explorer.epics_count {"count":1}');
-  });
-
-  it.each([
-    [0, 0],
-    [undefined, null],
-  ])('says nothing when none runs (%j plans, %j epics)', (plans, epics) => {
-    expect(runningWorkText(plans, epics, translate)).toBe('');
   });
 });

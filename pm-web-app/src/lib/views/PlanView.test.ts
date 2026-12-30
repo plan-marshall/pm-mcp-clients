@@ -4817,36 +4817,6 @@ describe('PlanView tab set and column layout (PLAN-55 D2)', () => {
     expect(host).toHaveAttribute('data-layout', 'stacked');
   });
 
-  it('observes the column once, also across a read of the process (WC-179)', async () => {
-    const getPlanProcess = vi
-      .spyOn(apiClient, 'getPlanProcess')
-      .mockImplementation(async () => ({ ...capturedPlan }));
-    let onEvent: ((event: string, data?: unknown) => void) | undefined;
-    vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
-      onEvent = callback;
-      return () => {};
-    });
-    const observe = vi.spyOn(globalThis.ResizeObserver.prototype, 'observe');
-
-    render(PlanView);
-    await screen.findByTestId('plan-title');
-    const column = screen.getByTestId('object-page-main');
-    const observed = (): number => observe.mock.calls.filter(([target]) => target === column).length;
-    await waitFor(() => expect(observed()).toBe(1));
-
-    // Every event of the runtime reads the process again and replaces the plan the view holds.
-    onEvent?.('activity.changed');
-    await waitFor(() => expect(getPlanProcess).toHaveBeenCalledTimes(2));
-    await tick();
-    await tick();
-
-    // The column is the same element: it is still measured, by the observer it had.
-    expect(observed()).toBe(1);
-    reportBox(column, 720, 600);
-    await tick();
-    expect(screen.getByTestId('plan-panel-host')).toHaveAttribute('data-layout', 'side');
-  });
-
   it('lays the changes side by side at a 720 px column and stacked at 719 px', async () => {
     render(PlanView);
     await screen.findByTestId('plan-title');

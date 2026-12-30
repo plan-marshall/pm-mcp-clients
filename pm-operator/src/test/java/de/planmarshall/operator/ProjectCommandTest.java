@@ -852,61 +852,6 @@ class ProjectCommandTest {
     }
 
     @Test
-    @DisplayName("a release of a project with plans and no epic names the plans alone in What ends")
-    void releaseOfPlansAloneNamesNoEpic() throws Exception {
-        int plans = Generators.integers(2, 9).next();
-
-        var output = releaseBlockOf(plans, 0);
-
-        assertAll(
-                            () -> assertTrue(output.contains(plans + " plans, each ended as released and archived"), output),
-                            () -> assertFalse(output.contains("archived;"), output),
-                            () -> assertFalse(output.contains("epic"), output));
-    }
-
-    @Test
-    @DisplayName("a release of a project with an epic and no plan names the epics alone in What ends")
-    void releaseOfEpicsAloneNamesNoPlan() throws Exception {
-        int epics = Generators.integers(2, 9).next();
-
-        var output = releaseBlockOf(0, epics);
-
-        assertAll(
-                            () -> assertTrue(output.contains(epics + " epics, each released with its plans and archived"), output),
-                            () -> assertFalse(output.contains("; "), output),
-                            () -> assertFalse(output.contains(" plans, each ended"), output),
-                            () -> assertFalse(output.contains("0 plan"), output));
-    }
-
-    /**
-     * Runs an interactive release of a project up to its block of what ends and what stays.
-     *
-     * @param plans the plans the project runs
-     * @param epics the epics the project runs
-     * @return the line of What ends, as the command printed it
-     */
-    private String releaseBlockOf(int plans, int epics) throws Exception {
-        fixture.start((request, response) -> {
-            if ("/api/v1/projects/cui-parent".equals(request.target()) && "GET".equals(request.method())) {
-                response.json(200, """
-                                    {"project_id":"cui-parent","display_name":"cui-parent","readiness":"ready",
-                                     "active_plans_count":%d,"active_epics_count":%d}
-                                    """.formatted(plans, epics));
-            } else if (request.target().endsWith("/release")) {
-                response.json(200, "{\"status\":\"released\"}");
-            } else {
-                response.send(404, null, "");
-            }
-        });
-
-        int code = executeWithInput(Generators.letterStrings(4, 12).next() + "\ny\n",
-                            "project", "release", "cui-parent");
-
-        assertEquals(0, code, err.toString());
-        return out.toString().lines().filter(line -> line.contains("What ends")).findFirst().orElse("");
-    }
-
-    @Test
     @DisplayName("a release with nothing running names no What ends, and ? explains")
     void releaseWithNothingRunningExplains() throws Exception {
         fixture.start((request, response) -> {

@@ -89,8 +89,6 @@
   /** Whether the person changed a field: from then on a new proposal no longer replaces the mark. */
   let touched = $state(false);
   let projectMark = $state<IdentityMarkRecord | null>(null);
-  /** For an epic: whether the record of its project was read, so a missing mark is known. */
-  let projectMarkKnown = $state(false);
   let readOthers = $state.raw<IdentityMarkRecord[]>([]);
   const shownOthers = $derived(subject === 'project' && others ? others : readOthers);
 
@@ -293,7 +291,6 @@
         .then((detail) => {
           if (read !== contextRead) return;
           projectMark = detail.mark ?? null;
-          projectMarkKnown = true;
           readOthers = (detail.epics ?? [])
             .filter((other) => other.epic_id !== epic)
             .flatMap((other) => (other.mark ? [other.mark] : []));
@@ -320,7 +317,6 @@
       value={draft}
       {proposal}
       {projectMark}
-      {projectMarkKnown}
       others={shownOthers}
       {refusal}
       {showErrors}

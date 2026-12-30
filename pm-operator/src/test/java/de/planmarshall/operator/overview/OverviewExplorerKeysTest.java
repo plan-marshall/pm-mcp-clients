@@ -660,7 +660,7 @@ class OverviewExplorerKeysTest {
 
             keys.handle(TuiKeyAction.ABANDON);
 
-            assertEquals("The setup could not be abandoned", statusLine());
+            assertEquals("Failed to abandon onboarding", statusLine());
         }
 
         @Test

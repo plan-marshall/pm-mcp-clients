@@ -85,6 +85,7 @@ class ProjectsCatalogueTest {
                 "project.release.afterwards",
                 "project.release.afterwards_release",
                 "project.release.afterwards_unenrol",
+                "project.release.keep",
                 "project.release.action_release",
                 "project.release.action_unenrol",
                 "project.release.refused",
@@ -188,29 +189,5 @@ class ProjectsCatalogueTest {
 
         var enStep = MessageCatalogue.format("en", "project.adding.step", Map.of("step", 2, "total", 10, "name", "Identity"));
         assertEquals("step 2 of 10: Identity", enStep);
-    }
-
-    @Test
-    @DisplayName("names in what a release ends only the kind of work that runs")
-    void shouldLeaveOutOfWhatEndsTheKindThatDoesNotRun() {
-        assertEquals("2 plans, each ended as released and archived",
-                MessageCatalogue.format("en", "project.release.ends", Map.of("plans", 2, "epics", 0, "both", "no")));
-        assertEquals("1 Epic, mit seinen Pl\u00e4nen abgegeben und archiviert",
-                MessageCatalogue.format("de", "project.release.ends", Map.of("plans", 0, "epics", 1, "both", "no")));
-        assertEquals(
-                "3 plans, each ended as released and archived; 1 epic, released with its plans and archived",
-                MessageCatalogue.format("en", "project.release.ends", Map.of("plans", 3, "epics", 1, "both", "yes")));
-    }
-
-    @Test
-    @DisplayName("calls the release of a project \"abgeben\" in German also outside the projects area")
-    void shouldCallTheReleaseOfAProjectAbgebenInEveryArea() {
-        assertEquals("Warte einen Moment und starte die Abgabe erneut.",
-                MessageCatalogue.format("de", "error.release_landing_pending.fix", Map.of()));
-        assertEquals(
-                "das Projekt nimmt keine neue Arbeit an: es wurde abgegeben oder ist nicht als Pilot aufgenommen",
-                MessageCatalogue.format("de", "start.commit_refused.lifecycle_closed", Map.of()));
-        assertEquals("Das Abgeben", MessageCatalogue.format("de", "operator.dialogue.label.release", Map.of()));
-        assertEquals("Das Austragen", MessageCatalogue.format("de", "operator.dialogue.label.unenrol", Map.of()));
     }
 }

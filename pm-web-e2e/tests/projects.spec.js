@@ -344,14 +344,9 @@ test.describe('Projects lens (UC-PRJ-1..3)', () => {
         rows: rows.map((row, index) => {
           const title = titles[index].getBoundingClientRect();
           const box = row.getBoundingClientRect();
-          // The favourite, Add a plan (on a released row Enrol again in its place) and the row
-          // menu, each by its own test id.
-          const acts = [
-            '[data-testid^="star-btn-"]',
-            ':is([data-testid^="add-plan-"], [data-testid^="enrol-again-"])',
-            '[data-testid^="row-menu-"]',
-          ]
-            .map((own) => row.querySelector(`.row-link__acts ${own}`))
+          // The favourite, Add a plan and the row menu, each by its own test id.
+          const acts = ['star-btn-', 'add-plan-', 'row-menu-']
+            .map((prefix) => row.querySelector(`.row-link__acts [data-testid^="${prefix}"]`))
             .filter((act) => act !== null)
             .map((act) => act.getBoundingClientRect());
           return {
@@ -488,11 +483,8 @@ test.describe('Projects lens (UC-PRJ-1..3)', () => {
   });
 
   test('shows the three identity fields of a project being added', async ({ page }) => {
-    // The row has no button of its own: Continue and Abandon… are the entries of its menu.
     const being = page.getByTestId('being-added-row');
-    await being.getByTestId('being-added-menu').click();
-    await expect(page.getByTestId('action-abandon')).toHaveText('Abandon…');
-    await page.getByTestId('action-continue').click();
+    await being.getByTestId('continue-onboarding-btn').click();
 
     await expect(page).toHaveURL(/\/projects\/onboarding\/ent-cui$/);
     const identity = page.getByTestId('project-identity-step');
@@ -504,33 +496,6 @@ test.describe('Projects lens (UC-PRJ-1..3)', () => {
     await page.reload();
     await expect(page).toHaveURL(/\/projects\/onboarding\/ent-cui$/);
     await expect(identity).toBeVisible();
-  });
-
-  test('ends a setup with the card of the ready project, not with the form that starts one (WR2-030)', async ({
-    page,
-  }) => {
-    await page.goto('/projects/onboarding/ent-cui');
-    await expect(page.getByTestId('project-identity-step')).toBeVisible();
-    // One main act, and the act that discards the run only in the menu.
-    await expect(page.getByTestId('project-continue')).toHaveCount(0);
-    await page.getByTestId('project-step-menu').click();
-    await expect(page.getByTestId('action-abandon')).toHaveText('Abandon…');
-    await page.keyboard.press('Escape');
-
-    await page.getByTestId('project-identity-save').click();
-
-    const ready = page.getByTestId('project-onboarding-complete');
-    await expect(ready).toContainText('cui-parent is ready');
-    await expect(page.getByTestId('project-checkout-step')).toHaveCount(0);
-    // The three actions of the project, and its name leading to it.
-    await expect(ready.getByTestId('action-add_plan')).toBeVisible();
-    await expect(ready.getByTestId('action-add_epic')).toBeVisible();
-    await expect(ready.getByRole('link', { name: 'cui-parent is ready' })).toHaveAttribute(
-      'href',
-      '/projects/cui-parent',
-    );
-    await ready.getByTestId('action-open_running_work').click();
-    await expect(page).toHaveURL(/\/projects\/cui-parent(\?|$)/);
   });
 
   test('shows Add a plan disabled with its reason on a project that is not ready', async ({

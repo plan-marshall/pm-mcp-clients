@@ -29,7 +29,6 @@ import {
 import { heldFigure, holdFigure } from '../lib/stores/heldFigure';
 import { attentionStore, resetAttention } from '../lib/stores/attention';
 import { makeRuntimeState } from '../lib/test/runtimeState';
-import { mountDirtyForm } from '../lib/test/leaveGuard';
 import { loadMessages } from '../test/catalogue-fixture';
 
 /** A plan whose read has landed: the tab reads its title (`CC-V-04`). */
@@ -1518,38 +1517,6 @@ describe('the first call of a browser', () => {
 
     expect(`${window.location.pathname}${window.location.search}`).toBe('/settings?tab=access');
     expect(screen.queryByText('Paired as Firefox on mbp-oliver')).toBeNull();
-  });
-
-  it('opens the paired devices as one address: a form that keeps the page keeps its address too', async () => {
-    localStorage.setItem('pm_theme', 'dark');
-    localStorage.setItem('pm_locale', 'en');
-    render(Layout, { props: { children: openView } });
-    await screen.findByTestId('opened-view');
-    runtimeStore.update((state) => ({
-      ...state,
-      deviceLabel: 'Firefox on mbp-oliver',
-      pairedNote: true,
-    }));
-    await screen.findByText('Paired as Firefox on mbp-oliver');
-    const before = `${window.location.pathname}${window.location.search}`;
-    const form = mountDirtyForm();
-    try {
-      await fireEvent.click(screen.getByRole('button', { name: 'Rename' }));
-
-      expect(form.asked()).toBe(true);
-      await form.settle(false);
-      // Stay: the page and its address are as they were, and the note is still there to act on.
-      expect(`${window.location.pathname}${window.location.search}`).toBe(before);
-      expect(screen.getByText('Paired as Firefox on mbp-oliver')).toBeInTheDocument();
-
-      await fireEvent.click(screen.getByRole('button', { name: 'Rename' }));
-      await form.settle(true);
-
-      expect(`${window.location.pathname}${window.location.search}`).toBe('/settings?tab=access');
-      expect(get(runtimeStore).objectTab).toBe('access');
-    } finally {
-      form.unmount();
-    }
   });
 
   it('shows the pairing page with its reason once the pairing ended', async () => {

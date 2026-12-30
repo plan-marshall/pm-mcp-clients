@@ -611,15 +611,6 @@ describe('WorkListColumn component', () => {
     });
   });
 
-  it('puts the id of the project into the command a failed read offers to copy (WR2-031)', async () => {
-    vi.spyOn(apiClient, 'getProjectDetail').mockRejectedValue(new Error('enrolment_tampered'));
-
-    render(WorkListColumn, { projectId: 'pm-mcp-clients' });
-
-    const error = await screen.findByTestId('work-list-error');
-    expect(error).toHaveTextContent('pm-operator accept-edit enrolment pm-mcp-clients.');
-  });
-
   it('renders error state and retries on failure (D4)', async () => {
     const errorSpy = vi
       .spyOn(apiClient, 'getProjectDetail')

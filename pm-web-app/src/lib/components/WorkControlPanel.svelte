@@ -20,7 +20,6 @@
     type WorkActions,
   } from '../api/client';
   import { actFailureText } from '../api/errors';
-  import { passesLeaveGuards } from '../forms';
   import {
     openCompletionReport,
     openEndedPlanView,
@@ -896,9 +895,6 @@
       onChat();
       return;
     }
-    // The page and its chat open together or not at all: a form with unsaved changes asks first,
-    // and on Stay the page that stays gets no chat of the page that was not opened.
-    if (!passesLeaveGuards(requestChat)) return;
     // The page is opened as its row opens it, so the lens and the remembered place are the row's;
     // the chat is then the page's side column.
     const endedPlan = $runtimeStore.selectedPlanEnded ?? null;

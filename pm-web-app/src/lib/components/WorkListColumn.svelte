@@ -308,7 +308,6 @@
       <div class="work-list-column__error" data-testid="work-list-error">
         <ErrorState
           code={error}
-          params={{ project_id: projectId || '…' }}
           titleLevel={3}
           actionLabel={$t('common.action.retry')}
           onAct={() => void loadDetail()}

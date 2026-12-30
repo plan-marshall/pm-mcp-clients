@@ -380,7 +380,7 @@ describe('Breadcrumb names every object route', () => {
     expect(kinds).toEqual(['report', 'report']);
   });
 
-  it('names the epic on the epic route and ends the trail of its decomposition with the decomposition', () => {
+  it('names the epic on the epic route and gives its decomposition the same trail', () => {
     const facts: ChainFacts = {
       epic,
       epicId: 'relay-hardening',
@@ -395,8 +395,8 @@ describe('Breadcrumb names every object route', () => {
 
     document.body.innerHTML = '';
     const decompositionTrail = trailFor('decomposition', facts);
-    expect(decompositionTrail.labels).toEqual([...epicTrail.labels, 'Decomposition']);
-    expect(decompositionTrail.kinds).toEqual([...epicTrail.kinds, undefined]);
+    expect(decompositionTrail.labels).toEqual(epicTrail.labels);
+    expect(decompositionTrail.kinds).toEqual(epicTrail.kinds);
   });
 
   it('names the project on an onboarding run, never "Set up" with an id', () => {
