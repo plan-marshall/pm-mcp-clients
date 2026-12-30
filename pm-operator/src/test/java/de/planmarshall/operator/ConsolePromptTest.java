@@ -184,7 +184,7 @@ class ConsolePromptTest {
         @Test
         @DisplayName("formats machine setup badge")
         void machineSetupBadge() {
-            assertEquals("setup 3/7", ConsolePrompt.formatMachineSetupBadge(3, 7));
+            assertEquals("setup 3/8", ConsolePrompt.formatMachineSetupBadge(3, 8));
         }
 
         @Test

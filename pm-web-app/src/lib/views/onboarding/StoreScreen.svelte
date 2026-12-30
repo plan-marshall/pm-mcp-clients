@@ -2,6 +2,7 @@
   import AspectChoice, { type StoreRow } from '../../components/AspectChoice.svelte';
   import { t } from '../../i18n';
   import ScreenActs from './ScreenActs.svelte';
+  import ScreenBack from './ScreenBack.svelte';
   import type { ScreenProps } from './screens';
   import StateHeading from './StateHeading.svelte';
 
@@ -9,9 +10,6 @@
   let { view }: ScreenProps = $props();
 
   let stores = $derived(view.arrayField<StoreRow>('stores'));
-
-  /** The later run's step out, when the state offers one. */
-  const backLinks = $derived(view.links.filter((link) => link.id === 'back'));
 
   /**
    * Records the link of the kind the operator chose: `os` for an available OS store, `file` for the
@@ -46,8 +44,9 @@
     <StateHeading {view} />
   </div>
   {#if stores.length > 0}
-    <AspectChoice kind="store" {stores} busy={view.busy} onRecord={record} />
-    <ScreenActs {view} links={backLinks} />
+    <AspectChoice kind="store" {stores} busy={view.busy} onRecord={record}>
+      {#snippet wayBack()}<ScreenBack {view} />{/snippet}
+    </AspectChoice>
   {:else if view.links.length === 0}
     <p class="state-card__next">{$t('onboard.state.no_links')}</p>
   {:else}

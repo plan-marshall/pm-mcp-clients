@@ -37,16 +37,21 @@ public record MachineOnboardingState(
         boolean auto,
         int revision
 ) {
+    /** The starts of the ids of the states that check one provider: they belong to the providers' step. */
+    private static final List<String> PROVIDER_CHECKS = List.of("github.", "sonar.");
+
     public MachineOnboardingState {
         state = state != null && !state.isBlank() ? state : "onboard.mode";
         completedAspects = completedAspects != null ? List.copyOf(completedAspects) : List.of();
     }
 
     /**
-     * @return the completed step count, 0-based
+     * @return the number of the last step that is done, as the design numbers the steps (1 to
+     *         {@value OnboardingAspect#FIRST_RUN_STEPS}), or {@code 0} when none is; the wire's
+     *         {@code completed_steps}
      */
     public int completedSteps() {
-        return completedAspects.size();
+        return completedAspects.stream().mapToInt(OnboardingAspect::step).max().orElse(0);
     }
 
     /**
@@ -57,6 +62,10 @@ public record MachineOnboardingState(
     }
 
     /**
+     * The aspect of a state, from the start of its id: the aspect's own family, and for the
+     * providers also the checks of one provider, whose ids start with the provider's name
+     * ({@code github.consent}, {@code github.check}, {@code sonar.key}).
+     *
      * @param name a state id
      * @return the aspect the state belongs to, or {@code null}
      */
@@ -69,7 +78,7 @@ public record MachineOnboardingState(
                 return aspect;
             }
         }
-        return null;
+        return PROVIDER_CHECKS.stream().anyMatch(name::startsWith) ? OnboardingAspect.PROVIDERS : null;
     }
 
     /**

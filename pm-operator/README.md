@@ -6,7 +6,7 @@
 
 ## Capabilities & Architecture
 
-- **Interactive Console (`pm-operator`)**: Built on JLine 4 with terminal capability detection, command completion, history persistence, styled prompts (`pm ›`, `pm [setup 3/7] ›`), and asynchronous notifications (`ConsoleNotice`).
+- **Interactive Console (`pm-operator`)**: Built on JLine 4 with terminal capability detection, command completion, history persistence, styled prompts (`pm ›`, `pm [setup 3/8] ›`), and asynchronous notifications (`ConsoleNotice`).
 - **Direct CLI Verbs**: The design's command tree (`doc/design/terminal-client/01-commands.adoc`) implemented via Picocli (`config`, `projects`, `project`, `plan`, `epic`, `recipe`, `lesson`, `web`, `status`, `reports`, `system`, `runtime`, `drain`, `client`, `enrol-harness`, `cleanup`, `sweep`, `catalogue`, `credentials`, `roles`, `accept-edit`, `needs`, `find`, `completion`, and the console commands `plans`, `questions`, `answer` as direct verbs). There is no verb `start` and no verb `onboard`: `pm-operator` without a verb follows the state of the machine, and `config <aspect>` runs one step of the onboarding again.
 - **Operator Gate (`PM-SEC-3`)**: Verifies interactive terminal attachment (`System.console() != null && System.console().isTerminal()`) and refuses each operator act (exit code 4) if harness signals (`ANTIGRAVITY_AGENT`, `CLAUDE_CODE`, `OPENCODE_CLIENT`, `CODEX_*`) are present. The gate covers acts only: the read-only verbs and the console entry run without it, and the console checks each act it dispatches.
 - **Unix Domain Socket Client**: Communicates with the daemon exclusively over local Unix domain sockets via `pm-api` (`UnixSocketHttpClient`), authenticated with `run/runtime.token`.

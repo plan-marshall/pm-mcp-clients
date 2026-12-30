@@ -221,3 +221,8 @@ On the operator's word ("yes"). Nine read-only sub-agents located 776 findings i
 
 - ADR 003 still lists three questions as open that the documentation has taken over. A pointer in the ADR is the operator's call.
   [keep: open_item — needs the operator's word]
+
+## Settled entries moved 2026-12-29, with the staging of PLAN-UI3-25
+
+- **Both clients follow the wrong streams** (major, read on 2026-12-29). The event catalogue sends decisions, reports, progress, tokens and states on the streams of a plan, an epic, an entry or the reports only; both clients listen for them on `/api/v1/events` (web: 12 kinds of event, among them all of a decision; terminal: up to 11). Against a real daemon no decision and no report would be announced and no open page would follow its plan. The mock hides it: it sends every event on the runtime-wide stream (`MockRuntimeEngine.broadcastEvent`). Two members `pm-api` has in a form of its own belong with it: the dependency of a decision's part (a text, CC-123) and the title of an epic. No staged plan has it. Decided: this is client work and no question; it needs a plan of its own. Trigger: the operator's word to stage it.
+  [keep: open_item — the staging needs the operator's word]

@@ -89,7 +89,7 @@ test.describe('Fully onboarded showroom', () => {
   /*
    * PLAN-133 (a139ec62) moved the mock runtime onto the B1 chat contract and left the web client's
    * chat behind; PLAN-161 (the chat bridge) migrated it, so the mark is gone. The start's chat is
-   * the wizard's side column since PLAN-161/PLAN-252 (`Chat.svelte`), not the in-flow `ChatPanel`.
+   * the wizard's side column since PLAN-161/PLAN-252 (`Chat.svelte`), not an in-flow panel.
    */
   test("opens the start entry's refinement chat", async ({ page }) => {
     await page.goto('/entries/ent-showroom');
@@ -121,10 +121,7 @@ test.describe('Fully onboarded showroom', () => {
     }
 
     // The leaf tasks stand on the outline, one switch away from the rail.
-    await page
-      .getByTestId('plan-process-switch')
-      .getByRole('radio', { name: 'Outline' })
-      .click();
+    await page.getByTestId('plan-process-switch').getByRole('radio', { name: 'Outline' }).click();
     await expect(page.getByTestId('task-TASK-003')).toBeVisible();
     // The task is the plan's next level: selecting its row opens its own column and address.
     await page.getByTestId('task-TASK-003').click();

@@ -439,7 +439,7 @@ test.describe('Controlling work (UC-CTL-1..5)', () => {
     await expect(page.getByTestId('action-pause')).toBeVisible();
   });
 
-  test('gives the focus back to a row’s menu trigger after its pause and chat acts', async ({
+  test('gives the focus back to a row’s menu trigger after its pause, and opens the plan’s page for its chat', async ({
     page,
     request,
   }) => {
@@ -456,14 +456,74 @@ test.describe('Controlling work (UC-CTL-1..5)', () => {
     await page.getByTestId('pause-keep').click();
     await expect(trigger).toBeFocused();
 
-    // The chat panel takes no focus of its own: the trigger keeps it while the panel stands.
+    // The list has no side column for a chat: the row's chat act opens the plan's page, whose
+    // side column holds the chat, and Escape in it hides the chat and leaves the page.
     await trigger.click();
     await page.getByTestId('action-chat').click();
-    await expect(page.getByTestId('chat-panel')).toBeVisible();
+    await expect(page).toHaveURL(/\/plans\/fix-relay\?.*chat=open/);
+    const column = page.getByTestId('side-column');
+    await expect(column.getByTestId('chat')).toBeVisible();
+    await expect(column.getByRole('textbox', { name: 'Your message' })).toBeFocused();
     await page.keyboard.press('Escape');
-    await expect(page.getByTestId('chat-panel')).toHaveCount(0);
-    await expect(trigger).toBeFocused();
+    await expect(column).toHaveCount(0);
+    await expect(page).not.toHaveURL(/chat=open/);
+    await expect(page).toHaveURL(/\/plans\/fix-relay/);
   });
+
+  for (const width of [1440, 390]) {
+    test(`chats about a finding beside it in the review at ${width} px, and the item shows what the accepted proposal changed`, async ({
+      page,
+      request,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await pairBrowser(page, request);
+      await page.goto('/epics/relay-hardening');
+      await page.getByRole('tab', { name: 'Reviews' }).click();
+      await page.getByTestId('open-findings-review').click();
+      const review = page.getByRole('dialog', { name: /findings review/ });
+      await expect(review).toBeVisible();
+      const item = page.getByTestId('review-item-F-0004');
+      await expect(item).toContainText('open');
+      await item.click();
+
+      await page.getByTestId('review-chat').click();
+
+      // The chat is a column inside the dialog; the address names no chat.
+      const column = review.getByTestId('side-column');
+      const chat = column.getByTestId('chat');
+      await expect(chat).toBeVisible();
+      await expect(page).not.toHaveURL(/chat=open/);
+      const itemColumn = page.getByTestId('review-object-column');
+      if (width === 390) {
+        // Both do not fit: the chat takes the dialog's space.
+        await expect(itemColumn).toBeHidden();
+      } else {
+        await expect(itemColumn).toBeVisible();
+        const [itemBox, chatBox] = [await itemColumn.boundingBox(), await column.boundingBox()];
+        expect(chatBox.x).toBeGreaterThanOrEqual(itemBox.x + itemBox.width - 1);
+      }
+
+      const composer = chat.getByRole('textbox', { name: 'Your message' });
+      await composer.fill('Does it have to be fixed now?');
+      await chat.getByRole('button', { name: 'Send' }).click();
+      await expect(chat).toContainText('Three points:', { timeout: 15000 });
+      await expect(chat.getByRole('button', { name: 'Send' })).toBeVisible({ timeout: 15000 });
+      await composer.fill('Then what do you propose?');
+      await chat.getByRole('button', { name: 'Send' }).click();
+      await expect(chat).toContainText('Here is what I would change.', { timeout: 15000 });
+      const accept = chat.getByRole('button', { name: 'Accept' });
+      await expect(accept).toBeVisible({ timeout: 15000 });
+      await accept.click();
+
+      // Hiding the chat returns to the item, which shows its new disposition without a reload.
+      await expect(chat.getByTestId('proposal-folded')).toBeVisible({ timeout: 15000 });
+      await column.getByRole('button', { name: 'Hide the chat' }).click();
+      await expect(column).toHaveCount(0);
+      await expect(review).toBeVisible();
+      await expect(item).toContainText('watch');
+      await expect(page.getByTestId('review-changed-F-0004')).toHaveText('changed in the chat');
+    });
+  }
 
   for (const { width, path, locale } of [
     { width: 390, path: '/plans/fix-relay', locale: 'en' },

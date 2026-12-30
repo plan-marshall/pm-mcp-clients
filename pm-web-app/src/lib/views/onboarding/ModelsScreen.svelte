@@ -3,20 +3,21 @@
     type ModelHarnessInfo,
     type ModelRow,
   } from '../../components/ModelsChoice.svelte';
-  import ScreenActs from './ScreenActs.svelte';
-  import type { ScreenProps } from './screens';
+  import { t } from '../../i18n';
+  import ScreenBack from './ScreenBack.svelte';
+  import { ownActOf, ownActReasonKey, type ScreenProps } from './screens';
   import StateHeading from './StateHeading.svelte';
 
   /** The models a plan may use (`catalogue.select`, `catalogue.reconfigure`). */
   let { view }: ScreenProps = $props();
 
-  /** The later run's step out, when the state offers one. */
-  const backLinks = $derived(view.links.filter((link) => link.id === 'back'));
-
   // The row names the recommendation ("the recommendation preselected"), and nothing more: the
   // screen reads no `reason`, `rationale` or advice object a state might carry, because no row and
   // no pm-api type publishes them.
   let recommendationText = $derived(view.field('recommendation'));
+
+  /** Why the record act cannot be sent, as a catalogue key. */
+  const notOffered = $derived(ownActReasonKey(view, 'set', 'record'));
 
   /**
    * The recorded entry is the one `catalogue.record` states (`19-…:58-64`: "the allowed models per
@@ -48,10 +49,12 @@
     defaultHarness={view.field('default')}
     recommendation={recommendationText}
     busy={view.busy}
+    notOffered={notOffered ? $t(notOffered) : undefined}
     onRecord={(allowed, modified) => {
-      const target = view.linkBy('set', 'record') ?? view.links[view.links.length - 1];
+      const target = ownActOf(view, 'set', 'record');
       if (target) view.onLink(target.id, modified ? { models: recordedModels(allowed) } : {});
     }}
-  />
-  <ScreenActs {view} links={backLinks} />
+  >
+    {#snippet wayBack()}<ScreenBack {view} />{/snippet}
+  </ModelsChoice>
 </div>

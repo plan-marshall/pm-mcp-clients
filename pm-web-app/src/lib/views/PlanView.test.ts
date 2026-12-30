@@ -30,6 +30,7 @@ import { loadMessages } from '../../test/catalogue-fixture';
 import { get } from 'svelte/store';
 import { tick } from 'svelte';
 import { allowDictation } from '../test/voice';
+import { endedChat, followUpProposal } from '../test/endedChat';
 
 /**
  * @param hour the hour of 15 October 2026, in the zone the test runs in
@@ -5524,6 +5525,56 @@ describe('PlanView on a task’s level', () => {
     expect(within(column).getByTestId('activity-feed')).toBeInTheDocument();
   });
 
+  it('opens the page of the plan with its chat from the compact card of the list column', async () => {
+    window.history.replaceState({}, '', '/plans/fix-relay/tasks/TASK-003');
+    runtimeStore.update((state) => ({
+      ...state,
+      currentRoute: 'task',
+      selectedTaskId: 'TASK-003',
+      chatOpen: false,
+    }));
+    vi.spyOn(apiClient, 'subscribePathEvents').mockReturnValue(() => {});
+    // The compact head shows one act: here the runtime offers the chat alone.
+    vi.spyOn(apiClient, 'getPlanActions').mockResolvedValue({
+      subject_id: 'fix-relay',
+      subject_kind: 'plan',
+      state: 'running',
+      actions: [{ action: 'chat', available: true }],
+    } as never);
+    const request = vi.spyOn(apiClient, 'request').mockImplementation((_method, path) => {
+      const target = String(path);
+      if (target.endsWith('/chat')) {
+        return Promise.resolve({
+          id: 'C-0001',
+          subject: { kind: 'plan', id: 'fix-relay' },
+          role: { name: 'replan', model: 'sonnet' },
+          scope: 'plan',
+          state: 'chat.open',
+          context: { knows: [], as_of: '2026-10-14T10:00:00Z' },
+          proposal: null,
+          turns: [],
+          before: null,
+        }) as never;
+      }
+      return Promise.resolve(target.endsWith('/holds') ? [] : {}) as never;
+    });
+
+    render(PlanView);
+    const list = await screen.findByTestId('plan-list-column');
+    expect(screen.queryByTestId('side-column')).toBeNull();
+    await fireEvent.click(await within(list).findByTestId('action-chat'));
+
+    // The list column has no side column: the act opens the plan's own page, whose side column
+    // holds the chat, and the task leaves the address.
+    await waitFor(() => expect(window.location.pathname).toBe('/plans/fix-relay'));
+    expect(window.location.search).toContain('chat=open');
+    expect(get(runtimeStore).currentRoute).toBe('plan');
+    expect(await screen.findByTestId('side-column')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(request).toHaveBeenCalledWith('GET', '/api/v1/plans/fix-relay/chat'),
+    );
+  });
+
   it('returns to the plan’s tabs when the plan’s head is selected', async () => {
     window.history.replaceState({}, '', '/plans/fix-relay/tasks/TASK-003');
     runtimeStore.update((state) => ({
@@ -5901,112 +5952,231 @@ describe('PlanView chat side column', () => {
     expect(screen.getByRole('textbox', { name: 'Your message' })).toHaveValue('half a thought');
   });
 
-  it('opens the ended plan’s shared chat in the panel, and never the live side column', async () => {
-    runtimeStore.update((s) => ({
-      ...s,
-      chatOpen: true,
-      chatTurn: null,
-      selectedPlanEnded: {
+  describe('the chat of an ended plan', () => {
+    const ENDED_CHAT = '/api/v1/plans/fix-relay/chat';
+    const subject = { kind: 'plan' as const, id: 'fix-relay' };
+
+    /** Answers the plan's process as an ended one and the chat's requests with `answer`. */
+    function arrangeEnded(answer: (method: string, address: string) => unknown) {
+      vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue({
         plan_id: 'fix-relay',
-        outcome: 'merged',
-        reason: null,
-        ended_at: '2026-10-16T11:20:00Z',
-      },
-    }));
-    vi.spyOn(apiClient, 'subscribePathEvents').mockReturnValue(() => {});
-    vi.spyOn(apiClient, 'request').mockImplementation((_method, path) => {
-      if (String(path) === '/api/v1/plans/fix-relay/chat') {
-        return Promise.resolve({
-          id: 'C-0003',
-          subject: { kind: 'plan', id: 'fix-relay' },
-          role: { name: 'replan', model: 'sonnet' },
-          scope: 'archive',
-          state: 'chat.turn',
-          context: { knows: [], as_of: '2026-10-16T11:20:00Z' },
-          proposal: null,
-          turns: [],
-          before: null,
-        }) as never;
-      }
-      return Promise.resolve({}) as never;
+        title: 'Fix Relay Transport',
+        project: { project_id: 'pm-mcp-clients', display_name: 'pm-mcp-clients' },
+        epic: { epic_id: 'relay-hardening', title: 'relay-hardening' },
+        current_phase: 'finalize',
+        phase_state: 'ended',
+        instance_version: 1,
+        needs_operator: false,
+        tokens_so_far: {
+          total: 100,
+          input: 80,
+          output: 20,
+          floor: false,
+          tasks_total: 1,
+          tasks_measured: 1,
+          none_yet: false,
+          not_measured: false,
+        },
+        current_position_path: [],
+        nodes: [],
+        duration_seconds: 100,
+        ended: { outcome: 'merged', reason: null, ended_at: '2026-10-16T11:20:00Z' },
+      });
+      return vi.spyOn(apiClient, 'request').mockImplementation((method, path) => {
+        const target = String(path);
+        if (target.startsWith(ENDED_CHAT)) {
+          return Promise.resolve(answer(method, target)) as never;
+        }
+        return Promise.resolve(target.endsWith('/holds') ? [] : {}) as never;
+      });
+    }
+
+    it('stands in the side column of the page, and not in the panel of its acts', async () => {
+      const pathEvents = vi.spyOn(apiClient, 'subscribePathEvents').mockReturnValue(() => {});
+      const request = arrangeEnded(() => endedChat(subject));
+
+      render(PlanView);
+      await screen.findByTestId('plan-title');
+      expect(screen.queryByTestId('side-column')).toBeNull();
+      expect(screen.queryByTestId('chat')).toBeNull();
+      await fireEvent.click(await screen.findByTestId('action-chat'));
+
+      const column = await screen.findByTestId('side-column');
+      expect(screen.getByTestId('triage-page')).toContainElement(column);
+      const chat = await within(column).findByTestId('chat');
+      // The one chat of the page is the column's: the panel of the plan's acts draws none.
+      expect(screen.getAllByTestId('chat')).toEqual([chat]);
+      expect(screen.getByTestId('object-page')).not.toContainElement(chat);
+      expect(await within(column).findByText('You cancelled it: replaced by relay-v2.')).toBeInTheDocument();
+      expect(within(column).getByText('read only: the archive stays as it is')).toBeInTheDocument();
+      expect(request).toHaveBeenCalledWith('GET', ENDED_CHAT);
+      expect(get(runtimeStore).chatOpen).toBe(true);
+      expect(window.location.search).toContain('chat=open');
+      // The chat about the archive is the only reader of the plan's stream: no live chat docked.
+      expect(
+        pathEvents.mock.calls.filter(([path]) => String(path) === '/api/v1/plans/fix-relay/events'),
+      ).toHaveLength(1);
     });
 
-    render(PlanView);
-    await screen.findByTestId('plan-title');
+    it('opens from the address, follows Back, and gives the focus to the chat act when hidden', async () => {
+      arrangeEnded(() => endedChat(subject));
+      runtimeStore.update((state) => ({ ...state, chatOpen: true, chatTurn: null }));
 
-    // The address opens the ended plan's chat inside the panel, and no live chat column docks.
-    await waitFor(() => expect(screen.queryByTestId('side-column')).toBeNull());
-    expect(await screen.findByTestId('chat')).toBeInTheDocument();
+      render(PlanView);
+      const column = await screen.findByTestId('side-column');
+      await within(column).findByTestId('chat');
 
-    // A browser Back clears the flag: the card the address opened closes with it.
-    runtimeStore.update((s) => ({ ...s, chatOpen: false }));
-    await waitFor(() => expect(screen.queryByTestId('chat')).toBeNull());
+      // A browser Back clears the flag: the column the address opened closes with it.
+      runtimeStore.update((state) => ({ ...state, chatOpen: false }));
+      await waitFor(() => expect(screen.queryByTestId('side-column')).toBeNull());
 
-    // The address opens it again, and closing the card clears the address, so it does not replay.
-    runtimeStore.update((s) => ({ ...s, chatOpen: true }));
-    expect(await screen.findByTestId('chat')).toBeInTheDocument();
-    await fireEvent.click(screen.getByRole('button', { name: 'Hide the chat' }));
-    await waitFor(() => expect(screen.queryByTestId('chat')).toBeNull());
-    expect(get(runtimeStore).chatOpen).toBe(false);
+      runtimeStore.update((state) => ({ ...state, chatOpen: true }));
+      await fireEvent.click(
+        within(await screen.findByTestId('side-column')).getByRole('button', {
+          name: 'Hide the chat',
+        }),
+      );
+
+      await waitFor(() => expect(screen.queryByTestId('side-column')).toBeNull());
+      expect(get(runtimeStore).chatOpen).toBe(false);
+      // No act opened this chat, the address did: the focus goes to the page's chat act.
+      await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('action-chat')));
+    });
+
+    it('starts the follow-up, links the entry it opened, and the card is gone after Accept', async () => {
+      let accepted = false;
+      const request = arrangeEnded((method, address) => {
+        accepted = accepted || (method === 'POST' && address.endsWith('/proposal/accept'));
+        return endedChat(subject, {
+          proposal: followUpProposal(
+            accepted ? { state: 'applied', entry_id: 'ent-7c1d' } : {},
+          ),
+        });
+      });
+      const process = vi.mocked(apiClient.getPlanProcess);
+
+      render(PlanView);
+      await fireEvent.click(await screen.findByTestId('action-chat'));
+      const column = await screen.findByTestId('side-column');
+      const accept = await within(column).findByRole('button', { name: 'Start a plan with it' });
+      // The card's second act is the chat's own word, as for every proposal.
+      expect(within(column).getByRole('button', { name: 'Reject' })).toBeInTheDocument();
+      expect(within(column).queryByRole('button', { name: 'Discard' })).toBeNull();
+      expect(within(column).getByTestId('proposal-card')).toBeInTheDocument();
+      const readsBefore = process.mock.calls.length;
+      await fireEvent.click(accept);
+
+      await waitFor(() =>
+        expect(request).toHaveBeenCalledWith('POST', `${ENDED_CHAT}/proposal/accept`, {
+          turn_id: 'T-0208',
+        }),
+      );
+      const folded = await within(column).findByTestId('proposal-folded');
+      expect(folded).toHaveTextContent(
+        'A new plan is being started in pm-mcp-clients with this description, as entry ent-7c1d',
+      );
+      expect(within(folded).getByRole('link', { name: 'Open it' })).toHaveAttribute(
+        'href',
+        '/entries/ent-7c1d',
+      );
+      // The card folded into its line: no second Accept stands in the chat.
+      expect(within(column).queryByTestId('proposal-card')).toBeNull();
+      expect(within(column).queryByRole('button', { name: 'Start a plan with it' })).toBeNull();
+      // The page reads the plan again, and the chat goes on.
+      await waitFor(() => expect(process.mock.calls.length).toBeGreaterThan(readsBefore));
+      expect(within(column).getByRole('textbox', { name: 'Your message' })).not.toBeDisabled();
+    });
+
+    it('does not read the plan again for a follow-up applied before the chat opened', async () => {
+      arrangeEnded(() =>
+        endedChat(subject, { proposal: followUpProposal({ state: 'applied' }) }),
+      );
+      const process = vi.mocked(apiClient.getPlanProcess);
+
+      render(PlanView);
+      await fireEvent.click(await screen.findByTestId('action-chat'));
+      const readsBefore = process.mock.calls.length;
+
+      expect(
+        await within(await screen.findByTestId('side-column')).findByTestId('proposal-folded'),
+      ).toHaveTextContent('A new plan is being started in pm-mcp-clients with this description');
+      expect(process).toHaveBeenCalledTimes(readsBefore);
+    });
+
+    it('shows a refused follow-up and keeps the proposal open', async () => {
+      arrangeEnded((method, address) => {
+        if (method === 'POST' && address.endsWith('/proposal/accept')) {
+          return Promise.reject(new Error('conflict'));
+        }
+        return endedChat(subject, { proposal: followUpProposal() });
+      });
+
+      render(PlanView);
+      await fireEvent.click(await screen.findByTestId('action-chat'));
+      const column = await screen.findByTestId('side-column');
+      await fireEvent.click(
+        await within(column).findByRole('button', { name: 'Start a plan with it' }),
+      );
+
+      expect(await within(column).findByTestId('chat-act-failure')).toHaveTextContent(
+        'Could not accept the proposal.',
+      );
+      expect(within(column).getByTestId('proposal-card')).toBeInTheDocument();
+    });
+
+    it('answers a message in it, for the project of the plan', async () => {
+      let emit: (event: string, data: unknown) => void = () => {};
+      vi.spyOn(apiClient, 'subscribePathEvents').mockImplementation((_path, onEvent) => {
+        emit = onEvent as (event: string, data: unknown) => void;
+        return () => {};
+      });
+      const request = arrangeEnded((_method, address) =>
+        address.endsWith('/turns') ? { turn_id: 'T-0209' } : endedChat(subject),
+      );
+      const { sentFrom } = allowDictation();
+
+      render(PlanView);
+      await fireEvent.click(await screen.findByTestId('action-chat'));
+      const column = await screen.findByTestId('side-column');
+      const composer = await within(column).findByRole('textbox', { name: 'Your message' });
+      expect((await sentFrom(composer)).project).toBe('pm-mcp-clients');
+      await fireEvent.input(composer, { target: { value: 'What would a new attempt need?' } });
+      await fireEvent.click(within(column).getByRole('button', { name: 'Send' }));
+
+      await waitFor(() =>
+        expect(request).toHaveBeenCalledWith(
+          'POST',
+          `${ENDED_CHAT}/turns`,
+          expect.objectContaining({ text: 'What would a new attempt need?' }),
+        ),
+      );
+      emit('chat.turn.completed', {
+        chat_id: 'C-0003',
+        turn_id: 'T-0210',
+        kind: 'message',
+        status: 'complete',
+        untrusted: false,
+        text: 'A regression test for the Codeberg provider.',
+        refs: [],
+        lines: [],
+      });
+      expect(
+        await within(column).findByText('A regression test for the Codeberg provider.'),
+      ).toBeInTheDocument();
+    });
   });
 
-  it('docks no live chat column for an ended plan the address opens with its chat', async () => {
-    const pathEvents = vi.spyOn(apiClient, 'subscribePathEvents').mockReturnValue(() => {});
-    vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue({
-      plan_id: 'fix-relay',
-      title: 'Fix Relay Transport',
-      project: { project_id: 'pm-mcp-clients', display_name: 'pm-mcp-clients' },
-      epic: { epic_id: 'relay-hardening', title: 'relay-hardening' },
-      current_phase: 'finalize',
-      phase_state: 'ended',
-      instance_version: 1,
-      needs_operator: false,
-      tokens_so_far: {
-        total: 100,
-        input: 80,
-        output: 20,
-        floor: false,
-        tasks_total: 1,
-        tasks_measured: 1,
-        none_yet: false,
-        not_measured: false,
-      },
-      current_position_path: [],
-      nodes: [],
-      duration_seconds: 100,
-      ended: { outcome: 'merged', reason: null, ended_at: '2026-10-16T11:20:00Z' },
-    });
+  it('keeps the one chat in the side column when the page’s chat act is chosen again', async () => {
     runtimeStore.update((state) => ({ ...state, chatOpen: true, chatTurn: null }));
 
     render(PlanView);
-    await screen.findByTestId('plan-title');
-    await tick();
-    await tick();
+    const column = await screen.findByTestId('side-column');
+    const chat = await within(column).findByTestId('chat');
 
-    // The plan ended before the page read it: the chat stands in the panel, never as a live side
-    // column beside the object.
-    expect(screen.queryByTestId('side-column')).toBeNull();
-    expect(await screen.findByTestId('chat')).toBeInTheDocument();
-    expect(screen.queryByTestId('side-column')).toBeNull();
-    // The ended plan's chat is the only subscriber of the plan's stream: the page docked no live one.
-    expect(
-      pathEvents.mock.calls.filter(([path]) => String(path) === '/api/v1/plans/fix-relay/events'),
-    ).toHaveLength(1);
-  });
-
-  it('shows the side chat alone, with no chat panel beside it on the plan page', async () => {
-    runtimeStore.update((state) => ({ ...state, chatOpen: true, chatTurn: null }));
-
-    render(PlanView);
-    await screen.findByTestId('side-column');
-
-    expect(screen.getByTestId('chat')).toBeInTheDocument();
-    expect(screen.queryByTestId('chat-panel')).toBeNull();
-
-    // The page's chat act keeps the side column: the live panel never appears beside it.
     await fireEvent.click(await screen.findByTestId('action-chat'));
-    expect(screen.getByTestId('side-column')).toBeInTheDocument();
-    expect(screen.queryByTestId('chat-panel')).toBeNull();
+
+    expect(screen.getByTestId('side-column')).toBe(column);
+    expect(screen.getAllByTestId('chat')).toEqual([chat]);
   });
 
   it('counts the replies that arrive while the plan chat is hidden on its act', async () => {

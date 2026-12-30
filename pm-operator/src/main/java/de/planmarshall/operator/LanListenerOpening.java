@@ -205,7 +205,7 @@ final class LanListenerOpening {
             var pairing = new EntryFlow(context).issuePairingCode(context.runtime(true), port, PairingVerb.PAIR)
                                 .at(listener.url());
             out.println();
-            out.print(ConsoleWebVerbs.qrCode(context, pairing));
+            ConsoleWebVerbs.printQrCode(out, ConsoleWebVerbs.qrCode(context, pairing));
             printFingerprint(out, fingerprint);
             out.flush();
         } catch (IOException failure) {
