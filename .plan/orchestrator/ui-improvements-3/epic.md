@@ -123,6 +123,7 @@ On the operator's word ("yes"). Nine read-only sub-agents located 776 findings i
 | 22 | One word for one thing, and the help in both languages | 85 | 13, 14, 15, 16, 17, 18, 19, 20, 21 |
 | 24 | The designer shows what leads where (the operator, 2026-12-29; beyond the ten) | 45 | 7, 12 |
 | 23 | One syntax, one set of tokens, and an audit that sees every state (the operator, 2026-12-28; beyond the ten) | 170, in three pull requests | 13 |
+| 26 | What PLAN-UI3-11 left: nothing typed is lost, and the start says what it sends (2026-12-30; beyond the ten) | 50 | 11 |
 
 - [2026-12-28] The files in the table are those of the cut. With the findings of the code audits 5, 7, 8, 9, 10, 11, 12, 15 and 16 come to about 90 to 115 and 22 to about 160: there the audit's deliverable is a pull request of its own. Each spec states its number.
 - [2026-12-28] The follow-ups of the T3 Code comparison add about 10 files to 4, 12 to 9, 15 to 12, 6 to 16 and 5 to 17, and one each to 7 and 20; the recording limit adds about 13 more to 9 and 2 to 18. In 9, 12, 16 and 17 they go with the audit's pull request.
@@ -134,9 +135,9 @@ On the operator's word ("yes"). Nine read-only sub-agents located 776 findings i
 
 ## Queue annotations
 
-- PLAN-UI3-1, -2, -5, -6 and -14 have shipped: `landings/`. Their annotations and the note on the message of PLAN-UI3-2 are in `history.md:200-207`.
+- PLAN-UI3-1, -2, -5, -6, -11 and -14 have shipped: `landings/`. Their annotations and the note on the message of PLAN-UI3-2 are in `history.md:200-207`.
 - PLAN-UI3-3 (parked, 2026-12-27, on the operator's word) — WS-03, five deliverables, about 60 files, in `cuioss/cui-workflow`: what this epic repairs and designs anew is carried over to the copied controls and the viewer. It waits for the web plans of this epic, is then completed from their landings and handed to the orchestrator there. It depends on PLAN-UI3-5 to -13, on -23 and on -24.
-- PLAN-UI3-9 and -11 start after PLAN-3 of `ui-improvements-2` has landed, which changes the same views. The machine check knows no dependency on another epic, so it does not stop them.
+- PLAN-UI3-26 shares `StartView.svelte` and `DecomposeAgainDialog.svelte` with the open third part of PLAN-UI3-10 (#1059): the later one merges `main`.
 
 ## Decisions
 
@@ -174,6 +175,14 @@ On the operator's word ("yes"). Nine read-only sub-agents located 776 findings i
 - 2026-12-29 — Decided by the orchestrator (second `handle-open` of the day, threshold 69), each read again at `origin/main` (core `3343202a4`, documentation `303abd8`, clients `d2980a7fd`):
   - Our three own defects against the contract (85): they belong to PLAN-UI3-25, deliverable 7 (_Two members in the contract's form_). A reason is a message key with arguments (core, `01-representation-and-link-forms.adoc:281`), `ActionAvailability` reads a text; the answer types are `one`, `several`, `value` (core, `06-envelopes-questions-deadlines.adoc:138`), `AnswerType` has `one_option` and `several_options`; `06-event-catalogue.adoc:26` names no members for the revoking device and the moment. Written into the spec on 2026-12-30 on the operator's word ("yes").
   - The planning role at work in an epic's review, `review-proposals` (75): no plan of its own; one more deliverable of PLAN-UI3-9, for the web app, the terminal and the mock, because its deliverable 4 changes the same review in the web app. To settle there first: how a client learns that the role is still at work (`GET …/registers/{register}` names no such member). Written into the spec on 2026-12-30 on the operator's word ("yes").
+- 2026-12-30 — The operator: "analyze, cleanup, condense, handle-open, land and emit": PLAN-UI3-11 landed. Its seven majors and the minors beside them are one new plan, PLAN-UI3-26, on the standing rule for leftovers: the staged plans that change these files are full.
+- 2026-12-30 — Decided by the orchestrator (`handle-open`, threshold 69), the questions of the landing of PLAN-UI3-11:
+  - Built in PLAN-UI3-26: own words for the question of _Decompose again_ (85); Escape over typed words of the instruct dialog asks (80); text typed back to an older value stays (80); a skipped step without a reason is listed with its name and `skipped` (80); _Continue_ before the enrolment goes, and the address of a run that is gone says so (75); the sentence for `tool_set_advisory`, a code core has (90); the guard in `work-actions.adoc` (90).
+  - Built in PLAN-UI3-19: the terminal prints the line after `decomposition.committed`, as the design shows (85).
+  - Stays as built or designed: no _Up_ and no kind mark for the decomposition, which is no lens (80); the chat of a start opens once every source is screened, not only once a flagged one is accepted (75); "copy or move" has no _Not now_ (70); the count of an automatic epic after the commit (75); _Decompose again_ cannot be left while its instruction is sent, like every running act of a dialog (78); nothing under "From the sources" until the points are served (90); no read-back after _Decompose again_ from the epic's page (70); the ids of links the catalogue does not name, until the contract names them (75); the refusal of an unenrolment comes from the runtime, not from the list's counts (85); the filter of the projects is remembered like the sort (75); no guard of its own for accepting a source (80); the body of _choose_ (75); a title proposed from a pull request (85); the German words of the decomposition's states (72), which PLAN-UI3-13 reads once more.
+- 2026-12-30 — Decided by the orchestrator, the message of #1052 (tools and sandboxes), read at `origin/main` of core `256b12047`: no plan here.
+  - The two checks of the launcher (90) belong to the work package `exec-hardening` (`doc/plans/exec-hardening.adoc`, open, after `exec-listed-read-set`), which builds the mechanism they check. The message says they need the engine for the result keys only; that is too weak: the engine refuses a line with an unknown check (`SelfCheckResult.checks`), so it has to know the key **before** the launcher sends it, or no self-check result can be read.
+  - The write sets of the profiles (85) wait for `headless.helpers` and `headless.cache_home` of the engine, and the display of the kit's intake (90) for `kit`: Watches.
 
 ## Open Defects
 
@@ -189,6 +198,7 @@ On the operator's word ("yes"). Nine read-only sub-agents located 776 findings i
 - What the agreed work still has no plan for: the timeline, the decisions of a plan, the harness bundles, the escalation of a role, `kit`, the export of the log of decisions, plan E, the web app's catalogue settings. Trigger: a design accepted, or a contract answered.
   Read on 2026-12-29: the timeline has a drawing and its route, its place in the web app is open; the review of an epic's proposals (`review-proposals`) is in PLAN-UI3-9, deliverable 12; the decisions of a plan, the harness bundles, the escalation of a role and the web app's catalogue settings have no design; the bodies of `kit` (its missing view is rated major since #1041) and a route for the export of the log are still specified nowhere, and the verbs `workflows validate|catalogue` and `epic-worktree` have no design. No trace of a `/ui-design` run for the timeline was found.
   Added on 2026-12-29 by #1044 for the plan of `kit`: the choice _Don't ask again for …_ in the update dialogue (`kit.adoc#update-remember`), what was raised below a row, _Look for releases daily_, and the place the report `kit.updated` leads to.
+  Added on 2026-12-30 by #1052 for the same plan: the confirmation of a remote server shows its host and, for each tool, the names of the parameters a call sends; the licence of an item is shown with what it was read from (core, `kits/02-intake.adoc#kit-call-sends`, `#kit-licence`).
   [keep: open_item — each becomes a plan on the operator's word]
 
 - `PM-2`, the web app on the shared viewer of `cui-workflow`, is staged nowhere in this repository. Its message arrived on 2026-12-28 (#1022, `inbox/archive/`, sender `workflow-implementation`) and keeps the order: the web plans, PLAN-UI3-3, then `PM-2`. It needs the operator's approval of a new dependency (`de.cuioss:cui-workflow-ui`, classifier `packages`, today a snapshot). Their PLAN-UI-4 and PLAN-UI-5 wait for it. Trigger: PLAN-UI3-3 is handed over; then `PM-2` is put to the operator.
@@ -207,6 +217,12 @@ On the operator's word ("yes"). Nine read-only sub-agents located 776 findings i
 
 - The origin of a review item's disposition ("changed in the chat"), FILED on 2026-12-30 on the operator's word as R-3 of `doc/input_from_clients.adoc` (documentation #313, merged, `0b5e74be7`). The two asks to core of message 008 are closed and not to be filed. Until it is served, the mark in PLAN-UI3-9 and PLAN-UI3-11 lasts as long as the page. Trigger: the answer.
   [keep: owed_outside — the answer is the documentation's]
+
+- From #1052, for this repository but not for this epic's plans: the shipped profiles `opencode.json` and `claude.json` let a worker write where the harness keeps its programs (`~/.cache/opencode`, `~/.local/share/claude`); two more checks of the launcher go to `exec-hardening`, after the engine knows their key. Trigger: the engine's schema has `headless.helpers` and `headless.cache_home`; then the two resources change with the plan that reads them.
+  [keep: owed_outside — the engine's members come first]
+
+- Asks to core and the daemon from the landing of PLAN-UI3-11 (15 points, section c of its message in `inbox/archive/`), and `open_entries` of a project, which no record has. Nothing is filed. Trigger: the operator's word; best together with those of the next landings.
+  [keep: open_item — filing needs the operator's word]
 
 - From `ui-improvements-2` (archived 2026-12-29), owned by plan-marshall and not checked again: `executor-skew` answers `could_not_check` in a runbook lane on opencode; token counts and the version are missing on opencode. The Sonar credential cannot change the state of an issue (HTTP 400), so findings are repaired in the code. Trigger: a plan meets one of them.
   [keep: owed_outside — plan-marshall's]

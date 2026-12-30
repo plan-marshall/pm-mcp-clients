@@ -2,10 +2,10 @@
   "id": "PLAN-UI3-11",
   "slug": "projects-starting-work-and-decomposition",
   "workstream": "WS-05",
-  "status": "running",
+  "status": "shipped",
   "lane": "plan-marshall",
   "plan_marshall_plan_id": "rb-ui3-11-projects-starting-work-and-decomposition",
-  "pr": "",
-  "landing": "",
+  "pr": "#1055, #1057",
+  "landing": "landings/PLAN-UI3-11.md",
   "seq": 12
 }

@@ -21,11 +21,12 @@ Every finding of the web review and the agreed design of PLAN-43 is built in the
 | PLAN-UI3-8-time-in-lists-epics-and-reports | staged | Where the time went: running work, epics, ended work and the report |
 | PLAN-UI3-9-decisions-reviews-and-chat | staged | Decisions, reviews and the chat |
 | PLAN-UI3-10-machine-setup-and-settings | staged | Setting up the machine, and its settings |
-| PLAN-UI3-11-projects-starting-work-and-decomposition | staged | Projects, starting work, and the decomposition of an epic |
+| PLAN-UI3-11-projects-starting-work-and-decomposition | shipped | Projects, starting work, and the decomposition of an epic |
 | PLAN-UI3-12-system-cleanup-reports-and-designer | staged | System, cleanup, the list of reports, and the process designer |
 | PLAN-UI3-13-the-bear-and-the-last-pass | staged | The bear in its places, the German acts, and the last pass over the web app |
 | PLAN-UI3-24-designer-shows-what-leads-where | staged | The process designer shows what leads where |
+| PLAN-UI3-26-nothing-typed-is-lost-in-start-and-setup | staged | What PLAN-UI3-11 left in the start, the decomposition and a project's setup |
 
 ## Sequencing and Surface Notes
 
-- Order: 5 and 6 first; 7, 9, 11 and 12 after 6; 10 after 5; 8 after 7, 9 and 12; 24 after 7 and 12; 13 last. 9 and 11 also after PLAN-3 of `ui-improvements-2`.
+- Order: 5 and 6 first; 7, 9, 11 and 12 after 6; 10 after 5; 8 after 7, 9 and 12; 24 after 7 and 12; 26 after 11; 13 last.
