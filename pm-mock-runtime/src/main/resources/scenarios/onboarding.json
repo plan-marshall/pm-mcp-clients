@@ -2548,7 +2548,10 @@
             "rel": "next",
             "method": "POST",
             "href": "/api/v1/onboarding/providers/select",
-            "preselected": true
+            "preselected": true,
+            "params": {
+              "providers": "list<text>"
+            }
           }
         ]
       },
@@ -2705,7 +2708,7 @@
         "set": {
           "method": "POST",
           "href": "/api/v1/onboarding/providers/sonar/key",
-          "next": "providers.credentials"
+          "next": "providers.verify-consent"
         }
       }
     },

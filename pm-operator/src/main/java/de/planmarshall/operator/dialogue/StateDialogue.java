@@ -118,6 +118,8 @@ public final class StateDialogue {
     private static final String STEP_ENROLMENT = "enrolment";
     private static final String OPERATOR = "operator";
     private static final String STEP_ROLES = "roles";
+    private static final String STEP_PROVIDERS = "providers";
+    private static final String AVAILABLE = "available";
     private static final String STEP_DONE = "onboard.step.done";
     private static final String DONE = "done";
     private static final String ONBOARD_COMPLETED = "onboard.completed";
@@ -1177,6 +1179,10 @@ public final class StateDialogue {
         var keys = factKeys(name);
         for (var item : items) {
             if (item instanceof Map<?, ?> map) {
+                if (Boolean.FALSE.equals(map.get(AVAILABLE))) {
+                    // What the machine cannot use is nothing to choose.
+                    continue;
+                }
                 for (var key : keys) {
                     if (map.get(key) instanceof String text) {
                         values.add(text);
@@ -1195,6 +1201,7 @@ public final class StateDialogue {
             case "harnesses" -> List.of("id", HARNESS_ID, NAME, VALUE, MODEL_ID, ROLE);
             case "models" -> List.of("id", MODEL_ID, NAME, VALUE, ROLE, HARNESS_ID);
             case STEP_ROLES -> List.of("id", ROLE, NAME, VALUE, MODEL_ID, HARNESS_ID);
+            case STEP_PROVIDERS -> List.of(PROVIDER, "id", NAME, VALUE);
             default -> List.of("id", NAME, VALUE, MODEL_ID, ROLE, HARNESS_ID);
         };
     }

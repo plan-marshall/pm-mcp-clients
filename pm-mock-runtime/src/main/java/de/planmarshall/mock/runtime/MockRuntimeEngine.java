@@ -10998,7 +10998,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             case HARNESSES -> "Claude Code 2.4.1 (default), OpenCode 1.9.0";
             case MODELS -> "4 models on 2 harnesses";
             case ROLES -> "31 roles assigned";
-            case CREDENTIALS -> "macOS Keychain";
+            case CREDENTIALS -> STORE_NAME_KEYCHAIN;
             case PROVIDERS -> "GitHub (gh)";
             case PLANS -> "Pull Request \u00b7 Test first \u00b7 key points";
         };
@@ -11648,7 +11648,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                         Map.of("store_name", STORE_NAME_KEYCHAIN)),
                 withValues(aspectSummary(OnboardingAspect.PROVIDERS, "GitHub (gh); SonarCloud not available",
                         CONST_GITHUB),
-                        Map.of("providers", List.of(providerValue(CONST_GITHUB, "GitHub", "gh", true),
+                        Map.of(KEY_PROVIDERS, List.of(providerValue(CONST_GITHUB, "GitHub", "gh", true),
                                 providerValue("sonar", "SonarCloud", null, false)))),
                 aspectSummary(OnboardingAspect.PLANS, "Pull Request \u00b7 Test first \u00b7 key points",
                         String.valueOf(machinePlanDefaults.get(KEY_LANDING))));

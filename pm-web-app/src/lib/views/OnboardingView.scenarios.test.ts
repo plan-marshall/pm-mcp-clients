@@ -2069,6 +2069,47 @@ describe('OnboardingView against the mock runtime states', () => {
     }
   });
 
+  it('focuses the heading of the screen, not of an open summary, after the state is read again', async () => {
+    arrange(
+      onboardingState({
+        state: 'zzz.unknown',
+        summary: 'A state this app draws no screen for',
+        step_summaries: { '1': 'Deutsch, models English' },
+        links: {},
+      }),
+      1,
+    );
+    render(OnboardingView);
+    await fireEvent.click(screen.getByTestId('step-button-1'));
+    await waitFor(() => expect(screen.getByTestId('step-summary')).toBeInTheDocument());
+    // The read fails once, so the card is drawn anew by the read that succeeds: no screen was
+    // there before it whose own rule could set the focus.
+    vi.spyOn(apiClient, 'getOnboardingState')
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValue(
+        onboardingState({
+          state: 'harness.consent',
+          summary: 'Look for harnesses on this machine?',
+          kind: 'scan_harnesses',
+          step_summaries: { '1': 'Deutsch, models English' },
+          links: { yes: { href: '/yes' } },
+        }),
+      );
+
+    await fireEvent.click(
+      within(screen.getByTestId('missing-screen')).getByRole('button', { name: 'Back' }),
+    );
+    await fireEvent.click(await screen.findByRole('button', { name: 'Load it again' }));
+
+    // The summary of the done step stays open, and its heading stands before the card's.
+    await waitFor(() => {
+      const heading = within(screen.getByTestId('wizard-page-card')).getByRole('heading');
+      expect(heading).toHaveTextContent('Look for harnesses on this machine?');
+      expect(document.activeElement).toBe(heading);
+    });
+    expect(screen.getByTestId('step-summary')).toBeInTheDocument();
+  });
+
   it('opens a done step from the step bar as a read-only summary', async () => {
     arrange(
       onboardingState({

@@ -1042,6 +1042,8 @@ class OnboardingScenarioTest {
                     () -> assertEquals("sonar.key", linkNext(scenario, "providers.select", "sonar")),
                     () -> assertEquals(List.of("back", "set"), linkIds(scenario, "sonar.key")),
                     () -> assertEquals("providers.select", linkNext(scenario, "sonar.key", "back")),
+                    // The token typed here is not asked for a second time.
+                    () -> assertEquals("providers.verify-consent", linkNext(scenario, "sonar.key", "set")),
                     () -> assertEquals(List.of("yes", "yes_remember", "no", LINK_SETTINGS),
                             linkIds(scenario, "harness.reconfigure-consent")),
                     // The later run's consent has one shape in both scenarios.
@@ -1221,19 +1223,36 @@ class OnboardingScenarioTest {
             }
         }
 
-        @Test
+        @ParameterizedTest
+        @ValueSource(strings = {
+            "{\"link\":\"set\",\"providers\":[{\"provider\":\"github\",\"variant\":\"gh\"}]}",
+            // The terminal names the chosen providers by their ids alone.
+            "{\"link\":\"set\",\"providers\":[\"github\"]}"})
         @DisplayName("providers.select goes on past the token state when no chosen provider lacks its token")
-        void shouldPassTheTokenStateWithoutAProviderThatNeedsOne() throws Exception {
+        void shouldPassTheTokenStateWithoutAProviderThatNeedsOne(String body) throws Exception {
             try (var runtime = MockRuntime.start(StandardScenarios.ONBOARDING)) {
                 var client = new UnixSocketHttpClient(runtime.socketPath());
                 var auth = "Bearer " + runtime.token();
 
                 runtime.goToState("providers.select");
-                assertEquals(200, stepStatus(client, auth,
-                        "{\"link\":\"set\",\"providers\":[{\"provider\":\"github\",\"variant\":\"gh\"}]}"));
+                assertEquals(200, stepStatus(client, auth, body));
 
                 assertEquals("providers.verify-consent", currentState(client, auth));
             }
+        }
+
+        @Test
+        @DisplayName("providers.select declares the list of the chosen providers, so a client without boxes can leave one out")
+        void shouldDeclareTheChosenProvidersAsAParameter() {
+            var scenario = ScenarioLoader.load(StandardScenarios.ONBOARDING);
+            var set = JsonTree.asArray(
+                    JsonTree.asObject(scenario.states().get("providers.select").representation()).get("links")).stream()
+                    .map(JsonTree::asObject)
+                    .filter(link -> "set".equals(JsonTree.string(link, "id")))
+                    .findFirst()
+                    .orElseThrow();
+
+            assertEquals(Map.of("providers", "list<text>"), set.get("params"));
         }
 
         @ParameterizedTest

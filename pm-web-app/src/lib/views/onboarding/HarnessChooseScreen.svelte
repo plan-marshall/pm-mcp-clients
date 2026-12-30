@@ -2,6 +2,8 @@
   import HarnessChoice from '../../components/HarnessChoice.svelte';
   import { t } from '../../i18n';
   import { dropHarnessAddDraft } from './harnessAdd';
+  import LaterRunUnread from './LaterRunUnread.svelte';
+  import { isLaterRunState } from './laterRun';
   import ScreenBack from './ScreenBack.svelte';
   import { ownActOf, ownActReasonKey, type ScreenProps } from './screens';
   import StateHeading from './StateHeading.svelte';
@@ -21,6 +23,11 @@
   // forgotten, so the form opens the next time with what the state proposes.
   dropHarnessAddDraft();
 
+  /** A later run that serves no harness: the recorded ones did not arrive, so nothing is chosen. */
+  const noChoice = $derived(
+    isLaterRunState(view.state) && view.arrayField('harnesses').length === 0,
+  );
+
   const lookAgain = $derived(view.linkBy('recheck'));
   const add = $derived(view.linkBy('add'));
 
@@ -28,21 +35,25 @@
   const notOffered = $derived(ownActReasonKey(view, 'choose', 'check'));
 </script>
 
-<div class="state-card">
-  <div class="state-card__header">
-    <StateHeading {view} />
+{#if noChoice}
+  <LaterRunUnread {view} />
+{:else}
+  <div class="state-card">
+    <div class="state-card__header">
+      <StateHeading {view} />
+    </div>
+    <HarnessChoice
+      harnesses={view.arrayField('harnesses')}
+      busy={view.busy}
+      notOffered={notOffered ? $t(notOffered) : undefined}
+      onLookAgain={lookAgain ? () => view.onLink(lookAgain.id) : undefined}
+      onAdd={add ? () => view.onLink(add.id) : undefined}
+      onCheck={(chosen, defaultId) => {
+        const target = ownActOf(view, 'choose', 'check');
+        if (target) view.onLink(target.id, { harnesses: chosen, default: defaultId });
+      }}
+    >
+      {#snippet wayBack()}<ScreenBack {view} />{/snippet}
+    </HarnessChoice>
   </div>
-  <HarnessChoice
-    harnesses={view.arrayField('harnesses')}
-    busy={view.busy}
-    notOffered={notOffered ? $t(notOffered) : undefined}
-    onLookAgain={lookAgain ? () => view.onLink(lookAgain.id) : undefined}
-    onAdd={add ? () => view.onLink(add.id) : undefined}
-    onCheck={(chosen, defaultId) => {
-      const target = ownActOf(view, 'choose', 'check');
-      if (target) view.onLink(target.id, { harnesses: chosen, default: defaultId });
-    }}
-  >
-    {#snippet wayBack()}<ScreenBack {view} />{/snippet}
-  </HarnessChoice>
-</div>
+{/if}

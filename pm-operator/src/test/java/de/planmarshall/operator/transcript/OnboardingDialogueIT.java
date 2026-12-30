@@ -63,7 +63,8 @@ class OnboardingDialogueIT {
                         new GuidedStep("Check the macOS Keychain with a test entry?", "\n"),
                         new GuidedStep("Look for CLI tools and stored tokens?", "y\n"),
                         new GuidedStep("Choose what this machine works with", "y\n"),
-                        new GuidedStep("SonarCloud needs a token", "\n"),
+                        // Enter takes the act, and Enter again the providers it marks: both available ones.
+                        new GuidedStep("SonarCloud needs a token", "\n\n"),
                         // The state has one act and no way past it: Enter takes the act, which asks
                         // for the token with the echo off, and the token leads to the consent.
                         new GuidedStep("Token (not shown while you type)", "\n"),

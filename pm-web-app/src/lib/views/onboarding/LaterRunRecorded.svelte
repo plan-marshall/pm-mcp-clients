@@ -3,6 +3,7 @@
   import Button from '../../components/Button.svelte';
   import { hasMessage, t } from '../../i18n';
   import WizardFooter from '../../templates/WizardFooter.svelte';
+  import { keyedRows } from './keyedRows';
   import { listRole } from './listRole';
   import ScreenBack from './ScreenBack.svelte';
   import { headingTextsOf, type ScreenProps } from './screens';
@@ -32,6 +33,9 @@
     headingTextsOf(view.state, view.field('summary'), translator.current, hasMessage).title,
   );
 
+  /** The recorded entries with a key each: a value may name one entry twice. */
+  const rows = $derived(keyedRows(values, (value) => value));
+
   /** The act that keeps the value: the link the runtime preselects, the way back apart. */
   const keep = $derived(view.links.find((link) => link.isPrimary && link.id !== 'back'));
 </script>
@@ -42,8 +46,8 @@
   </div>
   {#if values.length > 0}
     <ul class="later-run-recorded list-rows" {...listRole}>
-      {#each values as value (value)}
-        <li class="list-row">{value}</li>
+      {#each rows as { row, key } (key)}
+        <li class="list-row">{row}</li>
       {/each}
     </ul>
     <p class="state-card__next">{$t('web.onboard.reconfigure.recorded')}</p>

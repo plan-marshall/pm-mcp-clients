@@ -854,6 +854,51 @@ class StateDialogueTest {
                             () -> assertEquals(List.of("claude"), body.get("harnesses")));
     }
 
+    @Test
+    @DisplayName("the providers are chosen by their ids, an unavailable one is no option, and one can be left out")
+    void providersAreToggledByTheirIds() throws Exception {
+        var frame = StateDialogue.fromJson("""
+                            {"state":"providers.select","operator":{"state":{"state_id":"providers.select",
+                              "kind":"operator_wait"},
+                              "facts":{"summary":"Choose what this machine works with",
+                                "providers":[{"provider":"github","name":"GitHub","available":true},
+                                  {"provider":"gitlab","name":"GitLab","available":false},
+                                  {"provider":"sonar","name":"SonarCloud","available":true}]},
+                              "links":[{"id":"set","rel":"next","method":"POST","preselected":true,
+                                "params":{"providers":"list<text>"}}]}}
+                            """, 7, false);
+        var source = new RecordingSource(frame, completed());
+        var writer = new StringWriter();
+
+        dialogue(source, "\n2\n", writer).run();
+
+        var drawn = writer.toString();
+        assertAll(
+                            // The second option is SonarCloud: GitLab, which is not available, is none.
+                            () -> assertEquals(List.of("github"), source.bodies.getFirst().get("providers")),
+                            () -> assertFalse(drawn.contains("gitlab"), drawn));
+    }
+
+    @Test
+    @DisplayName("Enter at the providers takes every available one")
+    void providersDefaultToTheAvailableOnes() throws Exception {
+        var frame = StateDialogue.fromJson("""
+                            {"state":"providers.select","operator":{"state":{"state_id":"providers.select",
+                              "kind":"operator_wait"},
+                              "facts":{"summary":"Choose what this machine works with",
+                                "providers":[{"provider":"github","name":"GitHub","available":true},
+                                  {"provider":"gitlab","name":"GitLab","available":false},
+                                  {"provider":"sonar","name":"SonarCloud","available":true}]},
+                              "links":[{"id":"set","rel":"next","method":"POST","preselected":true,
+                                "params":{"providers":"list<text>"}}]}}
+                            """, 7, false);
+        var source = new RecordingSource(frame, completed());
+
+        dialogue(source, "\n\n", new StringWriter()).run();
+
+        assertEquals(List.of("github", "sonar"), source.bodies.getFirst().get("providers"));
+    }
+
     @ParameterizedTest(name = "{0}")
     @CsvSource(delimiter = '|', value = {
                         "text                       | Name   q) leave   ?",
@@ -1130,8 +1175,9 @@ class StateDialogueTest {
             }
         };
 
-        var refused = assertThrows(OperatorRefusedException.class,
-                            () -> dialogue(source, "\n", new StringWriter()).run());
+        var asked = dialogue(source, "\n", new StringWriter());
+
+        var refused = assertThrows(OperatorRefusedException.class, asked::run);
 
         assertEquals(ApiErrorCode.ACT_NOT_AVAILABLE, refused.code());
     }

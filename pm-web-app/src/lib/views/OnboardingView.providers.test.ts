@@ -490,6 +490,7 @@ describe('a later run from the settings (store.reconfigure, providers.reconfigur
     ['providers.reconfigure', { without: '', providers: [] }],
     ['catalogue.reconfigure', { models: [] }],
     ['roles.reconfigure', { set: '', roles: [] }],
+    ['harness.reconfigure', { add: '', remove: '', default: 'claude' }],
   ] as [string, Record<string, unknown>][])(
     'says that the recorded values of %s could not be read, and offers only the way back (WR2-019, WR2-221)',
     async (stateId, facts) => {
@@ -512,6 +513,22 @@ describe('a later run from the settings (store.reconfigure, providers.reconfigur
       await waitFor(() => expect(step).toHaveBeenCalledWith('back', {}));
     },
   );
+
+  it('shows a recorded value that names one entry twice as two rows', () => {
+    arrange(
+      ownState('catalogue.reconfigure', { allow: 'opus-5.5,opus-5.5' }, ['back', 'set'], 'set'),
+      true,
+    );
+
+    render(OnboardingView);
+
+    const card = screen.getByTestId('later-run-recorded');
+    expect(
+      within(card)
+        .getAllByRole('listitem')
+        .map((row) => row.textContent?.trim()),
+    ).toEqual(['opus-5.5', 'opus-5.5']);
+  });
 
   it('says it in German (WR2-221)', () => {
     speak('de');
