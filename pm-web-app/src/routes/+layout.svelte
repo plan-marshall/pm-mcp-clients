@@ -12,11 +12,11 @@
     addressOfState,
     lifecycleEpochOf,
     lifecycleFieldsOf,
-    navigateTo,
+    openAddress,
     retryEventStream,
-    selectObjectTab,
     stopRuntimeRecovery,
   } from '../lib/stores/runtime';
+  import { passesLeaveGuards } from '../lib/forms';
   import { apiClient } from '../lib/api/client';
   import { attentionStore } from '../lib/stores/attention';
   import { ROUTE_TITLES, parseAddress, replaceLegacyAddress, type AppRoute } from '../lib/routes';
@@ -95,9 +95,11 @@
 
   /** Opens the list of the paired devices, where this browser gets its name. */
   function renameThisBrowser(): void {
+    // One address, tab included, and nothing before the form that holds unsaved changes answered:
+    // on Stay the page, its address and the note are as they were.
+    if (!passesLeaveGuards(renameThisBrowser)) return;
     endPairedNote();
-    navigateTo('settings');
-    selectObjectTab('access');
+    openAddress({ route: 'settings', tab: 'access' });
   }
 
   /** @param err the refusal a drain act reported @returns the sentence the operator reads */

@@ -1032,7 +1032,7 @@ describe('ProcessDesigner intake, draft, frontmatter, and placing', () => {
             run_count: 0,
             current_run: 0,
             duration_seconds: 0,
-            prune_reason: 'lane_choice',
+            prune_reason: 'other_lane',
             sub_nodes: [],
             leaf_tasks: [],
           },
@@ -1072,8 +1072,8 @@ describe('ProcessDesigner intake, draft, frontmatter, and placing', () => {
 
     const leftOut = within(preview).getByTestId('composed-left-out');
     expect(leftOut).toHaveTextContent('phase-2-refine');
-    expect(leftOut).toHaveTextContent('the land lane');
-    expect(leftOut).not.toHaveTextContent('lane_choice');
+    expect(leftOut).toHaveTextContent('the planning lane this plan did not take');
+    expect(leftOut).not.toHaveTextContent('other_lane');
   });
 
   it('names the scope of the composed process in words at machine scope', async () => {

@@ -86,6 +86,10 @@ although every step succeeded, and the command after it is then not run: read th
      `main`; keep their list and their diff in the progress directory.
    - Cut along commits, one per deliverable, and not along files when the parts share classes: parts cut by file did not
      compile on their own. Compile the first part with its tests before the push.
+   - Where the deliverables share files, so that no commit holds one of them alone, cut by groups of files, and prove
+     the cut before the gate build: on the first part, run the unit tests and the type check of every module it
+     touches. A test that stays in the first part can need a file of the second. One cut of 87 files failed there in
+     13 tests, and the cut that held was the third.
    - Before the first push, search the first part for what only the second one brings: links to its new files and its
      rows in a register or a traceability table. Two such leftovers have cost a commit of their own.
    - The first pull request passes every gate and merges. Its body lists each "Done when" it does not yet meet as
@@ -170,7 +174,8 @@ the other modules. Evidence is something you ran and read.
      two classes. Write `Double.isNaN(x) || x <= 0.0`, which keeps the meaning of the original, with a test for NaN.
    - Fetch and read `git log --oneline HEAD..origin/main` in a call of its own, merge it when it moved, and submit the
      build in a later call: a call that fetched, counted and built in one chain started a build of 11 minutes on a head
-     already behind.
+     already behind. The same holds before every push: a chain of fetch, log and push sent out a head that `main` had
+     passed in between, and the merge after it cost one more round of the gates, about 50 minutes.
 2. Have one fresh agent, with `plan-marshall:persona-code-reviewer` loaded, check the diff against every "Done when" and
    against the Sonar rules gate 5 lists as shown by no local build. When the change adds state that is kept from one
    call to the next, ask it also for every place that state is dropped or rebuilt, and for what each leaves behind when
@@ -283,10 +288,11 @@ the other modules. Evidence is something you ran and read.
      committed: have a fresh agent compare every step with the code that does the same, and check the corrected text
      once more. Two reviews in a row named one gap each, and each cost a round of all gates; the comparison then found
      24.
-   - The fixes of a review are new code that nobody has read as a whole. When they change behaviour in more than a few
+   - The fixes of a review are new code that nobody has read as a whole. When they change behaviour, however few the
      lines, have one fresh agent review the commits since the last full review, as in gate 2, once the tests of their
-     modules are green and before the build of gate 1. Eight hundred lines of fixes, reviewed only after that build had
-     started, held three major findings: they cost another round of all gates.
+     modules are green and before the build of gate 1 and the push. Eight hundred lines of fixes, reviewed only after
+     that build had started, held three major findings: they cost another round of all gates. The fixes of seven minor
+     findings, 350 lines read in two minutes before the push, held three more cases of one of them.
 5. At the final head, with all checks green:
    - `runbook_lane review-gate --pr-number <N> --required-reviewer <bot>` (once per required bot, one `--disposition`
      per review-body finding) reports `merge_allowed: true`.

@@ -314,6 +314,25 @@ function buildEpicChain(facts: ChainFacts, translate: Translator): ChainSegment[
   return segments;
 }
 
+/**
+ * The chain of an epic's decomposition: the epic's chain with the epic as a link, since it is no
+ * longer the page, and the decomposition as the page the chain ends with.
+ *
+ * @param facts the facts loaded by the app
+ * @param translate translation function
+ * @returns the chain segments, the first to the last
+ */
+function buildDecompositionChain(facts: ChainFacts, translate: Translator): ChainSegment[] {
+  const segments = buildEpicChain(facts, translate);
+  const epicId = facts.epicId || facts.epic?.epic_id || '';
+  const epic = segments.at(-1);
+  if (epic && epicId) {
+    epic.address = { route: 'epic', epicId };
+  }
+  segments.push({ title: translate('decomposition.name') });
+  return segments;
+}
+
 function buildOverviewChain(facts: ChainFacts, translate: Translator): ChainSegment[] {
   const projectId = facts.projectId;
   const projectTitle = facts.projectDisplayName || projectId || '';
@@ -467,7 +486,7 @@ export function buildChain(
       return buildOnboardingChain(facts, translate);
     case 'decomposition':
       if (facts.epicId || facts.epic || facts.epicTitle) {
-        return buildEpicChain(facts, translate);
+        return buildDecompositionChain(facts, translate);
       }
       return buildFallbackChain(route, facts, translate);
     default:

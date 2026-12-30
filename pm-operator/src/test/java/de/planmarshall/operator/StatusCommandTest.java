@@ -122,8 +122,7 @@ class StatusCommandTest {
                             1,
                             null,
                             null,
-                            null
-        );
+                            null, null, null);
         var detail = new ProjectDetailResponse("prj-1", "Project One", List.of(plan), List.of(), List.of(), null);
 
         fixture.start((request, response) -> {
@@ -170,8 +169,7 @@ class StatusCommandTest {
                             1,
                             null,
                             null,
-                            null
-        );
+                            null, null, null);
         var detail = new ProjectDetailResponse("prj-1", "Project One", List.of(plan), List.of(), List.of(), null);
 
         fixture.start((request, response) -> {
@@ -253,7 +251,7 @@ class StatusCommandTest {
         var plan = new ActivePlanSummary("plan-1",
                             "A plan title long enough to leave no room for the state when it is not cut",
                             "execute", "waiting_for_you", null, Instant.now(), Instant.now(), 1, 2,
-                            null, null, 214, url, null, "decision", 1, null, null, null);
+                            null, null, 214, url, null, "decision", 1, null, null, null, null, null);
         var detail = new ProjectDetailResponse("prj-1", "Project One", List.of(plan), List.of(), List.of(), null);
         var pageOne = "{\"page\":1,\"total_pages\":2,\"has_newer\":false,\"has_older\":true,\"total\":3,\"items\":["
                             + "{\"kind\":\"decision\",\"link\":\"/api/v1/plans/fix-relay/decisions/Q-1\","
@@ -346,7 +344,7 @@ class StatusCommandTest {
         var overview = new ProjectOverviewResponse(List.of(project));
         var plan = new ActivePlanSummary("plan-1", "A plan with a very long title that would overflow a wide row",
                             "execute", "waiting_for_you", null, Instant.now(), Instant.now(), 1, 2,
-                            null, null, null, null, null, "decision", 1, null, null, null);
+                            null, null, null, null, null, "decision", 1, null, null, null, null, null);
         var detail = new ProjectDetailResponse("prj-1", "Project One", List.of(plan), List.of(), List.of(), null);
         var needs = "{\"page\":1,\"total_pages\":1,\"has_newer\":false,\"has_older\":false,\"total\":4,\"items\":["
                             + "{\"kind\":\"decision\",\"link\":\"/api/v1/plans/fix-relay/decisions/Q-7\","
@@ -395,13 +393,13 @@ class StatusCommandTest {
         var epicTitle = "Epic " + Generators.letterStrings(4, 8).next();
         var running = new ActivePlanSummary("pln-1", "Running Plan", "execute", "running",
                             null, Instant.now(), Instant.now(), 1, 2, epicId, epicTitle,
-                            null, null, null, null, null, null, null, null);
+                            null, null, null, null, null, null, null, null, null, null);
         var pausing = new ActivePlanSummary("pln-2", "Pausing Plan", "execute", "pausing",
                             "task", Instant.now(), Instant.now(), 1, 2, epicId, epicTitle,
-                            null, null, null, null, null, null, null, null);
+                            null, null, null, null, null, null, null, null, null, null);
         var waiting = new ActivePlanSummary("pln-3", "Waiting Plan", "refine", "waiting_for_you",
                             null, Instant.now(), Instant.now(), 0, 2, epicId, epicTitle,
-                            null, null, null, "decision", 1, null, null, null);
+                            null, null, null, "decision", 1, null, null, null, null, null);
         var epic = new ActiveEpicSummary(epicId, epicTitle, Instant.now(), 3, 2,
                             0, 5, null, null, List.of(running, pausing, waiting), null);
         var summary = new ProjectSummary(projectId, "Project Alpha", 3, 1, 0, null, false, Instant.now(), null);
