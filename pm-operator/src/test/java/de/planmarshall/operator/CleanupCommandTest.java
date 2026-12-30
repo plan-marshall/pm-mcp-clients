@@ -2217,7 +2217,33 @@ class CleanupCommandTest {
     }
 
     @Test
-    @DisplayName("the leave-out mark never pushes a line past 80 columns, and a long title is cut")
+    @DisplayName("the items of a job stand in columns as wide as their longest cell; no title is cut (CR2-044)")
+    void itemColumnsFollowTheirLongestCell() {
+        var longTitle = "a-title-far-longer-than-eighteen";
+        var items = List.of(
+                            new CleanupItemEntry("x", "plan", longTitle, "merged (#214)", "12 Sep", 88080384L, 6, 0, null),
+                            new CleanupItemEntry("y", "plan", "docs-typo", "no change", "11 Sep", 2097152L, 1, 0, null));
+        var project = new CleanupProjectItem("pm-mcp-clients", 2, 0, 7, 0, 90177536L, items, null);
+        var summary = new CleanupSummary(2, 0, 7, 0, 0, 90177536L, 0, "today 03:00", "tomorrow 03:00");
+        var job = new CleanupJob("cln-0007", CleanupJobState.OPEN, "today 03:00", summary, List.of(project), Map.of());
+        var context = new OperatorContext(fixture.environment(), tempDir, true,
+                            new ClientEnvironment("en", false, List.of(), Map.of()));
+        var writer = new StringWriter();
+
+        new CleanupCommand(context).printJob(new PrintWriter(writer), job, Set.of());
+
+        var lines = writer.toString().lines().toList();
+        var first = lines.stream().filter(line -> line.contains(longTitle)).findFirst().orElse("");
+        var second = lines.stream().filter(line -> line.contains("docs-typo")).findFirst().orElse("");
+        assertAll(
+                            () -> assertTrue(first.contains("merged (#214)"), writer.toString()),
+                            () -> assertEquals(first.indexOf("merged (#214)"), second.indexOf("no change"), writer.toString()),
+                            () -> assertEquals(first.indexOf("12 Sep"), second.indexOf("11 Sep"), writer.toString()),
+                            () -> assertEquals(first.length(), second.length(), "sizes and logs end in one column: " + writer));
+    }
+
+    @Test
+    @DisplayName("the leave-out mark never pushes a line past 80 columns, and a long title stays whole")
     void theMarkAndTheTitleFitTheWidth() {
         var item = new CleanupItemEntry("x", "plan", "a-title-far-longer-than-eighteen",
                             "merged (#214)", "12 Sep", 88080384L, 6, 0, null);
@@ -2238,7 +2264,7 @@ class CleanupCommandTest {
                                                                         .filter(line -> line.stripLeading().matches("(?s)[0-9✎…].*"))
                                                                         .allMatch(line -> line.length() <= 80),
                                                     () -> "a line exceeds 80 columns: " + output),
-                                () -> assertFalse(output.contains("a-title-far-longer-than-eighteen"), output)
+                                () -> assertTrue(output.contains("a-title-far-longer-than-eighteen"), output)
             );
         }
     }

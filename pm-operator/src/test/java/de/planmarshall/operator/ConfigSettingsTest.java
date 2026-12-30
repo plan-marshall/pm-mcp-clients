@@ -88,6 +88,31 @@ class ConfigSettingsTest {
         }
     }
 
+    @Test
+    @DisplayName("the remembered consents name their kinds in one column (CR2-044)")
+    void consentsStandInColumns() throws Exception {
+        var two = SETTINGS.replace("\"consents\":[", "\"consents\":[{\"kind\":\"check_updates\","
+                            + "\"status\":\"remembered\",\"remember\":true,\"channel\":\"terminal\"},");
+        fixture.start((request, response) -> {
+            if ("/api/v1/machine/settings".equals(request.target())) {
+                response.json(200, two);
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        var code = run(context(""), "config", "consents", "--no-input");
+
+        var lines = out.toString().lines().toList();
+        var first = lines.stream().filter(line -> line.endsWith("check_updates")).findFirst().orElse("");
+        var second = lines.stream().filter(line -> line.endsWith("scan_harnesses")).findFirst().orElse("");
+        assertAll(
+                            () -> assertEquals(0, code, out + err.toString()),
+                            () -> assertTrue(first.indexOf("check_updates") > 0, out.toString()),
+                            () -> assertEquals(first.indexOf("check_updates"), second.indexOf("scan_harnesses"),
+                                                out.toString()));
+    }
+
     private OperatorContext context(String typed) {
         var input = new ByteArrayInputStream(typed.getBytes(StandardCharsets.UTF_8));
         var rendered = new ByteArrayOutputStream();

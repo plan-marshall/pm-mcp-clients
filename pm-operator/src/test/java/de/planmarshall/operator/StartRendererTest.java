@@ -10,6 +10,7 @@
 package de.planmarshall.operator;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.PrintWriter;
@@ -164,6 +165,43 @@ class StartRendererTest {
                             () -> assertTrue(refusedRendered.contains("is not ready: credential sonar"),
                                                 refusedRendered),
                             () -> assertTrue(machineRendered.contains("not fully onboarded"), machineRendered));
+    }
+
+    @Test
+    @DisplayName("the recipes, a recipe's parameters and the sources of the ready step stand in columns (CR2-044)")
+    void rowsStandInColumns() {
+        var depth = new RecipeParameter("depth", "standard", List.of(), true, false, null);
+        var modules = new RecipeParameter("modules", "all", List.of(), true, false, null);
+        var recipes = List.of(
+                            new RecipeRef("code-review", "code-review", "a review", "domain", false, List.of(depth, modules)),
+                            new RecipeRef("audit", "audit", "a blocked recipe", "project", false, List.of()));
+        var buffer = new StringWriter();
+        var renderer = new StartRenderer(new StartPrompt(CONTEXT, new PrintWriter(buffer), "en", true));
+        renderer.recipes(recipes);
+        renderer.parameters(recipes.getFirst(), recipes.getFirst().parameters());
+        var printed = buffer.toString().lines().toList();
+        var issue = source("s-1", SourceKind.ISSUE, "https://example.test/1", SourceState.STORED,
+                            SourceTrust.UNTRUSTED, ScreeningVerdict.CLEAN, null, List.of(), null, null, List.of());
+        var pullRequest = source("s-2", SourceKind.PULL_REQUEST, "https://example.test/pr/5", SourceState.STORED,
+                            SourceTrust.UNTRUSTED, ScreeningVerdict.CLEAN, null, List.of(), null, null, List.of());
+        var plan = entry(EntryKind.PLAN, StartState.READY, List.of(issue, pullRequest), List.of());
+        var ready = render(StartStateResource.of(plan, new StartReadyResource("A plan", "a-plan", true, true, null,
+                            List.of(), "landing.pull-request", false, null, null, null, null), null, null, List.of()))
+                            .lines().toList();
+
+        assertAll(
+                            () -> assertEquals(offset(printed, "a review"), offset(printed, "a blocked recipe"),
+                                                printed.toString()),
+                            () -> assertEquals(offset(printed, "domain domain"), offset(printed, "project"),
+                                                printed.toString()),
+                            () -> assertEquals(offset(printed, "standard"), offset(printed, "all"), printed.toString()),
+                            () -> assertEquals(offset(ready, "https://example.test/1"),
+                                                offset(ready, "https://example.test/pr/5"), ready.toString()));
+    }
+
+    /** @return the column the text starts at in the first line that holds it */
+    private static int offset(List<String> lines, String text) {
+        return lines.stream().filter(line -> line.contains(text)).findFirst().orElseThrow().indexOf(text);
     }
 
     private static final OperatorContext CONTEXT =
