@@ -220,7 +220,7 @@ public final class PlanViewFormatting {
         if (value != null && threshold != null) {
             return MessageCatalogue.format(locale, "operator.plan.activity.off_track_banner", params);
         }
-        return MessageCatalogue.format(locale, "plan.activity.off_track", params);
+        return MessageCatalogue.format(locale, "operator.plan.activity.off_track_plain", params);
     }
 
     /**

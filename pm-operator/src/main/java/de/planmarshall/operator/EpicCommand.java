@@ -88,7 +88,7 @@ public final class EpicCommand implements Callable<Integer> {
     @Spec
     CommandSpec spec = CommandSpec.create();
 
-    @Parameters(index = "0", arity = "0..1", description = "Epic ID")
+    @Parameters(index = "0", arity = "0..1", description = HelpTexts.EPIC_ID)
     @Nullable
     String epicId;
 
@@ -695,25 +695,32 @@ public final class EpicCommand implements Callable<Integer> {
         @Nullable
         String adopt;
 
-        @Option(names = "--document", description = "Input documents")
+        @Option(names = "--document", descriptionKey = "operator.add.option.document",
+                            description = HelpTexts.ADD_DOCUMENT)
         List<String> documents = new ArrayList<>();
 
-        @Option(names = "--by-others", description = "The documents are written by others")
+        @Option(names = "--by-others", descriptionKey = "operator.add.option.by_others",
+                            description = HelpTexts.ADD_BY_OTHERS)
         boolean byOthers;
 
-        @Option(names = "--issue", description = "Input issue URL or number")
+        @Option(names = "--issue", descriptionKey = "operator.add.option.issue",
+                            description = HelpTexts.ADD_ISSUE)
         List<String> issues = new ArrayList<>();
 
-        @Option(names = "--copy", description = "Copy input documents")
+        @Option(names = "--copy", descriptionKey = "operator.add.option.copy",
+                            description = HelpTexts.ADD_COPY)
         boolean copy;
 
-        @Option(names = "--move", description = "Move input documents")
+        @Option(names = "--move", descriptionKey = "operator.add.option.move",
+                            description = HelpTexts.ADD_MOVE)
         boolean move;
 
-        @Option(names = "--no-input", description = "Stop on missing required input")
+        @Option(names = "--no-input", descriptionKey = HelpTexts.NO_INPUT_KEY,
+                            description = HelpTexts.NO_INPUT)
         boolean noInput;
 
-        @Option(names = "--entry", description = "Continue starting an open entry")
+        @Option(names = "--entry", descriptionKey = "operator.add.option.entry",
+                            description = HelpTexts.ADD_ENTRY)
         @Nullable
         String entryId;
 
@@ -761,7 +768,7 @@ public final class EpicCommand implements Callable<Integer> {
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
 
-        @Parameters(index = "0", description = "Epic ID")
+        @Parameters(index = "0", description = HelpTexts.EPIC_ID)
         String epicId = "";
 
         @Option(names = "--over-scope", descriptionKey = OPTION_KEY + "over_scope",
@@ -773,7 +780,7 @@ public final class EpicCommand implements Callable<Integer> {
         boolean noOverScope;
 
         @Option(names = "--no-input", descriptionKey = OPTION_KEY + "no_input",
-                            description = "Ask nothing")
+                            description = "Never ask; without --over-scope or --no-over-scope, a full scope stops here")
         boolean noInput;
 
         NextCommand(OperatorContext context) {
@@ -860,7 +867,7 @@ public final class EpicCommand implements Callable<Integer> {
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
 
-        @Parameters(index = "0", description = "Epic ID")
+        @Parameters(index = "0", description = HelpTexts.EPIC_ID)
         String epicId = "";
 
         @Parameters(index = "1", arity = "0..1", paramLabel = "<on|off>", converter = ClosedSet.OnOff.class,
@@ -924,10 +931,10 @@ public final class EpicCommand implements Callable<Integer> {
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
 
-        @Parameters(index = "0", description = "Epic ID")
+        @Parameters(index = "0", description = HelpTexts.EPIC_ID)
         String epicId = "";
 
-        @Option(names = "--no-input", description = "Ask nothing: archive when every check passes")
+        @Option(names = "--no-input", description = "Never ask; archive when every check passes")
         boolean noInput;
 
         ArchiveCommand(OperatorContext context) {
@@ -949,7 +956,7 @@ public final class EpicCommand implements Callable<Integer> {
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
 
-        @Parameters(index = "0", description = "Epic ID")
+        @Parameters(index = "0", description = HelpTexts.EPIC_ID)
         String epicId = "";
 
         FindingsCommand(OperatorContext context) {
@@ -981,7 +988,7 @@ public final class EpicCommand implements Callable<Integer> {
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
 
-        @Parameters(index = "0", description = "Epic ID")
+        @Parameters(index = "0", description = HelpTexts.EPIC_ID)
         String epicId = "";
 
         WatchesCommand(OperatorContext context) {
@@ -1012,10 +1019,11 @@ public final class EpicCommand implements Callable<Integer> {
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
 
-        @Parameters(index = "0", description = "Epic ID")
+        @Parameters(index = "0", description = HelpTexts.EPIC_ID)
         String epicId = "";
 
-        @Option(names = "--no-input", description = "Ask nothing")
+        @Option(names = "--no-input", descriptionKey = HelpTexts.NO_INPUT_CHAT_KEY,
+                            description = HelpTexts.NO_INPUT_CHAT)
         boolean noInput;
 
         ChatCommand(OperatorContext context) {

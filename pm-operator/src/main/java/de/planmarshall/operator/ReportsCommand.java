@@ -441,7 +441,7 @@ public final class ReportsCommand implements Callable<Integer> {
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
 
-        @Parameters(index = "0", description = "Report ID")
+        @Parameters(index = "0", description = "Id of the report, as `reports` lists it")
         String reportId = "";
 
         OpenCommand(OperatorContext context) {

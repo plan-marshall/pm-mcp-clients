@@ -280,7 +280,7 @@ public final class RuntimeCommand implements Callable<Integer> {
         @Mixin
         Timing timing = new Timing();
 
-        @Option(names = "--no-input", description = "Non-interactive mode")
+        @Option(names = "--no-input", description = HelpTexts.NO_INPUT)
         boolean noInput;
 
         @Option(names = OPTION_WITHDRAW, description = "Withdraw a requested drain")
@@ -371,8 +371,8 @@ public final class RuntimeCommand implements Callable<Integer> {
             var locale = context.clientEnvironment().locale();
             var style = OperatorStyle.of(context);
             if (response.status() == 200 || response.status() == 204) {
-                out.println(style.paint(Style.Role.DONE,
-                                    MessageCatalogue.format(locale, "system.stopping.withdrawn", Map.of())));
+                out.println(OperatorStyle.done(
+                                    MessageCatalogue.format(locale, "system.stopping.withdrawn", Map.of()), style));
                 out.flush();
                 return 0;
             }
@@ -419,7 +419,7 @@ public final class RuntimeCommand implements Callable<Integer> {
         @Mixin
         Timing timing = new Timing();
 
-        @Option(names = "--no-input", description = "Non-interactive mode")
+        @Option(names = "--no-input", description = HelpTexts.NO_INPUT)
         boolean noInput;
 
         RestartCommand(OperatorContext context) {
@@ -487,10 +487,11 @@ public final class RuntimeCommand implements Callable<Integer> {
         @Mixin
         Timing timing = new Timing();
 
-        @Option(names = "--no-input", description = "Non-interactive mode")
+        @Option(names = "--no-input", description = HelpTexts.NO_INPUT)
         boolean noInput;
 
-        @Option(names = "--consent", description = "Grant consent for operation")
+        @Option(names = "--consent",
+                            description = "Consent for this run only: the kind the stopped run names, such as check_updates")
         @Nullable
         List<String> consent;
 

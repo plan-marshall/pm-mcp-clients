@@ -257,7 +257,7 @@ public final class WebCommand implements Callable<Integer> {
                             description = "Opens a closed listener and issues a pairing code without asking.")
         boolean yes;
 
-        @Option(names = "--no-input", description = "Asks nothing; without --yes nothing is opened.")
+        @Option(names = "--no-input", description = "Never ask; without --yes nothing is opened")
         boolean noInput;
 
         OpenCommand(OperatorContext context) {
@@ -498,7 +498,9 @@ public final class WebCommand implements Callable<Integer> {
             var response = runtime.send(HttpRequest.json("PUT",
                                 "/api/v1/web/devices/" + OperatorUrlUtil.encodePathSegment(deviceId), body));
             if (response.status() == 200 || response.status() == 204) {
-                out.println(MessageCatalogue.format(locale, "operator.devices.renamed", Map.of(LABEL, cleanLabel)));
+                out.println(OperatorStyle.done(
+                                    MessageCatalogue.format(locale, "operator.devices.renamed", Map.of(LABEL, cleanLabel)),
+                                    OperatorStyle.of(context)));
                 return 0;
             }
             return refused(failures, locale, response);
@@ -648,12 +650,13 @@ public final class WebCommand implements Callable<Integer> {
             }
             if (revoked != null) {
                 var shownLabel = label != null ? label : revoked.label();
-                out.println(MessageCatalogue.format(locale, "operator.devices.revoked",
+                out.println(OperatorStyle.done(MessageCatalogue.format(locale, "operator.devices.revoked",
                                     Map.of(LABEL, TerminalSanitizer.sanitizeLine(shownLabel),
-                                                        "id", TerminalSanitizer.sanitizeLine(revoked.id()))));
+                                                        "id", TerminalSanitizer.sanitizeLine(revoked.id()))),
+                                    OperatorStyle.of(context)));
             } else {
-                out.println(MessageCatalogue.format(locale, "operator.devices.revoked_all",
-                                    Map.of("count", revokedCount)));
+                out.println(OperatorStyle.done(MessageCatalogue.format(locale, "operator.devices.revoked_all",
+                                    Map.of("count", revokedCount)), OperatorStyle.of(context)));
             }
         }
 
@@ -662,7 +665,9 @@ public final class WebCommand implements Callable<Integer> {
             // devices.listener-off closes the network listener alone (paired-devices.adoc#listener-off)
             var response = runtime.send(new HttpRequest("DELETE", "/api/v1/web/listeners/lan", Map.of(), new byte[0]));
             if (response.status() == 200 || response.status() == 204) {
-                out.println(MessageCatalogue.format(locale, "operator.devices.listener_off_done", Map.of()));
+                out.println(OperatorStyle.done(
+                                    MessageCatalogue.format(locale, "operator.devices.listener_off_done", Map.of()),
+                                    OperatorStyle.of(context)));
                 return 0;
             }
             return refused(failures, locale, response);
