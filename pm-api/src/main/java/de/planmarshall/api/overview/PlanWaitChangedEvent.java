@@ -25,13 +25,16 @@ import de.planmarshall.api.event.EventPayloads;
  * @param planId         the plan
  * @param stateEnteredAt when the plan entered its state
  * @param openWait       the plan's first open wait ({@code group}, {@code reason}, {@code since}), or {@code null}
+ * @param unmeasured     whether the plan's state waits for something no writer recorded ({@code unmeasured: true})
  */
-public record PlanWaitChangedEvent(String planId, Instant stateEnteredAt, @Nullable Map<String, Object> openWait) {
+public record PlanWaitChangedEvent(String planId, Instant stateEnteredAt, @Nullable Map<String, Object> openWait,
+        boolean unmeasured) {
 
     /** The event's name in the catalogue. */
     public static final String EVENT_NAME = EventName.PLAN_WAIT_CHANGED.wire();
 
     private static final String TYPE = "PlanWaitChangedEvent";
+    private static final String UNMEASURED = "unmeasured";
 
     /**
      * @throws NullPointerException if a required member is {@code null}
@@ -51,6 +54,9 @@ public record PlanWaitChangedEvent(String planId, Instant stateEnteredAt, @Nulla
         map.put("state_entered_at", stateEnteredAt.toString());
         if (openWait != null) {
             map.put("wait", openWait);
+        }
+        if (unmeasured) {
+            map.put(UNMEASURED, true);
         }
         return map;
     }
@@ -73,7 +79,12 @@ public record PlanWaitChangedEvent(String planId, Instant stateEnteredAt, @Nulla
         return new PlanWaitChangedEvent(
                 EventPayloads.string(map, "plan_id", TYPE),
                 EventPayloads.instant(map, "state_entered_at", TYPE),
-                EventPayloads.optionalObject(map, "wait", TYPE));
+                EventPayloads.optionalObject(map, "wait", TYPE),
+                unmeasuredOf(map));
+    }
+
+    private static boolean unmeasuredOf(Map<String, Object> map) throws IOException {
+        return map.get(UNMEASURED) != null && EventPayloads.bool(map, UNMEASURED, TYPE);
     }
 
     /**

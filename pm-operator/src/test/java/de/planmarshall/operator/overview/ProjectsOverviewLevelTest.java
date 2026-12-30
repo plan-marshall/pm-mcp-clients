@@ -726,7 +726,7 @@ class ProjectsOverviewLevelTest {
     private static ActivePlanSummary plan(String id, String title, String phase, String state, int done,
                         int total, String needsKind) {
         return new ActivePlanSummary(id, title, phase, state, null, null, null, done, total, null, null,
-                            null, null, null, needsKind, needsKind == null ? null : 1, null, null, null, null, null);
+                            null, null, null, needsKind, needsKind == null ? null : 1, null, null, null, null, null, false);
     }
 
     private static EndedWorkPage ended(String projectId, List<EndedWorkItem> items) {

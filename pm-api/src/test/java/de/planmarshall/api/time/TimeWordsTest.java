@@ -284,7 +284,7 @@ class TimeWordsTest {
                     JsonTree.string(waitMap, "reason"), Instant.EPOCH);
 
             var sentence = StateSentence.of(JsonTree.string(entry, "phase_state"), wait,
-                    Boolean.TRUE.equals(entry.get("decision_known")));
+                    Boolean.TRUE.equals(entry.get("decision_known")), Boolean.TRUE.equals(entry.get("unmeasured")));
 
             assertAll(name,
                     () -> assertEquals(JsonTree.string(entry, "key"), sentence.key()),

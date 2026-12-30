@@ -59,7 +59,8 @@ public class PlanWaits {
             Map<String, PlanWaitChangedEvent> after) {
         return after.values().stream().filter(now -> {
             var earlier = before.get(now.planId());
-            return earlier != null && !Objects.equals(earlier.openWait(), now.openWait());
+            return earlier != null && (!Objects.equals(earlier.openWait(), now.openWait())
+                    || earlier.unmeasured() != now.unmeasured());
         }).toList();
     }
 
@@ -69,7 +70,7 @@ public class PlanWaits {
             var enteredAt = JsonTree.string(row, "state_entered_at");
             if (planId != null && enteredAt != null) {
                 waits.put(planId, new PlanWaitChangedEvent(planId, Instant.parse(enteredAt),
-                        JsonTree.object(row, "wait")));
+                        JsonTree.object(row, "wait"), Boolean.TRUE.equals(row.get("unmeasured"))));
             }
         }
     }

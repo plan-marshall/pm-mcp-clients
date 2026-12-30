@@ -62,6 +62,8 @@ export interface StateSentence {
 /** The reasons of a wait for the operator that are a hold, not a question. */
 export const HOLD_REASONS: ReadonlySet<string> = new Set(['integrity_hold', 'condition_hold', 'stalled']);
 const KEY_HELD = 'common.time.state.held';
+const KEY_UNRECORDED = 'common.time.state.unrecorded';
+const KEY_WORKS = 'common.time.now.runtime';
 
 /**
  * @param value a part as the runtime wrote it
@@ -108,12 +110,15 @@ function keyWithoutWait(phaseState: string | null, decisionKnown: boolean): stri
  * @param phaseState the plan's activity, or `null` where the runtime sends none
  * @param wait the short form of the plan's first open wait, or `null` while nothing waits
  * @param decisionKnown whether the place knows that what waits for the operator is a decision
+ * @param unmeasured whether the row says that the state waits for something no writer recorded (`unmeasured: true`);
+ *   where nothing else speaks, the plan then waits and does not work
  * @returns the sentence
  */
 export function stateSentenceOf(
   phaseState: string | null | undefined,
   wait: RowWait | null | undefined,
   decisionKnown: boolean,
+  unmeasured?: boolean | null,
 ): StateSentence {
   const state = phaseState ?? null;
   const open = wait ?? null;
@@ -126,7 +131,13 @@ export function stateSentenceOf(
   }
   const pausing = state === 'pausing';
   if (open === null) {
-    return { key: keyWithoutWait(state, decisionKnown), pausing, also_paused: false, time_from: 'state' };
+    const key = keyWithoutWait(state, decisionKnown);
+    return {
+      key: unmeasured === true && key === KEY_WORKS ? KEY_UNRECORDED : key,
+      pausing,
+      also_paused: false,
+      time_from: 'state',
+    };
   }
   if (!isTimeGroup(open.group)) {
     const key = state === null ? keyOf('runtime', decisionKnown) : `state.plan.${state}`;

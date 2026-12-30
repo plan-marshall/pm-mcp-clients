@@ -21,9 +21,12 @@ END = {"merged": "the pull request #{} was merged into main",
                       "the change is yours to finish"}
 # The waits that give a running plan another state than `running`, the one that says it in front. A paused plan is
 # paused also where a question of it is open: the question is counted beside its state.
-STOPS = {"paused": "paused", "integrity_hold": "held", "operator_wait": "waiting_for_you"}
+STOPS = {"paused": "paused", "integrity_hold": "held", "condition_hold": "held", "stalled": "held",
+         "operator_wait": "waiting_for_you"}
 # What waits for the operator, in the order of the contract: a summary names the first kind.
-KINDS = ("decision", "waiver_request", "operator_wait", "integrity_hold")
+KINDS = ("decision", "waiver_request", "operator_wait", "stalled", "condition", "integrity_hold")
+# A hold that blocks is an open wait for the operator; what waits for the operator names the kind of the hold.
+HOLD_KINDS = {"integrity_hold": "integrity_hold", "condition_hold": "condition", "stalled": "stalled"}
 # The states that ask for something else than the answer to a question.
 NO_QUESTION = {"init.options": "operator_wait", "remediation-ci.waiver-wait": "waiver_request"}
 # What an attempt that ended without a product stands for in the report, by how it ended.
@@ -73,7 +76,7 @@ def row(plan):
 
 def kind_of(wait):
     if wait["reason"] != "operator_wait":
-        return wait["reason"]
+        return HOLD_KINDS[wait["reason"]]
     return NO_QUESTION.get(wait["node"].rpartition("/")[2], "decision")
 
 

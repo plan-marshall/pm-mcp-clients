@@ -22,14 +22,17 @@ import java.util.Objects;
  *
  * @param nodeId    the node of the plan's state
  * @param enteredAt when the plan entered that state
+ * @param unmeasured whether the state waits for something no writer recorded ({@code unmeasured: true}): no
+ *                   wait of {@code waits} names it, and the present second counts as unmeasured
  * @param waits     the open waits in the order the runtime serves them: the first is the one whose
  *                  group counts the present second; empty while nothing waits
  */
-public record TimeNow(String nodeId, Instant enteredAt, List<OpenWait> waits) {
+public record TimeNow(String nodeId, Instant enteredAt, boolean unmeasured, List<OpenWait> waits) {
 
     private static final String TYPE = "TimeNow";
     private static final String FIELD_NODE_ID = "node_id";
     private static final String FIELD_ENTERED_AT = "entered_at";
+    private static final String FIELD_UNMEASURED = "unmeasured";
     private static final String FIELD_WAITS = "waits";
 
     /**
@@ -48,6 +51,9 @@ public record TimeNow(String nodeId, Instant enteredAt, List<OpenWait> waits) {
         var map = new LinkedHashMap<String, Object>();
         map.put(FIELD_NODE_ID, nodeId);
         map.put(FIELD_ENTERED_AT, enteredAt.toString());
+        if (unmeasured) {
+            map.put(FIELD_UNMEASURED, true);
+        }
         map.put(FIELD_WAITS, waits.stream().map(OpenWait::toMap).toList());
         return map;
     }
@@ -55,7 +61,8 @@ public record TimeNow(String nodeId, Instant enteredAt, List<OpenWait> waits) {
     /**
      * @param map the JSON object
      * @return the record
-     * @throws IOException if the node or the instant is missing, or a wait is malformed
+     * @throws IOException if the node or the instant is missing, {@code unmeasured} is no boolean, or a wait is
+     *                     malformed
      */
     public static TimeNow fromMap(Map<String, Object> map) throws IOException {
         Objects.requireNonNull(map, "map");
@@ -64,6 +71,6 @@ public record TimeNow(String nodeId, Instant enteredAt, List<OpenWait> waits) {
             waits.add(OpenWait.fromMap(wait));
         }
         return new TimeNow(TimeJson.text(map, FIELD_NODE_ID, TYPE), TimeJson.instant(map, FIELD_ENTERED_AT, TYPE),
-                waits);
+                TimeJson.flag(map, FIELD_UNMEASURED, TYPE), waits);
     }
 }
