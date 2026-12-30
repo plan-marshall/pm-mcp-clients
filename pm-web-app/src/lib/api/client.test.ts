@@ -259,7 +259,9 @@ describe('ApiClient', () => {
     ['forgets it where the browser was paired again meanwhile', 'pmw_new', 0],
   ])('%s', async (_case, secret, calls) => {
     localStorage.setItem('pm_device_secret', 'pmw_ended');
-    globalThis.fetch = vi.fn().mockResolvedValue({ ok: false, status: 401, json: async () => ({}) });
+    globalThis.fetch = vi
+      .fn()
+      .mockResolvedValue({ ok: false, status: 401, json: async () => ({}) });
     await expect(client.getStatus()).rejects.toThrow('unauthorized');
     if (secret !== null) localStorage.setItem('pm_device_secret', secret);
     const onRevoked = vi.fn();
@@ -452,11 +454,7 @@ describe('ApiClient', () => {
       ['a plan', { scope: 'plan', plan: 'p 1' }, '/api/v1/plans/p%201/decisions/Q-7'],
       ['an epic', { scope: 'epic', address: 'e-1/Q-7' }, '/api/v1/epics/e-1/decisions/Q-7'],
       ['an entry', { scope: 'entry', address: 'ent-1/Q-7' }, '/api/v1/entries/ent-1/decisions/Q-7'],
-      [
-        'a setup',
-        { scope: 'setup', project: 'pm' },
-        '/api/v1/projects/pm/workspace/decisions/Q-7',
-      ],
+      ['a setup', { scope: 'setup', project: 'pm' }, '/api/v1/projects/pm/workspace/decisions/Q-7'],
       [
         'the machine',
         { scope: 'machine', address: 'machine/Q-7' },
@@ -527,21 +525,30 @@ describe('ApiClient', () => {
           json: async () => [{ id: 'Q-007', title: 'Rebase conflict', subject: 'plan fix-relay' }],
         });
       }
-      if (url.endsWith('/api/v1/plans/fix-relay/decisions/Q-007/answer') && init?.method === 'POST') {
+      if (
+        url.endsWith('/api/v1/plans/fix-relay/decisions/Q-007/answer') &&
+        init?.method === 'POST'
+      ) {
         return Promise.resolve({
           ok: true,
           status: 200,
           json: async () => ({ ok: true }),
         });
       }
-      if (url.endsWith('/api/v1/plans/fix-relay/decisions/Q-007/interpret') && init?.method === 'POST') {
+      if (
+        url.endsWith('/api/v1/plans/fix-relay/decisions/Q-007/interpret') &&
+        init?.method === 'POST'
+      ) {
         return Promise.resolve({
           ok: true,
           status: 200,
           json: async () => ({ interpretation_type: 'OPTION', read_back_text: 'Rebase onto main' }),
         });
       }
-      if (url.endsWith('/api/v1/plans/fix-relay/decisions/Q-007/withdraw') && init?.method === 'POST') {
+      if (
+        url.endsWith('/api/v1/plans/fix-relay/decisions/Q-007/withdraw') &&
+        init?.method === 'POST'
+      ) {
         return Promise.resolve({
           ok: true,
           status: 200,
@@ -1417,15 +1424,14 @@ describe('ApiClient', () => {
       ]);
     });
 
-    it('sends a machine setting and its withdrawal against the revision read', async () => {
+    it('sends a machine setting against the revision read', async () => {
       // Arrange
       answer(200, { status: 'applied', revision: 8 });
 
       // Act
       const changed = await client.updateMachineSetting('documents_mode', 'copy', 7);
-      await client.withdrawConsent('git_push', 8);
 
-      // Assert: MachineSettingsUpdateRequest {key, value, revision}; a withdrawal has no value
+      // Assert: MachineSettingsUpdateRequest {key, value, revision}
       expect(changed).toEqual({ status: 'applied', revision: 8 });
       expect(sent).toEqual([
         {
@@ -1433,12 +1439,28 @@ describe('ApiClient', () => {
           url: '/api/v1/machine/settings',
           body: { key: 'documents_mode', value: 'copy', revision: 7 },
         },
-        {
-          method: 'PUT',
-          url: '/api/v1/machine/settings',
-          body: { key: 'consent:git_push', value: null, revision: 8 },
-        },
       ]);
+    });
+
+    it('withdraws one consent by its id, never by its kind', async () => {
+      // Arrange
+      answer(200, { status: 'withdrawn', consent_id: 'con/1 a' });
+
+      // Act
+      await client.withdrawConsent('con/1 a');
+
+      // Assert: the id is one path segment, and the act has no body and no revision
+      expect(sent).toEqual([
+        { method: 'DELETE', url: '/api/v1/machine/consents/con%2F1%20a', body: undefined },
+      ]);
+    });
+
+    it('hands the refusal of an unknown consent id to the caller with its code', async () => {
+      // Arrange
+      answer(404, { error: 'target_not_found', message: 'no such consent' });
+
+      // Act and assert
+      await expect(client.withdrawConsent('con-gone')).rejects.toThrow('target_not_found');
     });
 
     it('reads the speech role of the machine, and no method where the answer names no role', async () => {
@@ -1872,8 +1894,11 @@ describe('ApiClient', () => {
       }) as unknown as typeof fetch;
 
       const states: string[] = [];
-      const offPath = client.subscribePathEvents('/api/v1/plans/p-1/events', () => {}, undefined, (s) =>
-        states.push(s),
+      const offPath = client.subscribePathEvents(
+        '/api/v1/plans/p-1/events',
+        () => {},
+        undefined,
+        (s) => states.push(s),
       );
       await vi.advanceTimersByTimeAsync(25_000);
       expect(signalRef?.aborted).toBe(false);
@@ -1906,13 +1931,24 @@ describe('ApiClient', () => {
         abortCtl.signal,
         brokenStates,
       );
-      const unsubOk = client.subscribePathEvents('/api/v1/events', sharedEventCb, undefined, sharedStateCb);
+      const unsubOk = client.subscribePathEvents(
+        '/api/v1/events',
+        sharedEventCb,
+        undefined,
+        sharedStateCb,
+      );
 
       // An onRetry callback that aborts immediately during setup prevents lingering listener registration.
       const abortDuringSetup = new AbortController();
-      client.subscribePathEvents('/api/v1/events', () => {}, abortDuringSetup.signal, undefined, () => {
-        abortDuringSetup.abort();
-      });
+      client.subscribePathEvents(
+        '/api/v1/events',
+        () => {},
+        abortDuringSetup.signal,
+        undefined,
+        () => {
+          abortDuringSetup.abort();
+        },
+      );
 
       shouldThrow = true;
       resolveFetch({
@@ -3612,7 +3648,9 @@ describe('ApiClient plan changes', () => {
     await client.getPlanChangeFile('plan/with space.ü', 'dir/a b.ü/File.ts');
 
     // Assert
-    expect(requested[0]).toBe('http://localhost:7420/api/v1/plans/plan%2Fwith%20space.%C3%BC/changes');
+    expect(requested[0]).toBe(
+      'http://localhost:7420/api/v1/plans/plan%2Fwith%20space.%C3%BC/changes',
+    );
     expect(requested[1]).toBe(
       'http://localhost:7420/api/v1/plans/plan%2Fwith%20space.%C3%BC/changes/file' +
         '?path=dir%2Fa%20b.%C3%BC%2FFile.ts',

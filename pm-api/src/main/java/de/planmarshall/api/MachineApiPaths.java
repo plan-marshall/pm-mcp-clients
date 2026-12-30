@@ -9,6 +9,9 @@
  */
 package de.planmarshall.api;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+
 /**
  * The paths of the runtime's operator API that the operator's two views are read at (UC-PLN-7,
  * UC-PLN-8): the machine resource with its {@code needs_operator} summary, the one list of
@@ -43,7 +46,19 @@ public final class MachineApiPaths {
     /** The optional query parameter of {@link #TRANSCRIPTIONS} that names the language dictated in. */
     public static final String TRANSCRIPTION_LANGUAGE_PARAM = "language";
 
+    /** The remembered consents of the machine, one below it by its id. */
+    public static final String CONSENTS = "/api/v1/machine/consents";
+
     private MachineApiPaths() {
         // Constants only
+    }
+
+    /**
+     * @param consentId the id the runtime names one remembered consent by ({@code consent_id} of a
+     *                  record of the machine's settings)
+     * @return the path of that one consent, which {@code DELETE} withdraws: the id as one segment
+     */
+    public static String consent(String consentId) {
+        return CONSENTS + "/" + URLEncoder.encode(consentId, StandardCharsets.UTF_8).replace("+", "%20");
     }
 }

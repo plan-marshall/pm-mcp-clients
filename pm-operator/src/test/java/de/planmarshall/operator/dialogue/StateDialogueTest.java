@@ -70,11 +70,23 @@ class StateDialogueTest {
     private static final class FakeSource implements StateDialogue.Source {
 
         private final List<StateDialogue.Frame> frames;
+        private boolean later;
         private final List<String> sent = new ArrayList<>();
         private int index;
 
         FakeSource(StateDialogue.Frame... frames) {
             this.frames = List.of(frames);
+        }
+
+        /** @return this source, reporting its states as a later run of an aspect */
+        FakeSource later() {
+            later = true;
+            return this;
+        }
+
+        @Override
+        public boolean laterRun() {
+            return later;
         }
 
         @Override
@@ -246,17 +258,28 @@ class StateDialogueTest {
     }
 
     @Test
-    @DisplayName("names a provider check as step 7 of 8 where six steps are reported as done")
+    @DisplayName("names the consent of the provider check as step 7 of 8 where six steps are reported as done")
     void namesAProviderCheckAsTheProvidersStep() throws Exception {
         var frame = StateDialogue.fromJson("""
-                            {"state":"github.consent","completed_steps":6,
-                             "operator":{"state":{"state_id":"github.consent","kind":"operator_wait"},
-                               "facts":{"summary":"Check the GitHub CLI?"},
+                            {"state":"providers.verify-consent","completed_steps":6,
+                             "operator":{"state":{"state_id":"providers.verify-consent","kind":"operator_wait"},
+                               "facts":{"summary":"Check the providers with their tokens?","kind":"verify_providers"},
                                "links":[{"id":"no","method":"POST"},{"id":"yes","method":"POST","preselected":true}]}}
                             """, 8, false);
 
-        assertEquals("[7/8] Providers \u00b7 Check the GitHub CLI?",
+        assertEquals("[7/8] Providers \u00b7 Check the providers with their tokens?",
                             dialogue(new FakeSource(frame), "", new StringWriter()).stepLine(frame));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"github.consent", "github.check", "sonar.key"})
+    @DisplayName("names no step for a state of a family the engine's catalogue does not have")
+    void namesNoStepForAStateOfNoFamily(String stateId) throws Exception {
+        var frame = StateDialogue.fromJson("""
+                            {"state":"%s","completed_steps":6,"summary":"A state","links":{"yes":{"href":"/yes"}}}
+                            """.formatted(stateId), 8, false);
+
+        assertEquals("", dialogue(new FakeSource(frame), "", new StringWriter()).stepName(frame));
     }
 
     @Test
@@ -1016,12 +1039,12 @@ class StateDialogueTest {
     @DisplayName("the primary link is asked as {action}? [Enter], ? explains every state with its title, and a later run has no [1/1]")
     void frameTextsFollowTheDesign() throws Exception {
         var frame = StateDialogue.fromJson("""
-                            {"state":"language.reconfigure","operator":{"state":{"state_id":"language.reconfigure","kind":"operator_wait"},
+                            {"state":"language.choose","operator":{"state":{"state_id":"language.choose","kind":"operator_wait"},
                               "facts":{"summary":"The interface and model languages run again","interface":"en","model":"same"},
                               "links":[{"id":"back","rel":"abort","method":"POST"},
                                 {"id":"set","rel":"submit","method":"POST","preselected":true}]}}
                             """, 1, false);
-        var source = new RecordingSource(frame, completed());
+        var source = new RecordingSource(frame, completed()).later();
         var writer = new StringWriter();
         dialogue(source, "?\n\n", writer).run();
         var output = writer.toString();
@@ -1032,7 +1055,7 @@ class StateDialogueTest {
                             () -> assertTrue(output.contains("Change the languages again    Keys:"), output),
                             () -> assertTrue(output.contains("b) Back"), output),
                             () -> assertEquals("Language \u00b7 Change the languages again",
-                                                dialogue(new FakeSource(frame), "", new StringWriter()).stepLine(frame)));
+                                                dialogue(new FakeSource(frame).later(), "", new StringWriter()).stepLine(frame)));
     }
 
     @Test
@@ -1288,12 +1311,24 @@ class StateDialogueTest {
     private static final class RecordingSource implements StateDialogue.Source {
 
         private final List<StateDialogue.Frame> frames;
+        private boolean later;
         private final List<String> sent = new ArrayList<>();
         private final List<Map<String, Object>> bodies = new ArrayList<>();
         private int index;
 
         RecordingSource(StateDialogue.Frame... frames) {
             this.frames = List.of(frames);
+        }
+
+        /** @return this source, reporting its states as a later run of an aspect */
+        RecordingSource later() {
+            later = true;
+            return this;
+        }
+
+        @Override
+        public boolean laterRun() {
+            return later;
         }
 
         @Override

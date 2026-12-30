@@ -62,7 +62,7 @@ class ConfigSettingsTest {
                          "language_interface":"de","language_model":"en","documents_mode":"ask",
                          "cleanup_durations":{"plans_after_days":30,"epics_after_days":30,"logs_after_days":30,"reports_after_days":30,"unenrolled_after_days":30,"remind_after_days":3},
                          "plan_defaults":{"landing":"landing.pull-request","method":"method.test-first","asking":"ask.key-points"},
-                         "consents":[{"kind":"scan_harnesses","status":"remembered","remember":true,"channel":"terminal"}],
+                         "consents":[{"consent_id":"con-harnesses","kind":"scan_harnesses","status":"remembered","remember":true,"channel":"terminal"}],
                          "credentials":[{"key":"github","provider":"GitHub","kind":"fine-grained","expires_in_days":9,"expired":false}]}
                         """;
 
@@ -110,6 +110,9 @@ class ConfigSettingsTest {
                 } else {
                     response.json(200, "{\"applied\":true,\"conflict\":false,\"revision\":5}");
                 }
+            } else if ("/api/v1/machine/consents/con-harnesses".equals(request.target())
+                                && "DELETE".equals(request.method())) {
+                response.json(200, "{\"status\":\"withdrawn\",\"consent_id\":\"con-harnesses\"}");
             } else {
                 response.send(404, null, "");
             }
@@ -213,7 +216,7 @@ class ConfigSettingsTest {
                                   {"id":"done","rel":"next","method":"POST","href":"/api/v1/onboarding/settings/done","preselected":true}]}
                         """;
     private static final String LANGUAGE_RECONFIGURE = """
-                        {"state":{"state_id":"language.reconfigure","kind":"operator_wait","level":"machine"},
+                        {"state":{"state_id":"language.choose","kind":"operator_wait","level":"machine"},
                          "facts":{"summary":"The languages run again","aspect":"language","interface":"en","model":"same"},
                          "links":[{"id":"set","rel":"submit","method":"POST","href":"/api/v1/onboarding/language/set","preselected":true}]}
                         """;
@@ -347,7 +350,7 @@ class ConfigSettingsTest {
                                                 "landing.pull-request")),
                             "en", "same", DocumentsMode.ASK, CleanupDurations.defaults(), PlanDefaults.shipped(),
                             List.of(new ConsentRecord(ConsentKind.SCAN_HARNESSES, ConsentStatus.REMEMBERED, true,
-                                                null, "terminal", null, null)),
+                                                null, "terminal", null, null, null)),
                             List.of());
 
         var parsed = MachineSettingsRecord.fromJson(settings.toJson());

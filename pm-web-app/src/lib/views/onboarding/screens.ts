@@ -78,6 +78,12 @@ export interface OnboardingScreenContext {
   busy: boolean;
   /** The step numbers whose summary the runtime recorded. */
   doneSteps: number[];
+  /**
+   * Whether the state is of a later run of one aspect from the machine settings: the machine is set
+   * up, and the state belongs to one of the steps (`isLaterRunState` of `machineSteps.ts`). The
+   * state's id does not say it: a later run stands in the states of the first.
+   */
+  laterRun: boolean;
   /** The recorded summary of each done step, keyed by step number. */
   summaries: Record<string, string>;
   /** The machine's step numbers, 1-based. */
@@ -203,13 +209,14 @@ const LATER_RUN_INTRO = 'web.onboard.reconfigure.intro';
  *
  * No sentence of the runtime stands under a heading: the runtime writes its summary in English,
  * whatever language the page speaks, so the sentence beneath is the client's own or none. A later
- * run of an aspect (`<aspect>.reconfigure`) has one, which says that the present values are filled
- * in; a screen that has more to say writes it from the fields the state serves.
+ * run of an aspect has one, which says that the present values are filled in; a screen that has
+ * more to say writes it from the fields the state serves.
  *
  * @param state the state the runtime reports, or `null`
  * @param summaryField the state's `summary` field, when it reports one
  * @param translate the active catalogue's `t`
  * @param carries whether the active catalogue carries a key
+ * @param laterRun whether the state is of a later run of an aspect
  * @returns the heading and the sentence to print under it, or `null` for none
  */
 export function headingTextsOf(
@@ -217,10 +224,16 @@ export function headingTextsOf(
   summaryField: string | undefined,
   translate: (key: string, params?: Record<string, string | number>) => string,
   carries: (key: string) => boolean,
+  laterRun = false,
 ): { title: string; summary: string | null } {
   const facts = titleFacts(state);
   const key = titleKeyOf(state?.state ?? '');
-  let title = carries(key) ? translate(key, facts) : '';
+  // A later run stands in the states of the first and has a title of its own under each.
+  const later = laterRun
+    ? laterTitleKeysOf(state).find((candidate) => carries(candidate))
+    : undefined;
+  let title = later ? translate(later, facts) : '';
+  if (!usableTitle(title)) title = carries(key) ? translate(key, facts) : '';
   // A title that asks for a figure the state does not serve has a form without it, in the page's
   // language; the runtime's summary, which is English, stands only where the catalogue has none.
   if (!usableTitle(title) && carries(`${key}${PLAIN_TITLE}`)) {
@@ -228,7 +241,29 @@ export function headingTextsOf(
   }
   if (!usableTitle(title)) title = summaryField ?? '';
   if (!usableTitle(title)) title = translate('onboard.state.untitled', facts);
-  return { title, summary: servesPresentValue(state) ? translate(LATER_RUN_INTRO) : null };
+  return {
+    title,
+    summary: laterRun && servesPresentValue(state) ? translate(LATER_RUN_INTRO) : null,
+  };
+}
+
+/**
+ * The keys of a state's title in a later run of its aspect, the first the catalogue carries wins:
+ * `onboard.<state>.title_later_proposed` where the roles carry a departure the steward proposed,
+ * then `onboard.<state>.title_later`. They hang on the state's id and not on a title the first run
+ * keeps elsewhere (`OWN_TITLE_KEYS`): a later run of the language asks for both languages.
+ *
+ * @param state the state the runtime reports, or `null`
+ * @returns the keys to look for, in order
+ */
+function laterTitleKeysOf(state: OnboardingState | null): string[] {
+  const id = state?.state ?? '';
+  const base = `onboard.${id.startsWith('onboard.') ? id.slice('onboard.'.length) : id}.title_later`;
+  const roles = (state as { roles?: unknown } | null)?.roles;
+  const proposed =
+    Array.isArray(roles) &&
+    roles.some((role) => typeof role === 'object' && role !== null && 'departure' in role);
+  return proposed ? [`${base}_proposed`, base] : [base];
 }
 
 /** The ending of the key of a title without its figure (`onboard.<state>.title_plain`). */
@@ -266,11 +301,10 @@ const PRESENT_VALUES: Record<string, readonly string[]> = {
 
 /**
  * @param state the state the runtime reports, or `null`
- * @returns whether the state is a later run of an aspect that serves a present value
+ * @returns whether the state serves a present value of its aspect, as a later run does
  */
 function servesPresentValue(state: OnboardingState | null): boolean {
   const id = state?.state ?? '';
-  if (!id.endsWith('.reconfigure')) return false;
   const members = PRESENT_VALUES[id.split('.')[0]] ?? [];
   return members.some((name) => {
     const value = (state as Record<string, unknown>)[name];
@@ -312,13 +346,12 @@ const WORKING_STATES = new Set([
   'store.record',
   'providers.verify',
   'providers.record',
-  'github.check',
   'defaults.validate',
   'defaults.record',
 ]);
 
 /** The states that ask for the token of one provider: the masked field and its one act. */
-const PROVIDER_TOKEN_STATES = new Set(['providers.credentials', 'sonar.key']);
+const PROVIDER_TOKEN_STATES = new Set(['providers.credentials']);
 
 /**
  * The states that take the operator's input on a screen of their own, by the screen's name. The
@@ -397,7 +430,7 @@ export const SCREEN_RULES: readonly ScreenRule[] = [
   },
   {
     id: 'language',
-    claims: (stateId) => stateId === 'language.choose' || stateId === 'language.reconfigure',
+    claims: (stateId) => stateId === 'language.choose',
     screen: LanguageScreen,
   },
   {
@@ -405,8 +438,7 @@ export const SCREEN_RULES: readonly ScreenRule[] = [
     claims: (stateId) =>
       stateId === 'harness.choose' ||
       stateId === 'harness.not-logged-in' ||
-      stateId === 'harness.all-failed' ||
-      stateId === 'harness.reconfigure',
+      stateId === 'harness.all-failed',
     screen: HarnessChooseScreen,
   },
   {
@@ -451,15 +483,12 @@ export const SCREEN_RULES: readonly ScreenRule[] = [
   },
   {
     id: 'catalogue',
-    claims: (stateId) => stateId === 'catalogue.select' || stateId === 'catalogue.reconfigure',
+    claims: (stateId) => stateId === 'catalogue.select',
     screen: ModelsScreen,
   },
   {
     id: 'roles',
-    claims: (stateId) =>
-      stateId === 'roles.review' ||
-      stateId === 'roles.reconfigure' ||
-      stateId === 'roles.proposed.reconfigure',
+    claims: (stateId) => stateId === 'roles.review',
     screen: RolesScreen,
   },
   {
@@ -469,12 +498,12 @@ export const SCREEN_RULES: readonly ScreenRule[] = [
   },
   {
     id: 'store',
-    claims: (stateId) => stateId === 'store.choose' || stateId === 'store.reconfigure',
+    claims: (stateId) => stateId === 'store.choose',
     screen: StoreScreen,
   },
   {
     id: 'providers',
-    claims: (stateId) => stateId === 'providers.select' || stateId === 'providers.reconfigure',
+    claims: (stateId) => stateId === 'providers.select',
     screen: ProvidersScreen,
   },
   {
@@ -494,7 +523,7 @@ export const SCREEN_RULES: readonly ScreenRule[] = [
   },
   {
     id: 'defaults',
-    claims: (stateId) => stateId === 'defaults.review' || stateId === 'defaults.reconfigure',
+    claims: (stateId) => stateId === 'defaults.review',
     screen: DefaultsScreen,
   },
   {

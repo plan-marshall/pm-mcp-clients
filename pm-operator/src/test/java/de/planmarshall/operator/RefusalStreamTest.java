@@ -267,7 +267,7 @@ class RefusalStreamTest {
     }
 
     /** The machine settings of a runtime that remembers one consent. */
-    private static final String SETTINGS_WITH_CONSENT = "{\"revision\":1,\"consents\":[{\"kind\":\"verify_providers\","
+    private static final String SETTINGS_WITH_CONSENT = "{\"revision\":1,\"consents\":[{\"consent_id\":\"con-verify\",\"kind\":\"verify_providers\","
                         + "\"status\":\"remembered\",\"remember\":true}]}";
 
     private static final String INTERNAL_FAULT_BODY = "{\"error\":\"internal_fault\"}";

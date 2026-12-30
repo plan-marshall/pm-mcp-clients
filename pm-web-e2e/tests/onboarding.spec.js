@@ -69,7 +69,9 @@ test.describe('Onboarding route (UC-ONB-1..10)', () => {
   test('walks from the mode choice into the language step', async ({ page }) => {
     await page.getByRole('button', { name: /Begin with step 1/i }).click();
 
-    await expect(page.getByRole('heading', { name: 'Choose the language of the models' })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Choose the language of the models' }),
+    ).toBeVisible();
     await expect(page.getByTestId('language-screen')).toBeVisible();
   });
 
@@ -352,7 +354,7 @@ test.describe('The Change round trips of the harness and the store (D2)', () => 
     await openResult(page, request);
 
     await page.getByTestId('auto-result-change-harness').click();
-    // The reconfigure consent's catalogue title needs no fact and is usable, so it is the heading;
+    // The title of the later run's consent needs no fact and is usable, so it is the heading;
     // the summary equals it and is suppressed.
     await expect(
       page.getByRole('heading', { name: 'Look for harnesses on this machine again?' }),
@@ -364,7 +366,7 @@ test.describe('The Change round trips of the harness and the store (D2)', () => 
     await expect(page.getByTestId('auto-result')).toBeVisible();
   });
 
-  test('returns from a declined harness Change to its reconfigure state', async ({
+  test('returns from a declined harness Change to the choice of its later run', async ({
     page,
     request,
   }) => {
@@ -374,7 +376,8 @@ test.describe('The Change round trips of the harness and the store (D2)', () => 
     await page.getByRole('button', { name: 'Not now' }).click();
 
     await expect(page.getByTestId('harness-choose-screen')).toBeVisible();
-    await expect.poll(() => mockState(request)).toBe('harness.reconfigure');
+    // The mock keys the later run's form of the state with a mark and serves it as `harness.choose`.
+    await expect.poll(() => mockState(request)).toBe('harness.choose@later');
   });
 
   test('leaves a harness Change by Back to the settings state the scenario names', async ({
@@ -493,6 +496,45 @@ test.describe('The one settings view', () => {
     // The screen is the aspect's own, with the way back to the settings beside its act.
     await expect(page.getByTestId('language-screen')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Back to the settings' })).toBeVisible();
+  });
+
+  test('walks a later run of the harnesses in the states of the first run (PLAN-UI3-27)', async ({
+    page,
+    request,
+  }) => {
+    await openOnboarding(page, request, 'entry-device-lifecycle');
+    const moved = await request.post(`${MOCK_RUNTIME_URL}/mock/goto/settings.choose`);
+    expect(moved.ok()).toBeTruthy();
+    await page.goto('/settings');
+    await expect(page.getByTestId('aspect-list')).toBeVisible();
+
+    await page.getByTestId('change-aspect-harness').click();
+
+    // The consent of the scan is the state of the first run, under the title of a later one.
+    await expect(
+      page.getByRole('heading', { name: 'Look for harnesses on this machine again?' }),
+    ).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Back to the settings' })).toBeVisible();
+    await page.getByRole('button', { name: 'Look for harnesses' }).click();
+
+    // The choice starts from what is enrolled: a harness found since is offered, not taken.
+    await expect(page.getByTestId('harness-choose-screen')).toBeVisible();
+    await expect(page.getByTestId('harness-toggle-claude')).toBeChecked();
+    await expect(page.getByTestId('harness-toggle-opencode')).toBeChecked();
+    await expect(page.getByTestId('harness-toggle-codex')).not.toBeChecked();
+    await expect(page.getByTestId('harness-new-codex')).toHaveText('new since the last run');
+    await expect(page.getByTestId('harness-locked-claude')).toHaveText(
+      'the default; choose another default first',
+    );
+
+    await page.getByTestId('harness-check').click();
+
+    // Its act returns to the settings, and the runtime stands in their own state.
+    await expect(page).toHaveURL(/\/settings/);
+    await expect(page.getByTestId('settings-view')).toBeVisible();
+    await expect
+      .poll(async () => (await (await request.get(`${MOCK_RUNTIME_URL}/mock/state`)).json()).state)
+      .toBe('settings.choose');
   });
 
   test('returns from the settings to the route it was opened from', async ({ page, request }) => {

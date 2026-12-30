@@ -1,40 +1,55 @@
 <script lang="ts" module>
-  /** The operator's unfinished edits of the roles screen. */
+  /** One choice the operator made for a row's harness, model and effort. */
+  interface Draft {
+    harness_id: string;
+    model_id: string;
+    effort: string;
+  }
+
+  /** What the operator did to one role and has not recorded yet. */
+  interface RoleEdit {
+    /** The assignment the row shows in place of the state's. */
+    draft: Draft;
+    /** The assignment the state reported when the edit was made. */
+    base: string;
+    /** The decision on the steward's departure, where the edit is one. */
+    decision?: 'accept' | 'reject';
+    /** The departure the decision was taken on. */
+    decidedOn?: string;
+  }
+
+  /** The rows the operator opened on the roles screen. */
   export interface RoleEditSession {
-    drafts: Record<string, { harness_id: string; model_id: string; effort: string }>;
-    decisions: Record<string, 'accept' | 'reject'>;
-    decidedOn: Record<string, string>;
-    /** The assignment the state reported when a row was edited by hand, per role. */
-    bases: Record<string, string>;
     editing: Record<string, boolean>;
     openAdvisory: Record<string, boolean>;
   }
 
   /**
-   * The edits the operator has made and not yet recorded, kept for this page visit.
-   *
-   * A refused `roles.validate` returns to this screen as a fresh mount, and so does a back from the
-   * validating screen: the edits live outside the component instance, so the hand-typed model ids,
-   * the opened rows and the departure decisions survive it (PLAN-66 residue, D3). They are not
-   * cleared when the record act is sent — a refused record keeps them. An edit that no longer fits
-   * the state is not deleted either: it is not read (see `decisionOf` and `liveDraft` below), and
-   * the next edit of the row writes over it.
+   * The rows and advisories the operator opened, kept for this page visit: a refused
+   * `roles.validate` returns to this screen as a fresh mount, and the rows stay open over it.
    */
   export const roleEditSession: RoleEditSession = $state({
-    drafts: {},
-    decisions: {},
-    decidedOn: {},
-    bases: {},
     editing: {},
     openAdvisory: {},
   });
 
+  /**
+   * The edits the operator has made and not yet recorded, per role, kept outside the component
+   * instance for the same reason. They are no state of the page: each instance reads them through
+   * its own `edits`, which drops what holds no more with every state the runtime reports.
+   */
+  let keptEdits: Record<string, RoleEdit> = {};
+
+  /**
+   * The act this browser left the screen by, where it is one the edits outlive: the record, which
+   * a refusal returns from, and the choice of the dictation methods, which returns by itself.
+   */
+  let leftBy: 'record' | 'speech' | null = null;
+
   /** Forgets every edit of this page visit; a test that needs a clean session calls it. */
   export function resetRoleEditSession(): void {
-    roleEditSession.drafts = {};
-    roleEditSession.decisions = {};
-    roleEditSession.decidedOn = {};
-    roleEditSession.bases = {};
+    keptEdits = {};
+    leftBy = null;
     roleEditSession.editing = {};
     roleEditSession.openAdvisory = {};
   }
@@ -56,7 +71,7 @@
   import StateHeading from './StateHeading.svelte';
 
   /**
-   * The role assignment (`roles.review`, `roles.reconfigure`).
+   * The role assignment (`roles.review`, in the first run and in a later one).
    *
    * The roles are grouped by the phase they serve. Each row names the role, the harness and model
    * it runs on, its effort and where the value comes from: the default, a departure the steward
@@ -100,13 +115,6 @@
     advisory?: Advisory;
   }
 
-  /** One choice the operator made for the row's harness, model and effort. */
-  interface Draft {
-    harness_id: string;
-    model_id: string;
-    effort: string;
-  }
-
   /** The phases in the order the design draws them. */
   const PHASES = ['planning', 'execution', 'review', 'finalize', 'decisions', 'speech'] as const;
 
@@ -136,58 +144,101 @@
 
   /** The rows the operator opened for editing, kept outside the instance (see the module above). */
   const editing = roleEditSession.editing;
-  /** The assignment the operator set per role. */
-  const drafts = roleEditSession.drafts;
   /** The advisory the operator opened. */
   const openAdvisory = roleEditSession.openAdvisory;
-  /** The operator's decision on a departure, per role. */
-  const decisions = roleEditSession.decisions;
-  /** The departure each decision was taken against, so a proposal that changes drops the decision. */
-  const decidedOn = roleEditSession.decidedOn;
-  /** The assignment each hand edit started from, so an edit the state has taken in is dropped. */
-  const bases = roleEditSession.bases;
 
-  /** @param role the role @returns the proposal the state reports, as the decision records it */
+  /** @param role the role @returns the proposal the state reports, as a decision records it */
   function departureSnapshot(role: RoleRow): string {
     return JSON.stringify(role.departure ?? null);
   }
 
-  /** @param role the role @returns the assignment the state reports, as a hand edit records it */
+  /** @param role the role @returns the assignment the state reports, as an edit records it */
   function assignmentSnapshot(role: RoleRow): string {
     return JSON.stringify([role.harness_id ?? '', role.model_id ?? '', role.effort ?? '']);
   }
 
   /**
-   * The operator's decision on the departure the state reports now. A decision taken on another
-   * proposal for the same role does not hold: the row starts again from the proposal on screen.
+   * The edits that still hold against the roles the state reports. An edit holds while the state
+   * reports the assignment it started from, and a decision while it also reports the proposal it
+   * was taken on. Every other one is dropped, not set aside: the state took the edit in, or the
+   * role was changed or proposed anew elsewhere, and an edit that came back with a later state
+   * would be shown, and sent, as if it had just been made.
    *
-   * @param role the role
-   * @returns the decision, or `undefined` for none that holds
+   * @param held the edits held so far
+   * @param reported the roles of the state
+   * @returns the edits that hold; `held` itself where all of them do
    */
-  function decisionOf(role: RoleRow): 'accept' | 'reject' | undefined {
-    return decidedOn[role.role] === departureSnapshot(role) ? decisions[role.role] : undefined;
+  function holding(
+    held: Record<string, RoleEdit>,
+    reported: readonly RoleRow[],
+  ): Record<string, RoleEdit> {
+    const kept: Record<string, RoleEdit> = {};
+    let dropped = false;
+    for (const [id, edit] of Object.entries(held)) {
+      const role = reported.find((candidate) => candidate.role === id);
+      const holds =
+        role !== undefined &&
+        edit.base === assignmentSnapshot(role) &&
+        (edit.decision === undefined || edit.decidedOn === departureSnapshot(role));
+      if (holds) kept[id] = edit;
+      else dropped = true;
+    }
+    return dropped ? kept : held;
   }
 
   /**
-   * The operator's assignment for a row, where it still holds: one that goes with a decision holds
-   * as long as the decision does; one made by hand holds while the state reports the assignment it
-   * started from. An edit the state has taken in (the record went through, or the role was changed
-   * elsewhere) is therefore not read again and never resent.
-   *
-   * @param role the role
-   * @returns the assignment, or `undefined` where none holds
+   * What the edits of the visit come to when the screen opens. They outlive the screen only where
+   * this browser left it by an act they belong to: the choice of the dictation methods, and its
+   * own record that comes back refused, with a row marked. A record that went through took them
+   * in. Left any other way (the steward asked again, here or elsewhere, a step back), the
+   * proposals on the list are new ones even where they read the same, so no decision holds; an
+   * edit by hand stays while the state still reports what it started from.
    */
-  function liveDraft(role: RoleRow): Draft | undefined {
-    const draft = drafts[role.role];
-    if (!draft) return undefined;
-    if (decidedOn[role.role] !== undefined) return decisionOf(role) ? draft : undefined;
-    return bases[role.role] === assignmentSnapshot(role) ? draft : undefined;
+  function reopen(): void {
+    const by = leftBy;
+    leftBy = null;
+    if (by === 'speech') return;
+    const refused = view.arrayField<RoleRow>('roles').some((role) => role.validation);
+    if (by === 'record') {
+      if (!refused) keptEdits = {};
+      return;
+    }
+    keptEdits = Object.fromEntries(
+      Object.entries(keptEdits).filter(([, edit]) => edit.decision === undefined),
+    );
+  }
+
+  reopen();
+
+  /**
+   * The operator's edits that hold against the state on screen, per role. They are read anew with
+   * every state the runtime reports, and what a state drops is dropped from what the visit keeps.
+   */
+  let edits = $derived.by(() => {
+    keptEdits = holding(keptEdits, roles);
+    return keptEdits;
+  });
+
+  /** @param role the role @param edit its edit from now on */
+  function keep(role: RoleRow, edit: RoleEdit): void {
+    keptEdits = { ...edits, [role.role]: edit };
+    edits = keptEdits;
+    // The operator is at the list again: whatever act was pressed before did not leave it.
+    leftBy = null;
+  }
+
+  /**
+   * @param role the role
+   * @returns the operator's decision on the departure the state reports, or `undefined` for none
+   */
+  function decisionOf(role: RoleRow): 'accept' | 'reject' | undefined {
+    return edits[role.role]?.decision;
   }
 
   /** @param role the role @returns the assignment the row shows: the operator's, else the runtime's */
   function draftOf(role: RoleRow): Draft {
     return (
-      liveDraft(role) ?? {
+      edits[role.role]?.draft ?? {
         harness_id: role.harness_id ?? '',
         model_id: role.model_id ?? '',
         effort: role.effort ?? '',
@@ -252,13 +303,9 @@
     const next = { ...draftOf(role), [field]: value };
     // Another harness has its own models: one it does not allow is not kept.
     if (field === 'harness_id' && modelsServed && !allows(value, next.model_id)) next.model_id = '';
-    // A decision taken on another proposal does not hold; the edit starts from the state on screen.
-    if (!decisionOf(role)) {
-      delete decisions[role.role];
-      delete decidedOn[role.role];
-      bases[role.role] = assignmentSnapshot(role);
-    }
-    drafts[role.role] = next;
+    // An edit after a decision stays beside it; any other starts from the state on screen.
+    const held = edits[role.role];
+    keep(role, { ...held, draft: next, base: held?.base ?? assignmentSnapshot(role) });
   }
 
   /** Whether the state serves the allowed models at all: without them a model id is typed. */
@@ -287,15 +334,18 @@
 
   /** @param role the role's id @param decision the decision to take on its departure */
   function decide(role: RoleRow, decision: 'accept' | 'reject'): void {
-    decisions[role.role] = decision;
-    decidedOn[role.role] = departureSnapshot(role);
     // Accepting takes the steward's proposal; rejecting returns the row to the role's default.
     const target = decision === 'accept' ? role.departure : role.default;
-    drafts[role.role] = {
-      harness_id: target?.harness_id ?? role.harness_id ?? '',
-      model_id: target?.model_id ?? role.model_id ?? '',
-      effort: target?.effort ?? role.effort ?? '',
-    };
+    keep(role, {
+      decision,
+      decidedOn: departureSnapshot(role),
+      base: assignmentSnapshot(role),
+      draft: {
+        harness_id: target?.harness_id ?? role.harness_id ?? '',
+        model_id: target?.model_id ?? role.model_id ?? '',
+        effort: target?.effort ?? role.effort ?? '',
+      },
+    });
   }
 
   /**
@@ -395,6 +445,13 @@
     return found;
   });
 
+  /**
+   * Whether the act that records can say _Use the defaults_: every role runs on its default, in
+   * the state and on the page. A role the state records as changed, a departure that stands open
+   * and an edit made here are each no default, whatever the act sends.
+   */
+  const allOnDefault = $derived(tally.default === roles.length);
+
   /** @param role the role's id @returns the assignment the operator's decision settles on, if any */
   function decidedTarget(role: RoleRow): Draft | undefined {
     const decision = decisionOf(role);
@@ -490,7 +547,19 @@
         };
       });
     }
+    leftBy = 'record';
     view.onLink(target.id, body);
+  }
+
+  /**
+   * Takes another link of the state: no act the edits outlive, unless it is named as one.
+   *
+   * @param id the link's id
+   * @param by the act the edits outlive, where the link is one
+   */
+  function leave(id: string, by: 'speech' | null = null): void {
+    leftBy = by;
+    view.onLink(id);
   }
 </script>
 
@@ -498,7 +567,7 @@
   <Button
     variant="secondary"
     loading={view.busy}
-    onclick={() => view.onLink(link.id)}
+    onclick={() => leave(link.id)}
     data-testid={`roles-link-${link.id}`}
   >
     {view.linkLabel(link.id)}
@@ -698,7 +767,7 @@
     <SpeechLine
       methods={speechRoleOf(view.state?.speech)}
       busy={view.busy}
-      onChoose={() => view.onLink('speech')}
+      onChoose={() => leave('speech', 'speech')}
     />
   {/if}
 
@@ -715,7 +784,7 @@
       <Button
         variant="secondary"
         loading={view.busy}
-        onclick={() => view.onLink('ask_steward')}
+        onclick={() => leave('ask_steward')}
         data-testid="roles-ask-steward"
       >
         {$t('onboard.roles.review.ask_steward')}
@@ -731,7 +800,7 @@
     >
       {#if openRoles.length > 0}
         {$t('onboard.roles.review.open_roles', { count: openRoles.length })}
-      {:else if changedRows.length > 0 || decidedRows.length > 0}
+      {:else if !allOnDefault}
         {$t('onboard.roles.review.save', { count: roles.length })}
       {:else}
         {$t('onboard.roles.review.action')}

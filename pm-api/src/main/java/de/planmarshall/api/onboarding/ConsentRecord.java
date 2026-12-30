@@ -29,6 +29,9 @@ import de.planmarshall.api.json.JsonTree;
  * @param channel     the channel that gave it, {@code terminal} or the label of a paired device
  * @param project     the project of a kind that belongs to a project, or {@code null}
  * @param scriptCount the number of scripts a {@code run_checkout_scripts} covers, or {@code null}
+ * @param consentId   the id the runtime names this one record by, which its withdrawal is addressed to
+ *                    ({@code DELETE /api/v1/machine/consents/{consent_id}}), or {@code null} where the
+ *                    runtime names none: such a record cannot be withdrawn by a client
  */
 public record ConsentRecord(
         ConsentKind kind,
@@ -37,7 +40,8 @@ public record ConsentRecord(
         @Nullable String grantedAt,
         @Nullable String channel,
         @Nullable String project,
-        @Nullable Integer scriptCount
+        @Nullable Integer scriptCount,
+        @Nullable String consentId
 ) {
     public ConsentRecord {
         Objects.requireNonNull(kind, "kind");
@@ -73,6 +77,9 @@ public record ConsentRecord(
         if (scriptCount != null) {
             map.put("script_count", scriptCount);
         }
+        if (consentId != null) {
+            map.put("consent_id", consentId);
+        }
         return map;
     }
 
@@ -107,7 +114,8 @@ public record ConsentRecord(
                 JsonTree.string(map, "granted_at"),
                 JsonTree.string(map, "channel"),
                 JsonTree.string(map, "project"),
-                JsonTree.integer(map, "script_count"));
+                JsonTree.integer(map, "script_count"),
+                JsonTree.string(map, "consent_id"));
     }
 
     /**

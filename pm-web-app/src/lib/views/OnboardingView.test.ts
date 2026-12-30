@@ -152,7 +152,7 @@ describe('OnboardingView component', () => {
   });
 
   it.each([
-    ['github.check', 'Providers'],
+    ['providers.verify', 'Providers'],
     ['auto.result', null],
     ['onboard.summary', 'Done'],
   ] as [string, string | null][])(
@@ -167,6 +167,26 @@ describe('OnboardingView component', () => {
       );
     },
   );
+
+  it('moves the bar with the automatic run: it marks the step of the line the run works on', () => {
+    runtimeStore.update((s) => ({
+      ...s,
+      currentState: {
+        state: 'auto.run',
+        summary: 'Deciding everything',
+        results: [
+          { aspect: 'language', value: 'Deutsch, models too', reason: 'detected' },
+          { aspect: 'providers', value: 'GitHub via gh 2.71' },
+        ],
+      },
+    }));
+    const { container } = render(OnboardingView);
+
+    const marked = Array.from(container.querySelectorAll('[aria-current="step"]'));
+    expect(marked.map((item) => item.querySelector('.step-bar__label')?.textContent)).toEqual([
+      'Providers',
+    ]);
+  });
 
   it('renders consent box when in consent state', () => {
     runtimeStore.set(
@@ -471,7 +491,7 @@ describe('OnboardingView component', () => {
 
     it('shows that aspect alone in the step bar (WR2-207)', async () => {
       arrangeLaterRun({
-        state: 'language.reconfigure',
+        state: 'language.choose',
         interface: 'en',
         model: 'same',
         links: { back: { href: '/back' }, set: { href: '/set' } },
@@ -494,7 +514,7 @@ describe('OnboardingView component', () => {
       });
       const read = vi.mocked(apiClient.getOnboardingState);
       const step = vi.spyOn(apiClient, 'stepOnboarding').mockResolvedValue({
-        state: 'language.reconfigure',
+        state: 'language.choose',
         interface: 'en',
         model: 'same',
         links: { back: { href: '/back' }, set: { href: '/set' } },
@@ -563,11 +583,12 @@ describe('OnboardingView component', () => {
       arrangeLaterRun({
         state: 'providers.verified',
         summary: 'The provider check is done',
-        links: { done: { href: '/done' }, settings: { href: '/settings' } },
+        // No Continue: beside it the way to the settings is not drawn, both lead to the same place.
+        links: { check_again: { href: '/again' }, settings: { href: '/settings' } },
         operator: {
           state: { kind: 'operator_wait' },
           links: [
-            { id: 'done', rel: 'next', preselected: true },
+            { id: 'check_again', rel: 'next', preselected: true },
             { id: 'settings', rel: 'consult' },
           ],
         },
@@ -577,7 +598,7 @@ describe('OnboardingView component', () => {
 
       const way = await screen.findByRole('button', { name: 'Open the machine settings' });
       expect(way).toHaveClass('btn--secondary');
-      expect(screen.getByRole('button', { name: 'Continue' })).toHaveClass('btn--primary');
+      expect(screen.getByRole('button', { name: 'Check again' })).toHaveClass('btn--primary');
       expect(document.querySelectorAll('.btn--primary')).toHaveLength(1);
     });
 

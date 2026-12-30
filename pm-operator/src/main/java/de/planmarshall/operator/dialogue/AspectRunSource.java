@@ -55,8 +55,8 @@ public final class AspectRunSource implements StateDialogue.Source {
     private static final String NO = "no";
     private static final String YES = "yes";
     private static final String CONFIRM_MARKER = "confirm";
-    /** The suffix of a later run's own state, whose submit link is the displayed change. */
-    private static final String RECONFIGURE_SUFFIX = ".reconfigure";
+    /** The relation of the link that sends a state's values. */
+    private static final String SUBMIT_REL = "submit";
     private static final String YES_FLAG = "yes";
     private static final int MAX_STEPS = 32;
 
@@ -74,6 +74,13 @@ public final class AspectRunSource implements StateDialogue.Source {
     private boolean returned;
     private Map<String, Object> lastFacts = Map.of();
     private String lastStateId = "";
+    /**
+     * The run's own state: the first state after the aspect's link that asks for no consent and whose
+     * preselected link sends its values. The engine has no state of a later run's own, so the state's
+     * id does not say it: the run stands in the states of the aspect's family, and the one that
+     * proposes the recorded values is the first that takes them.
+     */
+    private @Nullable String ownStateId;
 
     /**
      * The boolean answers a verb carries.
@@ -184,6 +191,11 @@ public final class AspectRunSource implements StateDialogue.Source {
     }
 
     @Override
+    public boolean laterRun() {
+        return started;
+    }
+
+    @Override
     public StateDialogue.Frame fetch() throws IOException {
         var frame = read();
         if (!started) {
@@ -214,6 +226,7 @@ public final class AspectRunSource implements StateDialogue.Source {
             }
             lastFacts = current.facts();
             lastStateId = current.stateId();
+            noteOwnState(current);
             if (current.isFinal()) {
                 return current;
             }
@@ -242,12 +255,33 @@ public final class AspectRunSource implements StateDialogue.Source {
         var primary = current.primary();
         if (primary != null) {
             if (flags.confirm() || YES.equals(primary.id()) || current.stateId().contains(CONFIRM_MARKER)
-                                || current.stateId().endsWith(RECONFIGURE_SUFFIX)) {
+                                || isOwnState(current)) {
                 return "--yes";
             }
             return "--" + primary.id();
         }
         return "a choice";
+    }
+
+    /**
+     * Keeps the first state of the run that takes the aspect's values as the run's own.
+     *
+     * @param frame a state the run stands in
+     */
+    private void noteOwnState(StateDialogue.Frame frame) {
+        var primary = frame.primary();
+        if (ownStateId == null && started && primary != null && SUBMIT_REL.equals(primary.rel())
+                            && !(frame.facts().get(KIND) instanceof String)) {
+            ownStateId = frame.stateId();
+        }
+    }
+
+    /**
+     * @param frame a state the run stands in
+     * @return whether it is the run's own state, whose preselected link is the displayed change
+     */
+    private boolean isOwnState(StateDialogue.Frame frame) {
+        return frame.stateId().equals(ownStateId);
     }
 
     private boolean returnedToSettings(StateDialogue.Frame frame) {
@@ -298,8 +332,7 @@ public final class AspectRunSource implements StateDialogue.Source {
         if (primary == null) {
             return null;
         }
-        if (flags.confirm() && (frame.stateId().contains(CONFIRM_MARKER)
-                            || frame.stateId().endsWith(RECONFIGURE_SUFFIX))) {
+        if (flags.confirm() && (frame.stateId().contains(CONFIRM_MARKER) || isOwnState(frame))) {
             usedAnswers.add("yes");
             markAnsweredFacts(frame);
             return primary.id();

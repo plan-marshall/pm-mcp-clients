@@ -32,6 +32,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
+import de.planmarshall.api.MachineApiPaths;
 import de.planmarshall.api.system.CleanupDurations;
 
 @DisplayName("Onboarding records")
@@ -201,12 +202,37 @@ class OnboardingRecordsTest {
             var projectId = Generators.nonBlankStrings().next();
             var scriptCount = Generators.integers(0, 100).next();
             var consent = new ConsentRecord(ConsentKind.RUN_CHECKOUT_SCRIPTS, ConsentStatus.REMEMBERED,
-                    true, recordedAt, channel, projectId, scriptCount);
+                    true, recordedAt, channel, projectId, scriptCount, Generators.letterStrings(6, 12).next());
 
             var parsed = ConsentRecord.fromJson(consent.toJson());
 
             assertEquals(consent, parsed);
             assertEquals("common.consent.kind.run_checkout_scripts", parsed.titleKey());
+        }
+
+        @Test
+        @DisplayName("keeps the id the runtime names it by, which its withdrawal is addressed to")
+        void shouldKeepItsId() throws Exception {
+            var consentId = Generators.letterStrings(6, 12).next();
+
+            var parsed = ConsentRecord.fromMap(Map.of("kind", "inspect_checkout", "consent_id", consentId));
+
+            assertEquals(consentId, parsed.toMap().get("consent_id"), "the id must survive the record");
+        }
+
+        @Test
+        @DisplayName("serves no id member for a record the runtime names no id for")
+        void shouldLeaveOutAMissingId() throws Exception {
+            var parsed = ConsentRecord.fromJson("{\"kind\":\"scan_harnesses\"}");
+
+            assertNull(parsed.consentId());
+            assertFalse(parsed.toMap().containsKey("consent_id"));
+        }
+
+        @Test
+        @DisplayName("is withdrawn at the path of its id, the id as one segment")
+        void shouldBeAddressedByItsId() {
+            assertEquals("/api/v1/machine/consents/con%2F1%20a%3Fb", MachineApiPaths.consent("con/1 a?b"));
         }
 
         @Test
@@ -343,7 +369,7 @@ class OnboardingRecordsTest {
                     uiLanguage, documentsLanguage, DocumentsMode.ASK,
                     CleanupDurations.defaults(), PlanDefaults.shipped(),
                     List.of(new ConsentRecord(ConsentKind.SCAN_HARNESSES, ConsentStatus.REMEMBERED, true,
-                            consentAt, consentOrigin, null, null)),
+                            consentAt, consentOrigin, null, null, null)),
                     List.of(new MachineCredentialStatus("github", "GitHub", "fine-grained", 9, false, null)));
 
             var parsed = MachineSettingsRecord.fromJson(settings.toJson());
@@ -377,9 +403,7 @@ class OnboardingRecordsTest {
         @Test
         @DisplayName("round-trips a request and a conflict result")
         void shouldRoundTripUpdate() throws Exception {
-            var withdrawRevision = Generators.integers(0, 100).next();
-            var request = MachineSettingsUpdateRequest.withdrawConsent(ConsentKind.SCAN_HARNESSES, withdrawRevision);
-            assertEquals("consent:scan_harnesses", request.key());
+            var request = new MachineSettingsUpdateRequest("plan_defaults", null, Generators.integers(0, 100).next());
             assertNull(request.value());
             assertEquals(request, MachineSettingsUpdateRequest.fromJson(request.toJson()));
 
@@ -425,10 +449,17 @@ class OnboardingRecordsTest {
         }
 
         @ParameterizedTest
-        @ValueSource(strings = {"github.consent", "github.check", "sonar.key", "providers.select"})
-        @DisplayName("takes the checks of the providers, whose ids start with the provider's name, as the providers' step")
-        void shouldTakeTheProviderChecksAsTheProviders(String stateId) {
+        @ValueSource(strings = {"providers.select", "providers.credentials", "providers.verify-consent"})
+        @DisplayName("takes the states of the providers' own family as the providers' step")
+        void shouldTakeTheProviderStatesAsTheProviders(String stateId) {
             assertEquals(OnboardingAspect.PROVIDERS, MachineOnboardingState.aspectOf(stateId));
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"github.consent", "github.check", "sonar.key"})
+        @DisplayName("takes a state of a family the engine's catalogue does not have as no aspect's")
+        void shouldTakeAStateOfNoFamilyAsNoAspects(String stateId) {
+            assertNull(MachineOnboardingState.aspectOf(stateId));
         }
     }
 

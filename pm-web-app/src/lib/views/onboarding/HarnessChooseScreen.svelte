@@ -1,16 +1,16 @@
 <script lang="ts">
   import HarnessChoice from '../../components/HarnessChoice.svelte';
   import { t } from '../../i18n';
+  import { openMachineAspect } from '../../stores/runtime';
   import { dropHarnessAddDraft } from './harnessAdd';
   import LaterRunUnread from './LaterRunUnread.svelte';
-  import { isLaterRunState } from './laterRun';
   import ScreenBack from './ScreenBack.svelte';
   import { ownActOf, ownActReasonKey, type ScreenProps } from './screens';
   import StateHeading from './StateHeading.svelte';
 
   /**
    * The harness choice screen (`harness.choose`, its not-logged-in and all-failed variants, and
-   * `harness.reconfigure`): every found harness with what it reports of its tokens.
+   * a later run's `harness.choose`): every found harness with what it reports of its tokens.
    *
    * A later run offers `back` beside its `set`, so the screen draws that one link the choice itself
    * does not take: leaving the later run returns to the settings, as the design states. Where the
@@ -24,9 +24,7 @@
   dropHarnessAddDraft();
 
   /** A later run that serves no harness: the recorded ones did not arrive, so nothing is chosen. */
-  const noChoice = $derived(
-    isLaterRunState(view.state) && view.arrayField('harnesses').length === 0,
-  );
+  const noChoice = $derived(view.laterRun && view.arrayField('harnesses').length === 0);
 
   const lookAgain = $derived(view.linkBy('recheck'));
   const add = $derived(view.linkBy('add'));
@@ -45,6 +43,8 @@
     <HarnessChoice
       harnesses={view.arrayField('harnesses')}
       busy={view.busy}
+      laterRun={view.laterRun}
+      onReassign={() => void openMachineAspect('roles')}
       notOffered={notOffered ? $t(notOffered) : undefined}
       onLookAgain={lookAgain ? () => view.onLink(lookAgain.id) : undefined}
       onAdd={add ? () => view.onLink(add.id) : undefined}

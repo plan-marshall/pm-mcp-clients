@@ -252,6 +252,15 @@ public final class StateDialogue {
         default Frame choose(String linkId, Map<String, Object> values) throws IOException {
             return choose(linkId);
         }
+
+        /**
+         * @return whether the states this source reports are of a later run of one aspect of the
+         *         machine's setup, which stands in the states of the first run and has a title of its
+         *         own under each ({@code onboard.<state>.title_later})
+         */
+        default boolean laterRun() {
+            return false;
+        }
     }
 
     /** One answered state: the link taken and the values typed into its parameters. */
@@ -1642,7 +1651,32 @@ public final class StateDialogue {
      * @return the catalogue title of the state
      */
     public String title(Frame frame) {
+        if (source.laterRun()) {
+            for (var key : laterTitleKeysOf(frame)) {
+                if (MessageCatalogue.hasKey(locale, key)) {
+                    var rendered = MessageCatalogue.format(locale, key, frame.facts());
+                    if (rendered.indexOf('{') < 0) {
+                        return TerminalSanitizer.sanitizeLine(rendered);
+                    }
+                }
+            }
+        }
         return titleOf(locale, frame);
+    }
+
+    /**
+     * The keys of a state's title in a later run of its aspect, the first the catalogue carries wins:
+     * {@code title_later_proposed} where the roles carry a departure the steward proposed, then
+     * {@code title_later}.
+     *
+     * @param frame the state
+     * @return the keys to look for, in order
+     */
+    private static List<String> laterTitleKeysOf(Frame frame) {
+        var base = prefix(frame.stateId()) + normalise(frame.stateId()) + ".title_later";
+        var proposed = frame.facts().get("roles") instanceof List<?> roles && roles.stream()
+                            .anyMatch(role -> role instanceof Map<?, ?> row && row.containsKey("departure"));
+        return proposed ? List.of(base + "_proposed", base) : List.of(base);
     }
 
     /**
@@ -1810,9 +1844,6 @@ public final class StateDialogue {
             if (stateId.startsWith(aspect.wireValue() + ".")) {
                 return aspect.stepNameKey().substring(STEP_KEY_PREFIX.length());
             }
-        }
-        if (aspects.contains(OnboardingAspect.PROVIDERS) && (stateId.startsWith("github.") || stateId.startsWith("sonar."))) {
-            return STEP_PROVIDERS;
         }
         return ONBOARD_COMPLETED.equals(stateId) ? DONE : null;
     }

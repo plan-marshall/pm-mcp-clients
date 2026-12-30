@@ -58,7 +58,7 @@ import {
   UNSERVED_STEPS,
   isLaterRunAnsweredFor,
   isLaterRunState,
-  isReconfigureOf,
+  isLaterRunOf,
   reconfigureNamesOf,
   stepOfState,
 } from '../machineSteps';
@@ -129,6 +129,14 @@ export interface RuntimeState {
    * elsewhere). The next step of this browser, and the read that opens the setup, drop it.
    */
   onboardingMoved?: boolean;
+  /**
+   * Whether the state on screen is a step this browser opened from the automatic run's result to
+   * change it (`change:<aspect>` on `auto.result`): the engine calls that aspect as a later run
+   * (`onboard_run: reconfigure`) although the first run is not accepted yet, and no member of the
+   * state says so. It holds while the runtime stands in a state of a step and ends with the first
+   * state that is none.
+   */
+  onboardingChange?: boolean;
   machineSettings?: MachineSettingsRecord | null;
   /** The speech role of the machine's answer, read with the settings; `null` before the first read. */
   machineSpeech?: SpeechRole | null;
@@ -250,6 +258,12 @@ export interface RuntimeState {
    * nobody: the page then says to try again when it is done.
    */
   onboardingUnopenedWorking?: boolean;
+  /**
+   * The tab of the settings the `Change` that opened the onboarding's route started on, or `null`.
+   * The way back opens that tab again, so a `Change` made on another tab than the first does not
+   * end on the first.
+   */
+  onboardingReturnTab?: string | null;
   /** The aspect whose `Change` is under way, or `null`: the settings show which one runs. */
   onboardingOpening?: string | null;
   /** How an ended plan ended, when a view opened it from Ended Work. */
@@ -2826,8 +2840,22 @@ function movedElsewhere(
   shown: boolean,
 ): boolean {
   if (origin !== 'read') return false;
-  // The same state read again changes nothing; a new one replaced a wait nobody answered here.
-  return previous?.state === next.state ? shown : isOperatorWait(previous);
+  // The same wait read again changes nothing; a new one replaced a wait nobody answered here. The
+  // line that stands stays while the server moves on by itself: only this browser's next step, or
+  // the read that opens the setup, takes it away.
+  if (previous?.state !== next.state) return shown || isOperatorWait(previous);
+  // One state asks for several providers in turn (`providers.credentials`, `providers.failed`):
+  // the same id that now names another provider was answered too.
+  return shown || (isOperatorWait(previous) && providerAskedOf(previous) !== providerAskedOf(next));
+}
+
+/**
+ * @param state a state the runtime reported
+ * @returns the provider the state asks about, or an empty string where it names none
+ */
+function providerAskedOf(state: OnboardingState | null | undefined): string {
+  const provider = (state as Record<string, unknown> | null | undefined)?.provider_id;
+  return typeof provider === 'string' ? provider : '';
 }
 
 /** @returns the sequence number of the request that is starting now */
@@ -2864,6 +2892,9 @@ function applyOnboardingState(
     completedSteps: completed,
     onboardingRefusal: clearsRefusal ? null : s.onboardingRefusal,
     onboardingMoved: movedElsewhere(s.onboarding, state, origin, s.onboardingMoved ?? false),
+    // A step opened from the result stays one until the runtime leaves the steps.
+    onboardingChange:
+      s.onboardingChange === true && activeStep >= 1 && activeStep <= MACHINE_STEP_COUNT,
     // The runtime serves the settings frame only to an onboarded machine: its own status says so
     // for a `settings.*` state, so the settings view may draw as soon as the state arrives.
     isOnboarded:
@@ -2943,8 +2974,12 @@ export async function stepOnboarding(
 ): Promise<void> {
   const seq = beginOnboardingRequest();
   ownOnboardingSteps += 1;
+  const changes =
+    link.startsWith(CHANGE_LINK) && get(runtimeStore).onboarding?.state === AUTO_RESULT_STATE;
   try {
     const next = await apiClient.stepOnboarding(link, body);
+    // Marked before the state is applied, which keeps the mark only for a state of a step.
+    if (changes) runtimeStore.update((s) => ({ ...s, onboardingChange: true }));
     applyOnboardingState(next, seq);
   } catch (err) {
     // A refused step leaves the state as it is; the refusal is shown, so the operator sees why the
@@ -3041,16 +3076,22 @@ export async function storeCredential(
 
 /**
  * Starts the automatic run of the machine's setup and applies the state it answers. The start is
- * a step of this browser: a read asked while it is under way reports its own move.
+ * a step of this browser: a read asked while it is under way reports its own move, and a refused
+ * start is said on screen (`onboardingRefusal`).
  */
 export async function startOnboardingAuto(): Promise<void> {
   ownOnboardingSteps += 1;
+  const seq = beginOnboardingRequest();
   try {
-    const seq = beginOnboardingRequest();
     const next = await apiClient.startOnboardingAuto();
     applyOnboardingState(next, seq);
-  } catch {
-    // A refused automatic run leaves the state as it is.
+  } catch (err) {
+    // A refused automatic run leaves the state as it is and says why, as a refused step does. A
+    // newer outcome that already landed supersedes this refusal.
+    if (seq < onboardingAppliedSeq) return;
+    onboardingRefusalSeq = seq;
+    const fallback = get(t)('onboard.error.step_refused');
+    runtimeStore.update((s) => ({ ...s, onboardingRefusal: actFailureReason(err, fallback) }));
   } finally {
     ownOnboardingSteps -= 1;
   }
@@ -3210,18 +3251,22 @@ export async function updateMachineSetting(
   }
 }
 
-export async function withdrawConsent(
-  kind: string,
-  revision?: number,
-): Promise<MachineSettingsUpdateResult | null> {
-  const target = revision ?? get(runtimeStore).machineSettings?.revision ?? 0;
+/**
+ * Withdraws one remembered consent, the record of that id: a kind is remembered once per project,
+ * and the other projects keep theirs.
+ *
+ * @param consentId the id the runtime names the record by
+ * @param kind the kind of the record, for what the app holds about a speech method
+ * @returns whether the runtime withdrew it
+ */
+export async function withdrawConsent(consentId: string, kind: string): Promise<boolean> {
   try {
-    const result = await apiClient.withdrawConsent(kind, target);
-    if (result.applied) markSpeechConsentWithdrawn(kind);
+    await apiClient.withdrawConsent(consentId);
+    markSpeechConsentWithdrawn(kind);
     await loadMachineSettings();
-    return result;
+    return true;
   } catch {
-    return null;
+    return false;
   }
 }
 
@@ -3548,6 +3593,12 @@ export function openProjectOnboarding(
   pushRoute('project-onboarding');
 }
 
+/** The state that shows what the automatic run decided, each step open to a change. */
+const AUTO_RESULT_STATE = 'auto.result';
+
+/** The start of the id of the link that opens one step of the automatic run's result again. */
+const CHANGE_LINK = 'change:';
+
 /** The id of the link that leads from another state of the machine to the settings' own. */
 const SETTINGS_LINK = 'settings';
 
@@ -3619,11 +3670,12 @@ function isAtWork(state: OnboardingState): boolean {
 type AspectRun = 'opened' | 'working' | 'closed';
 
 /**
- * Brings the runtime to the later run of one aspect: nothing is sent where it stands in that run
- * already; the aspect's link is sent where the state offers it, and the state it answers says
- * whether the run opened; and where the state does not offer it, a way to the settings that
- * decides nothing is taken first ({@link wayToSettingsOf}; the terminal's rule,
- * `AspectRunSource`). A state that offers neither stays as it is.
+ * Brings the runtime to the later run of one aspect: the aspect's link is sent where the state
+ * offers it, and the state it answers says whether the run opened; a state that leads to the
+ * settings by itself (`settings`) is left that way; a state of the aspect's own family on a machine
+ * that is set up is its later run already, and nothing is sent; and out of another aspect's later
+ * run its `back` is taken ({@link wayToSettingsOf}; the terminal's rule, `AspectRunSource`). A state
+ * that offers none of them stays as it is.
  *
  * @param aspect the aspect
  * @returns how the `Change` ended
@@ -3654,8 +3706,11 @@ async function nextTowardsAspect(
   mayTake: boolean,
 ): Promise<AspectRun | OnboardingState | null> {
   const onboarded = get(runtimeStore).isOnboarded;
-  if (onboarded && isReconfigureOf(state.state, aspect)) return 'opened';
   const own = reconfigureLinkOf(state, aspect);
+  const leads = own === null && Object.hasOwn(state.links ?? {}, SETTINGS_LINK);
+  // A state of the family that offers the settings is a status after a run, or a consent on the
+  // way into one: the aspect is asked for from the settings, which answer its first state.
+  if (own === null && !leads && isLaterRunOf(onboarded, state.state, aspect)) return 'opened';
   const link = own ?? wayToSettingsOf(state);
   if (link === null) return isAtWork(state) ? 'working' : 'closed';
   if (!mayTake) return 'closed';
@@ -3755,6 +3810,10 @@ async function openAspectFrom(
       ...s,
       onboardingUnopened: opened ? null : aspect,
       onboardingUnopenedWorking: run === 'working',
+      // A `Change` made on the onboarding's own route (a step that did not open, tried again)
+      // keeps the tab the first one started on.
+      onboardingReturnTab:
+        startedOn.route === 'settings' ? (startedOn.tab ?? null) : (s.onboardingReturnTab ?? null),
     }));
     // Forms the person gave up where the act started are not asked again; a form that was changed
     // while the runtime answered is asked now, before the page goes.

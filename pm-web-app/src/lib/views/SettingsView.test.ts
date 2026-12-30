@@ -42,6 +42,7 @@ const settings: MachineSettingsRecord = {
   },
   consents: [
     {
+      consent_id: 'con-scan_harnesses',
       kind: 'scan_harnesses',
       status: 'remembered',
       remember: true,
@@ -49,6 +50,7 @@ const settings: MachineSettingsRecord = {
       channel: 'terminal',
     },
     {
+      consent_id: 'con-probe_harness_login',
       kind: 'probe_harness_login',
       status: 'remembered',
       remember: true,
@@ -225,6 +227,7 @@ describe('SettingsView component', () => {
     );
 
     vi.spyOn(apiClient, 'getMachineSettings').mockResolvedValue(settings);
+    vi.spyOn(apiClient, 'withdrawConsent').mockResolvedValue(undefined);
     vi.spyOn(apiClient, 'getDevices').mockResolvedValue(mockDevices);
     vi.spyOn(apiClient, 'getStatus').mockResolvedValue({
       status: 'ready',
@@ -900,11 +903,7 @@ describe('the machine settings panels of the one settings view', () => {
   });
 
   it('withdraws a remembered consent on the consents tab', async () => {
-    const withdrawSpy = vi.spyOn(apiClient, 'updateMachineSetting').mockResolvedValue({
-      applied: true,
-      conflict: false,
-      revision: 5,
-    });
+    const withdrawSpy = vi.spyOn(apiClient, 'withdrawConsent').mockResolvedValue(undefined);
     vi.spyOn(apiClient, 'getMachineSettings')
       .mockResolvedValueOnce(settings)
       .mockResolvedValueOnce({ ...settings, revision: 5, consents: [] });
@@ -921,11 +920,12 @@ describe('the machine settings panels of the one settings view', () => {
     await fireEvent.click(screen.getByTestId('withdraw-confirm-scan_harnesses'));
 
     await waitFor(() => {
-      expect(withdrawSpy).toHaveBeenCalledWith('consent:scan_harnesses', null, 4);
+      expect(withdrawSpy).toHaveBeenCalledWith('con-scan_harnesses');
     });
   });
 
   it('aims the write after a withdrawal at the revision the withdrawal left behind', async () => {
+    vi.spyOn(apiClient, 'withdrawConsent').mockResolvedValue(undefined);
     const updateSpy = vi.spyOn(apiClient, 'updateMachineSetting').mockResolvedValue({
       applied: true,
       conflict: false,
@@ -945,7 +945,7 @@ describe('the machine settings panels of the one settings view', () => {
     // The question in place: withdrawing is its second act.
     await fireEvent.click(screen.getByTestId('withdraw-confirm-scan_harnesses'));
     await waitFor(() => {
-      expect(updateSpy).toHaveBeenCalledWith('consent:scan_harnesses', null, 4);
+      expect(apiClient.withdrawConsent).toHaveBeenCalledWith('con-scan_harnesses');
     });
 
     // Act: the next write of the page goes out after the withdrawal moved the record's revision.
@@ -960,6 +960,7 @@ describe('the machine settings panels of the one settings view', () => {
   });
 
   it('keeps the old revision when a refresh moves a record the page has not read', async () => {
+    vi.spyOn(apiClient, 'withdrawConsent').mockResolvedValue(undefined);
     const updateSpy = vi.spyOn(apiClient, 'updateMachineSetting').mockResolvedValue({
       applied: true,
       conflict: false,
@@ -984,7 +985,7 @@ describe('the machine settings panels of the one settings view', () => {
     // The question in place: withdrawing is its second act.
     await fireEvent.click(screen.getByTestId('withdraw-confirm-scan_harnesses'));
     await waitFor(() => {
-      expect(updateSpy).toHaveBeenCalledWith('consent:scan_harnesses', null, 4);
+      expect(apiClient.withdrawConsent).toHaveBeenCalledWith('con-scan_harnesses');
     });
 
     // Act: the page saves the cleanup record it read, while the withdrawal's reload carried
@@ -1255,14 +1256,14 @@ describe('the machine settings panels of the one settings view', () => {
     } as never);
     const step = vi
       .spyOn(apiClient, 'stepOnboarding')
-      .mockResolvedValue({ state: 'language.reconfigure', links: {} } as never);
+      .mockResolvedValue({ state: 'language.choose', links: {} } as never);
 
     await fireEvent.click(screen.getByTestId('change-aspect-language'));
 
     // The link the settings offer for the aspect is sent; the onboarding shows what it answers.
     await waitFor(() => expect(step).toHaveBeenCalledWith('reconfigure:language', {}));
     await waitFor(() => expect(get(runtimeStore).currentRoute).toBe('onboarding'));
-    expect(get(runtimeStore).onboarding?.state).toBe('language.reconfigure');
+    expect(get(runtimeStore).onboarding?.state).toBe('language.choose');
   });
 
   it('offers Change on the store and on the providers of the credentials tab, and sends their link (WR2-020)', async () => {
@@ -1286,7 +1287,7 @@ describe('the machine settings panels of the one settings view', () => {
     } as never);
     const step = vi
       .spyOn(apiClient, 'stepOnboarding')
-      .mockResolvedValue({ state: 'store.reconfigure', links: {} } as never);
+      .mockResolvedValue({ state: 'store.choose', links: {} } as never);
 
     await fireEvent.click(screen.getByTestId('change-aspect-store'));
 
@@ -1337,7 +1338,7 @@ describe('the machine settings panels of the one settings view', () => {
         .mockResolvedValueOnce(
           offering('settings.choose', 'reconfigure:roles', 'reconfigure:steward'),
         )
-        .mockResolvedValueOnce(offering('roles.reconfigure-consent', 'yes', 'no'));
+        .mockResolvedValueOnce(offering('roles.consent', 'yes', 'no'));
       render(SettingsView);
       const row = await rolesRow();
 
@@ -1352,7 +1353,7 @@ describe('the machine settings panels of the one settings view', () => {
         ['settings', {}],
         ['reconfigure:steward', {}],
       ]);
-      expect(get(runtimeStore).onboarding?.state).toBe('roles.reconfigure-consent');
+      expect(get(runtimeStore).onboarding?.state).toBe('roles.consent');
     });
 
     it('is absent where the record does not offer it, whatever the state offers: Change stands alone', async () => {

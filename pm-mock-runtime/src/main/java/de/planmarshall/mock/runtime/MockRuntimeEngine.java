@@ -442,7 +442,6 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private static final String KEY_TOKEN_STORED = "token_stored";
     private static final String STATE_PROVIDERS_SELECT = "providers.select";
     private static final String STATE_PROVIDERS_CREDENTIALS = "providers.credentials";
-    private static final String STATE_SONAR_KEY = "sonar.key";
     private static final String KEY_TOKEN_PATH = "token_path";
     private static final String KEY_EXPIRES_IN_DAYS = "expires_in_days";
     private static final String KEY_EXPIRED = "expired";
@@ -480,6 +479,19 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private static final String STATE_SETTINGS_CHOOSE = "settings.choose";
     private static final String ACT_STEWARD = "steward";
     private static final String LINK_RECONFIGURE_STEWARD = "reconfigure:" + ACT_STEWARD;
+
+    /**
+     * The mark of a scenario state that is a later run's version of a state of the catalogue: the
+     * scenario keys it {@code <state id>@later…}, and the mock serves it under the catalogue's id
+     * alone, because the catalogue has no state of a later run's own: {@code reconfigure:<aspect>}
+     * calls the aspect's sub-workflow with {@code onboard_run: reconfigure}.
+     */
+    private static final String LATER_RUN_MARK = "@later";
+    private static final String STATE_LANGUAGE_LATER = "language.choose" + LATER_RUN_MARK;
+    private static final String STATE_PROVIDERS_LATER = STATE_PROVIDERS_SELECT + LATER_RUN_MARK;
+    /** The consents on the way into a later run: its own state, where its values are sent, comes after them. */
+    private static final Set<String> LATER_RUN_CONSENTS = Set.of("harness.consent" + LATER_RUN_MARK,
+            "roles.consent" + LATER_RUN_MARK);
     private static final String KEY_VALUE_NAME = "name";
     private static final String STORE_NAME_KEYCHAIN = "macOS Keychain";
     private static final String CONST_GITHUB_PM_PREFIX = "https://github.com/plan-marshall/";
@@ -584,6 +596,10 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     /** The engine-only fixture data a state's operator facts carry beside its domain facts. */
     private static final String FIXTURE_RUNTIME = "runtime";
     private static final String FIXTURE_DEVICES = "devices";
+    /** The remembered consents a scenario starts with beside the machine's own two. */
+    private static final String FIXTURE_CONSENTS = "consents";
+    private static final String KEY_GRANTED_AT = "granted_at";
+    private static final String KEY_SCRIPT_COUNT = "script_count";
     private static final String FIXTURE_WEB = "web";
     private static final String FIXTURE_ONBOARD = "onboard";
     private static final String FIXTURE_SUMMARY = "summary";
@@ -708,6 +724,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private static final String ERR_LOOPBACK_ONLY = "loopback_only";
     private static final String FIELD_SCOPE_KIND = "kind";
     private static final String CONSENT_PREFIX = "consent:";
+    private static final String KEY_CONSENT_ID = "consent_id";
+    private static final String PATH_CONSENTS_SLASH = MachineApiPaths.CONSENTS + "/";
     /** The word for a consent that was remembered, in a summary and in a settings change. */
     private static final String VALUE_REMEMBERED = "remembered";
     private static final String CREDENTIAL_PREFIX = "credential:";
@@ -1046,6 +1064,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private Map<String, Object> machinePlanDefaults = new LinkedHashMap<>();
     private Map<String, Object> machineCleanupDurations = new LinkedHashMap<>();
     private final List<Map<String, Object>> machineRememberedConsents = new ArrayList<>();
+    /** The number the id of the next remembered consent is made of; never reused within a run. */
+    private final AtomicLong consentSequence = new AtomicLong();
     private final List<Map<String, Object>> machineCredentials = new ArrayList<>();
     private volatile boolean onboardingAuto;
 
@@ -2467,6 +2487,10 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         if (STATE_ONBOARD_COMPLETED.equals(stateId) || stateId.startsWith(STATE_SETTINGS_PREFIX)) {
             return progressOf(STATE_ONBOARD_COMPLETED, ONBOARDING_STEPS, true);
         }
+        if (isLaterRun(stateId)) {
+            // A later run is only possible on a machine that is set up: the state is the run's, the steps are done.
+            return progressOf(stateId, ONBOARDING_STEPS, true);
+        }
         if (STATE_ONBOARD_SUMMARY.equals(stateId)) {
             return progressOf(stateId, ONBOARDING_STEPS, false);
         }
@@ -2474,8 +2498,35 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         return aspect == null ? null : progressOf(stateId, aspect.stepBefore(), false);
     }
 
+    /**
+     * @param stateId a state as the scenario keys it
+     * @return the id the state is served under: the catalogue's, without the mark the scenario tells two
+     *         forms of one state apart with ({@code @later} for a later run, {@code @failed} for the
+     *         form a failed verification returns to)
+     */
+    public static String servedStateId(String stateId) {
+        var mark = stateId.indexOf('@');
+        return mark < 0 ? stateId : stateId.substring(0, mark);
+    }
+
+    /**
+     * @param stateId a state as the scenario keys it, may be {@code null}
+     * @return whether the state belongs to a later run of an aspect
+     */
+    private static boolean isLaterRun(@Nullable String stateId) {
+        return stateId != null && stateId.contains(LATER_RUN_MARK);
+    }
+
+    /**
+     * @param stateId a state as the scenario keys it, may be {@code null}
+     * @return whether the state is the one a later run sends its values from
+     */
+    private static boolean isLaterRunSubmit(@Nullable String stateId) {
+        return isLaterRun(stateId) && !LATER_RUN_CONSENTS.contains(stateId);
+    }
+
     private static Map<String, Object> progressOf(String stateId, int step, boolean completed) {
-        return Map.of(KEY_STATE, stateId, "step", step, FIELD_STEPS, ONBOARDING_STEPS, FIELD_COMPLETED, completed);
+        return Map.of(KEY_STATE, servedStateId(stateId), "step", step, FIELD_STEPS, ONBOARDING_STEPS, FIELD_COMPLETED, completed);
     }
 
     /**
@@ -2489,7 +2540,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             return onboarded;
         }
         return stateId != null && (STATE_ONBOARD_COMPLETED.equals(stateId)
-                || stateId.startsWith(STATE_SETTINGS_PREFIX));
+                || stateId.startsWith(STATE_SETTINGS_PREFIX) || isLaterRun(stateId));
     }
 
     /**
@@ -3778,7 +3829,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         if (linkDef.status() >= 400) {
             var errorPayload = Map.of(
                     KEY_ERROR, Objects.requireNonNullElse(linkDef.error(), "rejected"),
-                    KEY_STATE, activeStateId,
+                    KEY_STATE, servedStateId(activeStateId),
                     "link", linkName
             );
             response.json(linkDef.status(), errorPayload);
@@ -3862,7 +3913,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         var body = new LinkedHashMap<String, Object>();
         body.put(KEY_ERROR, "act_not_available");
         body.put(KEY_MESSAGE, requestKey + " belongs to the state '" + offeredBy + "' left meanwhile");
-        body.put(KEY_STATE, activeStateId);
+        body.put(KEY_STATE, servedStateId(activeStateId));
         response.json(409, body);
         return true;
     }
@@ -3874,7 +3925,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         var errorBody = new LinkedHashMap<String, Object>();
         errorBody.put(KEY_ERROR, "mock_no_route");
         errorBody.put(KEY_MESSAGE, "No route matched for " + request.method() + " " + request.path() + " in state '" + activeStateId + "'");
-        errorBody.put(KEY_STATE, activeStateId);
+        errorBody.put(KEY_STATE, servedStateId(activeStateId));
         errorBody.put("offered_links", offeredLinks);
 
         response.json(404, errorBody);
@@ -11017,6 +11068,9 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                     KEY_TERMINAL, "2026-10-12T09:00:00Z"));
             machineRememberedConsents.add(rememberedConsent(ConsentKind.PROBE_HARNESS_LOGIN.wireValue(),
                     "Firefox", "2026-10-12T09:12:00Z"));
+            for (var seeded : fixtureObjects(startRuntimeFixture(), FIXTURE_CONSENTS)) {
+                machineRememberedConsents.add(seededConsent(seeded));
+            }
             machineCredentials.clear();
             machineCredentials.add(acceptingKinds(credential(CONST_GITHUB, "GitHub", "fine-grained", 9, false),
                     List.of("fine-grained", "classic")));
@@ -11116,14 +11170,44 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         return true;
     }
 
-    private static Map<String, Object> rememberedConsent(String kind, String channel, String grantedAt) {
+    /**
+     * @param kind      the kind's wire value
+     * @param channel   the channel that gave the consent
+     * @param grantedAt when it was given
+     * @return the record the settings serve for it, with an id of its own ({@code consent_id}): a kind
+     *         is remembered once per project, so only the id addresses one record
+     */
+    private Map<String, Object> rememberedConsent(String kind, String channel, String grantedAt) {
         var map = new LinkedHashMap<String, Object>();
+        map.put(KEY_CONSENT_ID, "con-%06d".formatted(consentSequence.incrementAndGet()));
         map.put("kind", kind);
         map.put(KEY_STATUS, VALUE_REMEMBERED);
         map.put("remember", true);
-        map.put("granted_at", grantedAt);
+        map.put(KEY_GRANTED_AT, grantedAt);
         map.put(KEY_CHANNEL, channel);
         return map;
+    }
+
+    /**
+     * @param seeded a remembered consent as a scenario's fixture names it ({@code facts.runtime.consents}):
+     *               its kind, when and where it was given, and for a kind of a project the project and
+     *               the number of scripts it covers
+     * @return the record the settings serve for it
+     */
+    private Map<String, Object> seededConsent(Map<String, Object> seeded) {
+        var kind = ConsentKind.fromWire(JsonTree.string(seeded, KEY_KIND));
+        if (kind == null) {
+            throw new IllegalStateException("facts.runtime.consents names no consent kind: " + seeded.get(KEY_KIND));
+        }
+        var consent = rememberedConsent(kind.wireValue(),
+                Objects.requireNonNullElse(JsonTree.string(seeded, KEY_CHANNEL), KEY_TERMINAL),
+                Objects.requireNonNullElse(JsonTree.string(seeded, KEY_GRANTED_AT), "2026-10-12T09:00:00Z"));
+        for (var member : List.of(KEY_PROJECT, KEY_SCRIPT_COUNT)) {
+            if (seeded.get(member) != null) {
+                consent.put(member, seeded.get(member));
+            }
+        }
+        return consent;
     }
 
     private static Map<String, Object> credential(String key, String provider, String kind,
@@ -11205,7 +11289,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         if (!links.isEmpty()) {
             body.put(KEY_LINKS, links);
         }
-        body.put(KEY_STATE, stateId);
+        body.put(KEY_STATE, stateId == null ? null : servedStateId(stateId));
         body.put("completed_steps", completedStepsFor(stateId));
         body.put("auto", onboardingAuto);
         body.put("step_summaries", stepSummariesFor(stateId));
@@ -11220,7 +11304,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      * @param representation the representation to serve, completed in place
      */
     private void proposeRecordedLanguage(@Nullable String stateId, Map<Object, Object> representation) {
-        if (stateId == null || !stateId.startsWith("language.reconfigure")) {
+        if (!STATE_LANGUAGE_LATER.equals(stateId)) {
             return;
         }
         var facts = new LinkedHashMap<String, Object>();
@@ -11288,7 +11372,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             var target = new LinkedHashMap<String, Object>();
             target.put(KEY_HREF, Objects.requireNonNullElse(link.href(), "/api/v1/onboarding/step"));
             target.put(KEY_METHOD, link.method());
-            target.put("next", link.next());
+            target.put("next", servedStateId(link.next()));
             links.put(entry.getKey(), target);
         }
         return links;
@@ -11310,7 +11394,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         var current = MachineOnboardingState.aspectOf(stateId);
         var upTo = current != null ? current.stepBefore() : 0;
         if (STATE_ONBOARD_COMPLETED.equals(stateId) || STATE_ONBOARD_SUMMARY.equals(stateId)
-                || stateId.startsWith(STATE_SETTINGS_PREFIX)) {
+                || stateId.startsWith(STATE_SETTINGS_PREFIX) || isLaterRun(stateId)) {
             upTo = ONBOARDING_STEPS;
         }
         for (var aspect : OnboardingAspect.values()) {
@@ -11342,7 +11426,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             return 0;
         }
         if (STATE_ONBOARD_COMPLETED.equals(stateId) || STATE_ONBOARD_SUMMARY.equals(stateId)
-                || stateId.startsWith(STATE_SETTINGS_PREFIX)) {
+                || stateId.startsWith(STATE_SETTINGS_PREFIX) || isLaterRun(stateId)) {
             return ONBOARDING_STEPS;
         }
         var aspect = MachineOnboardingState.aspectOf(stateId);
@@ -11365,7 +11449,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         var stale = new LinkedHashMap<String, Object>();
         stale.put(KEY_ERROR, ApiErrorCode.ACT_NOT_AVAILABLE.wire());
         stale.put(KEY_MESSAGE, "The state '" + stateId + "' was left meanwhile");
-        stale.put(KEY_STATE, current);
+        stale.put(KEY_STATE, current == null ? null : servedStateId(current));
         response.json(409, stale);
         return true;
     }
@@ -11388,7 +11472,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             return false;
         }
         response.json(409, Map.of(KEY_ERROR, ApiErrorCode.ACT_NOT_AVAILABLE.wire(), KEY_MESSAGE,
-                "The state offers no link of this name", KEY_STATE, stateId));
+                "The state offers no link of this name", KEY_STATE, servedStateId(stateId)));
         return true;
     }
 
@@ -11414,7 +11498,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         if (refusal != null) {
             var detail = step.detail();
             response.json(refusal.status(), Map.of(KEY_ERROR, refusal.wire(), KEY_MESSAGE,
-                    detail != null ? detail : "", KEY_STATE, left));
+                    detail != null ? detail : "", KEY_STATE, servedStateId(left)));
             return null;
         }
         var next = step.next();
@@ -11443,7 +11527,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         var link = chosen.getValue();
         if (link.status() >= 400) {
             response.json(link.status(), Map.of(KEY_ERROR,
-                    Objects.requireNonNullElse(link.error(), "rejected"), KEY_STATE, previousState));
+                    Objects.requireNonNullElse(link.error(), "rejected"), KEY_STATE, servedStateId(previousState)));
             return;
         }
         String newState;
@@ -11500,7 +11584,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             onboardingChangeFromResult = true;
             return scenarioNext;
         }
-        if (previousState == null || !previousState.endsWith(".reconfigure")
+        if (!isLaterRunSubmit(previousState)
                 || SpeechRegistry.LINK_SPEECH.equals(linkName)) {
             // The speech role's walk leaves the roles run and returns to it: the run is not over.
             if (STATE_SETTINGS_CHOOSE.equals(scenarioNext)) {
@@ -11587,7 +11671,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private void leaveTokenStateFor(String key) {
         synchronized (this) {
             var stateId = currentStateId.get();
-            if (!STATE_PROVIDERS_CREDENTIALS.equals(stateId) && !STATE_SONAR_KEY.equals(stateId)) {
+            if (!STATE_PROVIDERS_CREDENTIALS.equals(stateId)) {
                 return;
             }
             var facts = stateFacts(stateId);
@@ -11614,7 +11698,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      */
     private void recordInterfaceLanguage(Map<String, Object> body, String previousState,
             @Nullable String linkName) {
-        var reconfigure = previousState.startsWith("language.reconfigure");
+        var reconfigure = STATE_LANGUAGE_LATER.equals(previousState);
         if (reconfigure && !LINK_SET.equals(linkName)) {
             return;
         }
@@ -11709,7 +11793,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         if (state == null) {
             return;
         }
-        if (state.endsWith(".reconfigure") || state.startsWith("settings.verify-providers")) {
+        if (isLaterRunSubmit(state) || state.startsWith("settings.verify-providers")) {
             recordAspectAnswer(state, linkName, body);
         }
         if (state.startsWith("harness.") && ("choose".equals(linkName) || LINK_SET.equals(linkName))) {
@@ -11736,18 +11820,18 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         if (!LINK_SET.equals(linkName)) {
             return;
         }
-        if (state.startsWith("defaults.reconfigure")) {
+        if ("defaults.review@later".equals(state)) {
             recordPlanDefaults(body);
             return;
         }
-        if (state.startsWith("store.reconfigure")) {
+        if ("store.choose@later".equals(state)) {
             var store = JsonTree.string(body, KEY_CURRENT);
             if (store != null && !store.isBlank()) {
                 machineCredentialStore = store;
             }
             return;
         }
-        if (state.startsWith("providers.reconfigure")) {
+        if (STATE_PROVIDERS_LATER.equals(state)) {
             var verify = Boolean.parseBoolean(JsonTree.string(body, KEY_VERIFY));
             machineProvidersVerified = verify && providerCheckSucceeds(state);
         }
@@ -11928,6 +12012,10 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
 
     private boolean handleMachineSettingsRoutes(MockHttpRequest request, MockHttpResponse response, boolean isWeb)
             throws IOException {
+        if (METHOD_DELETE.equals(request.method()) && request.path().startsWith(PATH_CONSENTS_SLASH)) {
+            handleWithdrawConsent(request, response, isWeb);
+            return true;
+        }
         if (!"/api/v1/machine/settings".equals(request.path())) {
             return false;
         }
@@ -11940,6 +12028,37 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             return true;
         }
         return false;
+    }
+
+    /**
+     * Withdraws one remembered consent ({@code DELETE /api/v1/machine/consents/{consent_id}}): the
+     * record of that id and no other of its kind, so the same kind remembered for another project
+     * stays. The withdrawal moves the settings' revision and is announced as a changed setting of the
+     * machine; an id no record carries is refused with {@code target_not_found}.
+     *
+     * @param request  the request
+     * @param response the response
+     * @param isWeb    whether the request came over the web listener
+     * @throws IOException on I/O error
+     */
+    private void handleWithdrawConsent(MockHttpRequest request, MockHttpResponse response, boolean isWeb)
+            throws IOException {
+        var consentId = URLDecoder.decode(request.path().substring(PATH_CONSENTS_SLASH.length()),
+                StandardCharsets.UTF_8);
+        synchronized (onboardingLock) {
+            var withdrawn = machineRememberedConsents.stream()
+                    .filter(consent -> consentId.equals(consent.get(KEY_CONSENT_ID)))
+                    .findFirst();
+            if (withdrawn.isEmpty()) {
+                response.json(404, Map.of(KEY_ERROR, ERR_TARGET_NOT_FOUND,
+                        KEY_MESSAGE, "Consent not found: " + consentId));
+                return;
+            }
+            machineRememberedConsents.remove(withdrawn.get());
+            machineSettingsRevision++;
+            broadcastMachineSetting(CONSENT_PREFIX + withdrawn.get().get(KEY_KIND), channelOf(isWeb));
+            response.json(200, Map.of(KEY_STATUS, OUTCOME_WITHDRAWN, KEY_CONSENT_ID, consentId));
+        }
     }
 
     private Map<String, Object> buildMachineSettings() {
@@ -12095,7 +12214,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
 
     /**
      * @param key the setting key
-     * @param value its new value, or {@code null} for a withdrawal
+     * @param value its new value, or {@code null} where the change carries none
      * @return whether the setting could read the value; a cleanup record that cannot be read is
      *     reported so the caller is not told it was saved
      */
@@ -12110,8 +12229,6 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             return applyCleanupDurations(value);
         } else if (KEY_PLAN_DEFAULTS.equals(key) && value != null) {
             applyPlanDefaults(value);
-        } else if (key.startsWith(CONSENT_PREFIX)) {
-            applyConsentWithdrawal(key);
         } else if (key.startsWith(CREDENTIAL_PREFIX)) {
             applyCredentialRotation(key, value);
         }
@@ -12215,13 +12332,6 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             machinePlanDefaults.put(KEY_ASKING, value);
         } else if (value.startsWith("posture.")) {
             machinePlanDefaults.put(KEY_POSTURE, value.substring("posture.".length()));
-        }
-    }
-
-    private void applyConsentWithdrawal(String key) {
-        var kind = ConsentKind.fromWire(key.substring(CONSENT_PREFIX.length()));
-        if (kind != null) {
-            machineRememberedConsents.removeIf(c -> kind.wireValue().equals(c.get("kind")));
         }
     }
 

@@ -1,9 +1,16 @@
 <script lang="ts">
+  import { SETTINGS_TABS } from '../routes';
   import { onDestroy, onMount, tick } from 'svelte';
   import { hasMessage, humanizeKey, t } from '../i18n';
   import Button from '../components/Button.svelte';
   import StepBar from '../components/StepBar.svelte';
-  import { MACHINE_STEP_COUNT, MACHINE_STEP_KEYS, isLaterRun, stepOfState } from '../machineSteps';
+  import {
+    MACHINE_STEP_COUNT,
+    MACHINE_STEP_KEYS,
+    isLaterRun,
+    stepOfRunState,
+    stepOfState,
+  } from '../machineSteps';
   import WizardFooter from '../templates/WizardFooter.svelte';
   import WizardPage from '../templates/WizardPage.svelte';
   import ProjectOnboardingView from './ProjectOnboardingView.svelte';
@@ -78,6 +85,8 @@
   $: answeredElsewhere = $runtimeStore.onboardingMoved === true;
   // The bar marks the step of the state on screen, read from the state's id alone.
   $: activeStep = stepOfState(stateId);
+  // The bar alone follows the automatic run's lines; what a later run reads stays the state's id.
+  $: barStep = stepOfRunState(currentState);
   $: doneSteps = completedStepNumbers($runtimeStore.completedSteps);
 
   // The one screen of the current state; `null` draws the fallback.
@@ -90,6 +99,17 @@
   $: laterRun = isLaterRun($runtimeStore.isOnboarded, stateId);
   $: laterRunStep =
     laterRun && activeStep >= 1 && activeStep <= MACHINE_STEP_COUNT ? activeStep : null;
+
+  /**
+   * Whether the screens draw a later run: a later run from the settings, or a step this browser
+   * opened from the automatic run's result to change it. The bar keeps every step in the second
+   * case: the first run is not over there.
+   */
+  $: laterRunScreen =
+    laterRunStep !== null ||
+    ($runtimeStore.onboardingChange === true &&
+      activeStep >= 1 &&
+      activeStep <= MACHINE_STEP_COUNT);
 
   /** The aspect a Change asked for and that did not open, or `null`. */
   $: unopenedAspect = $runtimeStore.onboardingUnopened ?? null;
@@ -132,7 +152,7 @@
    * @returns its label
    */
   function linkLabel(id: string): string {
-    if (id === 'back' && stateId.endsWith('.reconfigure')) return $t('web.settings.back');
+    if (id === 'back' && laterRunScreen) return $t('web.settings.back');
     const key = `onboard.link.${id}`;
     const label = $t(key);
     return label === key ? humanizeKey(id) : label;
@@ -174,7 +194,10 @@
     returnedFromOnboarding !== stateId
   ) {
     returnedFromOnboarding = stateId;
-    replaceAddress({ route: 'settings' });
+    // The tab the Change started on, where it is one of the settings': the first tab otherwise.
+    const tab = SETTINGS_TABS.find((id) => id === $runtimeStore.onboardingReturnTab);
+    runtimeStore.update((s) => ({ ...s, onboardingReturnTab: null }));
+    replaceAddress(tab ? { route: 'settings', tab } : { route: 'settings' });
   }
 
   /**
@@ -400,6 +423,7 @@
     links: offeredLinks,
     busy: isSubmitting,
     doneSteps,
+    laterRun: laterRunScreen,
     summaries: stepSummaries,
     machineSteps: MACHINE_STEPS,
     onLink: (id: string, body: Record<string, unknown> = {}) => void handleLinkClick(id, body),
@@ -429,7 +453,7 @@
   <!-- A later run shows its own aspect alone; where it has none to show, the bar is not drawn. -->
   {#if !laterRun || laterRunStep !== null}
     <StepBar
-      {activeStep}
+      activeStep={barStep}
       completedSteps={doneSteps}
       {selectedStep}
       summaries={stepSummaries}

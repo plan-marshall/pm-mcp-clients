@@ -13,12 +13,13 @@
   import StateHeading from './StateHeading.svelte';
 
   /**
-   * The token one provider needs (`providers.credentials`, `sonar.key`): the masked field and the
+   * The token one provider needs (`providers.credentials`): the masked field and the
    * one act that stores it (onboarding-steps-4-7.adoc, ⑦ Providers, Credentials).
    *
    * The act is the link the runtime preselects, and the token is that link's body, under the name
    * the link asks its text for. The token is held only while it is typed: it is forgotten the
-   * moment it is sent, and it is never written anywhere else on the page.
+   * moment it is sent and the moment the state names another provider, and it is never written
+   * anywhere else on the page.
    *
    * A token is entered on the machine only: a browser of the network gets the command for a
    * terminal of the machine in place of the field, and reads the state again once it ran. The
@@ -33,17 +34,50 @@
   /** The name a token travels under where the link names no field of its own. */
   const DEFAULT_FIELD = 'token';
 
-  /** What is typed, until it is sent. */
-  let token = $state('');
+  /** The act that stores the token: the link the runtime preselects. */
+  const store = $derived(view.links.find((link) => link.isPrimary));
+
+  /** The key the token is stored under, which the command for a terminal names. */
+  const providerId = $derived(view.field('provider_id'));
 
   /**
-   * How often a token was sent. Each send draws a new field: masked again, whatever the reveal
-   * stood at, and empty, so a token is never kept on the page.
+   * What the field asks its token for: the state, the provider it names and the act that stores
+   * the token. One state asks for the tokens of several providers in turn, under one id, so the id
+   * alone says nothing: a token belongs to the provider that was on screen when it was typed.
    */
-  let sends = $state(0);
+  const askedFor = $derived(
+    JSON.stringify([
+      view.state?.state ?? '',
+      providerId ?? '',
+      view.field('provider') ?? '',
+      store?.id ?? '',
+    ]),
+  );
+
+  /**
+   * What is typed, until it is sent or the state asks for another provider's token: it starts
+   * empty for each provider, so nothing typed for one is ever on the page, or sent, for another.
+   * It is read as empty from the moment the state changes, before the page is drawn again.
+   */
+  let token = $derived.by(() => {
+    void askedFor;
+    return '';
+  });
+
+  /**
+   * How often a token was sent to the provider on screen. Each send draws a new field: masked
+   * again, whatever the reveal stood at, and empty, so a token is never kept on the page.
+   */
+  let sends = $derived.by(() => {
+    void askedFor;
+    return 0;
+  });
 
   /** Whether a token was typed since the last send: a refusal belongs to the token that was sent. */
-  let typedSinceSend = $state(false);
+  let typedSinceSend = $derived.by(() => {
+    void askedFor;
+    return false;
+  });
 
   const fieldId = uniqueId('provider-token');
 
@@ -52,14 +86,8 @@
 
   const onMachine = isLoopbackSession();
 
-  /** The act that stores the token: the link the runtime preselects. */
-  const store = $derived(view.links.find((link) => link.isPrimary));
-
   /** Every other act of the state, the way back apart: none of them is the filled one. */
   const others = $derived(view.links.filter((link) => link !== store && link.id !== 'back'));
-
-  /** The key the token is stored under, which the command for a terminal names. */
-  const providerId = $derived(view.field('provider_id'));
 
   /** The store the token goes to, where the state names it. */
   const storeName = $derived(view.field('store'));
@@ -129,7 +157,8 @@
       </Button>
     </WizardFooter>
   {:else if store}
-    {#key sends}
+    <!-- A new field for each provider and after each send: empty, and masked again. -->
+    {#key `${askedFor} ${sends}`}
       <SecretField
         id={fieldId}
         bind:value={token}

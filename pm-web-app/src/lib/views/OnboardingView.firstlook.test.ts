@@ -114,7 +114,7 @@ describe('step 1 asks for the language of the models (WR2-184)', () => {
 
   it('proposes what the machine has recorded in a later run, whatever this browser shows', () => {
     speak('de');
-    arrange(scenarioState('language.reconfigure'), { isOnboarded: true });
+    arrange(scenarioState('language.choose@later'), { isOnboarded: true });
 
     render(OnboardingView);
 
@@ -124,6 +124,34 @@ describe('step 1 asks for the language of the models (WR2-184)', () => {
     );
     expect(screen.getByLabelText('wie plan-marshall (English)')).toBeChecked();
     expect(screen.getByTestId('language-record')).toHaveTextContent(/^Verwende Englisch$/);
+  });
+
+  it('sends a later run the fields its link declares, interface and model', async () => {
+    arrange(scenarioState('language.choose@later'), { isOnboarded: true });
+    const step = vi
+      .spyOn(apiClient, 'stepOnboarding')
+      .mockResolvedValue(scenarioState('settings.choose'));
+
+    render(OnboardingView);
+    await fireEvent.click(screen.getByTestId('language-record'));
+
+    await waitFor(() =>
+      expect(step).toHaveBeenCalledWith('set', { interface: 'en', model: 'same' }),
+    );
+  });
+
+  it('says that the recorded language could not be read instead of proposing English', () => {
+    arrange(scenarioState('language.choose@later', { interface: undefined }), {
+      isOnboarded: true,
+    });
+
+    render(OnboardingView);
+
+    expect(screen.getByTestId('later-run-unread')).toHaveTextContent(
+      'The recorded values could not be read. Nothing was changed.',
+    );
+    expect(screen.queryByTestId('language-record')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Back to the settings' })).toBeInTheDocument();
   });
 });
 
@@ -165,7 +193,7 @@ describe('the result of the automatic run (WR2-182, WR2-183)', () => {
     expect(table).toHaveTextContent('hier verfügbar');
     expect(table).not.toHaveTextContent('erkannt');
     expect(screen.getByTestId('auto-result-no-model')).toHaveTextContent(
-      'Es wurde kein Modell gefragt; du kannst den steward die Rollen in den Einstellungen der Maschine verfeinern lassen.',
+      'Es wurde kein Modell gefragt; du kannst den Steward die Rollen in den Einstellungen der Maschine verfeinern lassen.',
     );
   });
 
