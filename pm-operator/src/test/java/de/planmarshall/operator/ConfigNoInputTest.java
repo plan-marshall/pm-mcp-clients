@@ -95,7 +95,7 @@ class ConfigNoInputTest {
             } else {
                 var answer = answers[Math.min(writes.size(), answers.length - 1)];
                 writes.add(request.bodyText());
-                response.json(answer.equals(CONFLICT) ? 409 : 200, answer);
+                response.json(CONFLICT.equals(answer) ? 409 : 200, answer);
             }
         });
     }
