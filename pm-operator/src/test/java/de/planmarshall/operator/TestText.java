@@ -28,4 +28,13 @@ public final class TestText {
     public static String plain(String text) {
         return SGR.matcher(text).replaceAll("");
     }
+
+    /**
+     * @param text a printed text, possibly wrapped between its words at the terminal's width
+     * @return the text on one line: every run of blanks and line ends is one blank, so an expected
+     *         sentence is found wherever the writer of printed lines broke it
+     */
+    public static String unwrapped(String text) {
+        return text.replaceAll("\\s+", " ");
+    }
 }

@@ -45,8 +45,13 @@ import de.planmarshall.operator.tui.TuiLayout;
  */
 public final class OverviewFormatting {
 
-    /** Glyph for a plan row ({@code ▸}). */
-    public static final String PLAN_GLYPH = Glyphs.PLAN;
+    /**
+     * The cell in front of the word {@code plan}: blank. The word names the kind, so the plan carries
+     * no sign ({@code doc/design/shared/plan-overview.adoc#distinction}); the cell keeps the column of
+     * the epic's {@code ◇}. {@code ▸} is a closed branch only, and {@code ▫} marks a plan in a list
+     * that shows its name alone ({@link Glyphs#PLAN}).
+     */
+    public static final String PLAN_KIND_CELL = " ";
 
     /** Glyph for an epic row ({@code ◇}). */
     public static final String EPIC_GLYPH = Glyphs.EPIC;

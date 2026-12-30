@@ -26,10 +26,13 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
+import java.util.function.IntSupplier;
 import org.jline.terminal.Terminal;
 import org.jline.terminal.TerminalBuilder;
 import org.jline.terminal.impl.DumbTerminal;
+import org.jline.terminal.spi.SystemStream;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.MachinePaths;
@@ -73,6 +76,7 @@ public final class OperatorContext {
     private final OperatorStateDirectory stateDirectory;
     private final DirectFileAccess directFiles;
     private final TerminalProvider terminalProvider;
+    private final AtomicInteger measuredColumns = new AtomicInteger();
     private final BrowserOpener browserOpener;
     private final Clock clock;
     private final Path workingDirectory;
@@ -192,7 +196,66 @@ public final class OperatorContext {
     static OperatorContext system() {
         var console = System.console();
         var interactive = console != null && console.isTerminal();
-        return new OperatorContext(System.getenv(), Path.of(System.getProperty("user.home")), interactive);
+        var context = new OperatorContext(System.getenv(), Path.of(System.getProperty("user.home")), interactive);
+        if (interactive) {
+            context.measureTerminal();
+        }
+        return context;
+    }
+
+    /**
+     * Reads the width of the process's terminal once, from the stream itself and without opening a
+     * terminal: a terminal opened only to be measured asks the emulator for its modes and starts a
+     * reader on the standard input, which takes the first key typed at the prompt of the terminal
+     * that a verb or the console opens afterwards.
+     */
+    void measureTerminal() {
+        measureTerminal(OperatorContext::systemStreamWidth);
+    }
+
+    /**
+     * @param streamWidth what reports the columns of the terminal behind the standard output, or a
+     *                    value below one where there is none
+     */
+    void measureTerminal(IntSupplier streamWidth) {
+        measuredColumns.set(Math.max(0, streamWidth.getAsInt()));
+    }
+
+    /**
+     * @return the columns of the terminal behind the standard output as the system reports them, or
+     *         {@code 0} where it is none or no provider can ask
+     */
+    private static int systemStreamWidth() {
+        for (var name : List.of(TerminalBuilder.PROP_PROVIDER_FFM, TerminalBuilder.PROP_PROVIDER_EXEC)) {
+            try {
+                var provider = org.jline.terminal.spi.TerminalProvider.load(name);
+                var width = provider.isSystemStream(SystemStream.Output)
+                                    ? provider.systemStreamWidth(SystemStream.Output)
+                                    : 0;
+                if (width > 0) {
+                    return width;
+                }
+            } catch (IOException | LinkageError | UnsupportedOperationException | IllegalCallerException _) {
+                // This provider cannot ask on this platform: the next one, else COLUMNS or no width.
+            }
+        }
+        return 0;
+    }
+
+    /**
+     * The width printed lines are wrapped to ({@code 03-dialogues.adoc#terminal}): that of the
+     * terminal lent to this context, else the one measured at the start of the process, else what
+     * {@code COLUMNS} names.
+     *
+     * @return the width in cells, or {@code 0} when none is known, which the writer reads as 80
+     */
+    public int printedColumns() {
+        var scoped = scopedTerminal();
+        if (scoped != null && scoped.getColumns() > 0) {
+            return scoped.getColumns();
+        }
+        var measured = measuredColumns.get();
+        return measured > 0 ? measured : AsciiOutput.columns(environment);
     }
 
     /** @return the process environment */

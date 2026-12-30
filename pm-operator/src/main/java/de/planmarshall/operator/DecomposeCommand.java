@@ -502,9 +502,11 @@ final class DecompositionSupport {
             suffix.append("  ").append(MessageCatalogue.format(locale, "decomposition.change",
                                 Map.of("change", OutputSafety.stripControlSequences(plan.status()))));
         }
-        out.println(String.format("    %-3s%-28s %-30s%s", number,
-                            OutputSafety.stripControlSequences(plan.planId()),
-                            OutputSafety.stripControlSequences(surface), suffix.append(findings)).stripTrailing());
+        // Each cell fills its column as it is written: plain letters are wider.
+        out.println(("    " + AsciiOutput.pad(out, String.valueOf(number), 3)
+                            + AsciiOutput.pad(out, OutputSafety.stripControlSequences(plan.planId()), 28) + " "
+                            + AsciiOutput.pad(out, OutputSafety.stripControlSequences(surface), 30)
+                            + suffix.append(findings)).stripTrailing());
     }
 
     /**
@@ -552,9 +554,9 @@ final class DecompositionSupport {
         if (oldValue.equals(newValue)) {
             return;
         }
-        var label = MessageCatalogue.format(locale, labelKey, Map.of());
-        out.printf("  - %-14s %s%n", label, OutputSafety.stripControlSequences(oldValue));
-        out.printf("  + %-14s %s%n", label, OutputSafety.stripControlSequences(newValue));
+        var label = AsciiOutput.pad(out, MessageCatalogue.format(locale, labelKey, Map.of()), 14) + " ";
+        out.println("  - " + label + OutputSafety.stripControlSequences(oldValue));
+        out.println("  + " + label + OutputSafety.stripControlSequences(newValue));
     }
 
     static int addedPlanCount(EpicDecomposition before, EpicDecomposition after) {

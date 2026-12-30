@@ -114,9 +114,11 @@ final class ConsoleWebVerbs {
         var pairing = open.get();
         if (pairing == null) {
             var url = appUrl();
-            out.println(QrCodeRenderer.render(url, List.of(url), asciiMode()));
+            printQrCode(out, QrCodeRenderer.render(url, List.of(url), asciiMode()));
+            out.println();
         } else if (!saidExpired(pairing, out)) {
-            out.println(qrCode(context, pairing));
+            printQrCode(out, qrCode(context, pairing));
+            out.println();
         }
         return true;
     }
@@ -144,7 +146,10 @@ final class ConsoleWebVerbs {
      * where none is sent, the line claims no copy (03-dialogues.adoc, <em>Copying</em>).
      */
     private void copyText(String text, PrintWriter out, Terminal terminal) {
-        out.println(text);
+        // What is selected above its line is one logical line: the writer never breaks it.
+        var whole = AsciiOutput.verbatim(out);
+        whole.println(text);
+        whole.flush();
         if (TerminalCapability.forEnvironment(context.isInteractiveTerminal(), context.environment(),
                             terminal.getType()).oscEnabled()) {
             out.print(OSC_52_START + Base64.getEncoder().encodeToString(text.getBytes(StandardCharsets.UTF_8))
@@ -166,7 +171,8 @@ final class ConsoleWebVerbs {
             var pairing = issue(label);
             out.println(MessageCatalogue.format(locale, "operator.console.new_code",
                                 Map.of(PARAM_CODE, pairing.code(), PARAM_TIME, pairing.validUntil(context.clock()))));
-            out.println(qrCode(context, pairing));
+            printQrCode(out, qrCode(context, pairing));
+            out.println();
         } catch (IOException e) {
             out.println(MessageCatalogue.format(locale, "operator.console.code_failed",
                                 Map.of("reason",
@@ -218,6 +224,21 @@ final class ConsoleWebVerbs {
                             Map.of(PARAM_CODE, pairing.code(), PARAM_TIME, pairing.validUntil(context.clock()))));
         return QrCodeRenderer.render(pairing.url(), sideLines,
                             Glyphs.asciiMode(context.clientEnvironment().buildEnvironment()));
+    }
+
+    /**
+     * Prints a drawn code as it is: its rows are a picture, and the writer of printed lines would
+     * break a row that is wider than the terminal between the code and the text beside it
+     * ({@code 03-dialogues.adoc#terminal}).
+     *
+     * @param out      the writer the verb prints on
+     * @param rendered the rows of {@link #qrCode(OperatorContext, EntryFlow.PairingCode)} or of
+     *                 {@link QrCodeRenderer}
+     */
+    static void printQrCode(PrintWriter out, String rendered) {
+        var rows = AsciiOutput.verbatim(out);
+        rows.print(rendered);
+        rows.flush();
     }
 
     private String appUrl() {

@@ -60,7 +60,7 @@ public final class PlanViewLevel {
     private static final String DETAIL_PREFIX = "detail:";
     private static final String TOKENS_PREFIX = "tokens:";
     private static final String EXPANDED_MARKER = Glyphs.EXPANDED + " ";
-    private static final String COLLAPSED = Glyphs.PLAN + " ";
+    private static final String COLLAPSED = Glyphs.COLLAPSED + " ";
     private static final String NO_CHILDREN = "  ";
     private static final String KIND_PHASE = "phase";
     private static final String KIND_SUB_WORKFLOW = "sub_workflow";

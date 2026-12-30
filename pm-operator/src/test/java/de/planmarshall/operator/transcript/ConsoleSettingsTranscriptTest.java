@@ -14,6 +14,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Clock;
 import java.time.Duration;
+import java.util.regex.Pattern;
+
+import de.planmarshall.operator.TestText;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -35,7 +38,7 @@ class ConsoleSettingsTranscriptTest {
     @DisplayName("renders the machine settings, the devices, and the consents as recorded")
     void machineSettings() throws Exception {
         var dialogue = TranscriptDialogues.consoleSettings(FIXED_CLOCK);
-        assertTrue(dialogue.rendered().contains("last used 1 d ago"),
+        assertTrue(TestText.unwrapped(dialogue.rendered()).contains("last used 1 d ago"),
                             () -> "raw output should reflect fixed clock: " + dialogue.rendered());
         dialogue.assertRecorded();
     }
@@ -44,7 +47,7 @@ class ConsoleSettingsTranscriptTest {
     @DisplayName("the transcript test passes with the clock moved forward by 120 days")
     void machineSettingsClockMovedForward120Days() throws Exception {
         var dialogue = TranscriptDialogues.consoleSettings(FIXED_CLOCK_120_DAYS);
-        assertTrue(dialogue.rendered().contains("last used 4 months ago"),
+        assertTrue(TestText.unwrapped(dialogue.rendered()).contains("last used 4 months ago"),
                             () -> "raw output should reflect the age rule with clock 120 days ahead: " + dialogue.rendered());
         dialogue.assertRecordedApartFromTimes();
     }
@@ -66,17 +69,17 @@ class ConsoleSettingsTranscriptTest {
 
         assertNotEquals(atBaseInstant.withoutMachineRoot(), oneHundredTwentyDaysLater.withoutMachineRoot(),
                             "a console reading the system clock prints the same ages for both clocks");
-        assertTrue(atBaseInstant.rendered().lines().anyMatch(row ->
-                            row.contains("Firefox on mbp-oliver") && row.contains("last used 1 d ago")));
-        assertTrue(atBaseInstant.rendered().lines().anyMatch(row ->
-                            row.contains("Safari on iPad") && row.contains("last used 5 d ago")));
-        assertTrue(atBaseInstant.rendered().lines().anyMatch(row ->
-                            row.contains("Chrome on build-box") && row.contains("last used last month")));
-        assertTrue(oneHundredTwentyDaysLater.rendered().lines().anyMatch(row ->
-                            row.contains("Firefox on mbp-oliver") && row.contains("last used 4 months ago")));
-        assertTrue(oneHundredTwentyDaysLater.rendered().lines().anyMatch(row ->
-                            row.contains("Safari on iPad") && row.contains("last used 4 months ago")));
-        assertTrue(oneHundredTwentyDaysLater.rendered().lines().anyMatch(row ->
-                            row.contains("Chrome on build-box") && row.contains("last used 5 months ago")));
+        // A row wider than the terminal is broken between its words, so each device is looked for
+        // with its age behind it, in the order the list prints them.
+        assertTrue(devicesInOrder(atBaseInstant.rendered(), "last used 1 d ago", "last used 5 d ago",
+                            "last used last month"), atBaseInstant::rendered);
+        assertTrue(devicesInOrder(oneHundredTwentyDaysLater.rendered(), "last used 4 months ago",
+                            "last used 4 months ago", "last used 5 months ago"), oneHundredTwentyDaysLater::rendered);
+    }
+
+    private static boolean devicesInOrder(String rendered, String firefox, String safari, String chrome) {
+        return Pattern.compile(".*Firefox on mbp-oliver.*?" + Pattern.quote(firefox) + ".*Safari on iPad.*?"
+                            + Pattern.quote(safari) + ".*Chrome on build-box.*?" + Pattern.quote(chrome) + ".*")
+                            .matcher(TestText.unwrapped(rendered)).matches();
     }
 }

@@ -35,7 +35,6 @@ import de.planmarshall.operator.dialogue.PromptKeys;
 import de.planmarshall.operator.epicview.EpicViewFormatting;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.Style;
-import de.planmarshall.operator.tui.TuiLayout;
 
 /**
  * One action of a plan or an epic, run as its dialogue ({@code doc/design/terminal-client/19-actions.adoc}).
@@ -491,9 +490,10 @@ final class WorkActionDialogue {
         prompt.raw(Style.Role.PLACE, text("operator.actions.epic.cancel.title", Map.of(EPIC, clean(id))));
         if (!live.isEmpty()) {
             prompt.raw(INDENT + text("operator.actions.epic.cancel.plans", Map.of()));
-            var width = live.stream().mapToInt(row -> clean(row.planId()).length()).max().orElse(0);
+            var width = live.stream().mapToInt(row -> AsciiOutput.cells(prompt.out(), clean(row.planId()))).max()
+                                .orElse(0);
             for (var row : live) {
-                prompt.raw(INDENT + INDENT + TuiLayout.pad(clean(row.planId()), width) + GAP
+                prompt.raw(INDENT + INDENT + AsciiOutput.pad(prompt.out(), clean(row.planId()), width) + GAP
                                     + EpicViewFormatting.statusText(prompt.locale(), row));
             }
         }

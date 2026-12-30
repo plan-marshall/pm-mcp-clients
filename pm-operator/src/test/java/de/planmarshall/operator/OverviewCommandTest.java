@@ -379,9 +379,10 @@ class OverviewCommandTest {
                                 () -> assertTrue(startDialogue.contains(" - "), startDialogue));
 
             var consolePromptBuf = new StringWriter();
-            AsciiOutput.of(new PrintWriter(consolePromptBuf, true), Map.of("LANG", "C"))
-                                .print(ConsolePrompt.format("en", 1, null, false,
-                                                    new Style(false, false)));
+            var consolePromptOut = AsciiOutput.of(new PrintWriter(consolePromptBuf, true), Map.of("LANG", "C"));
+            consolePromptOut.print(ConsolePrompt.format("en", 1, null, false, new Style(false, false)));
+            // A prompt has no line end: the writer of printed lines hands it on when it is flushed.
+            consolePromptOut.flush();
             assertAsciiOutput("ConsolePrompt", consolePromptBuf.toString());
 
             var reviewDialogue = executeMockLangC(runningWork, "q\n", "epic", "findings", "relay-hardening");
