@@ -23,9 +23,7 @@
   let harnesses = $derived(view.arrayField<ModelHarnessInfo>('harnesses'));
 
   /** A later run that serves neither a model nor a harness to type one for: nothing to choose. */
-  let noChoice = $derived(
-    view.laterRun && models.length === 0 && harnesses.length === 0,
-  );
+  let noChoice = $derived(view.laterRun && models.length === 0 && harnesses.length === 0);
 
   /** The models the machine allows now, as a later run names them (`allow`). */
   let allowed = $derived(recordedList(view.state, 'allow'));

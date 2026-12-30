@@ -30,13 +30,8 @@
   const translator = fromStore(t);
 
   const title = $derived(
-    headingTextsOf(
-      view.state,
-      view.field('summary'),
-      translator.current,
-      hasMessage,
-      view.laterRun,
-    ).title,
+    headingTextsOf(view.state, view.field('summary'), translator.current, hasMessage, view.laterRun)
+      .title,
   );
 
   /** The recorded entries with a key each: a value may name one entry twice. */
