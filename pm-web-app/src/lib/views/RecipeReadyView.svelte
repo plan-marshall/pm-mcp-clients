@@ -10,10 +10,20 @@
   export let recipe: RecipeRef | null = null;
   export let parameters: RecipeParameter[] = [];
   export let sources: StartSource[] = [];
+  /** The id the runtime proposes for the work. */
   export let planId = '';
+  /** What the person typed into the id's field, also the empty text; `null` while it is untouched. */
+  export let typedId: string | null = null;
   export let idEditable = true;
   export let idFromTitle = false;
   export let title = '';
+  /** The title the runtime proposes, which a proposed id was made from; `null` where it is `title`. */
+  export let proposedTitle: string | null = null;
+  /**
+   * Whether the proposed id is the free one the runtime answered a refused id with: it was made
+   * from no title, so it is never said to come from one.
+   */
+  export let proposedIdFree = false;
   export let kind: 'plan' | 'epic' = 'plan';
   export let epicAutoStart: boolean | null = null;
   export let epicAutoStartOrigin: string | null = null;
@@ -34,6 +44,24 @@
    */
   $: titled = title.trim() !== '';
   $: titleMissing = !titled && recipe === null;
+  /**
+   * Whether the work's id is made from the title: the runtime does that wherever no id was typed
+   * (`create` without `plan_slug` or `epic_slug`).
+   */
+  $: idMadeFromTitle = idFromTitle && (typedId ?? '').trim() === '';
+  /** Whether the proposed id is the one the title in the field gives. */
+  $: proposalHolds =
+    !idFromTitle || (titled && (proposedTitle === null || title.trim() === proposedTitle.trim()));
+  /**
+   * The field never shows an id the work will not have: what was typed, else the proposed id while
+   * it holds, else nothing, because the runtime makes the id from the title that is sent.
+   */
+  $: idShown = typedId ?? (proposalHolds ? planId : '');
+  /**
+   * The hint stands only beside an id the title gives: not beside a typed one, not without a title,
+   * and not beside the free id of a refusal while that is what the field shows.
+   */
+  $: saysFromTitle = idMadeFromTitle && titled && !(proposedIdFree && proposalHolds);
   $: epicValuesShown =
     kind === 'epic' &&
     (epicAutoStart !== null || parallelizationScope !== null || overlapMaxFiles !== null);
@@ -123,11 +151,11 @@
 
     <TextField
       label={$t('start.ready.id')}
-      value={planId}
+      value={idShown}
       readonly={!idEditable}
       disabled={busy}
       mono
-      hint={idFromTitle && titled ? $t('start.ready.id_from_title') : undefined}
+      hint={saysFromTitle ? $t('start.ready.id_from_title') : undefined}
       testid="ready-id"
       oninput={(event) => onId(event.currentTarget.value)}
       onkeydown={handleKeyDown}

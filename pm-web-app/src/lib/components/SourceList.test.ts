@@ -6,6 +6,14 @@ import SourceList from './SourceList.svelte';
 import { messagesStore } from '../i18n';
 import { ruleOf, stylesheetOf } from '../test/stylesheet';
 import { source } from '../test/startFixtures';
+import SettingsPage from '../../routes/settings/+page.svelte';
+import { runtimeStore } from '../stores/runtime';
+import { makeRuntimeState } from '../test/runtimeState';
+
+// The page the credential link leads to mounts the dispatcher; the test reads what it decided.
+vi.mock('../views/AppRouter.svelte', async () => ({
+  default: (await import('../../test/fixtures/RouteStub.svelte')).default,
+}));
 
 /**
  * `SourceList` (components.adoc § Lists and rows): every source is a flat row with a 1px rule
@@ -165,6 +173,22 @@ describe('SourceList', () => {
         }),
       ).toHaveAttribute('href', '/settings?tab=credentials');
       expect(within(screen.getByTestId('source-src-issue-4')).queryByRole('link')).toBeNull();
+
+      // The link is followed by the router, which mounts the page of its path while the start is
+      // still the shown route: that page takes its address, so the credentials are what is shown.
+      runtimeStore.set(
+        makeRuntimeState({
+          isInitialized: true,
+          isPaired: true,
+          isOnboarded: true,
+          currentRoute: 'start',
+        }),
+      );
+      window.history.pushState(null, '', link.getAttribute('href'));
+      render(SettingsPage);
+
+      expect(get(runtimeStore).currentRoute).toBe('settings');
+      expect(get(runtimeStore).objectTab).toBe('credentials');
     });
 
     it('says each fact once: the reset time only in the cause, "untrusted" only where the text is (WR2-338)', () => {

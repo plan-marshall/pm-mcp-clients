@@ -72,17 +72,73 @@ describe('RecipeReadyView', () => {
     expect(document.getElementById(title.getAttribute('aria-describedby')!)).toHaveTextContent(
       'Give the plan a title',
     );
-    // The id is not from a title that does not exist.
+    // The id is not from a title that does not exist, and the placeholder of the runtime is no id
+    // the work will have: the field shows none.
     expect(screen.queryByText('← from the title')).toBeNull();
+    expect(screen.getByTestId('ready-id')).toHaveValue('');
   });
 
-  it('says where the id comes from once there is a title', () => {
+  // What the field shows is the id the work gets: the proposed one only beside the title it was
+  // made from, what the person typed, or nothing where the runtime makes it from the title sent.
+  it.each([
+    ['the proposed id beside the proposed title', 'Relay', null, true, 'relay', true],
+    ['no id beside a title that was changed', 'Relay, hardened', null, true, '', true],
+    [
+      'the id the person typed, and not as one from the title',
+      'Relay',
+      'my-relay',
+      true,
+      'my-relay',
+      false,
+    ],
+    ['no id once the typed one was emptied', 'Relay, hardened', '', true, '', true],
+    [
+      'the id that does not come from the title beside any title',
+      'Another',
+      null,
+      false,
+      'relay',
+      false,
+    ],
+  ])('shows %s', (_case, title, typedId, idFromTitle, shown, saysFromTitle) => {
     render(RecipeReadyView, {
-      props: { mode: 'ready', title: 'Relay', planId: 'relay', idFromTitle: true, kind: 'plan' },
+      props: {
+        mode: 'ready',
+        title,
+        proposedTitle: 'Relay',
+        planId: 'relay',
+        typedId,
+        idFromTitle,
+        kind: 'plan',
+      },
     });
 
-    expect(screen.getByText('← from the title')).toBeInTheDocument();
+    expect(screen.getByTestId('ready-id')).toHaveValue(shown);
+    expect(screen.queryAllByText('← from the title')).toHaveLength(saysFromTitle ? 1 : 0);
     expect(screen.queryByText('Give the plan a title')).toBeNull();
+  });
+
+  it('says of the free id of a refusal never that it is from the title, and says it again beside a changed title', async () => {
+    const props = {
+      mode: 'ready' as const,
+      title: 'Relay',
+      proposedTitle: 'Relay',
+      planId: 'relay-auth-2',
+      idFromTitle: true,
+      proposedIdFree: true,
+      kind: 'plan' as const,
+    };
+    const rendered = render(RecipeReadyView, { props });
+
+    // The runtime proposed this id because the typed one was taken: nothing made it from the title.
+    expect(screen.getByTestId('ready-id')).toHaveValue('relay-auth-2');
+    expect(screen.queryByText('← from the title')).toBeNull();
+
+    await rendered.rerender({ ...props, title: 'Relay, hardened' });
+
+    // Beside another title the free id is not the work's: the runtime makes one from that title.
+    expect(screen.getByTestId('ready-id')).toHaveValue('');
+    expect(screen.getByText('← from the title')).toBeInTheDocument();
   });
 
   it('shows how the epic starts its plans, how many at once and how many common files, together (WR2-175)', () => {

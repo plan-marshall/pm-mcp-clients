@@ -10,6 +10,7 @@ import { ClientError } from '../api/errors';
 import { navigateTo, runtimeStore, setChatOpen } from '../stores/runtime';
 import { resetChatStores } from '../chat/registry';
 import { ENTRY_REFRESH_EVENTS } from '../stores/refreshEvents';
+import { actSettled } from '../test/settled';
 import { makeRuntimeState } from '../test/runtimeState';
 import { messagesStore } from '../i18n';
 import { loadMessages } from '../../test/catalogue-fixture';
@@ -635,7 +636,7 @@ describe('StartView', () => {
         },
       );
 
-      it('asks before a typed reference is lost, and not once its form was left', async () => {
+      it('asks before a typed reference is lost, also behind "Not now", and not once it was emptied', async () => {
         arrangeOpen();
         render(StartView, { projectId: PROJECT, kind: 'plan' });
         await screen.findByTestId('source-list');
@@ -646,6 +647,13 @@ describe('StartView', () => {
         await fireEvent.click(
           within(screen.getByTestId('issue-panel')).getByRole('button', { name: 'Not now' }),
         );
+
+        // "Not now" closes the form and keeps its text behind the kind, as it does a description's.
+        await vi.waitFor(() => expect(screen.queryByTestId('issue-panel')).toBeNull());
+        expect(leavingAsks()).toBe(true);
+
+        await pickSource('issue');
+        await fireEvent.input(screen.getByTestId('issue-input'), { target: { value: '' } });
 
         await vi.waitFor(() => expect(leavingAsks()).toBe(false));
       });
@@ -2426,6 +2434,18 @@ describe('StartView', () => {
       await fireEvent.input(screen.getByTestId('ready-title'), { target: { value: 'Relay' } });
 
       expect(screen.getByTestId('ready-start')).not.toHaveAttribute('aria-disabled', 'true');
+      // The id the runtime stood in for a title is not the work's: the field shows none, and the
+      // start carries the title alone, from which the runtime makes the id.
+      expect(screen.getByTestId('ready-id')).toHaveValue('');
+      act.mockResolvedValue(
+        representation({
+          entry: entry({ state: 'start.committed', title: 'Relay', plan_id: 'relay' }),
+        }),
+      );
+
+      await fireEvent.click(screen.getByTestId('ready-start'));
+
+      expect(act).toHaveBeenCalledWith('ent-3f9a2c41', 'create', { title: 'Relay' });
     });
 
     it('starts the recipe by the one primary act of the ready step', async () => {
@@ -2801,6 +2821,18 @@ describe('the answer to a creation', () => {
     return act;
   }
 
+  /** The line that says an id comes from the title, wherever the page draws it. */
+  const FROM_TITLE = '← from the title';
+
+  /** @returns the hint of the id's field, which has to be there to be read */
+  function idHint(): HTMLElement {
+    const described = screen.getByTestId('ready-id').getAttribute('aria-describedby');
+    expect(described).toBeTruthy();
+    const hint = document.getElementById(described ?? '');
+    expect(hint).not.toBeNull();
+    return hint as HTMLElement;
+  }
+
   it('tells a plan whose edited id is taken as refused, on ② Ready with the free id, then starts it', async () => {
     const act = arrange(
       'plan',
@@ -2814,7 +2846,10 @@ describe('the answer to a creation', () => {
       }),
     );
     render(StartView, { projectId: PROJECT, kind: 'plan' });
-    await fireEvent.input(await screen.findByTestId('ready-id'), {
+    await screen.findByTestId('ready-id');
+    // The proposed id carries the line, in the hint of its field: what is asserted gone below.
+    expect(idHint()).toHaveTextContent(FROM_TITLE);
+    await fireEvent.input(screen.getByTestId('ready-id'), {
       target: { value: 'relay-auth' },
     });
 
@@ -2825,6 +2860,8 @@ describe('the answer to a creation', () => {
     );
     expect(screen.queryByTestId('start-started')).toBeNull();
     expect(screen.getByTestId('ready-id')).toHaveValue('relay-auth-2');
+    // The free id is the runtime's answer to a taken one: nothing made it from the title.
+    expect(screen.queryByText(FROM_TITLE)).toBeNull();
     expect(act).toHaveBeenLastCalledWith('ent-3f9a2c41', 'create', {
       title: 'Relay Hardening',
       plan_slug: 'relay-auth',
@@ -2834,10 +2871,235 @@ describe('the answer to a creation', () => {
 
     expect(await screen.findByTestId('started-title')).toHaveTextContent('Relay Hardening');
     expect(screen.queryByTestId('start-create-refused')).toBeNull();
+    // The refused id gave way to the runtime's free one, which nobody typed: it is not sent.
+    expect(act).toHaveBeenLastCalledWith('ent-3f9a2c41', 'create', { title: 'Relay Hardening' });
+  });
+
+  it('says of the free id never that it is from the title once a later answer dropped the cause, and says it of another proposal', async () => {
+    arrange('plan', refusedAnswer('plan'));
+    let announce: (event: string, data: unknown) => void = () => {};
+    vi.mocked(apiClient.subscribeEntryEvents).mockImplementation((_id, callback) => {
+      announce = callback as typeof announce;
+      return () => {};
+    });
+    /** The ready step as a later read answers it: without a cause, proposing `planId`. */
+    const later = (planId: string): ReturnType<typeof representation> =>
+      representation({
+        entry: entry({ state: 'start.ready', plan_id: planId }),
+        ready: { ...READY, plan_id: planId },
+      });
+    render(StartView, { projectId: PROJECT, kind: 'plan' });
+    const id = await screen.findByTestId('ready-id');
+    await fireEvent.input(id, { target: { value: 'relay-auth' } });
+    await fireEvent.click(screen.getByTestId('ready-start'));
+    await screen.findByTestId('start-create-refused');
+
+    // The runtime drops the cause with the next act and keeps proposing the free id.
+    vi.mocked(apiClient.getEntry).mockResolvedValue(later('relay-auth-2'));
+    announce(ENTRY_REFRESH_EVENTS[0], {});
+    await vi.waitFor(() => expect(screen.queryByTestId('start-create-refused')).toBeNull());
+
+    expect(id).toHaveValue('relay-auth-2');
+    expect(screen.queryByText(FROM_TITLE)).toBeNull();
+
+    // Another proposal is one the title gives again.
+    vi.mocked(apiClient.getEntry).mockResolvedValue(later('relay-hardening'));
+    announce(ENTRY_REFRESH_EVENTS[0], {});
+    await vi.waitFor(() => expect(id).toHaveValue('relay-hardening'));
+
+    expect(idHint()).toHaveTextContent(FROM_TITLE);
+    // The remembered id is forgotten: proposed once more by a later read, it is no refusal's.
+    vi.mocked(apiClient.getEntry).mockResolvedValue(later('relay-auth-2'));
+    announce(ENTRY_REFRESH_EVENTS[0], {});
+    await vi.waitFor(() => expect(id).toHaveValue('relay-auth-2'));
+    expect(idHint()).toHaveTextContent(FROM_TITLE);
+  });
+
+  it('keeps the free id without the line across a step back to the sources', async () => {
+    arrange('plan', refusedAnswer('plan'));
+    let announce: (event: string, data: unknown) => void = () => {};
+    vi.mocked(apiClient.subscribeEntryEvents).mockImplementation((_id, callback) => {
+      announce = callback as typeof announce;
+      return () => {};
+    });
+    render(StartView, { projectId: PROJECT, kind: 'plan' });
+    await fireEvent.input(await screen.findByTestId('ready-id'), {
+      target: { value: 'relay-auth' },
+    });
+    await fireEvent.click(screen.getByTestId('ready-start'));
+    await screen.findByTestId('start-create-refused');
+
+    // The step of the sources answers without a ready step, and proposes nothing.
+    vi.mocked(apiClient.getEntry).mockResolvedValue(sources());
+    announce(ENTRY_REFRESH_EVENTS[0], {});
+    await screen.findByTestId('start-sources-step');
+    // Back at ② the runtime proposes the free id again, now without the cause.
+    vi.mocked(apiClient.getEntry).mockResolvedValue(
+      representation({
+        entry: entry({ state: 'start.ready', plan_id: 'relay-auth-2' }),
+        ready: { ...READY, plan_id: 'relay-auth-2' },
+      }),
+    );
+    announce(ENTRY_REFRESH_EVENTS[0], {});
+
+    expect(await screen.findByTestId('ready-id')).toHaveValue('relay-auth-2');
+    expect(screen.getByTestId('ready-title')).toBeInTheDocument();
+    expect(screen.queryByText(FROM_TITLE)).toBeNull();
+  });
+
+  it('says of an id refused for another reason than a taken one still that it is from the title', async () => {
+    // A pointer that does not fit is answered with no free id: the id shown is the title's.
+    arrange(
+      'epic',
+      refusedAnswer('epic', 'epic_pointer_mismatch', {
+        key: 'start.commit_refused.epic_pointer_mismatch',
+      }),
+    );
+    render(StartView, { projectId: PROJECT, kind: 'epic' });
+    const id = await screen.findByTestId('ready-id');
+    await fireEvent.input(id, { target: { value: 'relay-auth' } });
+    await fireEvent.click(screen.getByTestId('ready-start'));
+    await screen.findByTestId('start-create-refused');
+
+    expect(id).toHaveValue('relay-auth-2');
+    expect(idHint()).toHaveTextContent(FROM_TITLE);
+  });
+
+  it('says of the id of another title that it is from the title, also where it reads as the free id did', async () => {
+    // The second creation is refused for a reason that concerns no id, under a title the person
+    // changed: its id is made from that title, though it reads as the free one did.
+    arrange(
+      'plan',
+      refusedAnswer('plan'),
+      representation({
+        entry: entry({ state: 'start.ready', title: 'Relay auth 2', plan_id: 'relay-auth-2' }),
+        ready: { ...READY, title: 'Relay auth 2', plan_id: 'relay-auth-2' },
+        commit_refused: {
+          reason: 'config_dirty',
+          detail: { key: 'start.commit_refused.config_dirty' },
+        },
+      }),
+    );
+    render(StartView, { projectId: PROJECT, kind: 'plan' });
+    const id = await screen.findByTestId('ready-id');
+    await fireEvent.input(id, { target: { value: 'relay-auth' } });
+    await fireEvent.click(screen.getByTestId('ready-start'));
+    const refused = await screen.findByTestId('start-create-refused');
+    expect(refused).toHaveTextContent('relay-auth-2 is free');
+    expect(screen.queryByText(FROM_TITLE)).toBeNull();
+
+    await fireEvent.input(screen.getByTestId('ready-title'), { target: { value: 'Relay auth 2' } });
+    await fireEvent.click(screen.getByTestId('ready-start'));
+    await vi.waitFor(() => expect(refused).toHaveTextContent('not committed'));
+
+    expect(id).toHaveValue('relay-auth-2');
+    expect(idHint()).toHaveTextContent(FROM_TITLE);
+  });
+
+  it('starts under no id of the title before, once the title was changed after a taken id', async () => {
+    const act = arrange(
+      'plan',
+      refusedAnswer('plan'),
+      representation({
+        entry: entry({
+          state: 'start.committed',
+          title: 'Relay, hardened',
+          plan_id: 'relay-hardened',
+        }),
+      }),
+    );
+    render(StartView, { projectId: PROJECT, kind: 'plan' });
+    const id = await screen.findByTestId('ready-id');
+    expect(idHint()).toHaveTextContent(FROM_TITLE);
+    await fireEvent.input(id, { target: { value: 'relay-auth' } });
+    await fireEvent.click(screen.getByTestId('ready-start'));
+    await screen.findByTestId('start-create-refused');
+    expect(id).toHaveValue('relay-auth-2');
+    expect(screen.queryByText(FROM_TITLE)).toBeNull();
+
+    await fireEvent.input(screen.getByTestId('ready-title'), {
+      target: { value: 'Relay, hardened' },
+    });
+
+    // The free id belonged to the title that was refused: beside another one the field is empty
+    // and the runtime makes the id from the title that is sent.
+    expect(id).toHaveValue('');
+    expect(idHint()).toHaveTextContent(FROM_TITLE);
+
+    await fireEvent.click(screen.getByTestId('ready-start'));
+
+    expect(await screen.findByTestId('started-title')).toHaveTextContent('Relay, hardened');
+    expect(act).toHaveBeenLastCalledWith('ent-3f9a2c41', 'create', { title: 'Relay, hardened' });
+  });
+
+  it('sends no id with a title typed over the proposed one, and shows none that is not used', async () => {
+    const act = arrange(
+      'plan',
+      representation({
+        entry: entry({ state: 'start.committed', title: 'Relay, hardened', plan_id: 'relay-x' }),
+      }),
+    );
+    render(StartView, { projectId: PROJECT, kind: 'plan' });
+    const id = await screen.findByTestId('ready-id');
+    const hint = (): string =>
+      document.getElementById(id.getAttribute('aria-describedby') ?? '')?.textContent ?? '';
+    expect(id).toHaveValue('relay-hardening');
+    expect(hint()).toContain('← from the title');
+
+    await fireEvent.input(screen.getByTestId('ready-title'), {
+      target: { value: 'Relay, hardened' },
+    });
+
+    // The proposed id was made from the proposed title: beside another title it is not the work's.
+    expect(id).toHaveValue('');
+    expect(hint()).toContain('← from the title');
+
+    await fireEvent.click(screen.getByTestId('ready-start'));
+
+    expect(act).toHaveBeenCalledWith('ent-3f9a2c41', 'create', { title: 'Relay, hardened' });
+  });
+
+  it('shows the proposed id again once the title is the proposed one again', async () => {
+    arrange('plan');
+    render(StartView, { projectId: PROJECT, kind: 'plan' });
+    const title = await screen.findByTestId('ready-title');
+    await fireEvent.input(title, { target: { value: 'Relay, hardened' } });
+    expect(screen.getByTestId('ready-id')).toHaveValue('');
+
+    await fireEvent.input(title, { target: { value: 'Relay Hardening' } });
+
+    expect(screen.getByTestId('ready-id')).toHaveValue('relay-hardening');
+  });
+
+  it('sends the id the person typed, and none once they emptied the field again', async () => {
+    const act = arrange(
+      'plan',
+      refusedAnswer('plan', 'config_dirty', { key: 'start.commit_refused.config_dirty' }),
+      representation({
+        entry: entry({ state: 'start.committed', title: 'Relay Hardening', plan_id: 'relay-x' }),
+      }),
+    );
+    render(StartView, { projectId: PROJECT, kind: 'plan' });
+    const id = await screen.findByTestId('ready-id');
+    await fireEvent.input(id, { target: { value: 'my-relay' } });
+    // A typed id is not one from the title.
+    expect(document.getElementById(id.getAttribute('aria-describedby') ?? '')).toBeNull();
+
+    await fireEvent.click(screen.getByTestId('ready-start'));
+
+    await screen.findByTestId('start-create-refused');
     expect(act).toHaveBeenLastCalledWith('ent-3f9a2c41', 'create', {
       title: 'Relay Hardening',
-      plan_slug: 'relay-auth-2',
+      plan_slug: 'my-relay',
     });
+
+    await fireEvent.input(id, { target: { value: '' } });
+    // The emptied field stays empty: the proposed id does not come back under the cursor.
+    expect(id).toHaveValue('');
+    await fireEvent.click(screen.getByTestId('ready-start'));
+
+    await screen.findByTestId('started-title');
+    expect(act).toHaveBeenLastCalledWith('ent-3f9a2c41', 'create', { title: 'Relay Hardening' });
   });
 
   it('keeps an epic whose creation is refused from its decomposition and sets no mark', async () => {
@@ -2852,9 +3114,9 @@ describe('the answer to a creation', () => {
     expect(await screen.findByTestId('start-create-refused')).toHaveTextContent(
       'the id relay-auth was taken meanwhile',
     );
+    // The proposed id was not typed: the runtime makes the epic's id itself, as it does a plan's.
     expect(act).toHaveBeenCalledWith('ent-3f9a2c41', 'create', {
       title: 'Relay Hardening',
-      epic_slug: 'relay-hardening',
       mark: { letters: 'RH', colour: 'tone:1' },
     });
     expect(screen.queryByTestId('started-decompose')).toBeNull();
@@ -2917,7 +3179,15 @@ describe('the answer to a creation', () => {
   });
 
   it('keeps the title typed when the id is taken', async () => {
-    arrange('plan', refusedAnswer('plan'));
+    // The refused answer proposes the free id for the title it was sent: the typed one.
+    const refused = refusedAnswer('plan');
+    arrange('plan', {
+      ...refused,
+      start: {
+        ...refused.start,
+        ready: { ...READY, title: 'Relay, once more', plan_id: 'relay-auth-2' },
+      },
+    });
     render(StartView, { projectId: PROJECT, kind: 'plan' });
     await fireEvent.input(await screen.findByTestId('ready-title'), {
       target: { value: 'Relay, once more' },
@@ -3447,5 +3717,938 @@ describe('the identity mark of an epic’s start', () => {
       await screen.findByTestId('start-action-error');
       expect(screen.getByTestId('description-input')).toHaveValue(TYPED);
     });
+  });
+});
+
+describe('nothing typed is passed over, and an act belongs to its entry (PLAN-UI3-26)', () => {
+  /** The ready step of a plan, as the runtime proposes it. */
+  const READY = {
+    title: 'Relay Hardening',
+    plan_id: 'relay-hardening',
+    id_editable: true,
+    id_from_title: true,
+    parameters: [],
+    landing: 'landing.pull-request',
+    landing_asked: false,
+  };
+
+  /** @returns the entry at ② Ready */
+  function atReady(): ReturnType<typeof representation> {
+    return representation({
+      entry: entry({ state: 'start.ready', sources: [source()] }),
+      ready: READY,
+    });
+  }
+
+  /** @returns whether leaving the page now is asked for first */
+  function leavingAsks(): boolean {
+    const leaving = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(leaving);
+    return leaving.defaultPrevented;
+  }
+
+  /** @returns a promise and the two ways to settle it, for an act whose answer the test holds */
+  function held<T>(): {
+    promise: Promise<T>;
+    answer: (value: T) => void;
+    fail: (e: Error) => void;
+  } {
+    let answer: (value: T) => void = () => {};
+    let fail: (e: Error) => void = () => {};
+    const promise = new Promise<T>((resolve, reject) => {
+      answer = resolve;
+      fail = reject;
+    });
+    return { promise, answer, fail };
+  }
+
+  /** The reference forms of the sources step: the kind, its field and its panel. */
+  const REFERENCE_FORMS = [
+    ['issue', 'issue-input', 'issue-panel'],
+    ['pull_request', 'pr-input', 'pr-panel'],
+  ] as const;
+
+  it.each(REFERENCE_FORMS)(
+    'asks before Continue goes on over a reference typed in the open form of a %s, and gives it up with the answer',
+    async (kind, input) => {
+      arrangeOpen(sources({ can_continue: true, sources: [source()] }));
+      const act = vi.spyOn(apiClient, 'actEntry').mockResolvedValue(atReady());
+      render(StartView, { projectId: PROJECT, kind: 'plan' });
+      await screen.findByTestId('source-list');
+      await pickSource(kind);
+      await fireEvent.input(screen.getByTestId(input), { target: { value: '#212' } });
+
+      await fireEvent.click(screen.getByTestId('source-continue'));
+
+      expect(await screen.findByTestId('unsaved-changes-dialog')).toHaveTextContent(
+        'Continue without what you typed?',
+      );
+      expect(act).not.toHaveBeenCalled();
+
+      await fireEvent.click(screen.getByTestId('confirm-dialog-confirm'));
+
+      await screen.findByTestId('ready-title');
+      expect(act).toHaveBeenCalledWith('ent-3f9a2c41', 'start', {});
+      // The person gave the reference up: ② holds nothing of ① that a start would pass over.
+      expect(leavingAsks()).toBe(false);
+    },
+  );
+
+  it.each(REFERENCE_FORMS)(
+    'counts the reference of a %s form closed by "Not now" as its text, as a description counts',
+    async (kind, input, panel) => {
+      arrangeOpen(sources({ can_continue: true, sources: [source()] }));
+      const act = vi.spyOn(apiClient, 'actEntry').mockResolvedValue(atReady());
+      render(StartView, { projectId: PROJECT, kind: 'plan' });
+      await screen.findByTestId('source-list');
+      await pickSource(kind);
+      await fireEvent.input(screen.getByTestId(input), { target: { value: '#212' } });
+
+      await fireEvent.click(
+        within(screen.getByTestId(panel)).getByRole('button', { name: 'Not now' }),
+      );
+
+      await vi.waitFor(() => expect(screen.queryByTestId(panel)).toBeNull());
+      expect(leavingAsks()).toBe(true);
+      await fireEvent.click(screen.getByTestId('source-continue'));
+      expect(await screen.findByTestId('unsaved-changes-dialog')).toBeInTheDocument();
+      expect(act).not.toHaveBeenCalled();
+      // The text waits behind its kind, where "Stay on this step" finds it again.
+      await fireEvent.click(screen.getByTestId('confirm-dialog-cancel'));
+      await pickSource(kind);
+      expect(screen.getByTestId(input)).toHaveValue('#212');
+    },
+  );
+
+  it('still asks about a kept description while the error block stands in place of the step', async () => {
+    arrangeOpen();
+    let endStream: () => void = () => {};
+    vi.spyOn(apiClient, 'subscribeEntryEvents').mockImplementation((_id, _onEvent, options) => {
+      endStream = () => options?.onEnd?.();
+      return () => {};
+    });
+    render(StartView, { entryId: 'ent-3f9a2c41' });
+    await screen.findByTestId('source-list');
+    await fireEvent.input(screen.getByTestId('description-input'), {
+      target: { value: 'Add a Codeberg provider' },
+    });
+    vi.mocked(apiClient.getEntry).mockRejectedValue(new ClientError('network_offline'));
+
+    endStream();
+
+    await screen.findByTestId('start-error');
+    expect(leavingAsks()).toBe(true);
+    // The text is kept behind the block: the read that succeeds shows it again.
+    vi.mocked(apiClient.getEntry).mockResolvedValue(sources());
+    await fireEvent.click(screen.getByTestId('start-gate-retry'));
+    expect(await screen.findByTestId('description-input')).toHaveValue('Add a Codeberg provider');
+  });
+
+  it('asks nothing after Abandon about a reason typed for accepting a source', async () => {
+    const flagged = sources({
+      kind_offers: offersFor('plan'),
+      sources: [
+        source({
+          source_id: 'src-pr-1',
+          kind: 'pull_request',
+          reference: 'https://github.com/plan-marshall/pm-mcp-clients/pull/214',
+          state: 'flagged',
+          trust: 'untrusted',
+          verdict: 'flagged',
+        }),
+      ],
+    });
+    arrangeOpen(flagged);
+    runtimeStore.set(makeRuntimeState({ currentRoute: 'start' }));
+    vi.spyOn(apiClient, 'actEntry').mockResolvedValue(flagged);
+    render(StartView, { projectId: PROJECT, kind: 'plan' });
+    await screen.findByTestId('source-list');
+    await fireEvent.click(await screen.findByTestId('accept-src-pr-1'));
+    await fireEvent.input(screen.getByTestId('accept-reason-src-pr-1'), {
+      target: { value: 'read as data' },
+    });
+    await vi.waitFor(() => expect(leavingAsks()).toBe(true));
+    await fireEvent.click(screen.getByRole('button', { name: 'More' }));
+    await fireEvent.click(await screen.findByTestId('action-abandon'));
+
+    const question = await screen.findByTestId('confirm-dialog');
+    await fireEvent.click(within(question).getByRole('button', { name: 'Abandon' }));
+
+    await vi.waitFor(() => expect(get(runtimeStore).currentRoute).toBe('projects'));
+    expect(screen.queryByTestId('unsaved-changes-dialog')).toBeNull();
+  });
+
+  it('asks before Start goes on over text of ① that is still not added at ②', async () => {
+    arrangeOpen();
+    let announce: (event: string, data: unknown) => void = () => {};
+    vi.spyOn(apiClient, 'subscribeEntryEvents').mockImplementation((_id, callback) => {
+      announce = callback as typeof announce;
+      return () => {};
+    });
+    const act = vi.spyOn(apiClient, 'actEntry').mockResolvedValue(
+      representation({
+        entry: entry({ state: 'start.committed', title: 'Relay Hardening', plan_id: 'relay-x' }),
+      }),
+    );
+    render(StartView, { projectId: PROJECT, kind: 'plan' });
+    await screen.findByTestId('source-list');
+    await fireEvent.input(screen.getByTestId('description-input'), {
+      target: { value: 'Add a Codeberg provider' },
+    });
+    // The step goes on from elsewhere, another device or the entry's chat: nobody was asked here.
+    vi.mocked(apiClient.getEntry).mockResolvedValue(atReady());
+    announce(ENTRY_REFRESH_EVENTS[0], {});
+    await screen.findByTestId('ready-title');
+
+    expect(leavingAsks()).toBe(true);
+    await fireEvent.click(screen.getByTestId('ready-start'));
+
+    expect(await screen.findByTestId('unsaved-changes-dialog')).toHaveTextContent(
+      'What you typed is not added yet. If you continue, it is lost.',
+    );
+    expect(act).not.toHaveBeenCalled();
+    await fireEvent.click(screen.getByTestId('confirm-dialog-cancel'));
+    await vi.waitFor(() => expect(screen.queryByTestId('unsaved-changes-dialog')).toBeNull());
+    expect(act).not.toHaveBeenCalled();
+
+    await fireEvent.click(screen.getByTestId('ready-start'));
+    await fireEvent.click(await screen.findByTestId('confirm-dialog-confirm'));
+
+    await screen.findByTestId('started-title');
+    expect(act).toHaveBeenCalledWith('ent-3f9a2c41', 'create', { title: 'Relay Hardening' });
+    // The work is started and the text was given up: leaving the started step asks nothing.
+    expect(leavingAsks()).toBe(false);
+  });
+
+  it('keeps the description that documents were picked over, and asks at Continue', async () => {
+    arrangeOpen(sources({ can_continue: true }));
+    vi.spyOn(apiClient, 'listProjectFiles').mockResolvedValue({
+      project_id: PROJECT,
+      root: 'checkout',
+      path: '',
+      entries: [{ name: 'pom.xml', path: 'pom.xml', directory: false, size: 100, readable: true }],
+      truncated: false,
+    } satisfies ConfinedFileList);
+    const documents = (state: 'checking' | 'copied'): ReturnType<typeof sources> =>
+      sources({
+        can_continue: state === 'copied',
+        sources: [
+          source({ source_id: 'src-docs-1', kind: 'documents', reference: 'pom.xml', state }),
+        ],
+      });
+    const act = vi
+      .spyOn(apiClient, 'actEntry')
+      .mockResolvedValueOnce(documents('checking'))
+      .mockResolvedValue(documents('copied'));
+    render(StartView, { projectId: PROJECT, kind: 'plan' });
+    await screen.findByTestId('source-list');
+    await fireEvent.input(screen.getByTestId('description-input'), {
+      target: { value: 'Add a Codeberg provider' },
+    });
+    await pickSource('documents');
+    await screen.findByTestId('confined-file-picker');
+    await fireEvent.click(screen.getByRole('checkbox', { name: 'pom.xml' }));
+    await fireEvent.click(screen.getByTestId('picker-add'));
+    // The documents wait for their answer, so the question takes the description's place.
+    await fireEvent.click(await screen.findByTestId('documents-add'));
+    await vi.waitFor(() => expect(screen.getByTestId('source-continue')).not.toBeDisabled());
+
+    await fireEvent.click(screen.getByTestId('source-continue'));
+
+    expect(await screen.findByTestId('unsaved-changes-dialog')).toBeInTheDocument();
+    expect(act).not.toHaveBeenCalledWith('ent-3f9a2c41', 'start', {});
+    await fireEvent.click(screen.getByTestId('confirm-dialog-cancel'));
+    await pickSource('description');
+    expect(screen.getByTestId('description-input')).toHaveValue('Add a Codeberg provider');
+  });
+
+  /** The reference forms whose add first waits for the read of the project's repository. */
+  const WAITING_REFERENCES = [
+    ['issue', 'issue-input', 'issue-submit', '#212', 'add_issue', 'issues/212'],
+    ['pull_request', 'pr-input', 'pr-submit', '#214', 'add_pull_request', 'pull/214'],
+  ] as const;
+
+  it.each(WAITING_REFERENCES)(
+    'holds Continue while the reference of a %s waits for the read of the project, and sends the reference then',
+    async (kind, input, submit, reference, link, path) => {
+      arrangeOpen(sources({ sources: [source()], can_continue: true }));
+      const explorer = held<ReturnType<typeof explorerWith>>();
+      vi.spyOn(apiClient, 'getProjectExplorer').mockReturnValue(explorer.promise);
+      const act = vi
+        .spyOn(apiClient, 'actEntry')
+        .mockResolvedValue(sources({ sources: [source()], can_continue: true }));
+      render(StartView, { projectId: PROJECT, kind: 'plan' });
+      await screen.findByTestId('source-list');
+      expect(screen.getByTestId('source-continue')).not.toBeDisabled();
+      await pickSource(kind);
+      await fireEvent.input(screen.getByTestId(input), { target: { value: reference } });
+
+      await fireEvent.click(screen.getByTestId(submit));
+
+      // The reference is on its way: the step does not go on over it, asked or not.
+      await vi.waitFor(() => expect(screen.getByTestId('source-continue')).toBeDisabled());
+      await fireEvent.click(screen.getByTestId('source-continue'));
+      explorer.answer(explorerWith('plan-marshall/pm-mcp-clients'));
+      await vi.waitFor(() =>
+        expect(act).toHaveBeenCalledWith('ent-3f9a2c41', link, {
+          reference: `https://github.com/plan-marshall/pm-mcp-clients/${path}`,
+        }),
+      );
+      expect(act.mock.calls.map(([, sent]) => sent)).toEqual([link]);
+      await vi.waitFor(() => expect(screen.getByTestId('source-continue')).not.toBeDisabled());
+    },
+  );
+
+  it.each(WAITING_REFERENCES)(
+    'holds Start while the reference of a %s still waits, on a step that went on from elsewhere',
+    async (kind, input, submit, reference, link) => {
+      arrangeOpen(sources({ sources: [source()] }));
+      let announce: (event: string, data: unknown) => void = () => {};
+      vi.mocked(apiClient.subscribeEntryEvents).mockImplementation((_id, callback) => {
+        announce = callback as typeof announce;
+        return () => {};
+      });
+      const explorer = held<ReturnType<typeof explorerWith>>();
+      vi.spyOn(apiClient, 'getProjectExplorer').mockReturnValue(explorer.promise);
+      const act = vi.spyOn(apiClient, 'actEntry').mockResolvedValue(atReady());
+      render(StartView, { projectId: PROJECT, kind: 'plan' });
+      await screen.findByTestId('source-list');
+      await pickSource(kind);
+      await fireEvent.input(screen.getByTestId(input), { target: { value: reference } });
+      await fireEvent.click(screen.getByTestId(submit));
+      // The other client went on to ② Ready meanwhile.
+      vi.mocked(apiClient.getEntry).mockResolvedValue(atReady());
+      announce(ENTRY_REFRESH_EVENTS[0], {});
+
+      const start = await screen.findByTestId('ready-start');
+
+      // Nothing is started over a reference that is neither sent nor given up.
+      expect(start).toBeDisabled();
+      await fireEvent.click(start);
+      explorer.answer(explorerWith('plan-marshall/pm-mcp-clients'));
+      await vi.waitFor(() => expect(act).toHaveBeenCalledTimes(1));
+      expect(act.mock.calls[0]?.[1]).toBe(link);
+      await vi.waitFor(() => expect(screen.getByTestId('ready-start')).not.toBeDisabled());
+    },
+  );
+
+  describe('an act of the entry that was shown before', () => {
+    /**
+     * Opens one entry, sends its description without an answer and addresses another entry.
+     *
+     * @returns the act of the first entry, to answer or fail
+     */
+    async function leaveAnActBehind(): Promise<ReturnType<typeof held<never>>> {
+      arrangeOpen();
+      const first = held<never>();
+      vi.spyOn(apiClient, 'actEntry').mockReturnValueOnce(first.promise);
+      const rendered = render(StartView, { projectId: PROJECT, kind: 'plan' });
+      await screen.findByTestId('source-list');
+      await fireEvent.input(screen.getByTestId('description-input'), {
+        target: { value: 'Typed for the first entry' },
+      });
+      await fireEvent.click(screen.getByTestId('description-add'));
+      vi.mocked(apiClient.getEntry).mockResolvedValue(sources({ entry_id: 'ent-other' }));
+      await rendered.rerender({ entryId: 'ent-other', projectId: null, kind: 'plan' });
+      await vi.waitFor(() => expect(screen.getByTestId('description-input')).toHaveValue(''));
+      return first;
+    }
+
+    it('does not hold the acts of the entry shown now, nor free them when it is answered', async () => {
+      const first = await leaveAnActBehind();
+      const second = held<never>();
+      const act = vi.mocked(apiClient.actEntry).mockReturnValueOnce(second.promise);
+
+      await fireEvent.input(screen.getByTestId('description-input'), {
+        target: { value: 'Typed for the other entry' },
+      });
+
+      // The act that is under way is the first entry's: the other entry's own act is free.
+      await vi.waitFor(() => expect(screen.getByTestId('description-add')).not.toBeDisabled());
+      await fireEvent.click(screen.getByTestId('description-add'));
+      await vi.waitFor(() =>
+        expect(act).toHaveBeenLastCalledWith('ent-other', 'add_description', {
+          text: 'Typed for the other entry',
+        }),
+      );
+      expect(screen.getByTestId('description-add')).toBeDisabled();
+
+      first.answer(sources({ sources: [source()] }) as never);
+      await actSettled(first.promise);
+
+      // The other entry's act is still under way: the first entry's answer frees nothing here.
+      expect(screen.getByTestId('description-add')).toBeDisabled();
+      second.answer(sources({ entry_id: 'ent-other', sources: [source()] }) as never);
+      await screen.findByTestId('source-src-1');
+    });
+
+    it('neither holds, frees nor fails the entry shown now from a start that still waited for its mark', async () => {
+      messagesStore.set(loadMessages('en'));
+      const epicReady = (id: string, title: string): ReturnType<typeof representation> => ({
+        ...representation({
+          entry: entry({ entry_id: id, kind: 'epic', state: 'start-epic.ready' }),
+          ready: { ...READY, title, id_editable: false },
+        }),
+        links: [
+          { id: 'back', rel: 'alt', method: 'POST', href: `/api/v1/entries/${id}/links/back` },
+        ],
+      });
+      arrangeOpen(epicReady('ent-3f9a2c41', 'Relay Hardening'));
+      vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue({
+        project_id: PROJECT,
+        display_name: PROJECT,
+        mark: { letters: 'CL', colour: 'indigo' },
+        epics: [],
+      } as never);
+      // The start of the first entry waits for the proposal of its mark, which is still read.
+      const firstProposal = held<{ letters: string; colour: string }>();
+      const secondProposal = held<{ letters: string; colour: string }>();
+      const proposal = vi
+        .spyOn(apiClient, 'getIdentityMarkProposal')
+        .mockReturnValueOnce(firstProposal.promise)
+        .mockReturnValue(secondProposal.promise);
+      const back = held<never>();
+      const act = vi.spyOn(apiClient, 'actEntry').mockReturnValue(back.promise);
+      const rendered = render(StartView, { projectId: PROJECT, kind: 'epic' });
+      await fireEvent.click(await screen.findByTestId('ready-start'));
+      await vi.waitFor(() => expect(screen.getByTestId('ready-start')).toBeDisabled());
+      vi.mocked(apiClient.getEntry).mockResolvedValue(epicReady('ent-other', 'Web Pairing'));
+
+      await rendered.rerender({ entryId: 'ent-other', projectId: null, kind: 'epic' });
+      await vi.waitFor(() => expect(screen.getByTestId('ready-title')).toHaveValue('Web Pairing'));
+
+      // The wait is the first entry's: the acts of the entry shown now are free.
+      expect(screen.getByTestId('ready-start')).not.toBeDisabled();
+      await fireEvent.click(screen.getByTestId('start-back'));
+      await vi.waitFor(() => expect(act).toHaveBeenCalledWith('ent-other', 'back', {}));
+      expect(screen.getByTestId('ready-start')).toBeDisabled();
+      await vi.waitFor(() => expect(proposal).toHaveBeenCalledTimes(2));
+      // The letters proposed for the entry shown now are no pair, which only a start would name.
+      secondProposal.answer({ letters: 'w', colour: 'tone:1' });
+      await vi.waitFor(() =>
+        expect(
+          within(screen.getByTestId('ready-mark-field')).getByRole('textbox', { name: 'Letters' }),
+        ).not.toHaveValue(''),
+      );
+
+      // The proposal the first entry's start waited for answers, with letters that are no pair.
+      firstProposal.answer({ letters: 'r', colour: 'tone:1' });
+      await actSettled(firstProposal.promise);
+
+      // The other entry's own act is still under way, and the first entry's start says nothing here.
+      expect(screen.getByTestId('ready-start')).toBeDisabled();
+      expect(screen.queryByText('Enter a letter, then a letter or a digit.')).toBeNull();
+      expect(act).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not write its failure onto the entry shown now', async () => {
+      const first = await leaveAnActBehind();
+      const read = vi.mocked(apiClient.getEntry);
+      read.mockClear();
+
+      first.fail(new ClientError('timeout'));
+      await actSettled(first.promise);
+
+      expect(screen.queryByTestId('start-action-error')).toBeNull();
+      // Nor does it read the other entry again for a failure that was not its own.
+      expect(read).not.toHaveBeenCalled();
+    });
+  });
+});
+
+/**
+ * The draft of an epic in the wizard says what holds (PLAN-UI3-26, deliverable 2): the checks after
+ * an accepted edit, the agreement beside a read, the chat's count, the error of a read and the
+ * words of an instruction.
+ */
+describe('the draft of an epic says what holds', () => {
+  const OVERLAP: EpicDecomposition['findings'][number] = {
+    severity: 'error',
+    rule: 'surface_overlap',
+    affected_plans: ['relay-cursor-order', 'relay-auth-v2'],
+    message: 'surface overlaps relay-auth-v2 (pm-api/src/cursor)',
+  };
+
+  /** A draft of two plans whose surfaces overlap unless `findings` says otherwise. */
+  function draft(overrides: Partial<EpicDecomposition> = {}): EpicDecomposition {
+    return {
+      epic_id: 'relay-hardening',
+      status: 'check',
+      revision: 1,
+      workstreams: [
+        {
+          id: 'WS-1',
+          name: 'Reconnect',
+          order: 1,
+          staged_plans: [
+            {
+              plan_id: 'relay-cursor-order',
+              title: 'relay-cursor-order',
+              expected_surface: ['pm-api/src/cursor'],
+              dependencies: [],
+              status: 'staged',
+            },
+            {
+              plan_id: 'relay-auth-v2',
+              title: 'relay-auth-v2',
+              objective: 'a token exchange',
+              expected_surface: ['pm-api/src/cursor'],
+              dependencies: [],
+              status: 'staged',
+            },
+          ],
+        },
+      ],
+      findings: [OVERLAP],
+      ...overrides,
+    };
+  }
+
+  /**
+   * @param cut a draft
+   * @param objective the objective its second plan reads after an edit
+   * @returns the draft with that objective, at the revision it had: an instruction keeps it
+   */
+  function edited(cut: EpicDecomposition, objective: string): EpicDecomposition {
+    return {
+      ...cut,
+      workstreams: cut.workstreams.map((workstream) => ({
+        ...workstream,
+        staged_plans: workstream.staged_plans.map((plan) =>
+          plan.plan_id === 'relay-auth-v2' ? { ...plan, objective } : plan,
+        ),
+      })),
+    };
+  }
+
+  /**
+   * Adopts the epic and opens its draft.
+   *
+   * @param first the draft the first read brings
+   * @param committed members the committed entry carries beyond its own
+   * @returns the spy of the read
+   */
+  async function openDraft(first: EpicDecomposition, committed: Record<string, unknown> = {}) {
+    arrangeOpen(
+      representation({
+        entry: entry({
+          kind: 'epic',
+          state: 'start-epic.adopt',
+          adoptable_epics: [{ epic_id: 'relay-hardening', title: 'Relay hardening' }],
+        }),
+      }),
+    );
+    vi.spyOn(apiClient, 'actEntry').mockResolvedValue(
+      representation({
+        entry: entry({
+          kind: 'epic',
+          state: 'start-epic.committed',
+          title: 'Relay hardening',
+          plan_id: 'relay-hardening',
+          ...committed,
+        }),
+      }),
+    );
+    const read = vi.spyOn(apiClient, 'getDecomposition').mockResolvedValue(first);
+    const rendered = render(StartView, { projectId: PROJECT, kind: 'epic' });
+    await fireEvent.click(await screen.findByTestId('adopt-relay-hardening'));
+    await fireEvent.click(await screen.findByTestId('started-decompose'));
+    await screen.findByTestId('decomposition-title');
+    return Object.assign(read, { rerender: rendered.rerender });
+  }
+
+  /** Types an instruction about the second plan and sends it. */
+  async function instructThePlan(words = 'the exchange belongs into pm-relay'): Promise<void> {
+    await fireEvent.click(await screen.findByTestId('plan-edit-relay-auth-v2'));
+    const field = within(screen.getByTestId('decomposition-instruction')).getByRole('textbox');
+    await fireEvent.input(field, { target: { value: words } });
+    await fireEvent.keyDown(field, { key: 'Enter' });
+  }
+
+  /** A request whose answer the test brings when it chooses. */
+  function held<T>(): {
+    request: () => Promise<T>;
+    sent: () => boolean;
+    answer: (value: T) => void;
+    fail: (error: Error) => void;
+  } {
+    let answer: ((value: T) => void) | undefined;
+    let fail: ((error: Error) => void) | undefined;
+    return {
+      request: () =>
+        new Promise<T>((resolve, reject) => {
+          answer = resolve;
+          fail = reject;
+        }),
+      sent: () => answer !== undefined,
+      answer: (value) => answer?.(value),
+      fail: (error) => fail?.(error),
+    };
+  }
+
+  describe('Accept of a read-back goes on to the checks', () => {
+    it('makes Agree possible without another act once an edit resolved the overlap', async () => {
+      await openDraft(draft());
+      expect(screen.getByTestId('agree-commit')).toHaveAttribute('aria-disabled', 'true');
+      // The answer of the instruction carries the findings of the draft before it: only a check
+      // says what holds of the edited draft.
+      vi.spyOn(apiClient, 'instructDecomposition').mockResolvedValue(
+        edited(draft({ status: 'read_back' }), 'the exchange belongs into pm-relay'),
+      );
+      const check = vi
+        .spyOn(apiClient, 'checkDecomposition')
+        .mockResolvedValue(
+          edited(draft({ status: 'review', findings: [] }), 'the exchange belongs into pm-relay'),
+        );
+      await instructThePlan();
+
+      await fireEvent.click(await screen.findByTestId('read-back-accept'));
+
+      await vi.waitFor(() =>
+        expect(screen.getByTestId('decomposition-checks')).toHaveTextContent('every check passes'),
+      );
+      expect(check).toHaveBeenCalledWith(PROJECT, 'relay-hardening');
+      expect(screen.getByTestId('agree-commit')).not.toHaveAttribute('aria-disabled', 'true');
+      expect(screen.queryByTestId('plan-conflict-relay-auth-v2')).toBeNull();
+    });
+
+    it('says before Agree that an edit caused an overlap', async () => {
+      const passing = draft({ findings: [] });
+      await openDraft(passing);
+      expect(screen.getByTestId('decomposition-checks')).toHaveTextContent('every check passes');
+      vi.spyOn(apiClient, 'instructDecomposition').mockResolvedValue(
+        edited({ ...passing, status: 'read_back' }, 'the exchange stays in pm-api'),
+      );
+      vi.spyOn(apiClient, 'checkDecomposition').mockResolvedValue(
+        edited(draft({ status: 'review' }), 'the exchange stays in pm-api'),
+      );
+      await instructThePlan('the exchange stays in pm-api');
+
+      await fireEvent.click(await screen.findByTestId('read-back-accept'));
+
+      await vi.waitFor(() =>
+        expect(screen.getByTestId('decomposition-checks')).toHaveTextContent('1 check fails'),
+      );
+      expect(screen.getByTestId('plan-conflict-relay-auth-v2')).toHaveTextContent(
+        'surface overlaps relay-cursor-order',
+      );
+      expect(screen.getByTestId('agree-commit')).toHaveAttribute('aria-disabled', 'true');
+    });
+
+    it('closes the read-back and says why where the check could not be run', async () => {
+      await openDraft(draft());
+      vi.spyOn(apiClient, 'instructDecomposition').mockResolvedValue(
+        edited(draft({ status: 'read_back' }), 'the exchange belongs into pm-relay'),
+      );
+      vi.spyOn(apiClient, 'checkDecomposition').mockRejectedValue(new ClientError('timeout'));
+      await instructThePlan();
+
+      await fireEvent.click(await screen.findByTestId('read-back-accept'));
+
+      expect(await screen.findByTestId('decomposition-error')).toHaveTextContent(
+        'if it keeps taking this long',
+      );
+      expect(screen.queryByTestId('decomposition-read-back')).toBeNull();
+      await vi.waitFor(() => expect(screen.getByTestId('decomposition-add')).toBeEnabled());
+    });
+  });
+
+  describe('Agree while a read is under way', () => {
+    /**
+     * Agrees to an edited, passing draft while a read of it is under way: the read answers first
+     * and is shown, so nothing orders the check, which was sent before that answer, against it.
+     *
+     * @param readBrings what the read answers, from the draft that was agreed to
+     * @returns the spy of the commit
+     */
+    async function agreeWhileAReadAnswers(
+      readBrings: (agreedTo: EpicDecomposition) => EpicDecomposition,
+    ) {
+      const read = await openDraft(draft({ findings: [] }));
+      const agreedTo = edited(draft({ findings: [] }), 'the exchange belongs into pm-relay');
+      vi.spyOn(apiClient, 'instructDecomposition').mockResolvedValue(agreedTo);
+      await instructThePlan();
+      await screen.findByTestId('read-back-accept');
+      // Close reads the draft again; that read is still under way when the person agrees.
+      const reading = held<EpicDecomposition>();
+      read.mockImplementationOnce(reading.request);
+      await fireEvent.click(screen.getByTestId('read-back-discard'));
+      await vi.waitFor(() => expect(reading.sent()).toBe(true));
+      const checking = held<EpicDecomposition>();
+      vi.spyOn(apiClient, 'checkDecomposition').mockImplementation(checking.request);
+      const commit = vi
+        .spyOn(apiClient, 'commitDecomposition')
+        .mockResolvedValue(undefined as never);
+
+      await fireEvent.click(screen.getByTestId('agree-commit'));
+      await vi.waitFor(() => expect(checking.sent()).toBe(true));
+      const shown = readBrings(agreedTo);
+      reading.answer(shown);
+      await vi.waitFor(() =>
+        expect(screen.getByTestId('plan-details-relay-auth-v2')).toHaveTextContent(
+          shown.workstreams[0]!.staged_plans[1]!.objective ?? '',
+        ),
+      );
+      read.mockResolvedValue(shown);
+      const readsBefore = read.mock.calls.length;
+      checking.answer(agreedTo);
+      // The page keeps what it shows and reads again, whatever it commits.
+      await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(readsBefore + 1));
+      return commit;
+    }
+
+    it('commits the draft where the read brought the plans that were agreed to', async () => {
+      const commit = await agreeWhileAReadAnswers((agreedTo) => ({ ...agreedTo }));
+
+      expect(await screen.findByTestId('decomposition-committed')).toBeInTheDocument();
+      expect(commit).toHaveBeenCalledTimes(1);
+      expect(screen.queryByTestId('decomposition-agree-changed')).toBeNull();
+    });
+
+    it('commits nothing and says so where the read brought other plans', async () => {
+      const commit = await agreeWhileAReadAnswers((agreedTo) => edited(agreedTo, 'two exchanges'));
+
+      expect(await screen.findByTestId('decomposition-agree-changed')).toHaveTextContent(
+        'The draft changed while you agreed. Read it and agree again.',
+      );
+      expect(commit).not.toHaveBeenCalled();
+      expect(screen.queryByTestId('decomposition-committed')).toBeNull();
+    });
+  });
+
+  it('counts on the draft’s chat act no reply of the entry’s chat', async () => {
+    localStorage.clear();
+    resetChatStores();
+    window.history.replaceState({}, '', '/start');
+    runtimeStore.set(makeRuntimeState({ currentRoute: 'start', chatOpen: false }));
+    vi.spyOn(apiClient, 'subscribePathEvents').mockReturnValue(() => {});
+    const request = vi.spyOn(apiClient, 'request').mockResolvedValue({
+      id: 'C-0001',
+      subject: { kind: 'entry', id: 'ent-3f9a2c41' },
+      role: { name: 'refine', model: 'sonnet' },
+      scope: 'entry',
+      state: 'chat.turn',
+      context: { knows: [], as_of: '2026-12-29T10:00:00Z' },
+      turns: [],
+      proposal: null,
+      before: null,
+    } as never);
+    arrangeOpen(
+      representation({
+        entry: entry({
+          kind: 'epic',
+          state: 'start-epic.sources',
+          chat_available: true,
+          chat_disabled_reason: null,
+        }),
+      }),
+    );
+    vi.spyOn(apiClient, 'actEntry').mockResolvedValue(
+      representation({
+        entry: entry({
+          kind: 'epic',
+          state: 'start-epic.committed',
+          title: 'Relay hardening',
+          plan_id: 'relay-hardening',
+          chat_available: true,
+          chat_disabled_reason: null,
+        }),
+      }),
+    );
+    vi.spyOn(apiClient, 'getDecomposition').mockResolvedValue(draft({ findings: [] }));
+    render(StartView, { projectId: PROJECT, kind: 'epic' });
+    await screen.findByTestId('source-chat');
+    // The entry's chat is opened and hidden again, and a reply arrives while it is hidden.
+    setChatOpen(true);
+    await vi.waitFor(() =>
+      expect(request.mock.calls.some(([, address]) => String(address).includes('/entries/'))).toBe(
+        true,
+      ),
+    );
+    await screen.findByTestId('chat');
+    setChatOpen(false);
+    await vi.waitFor(() => expect(screen.queryByTestId('chat')).toBeNull());
+    const emit = vi.mocked(apiClient.subscribePathEvents).mock.calls.at(-1)?.[1] as (
+      event: string,
+      data: unknown,
+    ) => void;
+    emit('chat.turn.completed', {
+      chat_id: 'C-0001',
+      turn_id: 'T-9002',
+      kind: 'message',
+      status: 'complete',
+      untrusted: false,
+      text: 'A reply of the entry’s chat.',
+    });
+    // The entry's chat did count it: the reply is one the page holds when the draft is shown.
+    await vi.waitFor(() =>
+      expect(
+        within(screen.getByTestId('source-chat')).getByTestId('count-badge'),
+      ).toHaveTextContent('1'),
+    );
+    // The epic is started from this step, which shows its draft.
+    await fireEvent.input(screen.getByTestId('description-input'), {
+      target: { value: 'Harden the relay' },
+    });
+    await fireEvent.click(screen.getByTestId('description-add'));
+
+    await fireEvent.click(await screen.findByTestId('started-decompose'));
+    await screen.findByTestId('decomposition-title');
+    await actSettled();
+
+    // The draft's chat was never opened: no reply of it can have arrived.
+    expect(
+      within(screen.getByTestId('decomposition-chat')).queryByTestId('count-badge'),
+    ).toBeNull();
+  });
+
+  it('takes the error of a read away once an act that answered after it brought the draft', async () => {
+    const read = await openDraft(draft());
+    const instruct = vi
+      .spyOn(apiClient, 'instructDecomposition')
+      .mockResolvedValueOnce(edited(draft(), 'the exchange belongs into pm-relay'));
+    await instructThePlan();
+    await screen.findByTestId('read-back-accept');
+    const reading = held<EpicDecomposition>();
+    read.mockImplementationOnce(reading.request);
+    await fireEvent.click(screen.getByTestId('read-back-discard'));
+    await vi.waitFor(() => expect(reading.sent()).toBe(true));
+    // A new draft is asked for while the read is under way; the read fails before it is answered.
+    const drafting = held<EpicDecomposition>();
+    instruct.mockImplementationOnce(drafting.request);
+    await fireEvent.click(screen.getByTestId('decomposition-draft-again'));
+    const field = within(screen.getByTestId('draft-again-panel')).getByRole('textbox');
+    await fireEvent.input(field, { target: { value: 'cut it by module' } });
+    await fireEvent.keyDown(field, { key: 'Enter' });
+    await vi.waitFor(() => expect(drafting.sent()).toBe(true));
+    reading.fail(new ClientError('timeout'));
+    expect(await screen.findByTestId('decomposition-error')).toHaveTextContent(
+      'if it keeps taking this long',
+    );
+
+    drafting.answer(edited(draft({ revision: 2, findings: [] }), 'one exchange per module'));
+
+    // The draft the act brought is newer than the read that failed.
+    await screen.findByTestId('decomposition-read-back');
+    expect(screen.queryByTestId('decomposition-error')).toBeNull();
+  });
+
+  describe('an act of the entry before that is answered late', () => {
+    /**
+     * Leaves the entry whose act is under way for another one, and agrees to that one's draft with
+     * the check held open: the acts of the other entry are held for its own act.
+     *
+     * @param read the read of the first entry's draft, with the way to address another entry
+     * @returns the check of the other entry, still under way
+     */
+    async function agreeOnAnotherEntry(read: Awaited<ReturnType<typeof openDraft>>) {
+      vi.mocked(apiClient.getEntry).mockResolvedValue(
+        representation({
+          entry: entry({
+            entry_id: 'ent-other',
+            kind: 'epic',
+            state: 'start-epic.committed',
+            title: 'Web Pairing',
+            plan_id: 'web-pairing',
+          }),
+        }),
+      );
+      read.mockResolvedValue(draft({ epic_id: 'web-pairing', findings: [] }));
+      await read.rerender({ entryId: 'ent-other', projectId: null, kind: 'epic' });
+      await vi.waitFor(() =>
+        expect(screen.getByTestId('started-title')).toHaveTextContent('Web Pairing'),
+      );
+      await fireEvent.click(screen.getByTestId('started-decompose'));
+      await vi.waitFor(() =>
+        expect(screen.getByTestId('decomposition-title')).toHaveTextContent('web-pairing'),
+      );
+      const checking = held<EpicDecomposition>();
+      vi.spyOn(apiClient, 'checkDecomposition').mockImplementation(checking.request);
+      await fireEvent.click(screen.getByTestId('agree-commit'));
+      await vi.waitFor(() => expect(checking.sent()).toBe(true));
+      expect(screen.getByTestId('decomposition-add')).toBeDisabled();
+      return checking;
+    }
+
+    it.each([
+      {
+        name: 'an instruction that is taken',
+        answer: (act: ReturnType<typeof held<EpicDecomposition>>) =>
+          act.answer(edited(draft(), 'the exchange belongs into pm-relay')),
+      },
+      {
+        name: 'an instruction that is refused',
+        answer: (act: ReturnType<typeof held<EpicDecomposition>>) =>
+          act.fail(new ClientError('timeout')),
+      },
+    ])(
+      'neither frees the acts of the entry shown now nor says its failure there: $name',
+      async ({ answer }) => {
+        const read = await openDraft(draft());
+        const instructing = held<EpicDecomposition>();
+        const instruct = vi
+          .spyOn(apiClient, 'instructDecomposition')
+          .mockImplementation(instructing.request);
+        await instructThePlan();
+        await vi.waitFor(() => expect(instructing.sent()).toBe(true));
+        await agreeOnAnotherEntry(read);
+
+        answer(instructing);
+        await actSettled(instruct.mock.results.at(-1)?.value);
+
+        // The check of the entry shown now is still under way: its acts stay held.
+        expect(screen.getByTestId('decomposition-add')).toBeDisabled();
+        expect(screen.queryByTestId('decomposition-error')).toBeNull();
+        expect(screen.queryByTestId('decomposition-read-back')).toBeNull();
+      },
+    );
+
+    it('does not free the acts of the entry shown now when the agreement of the entry before is answered', async () => {
+      const read = await openDraft(draft({ findings: [] }));
+      const first = held<EpicDecomposition>();
+      const check = vi.spyOn(apiClient, 'checkDecomposition').mockImplementation(first.request);
+      await fireEvent.click(screen.getByTestId('agree-commit'));
+      await vi.waitFor(() => expect(first.sent()).toBe(true));
+      await agreeOnAnotherEntry(read);
+
+      first.answer(draft({ findings: [] }));
+      await actSettled(check.mock.results[0]?.value);
+
+      expect(screen.getByTestId('decomposition-add')).toBeDisabled();
+      expect(screen.queryByTestId('decomposition-committed')).toBeNull();
+    });
+
+    it('does not free the acts of the entry shown now when the check of an accepted read-back of the entry before is answered', async () => {
+      const read = await openDraft(draft());
+      vi.spyOn(apiClient, 'instructDecomposition').mockResolvedValue(
+        edited(draft(), 'the exchange belongs into pm-relay'),
+      );
+      await instructThePlan();
+      const first = held<EpicDecomposition>();
+      const check = vi.spyOn(apiClient, 'checkDecomposition').mockImplementation(first.request);
+      await fireEvent.click(await screen.findByTestId('read-back-accept'));
+      await vi.waitFor(() => expect(first.sent()).toBe(true));
+      await agreeOnAnotherEntry(read);
+
+      first.fail(new ClientError('timeout'));
+      await actSettled(check.mock.results[0]?.value);
+
+      expect(screen.getByTestId('decomposition-add')).toBeDisabled();
+      expect(screen.queryByTestId('decomposition-error')).toBeNull();
+    });
+  });
+
+  it('keeps the form and the words of an instruction the runtime refused', async () => {
+    await openDraft(draft());
+    vi.spyOn(apiClient, 'instructDecomposition').mockRejectedValue(new ClientError('timeout'));
+
+    await instructThePlan('the exchange belongs into pm-relay');
+
+    expect(await screen.findByTestId('decomposition-error')).toHaveTextContent(
+      'if it keeps taking this long',
+    );
+    expect(
+      within(screen.getByTestId('decomposition-instruction')).getByRole('textbox'),
+    ).toHaveValue('the exchange belongs into pm-relay');
   });
 });
