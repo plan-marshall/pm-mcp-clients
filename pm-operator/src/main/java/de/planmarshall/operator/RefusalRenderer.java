@@ -11,6 +11,7 @@ package de.planmarshall.operator;
 
 import java.io.PrintWriter;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -245,7 +246,7 @@ public final class RefusalRenderer {
      * @param params  the placeholder arguments of the texts
      */
     public static void renderParts(PrintWriter out, OperatorContext context, String key, Map<String, ?> params) {
-        printLines(out, here(context, partLines(context.locale(), key, params)), OperatorStyle.of(context));
+        printLines(out, here(context, partLines(context.locale(), key, params), texts(params)), OperatorStyle.of(context));
     }
 
     /**
@@ -267,7 +268,7 @@ public final class RefusalRenderer {
         if (MessageCatalogue.hasKey(locale, fixKey)) {
             lines.add(GLYPH_FIX + MessageCatalogue.format(locale, fixKey, clean));
         }
-        printLines(err, here(context, lines), OperatorStyle.of(context));
+        printLines(err, here(context, lines, texts(params)), OperatorStyle.of(context));
     }
 
     /**
@@ -286,8 +287,29 @@ public final class RefusalRenderer {
         return line.startsWith(GLYPH_REFUSED) ? line : GLYPH_REFUSED + line;
     }
 
-    private static List<String> here(OperatorContext context, List<String> lines) {
-        return lines.stream().map(line -> CommandWords.here(context, line)).toList();
+    /**
+     * @param values what the lines were given: the commands of the catalogue are written for the
+     *               place the person is in, a value stays as it came
+     */
+    private static List<String> here(OperatorContext context, List<String> lines, Collection<String> values) {
+        return lines.stream().map(line -> CommandWords.here(context, line, values)).toList();
+    }
+
+    /** @return the texts among the values, as a line holds them */
+    private static List<String> texts(Map<String, ?> values) {
+        return sanitized(values).values().stream().filter(String.class::isInstance).map(String.class::cast).toList();
+    }
+
+    /** @return what the operator typed and what the runtime said, as the lines of the refusal hold them */
+    private static List<String> valuesOf(OperatorRefusedException exception) {
+        var values = new ArrayList<>(texts(exception.subjectParams()));
+        values.addAll(texts(exception.arguments()));
+        var message = exception.serverMessage();
+        if (message != null) {
+            values.add(message);
+            values.add(TerminalSanitizer.sanitizeLine(message).strip());
+        }
+        return values;
     }
 
     /** Prints the lines of one refusal: the title line in the danger role, every other line plain. */
@@ -358,7 +380,8 @@ public final class RefusalRenderer {
      * @param exception the refusal
      */
     public static void render(PrintWriter out, OperatorContext context, OperatorRefusedException exception) {
-        printLines(out, here(context, linesOf(context.locale(), exception)), OperatorStyle.of(context));
+        printLines(out, here(context, linesOf(context.locale(), exception), valuesOf(exception)),
+                            OperatorStyle.of(context));
     }
 
     /**

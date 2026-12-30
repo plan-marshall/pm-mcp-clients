@@ -207,7 +207,8 @@ final class WorkActionDialogue {
     static int landing(OperatorContext context, PrintWriter out, String projectId, String unit, String action)
                         throws IOException {
         var prompt = new StartPrompt(context, out, context.clientEnvironment().locale(), false);
-        var dialogue = new WorkActionDialogue(context, prompt, PLAN, unit, Answers.NONE);
+        // A landing beside the plans is neither a plan nor an epic: its refusal is thrown as the runtime sent it.
+        var dialogue = new WorkActionDialogue(context, prompt, LANDING, unit, Answers.NONE);
         return dialogue.guarded(action, () -> dialogue.sendLanding(projectId, unit, action));
     }
 

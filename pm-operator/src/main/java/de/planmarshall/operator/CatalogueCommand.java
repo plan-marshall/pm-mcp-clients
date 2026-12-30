@@ -232,17 +232,16 @@ public final class CatalogueCommand implements Callable<Integer> {
         return 0;
     }
 
+    /** A wrong count of arguments is a usage error, refused before the operator is checked. */
     private void requireArgs(String locale, int expected, String actionName) {
         if (args.size() != expected) {
-            // A wrong number of arguments is a wrong line: the usage exit code, 2.
-            throw new CommandLine.ParameterException(spec.commandLine(), MessageCatalogue.format(locale,
-                                ARGUMENTS_KEY, Map.of(KEY_ACTION, actionName)));
+            throw Usage.refuse(spec, locale, ARGUMENTS_KEY, Map.of(KEY_ACTION, actionName));
         }
     }
 
     private int set(String locale, PrintWriter out, PrintWriter err) throws IOException {
-        context.gate().verify();
         requireArgs(locale, 3, SET);
+        context.gate().verify();
         var key = args.get(0);
         var member = args.get(1);
         var value = args.get(2);
@@ -276,8 +275,8 @@ public final class CatalogueCommand implements Callable<Integer> {
     }
 
     private int unset(String locale, PrintWriter out, PrintWriter err) throws IOException {
-        context.gate().verify();
         requireArgs(locale, 2, UNSET);
+        context.gate().verify();
         var key = args.get(0);
         var member = args.get(1);
         var current = fetchShow(catalogue, project);
@@ -296,8 +295,8 @@ public final class CatalogueCommand implements Callable<Integer> {
     }
 
     private int switchRecord(String locale, PrintWriter out, PrintWriter err, boolean enabled) throws IOException {
-        context.gate().verify();
         requireArgs(locale, 1, enabled ? ENABLE : DISABLE);
+        context.gate().verify();
         var key = args.get(0);
         var current = fetchShow(catalogue, project);
         var revision = current.recordFor(key).map(RecordView::revision).orElse(0L);

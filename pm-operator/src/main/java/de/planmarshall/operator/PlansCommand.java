@@ -32,6 +32,7 @@ import de.planmarshall.api.runtime.RuntimeClient;
 import de.planmarshall.api.runtime.RuntimeRecord;
 import de.planmarshall.api.runtime.RuntimeUnavailableException;
 import de.planmarshall.operator.overview.OverviewFullScreenApp;
+import de.planmarshall.operator.tui.FullScreenAvailability;
 import de.planmarshall.operator.tui.TuiLayout;
 import de.planmarshall.operator.tui.TuiScreenDriver;
 
@@ -134,18 +135,20 @@ public final class PlansCommand implements Callable<Integer> {
         }
 
         try {
-            var availability = terminal == null ? null
+            // A terminal that cannot be opened is no terminal to draw on: the tree is printed with that reason.
+            var availability = terminal == null
+                                ? FullScreenAvailability.refused(FullScreenAvailability.Reason.NON_INTERACTIVE)
                                 : TuiScreenDriver.availability(context, terminal,
                                 TuiLayout.needed(TuiLayout.View.OVERVIEW));
-            boolean canOpen = !json && availability != null && availability.available();
+            boolean canOpen = !json && terminal != null && availability.available();
 
             if (canOpen) {
                 return runFullScreenApp(out, terminal);
             }
 
-            if (!json && availability != null) {
+            if (!json) {
                 TuiScreenDriver.printUnavailable(context, spec.commandLine().getErr(), availability,
-                                    TuiLayout.View.OVERVIEW, terminal.getColumns());
+                                    TuiLayout.View.OVERVIEW, terminal == null ? 0 : terminal.getColumns());
             }
             return delegateToStatus();
         } finally {

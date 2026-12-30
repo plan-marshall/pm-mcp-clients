@@ -1705,7 +1705,7 @@ public final class ConfigCommand implements Callable<Integer> {
                 if (defaults || set != null || reset != null || resetAll) {
                     return exclusive(context, spec.commandLine().getErr());
                 }
-                return PlanSettingsDialogue.run(context, ActionSupport.prompt(context, spec, false), plan, ROLES);
+                return PlanSettingsDialogue.run(context, ActionSupport.prompt(context, spec, noInput), plan, ROLES);
             }
             var facts = new LinkedHashMap<String, String>();
             if (defaults) facts.put("defaults", "true");
@@ -1797,7 +1797,7 @@ public final class ConfigCommand implements Callable<Integer> {
                 if (use != null || without != null || verify) {
                     return exclusive(context, spec.commandLine().getErr());
                 }
-                return PlanSettingsDialogue.run(context, ActionSupport.prompt(context, spec, false), plan, PROVIDERS);
+                return PlanSettingsDialogue.run(context, ActionSupport.prompt(context, spec, noInput), plan, PROVIDERS);
             }
             var facts = new LinkedHashMap<String, String>();
             if (use != null && !use.isEmpty()) facts.put("use", String.join(",", use));
@@ -1860,7 +1860,7 @@ public final class ConfigCommand implements Callable<Integer> {
                 if (landing != null || method != null || asking != null || posture != null || yes) {
                     return exclusive(context, spec.commandLine().getErr());
                 }
-                return PlanSettingsDialogue.run(context, ActionSupport.prompt(context, spec, false), plan, PLAN_DEFAULTS);
+                return PlanSettingsDialogue.run(context, ActionSupport.prompt(context, spec, noInput), plan, PLAN_DEFAULTS);
             }
             var facts = new LinkedHashMap<String, String>();
             if (landing != null) facts.put("landing", landing);
@@ -1979,6 +1979,10 @@ public final class ConfigCommand implements Callable<Integer> {
                                 Map.of("step", consentStep(locale, consent.kind()))));
             out.println(MessageCatalogue.format(locale, "operator.consents.withdraw_consequence", Map.of()));
             out.flush();
+            if (!yes && noInput) {
+                // Nothing may be asked, and only --yes answers a confirmation (03-dialogues.adoc#no-input).
+                return needsYes(out, locale);
+            }
             if (!yes && context.isInteractiveTerminal() && !confirmWithdraw(out, locale)) {
                 return 0;
             }
@@ -2144,7 +2148,11 @@ public final class ConfigCommand implements Callable<Integer> {
                     return 0;
                 }
             }
-            if (!yes && !noInput && context.isInteractiveTerminal() && !confirmApply(out, locale, chosen)) {
+            if (!yes && noInput) {
+                // --mode answers the mode, not its confirmation: only --yes does (03-dialogues.adoc#no-input).
+                return needsYes(out, locale);
+            }
+            if (!yes && context.isInteractiveTerminal() && !confirmApply(out, locale, chosen)) {
                 out.println(MessageCatalogue.format(locale, "operator.config.documents_unchanged", Map.of()));
                 out.flush();
                 return 0;
@@ -2257,6 +2265,18 @@ public final class ConfigCommand implements Callable<Integer> {
         private boolean confirmRetry(String locale) throws IOException {
             return applyAgain(context, spec.commandLine().getOut(), locale);
         }
+    }
+
+    /**
+     * Ends a run that may ask nothing at a confirmation the line did not give.
+     *
+     * @param out the verb's output
+     * @return the exit code of a run that stopped at a choice
+     */
+    private static int needsYes(PrintWriter out, String locale) {
+        out.println(MessageCatalogue.format(locale, "operator.common.needs_choice", Map.of("option", "--yes")));
+        out.flush();
+        return StartPrompt.EXIT_NOT_FINISHED;
     }
 
     /**
