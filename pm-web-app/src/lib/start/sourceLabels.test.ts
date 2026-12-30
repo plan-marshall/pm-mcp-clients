@@ -166,6 +166,32 @@ describe('reading an issue or pull-request reference', () => {
     );
     expect(remoteInfo('')).toBeNull();
   });
+
+  it.each([
+    ['https://gitlab.com/group/sub/project.git'],
+    ['git@gitlab.com:group/sub/project.git'],
+    ['ssh://git@gitlab.com/group/sub/deeper/project.git'],
+  ])('reads every group of the GitLab remote %s, as a reference of it is read', (remote) => {
+    const info = remoteInfo(remote);
+
+    expect(info?.forge).toBe('GitLab');
+    expect(info?.baseUrl).toBe('https://gitlab.com');
+    // The repository a bare number is built on is the one the built address reads back as.
+    const built = readForgeReference('7', 'issue', info?.repository, info?.forge, info?.baseUrl);
+    expect(info?.repository).toBe(
+      remote.includes('deeper') ? 'group/sub/deeper/project' : 'group/sub/project',
+    );
+    expect(built?.url).toBe(`https://gitlab.com/${info?.repository}/issues/7`);
+    expect(readForgeReference(built?.url ?? '', 'issue')?.repository).toBe(info?.repository);
+  });
+
+  it.each([
+    ['ssh://git@codeberg.org/forgejo/forgejo.git', 'https://codeberg.org'],
+    ['ssh://git@github.com:22/plan-marshall/pm-mcp-clients.git', 'https://github.com'],
+    ['http://github.com/plan-marshall/pm-mcp-clients.git', 'http://github.com'],
+  ])('names a web address as the base of the remote %s, never the transport', (remote, baseUrl) => {
+    expect(remoteInfo(remote)?.baseUrl).toBe(baseUrl);
+  });
 });
 
 describe('the text of a failed source', () => {

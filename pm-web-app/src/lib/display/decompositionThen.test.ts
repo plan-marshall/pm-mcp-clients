@@ -6,7 +6,7 @@ function epic(members: Partial<EpicResource>): EpicResource {
   return { epic_id: 'relay-hardening', scope: 2, ...members } as EpicResource;
 }
 
-function cut(dependencies: string[][]): EpicDecomposition {
+function cut(dependencies: string[][], statuses: string[] = []): EpicDecomposition {
   return {
     epic_id: 'relay-hardening',
     status: 'commit',
@@ -22,7 +22,7 @@ function cut(dependencies: string[][]): EpicDecomposition {
           title: `plan-${index + 1}`,
           expected_surface: [],
           dependencies: needs,
-          status: 'staged',
+          status: statuses[index] ?? 'staged',
         })),
       },
     ],
@@ -48,13 +48,29 @@ describe('the line after a committed decomposition', () => {
     },
   );
 
-  it('names for a manual epic the plans that wait for no other plan', () => {
-    expect(
-      whatFollowsTheCommit(epic({ auto_start: false, running: 0 }), cut([[], ['plan-1'], []])),
-    ).toEqual({ mode: 'manual', plans: 'plan-1, plan-3', running: 0, scope: 2 });
+  it('names for a manual epic the staged plans that wait for no other plan', () => {
+    // A later cut: a dropped plan is no plan of the cut any more, and a locked one (shipped,
+    // running, pausing, paused) is not the decomposition's to start; neither waits for a plan.
+    const later = cut(
+      [[], ['plan-1'], [], [], []],
+      ['staged', 'staged', 'dropped', 'locked', 'new'],
+    );
+
+    expect(whatFollowsTheCommit(epic({ auto_start: false, running: 0 }), later)).toEqual({
+      mode: 'manual',
+      plans: 'plan-1, plan-5',
+      running: 0,
+      scope: 2,
+    });
   });
 
-  it('has no line for a manual epic of which no plan can start', () => {
-    expect(whatFollowsTheCommit(epic({ auto_start: false }), cut([['other']]))).toBeNull();
+  it.each([
+    { name: 'every plan waits for another', plans: cut([['other']]) },
+    {
+      name: 'the plans without a dependency are dropped or locked',
+      plans: cut([[], []], ['dropped', 'locked']),
+    },
+  ])('has no line for a manual epic of which no plan can start: $name', ({ plans }) => {
+    expect(whatFollowsTheCommit(epic({ auto_start: false }), plans)).toBeNull();
   });
 });

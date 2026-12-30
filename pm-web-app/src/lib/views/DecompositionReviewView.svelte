@@ -12,6 +12,7 @@
     StagedPlanRecord,
     WorkstreamRecord,
   } from '../api/client';
+  import { checkReason, failingChecks, unplacedChecks } from '../display/decompositionPlans';
   import { uniqueId } from '../utils/uniqueId';
   import UnsavedChangesGuard from '../forms/UnsavedChangesGuard.svelte';
 
@@ -24,50 +25,78 @@
   export let busy = false;
   /** The project of the start, which a dictation names. */
   export let project: string | undefined = undefined;
-  export let onInstruct: (planId: string | null, instruction: string) => void = () => {};
+  /**
+   * Sends an instruction about one plan, or about a new one (`null`). It answers `false` where the
+   * instruction was refused: the form then stands with its words.
+   */
+  export let onInstruct: (planId: string | null, instruction: string) => Answer = () => true;
   export let onAccept: () => void = () => {};
   export let onInstructAgain: () => void = () => {};
   export let onDiscard: () => void = () => {};
-  export let onDraftAgain: (instruction: string) => void = () => {};
+  /** Sends the instruction of a new draft; it answers as `onInstruct` does. */
+  export let onDraftAgain: (instruction: string) => Answer = () => true;
   export let onAgree: () => void = () => {};
   export let onChat: () => void = () => {};
   /** The replies that arrived while the draft's chat was hidden, counted on its act. */
   export let chatCount = 0;
 
+  /** What sending an instruction answers: `false` for a refusal, at once or once it is known. */
+  type Answer = boolean | void | Promise<boolean | void>;
+
   let editing: string | null = null;
   let adding = false;
   let instruction = '';
   let drafting = false;
+  /** Whether an instruction is sent and not answered: its words stay, held, until it is. */
+  let sending = false;
+  /** Whether the acts of the review are held: by the page's act, or by an instruction under way. */
+  $: held = busy || sending;
   /** The id of the hint that says the change stays, which the closing act is described by. */
   const closeHintId = uniqueId('read-back-hint');
 
-  $: failures = (decomposition?.findings ?? []).filter(
-    (finding: DecompositionCheckFinding) => finding.severity === 'error',
-  );
+  $: failures = failingChecks(decomposition);
+  /** The failing checks no row says: they stand above the workstreams, each with its reason. */
+  $: unplaced = unplacedChecks(decomposition);
   $: plans = (decomposition?.workstreams ?? []).flatMap((stream) => stream.staged_plans);
-  /** Whether an open form holds an instruction that was typed and not sent. */
-  $: instructionTyped = (editing !== null || adding || drafting) && instruction.trim().length > 0;
+  /**
+   * Whether an open form holds an instruction that was typed and not sent; one that is being sent
+   * is no unsent text.
+   */
+  $: instructionTyped =
+    (editing !== null || adding || drafting) && !sending && instruction.trim().length > 0;
+
+  /**
+   * Sends the words of the open form and keeps them until the instruction is answered: a refusal
+   * leaves the form as it was, and only an instruction that was taken closes it.
+   *
+   * @param send the act that sends the words
+   */
+  async function sendInstruction(send: (text: string) => Answer): Promise<void> {
+    const text = instruction.trim();
+    if (!text || sending) return;
+    sending = true;
+    try {
+      if ((await send(text)) === false) return;
+      instruction = '';
+      editing = null;
+      adding = false;
+      drafting = false;
+    } finally {
+      sending = false;
+    }
+  }
 
   /**
    * Sends the instruction the person typed, and nothing else: the objective is the plan's own and
    * is what the runtime keeps, so the message stays the one the base sent.
    */
   function submitInstruct(): void {
-    const text = instruction.trim();
-    if (!text) {
-      return;
-    }
-    onInstruct(editing, text);
-    instruction = '';
-    editing = null;
-    adding = false;
+    const planId = editing;
+    void sendInstruction((text) => onInstruct(planId, text));
   }
 
   function submitDraft(): void {
-    if (!instruction.trim()) return;
-    onDraftAgain(instruction.trim());
-    instruction = '';
-    drafting = false;
+    void sendInstruction((text) => onDraftAgain(text));
   }
 
   function rowsOf(stream: WorkstreamRecord): StagedPlanRecord[] {
@@ -83,14 +112,7 @@
     planId: string,
     translate: typeof $t,
   ): string {
-    if (finding.rule === 'surface_overlap' && finding.affected_plans.length >= 2) {
-      const other = finding.affected_plans.find((candidate) => candidate !== planId) ?? '';
-      return translate('start.decomposition.overlap', {
-        plan: other,
-        paths: finding.message,
-      });
-    }
-    return finding.message;
+    return checkReason(finding, planId, translate);
   }
 
   function planDetails(plan: StagedPlanRecord, translate: typeof $t): KeyValueItem[] {
@@ -117,8 +139,9 @@
   }
 </script>
 
+<!-- While the instruction is sent its words are the request: what is heard then waits for the field. -->
 {#snippet microphone(field: HTMLTextAreaElement | undefined)}
-  <VoiceInput target={field} {project} subject={editing ?? ''} />
+  <VoiceInput target={field} disabled={sending} {project} subject={editing ?? ''} />
 {/snippet}
 
 <UnsavedChangesGuard dirty={instructionTyped} />
@@ -153,14 +176,14 @@
         {/if}
       </dl>
       <div class="decomposition-review__actions">
-        <Button variant="primary" data-testid="read-back-accept" disabled={busy} onclick={onAccept}>
+        <Button variant="primary" data-testid="read-back-accept" disabled={held} onclick={onAccept}>
           {$t('start.decomposition.accept')}
         </Button>
         {#if readBack.after}
           <Button
             variant="secondary"
             data-testid="read-back-instruct"
-            disabled={busy}
+            disabled={held}
             onclick={onInstructAgain}
           >
             {$t('start.decomposition.instruct_again')}
@@ -169,7 +192,7 @@
         <Button
           variant="ghost"
           data-testid="read-back-discard"
-          disabled={busy}
+          disabled={held}
           onclick={onDiscard}
           aria-describedby={closeHintId}
         >
@@ -182,6 +205,16 @@
       </p>
     </section>
   {:else}
+    {#if unplaced.length > 0}
+      <!-- A failing check that stands on no row: its reason is said here, once. -->
+      <div role="alert" data-testid="decomposition-unplaced">
+        <ul class="decomposition-review__unplaced">
+          {#each unplaced as finding (finding)}
+            <li class="decomposition-review__conflict">{finding.message}</li>
+          {/each}
+        </ul>
+      </div>
+    {/if}
     <div class="decomposition-review__workstreams">
       {#each decomposition?.workstreams ?? [] as stream (stream.id)}
         <section class="decomposition-review__stream" data-testid={`workstream-${stream.id}`}>
@@ -244,7 +277,7 @@
                       variant="secondary"
                       size="sm"
                       data-testid={`plan-edit-${plan.plan_id}`}
-                      disabled={busy}
+                      disabled={held}
                       onclick={() => {
                         editing = plan.plan_id;
                         adding = false;
@@ -285,7 +318,8 @@
           disabledReason={$t('start.decomposition.instruct_held')}
           inputTestid="instruct-input"
           submitTestid="instruct-submit"
-          disabled={busy || !instruction.trim()}
+          disabled={held || !instruction.trim()}
+          readonly={sending}
           tools={microphone}
           onsend={submitInstruct}
         />
@@ -293,7 +327,7 @@
           <Button
             variant="ghost"
             data-testid="instruct-cancel"
-            disabled={busy}
+            disabled={held}
             onclick={() => {
               editing = null;
               adding = false;
@@ -313,7 +347,8 @@
           label={$t('start.decomposition.draft_again')}
           sendLabel={$t('start.decomposition.send_draft')}
           disabledReason={$t('start.decomposition.instruct_held')}
-          disabled={busy || !instruction.trim()}
+          disabled={held || !instruction.trim()}
+          readonly={sending}
           tools={microphone}
           onsend={submitDraft}
         />
@@ -321,7 +356,7 @@
           <Button
             variant="ghost"
             data-testid="draft-cancel"
-            disabled={busy}
+            disabled={held}
             onclick={() => {
               drafting = false;
             }}
@@ -336,7 +371,7 @@
       <Button
         variant="secondary"
         data-testid="decomposition-add"
-        disabled={busy}
+        disabled={held}
         onclick={() => {
           adding = true;
           editing = null;
@@ -350,7 +385,7 @@
         <Button
           variant="secondary"
           data-testid="decomposition-chat"
-          disabled={busy}
+          disabled={held}
           onclick={onChat}
         >
           {$t('start.decomposition.chat')}
@@ -365,7 +400,7 @@
       <Button
         variant="secondary"
         data-testid="decomposition-draft-again"
-        disabled={busy}
+        disabled={held}
         onclick={() => {
           drafting = true;
           instruction = '';
@@ -376,7 +411,7 @@
       <Button
         variant="primary"
         data-testid="agree-commit"
-        disabled={busy || failures.length > 0}
+        disabled={held || failures.length > 0}
         showReason={false}
         disabledReason={failures.length > 0
           ? $t('start.decomposition.checks_fail', { count: failures.length })
@@ -426,7 +461,8 @@
     font-weight: 400;
   }
 
-  .decomposition-review__rows {
+  .decomposition-review__rows,
+  .decomposition-review__unplaced {
     list-style: none;
     padding: 0;
     margin: 0;
