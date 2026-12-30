@@ -32,6 +32,7 @@ import java.time.ZoneOffset;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -331,7 +332,7 @@ class CleanupCommandTest {
         assertAll(
                             () -> assertEquals(0, code),
                             () -> assertTrue(output.contains("Kept for good · 2")),
-                            () -> assertTrue(output.contains("1) ▸ pm-mcp-core › token-usage")),
+                            () -> assertTrue(output.contains("1) ▫ pm-mcp-core › token-usage")),
                             () -> assertTrue(output.contains("2) ◇ pm-mcp-clients › relay-auth")),
                             () -> assertTrue(output.contains("left out of a delete 13 Oct · the console"), output),
                             () -> assertTrue(output.contains("ignored 2 Oct · the web app (iPad)"), output)
@@ -1044,9 +1045,119 @@ class CleanupCommandTest {
         );
     }
 
+    /** Runs the verb as a terminal without UTF-8 writes it: every sign in its plain form. */
+    private int executePlain(String... args) {
+        var environment = new HashMap<>(fixture.environment());
+        environment.remove("LC_ALL");
+        environment.remove("LC_CTYPE");
+        environment.put("LANG", "C");
+        var context = new OperatorContext(environment, tempDir, true);
+        return PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), args);
+    }
+
+    @Test
+    @DisplayName("CR2-264: with LANG=C the kept items keep one column grid, although the plain signs are longer")
+    void keptItemsKeepTheirColumnsInPlainSigns() throws Exception {
+        PmOperatorTest.writeLiveRecord(fixture);
+        var keptJson = """
+                            [
+                              {"id": "token-usage", "kind": "plan", "title": "b\u00fcro \u203a token-usage", "how": "exclude", "kept_at": "13 Oct", "who": "the console"},
+                              {"id": "relay-auth", "kind": "epic", "title": "relay-auth", "how": "ignore", "kept_at": "2 Oct", "who": "the web app"},
+                              {"id": "old-logs", "kind": "logs", "title": "old-logs", "how": "ignore", "kept_at": "1 Oct", "who": "the console"}
+                            ]
+                            """;
+        fixture.start((request, response) -> {
+            if ("/api/v1/system/cleanup/kept".equals(request.target())) {
+                response.json(200, keptJson);
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        int code = executePlain("cleanup", "--kept");
+
+        var rows = out.toString().lines().filter(line -> line.matches("\\s+\\d\\) .*")).toList();
+        assertAll(
+                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertEquals(3, rows.size(), out.toString()),
+                            () -> assertTrue(rows.get(0).startsWith("  1) [] buero > token-usage "), out.toString()),
+                            () -> assertTrue(rows.get(1).startsWith("  2) <> relay-auth "), out.toString()),
+                            () -> assertTrue(rows.get(2).startsWith("  3)    old-logs "), out.toString()),
+                            () -> assertEquals(rows.get(0).indexOf("left out of a delete"), rows.get(1).indexOf("ignored 2 Oct"),
+                                                out.toString()),
+                            () -> assertEquals(rows.get(1).indexOf("ignored 2 Oct"), rows.get(2).indexOf("ignored 1 Oct"),
+                                                out.toString()));
+    }
+
+    @Test
+    @DisplayName("CR2-264: with LANG=C the items of a job keep one column grid for every kind")
+    void jobItemsKeepTheirColumnsInPlainSigns() throws Exception {
+        PmOperatorTest.writeLiveRecord(fixture);
+        var items = List.of(
+                            new CleanupItemEntry("fix-relay", "plan", "fix-relay", "merged (#214)", "12 Sep", 88080384L, 6, 0, null),
+                            new CleanupItemEntry("b\u00fcro", "plan", "b\u00fcro", "no change", "11 Sep", 2097152L, 1, 0, null),
+                            new CleanupItemEntry("relay-hardening", "epic", "relay-hardening", "completed", "10 Sep", 12582912L, 0, 0, null),
+                            new CleanupItemEntry("old-logs", "logs", "old-logs", null, null, 1048576L, 3, 0, "kept until 1 Nov"));
+        var summary = new CleanupSummary(2, 1, 10, 0, 0, 1L, 0, null, "tomorrow 03:00");
+        var job = new CleanupJob("cln-0007", CleanupJobState.OPEN, "today 03:00", summary,
+                            List.of(new CleanupProjectItem("pm-mcp-clients", 2, 1, 10, 0, 1L, items, null)), Map.of());
+        var jsonText = JsonTree.write(job.toMap());
+        fixture.start((request, response) -> {
+            if ("/api/v1/system/cleanup".equals(request.target())) {
+                response.json(200, jsonText);
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        int code = executePlain("cleanup");
+
+        var rows = out.toString().lines().filter(line -> line.matches("\\s+\\d\\) .*")).toList();
+        assertAll(
+                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertEquals(4, rows.size(), out.toString()),
+                            () -> assertTrue(rows.get(0).startsWith("    1) [] fix-relay "), out.toString()),
+                            () -> assertTrue(rows.get(1).startsWith("    2) [] buero "), out.toString()),
+                            () -> assertTrue(rows.get(2).startsWith("    3) <> relay-hardening "), out.toString()),
+                            () -> assertTrue(rows.get(3).startsWith("    4)    old-logs "), out.toString()),
+                            () -> assertEquals(rows.get(0).indexOf("merged (#214)"), rows.get(1).indexOf("no change"),
+                                                out.toString()),
+                            () -> assertEquals(rows.get(0).indexOf("merged (#214)"), rows.get(2).indexOf("completed"),
+                                                out.toString()));
+    }
+
+    /** The text as the writer of printed lines writes it on a terminal of 80 columns. */
+    private static String printedAtEighty(String text) {
+        var written = new StringWriter();
+        var printed = AsciiOutput.of(new PrintWriter(written), Map.of("LANG", "en_US.UTF-8", "COLUMNS", "80"));
+        printed.println(text);
+        printed.flush();
+        return written.toString();
+    }
+
+    @Test
+    @DisplayName("CR2-298: the delete's preview is cut nowhere by hand: the writer breaks it at the terminal's width")
+    void previewIsWrappedByTheWriterOnly() {
+        var preview = new CleanupCommand.DeletePreview(2, 0, 0, 0, 0, 2048L);
+        var written = new StringWriter();
+        var printed = AsciiOutput.of(new PrintWriter(written), Map.of("LANG", "en_US.UTF-8", "COLUMNS", "60"));
+
+        var text = CleanupCommand.previewText("en", preview, 0);
+        printed.println(text);
+        printed.flush();
+
+        var rows = written.toString().lines().toList();
+        assertAll(
+                            () -> assertTrue(text.lines().anyMatch(("  Branches, pull requests, the remote, the checkout, "
+                                                + "and an epic's ledger in the repository stay.")::equals), text),
+                            () -> assertTrue(rows.contains("  Branches, pull requests, the remote, the checkout, and an"),
+                                                written.toString()),
+                            () -> assertTrue(rows.contains("  epic's ledger in the repository stay."), written.toString()));
+    }
+
     @ParameterizedTest(name = "kind {0} is named {1}: and drawn ''{2}''")
     @CsvSource(delimiter = '|', value = {
-                        "plan|plan|▸",
+                        "plan|plan|▫",
                         "epic|epic|◇",
                         "logs|logs|' '",
                         "read_reports|reports|' '",
@@ -1840,8 +1951,8 @@ class CleanupCommandTest {
         var question = text.substring(0, text.indexOf(freesMarker));
 
         assertAll(
-                            () -> assertEquals(expected, question.replace('\n', ' '), text),
-                            () -> assertTrue(question.lines().allMatch(line -> line.length() <= 80), text));
+                            () -> assertEquals(expected, question, text),
+                            () -> assertTrue(printedAtEighty(text).lines().allMatch(line -> line.length() <= 80), text));
     }
 
     @Test
@@ -1855,7 +1966,7 @@ class CleanupCommandTest {
 
         assertAll(
                             () -> assertTrue(text.startsWith(plans + " Pläne, 2 Epics, 3 Protokolle, 4 gelesene Berichte und "
-                                                + projects + " nicht mehr\nregistrierte Projekte löschen?\n"), text),
+                                                + projects + " nicht mehr registrierte Projekte löschen?\n"), text),
                             () -> assertFalse(text.contains("abgemeldete"), text)
         );
     }
@@ -1930,8 +2041,8 @@ class CleanupCommandTest {
         var output = out.toString();
         assertAll(
                             () -> assertEquals(0, code),
-                            () -> assertTrue(output.contains("20) ▸ item-20"), output),
-                            () -> assertFalse(output.contains("21) ▸ item-21"), output),
+                            () -> assertTrue(output.contains("20) ▫ item-20"), output),
+                            () -> assertFalse(output.contains("21) ▫ item-21"), output),
                             () -> assertTrue(output.contains("5 more: cleanup --project pm-mcp-clients"), output),
                             () -> assertTrue(posted.get().contains("\"item-25\""), posted.get())
         );
@@ -1955,7 +2066,7 @@ class CleanupCommandTest {
         var output = out.toString();
         assertAll(
                             () -> assertEquals(0, code, err.toString()),
-                            () -> assertTrue(output.contains("25) ▸ item-25"), output),
+                            () -> assertTrue(output.contains("25) ▫ item-25"), output),
                             () -> assertFalse(output.contains("more: cleanup --project"), output)
         );
     }
@@ -1980,7 +2091,7 @@ class CleanupCommandTest {
         var output = out.toString();
         assertAll(
                             () -> assertEquals(0, code, err.toString()),
-                            () -> assertTrue(output.contains("20) ▸ item-20"), output),
+                            () -> assertTrue(output.contains("20) ▫ item-20"), output),
                             () -> assertTrue(targets.stream().anyMatch(
                                                                     target -> target.contains("project=pm-mcp-clients")),
                                                 targets.toString()));
@@ -2161,9 +2272,11 @@ class CleanupCommandTest {
                             new ClientEnvironment("de", false, List.of(), Map.of()));
         var writer = new StringWriter();
 
-        new CleanupCommand(context).printJob(new PrintWriter(writer), job, Set.of());
+        var printed = AsciiOutput.of(new PrintWriter(writer), Map.of("LANG", "de_DE.UTF-8", "COLUMNS", "80"));
+        new CleanupCommand(context).printJob(printed, job, Set.of());
+        printed.flush();
         var preview = new CleanupCommand.DeletePreview(plans, epics, logsTotal, reports, projects, 1997956704L);
-        var previewText = CleanupCommand.previewText("de", preview, 1);
+        var previewText = printedAtEighty(CleanupCommand.previewText("de", preview, 1));
 
         assertAll(
                             () -> assertTrue(writer.toString().lines().allMatch(line -> line.length() <= 80),

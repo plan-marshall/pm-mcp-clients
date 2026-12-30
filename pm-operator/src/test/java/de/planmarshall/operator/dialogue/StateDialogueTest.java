@@ -40,6 +40,7 @@ import org.jline.terminal.impl.DumbTerminal;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.onboarding.OnboardingAspect;
 import de.planmarshall.api.resource.ApiErrorCode;
+import de.planmarshall.operator.AsciiOutput;
 import de.planmarshall.operator.OperatorRefusedException;
 import de.planmarshall.operator.StartPrompt;
 
@@ -113,6 +114,25 @@ class StateDialogueTest {
         var reader = new BufferedReader(new StringReader(input));
         return new StateDialogue(source, out, "en",
                             stateId -> new ChoicePrompt(reader, out, "en", stateId));
+    }
+
+    @Test
+    @DisplayName("a narrow terminal breaks the completion line between its words and never inside its command (CRB-1)")
+    void aNarrowTerminalKeepsTheCommandWhole() throws Exception {
+        var writer = new StringWriter();
+        var out = AsciiOutput.of(new PrintWriter(writer, true), Map.of("COLUMNS", "40", "LANG", "en_US.UTF-8"));
+        var reader = new BufferedReader(new StringReader(""));
+        var dialogue = new StateDialogue(new FakeSource(completed()), out, "en",
+                            stateId -> new ChoicePrompt(reader, out, "en", stateId));
+
+        dialogue.run();
+        out.flush();
+
+        var rows = writer.toString().lines().map(String::strip).toList();
+        assertAll(
+                            () -> assertTrue(rows.contains("Next: add a project:"), rows.toString()),
+                            () -> assertTrue(rows.contains("pm-operator project add, in its"), rows.toString()),
+                            () -> assertTrue(rows.contains("checkout."), rows.toString()));
     }
 
     @Test

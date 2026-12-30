@@ -75,7 +75,7 @@ boolean openable, @Nullable RowLayout layout) {
         }
         var text = new StringBuilder();
         for (var segment : segments) {
-            text.append(segment.text());
+            text.append(segment.drawn());
         }
         return text.toString();
     }

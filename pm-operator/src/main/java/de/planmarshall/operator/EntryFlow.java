@@ -357,6 +357,9 @@ public final class EntryFlow {
         }
     }
 
+    /** The cells of a step's name in the list of the setup's steps, with the blank behind it. */
+    private static final int STEP_NAME_COLUMNS = 13;
+
     private void printUnonboardedHeader(PrintWriter out, String locale, int completedStep) {
         out.println();
         if (completedStep == 0) {
@@ -370,10 +373,14 @@ public final class EntryFlow {
                 var nameKey = Objects.requireNonNull(OnboardingAspect.stepNameKeyOf(step), "step name");
                 var name = MessageCatalogue.format(locale, nameKey, Map.of());
                 var whatKey = "operator.entry.step.what." + nameKey.substring(STEP_NAME_PREFIX.length());
-                out.println(MessageCatalogue.format(locale, "operator.entry.step_line", Map.of(
+                // The name fills its column as it is written, and what the step does continues below
+                // its own column where the terminal is narrower than the row.
+                var head = MessageCatalogue.format(locale, "operator.entry.step_line", Map.of(
                                     "number", step,
-                                    "name", name + " ".repeat(Math.max(1, 13 - name.length())),
-                                    "what", MessageCatalogue.format(locale, whatKey, Map.of()))));
+                                    "name", AsciiOutput.pad(out, name, STEP_NAME_COLUMNS - 1) + " ",
+                                    "what", ""));
+                AsciiOutput.printHanging(out, head + MessageCatalogue.format(locale, whatKey, Map.of()),
+                                    AsciiOutput.cells(out, head));
             }
             out.println();
         } else {
@@ -733,7 +740,10 @@ public final class EntryFlow {
         var validUntil = pairing.validUntil(context.clock());
         out.println(MessageCatalogue.format(locale, "operator.entry.ways_in", Map.of()));
         out.println(MessageCatalogue.format(locale, "operator.entry.forward", Map.of()));
-        out.println(sshCommandLine(locale, port));
+        // A command the operator copies: the writer never breaks it, so the copy is one line.
+        var command = AsciiOutput.verbatim(out);
+        command.println(sshCommandLine(locale, port));
+        command.flush();
         out.println(MessageCatalogue.format(locale, "operator.entry.open", Map.of()));
         out.println(MessageCatalogue.format(locale, "operator.entry.open_url",
                             Map.of("url", LOOPBACK_URL_PREFIX + port + PAIR_CODE + code)));

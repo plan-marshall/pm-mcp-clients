@@ -122,6 +122,8 @@ public final class TuiKeyRegistry {
 
     private static final String UP = Glyphs.ARROW_UP;
     private static final String DOWN = Glyphs.ARROW_DOWN;
+    private static final String UP_KEY_NAME = "Up";
+    private static final String DOWN_KEY_NAME = "Down";
     private static final String ESC = "\u001b";
     private static final String ENTER = "\r";
     private static final String NEWLINE = "\n";
@@ -296,6 +298,16 @@ public final class TuiKeyRegistry {
      * @return the group lines, without a box; empty when the level binds nothing
      */
     public static List<String> helpGroups(TuiLevel.Kind kind, String locale) {
+        return helpGroups(kind, locale, false);
+    }
+
+    /**
+     * @param kind   the kind of the level
+     * @param locale the interface locale
+     * @param ascii  whether the lines are written in the ASCII table
+     * @return the group lines, without a box; empty when the level binds nothing
+     */
+    public static List<String> helpGroups(TuiLevel.Kind kind, String locale, boolean ascii) {
         var cells = new LinkedHashMap<HelpGroup, List<String>>();
         for (var group : HelpGroup.values()) {
             var entries = groupCells(kind, group, locale);
@@ -306,8 +318,10 @@ public final class TuiKeyRegistry {
         if (cells.isEmpty()) {
             return List.of();
         }
+        // The label column is measured on the labels as they are written: under LANG=C an umlaut is
+        // two letters, and a column padded before the conversion would shift (CR2-334).
         var labels = cells.keySet().stream()
-                            .map(group -> MessageCatalogue.format(locale, group.labelKey(), Map.of()))
+                            .map(group -> written(MessageCatalogue.format(locale, group.labelKey(), Map.of()), ascii))
                             .toList();
         var labelWidth = labels.stream().mapToInt(TuiLayout::displayWidth).max().orElse(0);
         var lines = new ArrayList<String>();
@@ -315,9 +329,18 @@ public final class TuiKeyRegistry {
         for (var entries : cells.values()) {
             var label = labels.get(index++);
             lines.add(label + " ".repeat(Math.max(1, labelWidth - TuiLayout.displayWidth(label) + 2))
-                                + String.join("   ", entries));
+                                + written(String.join("   ", entries), ascii));
         }
         return List.copyOf(lines);
+    }
+
+    /**
+     * @return the text as the overlay writes it: in the ASCII table the two arrow keys by their names
+     *         ({@code Up}, {@code Down}), because {@code ^} and {@code v} are the marks of more above
+     *         and below and name no key (CR2-347)
+     */
+    private static String written(String text, boolean ascii) {
+        return ascii ? Glyphs.ascii(text.replace(UP, UP_KEY_NAME).replace(DOWN, DOWN_KEY_NAME)) : text;
     }
 
     /**

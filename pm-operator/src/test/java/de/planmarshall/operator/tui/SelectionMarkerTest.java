@@ -12,6 +12,7 @@ package de.planmarshall.operator.tui;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
@@ -74,8 +75,10 @@ class SelectionMarkerTest {
         assertAll(
                             () -> assertNotEquals(unicode.codePointAt(0), unicode.codePointAt(2),
                                                 "selected running row reads the same glyph twice: " + unicode),
-                            () -> assertNotEquals(ascii.charAt(0), ascii.charAt(2),
-                                                "ASCII selected running row reads the same glyph twice: " + ascii));
+                            // The plain running sign is two cells (>>), so the signs are compared, not their first cell.
+                            () -> assertNotEquals(ascii.split(" ")[0], ascii.split(" ")[1],
+                                                "ASCII selected running row reads the same glyph twice: " + ascii),
+                            () -> assertTrue(ascii.startsWith("> >> running"), ascii));
     }
 
     private static String markerOf(TuiLayout layout, TuiScreen screen, String title) {

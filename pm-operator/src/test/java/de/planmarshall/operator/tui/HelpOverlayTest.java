@@ -10,6 +10,7 @@
 package de.planmarshall.operator.tui;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -18,6 +19,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 import de.planmarshall.api.message.MessageCatalogue;
 
@@ -58,6 +60,46 @@ class HelpOverlayTest {
             }
         }
         assertTrue(failures.isEmpty(), String.join("\n", failures));
+    }
+
+    @Test
+    @DisplayName("CR2-347: with LANG=C the overlay names the arrow keys by words, never ^ and v between k and j")
+    void plainOverlayNamesTheArrowKeysByWords() {
+        var screen = new TuiScreen("plan-marshall", TuiLevel.Kind.OVERVIEW, List.of(), -1, "", true, true, 0);
+
+        var plain = new TuiLayout("en", true).render(screen, 100, 24).stream().map(Object::toString)
+                            .collect(Collectors.joining("\n"));
+        var utf8 = new TuiLayout("en", false).render(screen, 100, 24).stream().map(Object::toString)
+                            .collect(Collectors.joining("\n"));
+
+        assertAll(
+                            () -> assertTrue(plain.contains("Up k Down j move"), plain),
+                            () -> assertFalse(plain.contains("^ k"), plain),
+                            () -> assertFalse(plain.contains("v j"), plain),
+                            () -> assertTrue(plain.chars().allMatch(character -> character < 0x80), plain),
+                            () -> assertTrue(utf8.contains("\u2191 k \u2193 j move"), utf8));
+    }
+
+    @Test
+    @DisplayName("CR2-334: with LANG=C the German overlay measures the names of its groups as they are written")
+    void plainGermanOverlayKeepsItsColumn() {
+        var groups = TuiKeyRegistry.helpGroups(TuiLevel.Kind.OVERVIEW, "de", true);
+        var starts = groups.stream().map(HelpOverlayTest::cellsStart).distinct().toList();
+
+        assertAll(
+                            () -> assertTrue(groups.stream().allMatch(line -> line.chars().allMatch(c -> c < 0x80)),
+                                                groups.toString()),
+                            () -> assertEquals(1, starts.size(), "every group's keys start in one column: " + groups));
+    }
+
+    /** The column the keys of a group line start in: behind its name and the blanks after it. */
+    private static int cellsStart(String line) {
+        int gap = line.indexOf("  ");
+        int index = gap;
+        while (index < line.length() && line.charAt(index) == ' ') {
+            index++;
+        }
+        return index;
     }
 
     @Test

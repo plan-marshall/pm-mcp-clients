@@ -38,8 +38,10 @@ import de.planmarshall.api.onboarding.OnboardingAspect;
 import de.planmarshall.api.resource.ApiErrorCode;
 import de.planmarshall.api.speech.SpeechMethod;
 import de.planmarshall.api.speech.SpeechProvider;
+import de.planmarshall.operator.AsciiOutput;
 import de.planmarshall.operator.OperatorRefusedException;
 import de.planmarshall.operator.OperatorStyle;
+import de.planmarshall.operator.PrintedLines;
 import de.planmarshall.operator.StartPrompt;
 import de.planmarshall.operator.TerminalSanitizer;
 import de.planmarshall.operator.tui.Glyphs;
@@ -1280,7 +1282,10 @@ public final class StateDialogue {
         }
         renderHeader(stepLine(frame), frame);
         for (var line : content(frame)) {
-            for (var wrapped : wrap(line, CONTENT_WIDTH)) {
+            // The writer's own breaker: it keeps a command on one row, which a break at every blank would split.
+            // Every row stands at the frame's two columns (07-transcripts-steps-4-7.adoc), so the blanks a
+            // line begins with are not its indentation.
+            for (var wrapped : PrintedLines.wrap(AsciiOutput.written(out, line).stripLeading(), contentWidth())) {
                 out.println(style.paint(Style.Role.MUTED, "  " + wrapped));
             }
         }
@@ -1290,11 +1295,22 @@ public final class StateDialogue {
     private void renderCompleted(Frame frame) {
         out.println(style.paint(Style.Role.DONE, Glyphs.CHECK + " " + title(frame)));
         for (var line : content(frame)) {
-            for (var wrapped : wrap(line, CONTENT_WIDTH)) {
+            // The writer's own breaker: it keeps a command on one row, which a break at every blank would split.
+            // Every row stands at the frame's two columns (07-transcripts-steps-4-7.adoc), so the blanks a
+            // line begins with are not its indentation.
+            for (var wrapped : PrintedLines.wrap(AsciiOutput.written(out, line).stripLeading(), contentWidth())) {
                 out.println(style.paint(Style.Role.MUTED, "  " + wrapped));
             }
         }
         out.flush();
+    }
+
+    /**
+     * @return the cells of the content column: the dialogue's measure, and less where the terminal
+     *         is narrower, so that the writer of printed lines never breaks a row a second time
+     */
+    private int contentWidth() {
+        return Math.clamp(AsciiOutput.columns(out) - 2L, 1, CONTENT_WIDTH);
     }
 
     private void renderHeader(String header, Frame frame) {

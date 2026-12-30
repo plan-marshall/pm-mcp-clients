@@ -797,7 +797,7 @@ public final class PlanCommand implements Callable<Integer> {
             return;
         }
 
-        var runStr = node.runCount() > 1 && stateEnum == NodeState.DONE ? " ×" + node.runCount() : "";
+        var runStr = node.runCount() > 1 && stateEnum == NodeState.DONE ? " " + Glyphs.TIMES + node.runCount() : "";
         var stateCol = String.format("%-9s", stateName + runStr);
 
         var kindPrefix = kindPrefix(node.kind(), locale);

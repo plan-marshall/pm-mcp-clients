@@ -411,11 +411,11 @@ public final class ProjectSelector {
         out.println(MessageCatalogue.format(locale, "operator.plan.select.title", Map.of()));
         for (int index = 0; index < plans.size(); index++) {
             var plan = plans.get(index);
-            out.printf("  %d) %-20s %-24s %s %s%n", index + 1,
-                                OutputSafety.stripControlSequences(plan.project()),
-                                OutputSafety.stripControlSequences(plan.id()),
-                                OutputSafety.stripControlSequences(plan.phase()),
-                                OutputSafety.stripControlSequences(plan.state()));
+            out.println("  " + (index + 1) + ") "
+                                + AsciiOutput.pad(out, OutputSafety.stripControlSequences(plan.project()), 20) + " "
+                                + AsciiOutput.pad(out, OutputSafety.stripControlSequences(plan.id()), 24) + " "
+                                + OutputSafety.stripControlSequences(plan.phase()) + " "
+                                + OutputSafety.stripControlSequences(plan.state()));
         }
         out.flush();
     }
@@ -668,10 +668,10 @@ public final class ProjectSelector {
         out.println(MessageCatalogue.format(locale, "operator.projects.select.title", Map.of()));
         for (int index = 0; index < projects.size(); index++) {
             var project = projects.get(index);
-            out.printf("  %d) %-28s %s%n", index + 1,
-                                OverviewFormatting.marked(project.mark(),
-                                                    OutputSafety.stripControlSequences(project.projectId())),
-                                readiness(locale, project));
+            out.println("  " + (index + 1) + ") "
+                                + AsciiOutput.pad(out, OverviewFormatting.marked(project.mark(),
+                                OutputSafety.stripControlSequences(project.projectId())), 28)
+                                + " " + readiness(locale, project));
         }
         out.flush();
     }

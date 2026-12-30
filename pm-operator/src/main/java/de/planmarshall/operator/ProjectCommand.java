@@ -15,9 +15,7 @@ import java.io.PrintWriter;
 import java.io.StringReader;
 import java.nio.file.Path;
 import java.time.Clock;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.Callable;
@@ -83,9 +81,6 @@ public final class ProjectCommand implements Callable<Integer> {
 
     /** The width of a confirmation block's label column. */
     private static final int LABEL_WIDTH = 15;
-
-    /** The dialogue width a confirmation block wraps at. */
-    private static final int BLOCK_WIDTH = 80;
 
     /** The exit code of a run that stopped before its done state (01-commands.adoc#exit-codes). */
     static final int EXIT_NEEDS_INPUT = 3;
@@ -837,8 +832,8 @@ public final class ProjectCommand implements Callable<Integer> {
     }
 
     /**
-     * Prints one row of a confirmation block: the label in its column and the value wrapped at the
-     * dialogue width, so a long value never runs past it ({@code 17-projects.adoc#release}).
+     * Prints one row of a confirmation block: the label in its column and the value broken at the
+     * terminal's width by the writer of printed lines, so a long value never runs past it ({@code 17-projects.adoc#release}).
      *
      * @param out      the verb's writer
      * @param locale   the interface locale
@@ -846,42 +841,10 @@ public final class ProjectCommand implements Callable<Integer> {
      * @param value    the rendered value
      */
     private static void printRow(PrintWriter out, String locale, String labelKey, String value) {
-        out.println(row(MessageCatalogue.format(locale, labelKey, Map.of()), value));
-    }
-
-    /**
-     * @param label the rendered label
-     * @param value the rendered value
-     * @return the row, its value wrapped and its continuation lines aligned under the label
-     */
-    private static String row(String label, String value) {
-        var lines = wrap(value, BLOCK_WIDTH - LABEL_WIDTH - 2);
-        var text = new StringBuilder("  ").append(pad(label, LABEL_WIDTH)).append(lines.get(0));
-        for (var line : lines.subList(1, lines.size())) {
-            text.append('\n').append(" ".repeat(LABEL_WIDTH + 2)).append(line);
-        }
-        return text.toString();
-    }
-
-    private static String pad(String text, int width) {
-        return text.length() >= width ? text + " " : text + " ".repeat(width - text.length());
-    }
-
-    private static List<String> wrap(String text, int width) {
-        var lines = new ArrayList<String>();
-        var current = new StringBuilder();
-        for (var word : text.split(" ")) {
-            if (!current.isEmpty() && current.length() + 1 + word.length() > width) {
-                lines.add(current.toString());
-                current.setLength(0);
-            }
-            if (!current.isEmpty()) {
-                current.append(' ');
-            }
-            current.append(word);
-        }
-        lines.add(current.toString());
-        return lines;
+        // The label fills its column as it is written, and the writer of printed lines breaks the
+        // value at the terminal's width, its further rows below the value's column.
+        var label = AsciiOutput.pad(out, MessageCatalogue.format(locale, labelKey, Map.of()), LABEL_WIDTH - 1) + " ";
+        AsciiOutput.printHanging(out, "  " + label + value, 2 + AsciiOutput.cells(out, label));
     }
 
     /**

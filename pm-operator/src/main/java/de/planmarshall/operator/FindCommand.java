@@ -102,7 +102,9 @@ public final class FindCommand implements Callable<Integer> {
 
     private static final String PATH_SEPARATOR = " " + Glyphs.CHEVRON + " ";
 
-    private static final String TITLE_LINE = "  %-3s %-12s %s";
+    /** The cells of the number and of the kind in front of a match's title. */
+    private static final int NUMBER_COLUMNS = 3;
+    private static final int KIND_COLUMNS = 12;
 
     /** The key prefix for the shared kind words in the catalogue. */
     private static final String KIND_KEY_PREFIX = "common.kind.";
@@ -203,14 +205,19 @@ public final class FindCommand implements Callable<Integer> {
     private void printMatch(PrintWriter out, FindMatch match, String locale, String number, Style style) {
         var kind = kindOf(match.kind(), locale);
         var title = titleOfMatch(match, locale);
-        var titleLine = String.format(TITLE_LINE, number, kind, title);
+        var titleLine = titleLine(out, String.valueOf(number), kind, title);
         var kindRole = match.kind() == FindKind.DECISION ? Style.Role.ATTENTION : null;
         titleLine = OperatorStyle.highlight(titleLine, kind, kindRole, style, 0);
         titleLine = OperatorStyle.highlight(titleLine, title, Style.Role.PLACE, style, titleLine.lastIndexOf(title));
         out.println(titleLine);
 
-        var detailLine = String.format(TITLE_LINE, "", "", paintDetails(match, locale, style));
-        out.println(detailLine);
+        out.println(titleLine(out, "", "", paintDetails(match, locale, style)));
+    }
+
+    /** A row of the list: the number and the kind fill their columns as they are written. */
+    private static String titleLine(PrintWriter out, String number, String kind, String text) {
+        return "  " + AsciiOutput.pad(out, number, NUMBER_COLUMNS) + " " + AsciiOutput.pad(out, kind, KIND_COLUMNS) + " "
+                            + text;
     }
 
     private static String paintDetails(FindMatch match, String locale, Style style) {
