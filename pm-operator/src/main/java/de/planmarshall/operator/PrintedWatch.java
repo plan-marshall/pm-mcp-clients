@@ -15,6 +15,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Predicate;
+import org.jline.terminal.Terminal;
+import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.http.HttpExchange;
 import de.planmarshall.api.http.HttpRequest;
@@ -24,9 +26,6 @@ import de.planmarshall.api.http.SseReader;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.operator.overview.OverviewFullScreenApp;
-
-import org.jline.terminal.Terminal;
-import org.jspecify.annotations.Nullable;
 
 /**
  * The one loop of a printed watch ({@code status --watch}, {@code system --watch}): the view is

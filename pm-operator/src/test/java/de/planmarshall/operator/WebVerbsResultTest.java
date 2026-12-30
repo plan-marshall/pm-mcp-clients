@@ -14,6 +14,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import de.cuioss.test.generator.Generators;
+import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -30,9 +32,12 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.CopyOnWriteArrayList;
-
 import org.jline.terminal.impl.DumbTerminal;
 import org.jspecify.annotations.Nullable;
+
+import de.planmarshall.api.testsupport.FakeRuntimeServer;
+import de.planmarshall.api.testsupport.RuntimeFixture;
+
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -44,11 +49,6 @@ import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
-
-import de.cuioss.test.generator.Generators;
-import de.cuioss.test.generator.junit.EnableGeneratorController;
-import de.planmarshall.api.testsupport.FakeRuntimeServer;
-import de.planmarshall.api.testsupport.RuntimeFixture;
 
 /**
  * What the web verbs print when they are done ({@code 05-transcripts-entry.adoc}, <em>Another
@@ -67,7 +67,7 @@ class WebVerbsResultTest {
     private static final String PUT_WEB = "PUT /api/v1/web";
     private static final String ISSUE = "POST /api/v1/web/pairings";
     private static final String LOOPBACK_ONLY =
-            "Reachable on this machine only; pm-operator web enable --lan opens it for a phone.";
+                        "Reachable on this machine only; pm-operator web enable --lan opens it for a phone.";
 
     private RuntimeFixture fixture;
     private @Nullable FakeRuntimeServer server;
@@ -401,7 +401,7 @@ class WebVerbsResultTest {
             assertAll(
                                 () -> assertEquals(1, exit, out.toString()),
                                 () -> assertTrue(TestText.plain(err.toString()).contains(
-                                                    "\u2717 The runtime still reports web access open on port " + port + "."),
+                                                                        "\u2717 The runtime still reports web access open on port " + port + "."),
                                                     err.toString()),
                                 () -> assertFalse(out.toString().contains("Web access closed"), out.toString())
             );

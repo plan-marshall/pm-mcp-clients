@@ -576,8 +576,8 @@ final class StatusCommand implements Callable<Integer> {
                             "workers", workers))
                             + System.lineSeparator() + "  "
                             + MessageCatalogue.format(locale, "operator.status.build_slots", Map.of(
-                                                "slots", slots,
-                                                TOTAL, total));
+                            "slots", slots,
+                            TOTAL, total));
     }
 
     private void renderOverviewTree(PrintWriter out, Map<String, Object> status, List<ProjectSummary> projects) {

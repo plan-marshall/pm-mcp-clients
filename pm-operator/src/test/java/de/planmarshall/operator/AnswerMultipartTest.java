@@ -104,7 +104,7 @@ class AnswerMultipartTest {
         var tradeOff = words();
         var consequence = words();
         serve("Q-001", costlyEnvelope().replace("\"consequences\": \"Old clients break\"",
-                            "\"tradeoff_description\": \"" + tradeOff + "\", \"consequences\": \"" + consequence + "\""),
+                                                "\"tradeoff_description\": \"" + tradeOff + "\", \"consequences\": \"" + consequence + "\""),
                             false);
 
         run("2\n\n", "answer", "Q-001", "-i");

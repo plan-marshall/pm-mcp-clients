@@ -14,6 +14,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import de.cuioss.test.generator.Generators;
+import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
@@ -23,8 +25,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
-import de.cuioss.test.generator.Generators;
-import de.cuioss.test.generator.junit.EnableGeneratorController;
 import de.planmarshall.api.testsupport.RuntimeFixture;
 
 import org.junit.jupiter.api.AfterEach;
@@ -103,18 +103,18 @@ class UsageLineTest {
 
         @ParameterizedTest(name = "{0}")
         @CsvSource(delimiter = '|', textBlock = """
-                        status --by epci                                        | epci is no value for --by. \u2192 Use one of: plan, epic.
-                        plans --by epci                                         | epci is no value for --by. \u2192 Use one of: plan, epic.
-                        system --window week2                                   | week2 is no value for --window. \u2192 Use one of: hour, today, 7d.
-                        system --by rol                                         | rol is no value for --by. \u2192 Use one of: model, role.
-                        config documents --mode foo                             | foo is no value for --mode. \u2192 Use one of: copy, move, ask.
-                        credentials migrate disk                                | disk is no value for <store>. \u2192 Use one of: os, file.
-                        epic instruct ep-1 --instruction split --action replace | replace is no value for --action. \u2192 Use one of: edit, add, rewrite.
-                        answer Q-1 --action wave                                | wave is no value for --action. \u2192 Use one of: answer, later, withdraw, waive, decline.
-                        completion fish                                         | fish is no value for <shell>. \u2192 Use one of: bash, zsh.
-                        catalogue domains frobnicate                            | frobnicate is no value for <action>. \u2192 Use one of: show, set, unset, enable, disable.
-                        epic auto ep-1 maybe                                    | maybe is no value for <on|off>. \u2192 Use one of: on, off.
-                        """)
+                            status --by epci                                        | epci is no value for --by. \u2192 Use one of: plan, epic.
+                            plans --by epci                                         | epci is no value for --by. \u2192 Use one of: plan, epic.
+                            system --window week2                                   | week2 is no value for --window. \u2192 Use one of: hour, today, 7d.
+                            system --by rol                                         | rol is no value for --by. \u2192 Use one of: model, role.
+                            config documents --mode foo                             | foo is no value for --mode. \u2192 Use one of: copy, move, ask.
+                            credentials migrate disk                                | disk is no value for <store>. \u2192 Use one of: os, file.
+                            epic instruct ep-1 --instruction split --action replace | replace is no value for --action. \u2192 Use one of: edit, add, rewrite.
+                            answer Q-1 --action wave                                | wave is no value for --action. \u2192 Use one of: answer, later, withdraw, waive, decline.
+                            completion fish                                         | fish is no value for <shell>. \u2192 Use one of: bash, zsh.
+                            catalogue domains frobnicate                            | frobnicate is no value for <action>. \u2192 Use one of: show, set, unset, enable, disable.
+                            epic auto ep-1 maybe                                    | maybe is no value for <on|off>. \u2192 Use one of: on, off.
+                            """)
         @DisplayName("is refused with the set, exit code 2, and nothing is asked of the runtime")
         void refusesTheValue(String line, String expected) {
             int code = execute(line.split(" "));
@@ -179,15 +179,15 @@ class UsageLineTest {
 
         @ParameterizedTest(name = "{0}")
         @CsvSource(delimiter = '|', textBlock = """
-                        catalogue domains show extra            | The catalogue show action needs its arguments
-                        plan P-1 --changes --tokens             | --changes
-                        plan settings P-1 --set landing         | --set
-                        config show --machine --plan P-1        | one level
-                        config set k v --machine --plan P-1     | one level
-                        config unset k --machine --plan P-1     | one level
-                        epic cancel ep-1 --with-plans --without-plans | --with-plans
-                        find                                    | find
-                        """)
+                            catalogue domains show extra            | The catalogue show action needs its arguments
+                            plan P-1 --changes --tokens             | --changes
+                            plan settings P-1 --set landing         | --set
+                            config show --machine --plan P-1        | one level
+                            config set k v --machine --plan P-1     | one level
+                            config unset k --machine --plan P-1     | one level
+                            epic cancel ep-1 --with-plans --without-plans | --with-plans
+                            find                                    | find
+                            """)
         @DisplayName("are refused with exit code 2 before anything is asked of the runtime")
         void refusesTheLine(String line, String named) {
             int code = execute(line.split(" "));
@@ -292,12 +292,12 @@ class UsageLineTest {
 
         @ParameterizedTest(name = "{0}")
         @CsvSource(delimiter = '|', textBlock = """
-                        lesson check  | lesson check needs <lesson_id>.
-                        enrol-harness | enrol-harness needs <harness_id>.
-                        reports read  | Give the report ids, or --all.
-                        plan pause    | plan pause needs <planId>.
-                        status --by --json | --by needs a value.
-                        """)
+                            lesson check  | lesson check needs <lesson_id>.
+                            enrol-harness | enrol-harness needs <harness_id>.
+                            reports read  | Give the report ids, or --all.
+                            plan pause    | plan pause needs <planId>.
+                            status --by --json | --by needs a value.
+                            """)
         @DisplayName("a missing argument is refused with exit code 2 in the catalogue's words")
         void missingArgument(String line, String expected) {
             int code = execute(line.split(" "));
@@ -312,14 +312,14 @@ class UsageLineTest {
 
         @ParameterizedTest(name = "{0}")
         @CsvSource(delimiter = '|', textBlock = """
-                        plan pause                  | plan pause braucht <planId>. \u2192 pm-operator plan pause --help zeigt die Form.
-                        needs --page x              | x ist kein Wert f\u00fcr --page. \u2192 Gib eine ganze Zahl an.
-                        status --by                 | --by braucht einen Wert. \u2192 pm-operator status --help zeigt die Form.
-                        status --by --json          | --by braucht einen Wert. \u2192 pm-operator status --help zeigt die Form.
-                        lesson release              | lesson release braucht --lesson. \u2192 pm-operator lesson release --help zeigt die Form.
-                        status --by epci            | epci ist kein Wert f\u00fcr --by. \u2192 Verwende eines von: plan, epic.
-                        status --watch --watch      | --watch ist zweimal angegeben. \u2192 pm-operator status --help zeigt, was es nimmt.
-                        """)
+                            plan pause                  | plan pause braucht <planId>. \u2192 pm-operator plan pause --help zeigt die Form.
+                            needs --page x              | x ist kein Wert f\u00fcr --page. \u2192 Gib eine ganze Zahl an.
+                            status --by                 | --by braucht einen Wert. \u2192 pm-operator status --help zeigt die Form.
+                            status --by --json          | --by braucht einen Wert. \u2192 pm-operator status --help zeigt die Form.
+                            lesson release              | lesson release braucht --lesson. \u2192 pm-operator lesson release --help zeigt die Form.
+                            status --by epci            | epci ist kein Wert f\u00fcr --by. \u2192 Verwende eines von: plan, epic.
+                            status --watch --watch      | --watch ist zweimal angegeben. \u2192 pm-operator status --help zeigt, was es nimmt.
+                            """)
         @DisplayName("every usage error is a catalogue text, never picocli's English sentence")
         void usageErrorsAreGerman(String line, String expected) {
             int code = executeGerman(line.split(" "));

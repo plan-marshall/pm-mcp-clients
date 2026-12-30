@@ -281,6 +281,9 @@ final class TranscriptDialogues {
         environment.put("USER", "operator");
         environment.put("HOSTNAME", "transcript-host");
         environment.put("LANG", language);
+        // A transcript is the terminal of TranscriptTerminal.COLUMNS columns: a printed verb is told
+        // that width as the terminal of the native twin reports it, so both break a line alike.
+        environment.put("COLUMNS", String.valueOf(TranscriptTerminal.COLUMNS));
         return environment;
     }
 }

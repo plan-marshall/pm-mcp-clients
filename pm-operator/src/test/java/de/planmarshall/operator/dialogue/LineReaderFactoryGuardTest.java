@@ -19,6 +19,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -38,7 +39,7 @@ class LineReaderFactoryGuardTest {
 
     @Test
     @DisplayName("no main source but the factory builds a line reader")
-    void onlyTheFactoryBuildsAReader() throws IOException {
+    void onlyTheFactoryBuildsAReader() throws Exception {
         var violations = new ArrayList<String>();
         for (var source : sources()) {
             violations.addAll(scan(Files.readString(source, StandardCharsets.UTF_8),

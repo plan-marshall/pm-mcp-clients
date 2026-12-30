@@ -134,6 +134,10 @@ public final class ProjectCommand implements Callable<Integer> {
      * @param key    the catalogue key of a text without parameters
      * @return the text in the client's locale
      */
+    private static String text(String locale, String key) {
+        return MessageCatalogue.format(locale, key, Map.of());
+    }
+
     /**
      * A run that may ask nothing stops at the first choice its line does not answer: one line names
      * the option that answers it, on stdout as every verb prints it ({@code 03-dialogues.adoc#no-input}).
@@ -144,10 +148,6 @@ public final class ProjectCommand implements Callable<Integer> {
         out.println(MessageCatalogue.format(locale, "operator.common.needs_choice", Map.of("option", option)));
         out.flush();
         return EXIT_NEEDS_INPUT;
-    }
-
-    private static String text(String locale, String key) {
-        return MessageCatalogue.format(locale, key, Map.of());
     }
 
     /**

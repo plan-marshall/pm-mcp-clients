@@ -382,7 +382,7 @@ class StatusCommandTest {
                             () -> assertTrue(output.contains("credentials"), output),
                             () -> assertTrue(output.contains("plan plan-1"), output),
                             () -> assertTrue(lines.stream().anyMatch(line -> line.contains(
-                                                "plan  A plan with a very long title that would overflow a wide row")),
+                                                                    "plan  A plan with a very long title that would overflow a wide row")),
                                                 output)
         );
     }

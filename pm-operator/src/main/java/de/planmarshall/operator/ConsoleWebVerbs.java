@@ -123,7 +123,7 @@ final class ConsoleWebVerbs {
         var paired = pairedBrowser();
         var line = paired != null
                             ? MessageCatalogue.format(locale, "operator.entry.web_app_paired",
-                                                Map.of("url", appUrl(), "label", TerminalSanitizer.sanitizeLine(paired)))
+                            Map.of("url", appUrl(), "label", TerminalSanitizer.sanitizeLine(paired)))
                             : MessageCatalogue.format(locale, "operator.entry.web_access", Map.of("url", appUrl()));
         out.println(OperatorStyle.paintByLeadingGlyph(line, OperatorStyle.of(context)));
         var pairing = open.get();
@@ -222,7 +222,7 @@ final class ConsoleWebVerbs {
         try {
             var pairing = issue(label);
             out.println(OperatorStyle.done(MessageCatalogue.format(locale, "operator.console.new_code",
-                                Map.of(PARAM_CODE, pairing.code(), PARAM_TIME, pairing.validUntil(context.clock()))),
+                                                    Map.of(PARAM_CODE, pairing.code(), PARAM_TIME, pairing.validUntil(context.clock()))),
                                 OperatorStyle.of(context)));
             QrCodePrinter.print(context, out, pairing, 0);
         } catch (IOException e) {

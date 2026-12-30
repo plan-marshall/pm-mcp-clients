@@ -9,8 +9,8 @@
       ▀▀▀▀▀▀▀ █▄█▄█ █▄▀ ▀ ▀ ▀▀▀▀▀▀▀
       █ ██▀▀▀ ▄▀ ▄▀ ████▄▄▀▄█▀█▀▀ ▄
       █▀  ▀ ▀▄▄█▀▄▄▀ █  ▀▄ ▄█ █  ▄
-      ▀▀▀▄▀▀▀▀▄▀ █▄ █▄█▀ ▄▀▀▄▀▄▀█ ▄          http://127.0.0.1:7420/pair#code=KXQB-MRTN
-       ▀▄   ▀▀▀ █ ▀ ▀▀▀▀█ ▄█ ▄  ▀▄           Code KXQB-MRTN, valid until 23:10
+      ▀▀▀▄▀▀▀▀▄▀ █▄ █▄█▀ ▄▀▀▄▀▄▀█ ▄
+       ▀▄   ▀▀▀ █ ▀ ▀▀▀▀█ ▄█ ▄  ▀▄
       ████▀▄▀ █▀▀▄ ▄▀▄▄▀█▄▀█▄ ▄▄█ ▄
       █ ▄▄▀▄▀▀██ ▀▄▀▀██▀▀▄█▄██▄▀▀▄
       ▀   ▀▀▀ █▀ ▄ ▄  ▀▀▄▄█▀▀▀█▄███
@@ -20,4 +20,7 @@
       ▀▀▀▀▀▀▀ ▀▀▀▀▀ ▀▀ ▀      ▀▀▀
 
 
-      Reachable on this machine only; pm-operator web enable --lan opens it for a phone.
+      http://127.0.0.1:7420/pair#code=KXQB-MRTN
+      Code KXQB-MRTN, valid until 23:10
+      Reachable on this machine only;
+      pm-operator web enable --lan opens it for a phone.

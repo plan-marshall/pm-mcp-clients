@@ -444,7 +444,7 @@ public final class EpicCommand implements Callable<Integer> {
                 if (row.pullRequestNumber() != null) {
                     out.println("    " + OutputSafety.stripControlSequences(row.planId()) + "   "
                                         + style.paint(Style.Role.MUTED,
-                                                            OperatorStyle.link(context, row.pullRequestUrl(), "#" + row.pullRequestNumber())));
+                                        OperatorStyle.link(context, row.pullRequestUrl(), "#" + row.pullRequestNumber())));
                 }
             }
         }

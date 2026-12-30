@@ -24,6 +24,7 @@ import java.util.Map;
 
 import de.planmarshall.api.http.HttpResponse;
 import de.planmarshall.api.resource.ApiErrorCode;
+import de.planmarshall.operator.tui.Style;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -268,7 +269,7 @@ class RefusalRendererTest {
         var id = Generators.letterStrings(4, 10).next();
         var written = new StringWriter();
 
-        RefusalRenderer.renderParts(new PrintWriter(written), "en", de.planmarshall.operator.tui.Style.enabled(),
+        RefusalRenderer.renderParts(new PrintWriter(written), "en", Style.enabled(),
                             "operator.plan.not_found", Map.of("id", id));
 
         var lines = written.toString().lines().toList();
@@ -296,12 +297,12 @@ class RefusalRendererTest {
                             ("{\"error\":\"" + code + "\"}").getBytes(StandardCharsets.UTF_8)));
 
         assertEquals(List.of("\u2717 The runtime refused the request",
-                            "Its code is " + code + " (status 409); this client does not know it.",
-                            "\u2192 pm-operator --version and pm-operator status show both versions; update the older one."),
+                                                "Its code is " + code + " (status 409); this client does not know it.",
+                                                "\u2192 pm-operator --version and pm-operator status show both versions; update the older one."),
                             RefusalRenderer.linesOf("en", refusal));
         assertEquals(List.of("\u2717 Die Runtime hat die Anfrage abgelehnt",
-                            "Ihr Code ist " + code + " (Status 409); dieser Client kennt ihn nicht.",
-                            "\u2192 pm-operator --version und pm-operator status zeigen beide Versionen; aktualisiere die ältere."),
+                                                "Ihr Code ist " + code + " (Status 409); dieser Client kennt ihn nicht.",
+                                                "\u2192 pm-operator --version und pm-operator status zeigen beide Versionen; aktualisiere die ältere."),
                             RefusalRenderer.linesOf("de", refusal));
     }
 

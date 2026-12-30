@@ -313,6 +313,38 @@ class ConsoleWebVerbsTest {
         }
 
         @Test
+        @DisplayName("a QR code wider than the terminal is left out with its line, and the URL remains, in web pair and web qr")
+        void theCodeThatDoesNotFitIsLeftOut() throws Exception {
+            columns = "30";
+
+            var output = console("web pair\nweb qr\nexit\n");
+
+            var url = first(PAIRING_URL, output);
+            assertAll(
+                                () -> assertTrue(output.lines().noneMatch(row -> drawn(row)), "no row of a code: " + output),
+                                () -> assertEquals(2, ConsoleSession.count(TestText.unwrapped(output), "it is left out."),
+                                                    "the line that names the window, once for each verb: " + output),
+                                () -> assertEquals(2, output.lines().filter(row -> row.strip().equals(url)).count(),
+                                                    "the URL stands whole on a row of its own, once for each verb: " + output)
+            );
+        }
+
+        @Test
+        @DisplayName("a QR code that fits keeps its rows: without a code web qr draws the app's address beside them")
+        void theCodeThatFitsKeepsItsRows() throws Exception {
+            columns = "100";
+
+            var output = console("web qr\nexit\n");
+
+            assertAll(
+                                () -> assertTrue(output.lines().map(TestText::plain)
+                                                                        .anyMatch(row -> row.endsWith("      http://127.0.0.1:7420") && drawn(row)),
+                                                    "the address stands beside a row of the code: " + output),
+                                () -> assertFalse(output.contains("it is left out."), output)
+            );
+        }
+
+        @Test
         @DisplayName("web copy and web copy ssh print the text and claim no copy")
         void withoutTheSequenceNothingIsClaimed() throws Exception {
             var output = console("web copy ssh\nweb copy\nexit\n");
@@ -386,6 +418,11 @@ class ConsoleWebVerbsTest {
                                 () -> assertTrue(ways.contains("  web qr              the QR code of the open code again"), ways),
                                 () -> assertFalse(ways.contains("The ways into the web app:"), ways)
             );
+        }
+
+        /** @return whether the row carries modules of a code drawn with the half blocks */
+        private static boolean drawn(String row) {
+            return row.contains("\u2588") || row.contains("\u2580") || row.contains("\u2584");
         }
 
         private static @Nullable String labelOf(FakeRuntimeServer.Request request) throws IOException {

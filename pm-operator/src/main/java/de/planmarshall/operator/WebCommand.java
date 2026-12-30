@@ -234,10 +234,10 @@ public final class WebCommand implements Callable<Integer> {
                 var validUntil = pairing.validUntil(context.clock());
                 var named = label != null && !label.isBlank()
                                     ? MessageCatalogue.format(locale, "operator.web.pair_code_for",
-                                                        Map.of(LABEL, TerminalSanitizer.sanitizeLine(label), "code",
-                                                                            pairing.code(), "time", validUntil))
+                                    Map.of(LABEL, TerminalSanitizer.sanitizeLine(label), "code", pairing.code(),
+                                                        "time", validUntil))
                                     : MessageCatalogue.format(locale, "operator.web.pair_code",
-                                                        Map.of("code", pairing.code(), "time", validUntil));
+                                    Map.of("code", pairing.code(), "time", validUntil));
                 out.println(OperatorStyle.paintByLeadingGlyph(named, OperatorStyle.of(context)));
                 // the code and the address as the record holds them: without the answer's control sequences
                 out.println(MessageCatalogue.format(locale, "operator.web.pair_url", Map.of("url", pairing.url())));
@@ -665,8 +665,8 @@ public final class WebCommand implements Callable<Integer> {
             if (revoked != null) {
                 var shownLabel = label != null ? label : revoked.label();
                 out.println(OperatorStyle.done(MessageCatalogue.format(locale, "operator.devices.revoked",
-                                    Map.of(LABEL, TerminalSanitizer.sanitizeLine(shownLabel),
-                                                        "id", TerminalSanitizer.sanitizeLine(revoked.id()))),
+                                                        Map.of(LABEL, TerminalSanitizer.sanitizeLine(shownLabel),
+                                                                            "id", TerminalSanitizer.sanitizeLine(revoked.id()))),
                                     OperatorStyle.of(context)));
             } else {
                 out.println(OperatorStyle.done(MessageCatalogue.format(locale, "operator.devices.revoked_all",
@@ -917,7 +917,6 @@ public final class WebCommand implements Callable<Integer> {
         }
     }
 
-    /** @return the port the runtime answered, or the one asked for where the answer names none */
     /**
      * Reads whether an answer of {@code PUT /api/v1/web} names web access open, as the entry reads
      * the status: by {@code open} or by {@code enabled}, whichever the runtime sends.
@@ -935,6 +934,7 @@ public final class WebCommand implements Callable<Integer> {
         return Boolean.TRUE.equals(open) || Boolean.TRUE.equals(enabled);
     }
 
+    /** @return the port the runtime answered, or the one asked for where the answer names none */
     private static int servedPort(Map<String, Object> web, int asked) {
         var served = JsonTree.number(web, PORT);
         return served != null ? served.intValue() : asked;

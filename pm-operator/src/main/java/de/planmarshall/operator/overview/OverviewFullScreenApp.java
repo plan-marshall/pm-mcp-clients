@@ -5113,7 +5113,7 @@ public final class OverviewFullScreenApp {
             try {
                 var reader = LineReaders.on(confirmTerminal);
                 return new ChoicePrompt(reader, AsciiOutput.of(reader.getTerminal().writer(), context.environment(),
-                                                    context::printedColumns), locale,
+                                                        context::printedColumns), locale,
                                     "project.adding.abandon")
                                     .title(prompt)
                                     .leaveLabel(MessageCatalogue.format(locale, "operator.dialogue.label.act", Map.of()))

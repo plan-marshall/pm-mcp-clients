@@ -25,8 +25,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Locale;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import org.jline.terminal.impl.DumbTerminal;
@@ -35,7 +35,6 @@ import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.testsupport.FakeRuntimeServer;
 import de.planmarshall.api.testsupport.RuntimeFixture;
 import de.planmarshall.mock.StandardScenarios;
-import de.planmarshall.operator.tui.TuiLayout;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -286,7 +285,7 @@ class EpicCommandTest {
                             () -> assertTrue(output.contains("epic findings " + epicId), output),
                             () -> assertTrue(output.contains("plan plan-1"), output),
                             () -> assertTrue(lines.stream().map(TestText::plain).anyMatch(line -> line.contains(
-                                                "A very long running plan title that would overflow an eighty column row")),
+                                                                    "A very long running plan title that would overflow an eighty column row")),
                                                 output),
                             () -> assertTrue(output.contains("A very long epic title that fills the row"), output),
                             () -> assertTrue(output.contains("Long epic"), output),

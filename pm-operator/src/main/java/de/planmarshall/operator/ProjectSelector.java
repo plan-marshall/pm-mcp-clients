@@ -688,7 +688,7 @@ public final class ProjectSelector {
             var project = projects.get(index);
             out.println("  " + (index + 1) + ") "
                                 + AsciiOutput.pad(out, OverviewFormatting.marked(project.mark(),
-                                                    OutputSafety.stripControlSequences(project.projectId())), 28)
+                                OutputSafety.stripControlSequences(project.projectId())), 28)
                                 + " " + readiness(locale, project));
         }
         out.flush();

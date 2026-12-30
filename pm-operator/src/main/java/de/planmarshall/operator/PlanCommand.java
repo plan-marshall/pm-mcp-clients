@@ -1329,11 +1329,13 @@ public final class PlanCommand implements Callable<Integer> {
 
         /** The fewest cells of the label column, as the design draws it; a longer label widens it. */
         private static final int LABEL_COLUMN = 14;
+        private static final String LABEL_DELIVERABLES = "report.completion.deliverables";
+        private static final String LABEL_TOKENS = "report.completion.tokens";
         private static final List<String> LABEL_KEYS = List.of("report.completion.outcome",
-                            "report.completion.reason", "report.completion.ran", "report.completion.deliverables",
+                            "report.completion.reason", "report.completion.ran", LABEL_DELIVERABLES,
                             "report.completion.replanning", "report.completion.decisions",
                             "report.completion.own_calls", "report.completion.change_map",
-                            "report.completion.tokens", "report.completion.coverage", "report.completion.waste");
+                            LABEL_TOKENS, "report.completion.coverage", "report.completion.waste");
         private static final String NO_PAUSE = "none";
         private static final String KEY_STATE = "state";
 
@@ -1498,13 +1500,13 @@ public final class PlanCommand implements Callable<Integer> {
 
         private static void printDeliverables(PrintWriter out, List<DeliverableSummary> deliverables, String locale) {
             if (deliverables.isEmpty()) {
-                labelRow(out, locale, text(locale, "report.completion.deliverables"),
+                labelRow(out, locale, text(locale, LABEL_DELIVERABLES),
                                     // The report carries no phase the plan ended in, so none is named.
                                     MessageCatalogue.format(locale, "report.completion.deliverables_none_no_phase",
                                                         Map.of()));
             } else {
                 long doneCount = deliverables.stream().filter(d -> "done".equalsIgnoreCase(d.state())).count();
-                labelRow(out, locale, text(locale, "report.completion.deliverables"),
+                labelRow(out, locale, text(locale, LABEL_DELIVERABLES),
                                     MessageCatalogue.format(locale, "report.completion.deliverables_done", Map.of(
                                                         "done", doneCount,
                                                         KEY_TOTAL, deliverables.size())));
@@ -1625,13 +1627,13 @@ public final class PlanCommand implements Callable<Integer> {
             var totalSplit = TokenFormat.formatSplit(usage.total(), usage.input(), usage.output(), usage.floor(), locale);
             if (showTokens) {
                 // The total carries its label as every other row does (24-reports.adoc).
-                labelRow(out, locale, text(locale, "report.completion.tokens"), ran != null
+                labelRow(out, locale, text(locale, LABEL_TOKENS), ran != null
                                     ? MessageCatalogue.format(locale, "report.completion.tokens_value",
                                     Map.of(KEY_TOKENS, totalSplit, KEY_DURATION, ran))
                                     : totalSplit);
                 printTokensDetail(out, usage, planId, showComponents, locale);
             } else {
-                labelRow(out, locale, text(locale, "report.completion.tokens"), totalSplit + Glyphs.SEP + (ran != null ? ran : ""));
+                labelRow(out, locale, text(locale, LABEL_TOKENS), totalSplit + Glyphs.SEP + (ran != null ? ran : ""));
                 var covText = MessageCatalogue.format(locale, "report.completion.tokens_scope", Map.of(
                                     "workers", usage.workersCount(),
                                     "models", usage.modelsCount(),
