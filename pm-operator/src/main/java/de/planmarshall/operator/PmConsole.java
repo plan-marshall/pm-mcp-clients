@@ -159,7 +159,6 @@ public final class PmConsole {
     private final AtomicReference<@Nullable Thread> resyncThread = new AtomicReference<>();
 
     private final ConsoleWebVerbs webVerbs;
-    private final int machineSteps;
 
     /**
      * @param context the operator context
@@ -187,7 +186,6 @@ public final class PmConsole {
         this.noticeHold = context.noticeHold();
         this.webVerbs = new ConsoleWebVerbs(context);
         this.entryFlow = Objects.requireNonNull(entryFlow, "entryFlow");
-        this.machineSteps = entryFlow.aspects().size();
         this.refreshBound = Objects.requireNonNull(refreshBound, "refreshBound");
     }
 
@@ -592,7 +590,7 @@ public final class PmConsole {
             List<ConsoleBadge> projectBadges = remainingNanos > 0
                                 ? fetchProjectBadgesSafe(locale, runtime, Duration.ofNanos(remainingNanos))
                                 : previousProjectBadges();
-            badges.set(List.copyOf(EntryFlow.consoleBadges(locale, status, projectBadges, machineSteps)));
+            badges.set(List.copyOf(EntryFlow.consoleBadges(locale, status, projectBadges)));
             lastStatus.set(status);
             lifecycle.set(lifecycleOf(status));
             readStatusExtras(startNanos, runtime);
@@ -1629,7 +1627,7 @@ public final class PmConsole {
                 List<ConsoleBadge> projectBadges = remainingNanos > 0
                                     ? fetchProjectBadgesSafe(locale(), runtime, Duration.ofNanos(remainingNanos))
                                     : previousProjectBadges();
-                var refreshed = EntryFlow.consoleBadges(locale(), status, projectBadges, machineSteps);
+                var refreshed = EntryFlow.consoleBadges(locale(), status, projectBadges);
                 if (!refreshed.equals(badges.get())) {
                     badges.set(List.copyOf(refreshed));
                 }

@@ -4,7 +4,7 @@ epic: ui-improvements-3
 workstream: WS-05
 
 > Staged plan spec for `/land-spec`, cut on 2026-12-27 on the operator's word ("yes" to cutting and staging the web and terminal plans).
-> Sources: the two reviews in `.plan/orchestrator/ui-improvements-2/reviews/`, the agreed design in `doc/design/`, the decisions in `.plan/orchestrator/ui-improvements-3/epic.md`. Where each finding sits in the code: `.plan/orchestrator/ui-improvements-3/located/`.
+> Sources: the two reviews in `.plan/archived-orchestrators/ui-improvements-2/reviews/`, the agreed design in `doc/design/`, the decisions in `.plan/orchestrator/ui-improvements-3/epic.md`. Where each finding sits in the code: `.plan/orchestrator/ui-improvements-3/located/`.
 
 ## Objective
 
@@ -99,7 +99,7 @@ Plans F and G of the design review for the web app: every list says how long a p
      - WC-115 (minor): By plan says "No active work in this project." while epics are active
      - WC-116 (minor): A background refresh of Ended work can drop a page click and blanks the rows on failure
      - WC-117 (minor): `ended` and `resource.state` decide the same thing differently
-     - WC-118 (minor): The review chat's answers are not checked against the epic on screen; a failed process re-read is silent
+     - WC-118 (minor): The review chat's answers are not checked against the epic on screen; a failed process re-read is silent. The first half no longer applies: PLAN-3 (#1040) removed its three functions.
      - WC-119 (minor): `<main>` nested inside the shell's `<main>`
      - WC-120 (minor): Lists drawn as `div`s, an `aria-label` on a roleless `div`, headings out of order
      - WC-121 (minor): Row click is built a second time around `RowLink`, and the row's `href` is not the address the click writes
@@ -113,7 +113,7 @@ Plans F and G of the design review for the web app: every list says how long a p
      - WC-271 (polish): A button inside `role="status"`, and a status inside a status
      - WC-272 (polish): Literals on screen that are not catalogue texts
    - Left by PLAN-UI3-6, `.plan/orchestrator/ui-improvements-3/landings/PLAN-UI3-6.md`:
-     - After an act of a row's menu in Running work the notice or failure stands at the bottom edge of the window, not under the project's head (`OverviewView.svelte:1878`, `WorkControlPanel.svelte:1068`).
+     - After an act of a row's menu in Running work the notice or failure stands at the bottom edge of the window, not under the project's head (`OverviewView.svelte:1878`, `WorkControlPanel.svelte:983` at `f1ad6ba00`).
      - Running work on the phone: the bottom bar fills in the remembered project and opens it instead of the list, and Back from a chosen project leaves the lens (`rememberedPlace.ts:235`, `OverviewView.svelte:939`). The list counts, as _The Phone_ in `navigation.adoc` says; line 225 of it follows, and choosing a project there pushes an entry.
      - An epic that cannot be loaded gets no focus: `epic-error` is missing in `findOpenedHeading`.
      - `navigation.adoc` says a list column draws no ground and no rule of its own; the overview's list and the plan beside its task draw both. Make one of them true.

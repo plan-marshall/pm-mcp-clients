@@ -52,7 +52,7 @@ int count,
     /**
      * Creates a badge for machine onboarding setup.
      *
-     * @param text the formatted badge text (e.g. "setup 3/7")
+     * @param text the formatted badge text (e.g. "setup 3/8")
      * @return the machine setup badge
      */
     public static ConsoleBadge machineSetup(String text) {

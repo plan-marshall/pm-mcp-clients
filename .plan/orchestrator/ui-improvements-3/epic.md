@@ -41,7 +41,7 @@ The input of the epic is planned. Every point below was looked up in the staged 
 
 | Source | Now in | Full text |
 |---|---|---|
-| The two reviews of 2026-12-26 (747 open findings) and the design review PLAN-43 | PLAN-UI3-4 to -22, table below; evidence in `ui-improvements-2/reviews/` and `ui-improvements-2/landings/PLAN-41.md` to `PLAN-43.md`; the boards in `.plan/temp/03_design_review/` (keep the folder) | history.md:38-50 |
+| The two reviews of 2026-12-26 (747 open findings) and the design review PLAN-43 | PLAN-UI3-4 to -22, table below; evidence in `.plan/archived-orchestrators/ui-improvements-2/reviews/` and `ui-improvements-2/landings/PLAN-41.md` to `PLAN-43.md`; the boards in `.plan/temp/03_design_review/` (keep the folder) | history.md:38-50 |
 | Wire forms that are answered | I-1: 11; K-1: 21; N-1, A-1 and T-1: 4, shown by 7, 8, 16 and 17 | history.md:52-62 |
 | Document review: the verb `harness` | 21 | history.md:64-71 |
 | Document review: missing and different texts | with their screens in 7, 8, 9, 11, 12, 14, 19 and 22; `overview.needs.bundle_drift` with the design of the harness bundles, `kit.*` and `common.consent.kind.scan_toolchains` with `kit` | the same |
@@ -55,11 +55,12 @@ The input of the epic is planned. Every point below was looked up in the staged 
 | The document changes of 2026-12-28 and 2026-12-29 (#1023, #1036, #1041; documentation #299 to #304; core), revisited on the operator's word in the session of `ui-improvements-2` | 7, 8, 9, 11, 12, 13, 16, 17, 19, 21; T-2 to the running 4 through its mailbox; `kit` and two verbs without a design stay in the Watch | `inbox/archive/`, sender `ui-improvements-2-orchestrator`, 004 |
 | Consents to updates (#1044, core #1343, documentation #308), staged on the operator's word of 2026-12-29 | 12 (contract, mock, web app), 17 and 18 (terminal), 13 (walk of UC-SYS-1); the kit's part stays in the Watch | `inbox/archive/`, sender `ui-improvements-2-orchestrator`, 006, and `agent-supply-chain-ingestion-2026-12-29`, 001 (#1045), staged as one change |
 | A refused catalogue file, and a plan that waits for something nobody recorded (documentation #309, the operator's decisions of 2026-12-29), staged on the operator's "drain" | the file: 21 (contract, mock, terminal); the time: the running 4 through its mailbox (contract, mock, sentence), else 8, and the screens in 8 and 17 | inbox, sender `doc-review-2026-12-29`, 001 (#1047) |
+| What PLAN-3 of `ui-improvements-2` left (#1040, landed 2026-12-29) | 7, 8, 9, 11, 25 | `inbox/archive/`, sender `ui-improvements-2-orchestrator`, 008 |
 | The recording limit of the local speech model, tasks 1 and 2 of its package (staged on the operator's word, 2026-12-28) | 9 (contract, mock, web app) and 18 | `doc/plans/voice-local-limit.adoc` |
 
 ### From the landing of PLAN-43
 
-The seven plans A to G are agreed in content. What `decompose` adds to each, evidence in `ui-improvements-2/landings/PLAN-43.md`:
+The seven plans A to G are agreed in content. What `decompose` adds to each, evidence in `.plan/archived-orchestrators/ui-improvements-2/landings/PLAN-43.md`:
 
 | Plan | Add or settle first |
 |---|---|
@@ -203,6 +204,12 @@ On the operator's word ("yes"). Nine read-only sub-agents located 776 findings i
 
 - Handed over by `ui-improvements-2`, waiting for the daemon or core: an epic's count of running plans (the terminal counts those inside the epic only, `OverviewFormatting.java:212`, the web app also those beside it); `landing_failed` of a short landing, which nothing writes yet; a chat about ended work against a real runtime. Trigger: the daemon serves them.
   [keep: owed_outside — handed over 2026-12-29]
+
+- The origin of a review item's disposition ("changed in the chat"): a tenth point for documentation #311, text in `inbox/archive/`, sender `ui-improvements-2-orchestrator`, 009. Not added yet: it waits for the operator's word in this session. The two asks to core of message 008 are closed and not to be filed. Until it is served, the mark in PLAN-UI3-9 and PLAN-UI3-11 lasts as long as the page.
+  [keep: open_item — needs the operator's word]
+
+- From `ui-improvements-2` (archived 2026-12-29), owned by plan-marshall and not checked again: `executor-skew` answers `could_not_check` in a runbook lane on opencode; token counts and the version are missing on opencode. The Sonar credential cannot change the state of an issue (HTTP 400), so findings are repaired in the code. Trigger: a plan meets one of them.
+  [keep: owed_outside — plan-marshall's]
 
 - Checks only a person can do, at the end of the web and the terminal plans (the operator, 2026-12-15): VD-V-10 and the tasks T1 to T5 with a person who has not seen the app; CLI-VD-V-07, CLI-UX-V-07, CLI-CC-V-07 and CLI-CC-V-03; UX-V-08 and CC-V-04; one look at the rail, the palette, the plan tree and the designer at 1440, 1024 and 390 px in both languages and themes, with the speed of the designer's editor in a long text. Trigger: PLAN-UI3-13 and PLAN-UI3-22 have landed.
   [keep: open_item — needs a person]

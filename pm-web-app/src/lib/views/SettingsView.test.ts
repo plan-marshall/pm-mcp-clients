@@ -1056,6 +1056,33 @@ describe('the machine settings panels of the one settings view', () => {
     expect(screen.queryByTestId('rotate-modal')).not.toBeInTheDocument();
   });
 
+  it('shows which Change is being opened, and why the others wait (second reading G6)', async () => {
+    render(SettingsView);
+    await openTab('Setup');
+    await waitFor(() => {
+      expect(screen.getByTestId('change-aspect-language')).toBeInTheDocument();
+    });
+    const pressed = screen.getByTestId('change-aspect-language');
+    const other = screen.getByTestId('change-aspect-roles');
+    expect(pressed).not.toHaveAttribute('aria-busy', 'true');
+    expect(other).not.toHaveAttribute('aria-disabled', 'true');
+
+    runtimeStore.update((s) => ({ ...s, onboardingOpening: 'language' }));
+    await tick();
+
+    expect(pressed).toHaveAttribute('aria-busy', 'true');
+    expect(other).toHaveAttribute('aria-disabled', 'true');
+    expect(other).toHaveAccessibleDescription(
+      'Another step is being opened. Wait until it is open.',
+    );
+
+    runtimeStore.update((s) => ({ ...s, onboardingOpening: null }));
+    await tick();
+
+    expect(pressed).not.toHaveAttribute('aria-busy', 'true');
+    expect(other).not.toHaveAttribute('aria-disabled', 'true');
+  });
+
   it('opens the onboarding at the aspect whose Change was clicked', async () => {
     render(SettingsView);
     await openTab('Setup');
@@ -1064,10 +1091,20 @@ describe('the machine settings panels of the one settings view', () => {
       expect(screen.getByTestId('change-aspect-language')).toBeInTheDocument();
     });
 
+    vi.spyOn(apiClient, 'isPaired').mockReturnValue(true);
+    vi.spyOn(apiClient, 'getOnboardingState').mockResolvedValue({
+      state: 'settings.choose',
+      links: { 'reconfigure:language': { href: '/api/v1/onboarding/settings/reconfigure/language' } },
+    } as never);
+    const step = vi
+      .spyOn(apiClient, 'stepOnboarding')
+      .mockResolvedValue({ state: 'language.reconfigure', links: {} } as never);
+
     await fireEvent.click(screen.getByTestId('change-aspect-language'));
 
-    const state = get(runtimeStore);
-    expect(state.currentRoute).toBe('onboarding');
-    expect(state.onboardingStep).toBe(1);
+    // The link the settings offer for the aspect is sent; the onboarding shows what it answers.
+    await waitFor(() => expect(step).toHaveBeenCalledWith('reconfigure:language', {}));
+    await waitFor(() => expect(get(runtimeStore).currentRoute).toBe('onboarding'));
+    expect(get(runtimeStore).onboarding?.state).toBe('language.reconfigure');
   });
 });

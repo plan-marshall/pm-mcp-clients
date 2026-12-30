@@ -6,7 +6,6 @@ import {
   openEndedPlanView,
   openEpicDecomposition,
   openEpicView,
-  openOnboardingStep,
   openPlanView,
   openProjectOnboarding,
   openStartPage,
@@ -181,17 +180,6 @@ describe("the app's own route changes ask a form with unsaved changes", () => {
       expect(answer).toBeNull();
     },
   );
-
-  it('leaves the step of the machine onboarding unwritten on Stay', async () => {
-    const before = get(runtimeStore).onboardingStep;
-
-    openOnboardingStep(4);
-    await settle(false);
-
-    expect(get(runtimeStore).onboardingStep).toBe(before);
-    expect(get(runtimeStore).currentRoute).toBe('start');
-    expect(bar()).toBe('/start');
-  });
 
   it('asks before the brand of the rail opens the start page: Stay keeps the route, Leave goes once', async () => {
     localStorage.setItem('pm_device_secret', 'pmw_valid');

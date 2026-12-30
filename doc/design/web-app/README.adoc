@@ -445,7 +445,7 @@ Every view and every object has one canonical address, in one scheme: path segme
 
 |`/pair`, `/entry`, `/onboarding`
 |Entry, pairing, onboarding
-|The entry a browser reaches without a pairing; the onboarding while the machine is not onboarded (`?step=`).
+|The entry a browser reaches without a pairing; the onboarding while the machine is not onboarded, and a later run of one aspect from the settings; the address names no step, the server's state says where the setup stands.
 
 |`/`
 |What waits

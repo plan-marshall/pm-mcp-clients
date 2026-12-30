@@ -374,8 +374,6 @@ or handed to its owner with a recorded reason.
 
 ## Watches
 
-- **The tree is closed, not archived.** 17 unfinished specs of `ui-improvements-3` name files below it. Trigger: none does any more; then run `archive`.
-  [keep: owed_outside — the trigger lies in `ui-improvements-3`]
-- All other watches were handed to `ui-improvements-3` on 2026-12-29 (`ui-improvements-2-orchestrator-003`) or closed. (history.md:3274-3291)
+- **None is open here.** They were handed to `ui-improvements-3` on 2026-12-29 (`ui-improvements-2-orchestrator-003` and `-009`) or closed. (history.md:3274-3291)
 
 <!-- condensed: history.md -->

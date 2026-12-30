@@ -25,6 +25,8 @@
   export let primaryLabel: string | undefined = undefined;
   export let declineLabel: string | undefined = undefined;
   export let busy = false;
+  /** Why the consent cannot be given; the accept act is then disabled with this reason. */
+  export let acceptNotOffered: string | undefined = undefined;
   /** A kind that only accepts the remembered grant offers no one-run choice. */
   export let rememberedOnly = false;
 
@@ -131,7 +133,14 @@
         {declineWithoutAdviceLabel ?? $t('common.consent.no')}
       </Button>
     {/if}
-    <Button variant="primary" on:click={() => onAccept(remember)} loading={busy}>
+    <Button
+      variant="primary"
+      on:click={() => onAccept(remember)}
+      loading={busy}
+      disabled={acceptNotOffered !== undefined}
+      disabledReason={acceptNotOffered}
+      data-testid="consent-accept"
+    >
       {primaryLabel ?? $t('common.consent.yes')}
     </Button>
   </WizardFooter>

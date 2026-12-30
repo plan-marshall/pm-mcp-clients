@@ -4,7 +4,7 @@ epic: ui-improvements-3
 workstream: WS-05
 
 > Staged plan spec for `/land-spec`, cut on 2026-12-29 on the operator's word ("create a residual plan for it or add it to the existing plans in the next epic"), from message `ui-improvements-2-orchestrator-003`.
-> Sources: `doc/design/web-app/process-designer.adoc`; `.plan/orchestrator/ui-improvements-2/requests/REQ-1-core-flow-fields.md`; core's ADR `workflow-verify/051` in `pm-mcp-core`, accepted 2026-12-20.
+> Sources: `doc/design/web-app/process-designer.adoc`; `.plan/archived-orchestrators/ui-improvements-2/requests/REQ-1-core-flow-fields.md`; core's ADR `workflow-verify/051` in `pm-mcp-core`, accepted 2026-12-20.
 
 ## Objective
 
@@ -42,11 +42,16 @@ The process designer draws the steps of a unit without the ways between them and
    - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing, pm-dev-frontend:javascript
    - Persona: plan-marshall:persona-implementer
    - Done when: against the mock a plan with a loop shows the count and one with a branch not taken shows it; `too_large` and an `indeterminate` change map each show their sentence; or the landing names the lines of PLAN-UI3-7 that already do it (evidence order: `test-first`).
+7. **From a node of a plan into the designer**
+   - What: A node of the process names the unit it comes from and the level that unit was taken from: `unit` and `unit_level` (`project`, `machine`, `default`; `02-local-api-resources.adoc`, _Node_, read at documentation `origin/main` on 2026-12-29). `pm-api` and the mock carry both, and _Open in the designer_ on a node opens that unit at that level. No client and not the mock reads `unit_level` today.
+   - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing, pm-dev-frontend:javascript
+   - Persona: plan-marshall:persona-implementer
+   - Done when: a contract test reads a node with each of the three levels and one without the members; against the mock the act opens the unit at the level the node names, and it is not offered on a node without a unit (evidence order: `test-first`).
 
 ### Settle first
 
 - Whether the daemon serves the layout request was not read. Without it deliverable 6 is built against the mock, and the landing lists it as an ask.
-- Which unit a node of a plan runs, and the level it came from, is still without an answer (ask 3 of REQ-1): _Open in the designer_ from a plan is not in this plan.
+- _Open in the designer_ on a node of a plan (deliverable 7): where the act stands and its words are not in the design. Propose them in `process-designer.adoc` and ask the operator before they are built. The record of `pm-api` that holds a node was not looked up here: name it at the setup.
 - `FlowRail` and `WorkflowValidationResults` are copied by `cui-workflow`: name each change in the landing.
 
 ## Standing Constraints

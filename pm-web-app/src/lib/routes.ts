@@ -26,6 +26,8 @@
  * the route gives it, so a title is never formatted without the name it needs.
  */
 
+import { isLaterRunState } from './machineSteps';
+
 export type AppRoute =
   | 'pair'
   | 'entry'
@@ -91,8 +93,6 @@ export interface RouteParams {
   reportId?: string;
   /** The decision the decisions route shows. */
   decisionId?: string;
-  /** The onboarding step the screen opens at, carried in `/onboarding?step=…`. */
-  onboardingStep?: number;
   /** One project onboarding run, by its onboarding id or checkout path. */
   onboardingId?: string;
   /** The unit the designer route opens, carried in `?unit=`. */
@@ -230,6 +230,12 @@ export interface TitleState {
   currentEpicTitle?: { epicId: string; title?: string | null } | null;
   /** The project name of an onboarding run, so its tab title names the project, never the run's id. */
   onboardingProjectName?: string | null;
+  /** Whether the machine is set up: the onboarding's page then shows a later run of one aspect. */
+  isOnboarded?: boolean | null;
+  /** The state of the machine's setup, whose id says which aspect a later run is of. */
+  onboarding?: { state?: string | null } | null;
+  /** The aspect a `Change` of the settings asked for and that did not open, or `null`. */
+  onboardingUnopened?: string | null;
 }
 
 /** The catalogue key of a route's tab title, and the names its text carries. */
@@ -328,6 +334,21 @@ function inboxTitle(state: TitleState): RouteTitle {
 }
 
 /**
+ * Whether the onboarding's page shows what the machine settings opened: a `Change` that did not
+ * open, a later run of one aspect, or — on a machine that is set up — a state of the settings' own
+ * frame.
+ *
+ * @param state the store's names
+ * @returns whether the page is headed with the settings' word
+ */
+export function isOfTheSettings(state: TitleState): boolean {
+  const stateId = state.onboarding?.state;
+  if (state.onboardingUnopened) return true;
+  if (isLaterRunState(state.isOnboarded, stateId)) return true;
+  return state.isOnboarded === true && (stateId ?? '').startsWith('settings.');
+}
+
+/**
  * The tab title of every route: its catalogue key, and the names a route carries.
  *
  * A parameterized key is never formatted without its argument, so no `{placeholder}` reaches the
@@ -337,7 +358,11 @@ export const ROUTE_TITLES: Record<AppRoute, (state: TitleState) => RouteTitle> =
   pair: () => plainTitle('web.pair.page.title'),
   // `/entry` is the entry a browser without a pairing reaches: the pairing page stands there.
   entry: () => plainTitle('web.pair.page.title'),
-  onboarding: () => plainTitle('onboard.entry.title'),
+  // A later run of one aspect is opened from the settings and heads itself with their word, and so
+  // do a `Change` that did not open and a state of the settings' own frame; a state of another
+  // frame shown to a machine that is set up keeps the setup's own title.
+  onboarding: (state) =>
+    plainTitle(isOfTheSettings(state) ? 'web.settings.page.title' : 'onboard.entry.title'),
   'project-onboarding': (state) =>
     namedTitle(
       'project.onboarding.title',
@@ -544,9 +569,6 @@ export function pathForRoute(route: AppRoute, params: RouteParams = {}): string 
       if (params.level) query.push(`level=${params.level}`);
       return query.length > 0 ? `/designer?${query.join('&')}` : '/designer';
     }
-    case 'onboarding':
-      // The step travels in the query, so a reload and the browser's back keep it.
-      return params.onboardingStep ? `/onboarding?step=${params.onboardingStep}` : fixedPath(route);
     case 'project-onboarding':
       return withId(params.onboardingId, (id) => `/projects/onboarding/${id}`, fixedPath(route));
     default:
@@ -704,24 +726,11 @@ function applyDesignerKeys(address: Address, query: URLSearchParams): void {
   }
 }
 
-/**
- * Reads the onboarding's step, a whole number from one on, leaving it unset on other routes. A
- * number too large to be held exactly is none: written back it would read `1e+21`, which is no step.
- */
-function applyOnboardingStep(address: Address, query: URLSearchParams): void {
-  if (address.route !== 'onboarding') return;
-  const raw = valueOf(query, 'step');
-  if (!raw || !/^[1-9]\d*$/.test(raw)) return;
-  const step = Number(raw);
-  if (Number.isSafeInteger(step)) address.onboardingStep = step;
-}
-
 /** Reads every query key the scheme knows onto the address, dropping the rest. */
 function applyQuery(address: Address, query: URLSearchParams): void {
   const project = valueOf(query, 'project');
   if (project) address.project = project;
   applyDesignerKeys(address, query);
-  applyOnboardingStep(address, query);
   if (query.get('mode') === 'ended') address.mode = 'ended';
   if (query.get('group') === 'epic') address.group = 'epic';
   if (query.get('follow') === 'on') address.follow = true;
@@ -789,7 +798,6 @@ export function formatAddress(address: Address): string | null {
           epicId: address.epicId,
           taskId: address.taskId,
           reportId: address.reportId,
-          onboardingStep: address.onboardingStep,
           onboardingId: address.onboardingId,
           // A list route's decision travels in the path of its own route, never in the old query.
           decisionId: address.route === 'decision' ? address.decisionId : undefined,
