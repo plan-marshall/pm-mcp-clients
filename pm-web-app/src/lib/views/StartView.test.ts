@@ -7,7 +7,7 @@ import { blockOf, ruleOf, stylesheetOf } from '../test/stylesheet';
 import { apiClient, type ConfinedFileList, type EpicDecomposition } from '../api/client';
 import { tick } from 'svelte';
 import { ClientError } from '../api/errors';
-import { runtimeStore, setChatOpen } from '../stores/runtime';
+import { navigateTo, runtimeStore, setChatOpen } from '../stores/runtime';
 import { resetChatStores } from '../chat/registry';
 import { ENTRY_REFRESH_EVENTS } from '../stores/refreshEvents';
 import { makeRuntimeState } from '../test/runtimeState';
@@ -434,6 +434,53 @@ describe('StartView', () => {
         await vi.waitFor(() => expect(leavingAsks()).toBe(false));
       });
 
+      it('asks before the app itself leaves the page: Stay keeps page and text, Leave goes', async () => {
+        arrangeOpen();
+        runtimeStore.set(makeRuntimeState({ currentRoute: 'start' }));
+        render(StartView, { projectId: PROJECT, kind: 'plan' });
+        await screen.findByTestId('source-list');
+        await fireEvent.input(screen.getByTestId('description-input'), {
+          target: { value: 'Add a Codeberg provider' },
+        });
+        await tick();
+
+        // A click in the rail, a breadcrumb or an act: the app's own route change.
+        navigateTo('projects');
+
+        expect(await screen.findByTestId('unsaved-changes-dialog')).toBeInTheDocument();
+        expect(get(runtimeStore).currentRoute).toBe('start');
+
+        await fireEvent.click(screen.getByTestId('confirm-dialog-cancel'));
+
+        await vi.waitFor(() => expect(screen.queryByTestId('unsaved-changes-dialog')).toBeNull());
+        expect(get(runtimeStore).currentRoute).toBe('start');
+        expect(screen.getByTestId('description-input')).toHaveValue('Add a Codeberg provider');
+
+        navigateTo('projects');
+        await fireEvent.click(await screen.findByTestId('confirm-dialog-confirm'));
+
+        await vi.waitFor(() => expect(get(runtimeStore).currentRoute).toBe('projects'));
+      });
+
+      it('does not ask when the entry with its typed text was abandoned: that leave is meant', async () => {
+        arrangeOpen();
+        runtimeStore.set(makeRuntimeState({ currentRoute: 'start' }));
+        vi.spyOn(apiClient, 'actEntry').mockResolvedValue(sources());
+        render(StartView, { projectId: PROJECT, kind: 'plan' });
+        await screen.findByTestId('source-list');
+        await fireEvent.input(screen.getByTestId('description-input'), {
+          target: { value: 'Add a Codeberg provider' },
+        });
+        await fireEvent.click(screen.getByRole('button', { name: 'More' }));
+        await fireEvent.click(await screen.findByTestId('action-abandon'));
+
+        const question = await screen.findByTestId('confirm-dialog');
+        await fireEvent.click(within(question).getByRole('button', { name: 'Abandon' }));
+
+        await vi.waitFor(() => expect(get(runtimeStore).currentRoute).toBe('projects'));
+        expect(screen.queryByTestId('unsaved-changes-dialog')).toBeNull();
+      });
+
       it('asks before a typed reference is lost, and not once its form was left', async () => {
         arrangeOpen();
         render(StartView, { projectId: PROJECT, kind: 'plan' });
@@ -694,6 +741,44 @@ describe('StartView', () => {
 
       expect(act).not.toHaveBeenCalled();
     });
+
+    it.each([
+      ['issue', 'issue-input', 'issue-submit', '#212'],
+      ['pull_request', 'pr-input', 'pr-submit', '#214'],
+    ])(
+      'sends no %s beside an act that started while the project was still being read',
+      async (kind, input, submit, reference) => {
+        arrangeOpen();
+        let answer: (value: ReturnType<typeof explorerWith>) => void = () => {};
+        const pending = new Promise<ReturnType<typeof explorerWith>>((resolve) => {
+          answer = resolve;
+        });
+        vi.spyOn(apiClient, 'getProjectExplorer').mockReturnValue(pending);
+        // The act that starts during the wait stays under way.
+        const act = vi.spyOn(apiClient, 'actEntry').mockReturnValue(new Promise(() => {}));
+
+        render(StartView, { projectId: PROJECT, kind: 'plan' });
+        await screen.findByTestId('source-list');
+        await pickSource(kind);
+        await fireEvent.input(screen.getByTestId(input), { target: { value: reference } });
+        await fireEvent.click(screen.getByTestId(submit));
+        await fireEvent.click(screen.getByRole('button', { name: 'More' }));
+        await fireEvent.click(await screen.findByTestId('action-abandon'));
+        const question = await screen.findByTestId('confirm-dialog');
+        await fireEvent.click(within(question).getByRole('button', { name: 'Abandon' }));
+        await vi.waitFor(() => expect(act).toHaveBeenCalledTimes(1));
+
+        answer(explorerWith('plan-marshall/pm-mcp-clients'));
+        await pending;
+        await tick();
+        await tick();
+
+        expect(act).toHaveBeenCalledTimes(1);
+        expect(act.mock.calls[0]?.[1]).toBe('abandon');
+        // The reference stays in its form, to be sent once the act has ended.
+        expect(screen.getByTestId(input)).toHaveValue(reference);
+      },
+    );
 
     it('posts the reference the operator submitted, not one typed during the wait', async () => {
       arrangeOpen();
@@ -1056,12 +1141,25 @@ describe('StartView', () => {
         expect(screen.getByTestId('decomposition-then')).not.toHaveTextContent('relay-auth-v2');
       });
 
-      it('names the plans an automatic epic started, and how many run at once', async () => {
-        await agree({ auto_start: true, scope: 1, running: 1 });
+      it('says that an automatic epic starts its plans by itself, with the figures its resource gives, and names no plan', async () => {
+        // Right after the commit nothing may run yet: the line says the figure it read, never a guess.
+        await agree({ auto_start: true, scope: 2, running: 0 });
+
+        const line = await screen.findByTestId('decomposition-then');
+        expect(line).toHaveTextContent('the epic starts its plans by itself (0 of 2 at once)');
+        // No answer says which plans started, so none is named.
+        expect(line).not.toHaveTextContent('relay-cursor-order');
+        expect(line).not.toHaveTextContent('relay-reconnect-backoff');
+        expect(line).not.toHaveTextContent('started:');
+      });
+
+      it('states no running count the epic did not report', async () => {
+        await agree({ auto_start: true, scope: 2 });
 
         expect(await screen.findByTestId('decomposition-then')).toHaveTextContent(
-          'started: relay-cursor-order (1 of 1 at once)',
+          'the epic starts its plans by itself, up to 2 at once',
         );
+        expect(screen.getByTestId('decomposition-then')).not.toHaveTextContent('of 2');
       });
 
       it('says only that the cut is committed where the mode of the epic could not be read', async () => {

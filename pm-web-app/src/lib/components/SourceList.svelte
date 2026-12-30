@@ -266,7 +266,11 @@
         {#if source.state === 'flagged' && (source.spans?.length ?? 0) > 0}
           <div class="source-line__flagged" data-testid={`flagged-${source.source_id}`}>
             <p class="source-line__flagged-title">{$t('start.issue.flagged.title')}</p>
-            {#each source.spans ?? [] as span (`${span.start}:${span.end}:${span.reason}`)}
+            <!--
+              Not keyed: a span has no id, two spans of one source may be equal in every member, and
+              a repeated key is an error of the list. The spans are drawn once and never reordered.
+            -->
+            {#each source.spans ?? [] as span}
               <p class="source-line__span">
                 <mark title={span.reason}>{span.text}</mark>
                 <span class="source-line__span-reason">{span.reason}</span>

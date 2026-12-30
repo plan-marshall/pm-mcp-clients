@@ -9,6 +9,7 @@
     apiClient,
     identityMarkRefusalOf,
     type EpicDecomposition,
+    type EpicResource,
     type IdentityMarkRecord,
     type IdentityMarkRefusal,
     type RecipeRef,
@@ -1117,6 +1118,8 @@
       // rather than guessed from the project id.
       await (projectRemoteRead ?? Promise.resolve());
       if (target === null || entry?.entry_id !== target) return;
+      // An act that started during the wait goes first: the reference stays in its form.
+      if (busy) return;
       const parsed = referenceOf(reference, 'issue', projectRemote);
       if (!parsed) {
         // An address of a pull request is no unknown forge: the field says what it is.
@@ -1177,6 +1180,8 @@
       // rather than read as a forge this machine does not know.
       await (projectRemoteRead ?? Promise.resolve());
       if (target === null || entry?.entry_id !== target) return;
+      // An act that started during the wait goes first: the reference stays in its form.
+      if (busy) return;
       const parsed = referenceOf(reference, 'pull_request', projectRemote);
       if (!parsed) {
         // An address of an issue is no unknown forge: the field says what it is.
@@ -1329,6 +1334,9 @@
     // and the operator stays where the entry still is.
     const result = await act('abandon');
     if (result) {
+      // The entry is gone and what was typed for it with it: this leave is meant and asks nothing.
+      forgetEntryInput();
+      await tick();
       navigateTo('projects');
     }
   }
@@ -1497,9 +1505,25 @@
   }
 
   /**
+   * @param epic the epic as its resource reads right after the commit
+   * @returns the line of an automatic epic: that it starts its plans by itself, with the figures
+   *   the resource gives. No answer says which plans started, so the line names none, and it
+   *   states a running count only where the epic reported one.
+   */
+  function automaticThen(epic: EpicResource): NonNullable<typeof decompositionThen> {
+    const counted = typeof epic.running === 'number';
+    return {
+      mode: counted ? 'automatic' : 'automatic_uncounted',
+      plans: '',
+      running: epic.running ?? 0,
+      scope: epic.scope,
+    };
+  }
+
+  /**
    * Reads the mode of the epic whose cut was agreed, for the line after `committed`: an automatic
-   * epic started the plans that can start, up to how many may run at once, a manual one starts
-   * none by itself. A failed read leaves the line out.
+   * epic starts its plans by itself, a manual one starts none and the line names what can start
+   * now. A failed read leaves the line out.
    *
    * @param generation the entry the commit was for
    * @param cut the agreed draft
@@ -1509,13 +1533,16 @@
     try {
       const epic = await apiClient.getEpicResource(createdId);
       if (destroyed || generation !== entryGeneration) return;
+      if (epic.auto_start) {
+        decompositionThen = automaticThen(epic);
+        return;
+      }
       const canStart = plansThatCanStart(cut);
-      const named = epic.auto_start ? canStart.slice(0, Math.max(epic.scope, 1)) : canStart;
-      if (named.length === 0) return;
+      if (canStart.length === 0) return;
       decompositionThen = {
-        mode: epic.auto_start ? 'automatic' : 'manual',
-        plans: named.join(', '),
-        running: epic.running ?? named.length,
+        mode: 'manual',
+        plans: canStart.join(', '),
+        running: epic.running ?? 0,
         scope: epic.scope,
       };
     } catch {

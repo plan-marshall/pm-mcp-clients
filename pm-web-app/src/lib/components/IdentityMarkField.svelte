@@ -34,7 +34,6 @@
 </script>
 
 <script lang="ts">
-  import { untrack } from 'svelte';
   import type { IdentityMarkRefusal } from '../api/client';
   import { epicMarkOf, projectMarkOf, toneColour } from '../display/identityMark';
   import { t } from '../i18n';
@@ -103,35 +102,20 @@
 
   /** Whether the Letters field was left once: its error is shown from then on, not while typing. */
   let lettersLeft = $state(false);
-  /** What the tile shows; a mark that arrives with a glyph opens on it. */
-  let tileKind = $state<'letters' | 'glyph'>(initialKind());
-  /** The glyph chosen last, so that a look at Letters does not lose it. */
-  let keptGlyph = $state<string | undefined>(initialGlyph());
-  /** The glyph of the mark as the control last saw it, to tell a new one from the same again. */
-  let seenGlyph = initialGlyph();
-
-  // A mark that is replaced from outside, as one saved in another browser is, brings its own tile:
-  // the control and the remembered glyph follow it. A press on the control changes the mark by
-  // itself and arrives here as the glyph it just set or took away, which changes nothing more.
-  $effect(() => {
-    const glyph = value.glyph ?? undefined;
-    if (glyph === seenGlyph) return;
-    seenGlyph = glyph;
-    untrack(() => {
-      if (glyph) keptGlyph = glyph;
-      tileKind = glyph ? 'glyph' : 'letters';
-    });
-  });
-
-  /** @returns what the tile of the mark the form opened with shows */
-  function initialKind(): 'letters' | 'glyph' {
-    return value.glyph ? 'glyph' : 'letters';
-  }
-
-  /** @returns the glyph of the mark the form opened with */
-  function initialGlyph(): string | undefined {
-    return value.glyph ?? undefined;
-  }
+  /** The glyph of the mark as it is held, by its value: a new record of the same mark is no change. */
+  const heldGlyph = $derived(value.glyph ?? undefined);
+  /**
+   * What the tile shows. It follows the mark: one that is replaced from outside, as one saved in
+   * another browser is, brings its own tile. A press on the control stands until the mark's glyph
+   * changes again, so _Glyph_ stays chosen while no glyph is picked yet.
+   */
+  let tileKind = $derived<'letters' | 'glyph'>(heldGlyph ? 'glyph' : 'letters');
+  /**
+   * The glyph a look at Letters took away, so that _Glyph_ brings it back; the glyph the mark holds
+   * comes first, whoever set it.
+   */
+  let setAside = $state<string | undefined>(undefined);
+  const keptGlyph = $derived(heldGlyph ?? setAside);
 
   const lettersValid = $derived(isMarkLetters(value.letters));
   const lettersError = $derived.by(() => {
@@ -211,11 +195,13 @@
    * @param kind what the tile shall show
    */
   function selectKind(kind: string): void {
+    const glyph = keptGlyph;
     tileKind = kind === 'glyph' ? 'glyph' : 'letters';
     if (tileKind === 'letters') {
+      setAside = glyph;
       if (value.glyph) emit({ letters: value.letters, colour: value.colour });
-    } else if (keptGlyph && value.glyph !== keptGlyph) {
-      emit({ ...value, glyph: keptGlyph });
+    } else if (glyph && value.glyph !== glyph) {
+      emit({ ...value, glyph });
     }
   }
 
@@ -223,7 +209,7 @@
    * @param glyph the glyph a person picked
    */
   function selectGlyph(glyph: string): void {
-    keptGlyph = glyph;
+    setAside = glyph;
     emit({ ...value, glyph });
   }
 

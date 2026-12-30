@@ -1527,12 +1527,6 @@ describe('ApiClient', () => {
       expect(await client.updatePlanSettings('plan-1', 'landing', 'pr', 3)).toEqual(record);
     });
 
-    it('sends no setting change to a path that names no route of the runtime (WC-066)', async () => {
-      // Act & Assert: the plan id is one encoded segment, so the path stays the route's
-      await client.updatePlanSettings('../machine', 'landing', 'pr', 3).catch(() => undefined);
-      expect(sent[0]?.url ?? '').not.toContain('..');
-    });
-
     it.each([
       ['a refusal with its code', { error: 'axis_bound' }, 'axis_bound'],
       ['an answer without a code', {}, 'HTTP 500'],

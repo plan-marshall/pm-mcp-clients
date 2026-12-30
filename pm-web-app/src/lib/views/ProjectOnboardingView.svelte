@@ -112,6 +112,14 @@
   let leftByAct = $state(false);
   /** The run the page was last asked for, as its two names. */
   let namedRun: string | null = null;
+  /**
+   * The number of the run the page shows, counted up whenever the page is given another one: an
+   * act that was pressed for the run before finds another number when it is answered, and writes
+   * nothing.
+   */
+  let runNumber = 0;
+  /** Whether the person typed the checkout path, and the page did not write it from a run. */
+  let checkoutTyped = $state(false);
   /** The number of the read under way: the answer of an earlier one is dropped. */
   let loadSequence = 0;
   /**
@@ -248,6 +256,16 @@
 
   /** Gives up everything the page holds of the run it showed. */
   function forgetRun(): void {
+    runNumber += 1;
+    // An act of the run before is still under way: it neither holds the acts of this run nor asks
+    // its questions here.
+    isSubmitting = false;
+    runningAct = null;
+    isChatting = false;
+    confirmAbandon = false;
+    markRefusal = null;
+    markErrors = false;
+    checkoutTyped = false;
     run = null;
     beingAdded = null;
     startedRunTarget = null;
@@ -478,8 +496,13 @@
    * started, a changed identity not recorded, a question not sent (`components-fields.adoc#submit`).
    */
   const holdsTypedText = $derived(
+    // A setup that is complete has nothing left to send: its ready card is left without a question,
+    // also where a question about a step was typed and never sent.
     !leftByAct &&
-      ((isNewRun && checkoutDraft.trim() !== '') || identityChanged || chatDraft.trim() !== ''),
+      !isComplete &&
+      ((isNewRun && checkoutTyped && checkoutDraft.trim() !== '') ||
+        identityChanged ||
+        chatDraft.trim() !== ''),
   );
 
   /**
@@ -533,6 +556,10 @@
     const setLink = run?.links?.set;
     const setHref = typeof setLink === 'string' ? setLink : setLink?.href;
     if (entryId && setHref) {
+      const pressedAt = runNumber;
+      // The answer belongs to the run the act was pressed for, never to another one the page was
+      // given meanwhile.
+      const isShown = (): boolean => pressedAt === runNumber;
       isSubmitting = true;
       runningAct = 'set';
       error = '';
@@ -540,6 +567,7 @@
         // The `set` link's own href is what the runtime publishes for this act; the client never
         // rebuilds it (project-onboarding.adoc#entry).
         const answer = await apiClient.actByHref<ProjectOnboardingState | null>(setHref, payload);
+        if (!isShown()) return;
         if (answer?.state === COMPLETED_STATE) {
           run = completedRunOf(answer, identity);
           beingAdded = null;
@@ -549,12 +577,15 @@
         // started from the checkout form (which has no `onboardingId`) stays on screen.
         await load(run?.checkout_path ?? undefined);
       } catch (err: unknown) {
+        if (!isShown()) return;
         // A pair in use is said in its field, with the free pairs; the step stays where it was.
         markRefusal = identityMarkRefusalOf(err);
         if (!markRefusal) error = actFailureText(err, $t('project.settings.update_failed'));
       } finally {
-        isSubmitting = false;
-        runningAct = null;
+        if (isShown()) {
+          isSubmitting = false;
+          runningAct = null;
+        }
       }
     }
   }
@@ -737,6 +768,7 @@
       if (!isCurrent()) return;
       run = runOfBeingAdded(match, entry);
       checkoutDraft = match.checkout_path;
+      checkoutTyped = false;
       return;
     }
     const isEnrolled = [...explorer.all_projects, ...explorer.favourites, ...explorer.recent].some(
@@ -847,6 +879,7 @@
   async function applyStep(step: string, body: Record<string, unknown> = {}): Promise<void> {
     const pressedFor = activeProjectId;
     if (!pressedFor || isSubmitting) return;
+    const pressedAt = runNumber;
     isSubmitting = true;
     runningAct = step;
     error = '';
@@ -881,8 +914,10 @@
         error = actFailureText(err, $t('project.settings.update_failed'));
       }
     } finally {
-      isSubmitting = false;
-      runningAct = null;
+      if (pressedAt === runNumber) {
+        isSubmitting = false;
+        runningAct = null;
+      }
     }
   }
 
@@ -952,15 +987,17 @@
   /** Abandons a pre-enrolment run, after the operator confirmed that nothing was enrolled. */
   async function abandonRun(): Promise<void> {
     if (!beingAdded) return;
+    const pressedAt = runNumber;
     confirmAbandon = false;
     try {
       await apiClient.abandonOnboarding(beingAdded.abandon_link || beingAdded.checkout_path);
+      if (pressedAt !== runNumber) return;
       // The run is given up, and with it what its forms hold: leaving asks nothing.
       leftByAct = true;
       await tick();
       navigateTo('projects');
     } catch (err: unknown) {
-      error = actFailureText(err, $t('project.adding.abandon_failed'));
+      if (pressedAt === runNumber) error = actFailureText(err, $t('project.adding.abandon_failed'));
     }
   }
 
@@ -986,8 +1023,12 @@
     event.preventDefault();
     const askedFor = activeProjectId;
     const text = chatDraft.trim();
-    if (!text || isChatting || !askedFor) return;
+    // A question and a step act both answer with the run: only one of them is under way at a time,
+    // so the answer that arrives later is never the older state.
+    if (!text || isChatting || isSubmitting || !askedFor) return;
+    const askedAt = runNumber;
     isChatting = true;
+    isSubmitting = true;
     chatError = '';
     try {
       const answer = await apiClient.stepProjectOnboarding(askedFor, 'chat', { text });
@@ -1002,7 +1043,10 @@
     } catch (err: unknown) {
       if (askedFor === activeProjectId) chatError = actFailureText(err, $t(CHAT_FAILED));
     } finally {
-      isChatting = false;
+      if (askedAt === runNumber) {
+        isChatting = false;
+        isSubmitting = false;
+      }
     }
   }
 
@@ -1169,6 +1213,7 @@
           placeholder={$t('project.adding.path_placeholder')}
           mono
           bind:value={checkoutDraft}
+          oninput={() => (checkoutTyped = true)}
           testid="project-checkout-path"
         />
         {#if error}
@@ -1467,7 +1512,7 @@
       <Button
         variant="primary"
         loading={isChatting}
-        disabled={!chatDraft.trim() || !activeProjectId}
+        disabled={!chatDraft.trim() || !activeProjectId || (isSubmitting && !isChatting)}
         type="submit"
         data-testid="project-chat-send"
       >

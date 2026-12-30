@@ -172,6 +172,8 @@
   let detailRead = 0;
   /** The read of a page of ended work asked last. */
   let endedRead = 0;
+  /** The page of ended work whose read failed last, which _Try again_ reads. */
+  let endedFailedPage = 1;
   /** Whether the operator asked for the ended work while opening the project from the list. */
   let pendingEnded = false;
 
@@ -441,8 +443,10 @@
     try {
       const loaded = await apiClient.getProjectSettings(projectId);
       if (generation !== setupGeneration) return;
-      settings = loaded;
+      // The fields first, against the record they were typed over: read the other way round, every
+      // field would differ from the value just read and count as typed.
       settingsDrafts = draftsOf(loaded, null);
+      settings = loaded;
     } catch (err: unknown) {
       if (generation !== setupGeneration) return;
       settings = null;
@@ -516,7 +520,8 @@
       endedWork = loaded;
     } catch (err: unknown) {
       if (read !== endedRead) return;
-      endedWork = null;
+      // The page that was read stays; the failure names the page to read again.
+      endedFailedPage = page;
       endedError = errorCodeOf(err);
     } finally {
       if (read === endedRead) isLoadingEnded = false;
@@ -811,6 +816,8 @@
       await apiClient.reorderFavouriteProjects(next.map((project) => project.project_id));
     } catch {
       explorer = previous;
+      // The favourite is back at its old place: the place announced for it is no longer true.
+      movedNotice = '';
       reorderError = $t('project.explorer.reorder_failed');
     } finally {
       isReordering = false;
@@ -1751,19 +1758,20 @@
           </div>
         </header>
 
+        <!-- Only the shown tab has its panel in the document, so only it names one. -->
         <Tabs
           tabs={[
             {
               id: 'work',
               label: $t('project.page.work'),
               tabId: 'project-tab-work',
-              panelId: 'project-panel-work',
+              panelId: activeTab === 'work' ? 'project-panel-work' : undefined,
             },
             {
               id: 'setup',
               label: $t('project.page.setup'),
               tabId: 'project-tab-setup',
-              panelId: 'project-panel-setup',
+              panelId: activeTab === 'setup' ? 'project-panel-setup' : undefined,
             },
           ]}
           active={activeTab}
@@ -1771,6 +1779,11 @@
           onSelect={selectTab}
         />
 
+        <div class="project-page__body">
+        <!-- A read again keeps what is on screen and says here, quietly, that it reads. The line is
+             always in the document and outside the panel that is busy meanwhile, so that it is heard;
+             it lies over the panel's first line, at its end, and moves no row. -->
+        <p class="page-refreshing" role="status" data-testid="project-page-refreshing">{refreshingText}</p>
         {#if activeTab === 'work'}
           <section
             class="project-page__panel"
@@ -1780,8 +1793,6 @@
             aria-busy={isLoadingDetail}
             data-testid="project-page-work"
           >
-            <!-- A read again keeps what is on screen and says here, quietly, that it reads. -->
-            <p class="page-refreshing" role="status" data-testid="project-page-refreshing">{refreshingText}</p>
             {#if isLoadingDetail && !shownDetail}
               <Skeleton shape="card" rows={3} label={$t('project.page.loading')} />
             {:else if detailError !== null && !shownDetail}
@@ -1798,7 +1809,7 @@
               {#if detailError !== null}
                 <!-- A read again that failed leaves the rows the operator has; the failure stands
                      beside them with the act that reads once more. -->
-                <div class="alert alert--danger" role="alert" data-testid="project-page-refresh-error">
+                <div class="alert alert--danger" data-testid="project-page-refresh-error">
                   <ErrorState
                     code={detailError}
                     params={failureParams}
@@ -1839,17 +1850,21 @@
               {#if showEnded}
                 {#if isLoadingEnded && !endedWork}
                   <Skeleton shape="card" rows={2} label={$t('project.page.loading')} />
-                {:else if endedError !== null}
-                  <div class="alert alert--danger">
-                    <ErrorState
-                      code={endedError}
-                      params={failureParams}
-                      actionLabel={$t('common.action.retry')}
-                      onAct={() => requestedProjectId && loadEndedWork(requestedProjectId)}
-                      titleLevel={2}
-                    />
-                  </div>
-                {:else if endedWork}
+                {:else}
+                  {#if endedError !== null}
+                    <div class="alert alert--danger" data-testid="project-ended-error">
+                      <ErrorState
+                        code={endedError}
+                        params={failureParams}
+                        actionLabel={$t('common.action.retry')}
+                        onAct={() =>
+                          requestedProjectId && loadEndedWork(requestedProjectId, endedFailedPage)}
+                        titleLevel={2}
+                        announce={endedWork !== null}
+                      />
+                    </div>
+                  {/if}
+                  {#if endedWork}
                   {#if endedWork.items.length === 0}
                     <p class="text-muted" data-testid="project-page-no-ended">
                       {$t('project.page.no_ended')}
@@ -1931,6 +1946,7 @@
                         {$t('overview.ended.older')}
                       </Button>
                     </div>
+                  {/if}
                   {/if}
                 {/if}
               {/if}
@@ -2189,6 +2205,7 @@
             </div>
           </section>
         {/if}
+        </div>
       </section>
     {/if}
 {/snippet}
@@ -2829,15 +2846,20 @@
     margin: 0;
   }
 
-  /* The line of a read again takes no room while nothing is read. */
+  /* The tab's panel, and over the end of its first line the line of a read again. */
+  .project-page__body {
+    position: relative;
+    min-inline-size: 0;
+  }
+
   .page-refreshing {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-end: 0;
     margin: 0;
     font-size: var(--text-xs);
     color: var(--color-text-muted);
-  }
-
-  .page-refreshing:empty {
-    display: none;
+    pointer-events: none;
   }
 
   .project-page__ended-pages {

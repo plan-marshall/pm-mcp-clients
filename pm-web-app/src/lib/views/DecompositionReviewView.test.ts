@@ -1,7 +1,10 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/svelte';
 import DecompositionReviewView from './DecompositionReviewView.svelte';
+import { get } from 'svelte/store';
 import type { EpicDecomposition } from '../api/client';
+import { navigateTo, runtimeStore } from '../stores/runtime';
+import { makeRuntimeState } from '../test/runtimeState';
 import { messagesStore } from '../i18n';
 import { loadMessages } from '../../test/catalogue-fixture';
 import { allowDictation } from '../test/voice';
@@ -226,6 +229,35 @@ describe('the decomposition review', () => {
 
     await fireEvent.keyDown(field, { key: 'Enter' });
     await vi.waitFor(() => expect(leavingAsks()).toBe(false));
+  });
+
+  it('asks before the app itself leaves a typed instruction: Stay keeps page and words, Leave goes, a sent one asks nothing', async () => {
+    runtimeStore.set(makeRuntimeState({ currentRoute: 'decomposition' }));
+    render(DecompositionReviewView, { props: { decomposition: cut() } });
+    await fireEvent.click(screen.getByTestId('plan-edit-relay-auth-v2'));
+    const field = within(screen.getByTestId('decomposition-instruction')).getByRole('textbox');
+    await fireEvent.input(field, { target: { value: 'split the token work' } });
+
+    navigateTo('projects');
+
+    expect(await screen.findByTestId('unsaved-changes-dialog')).toBeInTheDocument();
+    await fireEvent.click(screen.getByTestId('confirm-dialog-cancel'));
+    await vi.waitFor(() => expect(screen.queryByTestId('unsaved-changes-dialog')).toBeNull());
+    expect(get(runtimeStore).currentRoute).toBe('decomposition');
+    expect(field).toHaveValue('split the token work');
+
+    navigateTo('projects');
+    await fireEvent.click(await screen.findByTestId('confirm-dialog-confirm'));
+    await vi.waitFor(() => expect(get(runtimeStore).currentRoute).toBe('projects'));
+
+    // Sent words are no unsaved text: the next route change passes unasked.
+    runtimeStore.set(makeRuntimeState({ currentRoute: 'decomposition' }));
+    await fireEvent.keyDown(field, { key: 'Enter' });
+    await vi.waitFor(() => {
+      navigateTo('overview');
+      expect(get(runtimeStore).currentRoute).toBe('overview');
+    });
+    expect(screen.queryByTestId('unsaved-changes-dialog')).toBeNull();
   });
 
   it('passes an instruction on through Compose and reads the change back with signs − and + and hierarchy', async () => {

@@ -441,3 +441,63 @@ export function createUnsavedChangesGuard(options: UnsavedChangesGuardOptions) {
     },
   };
 }
+
+/** One mounted guard, as the app's own navigation asks it. */
+export interface MountedLeaveGuard {
+  /** The guard of the form. */
+  guard: Pick<ReturnType<typeof createUnsavedChangesGuard>, 'shouldAsk' | 'canLeave'>;
+  /** Whether the guard's question is on screen. */
+  asking: () => boolean;
+}
+
+/**
+ * The guards of the forms that are mounted. The app changes its route itself (`pushRoute` writes
+ * the address with `history.pushState`), so no navigation of SvelteKit runs and `beforeNavigate`
+ * never hears of it: the route change asks the guards here instead.
+ */
+const mountedLeaveGuards = new Set<MountedLeaveGuard>();
+
+/** Whether a route change the operator confirmed is being repeated: it passes every check. */
+let repeatingConfirmedLeave = false;
+
+/**
+ * Registers the guard of a mounted form for the app's own route changes.
+ *
+ * @param mounted the guard and whether its question is on screen
+ * @returns the function that takes it out again, for the form's unmount
+ */
+export function registerLeaveGuard(mounted: MountedLeaveGuard): () => void {
+  mountedLeaveGuards.add(mounted);
+  return () => {
+    mountedLeaveGuards.delete(mounted);
+  };
+}
+
+/**
+ * Asks the mounted guards before the app changes its route.
+ *
+ * A form with unsaved changes holds the change back and asks: on _Leave_ the change is repeated
+ * once, and every check inside that repetition passes unasked; on _Stay_ nothing happens. While a
+ * question is on screen a further change is held back and the question keeps its target.
+ *
+ * @param repeat repeats the route change that is asked about
+ * @returns `true` where the change may go on now, `false` where it is held back
+ */
+export function passesLeaveGuards(repeat: () => void): boolean {
+  if (repeatingConfirmedLeave) return true;
+  for (const mounted of mountedLeaveGuards) {
+    if (mounted.asking()) return false;
+    if (!mounted.guard.shouldAsk()) continue;
+    void mounted.guard.canLeave().then((leave) => {
+      if (!leave) return;
+      repeatingConfirmedLeave = true;
+      try {
+        repeat();
+      } finally {
+        repeatingConfirmedLeave = false;
+      }
+    });
+    return false;
+  }
+  return true;
+}

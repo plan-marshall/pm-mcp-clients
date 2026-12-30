@@ -643,6 +643,14 @@
   /** Whether the column is at least `720 px` wide, so Process and Changes stand side by side. */
   const wideColumn = $derived(columnWidth >= 720);
 
+  /** The element whose width `columnObserver` reports. */
+  let measuredColumn: HTMLElement | null = null;
+  /** The one observer of the column's width, for as long as the view lives. */
+  const columnObserver = new ResizeObserver((entries) => {
+    columnWidth = entries.at(-1)?.contentRect.width ?? columnWidth;
+  });
+  onDestroy(() => columnObserver.disconnect());
+
   $effect(() => {
     // Re-observe when the page reaches the screen: its main region is the measured host, and it
     // only exists once the process has loaded.
@@ -667,14 +675,6 @@
     measuredColumn = target;
     columnObserver.observe(target);
   });
-
-  /** The element whose width `columnObserver` reports. */
-  let measuredColumn: HTMLElement | null = null;
-  /** The one observer of the column's width, for as long as the view lives. */
-  const columnObserver = new ResizeObserver((entries) => {
-    columnWidth = entries.at(-1)?.contentRect.width ?? columnWidth;
-  });
-  onDestroy(() => columnObserver.disconnect());
 
   /** The intent record the tab draws, and the outline it reads beside it. */
   let intentRecord = $state<PlanIntentRecord | null>(null);

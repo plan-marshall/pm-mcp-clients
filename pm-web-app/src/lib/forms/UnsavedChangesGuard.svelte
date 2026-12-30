@@ -3,7 +3,7 @@
   import { beforeNavigate, goto } from '$app/navigation';
   import ConfirmDialog from '../components/ConfirmDialog.svelte';
   import { t } from '../i18n';
-  import { createUnsavedChangesGuard } from './index';
+  import { createUnsavedChangesGuard, registerLeaveGuard } from './index';
 
   /**
    * The unsaved-changes guard of one form (components-fields.adoc, Submitting).
@@ -11,7 +11,11 @@
    * A route change while the form holds unsaved changes is cancelled and asked through a
    * ConfirmDialog with the catalogue's texts: leaving repeats the navigation, which passes unasked
    * once, and staying keeps the page; while the question is on screen a further route change is
-   * cancelled and the question keeps its target. A reload, a closed tab or a link that unloads the
+   * cancelled and the question keeps its target. The app changes most of its routes itself, without
+   * a navigation of SvelteKit (`pushRoute` of the runtime store): the mounted guard registers
+   * itself, and such a change asks it the same way and is repeated on _Leave_. The browser's Back
+   * and Forward are not asked: their address has changed when the app hears of them. A reload, a
+   * closed tab or a link that unloads the
    * page is asked through the browser's own `beforeunload` prompt, which no page can word. The
    * guard asks whenever `dirty` holds, so the form tells it nothing when it submits: `dirty` is
    * measured against the last successful save.
@@ -83,6 +87,9 @@
     window.addEventListener('beforeunload', handleBeforeUnload);
     return () => window.removeEventListener('beforeunload', handleBeforeUnload);
   });
+
+  // The app's own route changes ask the guard while its form is mounted.
+  $effect(() => registerLeaveGuard({ guard, asking: () => open }));
 </script>
 
 {@render children?.()}

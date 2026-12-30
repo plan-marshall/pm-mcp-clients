@@ -73,6 +73,8 @@
       });
       if (!stands()) return;
       busy = false;
+      // The words are sent: nothing unsaved is left, so opening the decomposition asks nothing.
+      instruction = '';
       onClose();
       openEpicDecomposition(targetId, targetProject);
     } catch (err: unknown) {

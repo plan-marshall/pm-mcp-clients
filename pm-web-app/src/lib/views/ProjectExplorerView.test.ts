@@ -883,6 +883,20 @@ describe('ProjectExplorerView component', () => {
     ).toBeInTheDocument();
   });
 
+  it('takes the announcement of a moved favourite back when the new order is refused (review 2.3)', async () => {
+    vi.spyOn(apiClient, 'reorderFavouriteProjects').mockRejectedValue(new Error('refused'));
+    render(ProjectExplorerView);
+    const favouriteRows = await screen.findByTestId('favourite-rows');
+    const title = within(favouriteRows)
+      .getByTestId('project-row-pm-mcp-clients')
+      .querySelector('.row-link__title') as HTMLElement;
+
+    await fireEvent.keyDown(title, { key: 'ArrowDown', altKey: true });
+
+    expect(await screen.findByTestId('reorder-error')).toBeInTheDocument();
+    expect(screen.getByTestId('favourite-moved').textContent).toBe('');
+  });
+
   /**
    * Presses a button as a person does: the button holds the focus when its click arrives.
    *
@@ -2388,6 +2402,115 @@ describe('the one project page', () => {
 
     const setup = await screen.findByRole('tabpanel', { name: 'Setup' });
     expect(screen.getByRole('tab', { name: 'Setup' })).toHaveAttribute('aria-controls', setup.id);
+  });
+
+  it('takes the value another client gave on Try again, and keeps no field as typed that was not (review 2.1)', async () => {
+    vi.mocked(apiClient.getProjectSettings)
+      .mockResolvedValueOnce(twoValues('landing.main', 'feature/', 7))
+      .mockRejectedValueOnce(new Error('unreadable'))
+      .mockResolvedValueOnce(twoValues('landing.files', 'fix/', 9));
+    onSetupTab();
+    render(ProjectExplorerView);
+    await fireEvent.input(await screen.findByTestId('setting-input-branch_prefix'), {
+      target: { value: 'fix/' },
+    });
+    await fireEvent.click(screen.getByTestId('save-setting-branch_prefix'));
+
+    // The write landed, its read again failed; meanwhile another client changed the landing.
+    await fireEvent.click(await screen.findByTestId('setup-refresh-retry'));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('setting-input-landing')).toHaveValue('landing.files'),
+    );
+  });
+
+  it('keeps the line of a read again in the document, outside the busy panel and off the flow of the rows (review 2.2)', async () => {
+    const send = takeEvents();
+    render(ProjectExplorerView);
+    const panel = await screen.findByTestId('project-page-work');
+    await within(panel).findByText('Fix Relay Transport');
+    const cue = screen.getByTestId('project-page-refreshing');
+    expect(panel.contains(cue)).toBe(false);
+    const loaded = await apiClient.getProjectDetail('pm-mcp-clients');
+    let answer: (value: typeof loaded) => void = () => {};
+    vi.mocked(apiClient.getProjectDetail).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    );
+
+    send('project.changed');
+
+    await waitFor(() => expect(panel).toHaveAttribute('aria-busy', 'true'));
+    expect(screen.getByTestId('project-page-refreshing')).toBe(cue);
+    expect(cue.closest('[aria-busy="true"]')).toBeNull();
+    answer(loaded);
+    const sheet = stylesheetOf(path.resolve(__dirname, 'ProjectExplorerView.svelte'));
+    expect(sheet).not.toContain('.page-refreshing:empty');
+    expect(ruleOf(sheet, '.page-refreshing')).toMatch(/position:\s*absolute;/);
+    expect(ruleOf(sheet, '.project-page__body')).toMatch(/position:\s*relative;/);
+  });
+
+  it('says a failed read again once: the block is the alert, its box is none (review 2.5)', async () => {
+    const send = takeEvents();
+    render(ProjectExplorerView);
+    const panel = await screen.findByTestId('project-page-work');
+    await within(panel).findByText('Fix Relay Transport');
+    vi.mocked(apiClient.getProjectDetail).mockRejectedValueOnce(new Error('unreadable'));
+
+    send('project.changed');
+
+    const box = await screen.findByTestId('project-page-refresh-error');
+    expect(box).not.toHaveAttribute('role');
+    expect(within(box).getAllByRole('alert')).toHaveLength(1);
+    expect(within(panel).getByText('Fix Relay Transport')).toBeInTheDocument();
+  });
+
+  it('keeps the rows when an older page cannot be read, and reads that page on Try again (review 2.5)', async () => {
+    const item = (id: string, title: string) => ({
+      id,
+      kind: 'plan' as const,
+      title,
+      outcome: 'completed',
+      ended_at: '2026-10-15T10:00:00Z',
+    });
+    const pageOf = (page: number) => ({
+      project_id: 'pm-mcp-clients',
+      page,
+      total_pages: 2,
+      has_newer: page > 1,
+      has_older: page < 2,
+      items: page === 1 ? [item('newest', 'The newest plan')] : [item('oldest', 'The oldest plan')],
+    });
+    vi.mocked(apiClient.getEndedWork)
+      .mockReset()
+      .mockResolvedValueOnce(pageOf(1))
+      .mockRejectedValueOnce(new Error('unreadable'))
+      .mockResolvedValueOnce(pageOf(2));
+    render(ProjectExplorerView);
+    await fireEvent.click(await screen.findByTestId('project-ended-toggle'));
+    await screen.findByTestId('project-ended-rows');
+
+    await fireEvent.click(screen.getByTestId('project-ended-older'));
+
+    const failure = await screen.findByTestId('project-ended-error');
+    expect(screen.getByTestId('project-ended-rows')).toHaveTextContent('The newest plan');
+    await fireEvent.click(within(failure).getByRole('button', { name: 'Try again' }));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('project-ended-rows')).toHaveTextContent('The oldest plan'),
+    );
+    expect(apiClient.getEndedWork).toHaveBeenLastCalledWith('pm-mcp-clients', 2);
+    expect(screen.queryByTestId('project-ended-error')).toBeNull();
+  });
+
+  it('lets only the shown tab name a panel: the other one controls nothing that is in the document (review 2.5)', async () => {
+    render(ProjectExplorerView);
+    await screen.findByTestId('project-page-work');
+
+    expect(screen.getByRole('tab', { name: 'Work' })).toHaveAttribute('aria-controls');
+    expect(screen.getByRole('tab', { name: 'Setup' })).not.toHaveAttribute('aria-controls');
   });
 
   it('lets the column scroll the project page: the page is not sticky and has no scroll of its own (WR2-153, style source)', () => {

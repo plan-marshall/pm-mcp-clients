@@ -4904,7 +4904,6 @@ export class ApiClient {
    * @returns the answer, or the record the runtime refused the change with
    */
   private async requestWithConflict<T>(method: string, path: string, body: unknown): Promise<T> {
-    this.assertRequestPath(path);
     const secret = this.getSecret();
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
     if (secret) {

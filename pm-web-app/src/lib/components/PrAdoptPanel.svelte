@@ -54,27 +54,48 @@
             ? $t('git_sources.pr.reason.screening')
             : undefined;
 
+  /**
+   * The count of the observation whose answer still counts. A new observation and every edit of the
+   * reference move it on, so an older answer, good or failed, changes nothing any more.
+   */
+  let observationRun = 0;
+
   /** An observation and its acceptance belong to the reference they were made for. */
   function dropObservation(): void {
     observation = null;
     accepted = false;
   }
 
+  /**
+   * The reference was edited: what was observed is dropped, and an observation still on its way is
+   * given up, so the act is free for the reference the field names now.
+   */
+  function referenceEdited(): void {
+    observationRun += 1;
+    observing = false;
+    dropObservation();
+  }
+
   async function observe(): Promise<void> {
-    const observed = reference.trim();
+    observationRun += 1;
+    const run = observationRun;
     observing = true;
     error = '';
     dropObservation();
     try {
-      const answer = await apiClient.observePullRequest(projectId, observed);
-      // An answer for a reference the operator has edited meanwhile is not the one the field names.
-      if (reference.trim() === observed) {
+      const answer = await apiClient.observePullRequest(projectId, reference.trim());
+      if (run === observationRun) {
         observation = answer;
       }
     } catch (e) {
-      error = actFailureText(e, $t('error.unknown.fix'));
+      if (run === observationRun) {
+        error = actFailureText(e, $t('error.unknown.fix'));
+      }
     } finally {
-      observing = false;
+      // Only the newest observation ends the busy state.
+      if (run === observationRun) {
+        observing = false;
+      }
     }
   }
 
@@ -102,7 +123,7 @@
     label={$t('git_sources.pr.field')}
     testid="pr-reference-input"
     bind:value={reference}
-    oninput={dropObservation}
+    oninput={referenceEdited}
     autocomplete="off"
   />
 
