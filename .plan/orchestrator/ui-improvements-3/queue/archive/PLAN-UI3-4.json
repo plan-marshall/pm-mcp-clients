@@ -2,10 +2,10 @@
   "id": "PLAN-UI3-4",
   "slug": "time-records-and-words",
   "workstream": "WS-04",
-  "status": "running",
+  "status": "shipped",
   "lane": "plan-marshall",
   "plan_marshall_plan_id": "rb-ui3-4-time-records-and-words",
-  "pr": "",
-  "landing": "",
+  "pr": "#1046, #1065, #1070",
+  "landing": "landings/PLAN-UI3-4.md",
   "seq": 5
 }

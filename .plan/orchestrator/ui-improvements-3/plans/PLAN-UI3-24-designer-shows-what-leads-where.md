@@ -3,7 +3,7 @@
 epic: ui-improvements-3
 workstream: WS-05
 
-> Staged plan spec for `/land-spec`, cut on 2026-12-29 on the operator's word ("create a residual plan for it or add it to the existing plans in the next epic"), from message `ui-improvements-2-orchestrator-003`.
+> Staged plan spec for the runbook lane, cut on 2026-12-29 on the operator's word ("create a residual plan for it or add it to the existing plans in the next epic"), from message `ui-improvements-2-orchestrator-003`.
 > Sources: `doc/design/web-app/process-designer.adoc`; `.plan/archived-orchestrators/ui-improvements-2/requests/REQ-1-core-flow-fields.md`; core's ADR `workflow-verify/051` in `pm-mcp-core`, accepted 2026-12-20.
 
 ## Objective
@@ -56,7 +56,9 @@ The process designer draws the steps of a unit without the ways between them and
 
 ## Standing Constraints
 
-- **Runner:** `/land-spec`; `.claude/skills/land-spec/SKILL.md` governs setup, builds, gates, reviews, merge and landing.
+- **Runner (the operator, 2026-12-30):** the runbook lane, `/plan-marshall:runbook-lane`; its contract governs setup, builds, gates, reviews, merge and landing. It does not say two things, so they stand here:
+  - **More than one pull request.** Where this spec names several, or the count passes the limit below, each part is a pull request of its own that builds alone and passes every gate before it merges. The next one is a new branch from the `origin/main` that holds the one before, in the same worktree. The landing message is filed once, after the last part, and names every pull request. How to cut: `.claude/skills/land-spec/SKILL.md`, _Setup_, the passage on the limit of files.
+  - **The browser suite.** Where `pm-web-app` or `pm-web-e2e` changed, `verify -Pe2e -pl pm-web-e2e -am` is a gate too, with the ports of this spec as goals (`-Dpm.mock.webPort=… -Dpm.web.port=…`): the build server drops environment variables.
 - **At most 90 changed files** in a pull request; the estimate is 45, one pull request. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
 - **The lines named here are leads,** read at `fea1e09e3`. PLAN-UI3-12 changes the designer before this plan starts: read each place again.
 - What the design does not say is a question to the operator, not a choice of the run.
@@ -114,13 +116,13 @@ The unit test beside each named part belongs to it.
 
 ## Dependencies and Sequencing
 
-- Depends on: PLAN-UI3-7, PLAN-UI3-12
+- Depends on: PLAN-UI3-7, PLAN-UI3-12, PLAN-UI3-28
 - PLAN-UI3-12 repairs the designer first (its deliverables 5 to 7). PLAN-UI3-13, the last look at every view, and PLAN-UI3-3 follow this plan.
 
 ## Hand-Off Command
 
 ```text
-/land-spec .plan/orchestrator/ui-improvements-3/plans/PLAN-UI3-24-designer-shows-what-leads-where.md
+/plan-marshall:runbook-lane plan=.plan/orchestrator/ui-improvements-3/plans/PLAN-UI3-24-designer-shows-what-leads-where.md
 ```
 
 ## Write-Boundary

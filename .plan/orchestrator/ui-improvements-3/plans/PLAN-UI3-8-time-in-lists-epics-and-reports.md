@@ -3,7 +3,7 @@
 epic: ui-improvements-3
 workstream: WS-05
 
-> Staged plan spec for `/land-spec`, cut on 2026-12-27 on the operator's word ("yes" to cutting and staging the web and terminal plans).
+> Staged plan spec for the runbook lane, cut on 2026-12-27 on the operator's word ("yes" to cutting and staging the web and terminal plans).
 > Sources: the two reviews in `.plan/archived-orchestrators/ui-improvements-2/reviews/`, the agreed design in `doc/design/`, the decisions in `.plan/orchestrator/ui-improvements-3/epic.md`. Where each finding sits in the code: `.plan/orchestrator/ui-improvements-3/located/`.
 
 ## Objective
@@ -78,63 +78,25 @@ Plans F and G of the design review for the web app: every list says how long a p
    - Persona: plan-marshall:persona-implementer
    - Done when: each finding above has a test that fails before its repair and passes after it, or one line in the landing that says why none can or that the finding is not true; the documents of the design say what the client shows (evidence order: `test-first`).
 
-7. **What the code audit found in these files**
-   - What: findings of `/ui-audit web code full` (2026-12-27, read at `fbf90c2ef`), given to this plan because it changes these files anyway. Each one in full, with lines, reason and expected behaviour: `.plan/orchestrator/ui-improvements-3/reviews/2026-12-27-web-code/findings.md`. Blockers and majors passed a second look; minor and polish were read once.
-   - Findings:
-     - WC-004 (major): A moment of an earlier year is shown without its year
-     - WC-010 (major): The work list column never refreshes its rows
-     - WC-017 (major): Ended work: the pagination disappears when the filter matches nothing on the page
-     - WC-018 (major): By epic: the filter's count says "No matches" while plans without an epic are listed
-     - WC-019 (major): The epic's plan rows never show the staged plan's detail or the files in common, yet the filter matches on them
-     - WC-075 (minor): Byte sizes ignore the interface language
-     - WC-100 (minor): Font weights and one colour pair bypass the tokens; physical borders beside logical ones
-     - WC-102 (minor): Results and errors that appear after an act are not announced
-     - WC-106 (minor): A failed preview of the local changes has no way to read again
-     - WC-107 (minor): A refused epic mark is named "!"
-     - WC-108 (minor): The pull request panel shows a raw timestamp, sends a fixed bypass reason and names a class with no rule
-     - WC-110 (minor): Two instruction panels of the start's decomposition share one text
-     - WC-112 (minor): An epic without workstreams says "Nothing matches the filter." with no filter on screen
-     - WC-113 (minor): A workstream opened by the filter still says it is folded
-     - WC-114 (minor): By plan: the epic a plan belongs to is text, not a link
-     - WC-115 (minor): By plan says "No active work in this project." while epics are active
-     - WC-116 (minor): A background refresh of Ended work can drop a page click and blanks the rows on failure
-     - WC-117 (minor): `ended` and `resource.state` decide the same thing differently
-     - WC-118 (minor): The review chat's answers are not checked against the epic on screen; a failed process re-read is silent. The first half no longer applies: PLAN-3 (#1040) removed its three functions.
-     - WC-119 (minor): `<main>` nested inside the shell's `<main>`
-     - WC-120 (minor): Lists drawn as `div`s, an `aria-label` on a roleless `div`, headings out of order
-     - WC-121 (minor): Row click is built a second time around `RowLink`, and the row's `href` is not the address the click writes
-     - WC-122 (minor): The ended-work table has no phone form
-     - WC-123 (minor): Values that bypass the tokens, and brand colour on a pull request
-     - WC-124 (minor): A chip built by hand beside `Chip`
-     - WC-125 (minor): Unkeyed `{#each}` over served lists
-     - WC-126 (minor): State written inside effects where a derived value or the handler would do
-     - WC-135 (minor): The completion report draws a second path in its body
-     - WC-263 (polish): Small deviations in development and test support
-     - WC-271 (polish): A button inside `role="status"`, and a status inside a status
-     - WC-272 (polish): Literals on screen that are not catalogue texts
-   - Left by PLAN-UI3-6, `.plan/orchestrator/ui-improvements-3/landings/PLAN-UI3-6.md`:
-     - After an act of a row's menu in Running work the notice or failure stands at the bottom edge of the window, not under the project's head (`OverviewView.svelte:1878`, `WorkControlPanel.svelte:983` at `f1ad6ba00`).
-     - Running work on the phone: the bottom bar fills in the remembered project and opens it instead of the list, and Back from a chosen project leaves the lens (`rememberedPlace.ts:235`, `OverviewView.svelte:939`). The list counts, as _The Phone_ in `navigation.adoc` says; line 225 of it follows, and choosing a project there pushes an entry.
-     - An epic that cannot be loaded gets no focus: `epic-error` is missing in `findOpenedHeading`.
-     - `navigation.adoc` says a list column draws no ground and no rule of its own; the overview's list and the plan beside its task draw both. Make one of them true.
-     - "All three columns at 1440" has no browser test for a task's page; the plan and the epic ask for two or more only.
-   - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css
-   - Persona: plan-marshall:persona-implementer
-   - Done when: each blocker, major and minor finding with a visible or reachable effect has a test that fails before its repair and passes after it; one of pure form is repaired where the plan changes the file; each one not repaired stands in the landing with its reason (evidence order: `test-first`).
-
 ### Settle first
 
-- Which wait is first and what a hold is, is answered (T-2, documentation #303, `02-local-api-resources.adoc#plan-time`; also sent to the running PLAN-UI3-4). Look first whether PLAN-UI3-4 has built it; if not, the contract, the mock and the web app's side are here and the terminal's in PLAN-UI3-17. With it go the sentences that contradict it: `time.adoc:286,293`, `time-places.adoc:281,292`.
-- A plan that waits for something nobody recorded (documentation #309, `#plan-time`; also sent to the running PLAN-UI3-4): `now`, a plan's row and `plan.wait_changed` carry `unmeasured: true`, and the unmeasured part names its states in `nodes[]`. The web app shows such a plan as waiting, never as working, and the states with the unmeasured time. Look first whether PLAN-UI3-4 has built the members, the mock and the sentence; if not, they are here and the terminal's side in PLAN-UI3-17.
+- **PLAN-UI3-4 has built the records, the mock and the words** (#1046, #1065, #1070, read at `0488d4c84`): which wait is first, the hold reasons, and `unmeasured` in `now`, in a plan's row, in `plan.wait_changed` and in `nodes[]`. The sentence stands ready in `stateSentence.ts` (one table of cases with Java, `state-sentence-cases.json`), and nothing calls it yet. Still to do here: `ActivePlanSummary` in `client.ts` reads neither `wait` nor `state_entered_at` nor `unmeasured`, and nothing handles `plan.wait_changed`. The web app shows a plan with `unmeasured` as waiting, never as working, and names the states with the unmeasured time.
+- From the landing of PLAN-UI3-4, settled by the orchestrator on 2026-12-30:
+  - A recorded wait that is open speaks before one nobody recorded, as built. `time.adoc:168` ("the one whose part counts the present second … never disagree") gets this exception, and so does the Javadoc of `StateSentence`.
+  - An unknown `phase_state` together with a wait of an unknown group builds the key `state.plan.<phase_state>` unchecked, so a raw key would be shown (`StateSentence.java:97`, `stateSentence.ts:143`). Both say `plan-marshall works` with the wait's time then; the table of cases gets the combination, and those with `unmeasured` it lacks (a hold wait, an unknown group, a known decision).
+  - `time-places.adoc` names `state_entered_at` and `wait` as the members of a row in every table and never `unmeasured`: it follows. `time-texts.adoc:16` ties `common.time.unrecorded.hold` to `integrity_hold` and `condition_hold`, but only a stall can lack a record (`time.adoc`, _A hold_): it names `stalled`, and the key's words follow in both languages.
+  - `PlanWaitChangedEvent` keeps `wait` as an untyped map, the row as `OpenWait`: the event takes the same record, and its tests use reasons of the contract.
 - `overview.epic.waits.held` differs from the design and `overview.epic.waits.unreadable` stands in no document any more (from the document review, open at `2319826aa`): the first follows, the second goes, in both clients.
 - The epic's row (minor 4 of PLAN-43's landing): `state_entered_at` and `wait` as in a project's answer, and nothing where they are not served.
-- `total_seconds` of an ended item is not served: that column stays out.
+- `total_seconds` of an ended item is not served: that column stays out, and `overview.ended.col.ended` keeps its short text until it is served (`time-texts.adoc:291` says so then).
 - Since PLAN-UI3-6 the rows of an epic are `RowLink` with a `detail` line (test ids `epic-row-*`), and `WorkListColumn` has neither a width nor a media query of its own.
 
 ## Standing Constraints
 
-- **Runner:** `/land-spec`; `.claude/skills/land-spec/SKILL.md` governs setup, builds, gates, reviews, merge and landing.
-- **At most 90 changed files** in a pull request; the estimate is 75, and about 95 with deliverable 7: then deliverable 7 is a pull request of its own. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
+- **Runner (the operator, 2026-12-30):** the runbook lane, `/plan-marshall:runbook-lane`; its contract governs setup, builds, gates, reviews, merge and landing. It does not say two things, so they stand here:
+  - **More than one pull request.** Where this spec names several, or the count passes the limit below, each part is a pull request of its own that builds alone and passes every gate before it merges. The next one is a new branch from the `origin/main` that holds the one before, in the same worktree. The landing message is filed once, after the last part, and names every pull request. How to cut: `.claude/skills/land-spec/SKILL.md`, _Setup_, the passage on the limit of files.
+  - **The browser suite.** Where `pm-web-app` or `pm-web-e2e` changed, `verify -Pe2e -pl pm-web-e2e -am` is a gate too, with the ports of this spec as goals (`-Dpm.mock.webPort=… -Dpm.web.port=…`): the build server drops environment variables.
+- **At most 90 changed files** in a pull request; the estimate is 75, one pull request. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
 - **The located lines are leads.** They were read at `a279b859f`, before other plans of this epic landed: read each place again, and look at the screen in both languages before repairing what was only read. A finding that is already repaired is named in the landing with the line that proves it.
 - **A decision wins over a finding's proposal:** _The collected questions, answered_ and _From the landing of PLAN-43_ in `epic.md`. What the design does not say is a question to the operator, not a choice of the run.
 - **The client writes the words,** the runtime serves a key with its values. Where only the mock was changed because a real runtime does not serve it yet, the landing lists the member as an ask to core or the daemon; nothing is filed there without the operator's word.
@@ -151,7 +113,7 @@ Plans F and G of the design review for the web app: every list says how long a p
 
 - OBSERVED: each finding was seen on a screen by the review of 2026-12-26 — read in `findings.md` of the review
 - HYPOTHESIS: the cause and the files of each finding — read by sub-agents at `a279b859f`, not run; confirm at the lines in `located/` (verify-at-outline)
-- HYPOTHESIS: the pull request stays at about 75 files — confirm by counting at the setup (verify-at-outline)
+- HYPOTHESIS: the size is as the Standing Constraints estimate it: about 75 files — confirm by counting at the setup (verify-at-outline)
 - HYPOTHESIS: a real runtime will serve the members of the time as `02-local-api-resources.adoc#plan-time` states them; the engine's side is not built yet — confirm at `origin/main` of `plan-marshall-documentation` (verify-at-outline)
 
 ## Expected Surface
@@ -219,34 +181,30 @@ The unit test beside each named part belongs to it. New files are named in the d
 - HYPOTHESIS: `pm-api/src/main/resources/messages/epic_view.de.properties`
 - HYPOTHESIS: `pm-api/src/main/resources/messages/reports.en.properties`
 - HYPOTHESIS: `pm-api/src/main/resources/messages/reports.de.properties`
+- OBSERVED: `doc/design/shared/time-texts.adoc`
+- OBSERVED: `doc/design/shared/time.adoc`
+- OBSERVED: `pm-api/src/main/java/de/planmarshall/api/overview/PlanWaitChangedEvent.java`
+- OBSERVED: `pm-api/src/main/java/de/planmarshall/api/time/StateSentence.java`
+- OBSERVED: `pm-api/src/main/resources/messages/common.de.properties`
+- OBSERVED: `pm-api/src/main/resources/messages/common.en.properties`
+- OBSERVED: `pm-api/src/test/resources/time/state-sentence-cases.json`
+- OBSERVED: `pm-web-app/src/lib/display/stateSentence.ts`
 - HYPOTHESIS: `doc/design/shared/time-places.adoc`
 - HYPOTHESIS: `doc/design/shared/epic-view.adoc`
 - HYPOTHESIS: `doc/design/shared/plan-overview.adoc`
 - HYPOTHESIS: `doc/design/shared/completion-report.adoc`
 - HYPOTHESIS: `doc/design/web-app/view-layouts.adoc`
-- HYPOTHESIS: `pm-web-app/src/lib/components/EpicMark.svelte`
-- HYPOTHESIS: `pm-web-app/src/lib/components/GitSourceIntakeModal.svelte`
-- HYPOTHESIS: `pm-web-app/src/lib/components/LanListenerModal.svelte`
-- HYPOTHESIS: `pm-web-app/src/lib/components/LocalChangesDiffPreview.svelte`
-- HYPOTHESIS: `pm-web-app/src/lib/components/PrAdoptPanel.svelte`
-- HYPOTHESIS: `pm-web-app/src/lib/dev/ChatFixture.svelte`
-- HYPOTHESIS: `pm-web-app/src/lib/dev/ColumnEngineFixture.svelte`
-- HYPOTHESIS: `pm-web-app/src/lib/shell/AppShell.svelte`
-- HYPOTHESIS: `pm-web-app/src/lib/views/DecompositionReviewView.svelte`
-- HYPOTHESIS: `pm-web-app/src/lib/views/ListenerOffView.svelte`
-- HYPOTHESIS: `pm-web-app/src/lib/views/OnboardingView.svelte`
-- HYPOTHESIS: `pm-web-app/src/lib/views/PairingView.svelte`
-- HYPOTHESIS: `pm-web-app/src/lib/views/ProjectOnboardingView.svelte`
 
 ## Dependencies and Sequencing
 
-- Depends on: PLAN-UI3-7, PLAN-UI3-9, PLAN-UI3-12
+- Depends on: PLAN-UI3-7, PLAN-UI3-9, PLAN-UI3-12, PLAN-UI3-28
+- The code audit's findings are in PLAN-UI3-30, which follows.
 - The timeline (plan G, 4) is not in it: it needs a design first.
 
 ## Hand-Off Command
 
 ```text
-/land-spec .plan/orchestrator/ui-improvements-3/plans/PLAN-UI3-8-time-in-lists-epics-and-reports.md
+/plan-marshall:runbook-lane plan=.plan/orchestrator/ui-improvements-3/plans/PLAN-UI3-8-time-in-lists-epics-and-reports.md
 ```
 
 ## Write-Boundary

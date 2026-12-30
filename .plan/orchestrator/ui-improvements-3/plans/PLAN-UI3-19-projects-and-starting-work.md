@@ -3,7 +3,7 @@
 epic: ui-improvements-3
 workstream: WS-06
 
-> Staged plan spec for `/land-spec`, cut on 2026-12-27 on the operator's word ("yes" to cutting and staging the web and terminal plans).
+> Staged plan spec for the runbook lane, cut on 2026-12-27 on the operator's word ("yes" to cutting and staging the web and terminal plans).
 > Sources: the two reviews in `.plan/archived-orchestrators/ui-improvements-2/reviews/`, the agreed design in `doc/design/`, the decisions in `.plan/orchestrator/ui-improvements-3/epic.md`. Where each finding sits in the code: `.plan/orchestrator/ui-improvements-3/located/`.
 
 ## Objective
@@ -104,14 +104,16 @@ The state of a project is one thing on every screen, a start shows what the plan
 - Since PLAN-UI3-14 every prompt goes through `ChoicePrompt` and `StartPrompt`, with one end for every dialogue: `q` or the end of the input 3, Ctrl+C 130. Build no second form.
 - `project.adding.abandon` differs from the design (from the document review, open at `2319826aa`): it follows it, and the web app's use of the key too.
 - `project <id>` stands in line 42 of `01-commands.adoc` and has no verb in line 187: it stays, as the read of one project (CR2-022).
-- Left by PLAN-UI3-26 (2026-12-30, `landings/PLAN-UI3-26.md`; major, read at `8ee6abe3c`): after a changed title the ready step still prints the id of the title before, "← from the title" (`StartRenderer.java:166-175`), and the question for the id right after it offers the same old id as free (`StartDialogue.java:783-790`). Neither says an id the work will not have: with a changed title and no typed id the line says that the id is made from the title, as the web app's empty field does. `StartRendererTest` shows it. That the free id after a refusal is sent as the id comes with PLAN-UI3-13, deliverable 7; if this plan lands first, it does so for the terminal.
+- Left by PLAN-UI3-26 (2026-12-30, `landings/PLAN-UI3-26.md`; major, read at `8ee6abe3c`): after a changed title the ready step still prints the id of the title before, "← from the title" (`StartRenderer.java:166-175`), and the question for the id right after it offers the same old id as free (`StartDialogue.java:783-790`). Neither says an id the work will not have: with a changed title and no typed id the line says that the id is made from the title, as the web app's empty field does. `StartRendererTest` shows it. That the free id after a refusal is sent as the id comes with PLAN-UI3-31, deliverable 2; if this plan lands first, it does so for the terminal.
 - The follow-up of an entry (CR2-199) needs a design and a member nobody serves: named in the landing, not built.
 - The word the client chooses for a release with `--force` names the pending landings and asks (CR2-164).
 - Left by PLAN-UI3-11 (2026-12-30, `landings/PLAN-UI3-11.md`): the terminal prints no line after `decomposition.committed`, though the design shows one (`18-starting.adoc:420`, `start.decomposition.then`): it prints it, and names only plans that can start (PLAN-UI3-26 corrects the same line in the web app). The German words of a project are "eintragen", "austragen" and "abgeben": the packs `operator`, `overview`, `system` and `workspace` still say "registrieren", and three tests of the cleanup expect it. The German `project.explorer.empty` still names "+ add".
 
 ## Standing Constraints
 
-- **Runner:** `/land-spec`; `.claude/skills/land-spec/SKILL.md` governs setup, builds, gates, reviews, merge and landing.
+- **Runner (the operator, 2026-12-30):** the runbook lane, `/plan-marshall:runbook-lane`; its contract governs setup, builds, gates, reviews, merge and landing. It does not say two things, so they stand here:
+  - **More than one pull request.** Where this spec names several, or the count passes the limit below, each part is a pull request of its own that builds alone and passes every gate before it merges. The next one is a new branch from the `origin/main` that holds the one before, in the same worktree. The landing message is filed once, after the last part, and names every pull request. How to cut: `.claude/skills/land-spec/SKILL.md`, _Setup_, the passage on the limit of files.
+  - **The browser suite.** Where `pm-web-app` or `pm-web-e2e` changed, `verify -Pe2e -pl pm-web-e2e -am` is a gate too, with the ports of this spec as goals (`-Dpm.mock.webPort=… -Dpm.web.port=…`): the build server drops environment variables.
 - **At most 90 changed files** in a pull request; the estimate is 60, and about 60 with deliverable 6. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
 - **The located lines are leads.** They were read at `a279b859f`, before other plans of this epic landed: read each place again, and look at the screen in both languages before repairing what was only read. A finding that is already repaired is named in the landing with the line that proves it.
 - **A decision wins over a finding's proposal:** _The collected questions, answered_ and _From the landing of PLAN-43_ in `epic.md`. What the design does not say is a question to the operator, not a choice of the run.
@@ -174,12 +176,12 @@ The unit test beside each named part belongs to it. New files are named in the d
 
 ## Dependencies and Sequencing
 
-- Depends on: PLAN-UI3-18
+- Depends on: PLAN-UI3-18, PLAN-UI3-34
 
 ## Hand-Off Command
 
 ```text
-/land-spec .plan/orchestrator/ui-improvements-3/plans/PLAN-UI3-19-projects-and-starting-work.md
+/plan-marshall:runbook-lane plan=.plan/orchestrator/ui-improvements-3/plans/PLAN-UI3-19-projects-and-starting-work.md
 ```
 
 ## Write-Boundary
