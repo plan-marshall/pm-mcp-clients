@@ -210,6 +210,10 @@
       // write that already landed.
       if (settings.revision === revisionBefore) {
         seeded = { ...seeded, [aspect]: submitted[aspect] ?? '' };
+      } else if (chosen[aspect] === submitted[aspect]) {
+        // The record was read again before the answer, while the field still counted as pending:
+        // it shows the value now in force (the inherited one after a removal), not the sent one.
+        chosen = { ...chosen, [aspect]: seeded[aspect] ?? '' };
       }
       appliedAspects = new Set([...appliedAspects, aspect]);
     }

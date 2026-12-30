@@ -1772,7 +1772,8 @@
     sayRefusal('', '', row);
     const withdrawal: WithdrawnConsent = {
       consent,
-      index: (settings?.consents ?? []).findIndex((entry) => consentKey(entry) === row),
+      // The place among the rows on screen: the record no longer names an earlier withdrawn one.
+      index: consentRows.findIndex((entry) => consentKey(entry) === row),
     };
     withdrawing = withdrawal;
     const held = focusedControl();

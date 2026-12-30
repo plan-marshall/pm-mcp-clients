@@ -233,6 +233,37 @@ describe('PlanSettingsModal component', () => {
     expect(screen.getByTestId('settings-save')).toHaveAttribute('aria-disabled', 'true');
   });
 
+  it('does not keep an applied inherit pending when the record is read again before the answer', async () => {
+    const view = render(PlanSettingsModal, {
+      props: { planId: 'fix-relay', settings, open: true },
+    });
+    const onApply = vi.fn(async () => {
+      // The write refreshed the record before its answer arrived: the inherited value is in force.
+      await view.rerender({
+        settings: {
+          ...settings,
+          revision: 8,
+          values: settings.values.map((entry) =>
+            entry.aspect === 'role.implement'
+              ? { ...entry, value: 'Claude Code - opus-4.5', origin: 'machine' }
+              : entry,
+          ),
+        },
+      });
+      return true;
+    });
+    await view.rerender({ onApply });
+
+    await fireEvent.click(screen.getByTestId('settings-inherit-role.implement'));
+    await fireEvent.click(screen.getByTestId('settings-save'));
+
+    await waitFor(() => expect(onApply).toHaveBeenCalledOnce());
+    await waitFor(() =>
+      expect(screen.getByTestId('settings-save')).toHaveAttribute('aria-disabled', 'true'),
+    );
+    expect(screen.queryByTestId('settings-changed-role.implement')).toBeNull();
+  });
+
   it('does not keep an applied inherit pending', async () => {
     const onApply = vi.fn().mockResolvedValue(true);
     const { rerender } = render(PlanSettingsModal, {

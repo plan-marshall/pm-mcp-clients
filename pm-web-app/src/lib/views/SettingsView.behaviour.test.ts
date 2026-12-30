@@ -258,6 +258,33 @@ describe('the settings page around its acts', () => {
       expect(screen.getByTestId('withdraw-scan_harnesses')).toBeInTheDocument();
     });
 
+    it('keeps two withdrawn consents in the places their rows had', async () => {
+      vi.spyOn(apiClient, 'updateMachineSetting').mockResolvedValue({
+        applied: true,
+        conflict: false,
+        revision: 5,
+      });
+      // Each read after a withdrawal names one consent fewer.
+      vi.spyOn(apiClient, 'getMachineSettings')
+        .mockResolvedValueOnce(settings)
+        .mockResolvedValueOnce({ ...settings, consents: settings.consents.slice(1) })
+        .mockResolvedValue({ ...settings, consents: [] });
+      render(SettingsView);
+      await openTab('Consents');
+      for (const kind of ['scan_harnesses', 'probe_harness_login']) {
+        await fireEvent.click(await screen.findByTestId(`withdraw-${kind}`));
+        await fireEvent.click(screen.getByTestId(`withdraw-confirm-${kind}`));
+        await waitFor(() =>
+          expect(screen.getByTestId(`consent-row-${kind}`)).toHaveTextContent('Withdrawn'),
+        );
+      }
+
+      const rows = screen
+        .getAllByTestId(/^consent-row-/)
+        .map((row) => row.getAttribute('data-testid'));
+      expect(rows).toEqual(['consent-row-scan_harnesses', 'consent-row-probe_harness_login']);
+    });
+
     it('drops the result of an act when another tab is chosen', async () => {
       vi.spyOn(apiClient, 'updateMachineSetting').mockResolvedValue({
         applied: true,
