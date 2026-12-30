@@ -132,4 +132,34 @@ class SystemWatchD4Test {
                             () -> assertEquals(1, code, out.toString() + err),
                             () -> assertFalse(err.toString().isBlank(), "the refusal is said: " + out));
     }
+
+    @Test
+    @DisplayName("a runtime that does not answer the watch is a refusal on stderr with exit 1, never 'not running'"
+                        + " with exit 0")
+    void watchRefusesWhenTheRuntimeDoesNotAnswer() {
+        // The record names a live process, and nothing listens where the watch opens its stream.
+        var env = fixture.environment();
+        var context = new OperatorContext(env, tempDir, true, ClientEnvironment.capture(env));
+
+        int code = PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), "system", "--watch");
+
+        assertAll(
+                            () -> assertEquals(1, code, out.toString() + err),
+                            () -> assertFalse(err.toString().isBlank(), "the refusal is said: " + out),
+                            () -> assertEquals("", out.toString()));
+    }
+
+    @Test
+    @DisplayName("without --watch, a runtime that does not answer is said as not running, with exit 0")
+    void printSaysNotRunningWhenTheRuntimeDoesNotAnswer() {
+        var env = fixture.environment();
+        var context = new OperatorContext(env, tempDir, true, ClientEnvironment.capture(env));
+
+        int code = PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), "system");
+
+        assertAll(
+                            () -> assertEquals(0, code, out.toString() + err),
+                            () -> assertTrue(out.toString().contains("The runtime is not running."), out.toString()),
+                            () -> assertEquals("", err.toString()));
+    }
 }

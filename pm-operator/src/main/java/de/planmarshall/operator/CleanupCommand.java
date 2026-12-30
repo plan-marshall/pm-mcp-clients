@@ -167,7 +167,7 @@ public final class CleanupCommand implements Callable<Integer> {
     @Nullable
     List<String> exclude;
 
-    @Option(names = {"-y", "--yes"}, description = "Delete without the confirmation")
+    @Option(names = {"-y", "--yes"}, description = "Answer the confirmation of --delete and of --release --all with yes")
     boolean yes;
 
     @Option(names = "--remind", description = "Ask again after the reminder's days")

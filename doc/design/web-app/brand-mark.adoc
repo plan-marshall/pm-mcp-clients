@@ -270,9 +270,9 @@ So the badge's outer shape keeps `3:1` as a graphical object in both themes: on 
 [#provenance]
 == Provenance
 
-* *The mascot* is plan-marshall's own work: a figure built from numbers as a Blender model, written for this project and drawn by its own scripts (link:../../resources/mascot/README.adoc[The Marshal]). The operator chose the figure and accepted every pose (2026-12-27). It follows the look of the marshal the project used before; no picture of that one is shipped or kept here.
+* *The mascot* is plan-marshall's own work: a figure built from numbers as a Blender model, written for this project and drawn by its own scripts (link:../../resources/mascot/README.adoc[The Marshal]). The operator chose the figure and accepted every pose. It follows the look of the marshal the project used before; no picture of that one is shipped or kept here.
 * *The model is the source.* `pm-web-app` gets only the files the model writes (link:brand-mark-mascot.adoc#assets[The Mascot, Asset Rules]).
-* *The icon* is new vector artwork drawn by hand for this project after the marshal the project used before, which was the operator's own work (the operator's statement of 2026-11-08): a few shapes taken from the figure, not traced, auto-vectorised or resampled. It is the project's own, under the repository's licence.
+* *The icon* is new vector artwork drawn by hand for this project after the marshal the project used before, which was the operator's own work: a few shapes taken from the figure, not traced, auto-vectorised or resampled. It is the project's own, under the repository's licence.
 * *The waiting mark* is original line art in the style of the UI icon set, drawn for this project; it shares the provenance row of link:workflow-visual-language.adoc#provenance[Workflow Visual Language, Provenance Table].
 * *The poses* each get a row in link:brand-mark-mascot.adoc#pose-provenance[The Mascot, Provenance of the Poses] — who made it, and the operator's acceptance — before the pose ships.
 * *No third-party mark*: no vendor logo, icon-font glyph, stock icon, or remote asset is copied or referenced.

@@ -97,12 +97,12 @@ class PrintedColumnsTest {
         var plans = List.of(
                             new ActivePlanSummary(planIds.get(0), titles.get(0), "finalize", "waiting_for_you", null,
                                                 null, null, 1, 2, epicId, epicTitle, null, null, null, "landing_failed",
-                                                1, null, null, null),
+                                                1, null, null, null, null, null),
                             new ActivePlanSummary(planIds.get(1), titles.get(1), "execute", "running", null, null, null,
                                                 2, 3, epicId, epicTitle, null, null, null, "condition", 1, null, null,
-                                                null),
+                                                null, null, null),
                             new ActivePlanSummary(planIds.get(2), titles.get(2), "refine", "held", null, null, null, 0,
-                                                1, null, null, null, null, null, "decision", 1, null, null, null));
+                                                1, null, null, null, null, null, "decision", 1, null, null, null, null, null));
         detail = new ProjectDetailResponse(projectId, projectTitle, plans, List.of(), List.of(), null);
         var since = NOW.minusSeconds(900);
         items = List.of(
@@ -155,6 +155,10 @@ class PrintedColumnsTest {
         return PmOperator.execute(context(), new PrintWriter(out), new PrintWriter(err), args);
     }
 
+    private static String actOf(NeedsOperatorItem item) {
+        return MessageCatalogue.format("de", "operator.overview.act." + item.kind().value(), Map.of());
+    }
+
     @Test
     @DisplayName("needs rows keep every later column at the same cell offset and cut nothing")
     void needsRowsAlign() {
@@ -168,17 +172,30 @@ class PrintedColumnsTest {
                             () -> assertEquals(0, exitCode, err.toString()),
                             () -> assertEquals(items.size(), rows.size(), String.join("\n", lines)),
                             () -> assertTrue(rows.stream().noneMatch(row -> row.contains("\u2026")), rows.toString()));
+        // Every column is as wide as its longest cell: the number takes two cells, and the act, the
+        // id and the scope follow it, each behind one blank.
+        var scope = MessageCatalogue.format("de", "common.kind.plan", Map.of());
+        int actStart = 3;
+        int idStart = actStart + items.stream().mapToInt(item -> TuiLayout.displayWidth(actOf(item))).max().orElseThrow()
+                            + 1;
+        int scopeStart = idStart + TuiLayout.displayWidth(decisionId) + 1;
+        int subjectStart = scopeStart + TuiLayout.displayWidth(scope) + 1;
         var commandStarts = new ArrayList<Integer>();
         for (int index = 0; index < items.size(); index++) {
             var item = items.get(index);
             var line = rows.get(index);
-            var act = MessageCatalogue.format("de", "operator.overview.act." + item.kind().value(), Map.of());
+            var number = String.valueOf(index + 1);
+            var act = actOf(item);
+            var expectedId = item.kind() == NeedsOperatorKind.DECISION ? decisionId : "";
             var age = Display.duration("de", item.since(), CLOCK);
             var command = OverviewFormatting.formatNeedsItemCommand(item);
             commandStarts.add(TuiLayout.displayWidth(line.substring(0, line.lastIndexOf(command))));
             assertAll(
-                                () -> assertTrue(line.strip().startsWith((items.indexOf(item) + 1) + " " + act), line),
-                                () -> assertTrue(line.contains(item.plan().title()), line),
+                                () -> assertEquals(number, line.substring(0, actStart).strip(), line),
+                                () -> assertEquals(act, line.substring(actStart, idStart).strip(), line),
+                                () -> assertEquals(expectedId, line.substring(idStart, scopeStart).strip(), line),
+                                () -> assertEquals(scope, line.substring(scopeStart, subjectStart).strip(), line),
+                                () -> assertTrue(line.substring(subjectStart).startsWith(item.plan().title()), line),
                                 () -> assertTrue(line.contains(" " + age + " "), line),
                                 () -> assertTrue(line.endsWith(command), line));
         }
@@ -235,9 +252,10 @@ class PrintedColumnsTest {
                                 () -> assertEquals(plan.currentPhase(),
                                                     line.substring(phaseStart, phaseStart + phaseWidth).strip(),
                                                     line),
-                                () -> assertTrue(line.substring(stateStart)
-                                                                        .startsWith(OverviewFormatting.formatPhaseState("de",
-                                                                                            plan.phaseState(), plan.pausingPoint())),
+                                () -> assertEquals(OverviewFormatting.formatPhaseState("de", plan.phaseState(),
+                                                                        plan.pausingPoint()),
+                                                    line.substring(stateStart, Math.min(line.length(), stateStart + stateWidth))
+                                                                        .strip(),
                                                     line));
         }
     }

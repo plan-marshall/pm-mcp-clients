@@ -16,6 +16,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
+import de.planmarshall.operator.TestText;
+
 /**
  * Compares a rendered terminal buffer with its recorded transcript and fails with a unified diff
  * on the smallest drift. The recorded file is never rewritten during a normal run; a test that
@@ -28,6 +30,9 @@ public final class TranscriptAssert {
     public static final String UPDATE_PROPERTY = "pm.transcript.update";
 
     private static final String EXTENSION = ".transcript";
+
+    /** The characters shown before the first difference of two sides compared as one line. */
+    private static final int CONTEXT = 40;
 
     private TranscriptAssert() {
     }
@@ -78,6 +83,49 @@ public final class TranscriptAssert {
             throw new AssertionError("the rendered terminal no longer matches " + fixture.toAbsolutePath()
                                 + "; review the change and record it with -D" + UPDATE_PROPERTY + "=true:\n" + diff);
         }
+    }
+
+    /**
+     * Compares a run on the system clock with a transcript that was recorded on a fixed one. The
+     * times are taken out of both sides, and both are compared as one line: an age of another
+     * length makes its column wider or narrower, pads the rows without an age to it, and breaks a
+     * row that is wider than the terminal at another word, and none of the three says anything
+     * about what was rendered. The rows and their columns are pinned by the run with the recorded
+     * clock. This comparison never records.
+     *
+     * @param fixture    the recorded file
+     * @param rendered   the rendered terminal buffer
+     * @param normalizer the normalizer for the transient parts of the buffer, one that takes the
+     *                   times out
+     */
+    static void assertMatchesApartFromTimes(Path fixture, String rendered, TranscriptNormalizer normalizer) {
+        var expected = oneLine(read(fixture), normalizer);
+        var actual = oneLine(rendered, normalizer);
+        if (!expected.equals(actual)) {
+            int from = Math.max(0, firstDifference(expected, actual) - CONTEXT);
+            throw new AssertionError("the rendered terminal differs from " + fixture.toAbsolutePath()
+                                + " in more than its times and the breaks of its rows, from character " + from
+                                + " of both as one line:\nrecorded: " + excerpt(expected, from)
+                                + "\nrendered: " + excerpt(actual, from));
+        }
+    }
+
+    private static String oneLine(String text, TranscriptNormalizer normalizer) {
+        // Unwrapped first, so that an age the terminal broke is one the normalizer knows.
+        return TestText.unwrapped(normalizer.normalize(TestText.unwrapped(text))).strip();
+    }
+
+    private static int firstDifference(String expected, String actual) {
+        int shorter = Math.min(expected.length(), actual.length());
+        int index = 0;
+        while (index < shorter && expected.charAt(index) == actual.charAt(index)) {
+            index++;
+        }
+        return index;
+    }
+
+    private static String excerpt(String line, int from) {
+        return line.substring(Math.min(from, line.length()), Math.min(line.length(), from + 4 * CONTEXT));
     }
 
     private static String terminated(String text) {

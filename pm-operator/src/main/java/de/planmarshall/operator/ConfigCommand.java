@@ -23,7 +23,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -52,8 +51,8 @@ import de.planmarshall.api.onboarding.OnboardingAspect;
 import de.planmarshall.operator.dialogue.PromptKeys;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.Style;
-import de.planmarshall.operator.tui.TuiLayout;
 
+import picocli.CommandLine;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Mixin;
 import picocli.CommandLine.Model.CommandSpec;
@@ -114,14 +113,20 @@ public final class ConfigCommand implements Callable<Integer> {
     /** The key of the credential store, whose value {@code os} has a name of its own. */
     private static final String STORE_KEY = "credentials.store";
 
-    /** The aspects that have the machine level alone: the command that changes them names no project and no plan. */
-    private static final Set<String> MACHINE_ONLY_ASPECTS = Set.of(HARNESSES, CREDENTIALS);
+    private static final String PROJECT_OPTION = "--project";
+    private static final String PLAN_OPTION = "--plan";
+    /** The verb that writes a key no aspect owns. */
+    private static final String SET_VERB = "set";
     private static final String INDEX = "index";
     private static final String TITLE = "title";
     private static final String ASPECT = "aspect";
     private static final String REASON = "reason";
     private static final String CONFLICT = "conflict";
     private static final String ERROR = "error";
+    private static final String CHANGE = "change";
+    private static final String CHANGE_AT = "change_at";
+    private static final String COMMAND = "command";
+    private static final String LEVEL = "level";
     private static final String SHOW_UNREADABLE = "operator.config.show.unreadable";
     private static final String CHECK_UNREADABLE = "operator.config.check.unreadable";
     static final String NO_SETTING = "operator.settings.no_setting";
@@ -610,8 +615,11 @@ public final class ConfigCommand implements Callable<Integer> {
      * @param project the project level's id, or {@code null}
      * @param plan    the plan level's id, or {@code null}
      * @param console whether the verb runs in the console, where a command is named without the binary
+     * @param config  the {@code config} verb with its registered sub-verbs, which say the levels each takes;
+     *                {@code null} where the verb was built without it, so that no level is known
      */
-    private record Shown(String locale, @Nullable String project, @Nullable String plan, boolean console) {
+    private record Shown(String locale, @Nullable String project, @Nullable String plan, boolean console,
+    @Nullable CommandLine config) {
 
         String level() {
             if (plan != null) {
@@ -624,24 +632,50 @@ public final class ConfigCommand implements Callable<Integer> {
         }
 
         /**
+         * The line that names the command which changes what a block shows. The command addresses the
+         * level that was asked for where its verb takes that level; otherwise the nearest level the
+         * verb takes, which the line then names: a plan's block the project level (the project is not
+         * known here, so its id is a placeholder), and every block the machine level. Which levels a
+         * verb takes is read from its registered options, so the line never names one the verb refuses.
+         *
          * @param aspect the aspect, or {@code null} for the keys no aspect owns
-         * @return the command that changes what the block shows
+         * @return the line with the command
          */
-        String command(@Nullable String aspect) {
-            var words = new StringBuilder(console ? "" : "pm-operator ").append(CONFIG_VERB).append(' ');
-            if (aspect == null) {
-                words.append("set <key> <value>");
-            } else {
-                words.append(aspect);
+        String changeLine(@Nullable String aspect) {
+            var verb = aspect == null ? SET_VERB : aspect;
+            var words = new StringBuilder(console ? "" : "pm-operator ").append(CONFIG_VERB).append(' ')
+                                .append(aspect == null ? SET_VERB + " <key> <value>" : aspect);
+            if (plan == null && project == null) {
+                return showText(locale, CHANGE, Map.of(COMMAND, words.toString()));
             }
-            if (aspect == null || !MACHINE_ONLY_ASPECTS.contains(aspect)) {
-                if (plan != null) {
-                    words.append(" --plan ").append(TerminalSanitizer.sanitizeLine(plan));
-                } else if (project != null) {
-                    words.append(" --project ").append(TerminalSanitizer.sanitizeLine(project));
-                }
+            if (plan != null && takes(verb, PLAN_OPTION)) {
+                words.append(' ').append(PLAN_OPTION).append(' ').append(TerminalSanitizer.sanitizeLine(plan));
+                return showText(locale, CHANGE, Map.of(COMMAND, words.toString()));
             }
-            return words.toString();
+            if (!takes(verb, PROJECT_OPTION)) {
+                return showText(locale, CHANGE_AT, Map.of(COMMAND, words.toString(), LEVEL, "machine"));
+            }
+            words.append(' ').append(PROJECT_OPTION).append(' ');
+            if (project != null) {
+                words.append(TerminalSanitizer.sanitizeLine(project));
+                return showText(locale, CHANGE, Map.of(COMMAND, words.toString()));
+            }
+            words.append("<project_id>");
+            return showText(locale, CHANGE_AT, Map.of(COMMAND, words.toString(), LEVEL, "project"));
+        }
+
+        /**
+         * @param verb   a sub-verb of {@code config}
+         * @param option a level's option
+         * @return whether the verb is registered and offers the option; one it reads only to refuse it is hidden
+         */
+        private boolean takes(String verb, String option) {
+            var registered = config == null ? null : config.getSubcommands().get(verb);
+            if (registered == null) {
+                return false;
+            }
+            var found = registered.getCommandSpec().findOption(option);
+            return found != null && !found.hidden();
         }
     }
 
@@ -690,8 +724,8 @@ public final class ConfigCommand implements Callable<Integer> {
             out.println();
         }
         out.println(showText(locale, "title_level", Map.of(
-                            "title", aspect == null ? showText(locale, "title", Map.of()) : aspectTitle(locale, aspect),
-                            "level", shown.level())));
+                            TITLE, aspect == null ? showText(locale, TITLE, Map.of()) : aspectTitle(locale, aspect),
+                            LEVEL, shown.level())));
         out.println();
         int labelWidth = 0;
         int valueWidth = 0;
@@ -711,7 +745,7 @@ public final class ConfigCommand implements Callable<Integer> {
             out.println(overrides.isEmpty() ? line : line + "   " + overrides);
         }
         out.println();
-        out.println(showText(locale, "change", Map.of("command", shown.command(aspect))));
+        out.println(shown.changeLine(aspect));
         for (var value : values) {
             if (value.origin() == ConfigOrigin.TEAM) {
                 out.println(showText(locale, "team_owned", Map.of("label", label(locale, aspect, value.key()))));
@@ -895,8 +929,8 @@ public final class ConfigCommand implements Callable<Integer> {
             return null;
         }
         boolean machine = level.matchedOptionValue(MACHINE_OPTION, Boolean.FALSE);
-        var project = ProjectSelector.namesProject(args) || level.hasMatchedOption("--project");
-        var plan = ProjectSelector.asksForPlan(args) || level.hasMatchedOption("--plan");
+        var project = ProjectSelector.namesProject(args) || level.hasMatchedOption(PROJECT_OPTION);
+        var plan = ProjectSelector.asksForPlan(args) || level.hasMatchedOption(PLAN_OPTION);
         if (oneLevel(machine, project ? "" : null, plan ? "" : null)) {
             return null;
         }
@@ -925,7 +959,7 @@ public final class ConfigCommand implements Callable<Integer> {
                                                 : "operator.command.pm_operator_config_aspect",
                             Map.of(ASPECT, aspect));
         RefusalRenderer.renderParts(err, locale, OperatorStyle.of(context), "operator.config.set_refused",
-                            Map.of("key", key, ASPECT, aspect, "command", command));
+                            Map.of("key", key, ASPECT, aspect, COMMAND, command));
         return PmOperator.EXIT_FAILURE;
     }
 
@@ -1207,28 +1241,29 @@ public final class ConfigCommand implements Callable<Integer> {
         /**
          * The machine's values, read only where a value of a project or a plan overrides the
          * machine's: the row then names the value it replaces, as the design draws it. The runtime
-         * reports the overridden level alone, so a read that fails leaves the level without a value.
+         * reports the overridden level alone, so a read that fails leaves the level without a value:
+         * the values of the level that was asked for are read already, and are printed in any case.
          *
          * @param selected the values to show
-         * @return the machine's values by key, or none
-         * @throws IOException if the runtime is unreachable
+         * @return the machine's values by key, or none where nothing overrides the machine's or the
+         *         read failed, be it the transport, the status or the body
          */
-        private Map<String, ConfigValueResource> machineValues(List<ConfigValueResource> selected) throws IOException {
+        private Map<String, ConfigValueResource> machineValues(List<ConfigValueResource> selected) {
             if ((project == null && plan == null)
                                 || selected.stream().noneMatch(value -> value.overrides() == ConfigOrigin.MACHINE)) {
                 return Map.of();
             }
-            var response = context.runtime(true).send(HttpRequest.get(CONFIG_PATH));
-            if (response.status() != 200) {
-                return Map.of();
-            }
-            var byKey = new HashMap<String, ConfigValueResource>();
             try {
+                var response = context.runtime(true).send(HttpRequest.get(CONFIG_PATH));
+                if (response.status() != 200) {
+                    return Map.of();
+                }
+                var byKey = new HashMap<String, ConfigValueResource>();
                 ConfigCommand.parseValues(response.bodyText()).forEach(value -> byKey.put(value.key(), value));
+                return byKey;
             } catch (IOException _) {
                 return Map.of();
             }
-            return byKey;
         }
 
         @Override
@@ -1254,8 +1289,8 @@ public final class ConfigCommand implements Callable<Integer> {
                 return refuse(spec.commandLine().getErr(), MessageCatalogue.format(locale,
                                     "operator.config.show.unknown", Map.of("key", Objects.toString(key, ""))));
             }
-            ConfigCommand.printValues(out, new Shown(locale, project, plan, context.isConsoleActive()), selected,
-                                machineValues(selected));
+            ConfigCommand.printValues(out, new Shown(locale, project, plan, context.isConsoleActive(),
+                                spec.commandLine().getParent()), selected, machineValues(selected));
             out.flush();
             return 0;
         }
@@ -2179,7 +2214,7 @@ public final class ConfigCommand implements Callable<Integer> {
                 var name = MessageCatalogue.format(locale, DOCUMENTS_TEXT_PREFIX + candidate.wireValue(), Map.of())
                                     + (candidate == current ? " " + Glyphs.ARROW_LEFT : "");
                 names.add(name);
-                nameWidth = Math.max(nameWidth, TuiLayout.displayWidth(name));
+                nameWidth = Math.max(nameWidth, AsciiOutput.cells(out, name));
             }
             int idx = 0;
             for (var candidate : DocumentsMode.values()) {
@@ -2188,7 +2223,7 @@ public final class ConfigCommand implements Callable<Integer> {
                                     DOCUMENTS_TEXT_PREFIX + candidate.wireValue() + "_text", Map.of());
                 out.println(MessageCatalogue.format(locale, "onboard.settings.documents.row",
                                     Map.of(INDEX, idx, "name",
-                                                        name + " ".repeat(nameWidth - TuiLayout.displayWidth(name)),
+                                                        AsciiOutput.pad(out, name, nameWidth),
                                                         "text", text)));
             }
             out.flush();

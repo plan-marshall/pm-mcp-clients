@@ -104,10 +104,12 @@ public final class SystemCommand implements Callable<Integer> {
             }
         }
 
+        if (watch) {
+            // A watch that cannot open its stream is a refusal, never the line of a stopped runtime
+            // with exit 0: the operator asked to be told when something changes.
+            return followSystem(out);
+        }
         try {
-            if (watch) {
-                return followSystem(out);
-            }
             return printSystem(out);
         } catch (RuntimeUnavailableException _) {
             return printNotRunning(out);
@@ -267,7 +269,8 @@ public final class SystemCommand implements Callable<Integer> {
             out.println(style.paint(lifecycleRole, lifecycle));
         }
         out.println(style.paint(Style.Role.PLACE, MessageCatalogue.format(locale, "system.view.title", Map.of())));
-        for (var figure : SystemView.root(snapshot, locale, snapshot.window(), by)) {
+        var figures = SystemView.root(snapshot, locale, snapshot.window(), by, text -> AsciiOutput.cells(out, text));
+        for (var figure : figures) {
             printFigure(out, snapshot, figure, locale, style);
         }
         out.println(style.paint(Style.Role.MUTED, footer(snapshot)));

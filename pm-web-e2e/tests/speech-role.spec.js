@@ -107,6 +107,8 @@ test.describe('The speech role (PM-WF-24)', () => {
     // A withdrawn speech consent takes its method out of the line, without a reload.
     await page.getByRole('tab', { name: 'Consents' }).click();
     await page.getByTestId('withdraw-transcribe_browser').click();
+    // The question in place: withdrawing is its second act.
+    await page.getByTestId('withdraw-confirm-transcribe_browser').click();
     await expect(page.getByText('Withdrawn: you will be asked again next time.')).toBeVisible();
     await page.getByRole('tab', { name: 'Setup' }).click();
     await expect(line).toHaveText('Dictation · the speech role: local model');

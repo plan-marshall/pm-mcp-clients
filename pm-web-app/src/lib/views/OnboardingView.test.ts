@@ -194,7 +194,11 @@ describe('OnboardingView component', () => {
 
     render(OnboardingView);
 
-    expect(screen.getByText('Look for coding agents')).toBeInTheDocument();
+    // The heading is the catalogue's; the runtime's own sentence is not printed under it.
+    expect(
+      screen.getByRole('heading', { name: 'Look for harnesses on this machine?' }),
+    ).toBeVisible();
+    expect(screen.queryByText('Look for coding agents')).toBeNull();
     expect(screen.getByText('Claude Code, OpenCode, Aider')).toBeInTheDocument();
     expect(screen.getByText('which claude, which opencode')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^yes$/i })).toBeInTheDocument();
@@ -225,16 +229,16 @@ describe('OnboardingView component', () => {
 
     render(OnboardingView);
 
-    // The state carries no `count` for the title's placeholder, so the runtime's summary is the
-    // heading (the terminal's order) and is not repeated as the sentence under it.
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Checking harnesses');
-    expect(screen.getAllByText('Checking harnesses')).toHaveLength(1);
+    // The state carries no `count` for the title's placeholder, so the title without the figure is
+    // the heading, and the runtime's summary stands nowhere.
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Checking the harnesses');
+    expect(screen.queryByText('Checking harnesses')).toBeNull();
     // A probe states no role, harness or model, so the screen names none (the model sentence
     // belongs to the states that do state them, as `catalogue.advise` does).
     expect(screen.queryByText(/steward is working/i)).not.toBeInTheDocument();
   });
 
-  it('gives the WorkingScreen spinner the catalogue label instead of a fallback', () => {
+  it('says beside the waiting mark of the WorkingScreen what runs, in the catalogue’s words', () => {
     runtimeStore.set(
       makeRuntimeState({
         isInitialized: true,
@@ -258,8 +262,7 @@ describe('OnboardingView component', () => {
 
     const { container } = render(OnboardingView);
     const working = container.querySelector('.model-working') as HTMLElement;
-    const spinner = within(working).getByRole('status');
-    expect(spinner).toHaveAttribute('aria-label', 'Working …');
+    expect(within(working).getByRole('status')).toHaveTextContent('Working …');
   });
 
   it('renders completed card when onboard.completed is reached', () => {

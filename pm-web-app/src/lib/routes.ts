@@ -99,6 +99,11 @@ export interface RouteParams {
   unit?: string;
   /** The level the designer route opens the unit at, carried in `?level=`. */
   level?: DesignerLevel;
+  /**
+   * The kind of work a start addressed by its project opens. No address carries it: a push names
+   * it, and a push that names none starts a plan.
+   */
+  startKind?: 'plan' | 'epic';
 }
 
 /** The project and the entry a start path names. */

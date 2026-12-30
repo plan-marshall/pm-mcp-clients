@@ -23,8 +23,9 @@ A consent state is `<sub-workflow>.consent`, or `<sub-workflow>.<action>-consent
 ** _looks for_ (`common.consent.field.looks_for`): what is looked for (the harnesses the profiles know, the CLI tools of the providers);
 ** _in_ (`common.consent.field.in`): where it is looked for (the directories of the login `PATH`, the checkout);
 ** _runs_ (`common.consent.field.runs`): what is run, each command with its arguments (a version probe, a login probe, a named script of the checkout, a role task on its harness and model);
+** _installs_ and _fetches_ (`common.consent.field.installs`, `.fetches`), after _runs_: what the automatic run installs and what it fetches over the network (<<auto>>);
 ** _never_ (`common.consent.field.never`): what it never does (reads other files, starts a session, uses the network, writes to the checkout);
-** _tokens_ (`common.consent.field.tokens`): `none` (`common.consent.tokens.none`), an estimate of the tokens the action uses (`common.consent.tokens.estimate`, `.estimate_runs` with the number of earlier runs it comes from), or `not known yet: first run` (`common.consent.tokens.unknown`); a consent that calls a model names the role, the harness, and the model. The estimate is a count of tokens in the number format of link:texts-and-languages.adoc#numbers[Texts and Languages, Numbers], never money (link:../../../../pm-mcp-core/doc/specification/harness-profiles/01-profile-schema.adoc#token-usage[Tokens, Not Money]).
+** _tokens_ (`common.consent.field.tokens`): `none` (`common.consent.tokens.none`), an estimate of the tokens the action uses (`common.consent.tokens.estimate`, `.estimate_runs` with the number of earlier runs it comes from), or `not known yet: first run` (`common.consent.tokens.unknown`); a consent that calls a model names the role, the harness, and the model (`common.consent.runs.role`, the line _runs_ where the server writes none). The estimate is a count of tokens in the number format of link:texts-and-languages.adoc#numbers[Texts and Languages, Numbers], never money (link:../../../../pm-mcp-core/doc/specification/harness-profiles/01-profile-schema.adoc#token-usage[Tokens, Not Money]).
 * *Answers*, the links of the state:
 ** _yes_ (`yes`, `common.consent.yes`): the action runs this time;
 ** _yes, and don't ask again_ (`yes_remember`, `common.consent.yes_remember`): the action runs and the consent is remembered (<<remembered>>); offered only for a kind that can be remembered (<<kinds>>). Where it is not offered, `This consent is for this run only.` (`common.consent.once_only`) stands in its place;
@@ -78,7 +79,7 @@ Every kind of consent of the use cases (link:../../../../plan-marshall-documenta
 |`common.consent.kind.probe_harness_login`
 
 |`verify_harness_profile`
-|run a harness the binary does not know, to verify its draft profile, with the tokens its stages use
+|run a harness plan-marshall does not know, to verify its draft profile, with the tokens its stages use
 |`harness.add-consent`
 |never
 |stays
@@ -247,7 +248,7 @@ Both clients list the remembered consents in their machine settings (link:../../
 
 The consent texts both clients show are keys of the area `common` (link:texts-and-languages.adoc#keys[Keys and Packs]).
 
-*Defined in link:../terminal-client/09-texts-common.adoc#texts-common[Terminal Client, Texts: Common], used by both*: `common.consent.yes`, `.yes_remember`, `.no`, `.nothing_done`, `.remembered`, `.withdraw_hint` (the terminal only), `.once_only`; the fields `common.consent.field.looks_for`, `.in`, `.runs`, `.never`, `.tokens`; the estimates `common.consent.tokens.none`, `.estimate`, `.estimate_runs`, `.unknown`. The title of each consent state is defined with its step's texts.
+*Defined in link:../terminal-client/09-texts-common.adoc#texts-common[Terminal Client, Texts: Common], used by both*: `common.consent.yes`, `.yes_remember`, `.no`, `.nothing_done`, `.remembered`, `.withdraw_hint` (under the remembered answer, in both clients), `.once_only`; the fields `common.consent.field.looks_for`, `.in`, `.runs`, `.installs`, `.fetches`, `.never`, `.tokens`; the line of a model task `common.consent.runs.role`; the estimates `common.consent.tokens.none`, `.estimate`, `.estimate_runs`, `.unknown`. The title of each consent state is defined with its step's texts.
 
 *Named here*: the title of each kind (`common.consent.kind.<kind>`), a lowercase action that reads in a list and as the `{action}` of `common.consent.remembered`, the texts of the transcription consents (`common.transcribe.*`), the texts of `settings.withdraw` (`common.consent.withdraw.*`, `{where}` the step and the state that asks the kind, for example `[6/8] Credentials`), and the line of changed scripts (`common.consent.changed_scripts`).
 

@@ -155,7 +155,7 @@ class QuestionsCommandTest {
         var id = "Q-" + Generators.integers(100, 999).next();
         var plan = "plan-" + Generators.letterStrings(4, 8).next();
         serveDecisions("[{\"id\":\"" + id + "\",\"scope\":\"plan\",\"plan\":\"" + plan
-                            + "\",\"subject\":\"plan " + plan + "\",\"title\":\"Pick one\"}]");
+                            + "\",\"subject\":\"plan " + plan + "\",\"title\":\"" + words() + "\"}]");
 
         int code = execute("questions");
         var lines = out.toString().lines().toList();
@@ -170,11 +170,15 @@ class QuestionsCommandTest {
     @DisplayName("a waiver and a question stand in the same columns, and the phase in a column of its own (CR2-087, CR2-089)")
     void questionsAlignTheirColumns() throws Exception {
         var plan = "plan-" + Generators.letterStrings(14, 18).next();
+        var shortPlan = "p" + Generators.letterStrings(1, 3).next();
+        var waiverId = "WR-" + Generators.integers(1, 9).next();
+        var questionId = "Q-" + Generators.integers(10000, 99999).next();
         var waiverTitle = "Waive " + Generators.letterStrings(5, 9).next();
         var questionTitle = "Decide " + Generators.letterStrings(5, 9).next();
-        serveDecisions("[{\"id\":\"WR-3\",\"is_waiver\":true,\"scope\":\"plan\",\"plan\":\"p\",\"subject\":\"plan p\","
+        serveDecisions("[{\"id\":\"" + waiverId + "\",\"is_waiver\":true,\"scope\":\"plan\",\"plan\":\"" + shortPlan
+                            + "\",\"subject\":\"plan " + shortPlan + "\","
                             + "\"waiver_gate\":\"coverage\",\"title\":\"" + waiverTitle + "\"},"
-                            + "{\"id\":\"Q-00912\",\"scope\":\"plan\",\"plan\":\"" + plan + "\",\"subject\":\"plan " + plan
+                            + "{\"id\":\"" + questionId + "\",\"scope\":\"plan\",\"plan\":\"" + plan + "\",\"subject\":\"plan " + plan
                             + "\",\"asking_phase\":\"finalize\",\"blocks\":\"plan\",\"reversibility\":\"costly\","
                             + "\"title\":\"" + questionTitle + "\"}]");
 
@@ -186,6 +190,8 @@ class QuestionsCommandTest {
 
         assertAll(
                             () -> assertEquals(0, code, err.toString()),
+                            () -> assertTrue(waiver.indexOf('"') > 0, "the waiver has its title row: " + out),
+                            () -> assertTrue(question.indexOf('"') > 0, "the question has its title row: " + out),
                             () -> assertEquals(waiver.indexOf('"'), question.indexOf('"'), out.toString()),
                             () -> assertTrue(row.contains("plan " + plan + "  finalize"), out.toString()));
     }
@@ -195,11 +201,13 @@ class QuestionsCommandTest {
     void questionsScopeInGerman() throws Exception {
         var plan = "plan-" + Generators.letterStrings(4, 8).next();
         var project = "prj-" + Generators.letterStrings(4, 8).next();
+        var machine = Generators.letterStrings(3, 8).next();
         serveDecisions("[{\"id\":\"Q-1\",\"scope\":\"plan\",\"plan\":\"" + plan + "\",\"subject\":\"plan " + plan
-                            + "\",\"title\":\"a\"},"
+                            + "\",\"title\":\"" + words() + "\"},"
                             + "{\"id\":\"Q-2\",\"scope\":\"setup\",\"project\":\"" + project + "\",\"subject\":\"setup of "
-                            + project + "\",\"title\":\"b\"},"
-                            + "{\"id\":\"Q-3\",\"scope\":\"machine\",\"subject\":\"machine mbp\",\"title\":\"c\"}]");
+                            + project + "\",\"title\":\"" + words() + "\"},"
+                            + "{\"id\":\"Q-3\",\"scope\":\"machine\",\"subject\":\"machine " + machine + "\",\"title\":\""
+                            + words() + "\"}]");
 
         int code = executeWithLocale("de", "questions");
         var text = out.toString();
@@ -208,7 +216,7 @@ class QuestionsCommandTest {
                             () -> assertEquals(0, code, err.toString()),
                             () -> assertTrue(text.contains("Plan " + plan), text),
                             () -> assertTrue(text.contains("Einrichtung von " + project), text),
-                            () -> assertTrue(text.contains("Maschine mbp"), text),
+                            () -> assertTrue(text.contains("Maschine " + machine), text),
                             () -> assertFalse(text.contains("setup of"), text),
                             () -> assertTrue(text.lines().toList().getLast().startsWith("Beantworte eine: "), text));
     }
@@ -217,8 +225,9 @@ class QuestionsCommandTest {
     @DisplayName("a question that waits since another day says the day, never a bare clock time (CR2-071)")
     void questionsWaitingSinceNamesTheDay() throws Exception {
         var delivered = Instant.now().minus(Duration.ofDays(20 + Generators.integers(0, 40).next()));
-        serveDecisions("[{\"id\":\"Q-1\",\"scope\":\"plan\",\"plan\":\"p\",\"subject\":\"plan p\",\"title\":\"a\","
-                            + "\"delivered_at\":\"" + delivered + "\"}]");
+        var plan = "plan-" + Generators.letterStrings(4, 8).next();
+        serveDecisions("[{\"id\":\"Q-1\",\"scope\":\"plan\",\"plan\":\"" + plan + "\",\"subject\":\"plan " + plan
+                            + "\",\"title\":\"" + words() + "\",\"delivered_at\":\"" + delivered + "\"}]");
 
         int code = execute("questions");
         var waiting = out.toString().lines().filter(line -> line.contains("waiting since ")).findFirst().orElse("");
@@ -329,7 +338,7 @@ class QuestionsCommandTest {
         int code = execute("questions");
         assertAll(
                             () -> assertEquals(0, code),
-                            () -> assertTrue(out.toString().contains("Waiver requests · 1"), out.toString())
+                            () -> assertTrue(out.toString().lines().anyMatch("Waiver requests · 1"::equals), out.toString())
         );
     }
 

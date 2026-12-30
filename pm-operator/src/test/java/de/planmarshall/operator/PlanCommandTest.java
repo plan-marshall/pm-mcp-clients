@@ -54,6 +54,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 @DisplayName("PlanCommand")
 @EnableGeneratorController
@@ -257,6 +258,51 @@ class PlanCommandTest {
                                 () -> assertTrue(output.contains("l\u00e4uft"), output),
                                 () -> assertFalse(output.contains(" done "), output),
                                 () -> assertFalse(output.contains(" running "), output));
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @ValueSource(strings = {"en", "de"})
+        @DisplayName("the state column is as wide as the longest cell the tree prints: a repeated node and a task that"
+                            + " waits for a slot move no title (CR2-044)")
+        void stateColumnHoldsItsLongestCell(String locale) throws Exception {
+            var first = "N" + Generators.letterStrings(6, 9).next();
+            var second = "N" + Generators.letterStrings(6, 9).next();
+            var third = "N" + Generators.letterStrings(6, 9).next();
+            var waitingTask = "TASK-" + Generators.integers(100, 499).next();
+            var runningTask = "TASK-" + Generators.integers(500, 999).next();
+            var runs = Generators.integers(10, 99).next();
+            serve("/api/v1/plans/" + planId + "/process", """
+                                {"plan_id":"%s","current_phase":"execute","phase_state":"running",
+                                 "nodes":[
+                                   {"node_id":"n1","title":"%s","kind":"state","state":"done","run_count":%d,
+                                    "sub_nodes":[],"leaf_tasks":[]},
+                                   {"node_id":"n2","title":"%s","kind":"state","state":"running","sub_nodes":[],
+                                    "leaf_tasks":[{"task_id":"%s","role":"tester","status":"waits_slot"},
+                                                  {"task_id":"%s","role":"tester","status":"running"}]},
+                                   {"node_id":"n3","title":"%s","kind":"state","state":"planned","sub_nodes":[],
+                                    "leaf_tasks":[]}]}
+                                """.formatted(planId, first, runs, second, waitingTask, runningTask, third));
+
+            int code = executeWithLocale(locale, "plan", planId, "--print", "--all");
+            var lines = plain(out.toString()).lines().toList();
+            var nodeStarts = new ArrayList<Integer>();
+            for (var title : List.of(first, second, third)) {
+                nodeStarts.add(lines.stream().mapToInt(line -> line.indexOf(" " + title)).filter(start -> start > 0)
+                                    .findFirst().orElse(-1));
+            }
+            var taskStarts = new ArrayList<Integer>();
+            for (var task : List.of(waitingTask, runningTask)) {
+                taskStarts.add(lines.stream().mapToInt(line -> line.indexOf(" " + task + " (")).filter(start -> start > 0)
+                                    .findFirst().orElse(-1));
+            }
+
+            assertAll(
+                                () -> assertEquals(0, code, err.toString()),
+                                () -> assertTrue(nodeStarts.getFirst() > 0 && taskStarts.getFirst() > 0, out.toString()),
+                                () -> assertEquals(1, nodeStarts.stream().distinct().count(), out.toString()),
+                                () -> assertEquals(1, taskStarts.stream().distinct().count(), out.toString()),
+                                () -> assertEquals(nodeStarts.getFirst() + 2, taskStarts.getFirst(),
+                                                    "a task stands one level below its node, in the same columns: " + out));
         }
 
         @Test
@@ -1251,7 +1297,7 @@ class PlanCommandTest {
                             () -> assertEquals(1, english, englishErr),
                             () -> assertTrue(englishErr.contains("fix-relay is paused;"), englishErr),
                             () -> assertEquals(1, german, germanErr),
-                            () -> assertTrue(germanErr.contains("fix-relay: angehalten;"), germanErr),
+                            () -> assertTrue(germanErr.contains("fix-relay: pausiert;"), germanErr),
                             () -> assertFalse(germanErr.contains("fix-relay ist paused"), germanErr));
     }
 

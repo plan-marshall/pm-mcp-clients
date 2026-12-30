@@ -202,7 +202,8 @@
 <style>
   .action-bar {
     display: flex;
-    flex-wrap: wrap;
+    /* A host that keeps the acts and the row menu on one line names `nowrap` (a table's cell). */
+    flex-wrap: var(--action-bar-wrap, wrap);
     align-items: center;
     gap: var(--space-2);
   }

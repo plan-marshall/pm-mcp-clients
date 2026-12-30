@@ -182,6 +182,35 @@ class ControlCommandTest {
     }
 
     @Test
+    @DisplayName("plan resolve --act show_pr --no-input of a hold that names no pull request has shown none: it stops at the choice")
+    void showPullRequestWithoutOneStopsAtTheChoice() throws Exception {
+        var plan = planId();
+        var hold = holdId();
+        var cause = Generators.letterStrings(6, 12).next();
+        var server = fixture.start((request, response) -> {
+            if (("/api/v1/plans/" + plan + "/holds").equals(request.target())) {
+                response.json(200, """
+                                    [{"hold_id":"%s","subject_id":"%s","subject_kind":"plan","kind":"landing_failed",
+                                      "cause":"%s","attempts":1,"acts":["show_pr","end_plan"]}]
+                                    """.formatted(hold, plan, cause));
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        int code = execute("plan", "resolve", plan, hold, "--act", "show_pr", "--no-input");
+
+        var shown = out.toString() + err;
+        assertAll(
+                            () -> assertEquals(3, code, shown),
+                            () -> assertTrue(shown.contains("Needs a choice"), shown),
+                            () -> assertFalse(shown.contains(" is open"), shown),
+                            () -> assertTrue(server.requests().stream().allMatch(request -> "GET".equals(request.method())),
+                                                server.requests().toString())
+        );
+    }
+
+    @Test
     @DisplayName("plan resolve fails when the runtime refuses the hold")
     void resolveRefused() throws Exception {
         var hold = holdId();

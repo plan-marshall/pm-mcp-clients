@@ -195,6 +195,7 @@ The runtime serves the facts, the screens leave them out: who asked for a stop, 
 - **_Delete_ on the cleanup page stays on the page, plain,** red only in the confirmation: the operator's answer of 2026-12-27 wins over the proposal in WC-148. The width is the template's 1440.
 - Since PLAN-UI3-6 `SystemView` has no table of tones of its own.
 - Already repaired by PLAN-UI3-5 (#1032), read at `fea1e09e3`: WC-165 (`StoppedView.svelte` uses `CopyCommand`) and WC-166 (`StoppedView.svelte:17-22`). WC-149 is open and also in the hand-over: `CleanupView.svelte:58-64` follows neither `cleanup.decided` nor `cleanup.done`.
+- Left by PLAN-UI3-11 (2026-12-30, read at `b2952754c`): the cleanup leaves for the system view by a timer of 1.5 seconds after a decision (`CleanupView.svelte:96`), without the head of the leaving guard; an opened report marks its item for the cleanup before the change of the page is decided (`ReportsView.svelte:1165`), so _Stay_ leaves the mark behind. Both go through the guard as other changes of the page do.
 
 ## Standing Constraints
 

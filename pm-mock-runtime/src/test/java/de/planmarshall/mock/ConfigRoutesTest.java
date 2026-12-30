@@ -12,18 +12,23 @@ package de.planmarshall.mock;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
@@ -31,6 +36,7 @@ import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.http.UnixSocketHttpClient;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.mock.scenario.ScenarioLoader;
+import de.planmarshall.mock.scenario.StateDefinition;
 
 /**
  * The configuration routes the transport table keeps ({@code GET /api/v1/config}, {@code PUT} and
@@ -205,6 +211,129 @@ class ConfigRoutesTest {
         }
     }
 
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {StandardScenarios.ONBOARDING, StandardScenarios.FULLY_ONBOARDED})
+    @DisplayName("the machine settings open the roles at the steward's consent, and that run returns to them")
+    void settingsOpenTheRolesAtTheStewardsConsent(String name) {
+        var scenario = ScenarioLoader.load(name);
+        var settings = scenario.state("settings.choose");
+        assertNotNull(settings, "settings.choose");
+
+        var steward = settings.links().get("reconfigure:steward");
+        assertNotNull(steward, settings.links().keySet().toString());
+        var offered = JsonTree.asArray(JsonTree.asObject(settings.representation()).get("links")).stream()
+                .map(JsonTree::asObject)
+                .map(link -> JsonTree.string(link, "id"))
+                .toList();
+        var consent = scenario.state(steward.next());
+        assertNotNull(consent, steward.next());
+        var facts = JsonTree.asObject(JsonTree.asObject(consent.representation()).get("facts"));
+        var roles = scenario.state("roles.reconfigure");
+        assertNotNull(roles, "roles.reconfigure");
+        var proposed = scenario.state("roles.proposed.reconfigure");
+        assertNotNull(proposed, "roles.proposed.reconfigure");
+
+        assertAll(
+                () -> assertTrue(offered.contains("reconfigure:steward"), offered.toString()),
+                () -> assertEquals("roles.reconfigure-consent", steward.next()),
+                () -> assertEquals("model_advice", JsonTree.string(facts, "kind")),
+                () -> assertEquals("steward", JsonTree.string(facts, "role")),
+                () -> assertEquals(Set.of("yes", "yes_remember", "no"), consent.links().keySet()),
+                () -> assertEquals("roles.proposed.reconfigure", consent.links().get("yes").next()),
+                () -> assertEquals("roles.proposed.reconfigure", consent.links().get("yes_remember").next()),
+                () -> assertEquals("roles.reconfigure", consent.links().get("no").next()),
+                () -> assertEquals("settings.choose", roles.links().get("back").next()),
+                () -> assertEquals("settings.choose", roles.links().get("set").next()),
+                // The proposal is answered or left: dictation stays with the recorded roles.
+                () -> assertEquals(Set.of("back", "set"), proposed.links().keySet()),
+                () -> assertEquals("settings.choose", proposed.links().get("back").next()),
+                () -> assertEquals("settings.choose", proposed.links().get("set").next()));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {StandardScenarios.ONBOARDING, StandardScenarios.FULLY_ONBOARDED})
+    @DisplayName("allowing the steward leads to roles that depart from the recorded ones, Not now to the recorded ones")
+    void allowingTheStewardChangesWhatTheRolesPropose(String name) {
+        var scenario = ScenarioLoader.load(name);
+        var recorded = roleRows(scenario.state("roles.reconfigure"));
+        var proposed = roleRows(scenario.state("roles.proposed.reconfigure"));
+        var departing = proposed.stream()
+                .filter(row -> "steward".equals(JsonTree.string(row, "origin")))
+                .toList();
+
+        assertAll(
+                () -> assertFalse(departing.isEmpty(), "no role of the proposal departs: " + proposed),
+                () -> assertNotEquals(recorded, proposed),
+                () -> departing.forEach(row -> {
+                    var departure = JsonTree.asObject(row.get("departure"));
+                    var standing = JsonTree.asObject(row.get("default"));
+                    assertNotNull(departure, row.toString());
+                    assertNotNull(standing, row.toString());
+                    assertEquals(JsonTree.string(departure, "model_id"), JsonTree.string(row, "model_id"));
+                    assertNotEquals(JsonTree.string(standing, "model_id"), JsonTree.string(departure, "model_id"));
+                    assertFalse(recorded.contains(row), "the departure is what is recorded already: " + row);
+                }));
+    }
+
+    /**
+     * @param state a state of the roles
+     * @return the rows of its roles, empty where it lists none
+     */
+    private static List<Map<String, Object>> roleRows(@Nullable StateDefinition state) {
+        assertNotNull(state);
+        var facts = JsonTree.asObject(JsonTree.asObject(state.representation()).get("facts"));
+        var rows = JsonTree.asArray(facts.get("roles"));
+        return rows == null ? List.of() : rows.stream().map(JsonTree::asObject).toList();
+    }
+
+    @Test
+    @DisplayName("the steward's link of the settings is answered with the consent, and Back of the roles with the settings")
+    void theStewardsLinkIsAnswered() throws Exception {
+        try (var runtime = MockRuntime.start(StandardScenarios.ONBOARDING_SETTINGS)) {
+            var consent = stepTo(runtime, "reconfigure:steward");
+            var roles = stepTo(runtime, "no");
+            var settings = stepTo(runtime, "back");
+            var again = stepTo(runtime, "reconfigure:steward");
+            var proposed = stepTo(runtime, "yes");
+            var back = stepTo(runtime, "back");
+
+            assertAll(
+                    () -> assertEquals("roles.reconfigure-consent", consent),
+                    () -> assertEquals("roles.reconfigure", roles),
+                    () -> assertEquals("settings.choose", settings),
+                    () -> assertEquals("roles.reconfigure-consent", again),
+                    () -> assertEquals("roles.proposed.reconfigure", proposed),
+                    () -> assertEquals("settings.choose", back));
+        }
+    }
+
+    @Test
+    @DisplayName("a machine at rest reaches the steward's consent by the settings, then the steward's link")
+    void aMachineAtRestReachesTheSteward() throws Exception {
+        try (var runtime = MockRuntime.start(StandardScenarios.FULLY_ONBOARDED)) {
+            var settings = stepTo(runtime, "settings");
+            var consent = stepTo(runtime, "reconfigure:steward");
+
+            assertAll(
+                    () -> assertEquals("settings.choose", settings),
+                    () -> assertEquals("roles.reconfigure-consent", consent));
+        }
+    }
+
+    /**
+     * Takes one link of the machine's setup.
+     *
+     * @param runtime the mock runtime
+     * @param link the link to take
+     * @return the state the runtime answers with
+     */
+    private static String stepTo(MockRuntime runtime, String link) throws Exception {
+        var response = client(runtime).send(authorized(HttpRequest.json("POST", "/api/v1/onboarding/step",
+                "{\"link\":\"" + link + "\"}"), runtime));
+        assertEquals(200, response.status(), response.bodyText());
+        return JsonTree.string(JsonTree.asObject(JsonTree.parse(response.bodyText())), "state");
+    }
+
     @Test
     @DisplayName("a later run records the answer it submits and the read serves it")
     void aLaterRunRecordsItsAnswer() throws Exception {
@@ -244,19 +373,20 @@ class ConfigRoutesTest {
                             values.toString()),
                     () -> assertEquals("landing.files", values.get("plan_defaults.landing").get(VALUE),
                             values.toString()),
-                    () -> assertFalse(String.valueOf(values.get("providers.enabled").get(VALUE))
-                            .contains("verified"), values.toString()));
+                    // The rows of the later run say which provider is ready, so its check is recorded.
+                    () -> assertTrue(String.valueOf(values.get("providers.enabled").get(VALUE))
+                            .contains("github (verified)"), values.toString()));
         }
     }
 
     @Test
-    @DisplayName("a verify without a ready provider records the failure")
-    void aVerifyWithoutAReadyProviderRecordsTheFailure() throws Exception {
+    @DisplayName("a later run of the providers that asks for no check records none")
+    void aLaterRunWithoutAVerifyRecordsNoCheck() throws Exception {
         try (var runtime = MockRuntime.start(StandardScenarios.ONBOARDING_SETTINGS)) {
             client(runtime).send(authorized(HttpRequest.json("POST", "/api/v1/onboarding/step",
                     "{\"link\":\"reconfigure:providers\"}"), runtime));
             client(runtime).send(authorized(HttpRequest.json("POST", "/api/v1/onboarding/step",
-                    "{\"link\":\"set\",\"verify\":\"true\"}"), runtime));
+                    "{\"link\":\"set\",\"verify\":\"false\"}"), runtime));
             var providers = values(runtime).get("providers.enabled");
 
             assertAll(

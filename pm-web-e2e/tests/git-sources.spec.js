@@ -66,8 +66,8 @@ test.describe('Web Client Git Plan Sources (UC-STA-7, UC-STA-9)', () => {
 
     const panel = page.getByTestId('local-changes-panel');
     await expect(panel).toBeVisible();
-    await expect(page.getByTestId('local-changes-summary')).toBeVisible();
-    await expect(page.getByTestId('local-changes-ineligible')).toHaveCount(0);
+    await expect(page.getByTestId('local-preview')).toBeVisible();
+    await expect(page.getByTestId('local-ineligible')).toHaveCount(0);
 
     // WR2-160: on a phone a changed file's path gives way in its middle; the name stays in the card.
     await page.setViewportSize({ width: 390, height: 844 });
@@ -106,7 +106,11 @@ test.describe('Web Client Git Plan Sources (UC-STA-7, UC-STA-9)', () => {
 
     await page.getByTestId('source-continue').click();
     await expect(page.getByTestId('recipe-ready')).toBeVisible({ timeout: 15000 });
+    // The local changes alone propose no title: the start waits for one and says so.
+    await expect(page.getByTestId('ready-start')).toHaveAttribute('aria-disabled', 'true');
+    await expect(page.getByTestId('recipe-ready')).toContainText('Give the plan a title');
+    await page.getByTestId('ready-title').fill('Land the local changes');
     await page.getByTestId('ready-start').click();
-    await expect(page.getByTestId('started-title')).toBeVisible();
+    await expect(page.getByTestId('started-title')).toContainText('Land the local changes');
   });
 });

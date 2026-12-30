@@ -62,8 +62,6 @@ class GitSourceCatalogueTest {
                 "git_sources.local.title",
                 "git_sources.local.preview",
                 "git_sources.local.eligible",
-                "git_sources.local.ineligible",
-                "git_sources.local.pm_wf_25",
                 "git_sources.local.capture",
                 "git_sources.local.captured",
                 "git_sources.local.snapshot",
