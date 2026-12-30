@@ -902,6 +902,26 @@ class ControlDialoguesTest {
                                                 server.requests().toString()));
     }
 
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"act_not_available", "scope_not_found", "target_not_found"})
+    @DisplayName("a refused act of a landing beside the plans stays the landing's refusal: no plan is read or named")
+    void landingRefusalStaysTheLandings(String code) throws Exception {
+        var project = "pr-" + Generators.letterStrings(4, 8).next().toLowerCase(Locale.ROOT);
+        var unit = "unit-" + Generators.letterStrings(4, 8).next().toLowerCase(Locale.ROOT);
+        var server = fixture.start((_, response) -> response.send(409, null, "{\"error\":\"" + code + "\"}"));
+
+        var refusal = assertThrows(OperatorRefusedException.class,
+                            () -> WorkActionDialogue.landing(context, new PrintWriter(out), project, unit, "retry"));
+
+        var targets = server.requests().stream().map(FakeRuntimeServer.Request::target).toList();
+        assertAll(
+                            () -> assertEquals(ApiErrorCode.fromWire(code), refusal.code()),
+                            () -> assertEquals(List.of("/api/v1/projects/" + project + "/landings/" + unit + "/actions/retry"),
+                                                targets),
+                            () -> assertFalse(refusal.message("en").contains("No plan called"), refusal.message("en")),
+                            () -> assertFalse(TestText.plain(out.toString()).contains(unit), out.toString()));
+    }
+
     /** Serves an epic held by one hold that offers the given act. */
     private FakeRuntimeServer serveEpicHold(String act) throws IOException {
         return fixture.start((request, response) -> {
