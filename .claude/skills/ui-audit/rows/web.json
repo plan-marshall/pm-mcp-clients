@@ -232,7 +232,6 @@
     {"id":"onb-providers-select","area":"E","route":"/onboarding","path":"/","scenario":"onboarding","state":"providers.select"},
     {"id":"onb-github-consent","area":"E","route":"/onboarding","path":"/","scenario":"onboarding","state":"github.consent"},
     {"id":"onb-github-check","area":"E","route":"/onboarding","path":"/","scenario":"onboarding","state":"github.check"},
-    {"id":"onb-sonar-consent","area":"E","route":"/onboarding","path":"/","scenario":"onboarding","state":"sonar.consent"},
     {"id":"onb-sonar-key","area":"E","route":"/onboarding","path":"/","scenario":"onboarding","state":"sonar.key"},
     {"id":"onb-providers-credentials","area":"E","route":"/onboarding","path":"/","scenario":"onboarding","state":"providers.credentials"},
     {"id":"onb-providers-verify-consent","area":"E","route":"/onboarding","path":"/","scenario":"onboarding","state":"providers.verify-consent"},

@@ -22,12 +22,12 @@ import java.io.StringWriter;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Locale;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 
-import de.planmarshall.api.testsupport.FakeRuntimeServer;
 import de.planmarshall.api.json.JsonTree;
+import de.planmarshall.api.testsupport.FakeRuntimeServer;
 import de.planmarshall.api.testsupport.RuntimeFixture;
 import de.planmarshall.operator.tui.VirtualScreenTerminal;
 
@@ -410,8 +410,8 @@ class ActVerbsTest {
                                 () -> assertEquals(0, code, err.toString()),
                                 () -> assertEquals(1, posted().size(), posted().toString()),
                                 () -> assertEquals(typed, JsonTree.parse(server.requests().stream()
-                                                    .filter(request -> POST.equals(request.method())).findFirst().orElseThrow()
-                                                    .bodyText()) instanceof Map<?, ?> body ? body.get("reason") : null,
+                                                                        .filter(request -> POST.equals(request.method())).findFirst().orElseThrow()
+                                                                        .bodyText()) instanceof Map<?, ?> body ? body.get("reason") : null,
                                                     posted().toString())
             );
         }

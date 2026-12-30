@@ -27,6 +27,7 @@ import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 import de.planmarshall.api.message.MessageCatalogue;
+import de.planmarshall.operator.TestText;
 import de.planmarshall.operator.tui.AnsiScreen;
 import de.planmarshall.operator.tui.Glyphs;
 
@@ -236,8 +237,13 @@ public final class PtySession implements AutoCloseable {
         return awaitExit(timeout);
     }
 
+    /**
+     * The sentence is searched on one line: with several questions open the line is wider than 80
+     * columns, and the writer of printed lines breaks it between two of its words.
+     */
     private static boolean namesOpenQuestions(String written) {
-        return LEAVE_AGAIN.stream().anyMatch(written::contains);
+        var oneLine = TestText.unwrapped(written);
+        return LEAVE_AGAIN.stream().anyMatch(oneLine::contains);
     }
 
     /**

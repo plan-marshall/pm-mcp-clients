@@ -24,8 +24,9 @@ import java.util.Objects;
  * one. A decision of the machine offers no chat. Every id is encoded as one path segment, and the {@code before} of a page read
  * as a query value; a blank id is refused.
  * <p>
- * The chats of an epic's decomposition draft and of its review (one item or the whole register) are
- * left out until the runtime specification and the core state catalogue name their addresses.
+ * A state of an epic calls three chats beside the epic's own, each addressed below the epic: about the
+ * draft of its decomposition ({@link #decomposition}), about a whole register of its review
+ * ({@link #register}) and about one item of a register ({@link #registerItem}).
  */
 public final class ChatRoutes {
 

@@ -22,6 +22,7 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Function;
@@ -41,6 +42,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
 import de.planmarshall.api.chat.ChatMessageKeys;
+import de.planmarshall.api.chat.ChatProposal;
 import de.planmarshall.api.chat.ChatResource;
 import de.planmarshall.api.chat.ChatRoutes;
 import de.planmarshall.api.chat.ChatScopeKind;
@@ -50,8 +52,12 @@ import de.planmarshall.api.chat.ChatTurn;
 import de.planmarshall.api.chat.ChatTurnAccepted;
 import de.planmarshall.api.chat.ChatTurnRequest;
 import de.planmarshall.api.chat.ProposalAnswerRequest;
+import de.planmarshall.api.chat.ProposalKind;
 import de.planmarshall.api.chat.ProposalState;
 import de.planmarshall.api.chat.TurnStatus;
+import de.planmarshall.api.control.ReviewDisposition;
+import de.planmarshall.api.control.ReviewItemResource;
+import de.planmarshall.api.control.ReviewResource;
 import de.planmarshall.api.decomposition.EpicDecomposition;
 import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.http.HttpResponse;
@@ -83,6 +89,9 @@ class ChatScenarioTest {
     /** The epic of the scenario that has a decomposition. */
     private static final String EPIC_WITH_CUT = "relay-hardening";
     private static final String REFINE = "refine";
+    /** The register of the scenario's review, and the item of it that is not decided yet. */
+    private static final String FINDINGS = "findings";
+    private static final String OPEN_FINDING = "F-0004";
 
     /**
      * One subject kind of a chat and what a chat opened about it is.
@@ -470,6 +479,61 @@ class ChatScenarioTest {
         }
 
         @Test
+        @DisplayName("applies the disposition proposed in the chat of a register's item to that item of the review")
+        void acceptInTheItemChat() throws Exception {
+            var item = ChatRoutes.registerItem(EPIC_WITH_CUT, FINDINGS, OPEN_FINDING);
+            try (var runtime = ordered(CHAT_STATE)) {
+                var proposal = proposedIn(runtime, item);
+                var before = review(runtime);
+
+                var accepted = post(runtime, item.accept(), new ProposalAnswerRequest(proposal.turnId()).toJson());
+
+                var after = review(runtime);
+                assertAll(
+                        () -> assertEquals(ProposalKind.ITEM, proposal.kind()),
+                        () -> assertEquals(ProposalState.APPLIED, Objects
+                                .requireNonNull(ChatResource.fromJson(accepted.bodyText()).proposal()).state()),
+                        () -> assertEquals(ReviewDisposition.OPEN,
+                                Objects.requireNonNull(before.item(OPEN_FINDING)).disposition()),
+                        () -> assertEquals(ReviewDisposition.WATCH,
+                                Objects.requireNonNull(after.item(OPEN_FINDING)).disposition()),
+                        () -> assertEquals(before.decided() + 1, after.decided(), "the item is decided"),
+                        () -> assertEquals(withoutItem(before, OPEN_FINDING), withoutItem(after, OPEN_FINDING),
+                                "no other item changes"));
+            }
+        }
+
+        @Test
+        @DisplayName("leaves the review as it is when the proposal of an item's chat is rejected")
+        void rejectInTheItemChat() throws Exception {
+            var item = ChatRoutes.registerItem(EPIC_WITH_CUT, FINDINGS, OPEN_FINDING);
+            try (var runtime = ordered(CHAT_STATE)) {
+                var proposal = proposedIn(runtime, item);
+                var before = review(runtime);
+
+                var rejected = post(runtime, item.reject(), new ProposalAnswerRequest(proposal.turnId()).toJson());
+
+                assertEquals(200, rejected.status(), rejected.bodyText());
+                assertEquals(before, review(runtime));
+            }
+        }
+
+        @Test
+        @DisplayName("changes no review when the chat is about an item the register does not hold")
+        void acceptForAnUnknownItem() throws Exception {
+            var unknown = ChatRoutes.registerItem(EPIC_WITH_CUT, FINDINGS, "F-" + Generators.letterStrings(4, 8).next());
+            try (var runtime = ordered(CHAT_STATE)) {
+                var proposal = proposedIn(runtime, unknown);
+                var before = review(runtime);
+
+                var accepted = post(runtime, unknown.accept(), new ProposalAnswerRequest(proposal.turnId()).toJson());
+
+                assertEquals(200, accepted.status(), accepted.bodyText());
+                assertEquals(before, review(runtime));
+            }
+        }
+
+        @Test
         @DisplayName("rejects the open proposal and refuses an answer naming another one")
         void reject() throws Exception {
             try (var runtime = ordered(CHAT_STATE)) {
@@ -495,6 +559,25 @@ class ChatScenarioTest {
      */
     private static MockRuntime ordered(String state) throws IOException {
         return MockRuntime.start(MockRuntimeConfig.builder().scenario(state).timing(MockTiming.ORDERED).build());
+    }
+
+    /** Opens the chat and sends two messages: the second reply of the script makes the proposal. */
+    private static ChatProposal proposedIn(MockRuntime runtime, ChatRoutes routes) throws Exception {
+        opened(runtime, routes);
+        for (int reply = 0; reply < 2; reply++) {
+            assertEquals(ChatTurnAccepted.HTTP_STATUS, post(runtime, routes.turns(), message().toJson()).status());
+        }
+        return Objects.requireNonNull(read(runtime, routes).proposal(), "the second reply proposes");
+    }
+
+    private static ReviewResource review(MockRuntime runtime) throws Exception {
+        var response = get(runtime, "/api/v1/epics/" + EPIC_WITH_CUT + "/registers/" + FINDINGS);
+        assertEquals(200, response.status(), response.bodyText());
+        return ReviewResource.fromJson(response.bodyText());
+    }
+
+    private static List<ReviewItemResource> withoutItem(ReviewResource review, String itemId) {
+        return review.items().stream().filter(item -> !item.itemId().equals(itemId)).toList();
     }
 
     private static ChatResource opened(MockRuntime runtime, ChatRoutes routes) throws Exception {

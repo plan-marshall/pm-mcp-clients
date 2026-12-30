@@ -84,8 +84,11 @@ function scenarioState(stateId: string): OnboardingState {
     state: representation.state?.state_id ?? stateId,
     ...(representation.facts ?? {}),
     links,
+    // The runtime serves the whole operator envelope beside the flat members: its links carry the
+    // mark of the preselected one.
+    operator: state.representation,
     completed_steps: 0,
-  });
+  } as Partial<OnboardingState>);
 }
 
 /**
@@ -310,7 +313,7 @@ describe('OnboardingView against the mock runtime states', () => {
     vi.restoreAllMocks();
   });
 
-  it('renders the seven steps of the start screen in the message catalogue', () => {
+  it('renders the steps of the start screen in the message catalogue', () => {
     arrange(
       onboardingState({
         state: 'onboard.mode',
@@ -1691,12 +1694,11 @@ describe('OnboardingView against the mock runtime states', () => {
       expect(document.querySelector('[role="alert"]')).toBeNull();
     });
 
-    it('opens the requested step of a Change even with a stale settings state', async () => {
+    it('opens the later run the runtime stands in even with a stale settings state', async () => {
       arrange(
         onboardingState({ state: 'settings.choose', summary: 'Machine settings', links: {} }),
       );
-      // A Change keeps the settings frame's state in the store while it opens its own step.
-      runtimeStore.update((s) => ({ ...s, onboardingStep: 2 }));
+      // The store still holds the settings frame's state while the later run is read.
       vi.spyOn(apiClient, 'getOnboardingState').mockResolvedValue(
         scenarioState('harness.reconfigure'),
       );
@@ -1733,6 +1735,32 @@ describe('OnboardingView against the mock runtime states', () => {
       expect(stepSpy).not.toHaveBeenCalled();
     });
 
+    it.each([
+      'language.reconfigure',
+      'harness.reconfigure',
+      'catalogue.reconfigure',
+      'roles.reconfigure',
+      'store.reconfigure',
+      'providers.reconfigure',
+      'defaults.reconfigure',
+    ])('sets the way back and the act of %s on one row (WR2-350)', async (stateId) => {
+      arrange(scenarioState(stateId));
+
+      render(OnboardingView);
+
+      const back = await screen.findByRole('button', { name: 'Back to the settings' });
+      const row = back.closest('[data-testid="wizard-page-footer"]');
+      // Way back at the start of the row, the act at its end: one row holds both.
+      expect(back.closest('.wizard-page__back')).not.toBeNull();
+      expect(row?.querySelector('.wizard-page__acts .btn--primary')).not.toBeNull();
+      // No act stands on a row of its own beside it.
+      const card = screen.getByTestId('wizard-page-card');
+      expect(card.querySelectorAll('.btn--primary')).toHaveLength(1);
+      expect(
+        card.querySelectorAll('[data-testid="wizard-page-footer"]:not([hidden])'),
+      ).toHaveLength(1);
+    });
+
     it('draws the Back of a catalogue Change, and it returns to the settings', async () => {
       arrange(scenarioState('catalogue.reconfigure'));
       const stepSpy = vi
@@ -1759,6 +1787,26 @@ describe('OnboardingView against the mock runtime states', () => {
       await waitFor(() => expect(stepSpy).toHaveBeenCalledWith('back', {}));
       await waitFor(() => expect(get(runtimeStore).currentRoute).toBe('settings'));
       expect(screen.queryByTestId('missing-screen')).toBeNull();
+    });
+
+    it('sets the way back of a store Change into the row of its act (WR2-350)', async () => {
+      arrange(
+        onboardingState({
+          state: 'store.reconfigure',
+          stores: [{ kind: 'file', name: 'File store', available: true, recommended: true }],
+          links: {
+            set: { href: '/api/v1/onboarding/store/set', next: 'settings.choose' },
+            back: { href: '/api/v1/onboarding/store/back', next: 'settings.choose' },
+          },
+        } as Partial<OnboardingState>),
+      );
+
+      render(OnboardingView);
+
+      const back = await screen.findByRole('button', { name: 'Back to the settings' });
+      const row = back.closest('[data-testid="wizard-page-footer"]');
+      expect(row).toContainElement(screen.getByTestId('store-record'));
+      expect(screen.getAllByTestId('wizard-page-footer')).toHaveLength(1);
     });
 
     it('records the store a Change picks through its set, and draws its Back', async () => {
@@ -1942,15 +1990,15 @@ describe('OnboardingView against the mock runtime states', () => {
       onboardingState({
         state: 'onboard.completed',
         summary: 'This machine is ready',
-        completed_steps: 7,
+        completed_steps: 8,
         step_summaries: {
           '1': 'Deutsch, models English',
-          '2': 'Claude Code 2.4.1 (default), OpenCode 1.9.0',
-          '3': '3 models on 2 harnesses',
+          '3': 'Claude Code 2.4.1 (default), OpenCode 1.9.0',
+          '4': '3 models on 2 harnesses',
         },
         links: { settings: { href: '/api/v1/onboarding/settings', next: 'settings.choose' } },
       }),
-      7,
+      8,
     );
 
     render(OnboardingView);
@@ -1959,6 +2007,8 @@ describe('OnboardingView against the mock runtime states', () => {
     const completed = screen.getByTestId('completed-steps');
     expect(completed).toHaveTextContent('Deutsch, models English');
     expect(completed).toHaveTextContent('Claude Code 2.4.1 (default), OpenCode 1.9.0');
+    // The ecosystems were passed, never recorded: the list of what is recorded leaves them out.
+    expect(completed).not.toHaveTextContent('Ecosystems');
 
     // A runtime that sends the card's own title as the summary does not print it twice.
     expect(screen.getByTestId('completed-summary')).toHaveTextContent('Machine setup is complete.');
@@ -1972,17 +2022,17 @@ describe('OnboardingView against the mock runtime states', () => {
     arrange(
       onboardingState({
         state: 'onboard.completed',
-        summary: 'Seven steps taken on this machine',
-        completed_steps: 7,
+        summary: 'Eight steps taken on this machine',
+        completed_steps: 8,
         step_summaries: { '1': 'Deutsch, models English' },
       }),
-      7,
+      8,
     );
 
     render(OnboardingView);
 
     expect(screen.getByTestId('completed-summary')).toHaveTextContent(
-      'Seven steps taken on this machine',
+      'Eight steps taken on this machine',
     );
   });
 
@@ -1993,10 +2043,10 @@ describe('OnboardingView against the mock runtime states', () => {
       onboardingState({
         state: 'onboard.completed',
         summary: 'Diese Maschine ist bereit',
-        completed_steps: 7,
+        completed_steps: 8,
         step_summaries: { '1': 'Deutsch, Modelle Deutsch' },
       }),
-      7,
+      8,
     );
 
     try {
@@ -2033,8 +2083,53 @@ describe('OnboardingView against the mock runtime states', () => {
     expect(screen.getByTestId('step-summary')).toHaveTextContent('Deutsch, models English');
     expect(screen.getByTestId('step-summary')).toHaveTextContent('Recorded.');
 
-    // The bar never navigates ahead: step 2 is not yet done and offers no button.
-    expect(screen.queryByTestId('step-button-2')).not.toBeInTheDocument();
+    // The bar never navigates ahead: the step the run stands on is not yet done and offers no
+    // button. (Step 2 never has one: nothing serves the ecosystems.)
+    expect(screen.queryByTestId('step-button-3')).not.toBeInTheDocument();
+  });
+
+  // Review F9: a screen's own act the state neither names nor preselects is not an enabled button
+  // without effect: it is disabled, and it says why.
+  it.each([
+    ['language.choose', 'language-record'],
+    ['harness.choose', 'harness-check'],
+    ['catalogue.select', 'models-record'],
+    ['providers.select', 'providers-record'],
+    ['defaults.review', 'defaults-record'],
+    ['roles.review', 'roles-record'],
+    ['harness.consent', 'consent-accept'],
+  ])(
+    'disables the own act of %s with its reason where the state offers no link for it',
+    async (state, act) => {
+      const step = vi.spyOn(apiClient, 'stepOnboarding');
+      arrange(onboardingState({ state, links: { later: { href: '/x' } } }));
+
+      render(OnboardingView);
+
+      const button = await screen.findByTestId(act);
+      expect(button).toHaveAttribute('aria-disabled', 'true');
+      expect(button).toHaveAccessibleDescription(
+        'The runtime does not offer this in the state it is in.',
+      );
+      await fireEvent.click(button);
+      expect(step).not.toHaveBeenCalled();
+    },
+  );
+
+  it('leaves the own act of a screen enabled where the state preselects a link for it (review F9)', async () => {
+    arrange(
+      onboardingState({
+        state: 'language.choose',
+        links: { later: { href: '/x' } },
+        operator: { links: [{ id: 'later', preselected: true }] },
+      }),
+    );
+
+    render(OnboardingView);
+
+    const button = await screen.findByTestId('language-record');
+    expect(button).not.toHaveAttribute('aria-disabled');
+    expect(button).not.toHaveAccessibleDescription();
   });
 
   it('renders every string through the message catalogue, in English and in German', async () => {
@@ -2625,7 +2720,8 @@ describe('store.choose protection lines per option (D9)', () => {
         summary: 'Where should this machine keep its tokens?',
         current: 'keychain',
         links: { os: { href: '/api/v1/onboarding/store/record', next: 'auto.result' } },
-      }),
+        operator: { links: [{ id: 'os', preselected: true }] },
+      } as Partial<OnboardingState>),
     );
     const stepSpy = vi
       .spyOn(apiClient, 'stepOnboarding')

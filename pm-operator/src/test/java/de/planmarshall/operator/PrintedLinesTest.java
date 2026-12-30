@@ -91,6 +91,20 @@ class PrintedLinesTest {
     }
 
     @Test
+    @DisplayName("an indentation behind the paint a line begins with is read: the further rows stand below it (CRB-2)")
+    void indentationBehindTheLeadingPaint() {
+        var words = (Generators.letterStrings(6, 6).next() + " ").repeat(8).strip();
+
+        var rows = PrintedLines.wrap("\u001b[1m  " + words + "\u001b[0m", 30);
+
+        assertAll(
+                            () -> assertTrue(rows.size() > 1, rows.toString()),
+                            () -> assertTrue(rows.getFirst().startsWith("\u001b[1m  "), rows.toString()),
+                            () -> rows.stream().skip(1).forEach(row -> assertTrue(row.startsWith("  ")
+                                                && !row.startsWith("   "), rows.toString())));
+    }
+
+    @Test
     @DisplayName("a link and a colour take no cell")
     void escapesTakeNoCell() {
         var link = "\u001b]8;;https://example.org/pull/214\u001b\\#214\u001b]8;;\u001b\\";

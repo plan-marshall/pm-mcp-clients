@@ -1,14 +1,15 @@
 <script lang="ts">
   import AspectChoice from '../../components/AspectChoice.svelte';
-  import ScreenActs from './ScreenActs.svelte';
-  import type { ScreenProps } from './screens';
+  import { t } from '../../i18n';
+  import ScreenBack from './ScreenBack.svelte';
+  import { ownActOf, ownActReasonKey, type ScreenProps } from './screens';
   import StateHeading from './StateHeading.svelte';
 
   /** What the machine works with (`providers.select`, `providers.reconfigure`). */
   let { view }: ScreenProps = $props();
 
-  /** The later run's step out, when the state offers one. */
-  const backLinks = $derived(view.links.filter((link) => link.id === 'back'));
+  /** Why the record act cannot be sent, as a catalogue key. */
+  const notOffered = $derived(ownActReasonKey(view, 'set', 'record'));
 </script>
 
 <div class="state-card">
@@ -19,10 +20,12 @@
     kind="providers"
     providers={view.arrayField('providers')}
     busy={view.busy}
+    notOffered={notOffered ? $t(notOffered) : undefined}
     onRecord={() => {
-      const target = view.linkBy('set', 'record') ?? view.links[view.links.length - 1];
+      const target = ownActOf(view, 'set', 'record');
       if (target) view.onLink(target.id);
     }}
-  />
-  <ScreenActs {view} links={backLinks} />
+  >
+    {#snippet wayBack()}<ScreenBack {view} />{/snippet}
+  </AspectChoice>
 </div>

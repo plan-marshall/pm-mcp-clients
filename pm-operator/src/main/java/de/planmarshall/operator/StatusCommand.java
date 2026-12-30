@@ -95,6 +95,8 @@ final class StatusCommand implements Callable<Integer> {
     private static final String RUNNING = "running";
     private static final String KEY_STATE = "state";
     private static final String TOTAL = "total";
+    private static final String KEY_COUNT = "count";
+    private static final String VERB = "status";
 
     private final OperatorContext context;
 
@@ -151,7 +153,7 @@ final class StatusCommand implements Callable<Integer> {
         }
         var status = JsonTree.asObject(JsonTree.parse(statusRead.body()));
         if (status == null) {
-            throw new OperatorRefusedException("status", statusRead);
+            throw new OperatorRefusedException(VERB, statusRead);
         }
 
         if (json) {
@@ -187,7 +189,7 @@ final class StatusCommand implements Callable<Integer> {
             var read = readProjectStatus();
             shown = JsonTree.asObject(JsonTree.parse(read.body()));
             if (shown == null) {
-                throw new OperatorRefusedException("status", read);
+                throw new OperatorRefusedException(VERB, read);
             }
         }
         var buffer = new StringWriter();
@@ -295,7 +297,7 @@ final class StatusCommand implements Callable<Integer> {
         }
         var response = context.runtime(false).send(HttpRequest.get(path));
         if (response.status() != 200) {
-            throw new OperatorRefusedException("status", response);
+            throw new OperatorRefusedException(VERB, response);
         }
         return response;
     }
@@ -549,7 +551,7 @@ final class StatusCommand implements Callable<Integer> {
             return MessageCatalogue.format(locale, "operator.status.runtime_lifecycle", Map.of(
                                 VERSION, version,
                                 KEY_STATE, stateWord,
-                                "count", remaining != null ? remaining.intValue() : 0));
+                                KEY_COUNT, remaining != null ? remaining.intValue() : 0));
         }
         return MessageCatalogue.format(locale, "operator.status.runtime", Map.of(
                             VERSION, version,
@@ -557,8 +559,8 @@ final class StatusCommand implements Callable<Integer> {
                             "workers", workers))
                             + System.lineSeparator() + "  "
                             + MessageCatalogue.format(locale, "operator.status.build_slots", Map.of(
-                                                "slots", slots,
-                                                TOTAL, total));
+                            "slots", slots,
+                            TOTAL, total));
     }
 
     private void renderOverviewTree(PrintWriter out, Map<String, Object> status, List<ProjectSummary> projects) {
@@ -708,7 +710,7 @@ final class StatusCommand implements Callable<Integer> {
         var facts = new ArrayList<String>();
         facts.add(OverviewFormatting.marked(p.mark(), OutputSafety.stripControlSequences(p.displayName())));
         if (needs > 0) {
-            facts.add(MessageCatalogue.format(locale, "project.explorer.needs_you", Map.of("count", needs)));
+            facts.add(MessageCatalogue.format(locale, "project.explorer.needs_you", Map.of(KEY_COUNT, needs)));
         }
         var counts = countsPart(p, locale);
         if (!counts.isEmpty()) {
@@ -836,12 +838,11 @@ final class StatusCommand implements Callable<Integer> {
 
     private static void printPullRequest(PrintWriter out, String labelIndent, String urlIndent, int number,
                         String url, String locale) {
-        out.printf("%s%s%n", labelIndent,
-                            MessageCatalogue.format(locale, "operator.plan.tree.pull_request",
-                                                Map.of("number", number)));
+        out.println(labelIndent + MessageCatalogue.format(locale, "operator.plan.tree.pull_request",
+                            Map.of("number", number)));
         var clean = OutputSafety.stripControlSequences(url);
         if (!clean.isBlank()) {
-            out.printf("%s%s%n", urlIndent, clean);
+            out.println(urlIndent + clean);
         }
     }
 
@@ -972,7 +973,7 @@ final class StatusCommand implements Callable<Integer> {
         if ("removal".equalsIgnoreCase(landing.kind())) {
             var count = landing.count() != null ? landing.count() : 1;
             return MessageCatalogue.format(locale, "overview.landing.removal",
-                                Map.of("count", count, KEY_STATE, state));
+                                Map.of(KEY_COUNT, count, KEY_STATE, state));
         }
         var unitTitle = OutputSafety.stripControlSequences(Display.title(locale, null, landing.unit()));
         return MessageCatalogue.format(locale, "overview.landing.unit",
@@ -1012,11 +1013,11 @@ final class StatusCommand implements Callable<Integer> {
     static Map<String, Object> fetch(RuntimeClient runtime) throws IOException {
         var response = runtime.send(HttpRequest.get(RuntimeClient.STATUS_PATH));
         if (response.status() != 200) {
-            throw new OperatorRefusedException("status", response);
+            throw new OperatorRefusedException(VERB, response);
         }
         var status = JsonTree.asObject(JsonTree.parse(response.body()));
         if (status == null) {
-            throw new OperatorRefusedException("status", response);
+            throw new OperatorRefusedException(VERB, response);
         }
         return status;
     }

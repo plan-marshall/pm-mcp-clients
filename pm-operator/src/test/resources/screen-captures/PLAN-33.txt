@@ -21,7 +21,7 @@ notice-opened-120x30-de | fully-onboarded | - |  | exit\n | 120x30 | de_DE.UTF-8
 notice-answered-120x30-en | fully-onboarded | - |  | exit\n | 120x30 | en_US.UTF-8 | - | - | {"event":"decision.answered","data":{"channel":"web"},"mock":{"id":"Q-007","answer":"Rebase onto main","device":"iPad"}}
 notice-answered-120x30-de | fully-onboarded | - |  | exit\n | 120x30 | de_DE.UTF-8 | - | - | {"event":"decision.answered","data":{"channel":"web"},"mock":{"id":"Q-007","answer":"Auf main rebasen","device":"iPad"}}
 
-# CLI-UC-V-06: `h` then Enter draws the first guided state, `[1/7] Language`.
+# CLI-UC-V-06: `h` then Enter draws the first guided state, `[1/8] Language`.
 step-one-120x30-en | onboarding | - |  | q\nexit\n | 120x30 | en_US.UTF-8 | - | h\n\n
 step-one-80x24-en | onboarding | - |  | q\nexit\n | 80x24 | en_US.UTF-8 | - | h\n\n
 step-one-120x30-de | onboarding | - |  | q\nexit\n | 120x30 | de_DE.UTF-8 | - | h\n\n
