@@ -167,7 +167,7 @@ public final class CleanupCommand implements Callable<Integer> {
     @Nullable
     List<String> exclude;
 
-    @Option(names = "--yes", description = "Accept confirmation")
+    @Option(names = "--yes", description = "Answer the confirmation of --delete and of --release --all with yes")
     boolean yes;
 
     @Option(names = "--remind", description = "Ask again after the reminder's days")
@@ -186,7 +186,7 @@ public final class CleanupCommand implements Callable<Integer> {
     @Option(names = "--all", description = "Used with --release to give all kept items back")
     boolean all;
 
-    @Option(names = "--no-input", description = "Non-interactive mode")
+    @Option(names = "--no-input", description = HelpTexts.NO_INPUT)
     boolean noInput;
 
     /** The durations in force as the last read of the cleanup named them, or none it named. */
@@ -407,8 +407,8 @@ public final class CleanupCommand implements Callable<Integer> {
     }
 
     private void printReleased(PrintWriter out, int count) {
-        out.println(Glyphs.CHECK + " " + MessageCatalogue.format(context.clientEnvironment().locale(),
-                            "system.cleanup.kept.released", Map.of(COUNT_PARAM, count)));
+        out.println(OperatorStyle.done(MessageCatalogue.format(context.clientEnvironment().locale(),
+                            "system.cleanup.kept.released", Map.of(COUNT_PARAM, count)), OperatorStyle.of(context)));
         out.flush();
     }
 
@@ -452,9 +452,9 @@ public final class CleanupCommand implements Callable<Integer> {
     private void printRemindDone(PrintWriter out, String body) {
         var locale = context.clientEnvironment().locale();
         var when = remindWhen(body, locale);
-        out.println(MessageCatalogue.format(locale,
+        out.println(OperatorStyle.done(MessageCatalogue.format(locale,
                             when != null ? "operator.cleanup.remind.done" : "operator.cleanup.remind.done_undated",
-                            when != null ? Map.of("when", when) : Map.of()));
+                            when != null ? Map.of("when", when) : Map.of()), OperatorStyle.of(context)));
         out.flush();
     }
 
@@ -542,12 +542,12 @@ public final class CleanupCommand implements Callable<Integer> {
     private void printIgnoreDone(PrintWriter out, CleanupJob job) {
         var locale = context.clientEnvironment().locale();
         if (project != null && !".".equals(project)) {
-            out.println(MessageCatalogue.format(locale, "operator.cleanup.ignored.whole_job", Map.of()));
+            out.println(OperatorStyle.done(MessageCatalogue.format(locale, "operator.cleanup.ignored.whole_job", Map.of()), OperatorStyle.of(context)));
             return;
         }
         int totalItems = job.projectItems().stream().mapToInt(p -> p.items().size()).sum();
-        out.println(MessageCatalogue.format(locale, "operator.cleanup.ignored.count",
-                            Map.of(COUNT_PARAM, totalItems)));
+        out.println(OperatorStyle.done(MessageCatalogue.format(locale, "operator.cleanup.ignored.count",
+                            Map.of(COUNT_PARAM, totalItems)), OperatorStyle.of(context)));
     }
 
     /**
@@ -1284,11 +1284,11 @@ public final class CleanupCommand implements Callable<Integer> {
             return deleteRefused(err, res.bodyText());
         }
         if (res.status() == 200) {
-            out.println(MessageCatalogue.format(context.clientEnvironment().locale(), "operator.cleanup.deleted_summary",
+            out.println(OperatorStyle.done(MessageCatalogue.format(context.clientEnvironment().locale(), "operator.cleanup.deleted_summary",
                                 Map.of(KIND_PLANS, preview.plans(), KIND_EPICS, preview.epics(), KIND_LOGS, preview.logs(),
                                                     KIND_REPORTS, preview.reports(), KIND_PROJECTS, preview.projects(),
                                                     "size", SystemCommand.formatBytes(context.clientEnvironment().locale(),
-                                                                        preview.freedBytes()))));
+                                                                        preview.freedBytes()))), OperatorStyle.of(context)));
             out.flush();
             return 0;
         }

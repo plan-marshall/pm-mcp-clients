@@ -18,7 +18,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.Callable;
-import org.jline.reader.LineReaderBuilder;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.http.HttpRequest;
@@ -29,6 +28,7 @@ import de.planmarshall.api.resource.RoleDetailResource;
 import de.planmarshall.api.resource.RoleDetailResource.NarrowedEffort;
 import de.planmarshall.api.resource.RoleSummaryResource;
 import de.planmarshall.operator.dialogue.ChoicePrompt;
+import de.planmarshall.operator.dialogue.LineReaders;
 import de.planmarshall.operator.tui.Glyphs;
 
 import picocli.CommandLine.Command;
@@ -200,7 +200,7 @@ public final class RolesCommand implements Callable<Integer> {
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
 
-        @Parameters(index = "0", description = "Role identifier")
+        @Parameters(index = "0", description = HelpTexts.ROLE)
         String role = "";
 
         @Option(names = "--project", description = "Project whose effective role set is read")
@@ -298,7 +298,7 @@ public final class RolesCommand implements Callable<Integer> {
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
 
-        @Parameters(index = "0", description = "Role identifier")
+        @Parameters(index = "0", description = HelpTexts.ROLE)
         String role = "";
 
         @Option(names = "--project", description = "Project whose effective role set is read")
@@ -308,7 +308,7 @@ public final class RolesCommand implements Callable<Integer> {
         @Option(names = {"-y", "--yes"}, description = "Run the qualification without the interactive confirmation")
         boolean yes;
 
-        @Option(names = "--no-input", description = "Non-interactive mode")
+        @Option(names = "--no-input", description = HelpTexts.NO_INPUT)
         boolean noInput;
 
         QualifyCommand(OperatorContext context) {
@@ -372,7 +372,7 @@ public final class RolesCommand implements Callable<Integer> {
                     err.flush();
                     return 1;
                 }
-                out.println(MessageCatalogue.format(locale, "operator.roles.qualify.done", Map.of("role", safeRole)));
+                out.println(OperatorStyle.done(MessageCatalogue.format(locale, "operator.roles.qualify.done", Map.of("role", safeRole)), OperatorStyle.of(context)));
                 printMeasurements(out, locale, measurements);
                 out.flush();
                 return 0;
@@ -397,7 +397,7 @@ public final class RolesCommand implements Callable<Integer> {
          */
         private boolean confirm(PrintWriter out, String locale) throws IOException {
             try (var lease = context.openTerminal()) {
-                var reader = LineReaderBuilder.builder().terminal(lease.terminal()).build();
+                var reader = LineReaders.on(lease.terminal());
                 return new ChoicePrompt(reader, out, locale, VERB_QUALIFY)
                                     .title(text(locale, "operator.roles.qualify.confirm"))
                                     .leaveLabel(text(locale, "operator.dialogue.label.qualify"))

@@ -107,7 +107,7 @@ class LocalRefusalStreamTest {
     }
 
     @Test
-    @DisplayName("config show of a key that is not set refuses on stderr")
+    @DisplayName("config show of a key that does not exist says so on stderr, and where every key is listed")
     void showOfAnUnknownKey() throws Exception {
         var key = "zz" + word();
         fixture.start((request, response) -> response.json(200,
@@ -115,7 +115,7 @@ class LocalRefusalStreamTest {
 
         int code = execute("config", "show", key);
 
-        assertRefusedOnStderr(code, "Configuration key " + key + " is not set.");
+        assertRefusedOnStderr(code, "There is no configuration key " + key + "; config show lists every key.");
     }
 
     static Stream<Arguments> twoLevels() {

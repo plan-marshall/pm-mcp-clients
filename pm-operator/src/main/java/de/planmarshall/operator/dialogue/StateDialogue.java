@@ -35,9 +35,11 @@ import de.planmarshall.api.interaction.OperatorStateResource;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.onboarding.OnboardingAspect;
+import de.planmarshall.api.resource.ApiErrorCode;
 import de.planmarshall.api.speech.SpeechMethod;
 import de.planmarshall.api.speech.SpeechProvider;
 import de.planmarshall.operator.AsciiOutput;
+import de.planmarshall.operator.OperatorRefusedException;
 import de.planmarshall.operator.OperatorStyle;
 import de.planmarshall.operator.PrintedLines;
 import de.planmarshall.operator.StartPrompt;
@@ -118,6 +120,8 @@ public final class StateDialogue {
     private static final String STEP_ENROLMENT = "enrolment";
     private static final String OPERATOR = "operator";
     private static final String STEP_ROLES = "roles";
+    private static final String STEP_PROVIDERS = "providers";
+    private static final String AVAILABLE = "available";
     private static final String STEP_DONE = "onboard.step.done";
     private static final String DONE = "done";
     private static final String ONBOARD_COMPLETED = "onboard.completed";
@@ -604,7 +608,22 @@ public final class StateDialogue {
 
     private Next answerAndSend(Frame frame) throws IOException {
         var chosen = ask(frame);
-        var next = source.choose(chosen.link().id(), chosen.values());
+        Frame next;
+        try {
+            next = source.choose(chosen.link().id(), chosen.values());
+        } catch (OperatorRefusedException refused) {
+            // The state moved on while its prompt was open, by itself or through another client: the
+            // answer belongs to a state that is gone, so the state is read again and shown. A refusal
+            // of the state that is still there is the operator's to see.
+            if (refused.code() != ApiErrorCode.ACT_NOT_AVAILABLE) {
+                throw refused;
+            }
+            var present = source.fetch();
+            if (present.stateId().equals(frame.stateId())) {
+                throw refused;
+            }
+            return new Next(present, true);
+        }
         if (!next.stateId().equals(frame.stateId())) {
             // A value the runtime refused with 200 leaves the dialogue on the same state: it never
             // switches the interface language.
@@ -1162,6 +1181,10 @@ public final class StateDialogue {
         var keys = factKeys(name);
         for (var item : items) {
             if (item instanceof Map<?, ?> map) {
+                if (Boolean.FALSE.equals(map.get(AVAILABLE))) {
+                    // What the machine cannot use is nothing to choose.
+                    continue;
+                }
                 for (var key : keys) {
                     if (map.get(key) instanceof String text) {
                         values.add(text);
@@ -1180,6 +1203,7 @@ public final class StateDialogue {
             case "harnesses" -> List.of("id", HARNESS_ID, NAME, VALUE, MODEL_ID, ROLE);
             case "models" -> List.of("id", MODEL_ID, NAME, VALUE, ROLE, HARNESS_ID);
             case STEP_ROLES -> List.of("id", ROLE, NAME, VALUE, MODEL_ID, HARNESS_ID);
+            case STEP_PROVIDERS -> List.of(PROVIDER, "id", NAME, VALUE);
             default -> List.of("id", NAME, VALUE, MODEL_ID, ROLE, HARNESS_ID);
         };
     }
@@ -1788,7 +1812,7 @@ public final class StateDialogue {
             }
         }
         if (aspects.contains(OnboardingAspect.PROVIDERS) && (stateId.startsWith("github.") || stateId.startsWith("sonar."))) {
-            return "providers";
+            return STEP_PROVIDERS;
         }
         return ONBOARD_COMPLETED.equals(stateId) ? DONE : null;
     }

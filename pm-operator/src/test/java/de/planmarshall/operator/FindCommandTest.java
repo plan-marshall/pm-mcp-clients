@@ -46,16 +46,21 @@ import de.planmarshall.api.overview.FindKind;
 import de.planmarshall.api.overview.FindMatch;
 import de.planmarshall.api.overview.FindPage;
 import de.planmarshall.api.overview.WorkLocation;
+import de.planmarshall.api.testsupport.FakeRuntimeServer;
+import de.planmarshall.api.testsupport.RuntimeFixture;
 import de.planmarshall.mock.MockRuntime;
 import de.planmarshall.mock.MockRuntimeConfig;
 import de.planmarshall.mock.StandardScenarios;
 import de.planmarshall.mock.runtime.MockTiming;
 
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -485,6 +490,20 @@ class FindCommandTest {
             assertEquals(expectedCommand(kind), FindCommand.openCommand(match));
         }
 
+        @ParameterizedTest(name = "{0} {1}")
+        @CsvSource({"PROJECT, add, project -- add", "PROJECT, release, project -- release",
+                            "EPIC, next, epic -- next", "PLAN, cancel, plan -- cancel", "PLAN, -x, plan -- -x",
+                            "PLAN, added, plan added"})
+        @DisplayName("writes an id that equals a subcommand of its verb, or begins with a dash, after --")
+        void writesASubcommandIdAfterTheSeparator(FindKind kind, String id, String expected) {
+            var match = new FindMatch(kind, id, Generators.letterStrings(4, 12).next(), null, null, null, false, null);
+
+            assertAll(
+                                () -> assertEquals(expected, FindCommand.openCommand(match)),
+                                () -> assertEquals(List.of(expected.split(" ")),
+                                                    PmConsole.parseArgs(FindCommand.openCommand(match))));
+        }
+
         @Test
         @DisplayName("marks ended work with its outcome and leaves running work unmarked")
         void marksEndedWork() {
@@ -540,6 +559,69 @@ class FindCommandTest {
             var match = new FindMatch(FindKind.PLAN, "p-1", title, null, null, null, false, null);
             return "{\"page\":1,\"total_pages\":1,\"has_newer\":false,\"has_older\":false,"
                                 + "\"query\":\"query\",\"matches\":[" + match.toJson() + "]}";
+        }
+    }
+
+    @Nested
+    @DisplayName("an id that equals a subcommand")
+    class SubcommandIds {
+
+        private RuntimeFixture fixture;
+
+        @BeforeEach
+        void startFixture() throws IOException {
+            fixture = RuntimeFixture.create();
+            PmOperatorTest.writeLiveRecord(fixture);
+        }
+
+        @AfterEach
+        void closeFixture() throws Exception {
+            fixture.close();
+        }
+
+        private FakeRuntimeServer serve(FindKind kind, String id) throws IOException {
+            var match = new FindMatch(kind, id, Generators.letterStrings(4, 12).next(), null, null, null, false, null);
+            return fixture.start((request, response) -> {
+                if (request.target().startsWith(MachineApiPaths.FIND)) {
+                    response.json(200, "{\"page\":1,\"total_pages\":1,\"has_newer\":false,\"has_older\":false,"
+                                        + "\"query\":\"query\",\"matches\":[" + match.toJson() + "]}");
+                } else {
+                    response.json(404, "{\"error\":\"scope_not_found\"}");
+                }
+            });
+        }
+
+        private static boolean readsTheItem(FakeRuntimeServer server, String collection, String id) {
+            return server.requests().stream().anyMatch(request -> "GET".equals(request.method())
+                                && request.target().startsWith("/api/v1/" + collection + "/" + id));
+        }
+
+        @ParameterizedTest(name = "{0} -- {1}")
+        @CsvSource({"project, add, projects", "epic, next, epics", "plan, cancel, plans"})
+        @DisplayName("picocli opens the item after -- and runs the subcommand without it")
+        void picocliOpensTheItemAfterTheSeparator(String verb, String id, String collection) throws Exception {
+            var server = serve(FindKind.PLAN, id);
+            var withDumb = new HashMap<>(fixture.environment());
+            withDumb.put("TERM", "dumb");
+
+            runSoftly(context(withDumb, false, ""), verb, id, "--no-input");
+            var readWithout = readsTheItem(server, collection, id);
+            runSoftly(context(withDumb, false, ""), verb, "--", id);
+
+            assertAll(
+                                () -> assertFalse(readWithout, "the bare word runs the subcommand: " + server.requests()),
+                                () -> assertTrue(readsTheItem(server, collection, id), server.requests().toString()));
+        }
+
+        @ParameterizedTest(name = "{0} {1}")
+        @CsvSource({"PROJECT, add, projects", "EPIC, next, epics", "PLAN, cancel, plans"})
+        @DisplayName("the choice opens the item, never the subcommand of its name")
+        void theChoiceOpensTheItem(FindKind kind, String id, String collection) throws Exception {
+            var server = serve(kind, id);
+
+            runSoftly(context(fixture.environment(), true, "1\n"), "find", "query");
+
+            assertTrue(readsTheItem(server, collection, id), server.requests().toString());
         }
     }
 

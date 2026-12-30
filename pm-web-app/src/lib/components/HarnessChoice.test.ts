@@ -31,7 +31,7 @@ describe('HarnessChoice monograms', () => {
     const claude = getByTestId('harness-monogram-claude');
     expect(claude.textContent?.trim()).toBe('CC');
     expect(claude.getAttribute('aria-hidden')).toBe('true');
-    expect(getByTestId('harness-monogram-opencode').textContent?.trim()).toBe('O');
+    expect(getByTestId('harness-monogram-opencode').textContent?.trim()).toBe('OC');
   });
 
   it('draws the fetched icon instead of a monogram where the runtime has one', () => {
@@ -64,7 +64,7 @@ describe('HarnessChoice monograms', () => {
     expect(container.querySelector('img.choice-screen__icon')).toBeNull();
     expect(getByTestId('harness-monogram-claude').textContent?.trim()).toBe('CC');
     expect(getByTestId('harness-monogram-codex').textContent?.trim()).toBe('C');
-    expect(getByTestId('harness-monogram-opencode').textContent?.trim()).toBe('O');
+    expect(getByTestId('harness-monogram-opencode').textContent?.trim()).toBe('OC');
   });
 
   it('falls back to the monogram when the served icon does not load', async () => {
@@ -96,7 +96,9 @@ describe('HarnessChoice monograms', () => {
       const { container } = render(HarnessChoice, {
         props: { harnesses: [harness({ token_usage: 'complete' })] },
       });
-      expect(container.querySelector('[data-harness="claude"]')).toHaveTextContent('usage complete');
+      expect(container.querySelector('[data-harness="claude"]')).toHaveTextContent(
+        'usage complete',
+      );
 
       currentLocale.set('de');
       messagesStore.set(loadMessages('de'));
@@ -123,6 +125,49 @@ describe('HarnessChoice monograms', () => {
     expect(row).not.toHaveTextContent('complete:');
   });
 
+  it('says "this version" where an unsupported harness reports no version (review H14)', () => {
+    const { container } = render(HarnessChoice, {
+      props: {
+        harnesses: [
+          harness({ supported: false }),
+          harness({ harness_id: 'codex', name: 'Codex', supported: false, version: '0.1' }),
+          harness({
+            harness_id: 'opencode',
+            name: 'OpenCode',
+            supported: false,
+            supported_versions: '>= 1.0',
+          }),
+        ],
+      },
+    });
+
+    expect(container.querySelector('[data-harness="claude"]')).toHaveTextContent(
+      'this version is not supported',
+    );
+    expect(container.querySelector('[data-harness="codex"]')).toHaveTextContent(
+      'version 0.1 is not supported',
+    );
+    expect(container.querySelector('[data-harness="opencode"]')).toHaveTextContent(
+      'this version is not supported (>= 1.0)',
+    );
+    expect(container.textContent).not.toMatch(/version {2,}is not supported/);
+  });
+
+  it('describes a box that cannot be ticked by the reason under its name, and no other box (review H10)', () => {
+    const { getByTestId } = render(HarnessChoice, {
+      props: {
+        harnesses: [
+          harness({}),
+          harness({ harness_id: 'codex', name: 'Codex', worker_eligible: false }),
+        ],
+      },
+    });
+
+    expect(getByTestId('harness-toggle-codex')).toBeDisabled();
+    expect(getByTestId('harness-toggle-codex')).toHaveAccessibleDescription('cannot run workers');
+    expect(getByTestId('harness-toggle-claude')).not.toHaveAttribute('aria-describedby');
+  });
+
   it('keeps the operator\u2019s ticks and default across a refresh that changes the proposal', async () => {
     const base = [
       harness({ harness_id: 'claude', name: 'Claude Code', default: true }),
@@ -138,10 +183,7 @@ describe('HarnessChoice monograms', () => {
     expect(getByTestId('harness-check')).toHaveTextContent('Check 1 harness, OpenCode the default');
 
     await rerender({
-      harnesses: [
-        ...base.map((h) => ({ ...h })),
-        harness({ harness_id: 'codex', name: 'Codex' }),
-      ],
+      harnesses: [...base.map((h) => ({ ...h })), harness({ harness_id: 'codex', name: 'Codex' })],
     });
 
     expect(getByTestId('harness-toggle-claude')).not.toBeChecked();

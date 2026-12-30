@@ -23,8 +23,10 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 
+import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.testsupport.FakeRuntimeServer;
 import de.planmarshall.api.testsupport.RuntimeFixture;
 import de.planmarshall.operator.tui.VirtualScreenTerminal;
@@ -389,6 +391,27 @@ class ActVerbsTest {
                                 () -> assertTrue(shown().contains("The reason goes to the plan's archive"), shown()),
                                 () -> assertTrue(shown().contains("A reason is required."), shown()),
                                 () -> assertTrue(posted().getFirst().contains("\"reason\":\"" + reason + "\""),
+                                                    posted().toString())
+            );
+        }
+
+        @ParameterizedTest(name = "[{0}]")
+        @ValueSource(strings = {"fix C:\\temp\\%s", "%s !!", "%s !$"})
+        @DisplayName("send a reason with a backslash or an exclamation mark as it was typed")
+        void reasonArrivesAsTyped(String pattern) throws Exception {
+            var typed = pattern.formatted(reason);
+            servePlan(planActions("running", "", CANCEL), false, "[]");
+            // The ? is explained and asked again: it is the line before, which !! and !$ would refer to.
+            virtual.type("?\n" + typed + "\ny\n");
+
+            int code = execute("plan", CANCEL, plan);
+
+            assertAll(
+                                () -> assertEquals(0, code, err.toString()),
+                                () -> assertEquals(1, posted().size(), posted().toString()),
+                                () -> assertEquals(typed, JsonTree.parse(server.requests().stream()
+                                                                        .filter(request -> POST.equals(request.method())).findFirst().orElseThrow()
+                                                                        .bodyText()) instanceof Map<?, ?> body ? body.get("reason") : null,
                                                     posted().toString())
             );
         }

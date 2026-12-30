@@ -399,7 +399,7 @@ class CleanupCommandTest {
         int code = execute("cleanup", "--release", "1");
         assertAll(
                             () -> assertEquals(0, code),
-                            () -> assertTrue(out.toString().contains("✓ 1 item goes back to the cleanup; due at the next check where past its duration."),
+                            () -> assertTrue(TestText.plain(out.toString()).contains("✓ 1 item goes back to the cleanup; due at the next check where past its duration."),
                                                 out.toString())
         );
     }
@@ -448,7 +448,7 @@ class CleanupCommandTest {
         int code = execute("cleanup", "--remind");
         assertAll(
                             () -> assertEquals(0, code),
-                            () -> assertTrue(out.toString().contains("✓ Nothing was deleted. The same items come back"))
+                            () -> assertTrue(TestText.plain(out.toString()).contains("✓ Nothing was deleted. The same items come back"))
         );
     }
 
@@ -471,7 +471,7 @@ class CleanupCommandTest {
         int code = execute("cleanup", "--ignore");
         assertAll(
                             () -> assertEquals(0, code),
-                            () -> assertTrue(out.toString().contains("✓ Nothing was deleted. 4 items are kept for good; cleanup --kept lists them, cleanup --release gives them back."))
+                            () -> assertTrue(TestText.plain(out.toString()).contains("✓ Nothing was deleted. 4 items are kept for good; cleanup --kept lists them, cleanup --release gives them back."))
         );
     }
 
@@ -544,7 +544,7 @@ class CleanupCommandTest {
         var output = out.toString();
         assertAll(
                             () -> assertEquals(0, code),
-                            () -> assertTrue(output.contains("✓ Deleted 11 plans, 2 epics, 29 logs, 5 read reports, and 1 unenrolled project; 1.7 GB freed."))
+                            () -> assertTrue(TestText.plain(output).contains("✓ Deleted 11 plans, 2 epics, 29 logs, 5 read reports, and 1 unenrolled project; 1.7 GB freed."))
         );
     }
 
@@ -675,7 +675,7 @@ class CleanupCommandTest {
                                 () -> assertEquals(0, code, err.toString()),
                                 () -> assertEquals(List.of(JsonTree.write(Map.of("unchecked_ids", List.of("token-usage")))),
                                                     List.copyOf(sent)),
-                                () -> assertTrue(out.toString().contains("✓ Deleted 11 plans"), out.toString())
+                                () -> assertTrue(TestText.plain(out.toString()).contains("✓ Deleted 11 plans"), out.toString())
             );
         }
 
@@ -739,7 +739,7 @@ class CleanupCommandTest {
 
         int code = execute("cleanup", "--release", "--all", "--yes");
         assertEquals(0, code);
-        assertTrue(out.toString().contains("✓ 1 item goes back to the cleanup; due at the next check where past its duration."),
+        assertTrue(TestText.plain(out.toString()).contains("✓ 1 item goes back to the cleanup; due at the next check where past its duration."),
                             out.toString());
     }
 
@@ -774,7 +774,7 @@ class CleanupCommandTest {
                             () -> assertFalse(refusedOutput.contains("go back"), refusedOutput),
                             () -> assertEquals(0, accepted),
                             () -> assertEquals(1, puts.get()),
-                            () -> assertTrue(out.toString().contains("✓ 2 items go back to the cleanup"), out.toString())
+                            () -> assertTrue(TestText.plain(out.toString()).contains("✓ 2 items go back to the cleanup"), out.toString())
         );
     }
 
@@ -1217,7 +1217,7 @@ class CleanupCommandTest {
                             () -> assertEquals(0, byId, err.toString()),
                             () -> assertEquals(List.of(JsonTree.write(Map.of("item_ids", List.of("token-usage"))),
                                                 JsonTree.write(Map.of("item_ids", List.of("old-sandbox")))), List.copyOf(sent)),
-                            () -> assertTrue(out.toString().contains("✓ 1 item goes back"), out.toString())
+                            () -> assertTrue(TestText.plain(out.toString()).contains("✓ 1 item goes back"), out.toString())
         );
     }
 
@@ -1361,7 +1361,7 @@ class CleanupCommandTest {
         assertAll(
                             () -> assertEquals(0, code),
                             () -> assertTrue(output.contains("This frees"), output),
-                            () -> assertTrue(output.contains("✓ Deleted"), output)
+                            () -> assertTrue(TestText.plain(output).contains("✓ Deleted"), output)
         );
     }
 
@@ -1581,7 +1581,7 @@ class CleanupCommandTest {
 
             assertAll(
                                 () -> assertEquals(1, code),
-                                () -> assertFalse(out.toString().contains("✓"), out.toString())
+                                () -> assertFalse(TestText.plain(out.toString()).contains("✓"), out.toString())
             );
         }
 
@@ -1624,7 +1624,7 @@ class CleanupCommandTest {
 
             assertAll(
                                 () -> assertEquals(0, code),
-                                () -> assertTrue(out.toString().contains("✓ Nothing was deleted. The same items come back at the next check."),
+                                () -> assertTrue(TestText.plain(out.toString()).contains("✓ Nothing was deleted. The same items come back at the next check."),
                                                     out.toString())
             );
         }
