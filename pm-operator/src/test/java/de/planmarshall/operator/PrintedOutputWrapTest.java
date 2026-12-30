@@ -264,7 +264,7 @@ class PrintedOutputWrapTest {
         var buffer = new StringWriter();
         var context = new OperatorContext(Map.of("LANG", "en_US.UTF-8"), home, true);
         try (var terminal = new DumbTerminal(new ByteArrayInputStream(new byte[0]), new ByteArrayOutputStream())) {
-            terminal.setSize(new Size(40, 24));
+            terminal.setSize(Size.of(40, 24));
             context.useTerminal(terminal);
             var prompt = new StartPrompt(context, new PrintWriter(buffer), "en", true);
 
