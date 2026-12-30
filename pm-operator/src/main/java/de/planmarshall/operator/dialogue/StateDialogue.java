@@ -35,9 +35,13 @@ import de.planmarshall.api.interaction.OperatorStateResource;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.onboarding.OnboardingAspect;
+import de.planmarshall.api.resource.ApiErrorCode;
 import de.planmarshall.api.speech.SpeechMethod;
 import de.planmarshall.api.speech.SpeechProvider;
+import de.planmarshall.operator.AsciiOutput;
+import de.planmarshall.operator.OperatorRefusedException;
 import de.planmarshall.operator.OperatorStyle;
+import de.planmarshall.operator.PrintedLines;
 import de.planmarshall.operator.StartPrompt;
 import de.planmarshall.operator.TerminalSanitizer;
 import de.planmarshall.operator.tui.Glyphs;
@@ -116,6 +120,8 @@ public final class StateDialogue {
     private static final String STEP_ENROLMENT = "enrolment";
     private static final String OPERATOR = "operator";
     private static final String STEP_ROLES = "roles";
+    private static final String STEP_PROVIDERS = "providers";
+    private static final String AVAILABLE = "available";
     private static final String STEP_DONE = "onboard.step.done";
     private static final String DONE = "done";
     private static final String ONBOARD_COMPLETED = "onboard.completed";
@@ -602,7 +608,22 @@ public final class StateDialogue {
 
     private Next answerAndSend(Frame frame) throws IOException {
         var chosen = ask(frame);
-        var next = source.choose(chosen.link().id(), chosen.values());
+        Frame next;
+        try {
+            next = source.choose(chosen.link().id(), chosen.values());
+        } catch (OperatorRefusedException refused) {
+            // The state moved on while its prompt was open, by itself or through another client: the
+            // answer belongs to a state that is gone, so the state is read again and shown. A refusal
+            // of the state that is still there is the operator's to see.
+            if (refused.code() != ApiErrorCode.ACT_NOT_AVAILABLE) {
+                throw refused;
+            }
+            var present = source.fetch();
+            if (present.stateId().equals(frame.stateId())) {
+                throw refused;
+            }
+            return new Next(present, true);
+        }
         if (!next.stateId().equals(frame.stateId())) {
             // A value the runtime refused with 200 leaves the dialogue on the same state: it never
             // switches the interface language.
@@ -1160,6 +1181,10 @@ public final class StateDialogue {
         var keys = factKeys(name);
         for (var item : items) {
             if (item instanceof Map<?, ?> map) {
+                if (Boolean.FALSE.equals(map.get(AVAILABLE))) {
+                    // What the machine cannot use is nothing to choose.
+                    continue;
+                }
                 for (var key : keys) {
                     if (map.get(key) instanceof String text) {
                         values.add(text);
@@ -1178,6 +1203,7 @@ public final class StateDialogue {
             case "harnesses" -> List.of("id", HARNESS_ID, NAME, VALUE, MODEL_ID, ROLE);
             case "models" -> List.of("id", MODEL_ID, NAME, VALUE, ROLE, HARNESS_ID);
             case STEP_ROLES -> List.of("id", ROLE, NAME, VALUE, MODEL_ID, HARNESS_ID);
+            case STEP_PROVIDERS -> List.of(PROVIDER, "id", NAME, VALUE);
             default -> List.of("id", NAME, VALUE, MODEL_ID, ROLE, HARNESS_ID);
         };
     }
@@ -1256,7 +1282,10 @@ public final class StateDialogue {
         }
         renderHeader(stepLine(frame), frame);
         for (var line : content(frame)) {
-            for (var wrapped : wrap(line, CONTENT_WIDTH)) {
+            // The writer's own breaker: it keeps a command on one row, which a break at every blank would split.
+            // Every row stands at the frame's two columns (07-transcripts-steps-4-7.adoc), so the blanks a
+            // line begins with are not its indentation.
+            for (var wrapped : PrintedLines.wrap(AsciiOutput.written(out, line).stripLeading(), contentWidth())) {
                 out.println(style.paint(Style.Role.MUTED, "  " + wrapped));
             }
         }
@@ -1266,11 +1295,22 @@ public final class StateDialogue {
     private void renderCompleted(Frame frame) {
         out.println(style.paint(Style.Role.DONE, Glyphs.CHECK + " " + title(frame)));
         for (var line : content(frame)) {
-            for (var wrapped : wrap(line, CONTENT_WIDTH)) {
+            // The writer's own breaker: it keeps a command on one row, which a break at every blank would split.
+            // Every row stands at the frame's two columns (07-transcripts-steps-4-7.adoc), so the blanks a
+            // line begins with are not its indentation.
+            for (var wrapped : PrintedLines.wrap(AsciiOutput.written(out, line).stripLeading(), contentWidth())) {
                 out.println(style.paint(Style.Role.MUTED, "  " + wrapped));
             }
         }
         out.flush();
+    }
+
+    /**
+     * @return the cells of the content column: the dialogue's measure, and less where the terminal
+     *         is narrower, so that the writer of printed lines never breaks a row a second time
+     */
+    private int contentWidth() {
+        return Math.clamp(AsciiOutput.columns(out) - 2L, 1, CONTENT_WIDTH);
     }
 
     private void renderHeader(String header, Frame frame) {
@@ -1313,7 +1353,7 @@ public final class StateDialogue {
     }
 
     /**
-     * The frame's step line: {@code [n/7] Step · Title}, and the title alone where the state is not
+     * The frame's step line: {@code [n/8] Step · Title}, and the title alone where the state is not
      * one step of the run.
      *
      * @param frame the state
@@ -1329,8 +1369,8 @@ public final class StateDialogue {
             return title;
         }
         if (name.isEmpty()) {
-            // A state of an aspect the run does not inject names no step: the overview lists the
-            // injected aspects only, and "Done" is reserved for the run's own last state.
+            // A state of an aspect the run does not inject is named as no step of it: the number
+            // stands without a name, and "Done" is reserved for the run's own last state.
             return MessageCatalogue.format(locale, "onboard.state.step_line_unnamed", Map.of(
                                 STEP_FIELD, frame.step(), TOTAL_PARAM, frame.totalSteps(), "title", title));
         }
@@ -1395,12 +1435,9 @@ public final class StateDialogue {
     private String stepLabel(String stepNumber) {
         try {
             var step = Integer.parseInt(stepNumber);
-            var aspect = aspects.stream().filter(a -> a.step() == step).findFirst().orElse(null);
-            if (aspect != null) {
-                return MessageCatalogue.format(locale, aspect.stepNameKey(), Map.of());
-            }
-            if (step == OnboardingAspect.PLANS.step()) {
-                return MessageCatalogue.format(locale, OnboardingAspect.PLANS.stepNameKey(), Map.of());
+            var nameKey = OnboardingAspect.stepNameKeyOf(step);
+            if (nameKey != null) {
+                return MessageCatalogue.format(locale, nameKey, Map.of());
             }
         } catch (NumberFormatException _) {
             return stepNumber;
@@ -1515,11 +1552,13 @@ public final class StateDialogue {
     }
 
     private void addStepOverview(List<String> lines) {
-        for (var aspect : aspects) {
-            var suffix = aspect.stepNameKey().substring(STEP_KEY_PREFIX.length());
+        // One row for every step of the count, also for the one whose aspect is not served yet.
+        for (int step = 1; step <= OnboardingAspect.FIRST_RUN_STEPS; step++) {
+            var nameKey = Objects.requireNonNull(OnboardingAspect.stepNameKeyOf(step), "step name");
+            var suffix = nameKey.substring(STEP_KEY_PREFIX.length());
             lines.add(MessageCatalogue.format(locale, "onboard.state.step_entry", Map.of(
-                                "number", aspect.step(),
-                                "name", MessageCatalogue.format(locale, aspect.stepNameKey(), Map.of()),
+                                "number", step,
+                                "name", MessageCatalogue.format(locale, nameKey, Map.of()),
                                 "what", MessageCatalogue.format(locale,
                                                     "onboard.entry.step." + suffix, Map.of()))));
         }
@@ -1773,7 +1812,7 @@ public final class StateDialogue {
             }
         }
         if (aspects.contains(OnboardingAspect.PROVIDERS) && (stateId.startsWith("github.") || stateId.startsWith("sonar."))) {
-            return "providers";
+            return STEP_PROVIDERS;
         }
         return ONBOARD_COMPLETED.equals(stateId) ? DONE : null;
     }
@@ -1852,7 +1891,7 @@ public final class StateDialogue {
     private static int stepOf(Map<String, Object> source, Map<String, Object> map, String stateId,
                         int totalSteps, boolean project) {
         var completed = JsonTree.integer(map, COMPLETED_STEPS_FIELD);
-        int step = completed != null ? Math.min(completed + 1, totalSteps) : 0;
+        int step = completed != null ? Math.min(stepAfter(completed, project), totalSteps) : 0;
         var reportedStep = JsonTree.integer(source, STEP_FIELD);
         if (reportedStep == null) {
             reportedStep = JsonTree.integer(map, STEP_FIELD);
@@ -1867,6 +1906,16 @@ public final class StateDialogue {
             step = 0;
         }
         return step;
+    }
+
+    /**
+     * @param completed the number of the last step that is done
+     * @param project   whether the run is a project's onboarding
+     * @return the step the run stands on: the next one, and for the machine's setup the next one
+     *         that has an aspect, because a step nobody is asked is not where the run stands
+     */
+    private static int stepAfter(int completed, boolean project) {
+        return project ? completed + 1 : OnboardingAspect.stepAfter(completed);
     }
 
     private static @Nullable String summaryOf(Map<String, Object> source) {

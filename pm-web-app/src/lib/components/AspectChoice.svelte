@@ -16,22 +16,41 @@
     does_not_protect_against?: string;
   }
 
-  /** One provider as the `providers.select` row publishes it (state catalogue `19-…:262-268`). */
+  /**
+   * One provider as the `providers.select` row publishes it (state catalogue `19-…:262-268`): the
+   * provider with its variant (native or a CLI tool) proposed. `variants` are the variants the
+   * operator may choose between; a row without them prints the proposed one and offers no choice.
+   * `token_stored` says whether the provider's token is there: `false` is a token that is missing,
+   * and a row without the member says neither.
+   */
   export interface ProviderRow {
     provider: string;
     name: string;
     available: boolean;
     variant?: string;
+    variants?: readonly string[];
     token_stored?: boolean;
     cause?: string;
   }
+
+  /** One provider the operator chose, as the record takes it: the provider and its variant. */
+  export interface ChosenProvider {
+    provider: string;
+    variant?: string;
+  }
+
+  /** The variant that calls the provider itself, where every other variant is a CLI tool's name. */
+  const NATIVE_VARIANT = 'native';
 </script>
 
 <script lang="ts">
+  import type { Snippet } from 'svelte';
   import { t } from '../i18n';
   import { proposalDelta } from './choiceProposal';
   import Button from './Button.svelte';
+  import WizardFooter from '../templates/WizardFooter.svelte';
   import Marker from './Marker.svelte';
+  import { listRole } from '../views/onboarding/listRole';
 
   /**
    * ⑤ Credentials and ⑥ Providers: the two review screens that pick from a list.
@@ -44,17 +63,30 @@
   export let kind: 'store' | 'providers' = 'store';
   export let stores: readonly StoreRow[] = [];
   export let providers: readonly ProviderRow[] = [];
+  /** The kind of the store the machine uses now, which a later run proposes; none in the first run. */
+  export let current: string | undefined = undefined;
+  /**
+   * The ids of the providers a later run proposes as chosen: the ones the machine uses now. The
+   * first run names none, and every available provider is proposed.
+   */
+  export let chosen: readonly string[] | undefined = undefined;
   export let busy = false;
+  /** Why the act cannot be sent: the state offers no link for it. The act is then disabled with this reason. */
+  export let notOffered: string | undefined = undefined;
 
+  /** The way back of a later run, at the start of the act's row. */
+  export let wayBack: Snippet | undefined = undefined;
   export let onRecord: (choice: unknown) => void = () => {};
 
   /**
-   * The store the screen proposes, from the published recommendation alone: the recommended store
-   * where one is available, else the first available one. An unavailable store is never proposed,
-   * but it stays selectable — choosing it is the way into `store.unavailable` (`19-…:185-191`).
+   * The store the screen proposes: in a later run the store the machine uses now, where it is
+   * available; else, from the published recommendation alone, the recommended store where one is
+   * available, else the first available one. An unavailable store is never proposed, but it stays
+   * selectable — choosing it is the way into `store.unavailable` (`19-…:185-191`).
    */
   function pickDefaultStore(list: readonly StoreRow[]): string {
     return (
+      list.find((s) => s.available && s.kind === current)?.kind ??
       list.find((s) => s.available && s.recommended)?.kind ??
       list.find((s) => s.available)?.kind ??
       ''
@@ -64,11 +96,15 @@
   let prevStores: readonly StoreRow[] = stores;
   let prevProviders: readonly ProviderRow[] = providers;
   let selectedStore = pickDefaultStore(stores);
-  let selectedProviders = providers.filter((p) => p.available).map((p) => p.provider);
+  let selectedProviders = providers
+    .filter((p) => p.available && (chosen === undefined || chosen.includes(p.provider)))
+    .map((p) => p.provider);
   // The edits a refreshed proposal dropped because the row they belonged to is gone; the screen
   // says so rather than losing them silently.
   let droppedStores: string[] = [];
   let droppedProviders: string[] = [];
+  /** The variant the operator chose per provider; a provider not named keeps the proposed one. */
+  let variantByProvider: Record<string, string> = {};
 
   // A refresh keeps the operator's choice: only a selection that is no longer selectable is
   // resynced (a store that vanished, or one that cannot be recorded any more), and a vanished row
@@ -95,9 +131,7 @@
         selectedStore = pickDefaultStore(stores);
         droppedStores = [];
       } else if (!selectableNow) {
-        droppedStores = previous
-          .filter((s) => s.kind === selectedStore)
-          .map((s) => s.name);
+        droppedStores = previous.filter((s) => s.kind === selectedStore).map((s) => s.name);
         selectedStore = pickDefaultStore(stores);
       } else if (droppedStores.length > 0) {
         droppedStores = [];
@@ -123,7 +157,10 @@
       const previous = prevProviders;
       prevProviders = providers;
       const untickedGone = previous.filter(
-        (p) => delta.removed.includes(p.provider) && p.available && !selectedProviders.includes(p.provider),
+        (p) =>
+          delta.removed.includes(p.provider) &&
+          p.available &&
+          !selectedProviders.includes(p.provider),
       );
       droppedProviders = untickedGone.map((p) => p.name);
       const present = new Set(providers.filter((p) => p.available).map((p) => p.provider));
@@ -133,6 +170,8 @@
       const kept = selectedProviders.filter((id) => present.has(id));
       const added = providers
         .filter((p) => p.available && !previouslyAvailable.has(p.provider))
+        // A later run proposes what the machine uses, and nothing it does not use.
+        .filter((p) => chosen === undefined || chosen.includes(p.provider))
         .map((p) => p.provider)
         .filter((id) => !kept.includes(id));
       selectedProviders = [...kept, ...added];
@@ -140,6 +179,15 @@
   }
 
   $: activeStore = stores.find((s) => s.kind === selectedStore);
+
+  /** The store the machine uses now, where a later run names one that this list offers. */
+  $: presentStore = current === undefined ? undefined : stores.find((s) => s.kind === current);
+
+  /**
+   * Whether recording the chosen store moves the tokens: a later run names the store in use, and
+   * another one is chosen. The first run names none, and its choice keeps nothing and moves nothing.
+   */
+  $: movesTokens = current !== undefined && selectedStore !== '' && selectedStore !== current;
 
   /**
    * An OS store that is not available now stays a legal choice: choosing it records
@@ -157,6 +205,48 @@
     selectedProviders = selectedProviders.includes(id)
       ? selectedProviders.filter((v) => v !== id)
       : [...selectedProviders, id];
+  }
+
+  /**
+   * @param provider the provider row
+   * @param chosen the variants the operator chose
+   * @returns the variant the row stands at: the operator's, else the proposed one, else the only one
+   */
+  function variantOf(provider: ProviderRow, chosen: Record<string, string>): string | undefined {
+    const picked = Object.hasOwn(chosen, provider.provider) ? chosen[provider.provider] : undefined;
+    // A choice holds while the row still offers it: a refreshed row may have lost the variant.
+    const own = picked !== undefined && provider.variants?.includes(picked) ? picked : undefined;
+    const only = provider.variants?.length === 1 ? provider.variants[0] : undefined;
+    return own ?? provider.variant ?? only;
+  }
+
+  /**
+   * @param provider the provider row
+   * @returns the variant the row prints before its availability: the proposed one of a row that
+   *   offers no choice, or the only one where that is a tool; the native one alone has its own
+   *   words, and several are a choice
+   */
+  function printedVariant(provider: ProviderRow): string | undefined {
+    const offered = provider.variants ?? [];
+    if (offered.length === 0) return provider.variant;
+    return offered.length === 1 && offered[0] !== NATIVE_VARIANT ? offered[0] : undefined;
+  }
+
+  /**
+   * @param variant a variant, as the row names it
+   * @returns its name on the page: the catalogue's word for the native one, a tool's own name else
+   */
+  function variantName(variant: string): string {
+    return variant === NATIVE_VARIANT ? $t('onboard.providers.select.native') : variant;
+  }
+
+  /** @returns the providers the operator left ticked, each with the variant it stands at */
+  function chosenProviders(): ChosenProvider[] {
+    return selectedProviders.map((id) => {
+      const row = providers.find((p) => p.provider === id);
+      const variant = row ? variantOf(row, variantByProvider) : undefined;
+      return variant ? { provider: id, variant } : { provider: id };
+    });
   }
 
   /**
@@ -180,7 +270,7 @@
 
 <section class="choice-screen" data-testid={`${kind}-screen`}>
   {#if kind === 'store'}
-    <ul class="choice-screen__list card-list">
+    <ul class="choice-screen__list card-list" {...listRole}>
       {#each stores as store (store.kind)}
         {@const protectsId = `store-${store.kind}-protects`}
         {@const doesNotProtectId = `store-${store.kind}-does-not-protect`}
@@ -223,8 +313,9 @@
       {/each}
     </ul>
   {:else}
-    <ul class="choice-screen__list card-list">
+    <ul class="choice-screen__list card-list" {...listRole}>
       {#each providers as provider (provider.provider)}
+        {@const variants = provider.variants ?? []}
         <li class="choice-screen__row" data-provider={provider.provider}>
           <input
             type="checkbox"
@@ -237,21 +328,71 @@
           <div class="choice-screen__row-main">
             <span class="choice-screen__row-title">{provider.name}</span>
             <span class="choice-screen__row-meta">
-              {#if provider.variant}{provider.variant} ·
+              {#if printedVariant(provider)}{printedVariant(provider)} ·
               {/if}
               {provider.available
                 ? $t('onboard.providers.select.available')
                 : $t('onboard.providers.select.not_available')}
-              {#if provider.token_stored}
+              {#if variants.length === 1 && variants[0] === NATIVE_VARIANT}
+                · {$t('onboard.providers.select.native_only')}
+              {/if}
+              {#if provider.token_stored === true}
                 · {$t('onboard.providers.select.token_stored')}
+              {:else if provider.token_stored === false}
+                · {$t('onboard.providers.select.token_missing')}
               {/if}
               {#if provider.cause}· {provider.cause}{/if}
             </span>
+            {#if variants.length > 1}
+              <span
+                class="choice-screen__options"
+                role="radiogroup"
+                aria-label={$t('onboard.providers.select.variant', { provider: provider.name })}
+              >
+                {#each variants as variant (variant)}
+                  <label class="choice-screen__option">
+                    <input
+                      type="radio"
+                      name={`provider-variant-${provider.provider}`}
+                      value={variant}
+                      checked={variantOf(provider, variantByProvider) === variant}
+                      disabled={!provider.available}
+                      aria-label={$t('onboard.providers.select.variant_of', {
+                        provider: provider.name,
+                        variant: variantName(variant),
+                      })}
+                      onchange={() =>
+                        (variantByProvider = {
+                          ...variantByProvider,
+                          [provider.provider]: variant,
+                        })}
+                      data-testid={`provider-variant-${provider.provider}-${variant}`}
+                    />
+                    {variantName(variant)}
+                  </label>
+                {/each}
+              </span>
+            {/if}
           </div>
         </li>
       {/each}
     </ul>
   {/if}
+
+  {#if kind === 'store' && presentStore && !presentStore.available}
+    <!-- The store in use cannot be kept, so another one is proposed: that is said, not done silently. -->
+    <p class="choice-screen__note" role="status" data-testid="store-current-unavailable">
+      {$t('onboard.store.choose.current_unavailable', {
+        store: presentStore.name ?? presentStore.kind,
+      })}
+    </p>
+  {/if}
+
+  <p class="choice-screen__note" data-testid={`${kind}-note`}>
+    {kind === 'store'
+      ? $t('onboard.store.choose.move_note')
+      : $t('onboard.providers.select.defaults_note')}
+  </p>
 
   {#if kind === 'store' && droppedStores.length > 0}
     <p class="choice-screen__note" role="status" data-testid="store-dropped">
@@ -263,24 +404,27 @@
     </p>
   {/if}
 
-  <div class="choice-screen__actions">
+  <WizardFooter class="choice-screen__actions">
+    {#snippet back()}{@render wayBack?.()}{/snippet}
     <Button
       variant="primary"
-      disabled={kind === 'store' ? selectedStore === '' : false}
+      disabled={notOffered !== undefined || (kind === 'store' && selectedStore === '')}
+      disabledReason={notOffered}
       loading={busy}
-      on:click={() =>
-        onRecord(kind === 'store' ? selectedStore : selectedProviders)}
+      on:click={() => onRecord(kind === 'store' ? selectedStore : chosenProviders())}
       data-testid={`${kind}-record`}
     >
       {#if kind === 'store'}
-        {activeStore
-          ? $t('onboard.store.choose.action', {
-              store: activeStore.name ?? activeStore.kind,
-            })
-          : $t('onboard.store.choose.none')}
+        {#if !activeStore}
+          {$t('onboard.store.choose.none')}
+        {:else if movesTokens}
+          {$t('onboard.store.choose.move_action', { store: activeStore.name ?? activeStore.kind })}
+        {:else}
+          {$t('onboard.store.choose.action', { store: activeStore.name ?? activeStore.kind })}
+        {/if}
       {:else}
         {$t('onboard.providers.select.action', { count: selectedProviders.length })}
       {/if}
     </Button>
-  </div>
+  </WizardFooter>
 </section>

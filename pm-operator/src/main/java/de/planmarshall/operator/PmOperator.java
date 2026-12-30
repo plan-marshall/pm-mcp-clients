@@ -142,7 +142,7 @@ public final class PmOperator implements Callable<Integer> {
                 return null;
             }
             var out = AsciiOutput.of(new PrintWriter(terminal.writer(), true),
-                                context.clientEnvironment().buildEnvironment());
+                                context.clientEnvironment().buildEnvironment(), context::printedColumns);
             var app = new OverviewFullScreenApp(context, terminal, null, null, false);
             var result = app.run(out);
             if (result == TuiScreenDriver.Result.TOO_NARROW || result == TuiScreenDriver.Result.TOO_SMALL) {
@@ -193,8 +193,8 @@ public final class PmOperator implements Callable<Integer> {
         // (Open Defect 24 D-2): its umlauts must reach a non-UTF-8 terminal as the ASCII table.
         var machineReadable = machineReadable(args);
         var humanHelp = helpOrVersionRequested(context, args);
-        var stdout = AsciiOutput.of(out, environment, machineReadable && !humanHelp);
-        var stderr = AsciiOutput.of(err, environment, machineReadable && !humanHelp);
+        var stdout = printed(context, out, environment, machineReadable && !humanHelp);
+        var stderr = printed(context, err, environment, machineReadable && !humanHelp);
         var selected = List.of(args);
         // Help is the parser's answer: it needs neither the operator nor the project the line leaves open.
         if (!humanHelp) {
@@ -219,6 +219,15 @@ public final class PmOperator implements Callable<Integer> {
         stdout.flush();
         stderr.flush();
         return code;
+    }
+
+    /**
+     * @return the one writer of printed lines over {@code out}, wrapping at the terminal's width; the
+     *         writer beneath when the run is machine-readable
+     */
+    private static PrintWriter printed(OperatorContext context, PrintWriter out, Map<String, String> environment,
+                        boolean machineReadable) {
+        return machineReadable ? AsciiOutput.unwrap(out) : AsciiOutput.of(out, environment, context::printedColumns);
     }
 
     /**
@@ -398,8 +407,11 @@ public final class PmOperator implements Callable<Integer> {
     }
 
     /**
-     * Picocli's usage colours follow the one shared terminal-capability decision: under the dumb
-     * or pipe rule the help and usage render with no SGR sequence at all.
+     * The help and the usage are drawn by one explicit scheme that follows the one shared
+     * terminal-capability decision, never by picocli's own reading of the process: under the dumb or
+     * pipe rule they render with no SGR sequence at all; elsewhere the names of commands and options
+     * are bold and every text run stays in the default foreground, so that {@code NO_COLOR} has
+     * nothing to drop and keeps the bold ({@code 03-dialogues.adoc}, The Terminal Itself).
      *
      * @param commandLine the command line
      * @param context     the operator context
@@ -407,11 +419,12 @@ public final class PmOperator implements Callable<Integer> {
     private static void applyTerminalCapability(CommandLine commandLine, OperatorContext context) {
         var capability = TerminalCapability.forEnvironment(context.isInteractiveTerminal(),
                             context.environment());
-        if (capability.attributesEnabled()) {
-            return;
-        }
-        applyColorScheme(commandLine, CommandLine.Help.defaultColorScheme(
-                            CommandLine.Help.Ansi.OFF));
+        applyColorScheme(commandLine, capability.attributesEnabled()
+                            ? new CommandLine.Help.ColorScheme.Builder(CommandLine.Help.Ansi.ON)
+                            .commands(CommandLine.Help.Ansi.Style.bold)
+                            .options(CommandLine.Help.Ansi.Style.bold)
+                            .build()
+                            : CommandLine.Help.defaultColorScheme(CommandLine.Help.Ansi.OFF));
     }
 
     private static void applyColorScheme(CommandLine commandLine, CommandLine.Help.ColorScheme scheme) {

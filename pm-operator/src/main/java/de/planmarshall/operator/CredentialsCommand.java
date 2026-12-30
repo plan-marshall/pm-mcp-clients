@@ -19,7 +19,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.Callable;
-import org.jline.reader.LineReaderBuilder;
 import org.jline.reader.UserInterruptException;
 import org.jline.terminal.Terminal;
 import org.jspecify.annotations.Nullable;
@@ -31,6 +30,7 @@ import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.onboarding.ConsentKind;
 import de.planmarshall.api.onboarding.MachineSettingsRecord;
 import de.planmarshall.operator.dialogue.ChoicePrompt;
+import de.planmarshall.operator.dialogue.LineReaders;
 import de.planmarshall.operator.dialogue.PromptKeys;
 import de.planmarshall.operator.tui.Glyphs;
 
@@ -70,6 +70,9 @@ public final class CredentialsCommand implements Callable<Integer> {
     private static final String KIND = "kind";
     private static final String PROJECT = "project";
     private static final String STATUS = "status";
+
+    /** The cells of the label column of the header block. */
+    private static final int LABEL_COLUMNS = 12;
     private static final String MODE = "mode";
     private static final String ROTATE = "rotate";
     private static final String CREDENTIALS = "credentials";
@@ -167,15 +170,15 @@ public final class CredentialsCommand implements Callable<Integer> {
         var title = MessageCatalogue.format(locale, "onboard.settings.credential.title",
                             Map.of("mode", mode, "key", key));
         out.println(MessageCatalogue.format(locale, "operator.credentials.header", Map.of("title", title)));
-        out.println("  " + pad(MessageCatalogue.format(locale, "operator.credentials.entry", Map.of()))
+        out.println("  " + pad(out, MessageCatalogue.format(locale, "operator.credentials.entry", Map.of()))
                             + MessageCatalogue.format(locale, "operator.credentials.entry_value",
                             Map.of(KEY, key, "providers", providerHint(status, locale))));
-        out.println("  " + pad(MessageCatalogue.format(locale, ROTATE.equals(mode)
+        out.println("  " + pad(out, MessageCatalogue.format(locale, ROTATE.equals(mode)
                             ? "operator.credentials.rotate" : "operator.credentials.replace", Map.of()))
                             + MessageCatalogue.format(locale, ROTATE.equals(mode)
                                                 ? "operator.credentials.rotate_value" : "operator.credentials.replace_value",
                             Map.of()));
-        out.println("  " + pad(MessageCatalogue.format(locale, "operator.credentials.now", Map.of()))
+        out.println("  " + pad(out, MessageCatalogue.format(locale, "operator.credentials.now", Map.of()))
                             + MessageCatalogue.format(locale, "operator.credentials.now_value",
                             Map.of("kind", kindOf(status, locale),
                                                 "expiry", OperatorStyle.paintWarning(expiryOf(status, locale),
@@ -185,8 +188,8 @@ public final class CredentialsCommand implements Callable<Integer> {
         out.flush();
     }
 
-    private static String pad(String label) {
-        return String.format("%-12s", label);
+    private static String pad(PrintWriter out, String label) {
+        return AsciiOutput.pad(out, label, LABEL_COLUMNS);
     }
 
     private static String kindOf(@Nullable Map<String, Object> status, String locale) {
@@ -365,7 +368,7 @@ public final class CredentialsCommand implements Callable<Integer> {
 
     private ChoicePrompt prompt(PrintWriter out, Terminal terminal) {
         var locale = locale();
-        return new ChoicePrompt(LineReaderBuilder.builder().terminal(terminal).build(), out, locale, CREDENTIALS)
+        return new ChoicePrompt(LineReaders.on(terminal), out, locale, CREDENTIALS)
                             .leaveLabel(MessageCatalogue.format(locale, LABEL, Map.of()));
     }
 
@@ -387,8 +390,8 @@ public final class CredentialsCommand implements Callable<Integer> {
         } catch (IOException _) {
             // a body-less 204 is fine
         }
-        out.println(MessageCatalogue.format(locale, STORED,
-                            Map.of(KEY, key, COUNT, dropped)));
+        out.println(OperatorStyle.done(MessageCatalogue.format(locale, STORED,
+                            Map.of(KEY, key, COUNT, dropped)), OperatorStyle.of(context)));
         out.flush();
         if (project != null && !project.isBlank()) {
             // A project's token is checked where its project work runs; the machine check is not it.
@@ -455,10 +458,10 @@ public final class CredentialsCommand implements Callable<Integer> {
                             && settings.consents().stream().anyMatch(c -> c.kind() == ConsentKind.VERIFY_PROVIDERS);
     }
 
-    private static void printRememberedConsent(PrintWriter out, String locale) {
-        out.println(Glyphs.CHECK + " " + MessageCatalogue.format(locale, "common.consent.remembered",
+    private void printRememberedConsent(PrintWriter out, String locale) {
+        out.println(OperatorStyle.done(MessageCatalogue.format(locale, "common.consent.remembered",
                             Map.of("action", MessageCatalogue.format(locale,
-                                                "common.consent.kind.verify_providers", Map.of()))));
+                                                "common.consent.kind.verify_providers", Map.of()))), OperatorStyle.of(context)));
         out.flush();
     }
 
@@ -487,16 +490,16 @@ public final class CredentialsCommand implements Callable<Integer> {
         return null;
     }
 
-    private static void printVerified(PrintWriter out, String locale, String key, Map<String, Object> reported) {
+    private void printVerified(PrintWriter out, String locale, String key, Map<String, Object> reported) {
         var plans = reported.get("plans") instanceof String text ? TerminalSanitizer.sanitizeLine(text) : "";
-        var line = new StringBuilder(Glyphs.CHECK + " ").append(MessageCatalogue.format(locale,
+        var line = new StringBuilder(MessageCatalogue.format(locale,
                             "onboard.settings.credential.verified", Map.of(KEY, key)));
         if (!plans.isBlank()) {
             line.append(' ').append(MessageCatalogue.format(locale,
                                 "onboard.settings.credential.plans_go_on",
                                 Map.of(COUNT, plans.split(",").length, "plans", plans)));
         }
-        out.println(line);
+        out.println(OperatorStyle.done(line.toString(), OperatorStyle.of(context)));
         out.flush();
     }
 
@@ -516,17 +519,17 @@ public final class CredentialsCommand implements Callable<Integer> {
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
 
-        @Parameters(index = "0", description = "Credential key")
+        @Parameters(index = "0", description = HelpTexts.CREDENTIAL_KEY)
         String key = "";
 
-        @Option(names = "--project", description = "Project scope")
+        @Option(names = "--project", description = HelpTexts.CREDENTIAL_PROJECT)
         @Nullable
         String project;
 
         @Option(names = {"-y", "--yes"}, description = "Store without the confirmation")
         boolean yes;
 
-        @Option(names = "--no-input", description = "Non-interactive run")
+        @Option(names = "--no-input", description = HelpTexts.NO_INPUT)
         boolean noInput;
 
         RotateCommand(OperatorContext context) {
@@ -560,21 +563,21 @@ public final class CredentialsCommand implements Callable<Integer> {
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
 
-        @Parameters(index = "0", description = "Credential key")
+        @Parameters(index = "0", description = HelpTexts.CREDENTIAL_KEY)
         String key = "";
 
         @Option(names = "--kind", description = "Kind of the token, e.g. fine-grained")
         @Nullable
         String kind;
 
-        @Option(names = "--project", description = "Project scope")
+        @Option(names = "--project", description = HelpTexts.CREDENTIAL_PROJECT)
         @Nullable
         String project;
 
         @Option(names = {"-y", "--yes"}, description = "Store without the confirmation")
         boolean yes;
 
-        @Option(names = "--no-input", description = "Non-interactive run")
+        @Option(names = "--no-input", description = HelpTexts.NO_INPUT)
         boolean noInput;
 
         SetCommand(OperatorContext context) {
@@ -610,7 +613,7 @@ public final class CredentialsCommand implements Callable<Integer> {
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
 
-        @Parameters(index = "0", description = "Credential key")
+        @Parameters(index = "0", description = HelpTexts.CREDENTIAL_KEY)
         String key = "";
 
         StatusCommand(OperatorContext context) {
@@ -643,13 +646,13 @@ public final class CredentialsCommand implements Callable<Integer> {
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
 
-        @Parameters(index = "0", description = "Credential key")
+        @Parameters(index = "0", description = HelpTexts.CREDENTIAL_KEY)
         String key = "";
 
         @Option(names = {"-y", "--yes"}, description = "Remove without the confirmation")
         boolean yes;
 
-        @Option(names = "--no-input", description = "Non-interactive run")
+        @Option(names = "--no-input", description = HelpTexts.NO_INPUT)
         boolean noInput;
 
         RemoveCommand(OperatorContext context) {
@@ -668,8 +671,8 @@ public final class CredentialsCommand implements Callable<Integer> {
             }
             var response = context.runtime(true).send(new HttpRequest("DELETE", path(key), Map.of(), new byte[0]));
             if (response.status() == 200 || response.status() == 204) {
-                out.println(MessageCatalogue.format(context.clientEnvironment().locale(),
-                                    REMOVED, Map.of(KEY, key)));
+                out.println(OperatorStyle.done(MessageCatalogue.format(context.clientEnvironment().locale(),
+                                    REMOVED, Map.of(KEY, key)), OperatorStyle.of(context)));
                 out.flush();
                 return 0;
             }
@@ -710,10 +713,10 @@ public final class CredentialsCommand implements Callable<Integer> {
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
 
-        @Parameters(index = "0", description = "Credential key")
+        @Parameters(index = "0", description = HelpTexts.CREDENTIAL_KEY)
         String key = "";
 
-        @Option(names = "--project", description = "Project scope")
+        @Option(names = "--project", description = HelpTexts.CREDENTIAL_PROJECT)
         @Nullable
         String project;
 
@@ -753,7 +756,7 @@ public final class CredentialsCommand implements Callable<Integer> {
         @Parameters(index = "0", description = "Target store: os or file")
         String store = "";
 
-        @Option(names = "--no-input", description = "Non-interactive run")
+        @Option(names = "--no-input", description = HelpTexts.NO_INPUT)
         boolean noInput;
 
         MigrateCommand(OperatorContext context) {

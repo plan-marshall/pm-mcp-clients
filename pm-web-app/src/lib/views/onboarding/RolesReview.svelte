@@ -4,6 +4,8 @@
     drafts: Record<string, { harness_id: string; model_id: string; effort: string }>;
     decisions: Record<string, 'accept' | 'reject'>;
     decidedOn: Record<string, string>;
+    /** The assignment the state reported when a row was edited by hand, per role. */
+    bases: Record<string, string>;
     editing: Record<string, boolean>;
     openAdvisory: Record<string, boolean>;
   }
@@ -14,13 +16,15 @@
    * A refused `roles.validate` returns to this screen as a fresh mount, and so does a back from the
    * validating screen: the edits live outside the component instance, so the hand-typed model ids,
    * the opened rows and the departure decisions survive it (PLAN-66 residue, D3). They are not
-   * cleared when the record act is sent — a refused record keeps them — only when a refreshed state
-   * no longer carries the role or changes its proposal.
+   * cleared when the record act is sent — a refused record keeps them. An edit that no longer fits
+   * the state is not deleted either: it is not read (see `decisionOf` and `liveDraft` below), and
+   * the next edit of the row writes over it.
    */
   export const roleEditSession: RoleEditSession = $state({
     drafts: {},
     decisions: {},
     decidedOn: {},
+    bases: {},
     editing: {},
     openAdvisory: {},
   });
@@ -30,6 +34,7 @@
     roleEditSession.drafts = {};
     roleEditSession.decisions = {};
     roleEditSession.decidedOn = {};
+    roleEditSession.bases = {};
     roleEditSession.editing = {};
     roleEditSession.openAdvisory = {};
   }
@@ -44,7 +49,8 @@
   import TextField from '../../components/TextField.svelte';
   import { hasMessage, t } from '../../i18n';
   import WizardFooter from '../../templates/WizardFooter.svelte';
-  import type { ScreenProps } from './screens';
+  import { listRole } from './listRole';
+  import { ownActOf, ownActReasonKey, type ScreenProps } from './screens';
   import { speechRoleOf } from './speech';
   import SpeechLine from './SpeechLine.svelte';
   import StateHeading from './StateHeading.svelte';
@@ -109,6 +115,9 @@
     return `onboard.roles.phase.${phase}`;
   }
 
+  /** The kinds the sentence over the rows counts beside the default, in the order it names them. */
+  const COUNTED = ['steward', 'accepted', 'changed', 'unmet'] as const;
+
   /** The effort levels a role can carry, and the words the catalogue has for them. */
   const EFFORTS: readonly string[] = ['low', 'medium', 'high'];
 
@@ -122,6 +131,9 @@
 
   const roles = $derived(view.arrayField<RoleRow>('roles'));
 
+  /** The models the catalogue allows, where the state serves them: a role is given one of them. */
+  const allowed = $derived(view.arrayField<{ harness_id?: string; model_id?: string }>('models'));
+
   /** The rows the operator opened for editing, kept outside the instance (see the module above). */
   const editing = roleEditSession.editing;
   /** The assignment the operator set per role. */
@@ -130,63 +142,52 @@
   const openAdvisory = roleEditSession.openAdvisory;
   /** The operator's decision on a departure, per role. */
   const decisions = roleEditSession.decisions;
-  /** The departure each decision was taken against, so a proposal that changes clears the decision. */
+  /** The departure each decision was taken against, so a proposal that changes drops the decision. */
   const decidedOn = roleEditSession.decidedOn;
+  /** The assignment each hand edit started from, so an edit the state has taken in is dropped. */
+  const bases = roleEditSession.bases;
 
-  // A refreshed proposal for the same role makes the decision and its draft stale: the row starts
-  // again from the proposal the state reports, and no stale assignment travels with the decision.
-  // A role the refresh no longer lists takes its edits with it, so a vanished role's decision is
-  // never recorded.
-  $effect(() => {
-    const present = new Set(roles.map((role) => role.role));
-    for (const key of Object.keys(decisions)) {
-      if (!present.has(key)) {
-        delete decisions[key];
-        delete decidedOn[key];
-      }
-    }
-    for (const key of Object.keys(drafts)) {
-      if (!present.has(key)) delete drafts[key];
-    }
-    for (const key of Object.keys(editing)) {
-      if (!present.has(key)) delete editing[key];
-    }
-    for (const key of Object.keys(openAdvisory)) {
-      if (!present.has(key)) delete openAdvisory[key];
-    }
-    for (const role of roles) {
-      const seen = decidedOn[role.role];
-      if (seen === undefined || seen === departureSnapshot(role)) continue;
-      delete decisions[role.role];
-      delete drafts[role.role];
-      delete decidedOn[role.role];
-    }
-    // An edit the refreshed state already carries is recorded: its draft is dropped, so a later
-    // visit to this screen in the same page does not resend it. A decision stays until its own
-    // proposal is gone or changed (above), so a successful record with a decision keeps the word it
-    // recorded until the row's proposal settles.
-    for (const role of roles) {
-      const draft = drafts[role.role];
-      if (!draft || decisions[role.role]) continue;
-      if (
-        draft.harness_id === (role.harness_id ?? '') &&
-        draft.model_id === (role.model_id ?? '') &&
-        draft.effort === (role.effort ?? '')
-      ) {
-        delete drafts[role.role];
-      }
-    }
-  });
-
-  /** @param role the role's id @returns the proposal the state reports, as the decision records it */
+  /** @param role the role @returns the proposal the state reports, as the decision records it */
   function departureSnapshot(role: RoleRow): string {
     return JSON.stringify(role.departure ?? null);
   }
 
-  /** @param role the role's id @returns the assignment the row shows: the operator's, else the runtime's */
+  /** @param role the role @returns the assignment the state reports, as a hand edit records it */
+  function assignmentSnapshot(role: RoleRow): string {
+    return JSON.stringify([role.harness_id ?? '', role.model_id ?? '', role.effort ?? '']);
+  }
+
+  /**
+   * The operator's decision on the departure the state reports now. A decision taken on another
+   * proposal for the same role does not hold: the row starts again from the proposal on screen.
+   *
+   * @param role the role
+   * @returns the decision, or `undefined` for none that holds
+   */
+  function decisionOf(role: RoleRow): 'accept' | 'reject' | undefined {
+    return decidedOn[role.role] === departureSnapshot(role) ? decisions[role.role] : undefined;
+  }
+
+  /**
+   * The operator's assignment for a row, where it still holds: one that goes with a decision holds
+   * as long as the decision does; one made by hand holds while the state reports the assignment it
+   * started from. An edit the state has taken in (the record went through, or the role was changed
+   * elsewhere) is therefore not read again and never resent.
+   *
+   * @param role the role
+   * @returns the assignment, or `undefined` where none holds
+   */
+  function liveDraft(role: RoleRow): Draft | undefined {
+    const draft = drafts[role.role];
+    if (!draft) return undefined;
+    if (decidedOn[role.role] !== undefined) return decisionOf(role) ? draft : undefined;
+    return bases[role.role] === assignmentSnapshot(role) ? draft : undefined;
+  }
+
+  /** @param role the role @returns the assignment the row shows: the operator's, else the runtime's */
   function draftOf(role: RoleRow): Draft {
     return (
-      drafts[role.role] ?? {
+      liveDraft(role) ?? {
         harness_id: role.harness_id ?? '',
         model_id: role.model_id ?? '',
         effort: role.effort ?? '',
@@ -194,7 +195,7 @@
     );
   }
 
-  /** @param role the role's id @returns whether no harness and model are assigned yet */
+  /** @param role the role @returns whether no harness and model are assigned yet */
   function isOpen(role: RoleRow): boolean {
     const draft = draftOf(role);
     return draft.harness_id === '' || draft.model_id === '';
@@ -203,7 +204,8 @@
   /**
    * Kinds of the origin word, one status label per row.
    *
-   * - `unmet` is an open role: no chosen model of the class it needs;
+   * - `unmet` is an open role: no harness or no model yet, whatever was chosen before, so the word
+   *   of the row and the count of the record act never disagree;
    * - `accepted` is the operator's acceptance of a steward's departure, unless the row was edited
    *   by hand afterwards; a rejected departure returns the row to the default unless edited;
    * - `changed` is the operator's own assignment;
@@ -214,16 +216,13 @@
    * @returns the kind the row's status label names
    */
   function originOf(role: RoleRow): string {
-    const decision = decisions[role.role];
+    const decision = decisionOf(role);
+    if (isOpen(role)) return 'unmet';
     if (isHandChanged(role)) return 'changed';
     if (decision === 'accept') return 'accepted';
     if (decision === 'reject') return 'default';
-    if (isOpen(role)) return 'unmet';
-    return role.origin === 'steward'
-      ? 'steward'
-      : role.origin === 'changed'
-        ? 'changed'
-        : 'default';
+    if (role.origin === 'steward') return 'steward';
+    return role.origin === 'changed' ? 'changed' : 'default';
   }
 
   /** @param kind the origin the row names @returns the tone its status label carries */
@@ -250,7 +249,40 @@
    * @param value the value to set
    */
   function setDraft(role: RoleRow, field: keyof Draft, value: string): void {
-    drafts[role.role] = { ...draftOf(role), [field]: value };
+    const next = { ...draftOf(role), [field]: value };
+    // Another harness has its own models: one it does not allow is not kept.
+    if (field === 'harness_id' && modelsServed && !allows(value, next.model_id)) next.model_id = '';
+    // A decision taken on another proposal does not hold; the edit starts from the state on screen.
+    if (!decisionOf(role)) {
+      delete decisions[role.role];
+      delete decidedOn[role.role];
+      bases[role.role] = assignmentSnapshot(role);
+    }
+    drafts[role.role] = next;
+  }
+
+  /** Whether the state serves the allowed models at all: without them a model id is typed. */
+  const modelsServed = $derived(allowed.length > 0);
+
+  /** @param harness a harness id @param model a model id @returns whether the catalogue allows it */
+  function allows(harness: string, model: string): boolean {
+    return allowed.some((entry) => entry.harness_id === harness && entry.model_id === model);
+  }
+
+  /**
+   * The models a row can be given: the ones the catalogue allows on the row's harness, and the
+   * row's own model where the catalogue does not list it, so a recorded value is shown as it is.
+   *
+   * @param role the role of the row
+   * @returns the options of its model
+   */
+  function modelOptions(role: RoleRow): SelectOption[] {
+    const draft = draftOf(role);
+    const ids = allowed
+      .filter((entry) => entry.harness_id === draft.harness_id && entry.model_id)
+      .map((entry) => entry.model_id as string);
+    if (draft.model_id !== '' && !ids.includes(draft.model_id)) ids.push(draft.model_id);
+    return ids.map((id) => ({ value: id, label: id }));
   }
 
   /** @param role the role's id @param decision the decision to take on its departure */
@@ -270,13 +302,18 @@
    * Opens or closes a row's edit, and moves the focus into its first field when it opens, so the
    * operator lands where they act instead of at the top of the page.
    *
+   * The field is reached through the row the act stands in, by reference: a selector written from
+   * the role's id would break on an id with a quote, and would lean on a test attribute.
+   *
    * @param role the role whose row is opened
+   * @param act the act that was pressed
    */
-  async function toggleEdit(role: RoleRow): Promise<void> {
+  async function toggleEdit(role: RoleRow, act: EventTarget | null): Promise<void> {
     editing[role.role] = !editing[role.role];
     if (!editing[role.role]) return;
+    const rowElement = act instanceof Element ? act.closest('li') : null;
     await tick();
-    document.querySelector<HTMLElement>(`[data-testid="role-harness-${role.role}"]`)?.focus();
+    rowElement?.querySelector<HTMLElement>('.roles-row__edit select')?.focus();
   }
 
   /** The harnesses a role can be assigned to, by their names. */
@@ -339,12 +376,30 @@
    * set last.
    */
   const changedRows = $derived(roles.filter(isHandChanged));
+  /** The rows whose departure the operator decided, of the roles the state lists now. */
+  const decidedRows = $derived(roles.filter((role) => decisionOf(role) !== undefined));
+
+  /**
+   * What the rows come to: how many run on the default, how many departures the steward proposes
+   * and how many were accepted, how many the operator changed, how many stand open.
+   */
+  const tally = $derived.by(() => {
+    const found = Object.fromEntries(['default', ...COUNTED].map((kind) => [kind, 0])) as Record<
+      'default' | (typeof COUNTED)[number],
+      number
+    >;
+    for (const role of roles) {
+      const kind = originOf(role);
+      if (kind in found) found[kind as keyof typeof found] += 1;
+    }
+    return found;
+  });
 
   /** @param role the role's id @returns the assignment the operator's decision settles on, if any */
   function decidedTarget(role: RoleRow): Draft | undefined {
-    const decision = decisions[role.role];
-    const target =
-      decision === 'accept' ? role.departure : decision === 'reject' ? role.default : undefined;
+    const decision = decisionOf(role);
+    if (!decision) return undefined;
+    const target = decision === 'accept' ? role.departure : role.default;
     if (!target) return undefined;
     return {
       harness_id: target.harness_id ?? role.harness_id ?? '',
@@ -398,16 +453,18 @@
     return `${harness} · ${model}${effort}`;
   }
 
-  /** @returns the link that records the assignment: the state's accept, its set, or its last link */
+  /** @returns the link that records the assignment: the state's accept, its set, or the preselected one */
   function recordLink() {
-    return view.linkBy('accept', 'set') ?? view.links[view.links.length - 1];
+    return ownActOf(view, 'accept', 'set');
   }
+
+  /** Why the record act cannot be sent, as a catalogue key. */
+  const notOffered = $derived(ownActReasonKey(view, 'accept', 'set'));
 
   /** The state's other links, beside the steward act and the record act, as the design draws them. */
   const otherLinks = $derived(
     view.links.filter(
-      (link) =>
-        link.id !== recordLink()?.id && link.id !== 'ask_steward' && link.id !== 'speech',
+      (link) => link.id !== recordLink()?.id && link.id !== 'ask_steward' && link.id !== 'speech',
     ),
   );
 
@@ -416,8 +473,12 @@
     const target = recordLink();
     if (!target) return;
     const body: Record<string, unknown> = {};
-    const departures = Object.entries(decisions).map(([role, decision]) => ({ role, decision }));
-    if (departures.length > 0) body.departures = departures;
+    if (decidedRows.length > 0) {
+      body.departures = decidedRows.map((role) => ({
+        role: role.role,
+        decision: decisionOf(role),
+      }));
+    }
     if (changedRows.length > 0) {
       body.roles = changedRows.map((role) => {
         const draft = draftOf(role);
@@ -448,8 +509,20 @@
   <div class="state-card__header">
     <StateHeading {view} />
     {#if view.state?.state === 'roles.review'}
-      <p class="state-card__summary">
-        {$t('onboard.roles.review.defaults', { count: roles.length })}
+      <p class="state-card__summary" data-testid="roles-counts">
+        {#if tally.default === roles.length}
+          {$t('onboard.roles.review.defaults', { count: roles.length })}
+        {:else}
+          {$t('onboard.roles.review.defaults_some', {
+            defaults: tally.default,
+            count: roles.length,
+          })}
+          {#each COUNTED as kind (kind)}
+            {#if tally[kind] > 0}
+              {$t(`onboard.roles.review.count.${kind}`, { count: tally[kind] })}{' '}
+            {/if}
+          {/each}
+        {/if}
       </p>
     {/if}
   </div>
@@ -458,7 +531,7 @@
     {#each groups as group (group.phase)}
       <section class="roles-group" data-testid={`roles-phase-${group.phase}`}>
         <h2 class="roles-group__title">{$t(group.title)}</h2>
-        <ul class="roles-group__list list-rows">
+        <ul class="roles-group__list list-rows" {...listRole}>
           {#each group.roles as role (role.role)}
             {@const kind = originOf(role)}
             <li class="roles-row list-row" data-testid={`role-row-${role.role}`}>
@@ -496,7 +569,7 @@
                     variant="secondary"
                     size="sm"
                     loading={view.busy}
-                    aria-pressed={decisions[role.role] === 'accept'}
+                    aria-pressed={decisionOf(role) === 'accept'}
                     onclick={() => decide(role, 'accept')}
                     data-testid={`role-departure-accept-${role.role}`}
                   >
@@ -506,7 +579,7 @@
                     variant="ghost"
                     size="sm"
                     loading={view.busy}
-                    aria-pressed={decisions[role.role] === 'reject'}
+                    aria-pressed={decisionOf(role) === 'reject'}
                     onclick={() => decide(role, 'reject')}
                     data-testid={`role-departure-reject-${role.role}`}
                   >
@@ -519,7 +592,8 @@
                   icon="act.edit"
                   aria-label={$t('onboard.roles.review.change_for', { role: role.role })}
                   title={$t('onboard.roles.review.change_for', { role: role.role })}
-                  onclick={() => void toggleEdit(role)}
+                  aria-expanded={editing[role.role] ?? false}
+                  onclick={(event: MouseEvent) => void toggleEdit(role, event.currentTarget)}
                   data-testid={`role-change-${role.role}`}
                 >
                   {$t('onboard.roles.review.change')}
@@ -528,7 +602,7 @@
                   <Button
                     variant="ghost"
                     size="sm"
-                    aria-pressed={openAdvisory[role.role] ?? false}
+                    aria-expanded={openAdvisory[role.role] ?? false}
                     aria-label={$t('onboard.roles.review.advisory_for', { role: role.role })}
                     title={$t('onboard.roles.review.advisory_for', { role: role.role })}
                     onclick={() => (openAdvisory[role.role] = !openAdvisory[role.role])}
@@ -549,13 +623,24 @@
                     testid={`role-harness-${role.role}`}
                     onchange={(value) => setDraft(role, 'harness_id', value)}
                   />
-                  <TextField
-                    label={$t('onboard.roles.review.model')}
-                    value={draftOf(role).model_id}
-                    mono
-                    testid={`role-model-${role.role}`}
-                    oninput={(event) => setDraft(role, 'model_id', event.currentTarget.value)}
-                  />
+                  {#if modelsServed}
+                    <SelectField
+                      label={$t('onboard.roles.review.model')}
+                      value={draftOf(role).model_id}
+                      options={modelOptions(role)}
+                      placeholder={$t('onboard.roles.review.choose_model')}
+                      testid={`role-model-${role.role}`}
+                      onchange={(value) => setDraft(role, 'model_id', value)}
+                    />
+                  {:else}
+                    <TextField
+                      label={$t('onboard.roles.review.model')}
+                      value={draftOf(role).model_id}
+                      mono
+                      testid={`role-model-${role.role}`}
+                      oninput={(event) => setDraft(role, 'model_id', event.currentTarget.value)}
+                    />
+                  {/if}
                   <SelectField
                     label={$t('onboard.roles.review.effort_field')}
                     value={draftOf(role).effort}
@@ -639,13 +724,14 @@
     <Button
       variant="primary"
       loading={view.busy}
-      disabled={openRoles.length > 0}
+      disabled={openRoles.length > 0 || notOffered !== undefined}
+      disabledReason={notOffered ? $t(notOffered) : undefined}
       onclick={record}
       data-testid="roles-record"
     >
       {#if openRoles.length > 0}
         {$t('onboard.roles.review.open_roles', { count: openRoles.length })}
-      {:else if changedRows.length > 0 || Object.keys(decisions).length > 0}
+      {:else if changedRows.length > 0 || decidedRows.length > 0}
         {$t('onboard.roles.review.save', { count: roles.length })}
       {:else}
         {$t('onboard.roles.review.action')}
@@ -663,7 +749,7 @@
 
   .roles-group__title {
     font-size: var(--text-sm);
-    font-weight: 600;
+    font-weight: var(--weight-semibold);
     color: var(--color-text-secondary);
     margin: 0 0 var(--space-2);
   }
@@ -697,7 +783,7 @@
   }
 
   .roles-row__role {
-    font-weight: 600;
+    font-weight: var(--weight-semibold);
     color: var(--color-text-primary);
   }
 

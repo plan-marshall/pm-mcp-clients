@@ -149,7 +149,7 @@ public final class LessonSourceCommand implements Callable<Integer> {
         @Spec
         CommandSpec spec = CommandSpec.create();
 
-        @Parameters(index = "0", arity = "0..1", description = "Lesson id")
+        @Parameters(index = "0", arity = "0..1", description = HelpTexts.LESSON_ID)
         @Nullable
         String lesson;
 
@@ -206,7 +206,7 @@ public final class LessonSourceCommand implements Callable<Integer> {
         @Spec
         CommandSpec spec = CommandSpec.create();
 
-        @Option(names = "--lesson", required = true, paramLabel = "<lesson_id>", description = "Lesson id")
+        @Option(names = "--lesson", required = true, paramLabel = "<lesson_id>", description = HelpTexts.LESSON_ID)
         String lesson = "";
 
         @Option(names = "--project", description = "Target project ID")

@@ -1,56 +1,111 @@
 <script lang="ts">
   import { t } from '../i18n';
   import Icon from './Icon.svelte';
+  import { MACHINE_STEP_COUNT, MACHINE_STEP_KEYS, UNSERVED_STEPS } from '../machineSteps';
 
   /**
    * The step bar of the onboarding.
    *
    * It shows where the run is and lets a done step be opened read-only: the bar never navigates
-   * ahead, and a done step is shown beside the current one, never re-run from here.
+   * ahead, and a done step is shown beside the current one, never re-run from here. One step is
+   * marked at most, the one the state belongs to; before the first step none is, and after the
+   * last one *Done* is.
    */
-  export let activeStep = 1; // 1 to 7, or 8 for done
-  export let completedSteps: number[] = [];
-  export let selectedStep: number | null = null;
-  export let summaries: Record<string, string> = {};
-
-  export let onSelectStep: (step: number) => void = () => {};
-
-  const steps = [
-    { num: 1, key: 'onboard.step.language' },
-    { num: 2, key: 'onboard.step.harnesses' },
-    { num: 3, key: 'onboard.step.models' },
-    { num: 4, key: 'onboard.step.roles' },
-    { num: 5, key: 'onboard.step.credentials' },
-    { num: 6, key: 'onboard.step.providers' },
-    { num: 7, key: 'onboard.step.plans' },
-  ];
-
-  function isDone(step: number): boolean {
-    return completedSteps.includes(step) || activeStep > step;
+  interface Props {
+    /** The step the state belongs to: 1 to 8, 9 for done, 0 before the first step. */
+    activeStep?: number;
+    /** The steps the runtime recorded as done. */
+    completedSteps?: number[];
+    /** The done step opened to read, or `null`. */
+    selectedStep?: number | null;
+    /** The recorded summary of each done step, keyed by step number. */
+    summaries?: Record<string, string>;
+    /** Opens a done step to read; `0` closes the open one. */
+    onSelectStep?: (step: number) => void;
+    /**
+     * The one step a later run from the settings shows: the bar then holds that step alone, with
+     * nothing to open and no *Done* (`machine-settings.adoc`, The Aspects). `null` for the first run.
+     */
+    only?: number | null;
   }
 
+  let {
+    activeStep = 1,
+    completedSteps = [],
+    selectedStep = null,
+    summaries = {},
+    onSelectStep = () => {},
+    only = null,
+  }: Props = $props();
+
+  /** The steps of the first run; one nothing serves is shown and never opened. */
+  const allSteps = MACHINE_STEP_KEYS.map((key, index) => ({
+    num: index + 1,
+    key: `onboard.step.${key}`,
+    opens: !UNSERVED_STEPS.has(index + 1),
+  }));
+
+  /** The steps the bar shows: all of the first run, or the one of a later run. */
+  const steps = $derived(only === null ? allSteps : allSteps.filter((step) => step.num === only));
+
+  /** The last step the runtime recorded as done; `0` where it recorded none. */
+  const lastRecorded = $derived(Math.max(0, ...completedSteps));
+
+  /**
+   * The steps the run has passed, by number: recorded as done, or before the active one. A step
+   * nothing serves is never recorded: it is passed as soon as a later step is done, so that it
+   * does not stand unticked between ticked neighbours in a state of no step.
+   */
+  const doneSteps = $derived(
+    new Set(
+      allSteps
+        .filter(
+          (step) =>
+            completedSteps.includes(step.num) ||
+            activeStep > step.num ||
+            (!step.opens && lastRecorded > step.num),
+        )
+        .map((step) => step.num),
+    ),
+  );
+
+  /** The name of the landmark: the setup for the first run, the settings' aspect for a later one. */
+  const barName = $derived(
+    only === null || steps.length === 0
+      ? $t('onboard.frame.title')
+      : $t('web.onboard.steps.later_run', { name: $t(steps[0].key) }),
+  );
+
+  /** Whether every step is taken: the bar then marks *Done*. */
+  const allDone = $derived(activeStep > MACHINE_STEP_COUNT);
+
   function select(step: number): void {
-    if (!isDone(step)) return;
+    if (!doneSteps.has(step)) return;
     onSelectStep(selectedStep === step ? 0 : step);
   }
 </script>
 
-<nav class="step-bar" aria-label={$t('onboard.frame.title')}>
+<nav class="step-bar" aria-label={barName}>
   <ol class="step-bar__list">
-    {#each steps as step}
-      {@const done = isDone(step.num)}
+    {#each steps as step (step.num)}
+      {@const done = doneSteps.has(step.num)}
       <li
-        class="step-bar__item"
-        class:step-bar__item--active={activeStep === step.num}
-        class:step-bar__item--done={done}
-        class:step-bar__item--selected={selectedStep === step.num}
+        class={[
+          'step-bar__item',
+          {
+            'step-bar__item--active': activeStep === step.num,
+            'step-bar__item--done': done,
+            'step-bar__item--selected': selectedStep === step.num,
+          },
+        ]}
+        aria-current={activeStep === step.num ? 'step' : undefined}
       >
-        {#if done}
+        {#if done && step.opens && only === null}
           <button
             type="button"
             class="step-bar__button"
             aria-pressed={selectedStep === step.num}
-            aria-label={$t('onboard.completed.show_step', { step: step.num })}
+            aria-label={$t('onboard.completed.show_step', { step: step.num, name: $t(step.key) })}
             onclick={() => select(step.num)}
             data-testid={`step-button-${step.num}`}
           >
@@ -61,30 +116,40 @@
           </button>
         {:else}
           <span class="step-bar__static">
-            <span class="step-bar__indicator" aria-hidden="true">{step.num}</span>
+            <span class="step-bar__indicator" aria-hidden="true"
+              >{#if done && only === null}<Icon
+                  name="state.check"
+                  size={16}
+                />{:else}{step.num}{/if}</span
+            >
             <span class="step-bar__label">{$t(step.key)}</span>
+            {#if done && only === null}
+              <span class="sr-only">{$t('web.onboard.step.passed')}</span>
+            {/if}
           </span>
         {/if}
       </li>
     {/each}
-    <li class="step-bar__item" class:step-bar__item--done={activeStep > 7}>
-      <span class="step-bar__static">
-        <span class="step-bar__indicator" aria-hidden="true">
-          {#if activeStep > 7}<Icon name="state.check" size={16} />{:else}<Icon
-              name="state.dot"
-              size={16}
-            />{/if}
+    {#if only === null}
+      <li
+        class={['step-bar__item', { 'step-bar__item--active': allDone }]}
+        aria-current={allDone ? 'step' : undefined}
+      >
+        <span class="step-bar__static">
+          <span class="step-bar__indicator" aria-hidden="true">
+            <Icon name={allDone ? 'state.check' : 'state.dot'} size={16} />
+          </span>
+          <span class="step-bar__label">{$t('onboard.step.done')}</span>
         </span>
-        <span class="step-bar__label">{$t('onboard.step.done')}</span>
-      </span>
-    </li>
+      </li>
+    {/if}
   </ol>
 
   {#if selectedStep && summaries[String(selectedStep)]}
     <div class="step-summary" data-testid="step-summary">
       <div class="step-summary__head">
         <h2 class="step-summary__title">
-          {$t(steps[selectedStep - 1]?.key ?? 'onboard.step.done')}
+          {$t(allSteps[selectedStep - 1]?.key ?? 'onboard.step.done')}
         </h2>
         <button
           type="button"
@@ -225,6 +290,19 @@
 
     .step-bar__label {
       font-size: var(--text-xs);
+    }
+
+    /* A finger needs 2.75rem in both directions; the text and the mark keep their size. */
+    .step-bar__button,
+    .step-summary__close {
+      min-block-size: 2.75rem;
+      min-inline-size: 2.75rem;
+    }
+
+    .step-summary__close {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
     }
   }
 </style>

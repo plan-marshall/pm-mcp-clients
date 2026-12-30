@@ -25,7 +25,6 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Predicate;
 import org.jline.reader.LineReader;
-import org.jline.reader.LineReaderBuilder;
 import org.jline.terminal.Terminal;
 import org.jspecify.annotations.Nullable;
 
@@ -37,6 +36,7 @@ import de.planmarshall.api.project.ProjectExplorer;
 import de.planmarshall.api.project.ProjectReadiness;
 import de.planmarshall.api.resource.ApiErrorCode;
 import de.planmarshall.operator.dialogue.ChoicePrompt;
+import de.planmarshall.operator.dialogue.LineReaders;
 import de.planmarshall.operator.dialogue.PromptKeys;
 import de.planmarshall.operator.overview.OverviewFormatting;
 
@@ -411,11 +411,11 @@ public final class ProjectSelector {
         out.println(MessageCatalogue.format(locale, "operator.plan.select.title", Map.of()));
         for (int index = 0; index < plans.size(); index++) {
             var plan = plans.get(index);
-            out.printf("  %d) %-20s %-24s %s %s%n", index + 1,
-                                OutputSafety.stripControlSequences(plan.project()),
-                                OutputSafety.stripControlSequences(plan.id()),
-                                OutputSafety.stripControlSequences(plan.phase()),
-                                OutputSafety.stripControlSequences(plan.state()));
+            out.println("  " + (index + 1) + ") "
+                                + AsciiOutput.pad(out, OutputSafety.stripControlSequences(plan.project()), 20) + " "
+                                + AsciiOutput.pad(out, OutputSafety.stripControlSequences(plan.id()), 24) + " "
+                                + OutputSafety.stripControlSequences(plan.phase()) + " "
+                                + OutputSafety.stripControlSequences(plan.state()));
         }
         out.flush();
     }
@@ -432,7 +432,7 @@ public final class ProjectSelector {
                 err.flush();
                 return new PlanDecision(null, false, NEEDS_INPUT_CODE);
             }
-            active = LineReaderBuilder.builder().terminal(terminal).build();
+            active = LineReaders.on(terminal);
         }
         try {
             return readPlanDecision(active, context, err, locale, plans);
@@ -668,10 +668,10 @@ public final class ProjectSelector {
         out.println(MessageCatalogue.format(locale, "operator.projects.select.title", Map.of()));
         for (int index = 0; index < projects.size(); index++) {
             var project = projects.get(index);
-            out.printf("  %d) %-28s %s%n", index + 1,
-                                OverviewFormatting.marked(project.mark(),
-                                                    OutputSafety.stripControlSequences(project.projectId())),
-                                readiness(locale, project));
+            out.println("  " + (index + 1) + ") "
+                                + AsciiOutput.pad(out, OverviewFormatting.marked(project.mark(),
+                                OutputSafety.stripControlSequences(project.projectId())), 28)
+                                + " " + readiness(locale, project));
         }
         out.flush();
     }
@@ -710,7 +710,7 @@ public final class ProjectSelector {
             return Decision.noInput();
         }
         try {
-            return choose(LineReaderBuilder.builder().terminal(terminal).build(), context, err, locale, projects);
+            return choose(LineReaders.on(terminal), context, err, locale, projects);
         } finally {
             // A terminal lent by the console is not this selector's to close.
             if (context.ownsTerminal(terminal)) {

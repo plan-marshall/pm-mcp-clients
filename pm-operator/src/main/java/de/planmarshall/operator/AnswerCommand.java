@@ -27,7 +27,6 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 import org.jline.reader.EndOfFileException;
 import org.jline.reader.LineReader;
-import org.jline.reader.LineReaderBuilder;
 import org.jline.reader.UserInterruptException;
 import org.jline.terminal.Terminal;
 import org.jspecify.annotations.Nullable;
@@ -57,6 +56,7 @@ import de.planmarshall.api.runtime.RuntimeClient;
 import de.planmarshall.api.runtime.RuntimeUnavailableException;
 import de.planmarshall.api.runtime.UnauthorizedException;
 import de.planmarshall.operator.actions.WorkActionsClient;
+import de.planmarshall.operator.dialogue.LineReaders;
 import de.planmarshall.operator.dialogue.PromptKeys;
 import de.planmarshall.operator.dialogue.PromptWrap;
 import de.planmarshall.operator.tui.Glyphs;
@@ -198,7 +198,7 @@ public final class AnswerCommand implements Callable<Integer> {
     @Parameters(index = "0", description = "Question ID (e.g. Q-007 or WR-2)")
     String questionId = "";
 
-    @Parameters(index = "1", arity = "0..1", description = "Option chosen")
+    @Parameters(index = "1", arity = "0..1", description = "The option to choose, by its letter or number in the question")
     @Nullable
     String option;
 
@@ -214,7 +214,7 @@ public final class AnswerCommand implements Callable<Integer> {
     @Nullable
     String reason;
 
-    @Option(names = "--action", description = "Action (answer, waive, decline, withdraw)")
+    @Option(names = "--action", description = "What to do with the question: answer, waive, decline or withdraw")
     @Nullable
     String action;
 
@@ -225,7 +225,7 @@ public final class AnswerCommand implements Callable<Integer> {
     @Option(names = {"-i", "--interactive"}, description = "Interactive prompt mode")
     boolean interactive;
 
-    @Option(names = "--no-input", description = "Non-interactive mode")
+    @Option(names = "--no-input", description = HelpTexts.NO_INPUT)
     boolean noInput;
 
     AnswerCommand(OperatorContext context) {
@@ -1255,7 +1255,7 @@ public final class AnswerCommand implements Callable<Integer> {
             terminal = opened;
             openDecision = envelope;
             chatSent = false;
-            var reader = LineReaderBuilder.builder().terminal(opened).build();
+            var reader = LineReaders.on(opened);
             var session = new DialogueSession(runtime, out, reader, locale, context.environment());
             if (envelope.isWaiver()) {
                 return runInteractiveWaiver(session, envelope);
@@ -2478,14 +2478,20 @@ public final class AnswerCommand implements Callable<Integer> {
         return ascii ? Glyphs.ascii(Glyphs.ARROW_LEFT) : Glyphs.ARROW_LEFT;
     }
 
-    /** What an option trades, or what follows from it where it carries no trade-off; empty where neither is said. */
-    private static String optionDetail(DecisionOption option, String locale) {
+    /**
+     * What an option trades and what follows from it, in that order: each is shown where the decision
+     * carries it, and its place is left out where it does not ({@code shared/decisions.adoc}).
+     */
+    private static List<String> optionDetail(DecisionOption option, String locale) {
+        var details = new ArrayList<String>();
         if (notBlank(option.tradeoffDescription())) {
-            return TerminalSanitizer.sanitizeLine(option.tradeoffDescription());
+            details.add(TerminalSanitizer.sanitizeLine(option.tradeoffDescription()));
         }
-        return notBlank(option.consequences())
-                            ? MessageCatalogue.format(locale, FOLLOWS_KEY,
-                            Map.of(CONSEQUENCE_PARAM, TerminalSanitizer.sanitizeLine(option.consequences()))) : "";
+        if (notBlank(option.consequences())) {
+            details.add(MessageCatalogue.format(locale, FOLLOWS_KEY,
+                                Map.of(CONSEQUENCE_PARAM, TerminalSanitizer.sanitizeLine(option.consequences()))));
+        }
+        return details;
     }
 
     /** The label of an option, with the edit mark where it is the answer the part already has. */
@@ -3121,13 +3127,15 @@ public final class AnswerCommand implements Callable<Integer> {
                             : Map.of(REVISION_KEY, envelope.revision(), NOTE_KEY, note));
     }
 
-    private static void printNoneFitsDone(PrintWriter out, DecisionEnvelope envelope, String locale) {
-        out.println(MessageCatalogue.format(locale, "operator.decision.none_fits_done", Map.of(
+    private void printNoneFitsDone(PrintWriter out, DecisionEnvelope envelope, String locale) {
+        // The dialogue's writer removes every sequence, the mark's own too: the text is sanitized here,
+        // and the painted line goes to the writer behind it.
+        var line = TerminalSanitizer.sanitizeLine(MessageCatalogue.format(locale, "operator.decision.none_fits_done", Map.of(
                             ID_KEY, envelope.id(),
                             SCOPE_KEY, scopeSelector(envelope),
                             PROJECT_KEY, projectNoun(envelope, locale)
         )));
-        out.flush();
+        painted(out, OperatorStyle.done(line, OperatorStyle.of(context)));
     }
 
     /**

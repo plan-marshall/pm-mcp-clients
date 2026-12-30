@@ -44,6 +44,7 @@ import org.jline.reader.impl.LineReaderImpl;
 import org.jline.terminal.impl.DumbTerminal;
 
 import de.planmarshall.api.http.SseEvent;
+import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.testsupport.FakeRuntimeServer;
 import de.planmarshall.api.testsupport.RuntimeFixture;
@@ -210,7 +211,7 @@ class PmConsoleTest {
     @Test
     @DisplayName("help names the design's verbs, the designer line once, and one verb's own usage")
     void helpFollowsTheDesign() throws Exception {
-        var output = executeConsole("en_US.UTF-8", "help", "help plan", "help nosuch", "exit");
+        var output = TestText.plain(executeConsole("en_US.UTF-8", "help", "help plan", "help nosuch", "exit"));
 
         assertAll(
                             () -> assertEquals(1,
@@ -238,7 +239,7 @@ class PmConsoleTest {
     @Test
     @DisplayName("help prints a verb's own usage in German, and the designer line once")
     void helpFollowsTheDesignInGerman() throws Exception {
-        var output = executeConsole("de_DE.UTF-8", "help", "help plan", "help nosuch", "exit");
+        var output = TestText.plain(executeConsole("de_DE.UTF-8", "help", "help plan", "help nosuch", "exit"));
 
         assertAll(
                             () -> assertEquals(1,
@@ -373,18 +374,18 @@ class PmConsoleTest {
                                                 "help names every registered verb, got: "
                                                                     + helpVerbs(output, "without the program name",
                                                                     "help <verb> shows")),
-                            () -> assertTrue(output.contains("Usage: pm-operator status"), "Should show help for status"),
+                            () -> assertTrue(TestText.plain(output).contains("Usage: pm-operator status"), "Should show help for status"),
                             () -> assertTrue(output.contains("fix-relay  execute  running  " + title), "Should list running plan"),
                             () -> assertTrue(output.contains("fix-relay · execute · running"), "Should show plan details"),
                             () -> assertTrue(output.contains("storage-v2 · epic · running"), () -> "Should show epic details, but was:\n" + output),
                             () -> assertTrue(output.contains("  Q-007  plan "), () -> "Should show questions, but was:\n" + output),
-                            () -> assertTrue(output.contains("✓ Q-007 answered: " + second + ".") || output.contains("✓ Q-007 beantwortet: " + second + "."), () -> "Should answer question, but was:\n" + output),
+                            () -> assertTrue(TestText.plain(output).contains("✓ Q-007 answered: " + second + ".") || TestText.plain(output).contains("✓ Q-007 beantwortet: " + second + "."), () -> "Should answer question, but was:\n" + output),
                             // The terminal of this test takes no clipboard sequence: the command is printed
                             // and the line claims no copy.
                             () -> assertTrue(output.contains("ssh -L 7420:127.0.0.1:7420 "), "Should print the ssh command"),
                             () -> assertTrue(output.contains("– Not copied: this terminal takes no clipboard sequence."),
                                                 "Should say that nothing was copied"),
-                            () -> assertTrue(output.contains("✓ New code: NEW-CODE1"), "Should issue new pairing code")
+                            () -> assertTrue(TestText.plain(output).contains("✓ New code: NEW-CODE1"), "Should issue new pairing code")
         );
     }
 
@@ -492,7 +493,7 @@ class PmConsoleTest {
                             Map.of("device_id", "dev-1", "label", "Firefox on mbp-oliver"), reader);
 
         var output = TestText.plain(outStream.toString(StandardCharsets.UTF_8));
-        assertTrue(output.contains("✓ Paired: Firefox on mbp-oliver"), "output: " + output);
+        assertTrue(TestText.plain(output).contains("✓ Paired: Firefox on mbp-oliver"), "output: " + output);
         assertTrue(output.contains("FRESH-CODE"), "output: " + output);
     }
 
@@ -515,7 +516,7 @@ class PmConsoleTest {
         var output = TestText.plain(outStream.toString(StandardCharsets.UTF_8));
         var unknown = MessageCatalogue.format("en", "common.unknown", Map.of());
         assertAll(
-                            () -> assertTrue(output.contains("✓ Paired: " + unknown), output),
+                            () -> assertTrue(TestText.plain(output).contains("✓ Paired: " + unknown), output),
                             () -> assertFalse(output.contains("Paired: local"), output),
                             () -> assertTrue(output.contains(
                                                 "✗ Failed to issue a fresh pairing code: the runtime issued no code"), output)
@@ -994,6 +995,26 @@ class PmConsoleTest {
                             () -> assertEquals(1, renamed.size(), server.requests().toString()),
                             () -> assertTrue(renamed.getFirst().bodyText().contains("\"label\":\"" + label + "\""),
                                                 renamed.getFirst().bodyText()));
+    }
+
+    @ParameterizedTest(name = "[{0}]")
+    @ValueSource(strings = {"C:\\temp\\%s", "%s!!", "%s!$"})
+    @DisplayName("a line with a backslash or an exclamation mark reaches the verb as it was typed")
+    void typedLineReachesTheVerbUnchanged(String pattern) throws Exception {
+        var server = serveOnboarded();
+        var label = pattern.formatted(Generators.letterStrings(3, 8).next());
+        var outStream = new ByteArrayOutputStream();
+
+        new PmConsole(consoleContext("status\nweb devices rename dev-1 " + label + "\nexit\n", outStream)).run();
+
+        var renamed = new ArrayList<Object>();
+        for (var recorded : server.requests()) {
+            if ("PUT".equals(recorded.method()) && "/api/v1/web/devices/dev-1".equals(recorded.target())
+                                && JsonTree.parse(recorded.bodyText()) instanceof Map<?, ?> body) {
+                renamed.add(body.get("label"));
+            }
+        }
+        assertEquals(List.of(label), renamed, outStream.toString(StandardCharsets.UTF_8));
     }
 
     @Test

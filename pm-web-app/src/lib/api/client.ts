@@ -901,10 +901,25 @@ export interface FindPage {
   matches: FindMatch[];
 }
 
+/** One link of a state's operator envelope, in the order the runtime offers them. */
+export interface OperatorLink {
+  id?: string;
+  rel?: string;
+  /** Whether the runtime marks the link as the one to take by default. */
+  preselected?: boolean;
+}
+
+/** The operator envelope of a state: what kind of state it is, and the links it offers. */
+export interface OperatorEnvelope {
+  state?: { state_id?: string; kind?: string };
+  links?: OperatorLink[];
+}
+
 export interface StateRepresentation {
   scope?: string;
   state?: string;
   summary?: string;
+  operator?: OperatorEnvelope;
   links?: Record<string, HypermediaLink | string>;
   _links?: Record<string, HypermediaLink | string>;
   [key: string]: unknown;
@@ -1780,10 +1795,18 @@ export interface OnboardingState {
   scope?: string;
   state?: string;
   summary?: string;
+  /**
+   * The number of the last step that is done, counted as the design numbers the steps: 1 to 8,
+   * the ecosystems being step 2 (`onboarding.adoc`, Step bar).
+   */
   completed_steps?: number;
   auto?: boolean;
   links?: Record<string, OnboardingLink>;
-  /** The recorded summary of each done step, keyed by step number (1 to 7). */
+  operator?: OperatorEnvelope;
+  /**
+   * The recorded summary of each done step, keyed by the design's step number (1 to 8); a step
+   * nothing was recorded for has no member.
+   */
   step_summaries?: Record<string, string>;
   /** The enrolled harnesses, with the name the model screens group by. */
   harnesses?: Array<Record<string, unknown>>;
@@ -1818,6 +1841,7 @@ export interface SpeechRole {
 
 export interface MachineSettingsAspectSummary {
   aspect: string;
+  /** The design's number of the aspect's step, 1 to 8 (`onboarding.adoc`, Step bar). */
   step: number;
   summary: string;
   current?: string;
@@ -2184,6 +2208,8 @@ export interface StagedPlanRecord {
   expected_surface: string[];
   dependencies: string[];
   status: string;
+  /** The chat that changed the staged plan: the wire's `origin` (`{kind, chat_id, turn_id}`). */
+  origin?: { chat_id: string; turn_id: string } | null;
 }
 
 export interface WorkstreamRecord {
@@ -2544,6 +2570,41 @@ function httpError(message: string, status: number): Error {
   const error = new Error(message) as Error & { status?: number };
   error.status = status;
   return error;
+}
+
+/**
+ * @param refusal the body of a refused request
+ * @param status the response status
+ * @returns the failure of that refusal, with its status, its detail and its body
+ */
+function refusalError(refusal: { error?: string; message?: unknown }, status: number): Error {
+  const failure = httpError(refusal.error || `HTTP ${status}`, status) as Error & {
+    detail?: unknown;
+    body?: unknown;
+  };
+  // The runtime's refusal carries its finding key in the body's `message`; the chat keeps it so a
+  // refused accept can put the finding under the proposal (`chat.adoc#notices`).
+  failure.detail = refusal.message;
+  // A refusal can carry members of its own beside the code, as the pair in use does with its
+  // holder and the free pairs: the body stays with the failure for the reader that knows them.
+  failure.body = refusal;
+  return failure;
+}
+
+/**
+ * Whether the body of a `409` is the record of a change and no refusal: it says whether the change
+ * met a conflict, or it is the pair in use of an identity mark, which the step's screen reads off
+ * the answer.
+ *
+ * @param body the body of the answer
+ * @returns `true` for a record the caller reads as its answer
+ */
+function isChangeRecord(body: unknown): boolean {
+  if (typeof body !== 'object' || body === null) return false;
+  return (
+    typeof (body as { conflict?: unknown }).conflict === 'boolean' ||
+    identityMarkRefusalIn(body) !== null
+  );
 }
 
 /**
@@ -3422,7 +3483,10 @@ export class ApiClient {
   }
 
   public async getMessages(locale: string, area = 'all'): Promise<Record<string, string>> {
-    return this.request<Record<string, string>>('GET', `/api/v1/messages/${locale}/${area}`);
+    return this.request<Record<string, string>>(
+      'GET',
+      `/api/v1/messages/${encodeURIComponent(locale)}/${encodeURIComponent(area)}`,
+    );
   }
 
   public async getStatus(signal?: AbortSignal): Promise<StatusResponse> {
@@ -3585,7 +3649,9 @@ export class ApiClient {
    * Applies one of the entry's acts, such as adding a source or continuing to the ready step.
    *
    * The act's id is part of the runtime's contract (`add_description`, `remove:{source}`,
-   * `documents_mode:copy`, `choose:{recipe}`, `chat`, `create`); it is sent verbatim.
+   * `documents_mode:copy`, `choose:{recipe}`, `chat`, `create`). It is one segment of the path: an
+   * id of project content in it is encoded, and the colon that parts the act from its id, a path
+   * character, stays as the contract writes it.
    *
    * @param entryId the entry's id
    * @param act the act's link id
@@ -3597,9 +3663,10 @@ export class ApiClient {
     act: string,
     body: Record<string, unknown> = {},
   ): Promise<StartStateResource> {
+    const link = encodeURIComponent(act).replaceAll('%3A', ':');
     return this.request<StartStateResource>(
       'POST',
-      `/api/v1/entries/${encodeURIComponent(entryId)}/links/${act}`,
+      `/api/v1/entries/${encodeURIComponent(entryId)}/links/${link}`,
       body,
     );
   }
@@ -4581,18 +4648,7 @@ export class ApiClient {
     }
 
     if (!res.ok) {
-      const err = await this.readRefusal(res, signal, deadline);
-      const failure = httpError(err.error || `HTTP ${res.status}`, res.status) as Error & {
-        detail?: unknown;
-        body?: unknown;
-      };
-      // The runtime's refusal carries its finding key in the body's `message`; the chat keeps it so a
-      // refused accept can put the finding under the proposal (`chat.adoc#notices`).
-      failure.detail = err.message;
-      // A refusal can carry members of its own beside the code, as the pair in use does with its
-      // holder and the free pairs: the body stays with the failure for the reader that knows them.
-      failure.body = err;
-      throw failure;
+      throw refusalError(await this.readRefusal(res, signal, deadline), res.status);
     }
 
     this.onOnlineCallback?.();
@@ -4861,6 +4917,16 @@ export class ApiClient {
     });
   }
 
+  /**
+   * Sends a change whose `409` can be an answer: the record of a change another client made first
+   * (or of one that came too late), or the pair in use of an identity mark. Every other refusal,
+   * also one answered with `409`, fails as it does in {@link exchange}, with its status and body.
+   *
+   * @param method the HTTP method
+   * @param path the request path
+   * @param body the JSON body
+   * @returns the answer, or the record the runtime refused the change with
+   */
   private async requestWithConflict<T>(method: string, path: string, body: unknown): Promise<T> {
     const secret = this.getSecret();
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
@@ -4883,12 +4949,16 @@ export class ApiClient {
       // As in `request`: only a 401 to a request that carried a secret is auth loss.
       this.failUnauthorized(secret);
     }
-    if (res.status === 409 || res.ok) {
+    if (res.ok) {
       this.onOnlineCallback?.();
       return this.readBody<T>(res, undefined, deadline);
     }
-    const err = await this.readRefusal(res, undefined, deadline);
-    throw new Error(err.error || `HTTP ${res.status}`);
+    const refusal = await this.readRefusal(res, undefined, deadline);
+    if (res.status === 409 && isChangeRecord(refusal)) {
+      this.onOnlineCallback?.();
+      return refusal as T;
+    }
+    throw refusalError(refusal, res.status);
   }
 
   /**

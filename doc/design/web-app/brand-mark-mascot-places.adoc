@@ -221,6 +221,7 @@ These places keep their icon, or their one plain sentence.
 |Decisions, above the list |`DecisionView`, `ErrorState` |Stands above data that is still shown.
 |Adopting an epic: the form |`EpicAdoptView`, `ErrorState` |Belongs to a form.
 |An epic's decomposition: an act failed |`EpicDecompositionView`, `ErrorState` |Stands above data that is still shown.
+|An epic's decomposition: reading the draft again failed |`EpicDecompositionView`, `ErrorState` |Stands above the draft and beside its chat, which are still shown; only an epic that is gone takes the page.
 |An epic's decomposition: a dialogue |`EpicDecompositionView`, `ErrorState` |Inside a panel or a dialogue.
 |Epic: one part beside its data |`EpicView`, `ErrorState` |One section of a page that is shown.
 |Running work: the list of projects |`OverviewView`, `ErrorState` |A list column; the work beside it is shown.

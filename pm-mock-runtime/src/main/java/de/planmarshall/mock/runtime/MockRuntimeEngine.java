@@ -210,6 +210,7 @@ import de.planmarshall.api.speech.SpeechRole;
 import de.planmarshall.api.start.ConfinedRoot;
 import de.planmarshall.api.start.EntryKind;
 import de.planmarshall.api.start.EntryOpenRequest;
+import de.planmarshall.api.start.EntryResource;
 import de.planmarshall.api.start.IntakeDraft;
 import de.planmarshall.api.start.PlanStartResult;
 import de.planmarshall.api.start.RecipeParameter;
@@ -217,6 +218,8 @@ import de.planmarshall.api.start.RecipeRef;
 import de.planmarshall.api.start.SourceInput;
 import de.planmarshall.api.start.StartEpicRequest;
 import de.planmarshall.api.start.StartPlanRequest;
+import de.planmarshall.api.start.StartState;
+import de.planmarshall.api.start.StartStateResource;
 import de.planmarshall.api.system.CleanupDecidedEvent;
 import de.planmarshall.api.system.CleanupDurations;
 import de.planmarshall.api.system.CleanupItemEntry;
@@ -432,6 +435,12 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private static final String KEY_ID = "id";
     private static final String KEY_KIND = "kind";
     private static final String KEY_PROVIDER = "provider";
+    private static final String KEY_PROVIDER_ID = "provider_id";
+    private static final String KEY_PROVIDERS = "providers";
+    private static final String KEY_TOKEN_STORED = "token_stored";
+    private static final String STATE_PROVIDERS_SELECT = "providers.select";
+    private static final String STATE_PROVIDERS_CREDENTIALS = "providers.credentials";
+    private static final String STATE_SONAR_KEY = "sonar.key";
     private static final String KEY_TOKEN_PATH = "token_path";
     private static final String KEY_EXPIRES_IN_DAYS = "expires_in_days";
     private static final String KEY_EXPIRED = "expired";
@@ -463,6 +472,14 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private static final String SOURCE_TERMINAL = "terminal";
     private static final String KEY_READY = "ready";
     private static final String KEY_ASPECTS = "aspects";
+    /** The member of an aspect that carries the figures and names its value is written from. */
+    private static final String KEY_ASPECT_VALUES = "values";
+    private static final String KEY_ASPECT_ACTS = "acts";
+    private static final String STATE_SETTINGS_CHOOSE = "settings.choose";
+    private static final String ACT_STEWARD = "steward";
+    private static final String LINK_RECONFIGURE_STEWARD = "reconfigure:" + ACT_STEWARD;
+    private static final String KEY_VALUE_NAME = "name";
+    private static final String STORE_NAME_KEYCHAIN = "macOS Keychain";
     private static final String CONST_GITHUB_PM_PREFIX = "https://github.com/plan-marshall/";
     private static final String CONST_TIME_10_14 = "2026-10-14T10:00:00Z";
     private static final String CONST_PROJECTS = "projects";
@@ -609,7 +626,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     /** When the mock reminds of a postponed cleanup again. */
     private static final String CLEANUP_REMIND_AT = "2026-10-19T03:00:00Z";
     /** The steps of the machine's onboarding, the {@code of} of its {@code progress.changed}. */
-    private static final int ONBOARDING_STEPS = 7;
+    private static final int ONBOARDING_STEPS = OnboardingAspect.FIRST_RUN_STEPS;
     private static final Map<String, Object> MACHINE_SCOPE = new EventScope(EventScopeKind.MACHINE, null, null).toMap();
     /** The status of a project onboarding the operator abandoned. */
     private static final String STATUS_ABANDONED = "abandoned";
@@ -825,6 +842,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private final Map<MockEventStream, ReplayPlan> replayPlans = new ConcurrentHashMap<>();
     /** The current state's own scheduled events and its auto transition; guarded by the engine monitor. */
     private final List<ScheduledFuture<?>> pendingTasks = new ArrayList<>();
+    /** Whether the jump that is entering a state holds its auto transition; guarded by the engine monitor. */
+    private boolean autoMoveHeld;
     /** The scheduled shrink steps of the running drain, and nothing else; guarded by {@link #systemLock}. */
     private final List<ScheduledFuture<?>> drainTasks = new ArrayList<>();
 
@@ -1029,6 +1048,13 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      * {@link #controlLock}.
      */
     private final MockIdentityMarks identityMarks = new MockIdentityMarks();
+    /**
+     * The marks of the epic starts that are creating their epic, one for every start under way. A
+     * start holds its mark from the check until the mark is kept or the creation is refused, so the
+     * check and the write are one step for every other writer of an epic's mark, and it releases the
+     * one it holds and no other; guarded by {@link #controlLock}.
+     */
+    private final List<HeldEpicMark> heldEpicMarks = new ArrayList<>();
     /** The epics a {@code scope.ended} event ended in the current state. */
     private final Set<String> epicsEndedByEvent = ConcurrentHashMap.newKeySet();
 
@@ -1165,7 +1191,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             changed = startRegistry.applyDescription(subject.id(), applied.after());
         } else if (subject.kind() == ChatSubjectKind.EPIC
                 && (applied.kind() == ProposalKind.ROWS || applied.kind() == ProposalKind.DRAFT)) {
-            changed = applyEpicDecompositionChange(subject, applied.kind(), applied.after());
+            changed = applyEpicDecompositionChange(subject, applied.kind(), applied.after(), applied.origin());
         } else if (subject.kind() == ChatSubjectKind.EPIC && applied.kind() == ProposalKind.ITEM) {
             changed = applyReviewItemChange(subject.id(), applied.below(), applied.after());
         } else {
@@ -1241,7 +1267,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         return entryId;
     }
 
-    private boolean applyEpicDecompositionChange(ChatSubject subject, ProposalKind kind, @Nullable String after) {
+    private boolean applyEpicDecompositionChange(ChatSubject subject, ProposalKind kind, @Nullable String after,
+            ChatOrigin origin) {
         if (after == null || after.isBlank()) {
             return false;
         }
@@ -1251,9 +1278,40 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             if (updated == null) {
                 return false;
             }
-            setDecomposition(subject.id(), updated);
+            setDecomposition(subject.id(), changedInChat(current, updated, origin));
             return true;
         }
+    }
+
+    /**
+     * Records the origin of a chat's change on the rows it changed ({@code state-catalogue.adoc#chat-origin}): a
+     * row the draft did not hold, one that differs from the row it held, and one that stands in another
+     * workstream. A row the change left as it was keeps what it carried.
+     *
+     * @param before the draft before the change
+     * @param after  the draft after it
+     * @param origin the chat and the turn of the accepted proposal
+     * @return the draft after the change, its changed rows carrying the origin
+     */
+    private static EpicDecomposition changedInChat(EpicDecomposition before, EpicDecomposition after,
+            ChatOrigin origin) {
+        var workstreamOf = new HashMap<String, String>();
+        for (var workstream : before.workstreams()) {
+            workstream.stagedPlans().forEach(plan -> workstreamOf.put(plan.planId(), workstream.id()));
+        }
+        var workstreams = new ArrayList<WorkstreamRecord>();
+        for (var workstream : after.workstreams()) {
+            var plans = new ArrayList<StagedPlanRecord>();
+            for (var plan : workstream.stagedPlans()) {
+                var unchanged = plan.equals(before.plan(plan.planId()))
+                        && workstream.id().equals(workstreamOf.get(plan.planId()));
+                plans.add(unchanged ? plan : new StagedPlanRecord(plan.planId(), plan.title(), plan.objective(),
+                        plan.expectedSurface(), plan.dependencies(), plan.status(), origin));
+            }
+            workstreams.add(new WorkstreamRecord(workstream.id(), workstream.name(), workstream.description(),
+                    workstream.order(), plans));
+        }
+        return new EpicDecomposition(after.epicId(), after.status(), after.revision(), workstreams, after.findings());
     }
 
     private void setDecomposition(String epicId, EpicDecomposition cut) {
@@ -2372,17 +2430,17 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             return null;
         }
         if (STATE_ONBOARD_COMPLETED.equals(stateId) || stateId.startsWith(STATE_SETTINGS_PREFIX)) {
-            return progressOf(STATE_ONBOARD_COMPLETED, 7, true);
+            return progressOf(STATE_ONBOARD_COMPLETED, ONBOARDING_STEPS, true);
         }
         if (STATE_ONBOARD_SUMMARY.equals(stateId)) {
-            return progressOf(stateId, 7, false);
+            return progressOf(stateId, ONBOARDING_STEPS, false);
         }
         var aspect = MachineOnboardingState.aspectOf(stateId);
-        return aspect == null ? null : progressOf(stateId, aspect.step() - 1, false);
+        return aspect == null ? null : progressOf(stateId, aspect.stepBefore(), false);
     }
 
     private static Map<String, Object> progressOf(String stateId, int step, boolean completed) {
-        return Map.of(KEY_STATE, stateId, "step", step, FIELD_STEPS, 7, FIELD_COMPLETED, completed);
+        return Map.of(KEY_STATE, stateId, "step", step, FIELD_STEPS, ONBOARDING_STEPS, FIELD_COMPLETED, completed);
     }
 
     /**
@@ -2409,6 +2467,9 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      * fixture, so operator-made state does not survive it. A decision an act created and the new
      * state does not declare is closed for the live clients ({@code decision.closed}, outcome
      * {@code withdrawn}), so no client keeps showing a question the runtime no longer holds.
+     *
+     * The state's automatic move starts as for a state a step entered; {@link #goToStateHeld(String)}
+     * jumps without it.
      *
      * @param stateId the state identifier
      * @throws IllegalArgumentException if the state does not exist in the current scenario
@@ -2505,6 +2566,23 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         }
     }
 
+    /**
+     * Jumps to a state as {@link #goToState(String)} does and holds its automatic move, so the state
+     * stays until it is stepped: a test steps it without racing the move, and a capture shows the
+     * state it names.
+     *
+     * @param stateId the state identifier
+     * @throws IllegalArgumentException if the state does not exist in the current scenario
+     */
+    public synchronized void goToStateHeld(String stateId) {
+        autoMoveHeld = true;
+        try {
+            goToState(stateId);
+        } finally {
+            autoMoveHeld = false;
+        }
+    }
+
     private synchronized void transitionTo(String nextStateId) {
         if (closed) {
             return;
@@ -2541,9 +2619,9 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             }
         }
 
-        // Schedule auto transition
+        // Schedule auto transition, unless the jump that entered the state holds it
         var auto = stateDef.auto();
-        if (auto != null) {
+        if (auto != null && !autoMoveHeld) {
             var task = scheduler.schedule(() -> {
                 synchronized (this) {
                     if (Objects.equals(this.currentStateId.get(), nextStateId)) {
@@ -3627,7 +3705,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 recordHarnessChoice(answerBody);
             }
             recordAspectAnswer(activeStateId, linkName, answerBody);
-            transitionTo(onboardingTarget(activeStateId, linkName, target));
+            transitionTo(onboardingTarget(activeStateId, linkName,
+                    pastTokenState(activeStateId, linkName, answerBody, target)));
             var entered = this.currentStateId.get();
             var next = currentScenario.get().state(entered);
             var declared = next != null ? next.representation() : Map.of();
@@ -4338,6 +4417,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             return true;
         }
         recordRotatedCredential(request, path);
+        leaveTokenStateFor(path.substring(PATH_CREDENTIALS.length()));
         handleStoreCredential(response, path);
         return true;
     }
@@ -5880,7 +5960,21 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      * @return the other epics of the project that have not ended, with their marks
      */
     private List<MockIdentityMarks.Holder> otherActiveEpics(String projectId, @Nullable String epicId) {
+        return otherActiveEpics(projectId, epicId, null);
+    }
+
+    /**
+     * @param projectId the project the epic belongs to
+     * @param epicId    the epic the mark is for, or {@code null} for one not started yet
+     * @param entryId   the entry whose start asks, or {@code null}: what its own start holds is not
+     *                  another epic's
+     * @return the other epics of the project that have not ended, with their marks, and the marks the
+     *         starts of other epics hold
+     */
+    private List<MockIdentityMarks.Holder> otherActiveEpics(String projectId, @Nullable String epicId,
+            @Nullable String entryId) {
         var others = new LinkedHashMap<String, MockIdentityMarks.Holder>();
+        var held = new ArrayList<MockIdentityMarks.Holder>();
         synchronized (controlLock) {
             for (var resource : controlEpics.values()) {
                 if (projectId.equals(resource.projectId()) && !epicEnded(resource.epicId())) {
@@ -5893,11 +5987,33 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                     others.put(id, new MockIdentityMarks.Holder(epic.title(), identityMarks.epic(id)));
                 }
             });
+            for (var hold : heldEpicMarks) {
+                if (projectId.equals(hold.projectId()) && !hold.entryId().equals(entryId)
+                        && !createsEpic(hold, epicId)) {
+                    held.add(new MockIdentityMarks.Holder(hold.title(), hold.mark()));
+                }
+            }
         }
         if (epicId != null) {
             others.remove(epicId);
         }
-        return List.copyOf(others.values());
+        held.addAll(0, others.values());
+        return List.copyOf(held);
+    }
+
+    /**
+     * @param hold   a mark a start holds
+     * @param epicId an epic, or {@code null}
+     * @return whether the start that holds the mark is the one of this epic, which it has created and
+     *         whose mark it is about to keep
+     */
+    private boolean createsEpic(HeldEpicMark hold, @Nullable String epicId) {
+        if (epicId == null) {
+            return false;
+        }
+        var state = startRegistry.find(hold.entryId());
+        var entry = state != null ? state.entry() : null;
+        return entry != null && epicId.equals(entry.planId());
     }
 
     /** @return the project of a started or control-fixture epic, or {@code null}; call under the control lock */
@@ -6090,7 +6206,10 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 beingAddedProjects.remove(being);
                 enrolledProjects.add(enrolled);
                 broadcastProjectChanged(enrolled.projectId());
-                response.json(200, projectOnboardingEntryState(entryId, true));
+                // The completed run names the project it enrolled, so a client can lead to it.
+                var completedRun = projectOnboardingEntryState(entryId, true);
+                completedRun.put(KEY_PROJECT_ID, enrolled.projectId());
+                response.json(200, completedRun);
                 return true;
             }
         }
@@ -6174,17 +6293,107 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
 
     private void handleEntryAct(MockHttpRequest request, MockHttpResponse response, String entryId, String act)
             throws IOException {
+        var body = readBodyObject(request);
+        var mark = MockIdentityMarks.requested(body.get(IdentityMark.MEMBER), true);
+        var open = StartStateResource.LINK_CREATE.equals(act) && body.containsKey(IdentityMark.MEMBER)
+                ? startRegistry.find(entryId)
+                : null;
+        var epicEntry = open != null && open.entry() != null && open.entry().kind().epic() ? open.entry() : null;
+        var held = epicEntry != null ? holdEntryMark(response, epicEntry, body, mark) : null;
+        if (epicEntry != null && held == null) {
+            return;
+        }
         try {
-            var state = startRegistry.act(entryId, act, readBodyObject(request));
+            var state = startRegistry.act(entryId, act, body);
             if (state == null) {
                 sendEntryNotFound(response, entryId);
                 return;
+            }
+            if (held != null) {
+                keepEntryMark(state, held.mark());
             }
             response.json(200, state.toMap());
         } catch (StartRegistry.ActRefused refused) {
             response.json(statusOf(refused), Map.of(KEY_ERROR, refused.error(), KEY_MESSAGE, refused.detail(),
                     KEY_STATE, entryId));
+        } finally {
+            if (held != null) {
+                // Kept by now or never: a start that created nothing leaves no mark behind. Only the
+                // hold of this call goes, never the one of another create of the same entry.
+                synchronized (controlLock) {
+                    heldEpicMarks.remove(held);
+                }
+            }
         }
+    }
+
+    /**
+     * The mark an epic's start holds while it creates its epic.
+     *
+     * @param entryId   the entry whose start holds it
+     * @param projectId the project of the entry
+     * @param title     the title the epic is started under
+     * @param mark      the mark the start asked for
+     */
+    private record HeldEpicMark(String entryId, String projectId, String title, IdentityMark mark) {
+    }
+
+    /**
+     * Answers the refusal of the mark an epic's start asks for: the mark travels with the start
+     * ({@code mark} of the entry's {@code create} link), so a mark that cannot be kept, or a pair
+     * another epic of the project uses or another start is creating with, creates nothing. A start
+     * that is not refused holds its mark from here on, which the caller releases. What another
+     * create of the same entry holds does not refuse it: the registry answers that one.
+     *
+     * @param response the response to write
+     * @param entry    the epic's entry, not created yet
+     * @param body     the arguments of the act
+     * @param mark     the mark asked for, or {@code null} when it cannot be taken
+     * @return what the start holds, or {@code null} when it was refused and answered
+     * @throws IOException on write failure
+     */
+    private @Nullable HeldEpicMark holdEntryMark(MockHttpResponse response, EntryResource entry,
+            Map<String, Object> body, @Nullable IdentityMark mark) throws IOException {
+        if (mark == null) {
+            response.json(400, Map.of(KEY_ERROR, ERR_INVALID_ARGUMENTS, KEY_MESSAGE, MESSAGE_MARK_UNUSABLE));
+            return null;
+        }
+        var typed = JsonTree.string(body, KEY_TITLE);
+        var seeded = entry.title();
+        var entryTitle = seeded != null ? seeded : entry.entryId();
+        var title = typed != null && !typed.isBlank() ? typed.strip() : entryTitle;
+        var hold = new HeldEpicMark(entry.entryId(), entry.projectId(), title, mark);
+        @Nullable Map<String, Object> refusal;
+        synchronized (controlLock) {
+            refusal = MockIdentityMarks.refusal(title, mark,
+                    otherActiveEpics(entry.projectId(), null, entry.entryId()));
+            if (refusal == null) {
+                heldEpicMarks.add(hold);
+            }
+        }
+        if (refusal != null) {
+            response.json(409, refusal);
+            return null;
+        }
+        return hold;
+    }
+
+    /**
+     * Keeps the mark that came with an epic's start, once the start created the epic.
+     *
+     * @param state the entry as the creation answered it
+     * @param mark  the mark the start asked for
+     */
+    private void keepEntryMark(StartStateResource state, IdentityMark mark) {
+        var entry = state.entry();
+        var epicId = entry != null && entry.state() == StartState.EPIC_COMMITTED ? entry.planId() : null;
+        if (epicId == null) {
+            return;
+        }
+        synchronized (controlLock) {
+            identityMarks.setEpic(epicId, mark);
+        }
+        broadcastEpicMark(epicId, entry.projectId());
     }
 
     /**
@@ -7674,7 +7883,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         var updated = new HoldRecord(hold.holdId(), hold.subjectId(), hold.subjectKind(), hold.kind(),
                 hold.cause(), hold.attempts() + 1, Instant.now(), hold.filePath(), hold.recordedSize(),
                 hold.recordedDigest(), hold.currentSize(), hold.currentDigest(), hold.acts(),
-                hold.pullRequestUrl(), hold.since(), hold.awaited());
+                hold.pullRequestUrl(), hold.since(), hold.awaited(), hold.planId());
         controlHolds.put(holdKey(planId, holdId), updated);
         var changed = holdEvent(EventName.HOLD_CHANGED, updated);
         published.add(() -> broadcastEvent(HoldChangedEvent.EVENT_CHANGED, changed));
@@ -9887,7 +10096,9 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private boolean handlePostControlRequest(String path, MockHttpRequest request, MockHttpResponse response)
             throws IOException {
         if (path.startsWith("/mock/goto/")) {
-            handleControlGoto(path.substring("/mock/goto/".length()), response);
+            // `?hold=auto` shows the state itself: its automatic move does not start.
+            handleControlGoto(path.substring("/mock/goto/".length()), "hold=auto".equals(request.query()),
+                    response);
             return true;
         }
         return switch (path) {
@@ -10023,9 +10234,14 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         return scenarioName;
     }
 
-    private void handleControlGoto(String targetState, MockHttpResponse response) throws IOException {
+    private void handleControlGoto(String targetState, boolean held, MockHttpResponse response)
+            throws IOException {
         try {
-            goToState(targetState);
+            if (held) {
+                goToStateHeld(targetState);
+            } else {
+                goToState(targetState);
+            }
             response.json(200, Map.of(
                     KEY_STATUS, "transitioned",
                     KEY_SCENARIO, currentScenario.get().name(),
@@ -10640,8 +10856,10 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             machineRememberedConsents.add(rememberedConsent(ConsentKind.PROBE_HARNESS_LOGIN.wireValue(),
                     "Firefox", "2026-10-12T09:12:00Z"));
             machineCredentials.clear();
-            machineCredentials.add(credential(CONST_GITHUB, "GitHub", "fine-grained", 9, false));
-            machineCredentials.add(credential("sonar", "SonarCloud", "user token", null, false));
+            machineCredentials.add(acceptingKinds(credential(CONST_GITHUB, "GitHub", "fine-grained", 9, false),
+                    List.of("fine-grained", "classic")));
+            machineCredentials.add(acceptingKinds(credential("sonar", "SonarCloud", "user token", null, false),
+                    List.of("user token")));
         }
     }
 
@@ -10759,6 +10977,16 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         return map;
     }
 
+    /**
+     * @param credential a credential's status
+     * @param kinds the kinds its provider accepts, which a replacement chooses from
+     * @return the status with the accepted kinds
+     */
+    private static Map<String, Object> acceptingKinds(Map<String, Object> credential, List<String> kinds) {
+        credential.put("accepted_kinds", kinds);
+        return credential;
+    }
+
     private boolean handleOnboardingRoutes(MockHttpRequest request, MockHttpResponse response, boolean isWeb)
             throws IOException {
         var path = request.path();
@@ -10801,6 +11029,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         var body = new LinkedHashMap<String, Object>();
         if (state != null && state.representation() instanceof Map<?, ?> declared) {
             var rep = speechRegistry.represent(stateId, declared);
+            proposeRecordedLanguage(stateId, rep);
             copyOperatorFacts(rep, body);
             copyOperatorScope(rep, body);
             var revision = rep.get(OperatorStateResource.FIELD_REVISION);
@@ -10819,6 +11048,29 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         body.put("auto", onboardingAuto);
         body.put("step_summaries", stepSummariesFor(stateId));
         return body;
+    }
+
+    /**
+     * A later run of the language proposes what the machine has recorded: the interface language and
+     * the model language as it was chosen, {@code same} where it follows the interface.
+     *
+     * @param stateId        the state that is served
+     * @param representation the representation to serve, completed in place
+     */
+    private void proposeRecordedLanguage(@Nullable String stateId, Map<Object, Object> representation) {
+        if (stateId == null || !stateId.startsWith("language.reconfigure")) {
+            return;
+        }
+        var facts = new LinkedHashMap<String, Object>();
+        var declared = JsonTree.asObject(representation.get(OperatorStateResource.FIELD_FACTS));
+        if (declared != null) {
+            facts.putAll(declared);
+        }
+        synchronized (onboardingLock) {
+            facts.put(KEY_INTERFACE, machineLanguageInterface);
+            facts.put(KEY_MODEL, machineLanguageModel);
+        }
+        representation.put(OperatorStateResource.FIELD_FACTS, facts);
     }
 
     /**
@@ -10882,7 +11134,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
 
     /**
      * The summary the runtime reports for each done step: the recorded value of an aspect the
-     * onboarding has already passed, keyed by the step number (1 to 7).
+     * onboarding has already passed, keyed by the step number (1 to 8; step 2, the
+     * ecosystems, has no summary: no state of it is served here).
      *
      * @param stateId the current state
      * @return the summaries of the done steps
@@ -10893,33 +11146,33 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             return summaries;
         }
         var current = MachineOnboardingState.aspectOf(stateId);
-        var upTo = current != null ? current.step() - 1 : 0;
+        var upTo = current != null ? current.stepBefore() : 0;
         if (STATE_ONBOARD_COMPLETED.equals(stateId) || STATE_ONBOARD_SUMMARY.equals(stateId)
                 || stateId.startsWith(STATE_SETTINGS_PREFIX)) {
-            upTo = 7;
+            upTo = ONBOARDING_STEPS;
         }
-        if (upTo >= 1) {
-            summaries.put("1", languageSummary());
-        }
-        if (upTo >= 2) {
-            summaries.put("2", "Claude Code 2.4.1 (default), OpenCode 1.9.0");
-        }
-        if (upTo >= 3) {
-            summaries.put("3", "4 models on 2 harnesses");
-        }
-        if (upTo >= 4) {
-            summaries.put("4", "31 roles assigned");
-        }
-        if (upTo >= 5) {
-            summaries.put("5", "macOS Keychain");
-        }
-        if (upTo >= 6) {
-            summaries.put("6", "GitHub (gh)");
-        }
-        if (upTo >= 7) {
-            summaries.put("7", "Pull Request \u00b7 Test first \u00b7 key points");
+        for (var aspect : OnboardingAspect.values()) {
+            if (aspect.step() <= upTo) {
+                summaries.put(String.valueOf(aspect.step()), recordedSummaryOf(aspect));
+            }
         }
         return summaries;
+    }
+
+    /**
+     * @param aspect an aspect of the setup
+     * @return what the mock says is recorded for it
+     */
+    private String recordedSummaryOf(OnboardingAspect aspect) {
+        return switch (aspect) {
+            case LANGUAGE -> languageSummary();
+            case HARNESSES -> "Claude Code 2.4.1 (default), OpenCode 1.9.0";
+            case MODELS -> "4 models on 2 harnesses";
+            case ROLES -> "31 roles assigned";
+            case CREDENTIALS -> STORE_NAME_KEYCHAIN;
+            case PROVIDERS -> "GitHub (gh)";
+            case PLANS -> "Pull Request \u00b7 Test first \u00b7 key points";
+        };
     }
 
     private static int completedStepsFor(@Nullable String stateId) {
@@ -10928,10 +11181,10 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         }
         if (STATE_ONBOARD_COMPLETED.equals(stateId) || STATE_ONBOARD_SUMMARY.equals(stateId)
                 || stateId.startsWith(STATE_SETTINGS_PREFIX)) {
-            return 7;
+            return ONBOARDING_STEPS;
         }
         var aspect = MachineOnboardingState.aspectOf(stateId);
-        return aspect != null ? aspect.step() - 1 : 0;
+        return aspect != null ? aspect.stepBefore() : 0;
     }
 
     /**
@@ -10956,8 +11209,9 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     }
 
     /**
-     * Refuses a step of the speech role's walk that names a link its state does not have: an answer to
-     * a consent is never replaced by another one. Only a step without a link takes the state's first.
+     * Refuses a step that names a link its state does not have: an answer is never replaced by another
+     * one, also not the answer to a state that was left meanwhile, by an automatic move or by another
+     * client. Only a step without a link takes the state's first.
      *
      * @param stateId  the state the step was read against
      * @param state    its definition
@@ -10968,7 +11222,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      */
     private static boolean refusedAsUnknown(String stateId, StateDefinition state, @Nullable String linkName,
             MockHttpResponse response) throws IOException {
-        if (linkName == null || !SpeechRegistry.isWalkState(stateId) || state.links().containsKey(linkName)) {
+        if (linkName == null || state.links().containsKey(linkName)) {
             return false;
         }
         response.json(409, Map.of(KEY_ERROR, ApiErrorCode.ACT_NOT_AVAILABLE.wire(), KEY_MESSAGE,
@@ -11047,7 +11301,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 recordInterfaceLanguage(body, previousState, linkName);
             }
             recordStepAnswer(previousState, linkName, body);
-            transitionTo(onboardingTarget(previousState, linkName, scenarioNext));
+            transitionTo(onboardingTarget(previousState, linkName,
+                    pastTokenState(previousState, linkName, body, scenarioNext)));
             newState = currentStateId.get();
             served = mergeRepresentation(currentScenario.get().state(newState), newState);
         }
@@ -11086,6 +11341,15 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         if (previousState == null || !previousState.endsWith(".reconfigure")
                 || SpeechRegistry.LINK_SPEECH.equals(linkName)) {
             // The speech role's walk leaves the roles run and returns to it: the run is not over.
+            if (STATE_SETTINGS_CHOOSE.equals(scenarioNext)) {
+                // A state before the run's own, as its consent, was left for the settings: the run from
+                // the result is over, and the next one opened there is the settings' own.
+                onboardingChangeFromResult = false;
+            }
+            return scenarioNext;
+        }
+        if (previousState.equals(scenarioNext)) {
+            // A step that stays in the later run's own state, as Look again does, ends nothing.
             return scenarioNext;
         }
         var fromResult = onboardingChangeFromResult;
@@ -11095,9 +11359,92 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     }
 
     /**
+     * The state the choice of the providers leads to. The scenario sends {@code providers.select} to
+     * the state that asks for a missing token. A step that names its providers and chose none whose
+     * token is missing has nothing to ask for: it takes that state's own exit. A step without the
+     * list keeps the scenario's way.
+     *
+     * @param previousState the state the step left, may be {@code null}
+     * @param linkName      the link the step took, may be {@code null}
+     * @param body          the step's request body
+     * @param scenarioNext  the state the scenario's link names
+     * @return the state to enter
+     */
+    private String pastTokenState(@Nullable String previousState, @Nullable String linkName,
+            Map<String, Object> body, String scenarioNext) {
+        if (!STATE_PROVIDERS_SELECT.equals(previousState) || !LINK_SET.equals(linkName)
+                || !STATE_PROVIDERS_CREDENTIALS.equals(scenarioNext)
+                || !(body.get(KEY_PROVIDERS) instanceof List<?> chosen)) {
+            return scenarioNext;
+        }
+        var facts = stateFacts(previousState);
+        if (facts == null || !(facts.get(KEY_PROVIDERS) instanceof List<?> offered)) {
+            return scenarioNext;
+        }
+        var chosenIds = new HashSet<String>();
+        for (var entry : chosen) {
+            var id = entry instanceof Map<?, ?> row ? row.get(KEY_PROVIDER) : entry;
+            if (id instanceof String text) {
+                chosenIds.add(text);
+            }
+        }
+        for (var entry : offered) {
+            if (entry instanceof Map<?, ?> row && Boolean.FALSE.equals(row.get(KEY_TOKEN_STORED))
+                    && chosenIds.contains(String.valueOf(row.get(KEY_PROVIDER)))) {
+                return scenarioNext;
+            }
+        }
+        var exit = tokenStateExit(scenarioNext);
+        return exit != null ? exit : scenarioNext;
+    }
+
+    /**
+     * @param tokenState a state that asks for a provider's token
+     * @return the state its storing link leads to, or {@code null} when it has none
+     */
+    private @Nullable String tokenStateExit(String tokenState) {
+        var state = currentScenario.get().state(tokenState);
+        if (state == null) {
+            return null;
+        }
+        for (var link : state.links().entrySet()) {
+            if (link.getKey().startsWith(LINK_SET)) {
+                return link.getValue().next();
+            }
+        }
+        return null;
+    }
+
+    /**
+     * A token stored through the credential route ends the state that asks for it: the state leaves
+     * by its storing link, so a client that reads the state again finds the next one. The terminal's
+     * {@code credentials set} is the way a browser of the network gets a token to the machine.
+     *
+     * @param key the key the credential was stored under
+     */
+    private void leaveTokenStateFor(String key) {
+        synchronized (this) {
+            var stateId = currentStateId.get();
+            if (!STATE_PROVIDERS_CREDENTIALS.equals(stateId) && !STATE_SONAR_KEY.equals(stateId)) {
+                return;
+            }
+            var facts = stateFacts(stateId);
+            if (facts == null || !key.equals(facts.get(KEY_PROVIDER_ID))) {
+                return;
+            }
+            var exit = tokenStateExit(stateId);
+            if (exit != null) {
+                transitionTo(exit);
+            }
+        }
+    }
+
+    /**
      * Records the interface and model language the operator chose at the language step (UC-ONB-3).
-     * The first run names the fields {@code language_interface}/{@code language_model}; a later run
-     * submits the state's own {@code interface}/{@code model} facts, and only through {@code set}.
+     * The first run names the fields {@code language_interface}/{@code language_model}. A later run
+     * records only through {@code set}, and takes the first run's names as well as the state's own
+     * {@code interface}/{@code model} facts: the web app sends one form in both runs, the terminal
+     * the parameters the later run's link declares.
      *
      * @param body          the step's request body
      * @param previousState the state the step left
@@ -11109,10 +11456,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         if (reconfigure && !LINK_SET.equals(linkName)) {
             return;
         }
-        var chosenInterface = JsonTree.string(body,
-                reconfigure ? KEY_INTERFACE : KEY_LANGUAGE_INTERFACE);
-        var chosenModel = JsonTree.string(body,
-                reconfigure ? KEY_MODEL : KEY_LANGUAGE_MODEL);
+        var chosenInterface = languageValue(body, KEY_LANGUAGE_INTERFACE, KEY_INTERFACE, reconfigure);
+        var chosenModel = languageValue(body, KEY_LANGUAGE_MODEL, KEY_MODEL, reconfigure);
         // The language values are part of the settings snapshot: a change moves its revision, so a
         // stale settings write is refused with 409 as any other stale write.
         synchronized (onboardingLock) {
@@ -11124,8 +11469,9 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             }
             String nextModel;
             if (choiceSame(chosenModel)) {
-                // `same` follows the interface this submission selects, not the stored one.
-                nextModel = machineLanguageInterface;
+                // `same` is recorded as chosen, so the model language follows a later change of the
+                // interface language.
+                nextModel = LANGUAGE_CODE_SAME;
             } else {
                 nextModel = isSupportedLanguage(chosenModel) ? chosenModel : null;
             }
@@ -11137,6 +11483,19 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 machineSettingsRevision++;
             }
         }
+    }
+
+    /**
+     * @param body        the step's request body
+     * @param firstRun    the name the first run's link takes
+     * @param laterRun    the name of the later run's own fact
+     * @param reconfigure whether the step left a later run
+     * @return the value under the first run's name, or in a later run under the state's own
+     */
+    private static @Nullable String languageValue(Map<String, Object> body, String firstRun, String laterRun,
+            boolean reconfigure) {
+        var named = JsonTree.string(body, firstRun);
+        return named == null && reconfigure ? JsonTree.string(body, laterRun) : named;
     }
 
     /**
@@ -11268,7 +11627,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         var id = stateId != null ? stateId : currentStateId.get();
         var facts = id != null ? stateFacts(id) : null;
         if (facts != null) {
-            var providers = facts.get("providers");
+            var providers = facts.get(KEY_PROVIDERS);
             if (providers instanceof List<?> list) {
                 // An explicit list is the scenario's whole answer, an empty one included.
                 return anyProviderReady(list);
@@ -11452,18 +11811,28 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         }
         return List.of(
                 aspectSummary(OnboardingAspect.LANGUAGE, languageSummary(), machineLanguageInterface),
-                aspectSummary(OnboardingAspect.HARNESSES, "Claude Code 2.4.1 (default), OpenCode 1.9.0", CONST_CLAUDE),
-                aspectSummary(OnboardingAspect.MODELS, "4 models on 2 harnesses", "4"),
-                aspectSummary(OnboardingAspect.ROLES, "31 roles", "31"),
-                aspectSummary(OnboardingAspect.CREDENTIALS, "macOS Keychain", machineCredentialStore),
-                aspectSummary(OnboardingAspect.PROVIDERS, "GitHub (gh); SonarCloud not available", CONST_GITHUB),
+                withValues(aspectSummary(OnboardingAspect.HARNESSES,
+                        "Claude Code 2.4.1 (default), OpenCode 1.9.0", CONST_CLAUDE),
+                        Map.of(KEY_CHOSEN_HARNESSES, List.of(harnessValue("Claude Code", "2.4.1", true),
+                                harnessValue("OpenCode", "1.9.0", false)))),
+                withValues(aspectSummary(OnboardingAspect.MODELS, "4 models on 2 harnesses", "4"),
+                        Map.of("model_count", 4, "harness_count", 2)),
+                withActs(withValues(aspectSummary(OnboardingAspect.ROLES, "31 roles", "31"),
+                        Map.of("role_count", 31)), rolesActs()),
+                withValues(aspectSummary(OnboardingAspect.CREDENTIALS, STORE_NAME_KEYCHAIN, machineCredentialStore),
+                        Map.of("store_name", STORE_NAME_KEYCHAIN)),
+                withValues(aspectSummary(OnboardingAspect.PROVIDERS, "GitHub (gh); SonarCloud not available",
+                        CONST_GITHUB),
+                        Map.of(KEY_PROVIDERS, List.of(providerValue(CONST_GITHUB, "GitHub", "gh", true),
+                                providerValue("sonar", "SonarCloud", null, false)))),
                 aspectSummary(OnboardingAspect.PLANS, "Pull Request \u00b7 Test first \u00b7 key points",
                         String.valueOf(machinePlanDefaults.get(KEY_LANDING))));
     }
 
     /** @return the language aspect's summary, as the recorded choice reads */
     private String languageSummary() {
-        return languageName(machineLanguageInterface) + ", models " + languageName(machineLanguageModel);
+        var model = choiceSame(machineLanguageModel) ? machineLanguageInterface : machineLanguageModel;
+        return languageName(machineLanguageInterface) + ", models " + languageName(model);
     }
 
     /**
@@ -11472,6 +11841,63 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      */
     private static String languageName(String code) {
         return LANGUAGE_CODE_GERMAN.equals(code) ? "Deutsch" : "English";
+    }
+
+    /**
+     * @param aspect an aspect's summary
+     * @param values the figures and names the summary's sentence was made of
+     * @return the summary with its values, from which a client writes the sentence in its own language
+     */
+    private static Map<String, Object> withValues(Map<String, Object> aspect, Map<String, Object> values) {
+        aspect.put(KEY_ASPECT_VALUES, values);
+        return aspect;
+    }
+
+    /**
+     * @param aspect an aspect's summary
+     * @param acts   the acts beyond the aspect's later run the runtime offers on it, by the name of
+     *               their link ({@code reconfigure:<act>})
+     * @return the summary with its acts, or as it is where there are none
+     */
+    private static Map<String, Object> withActs(Map<String, Object> aspect, List<String> acts) {
+        if (!acts.isEmpty()) {
+            aspect.put(KEY_ASPECT_ACTS, acts);
+        }
+        return aspect;
+    }
+
+    /**
+     * The record says what the settings' own state offers, so a client that rests in another state
+     * knows the act without stepping the runtime.
+     *
+     * @return {@code steward} where the settings' own state offers the steward's link, else nothing
+     */
+    private List<String> rolesActs() {
+        var scenario = currentScenario.get();
+        var settings = scenario == null ? null : scenario.state(STATE_SETTINGS_CHOOSE);
+        return settings != null && settings.links().containsKey(LINK_RECONFIGURE_STEWARD)
+                ? List.of(ACT_STEWARD)
+                : List.of();
+    }
+
+    private static Map<String, Object> harnessValue(String name, String version, boolean isDefault) {
+        var map = new LinkedHashMap<String, Object>();
+        map.put(KEY_VALUE_NAME, name);
+        map.put(FIELD_VERSION, version);
+        map.put(KEY_DEFAULT_HARNESS, isDefault);
+        return map;
+    }
+
+    private static Map<String, Object> providerValue(String provider, String name, @Nullable String variant,
+            boolean available) {
+        var map = new LinkedHashMap<String, Object>();
+        map.put(KEY_PROVIDER, provider);
+        map.put(KEY_VALUE_NAME, name);
+        if (variant != null) {
+            map.put("variant", variant);
+        }
+        map.put("available", available);
+        return map;
     }
 
     private static Map<String, Object> aspectSummary(OnboardingAspect aspect, String summary, String current) {
@@ -11516,7 +11942,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             applyDocumentsMode(value);
         } else if (KEY_LANGUAGE_INTERFACE.equals(key) && isSupportedLanguage(value)) {
             machineLanguageInterface = Objects.requireNonNull(value);
-        } else if (KEY_LANGUAGE_MODEL.equals(key) && isSupportedLanguage(value)) {
+        } else if (KEY_LANGUAGE_MODEL.equals(key) && (isSupportedLanguage(value) || choiceSame(value))) {
             machineLanguageModel = Objects.requireNonNull(value);
         } else if (KEY_CLEANUP_DURATIONS.equals(key) && value != null) {
             return applyCleanupDurations(value);

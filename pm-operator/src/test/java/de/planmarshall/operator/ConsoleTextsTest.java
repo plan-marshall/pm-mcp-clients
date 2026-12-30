@@ -197,7 +197,7 @@ class ConsoleTextsTest {
         assertEquals("pm \u2717 verbinde neu \u203a ", ConsolePrompt.format("de", 0, null, true, plain));
         assertEquals("pm !2 \u203a ", ConsolePrompt.format("de", 2, null, false, plain));
         assertEquals("pm !2 \u203a ", ConsolePrompt.format("en", 2, "running", false, plain));
-        assertEquals("Einrichtung 3/7", ConsolePrompt.formatMachineSetupBadge("de", 3, 7));
+        assertEquals("Einrichtung 3/8", ConsolePrompt.formatMachineSetupBadge("de", 3, 8));
         assertEquals("Einrichtung pm 5/9", ConsolePrompt.formatProjectSetupBadge("de", "pm", 5, 9));
     }
 }

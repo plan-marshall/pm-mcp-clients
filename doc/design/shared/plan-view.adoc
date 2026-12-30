@@ -80,7 +80,7 @@ Each node shows its state as a glyph, never as colour alone. The word of the gly
 
 |running
 |`▶`
-|`\|`
+|`>>`
 |the plan is in it, or in a node below it; with the run it is in
 
 |waiting for you

@@ -519,7 +519,9 @@ class SystemFullScreenTest {
             var exit = PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), "system");
 
             assertEquals(0, exit);
-            assertTrue(err.toString().contains("needs 60 columns, this terminal has 50"), err.toString());
+            // The terminal is 50 columns wide, so the writer of printed lines breaks the sentence.
+            assertTrue(TestText.unwrapped(err.toString()).contains("needs 60 columns, this terminal has 50"),
+                                err.toString());
             assertTrue(out.toString().contains("Runtime"), out.toString());
             assertTrue(out.toString().contains("System"), out.toString());
         }

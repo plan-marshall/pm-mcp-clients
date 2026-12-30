@@ -107,13 +107,13 @@ The job is the state `cleanup.job`: a summary, the details, and three commands.
   ─────────────────────────────────────────────────────────────────────────────
   Details                                                       [Check all] [None]
   pm-mcp-clients
-    [x] ▸ fix-relay           merged (#214)      ended 12 Sep    84 MB    6 logs  [Open]
-    [x] ▸ docs-typo           no change          ended 11 Sep     2 MB    1 log   [Open]
+    [x] ▫ fix-relay           merged (#214)      ended 12 Sep    84 MB    6 logs  [Open]
+    [x] ▫ docs-typo           no change          ended 11 Sep     2 MB    1 log   [Open]
     [x] ◇ relay-hardening     completed          ended 10 Sep    12 MB            [Open]
     [x]   logs of relay-docs  plan kept until 24 Oct             31 MB   14 logs
     [x]   3 read reports      read before 13 Sep
   pm-mcp-core
-    [ ] ▸ token-usage         merged (#88)       ended 9 Sep    120 MB   11 logs  [Open]
+    [ ] ▫ token-usage         merged (#88)       ended 9 Sep    120 MB   11 logs  [Open]
     …
   Unenrolled projects
     [x] ▪ legacy-portal       unenrolled 2 Sep · 7 plans, 1 epic       1.1 GB
@@ -178,7 +178,7 @@ The items the operator ignored or left out of a delete, listed in the cleanup vi
 
 ----
   Kept for good · 4                                               [Release all]
-    [ ] ▸ pm-mcp-core › token-usage     left out of a delete 13 Oct · the console
+    [ ] ▫ pm-mcp-core › token-usage     left out of a delete 13 Oct · the console
     [ ] ◇ pm-mcp-clients › relay-auth   ignored 2 Oct · the web app (iPad)
     [ ]   pm-mcp-clients › 3 read reports   ignored 2 Oct · the web app (iPad)
     [ ] ▪ old-sandbox                    ignored 2 Oct · the web app (iPad)

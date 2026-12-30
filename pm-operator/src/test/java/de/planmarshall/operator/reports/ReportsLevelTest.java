@@ -73,7 +73,7 @@ class ReportsLevelTest {
                             "report:rep-0131"), rows.stream().map(TuiRow::id).toList());
         assertTrue(rows.get(0).line().contains("pm-mcp-clients"));
         assertTrue(rows.get(1).line().contains("\u25c7 relay-hardening"));
-        assertTrue(rows.get(2).line().contains("\u25b8 fix-relay"));
+        assertTrue(rows.get(2).line().contains("\u25ab fix-relay"));
         assertTrue(rows.get(6).line().contains("\u25aa project"));
     }
 

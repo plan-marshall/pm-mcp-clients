@@ -62,7 +62,6 @@ class EnrolCatalogueTest {
                 "enrolment.unenrol.scope_active",
                 "enrolment.unenrol.failed",
                 "enrolment.accept.title",
-                "enrolment.accept.metric",
                 "enrolment.accept.recorded",
                 "enrolment.accept.current",
                 "enrolment.accept.size",

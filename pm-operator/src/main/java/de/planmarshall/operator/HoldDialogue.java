@@ -61,6 +61,9 @@ final class HoldDialogue {
     private static final int DIGEST_END = 4;
 
     private static final String PLAN = "plan";
+
+    /** The argument that says whether a plan or an epic is held, for the texts that name it. */
+    private static final String KIND_ARGUMENT = "kind";
     private static final String OPTION_ACT = "--act ";
 
     private final OperatorContext context;
@@ -239,8 +242,10 @@ final class HoldDialogue {
 
     private StepOutcome applyAct(HoldRecord hold, String act) throws IOException {
         if (ACT_SHOW_PR.equals(act)) {
-            showPullRequest(hold);
-            return new StepOutcome(0, hold);
+            // An act that only reads sends nothing: where nothing can be asked it is done once it has
+            // printed the pull request. A hold that names none has shown none, so the choice is still owed.
+            var shown = showPullRequest(hold);
+            return new StepOutcome(0, shown && !prompt.asks() ? null : hold);
         }
         if (endsSubject(act)) {
             // Ending the subject is its own end, whichever menu or verb it is chosen in.
@@ -432,7 +437,7 @@ final class HoldDialogue {
         }
         var consent = ask();
         consent.title(question);
-        consent.explanation(text("operator.actions.hold.consent_explain", Map.of()));
+        consent.explanation(text("operator.actions.hold.consent_explain", Map.of(KIND_ARGUMENT, kind)));
         return consent.askConsent();
     }
 
@@ -440,11 +445,23 @@ final class HoldDialogue {
         var asked = text("operator.actions.hold.confirm", Map.of("action", HoldActs.question(prompt.locale(), act)));
         return switch (act) {
             case ACT_ACCEPT -> text("operator.actions.hold.accept_prompt", Map.of("file", clean(hold.filePath())))
-                                + GAP + text("operator.actions.hold.confirm_accept", Map.of());
-            case HoldActs.CANCEL_RUN -> asked + GAP + text("operator.actions.hold.confirm_cancel_run", Map.of());
+                                + GAP + text("operator.actions.hold.confirm_accept", Map.of(KIND_ARGUMENT, kind));
+            case HoldActs.CANCEL_RUN -> asked + GAP
+                                + text("operator.actions.hold.confirm_cancel_run", Map.of(KIND_ARGUMENT, kind));
             case HoldActs.GIVE_UP_REMOVAL -> asked + GAP + text("control.hold.give_up_removal.explain", Map.of());
+            // The subject's own end is the end dialogue (endsSubject): what arrives here is the end of
+            // a plan that an epic's hold offers, and the end of the epic that a plan's hold offers.
+            case HoldActs.END_PLAN -> asked + GAP + endOfThePlan(hold);
+            case HoldActs.CANCEL_EPIC -> asked + GAP + text("control.cancel_epic.afterwards", Map.of());
             default -> openQuestion(act, asked);
         };
+    }
+
+    /** What follows the end of a plan through an epic's hold: the plan, where the hold names it, and the epic. */
+    private String endOfThePlan(HoldRecord hold) {
+        var plan = hold.planId();
+        return plan == null || plan.isBlank() ? text("operator.actions.hold.confirm_end_plan_unnamed", Map.of())
+                            : text("operator.actions.hold.confirm_end_plan", Map.of(PLAN, clean(plan)));
     }
 
     private @Nullable String openQuestion(String act, String asked) {
@@ -460,14 +477,16 @@ final class HoldDialogue {
         return HoldActs.ABORT.equals(act) || (PLAN.equals(kind) ? HoldActs.END_PLAN : HoldActs.CANCEL_EPIC).equals(act);
     }
 
-    private void showPullRequest(HoldRecord hold) {
+    /** @return whether a pull request was printed: a hold that names none prints the act's label alone */
+    private boolean showPullRequest(HoldRecord hold) {
         var url = hold.pullRequestUrl();
         if (url == null || url.isBlank()) {
             prompt.line("operator.actions.hold.act.show_pr", Map.of());
-            return;
+            return false;
         }
         var clean = OutputSafety.stripControlSequences(url);
         prompt.line("operator.actions.pr_open", Map.of("number", number(clean), "url", clean));
+        return true;
     }
 
     private String actLabel(String act) {

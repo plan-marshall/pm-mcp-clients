@@ -62,7 +62,7 @@ Order: as the runtime serves it, projects that need the operator first, then by 
 |Element |Plan |Epic
 
 |Kind
-|its kind mark: in the web app a `KindMark`, the icon in the plan's tint beside the word `plan` (`common.kind.plan`) (link:../web-app/components-tags.adoc#kind-mark[Web App, KindMark]); in the terminal the glyph `▸` and the word `plan`, with no kind tint
+|its kind mark: in the web app a `KindMark`, the icon in the plan's tint beside the word `plan` (`common.kind.plan`) (link:../web-app/components-tags.adoc#kind-mark[Web App, KindMark]); in the terminal the word `plan`, and the glyph `▫` where a list shows only the plan's name, with no kind tint
 |its identity mark (link:../web-app/components-identity.adoc#marks[Identity Marks, The Two Marks]) with the word `epic` (`common.kind.epic`): in the web app the stacked tile in place of the kind icon, in the terminal the letters in brackets (`[RH]`), the glyph `◇` and the word `epic`, with no kind tint
 
 |Needs the operator
@@ -114,15 +114,15 @@ Order: as the runtime serves it, projects that need the operator first, then by 
 [#distinction]
 == Telling Them Apart
 
-A plan and an epic differ by an icon and a word, so that neither carries the meaning alone. The web app draws them as a `KindMark`, the icon in the kind's tint beside its word (link:../web-app/components-tags.adoc#kind-mark[Web App, KindMark]), and an epic's identity mark stands in place of its icon (link:../web-app/components-identity.adoc#place[Identity Marks, Where the Marks Stand]); the terminal uses a glyph and a word, with ASCII where UTF-8 is missing, and no kind tint (its five roles only):
+A plan and an epic differ by an icon and a word, so that neither carries the meaning alone. The web app draws them as a `KindMark`, the icon in the kind's tint beside its word (link:../web-app/components-tags.adoc#kind-mark[Web App, KindMark]), and an epic's identity mark stands in place of its icon (link:../web-app/components-identity.adoc#place[Identity Marks, Where the Marks Stand]); the terminal uses a glyph and a word, with ASCII where UTF-8 is missing, and no kind tint (its five roles only). A plan carries its glyph only where the word `plan` does not stand beside its name, so that `▸` means one thing in the terminal, a closed branch that `Space` opens (link:../terminal-client/03-dialogues.adoc#terminal[Dialogues, The Terminal Itself]):
 
 [cols="1,1,1,2",options="header"]
 |===
 |Kind |Terminal glyph |ASCII |Colour
 
 |Plan
-|`▸`
-|`>`
+|`▫`
+|`[]`
 |no kind tint; the terminal's five roles only
 
 |Epic
@@ -144,11 +144,11 @@ A project's ended plans and epics are a list of their own, apart from Running Wo
 ----
   pm-mcp-clients · ended work                                              page 1 of 3
   ──────────────────────────────────────────────────────────────────────────────────
-  ▸ plan  fix-relay               merged      #214                  today 11:20   2 h 40 min
+    plan  fix-relay               merged      #214                  today 11:20   2 h 40 min
   ◇ epic  relay-hardening         completed                         1 d ago       6 d 4 h
-  ▸ plan  relay-cursor-order      aborted     the edit was not ours 1 d ago       5 h 12 min
-  ▸ plan  codeberg-issues         cancelled   replaced by relay-v2  2 d ago       48 min
-  ▸ plan  docs-cleanup            abandoned   no longer needed      5 d ago       3 d 1 h
+    plan  relay-cursor-order      aborted     the edit was not ours 1 d ago       5 h 12 min
+    plan  codeberg-issues         cancelled   replaced by relay-v2  2 d ago       48 min
+    plan  docs-cleanup            abandoned   no longer needed      5 d ago       3 d 1 h
   ──────────────────────────────────────────────────────────────────────────────────
                                                                [Newer]  [Older]
 ----

@@ -11,6 +11,7 @@ package de.planmarshall.operator.tui;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -267,8 +268,13 @@ class RowLayoutRolesTest {
             var rows = rows();
             var withMarker = text(cells(row(rows, PLAN_ATTENTION)));
             var withoutMarker = text(cells(row(rows, PLAN_DONE)));
-            assertEquals(withMarker.indexOf("\u25b8 plan"), withoutMarker.indexOf("\u25b8 plan"),
-                                "the need cell is one column on every row: " + withMarker + " / " + withoutMarker);
+            assertAll(
+                                () -> assertTrue(withMarker.contains("  plan  "), withMarker),
+                                () -> assertFalse(withMarker.contains(Glyphs.COLLAPSED) || withMarker.contains(Glyphs.PLAN),
+                                                    "a plan beside its word carries no sign: " + withMarker),
+                                () -> assertEquals(withMarker.indexOf("  plan  "), withoutMarker.indexOf("  plan  "),
+                                                    "the need cell is one column on every row: " + withMarker + " / "
+                                                                        + withoutMarker));
         }
 
         @Test

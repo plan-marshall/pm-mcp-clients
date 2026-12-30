@@ -214,6 +214,25 @@ class AnswerChatTest {
     }
 
     @Test
+    @DisplayName("CR2-126: with LANG=C the chat opened from a decision keeps every line of its head on a line of its own")
+    void chatKeepsItsLinesInPlainSigns() throws Exception {
+        serve(planEnvelope(), openProposalChat());
+
+        var code = runIn("C", "h\nq\nl\n", "answer", "Q-007", "-i");
+
+        var lines = out.toString().lines().toList();
+        var head = lines.stream().filter(line -> line.startsWith("Chat - ")).findFirst();
+        assertAll(
+                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertTrue(head.isPresent(), "the head of the chat starts a line: " + out),
+                            () -> assertFalse(head.orElse("").contains("Answer once"),
+                                                "the head and the held prompt are two lines: " + out),
+                            () -> assertTrue(lines.stream().anyMatch(
+                                                "Answer once the proposal is accepted or rejected."::equals), out.toString()),
+                            () -> assertTrue(out.toString().chars().allMatch(character -> character < 0x80), out.toString()));
+    }
+
+    @Test
     @DisplayName("a chat the runtime refuses is printed and the decision stays answerable")
     void chatRefusedKeepsTheDecision() throws Exception {
         fixture.start(OpenDecisions.listing((request, response) -> {
@@ -580,8 +599,14 @@ class AnswerChatTest {
     }
 
     private int run(String language, String input, String... args) {
+        return runIn("de".equals(language) ? "de_DE.UTF-8" : "en_US.UTF-8", input, args);
+    }
+
+    private int runIn(String lang, String input, String... args) {
         var environment = new HashMap<>(fixture.environment());
-        environment.put("LANG", "de".equals(language) ? "de_DE.UTF-8" : "en_US.UTF-8");
+        environment.remove("LC_ALL");
+        environment.remove("LC_CTYPE");
+        environment.put("LANG", lang);
         var terminalBytes = new ByteArrayOutputStream();
         InputStream inStream = new ByteArrayInputStream(input.getBytes(StandardCharsets.UTF_8));
         var termProvider = (OperatorContext.TerminalProvider) () -> new DumbTerminal(inStream, terminalBytes);

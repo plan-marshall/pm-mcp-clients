@@ -45,6 +45,8 @@ const ALLOWLISTED_LOCAL_TOKENS = new Set([
   '--scroll-mask', // Local to base.css: the opaque part of the mask a marked scroll edge fades from
   '--scroll-fade', // Local to base.css: the width of the fade at a marked scroll edge
   '--scroll-fade-width', // The fade width a scrolling box sets for itself (Tabs), read by base.css
+  '--speech-method-indent', // Local to SpeechScreen: where the text of a method's row starts
+  '--action-bar-wrap', // Whether ActionBar's acts wrap: a place that keeps them on one line sets it
 ]);
 
 /**

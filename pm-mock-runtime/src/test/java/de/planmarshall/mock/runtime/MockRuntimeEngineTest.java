@@ -48,10 +48,12 @@ import java.util.function.Consumer;
 import java.util.stream.Stream;
 
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -76,6 +78,8 @@ import de.planmarshall.api.http.UnixSocketHttpClient;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.overview.NeedsOperatorKind;
 import de.planmarshall.api.resource.ApiErrorCode;
+import de.planmarshall.api.start.StartState;
+import de.planmarshall.api.start.StartStateResource;
 import de.planmarshall.api.system.RuntimeLifecycleState;
 import de.planmarshall.mock.Broadcasts;
 import de.planmarshall.mock.MockRuntime;
@@ -173,6 +177,204 @@ class MockRuntimeEngineTest {
         assertEquals("status.only", engine.currentStateId());
         assertEquals(runtimeToken, engine.runtimeToken());
         assertEquals(deviceSecret, engine.deviceSecret());
+    }
+
+    @Test
+    @Timeout(30)
+    @DisplayName("an epic start that asks for a mark another start is creating with is refused and creates nothing")
+    void entryMarkIsHeldThroughTheCreation() throws Exception {
+        var create = createWithMark(epicMark(), null);
+        try (var live = startingEngine()) {
+            var first = openEpicEntry(live);
+            var second = openEpicEntry(live);
+
+            var between = duringTheCreation(live, first, create,
+                    List.of(() -> send(live, "POST", createLink(second), auth, create, false)));
+
+            var kept = send(live, "GET", "/api/v1/entries/" + second, auth, new byte[0], false);
+            var refused = between.getFirst();
+            assertAll(
+                    () -> assertEquals(409, refused.status(), refused.body()),
+                    () -> assertEquals("identity_mark_in_use", refused.json().get("error")),
+                    () -> assertNotEquals(StartState.EPIC_COMMITTED,
+                            StartStateResource.fromJson(kept.body()).entry().state(),
+                            "a start refused for its mark creates nothing"));
+        }
+    }
+
+    @Test
+    @Timeout(30)
+    @DisplayName("a second create of the same entry is refused as an act, never for the mark its own start holds")
+    void entryMarkIsNotHeldAgainstItsOwnEntry() throws Exception {
+        var create = createWithMark(epicMark(), null);
+        try (var live = startingEngine()) {
+            var entry = openEpicEntry(live);
+
+            var between = duringTheCreation(live, entry, create,
+                    List.of(() -> send(live, "POST", createLink(entry), auth, create, false)));
+
+            var again = between.getFirst();
+            assertAll(
+                    () -> assertEquals(409, again.status(), again.body()),
+                    () -> assertEquals(ApiErrorCode.ACT_NOT_AVAILABLE.wire(), again.json().get("error"),
+                            again.body()));
+        }
+    }
+
+    @Test
+    @Timeout(30)
+    @DisplayName("a second create of the same entry with other letters does not release the mark the first one holds")
+    void entryMarkOutlivesASecondCreateOfItsEntry() throws Exception {
+        var held = Map.<String, Object>of("letters", "XQ", "colour", "tone:1");
+        var create = createWithMark(held, null);
+        var others = createWithMark(Map.<String, Object>of("letters", "ZV", "colour", "tone:2"), null);
+        try (var live = startingEngine()) {
+            var entry = openEpicEntry(live);
+            var other = openEpicEntry(live);
+
+            var between = duringTheCreation(live, entry, create, List.of(
+                    () -> send(live, "POST", createLink(entry), auth, others, false),
+                    () -> send(live, "POST", createLink(other), auth, create, false)));
+
+            var again = between.getFirst();
+            var refused = between.getLast();
+            assertAll(
+                    () -> assertEquals(ApiErrorCode.ACT_NOT_AVAILABLE.wire(), again.json().get("error"),
+                            again.body()),
+                    () -> assertEquals(409, refused.status(), refused.body()),
+                    () -> assertEquals("identity_mark_in_use", refused.json().get("error")));
+        }
+    }
+
+    @Test
+    @Timeout(30)
+    @DisplayName("the epic a start just created takes the mark its own start holds")
+    void entryMarkIsNotHeldAgainstItsOwnEpic() throws Exception {
+        var mark = epicMark();
+        var epicId = "xq-" + Generators.letterStrings(6, 12).next().toLowerCase();
+        var create = createWithMark(mark, epicId);
+        try (var live = startingEngine()) {
+            var entry = openEpicEntry(live);
+
+            var between = duringTheCreation(live, entry, create,
+                    List.of(() -> send(live, "PUT", "/api/v1/epics/" + epicId + "/mark", auth,
+                            JsonTree.write(mark).getBytes(StandardCharsets.UTF_8), false)));
+
+            var chosen = between.getFirst();
+            assertEquals(200, chosen.status(), chosen.body());
+        }
+    }
+
+    /** One request of a test, sent while another one is answered. */
+    @FunctionalInterface
+    private interface Sending {
+        TestResponse send() throws IOException;
+    }
+
+    /** @return a mark no epic of the scenarios holds */
+    private static Map<String, Object> epicMark() {
+        return Map.of("letters", Generators.fixedValues("XQ", "QX", "ZQ", "QZ").next(),
+                "colour", Generators.fixedValues("tone:1", "tone:2", "tone:3").next());
+    }
+
+    /**
+     * @param mark   the mark the start asks for
+     * @param epicId the id the epic is created under, or {@code null} for the one of its title
+     * @return the body of an entry's create link
+     */
+    private static byte[] createWithMark(Map<String, Object> mark, @Nullable String epicId) {
+        var body = new LinkedHashMap<String, Object>();
+        body.put("title", "Xq " + Generators.letterStrings(6, 12).next());
+        body.put("mark", mark);
+        if (epicId != null) {
+            body.put(StartStateResource.ARG_EPIC_SLUG, epicId);
+        }
+        return JsonTree.write(body).getBytes(StandardCharsets.UTF_8);
+    }
+
+    private static String createLink(String entryId) {
+        return "/api/v1/entries/" + entryId + "/links/create";
+    }
+
+    /** @return an engine in the state the projects' explorer starts epics from */
+    private MockRuntimeEngine startingEngine() {
+        var live = new MockRuntimeEngine(registry, registry.resolve(StandardScenarios.PROJECTS_AND_START),
+                runtimeToken, deviceSecret);
+        live.goToState("projects.explorer");
+        return live;
+    }
+
+    /**
+     * Creates the epic of an entry and sends further requests while it is created: an event stream is
+     * written while the start broadcasts {@code scope.started}, which is after its epic was created
+     * and before its mark is kept, and the stream's sink sends the requests at that point, on the
+     * thread of the start.
+     *
+     * @param live    the engine
+     * @param entryId the entry whose epic is created
+     * @param create  the body of its create link, which must succeed
+     * @param sends   the requests to send during the creation, in their order
+     * @return the answers of those requests
+     */
+    private List<TestResponse> duringTheCreation(MockRuntimeEngine live, String entryId, byte[] create,
+            List<Sending> sends) throws Exception {
+        var connected = new CountDownLatch(1);
+        var between = new ArrayList<TestResponse>();
+        var sink = new OutputStream() {
+            private final ByteArrayOutputStream seen = new ByteArrayOutputStream();
+            private boolean sent;
+
+            @Override
+            public void write(int value) throws IOException {
+                write(new byte[]{(byte) value}, 0, 1);
+            }
+
+            @Override
+            public synchronized void write(byte[] bytes, int offset, int length) throws IOException {
+                seen.write(bytes, offset, length);
+                var text = seen.toString(StandardCharsets.UTF_8);
+                if (text.contains("connected to mock runtime")) {
+                    connected.countDown();
+                }
+                if (!sent && text.contains(EventName.SCOPE_STARTED.wire())) {
+                    sent = true;
+                    for (var sending : sends) {
+                        between.add(sending.send());
+                    }
+                }
+            }
+        };
+        var listener = new Thread(() -> {
+            try {
+                live.dispatch(new MockHttpRequest("GET", "/api/v1/events", auth, new byte[0], System.nanoTime()),
+                        new MockHttpResponse(sink), false);
+            } catch (IOException _) {
+                // The stream ends with the test.
+            }
+        });
+        listener.setDaemon(true);
+        listener.start();
+        TestResponse created;
+        try {
+            assertTrue(connected.await(10, TimeUnit.SECONDS), "the event stream did not open");
+            created = send(live, "POST", createLink(entryId), auth, create, false);
+        } finally {
+            listener.interrupt();
+        }
+        assertTrue(listener.join(Duration.ofSeconds(10)), "the event stream did not end");
+        assertEquals(200, created.status(), created.body());
+        assertEquals(sends.size(), between.size(), "the requests were not sent during the creation");
+        return between;
+    }
+
+    /** @return the id of an epic's entry opened in pm-mcp-clients */
+    private String openEpicEntry(MockRuntimeEngine live) throws IOException {
+        var opened = send(live, "POST", "/api/v1/projects/pm-mcp-clients/entries", auth,
+                JsonTree.write(Map.of("kind", "epic", "objective", Generators.letterStrings(8, 20).next()))
+                        .getBytes(StandardCharsets.UTF_8),
+                false);
+        assertEquals(201, opened.status(), opened.body());
+        return StartStateResource.fromJson(opened.body()).entryId();
     }
 
     @Test

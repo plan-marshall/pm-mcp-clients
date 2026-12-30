@@ -26,7 +26,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 import java.util.function.Predicate;
-import org.jline.reader.LineReaderBuilder;
 import org.jline.terminal.Terminal;
 import org.jspecify.annotations.Nullable;
 
@@ -85,6 +84,7 @@ import de.planmarshall.operator.actions.ActionMenus;
 import de.planmarshall.operator.actions.ActionsMenu;
 import de.planmarshall.operator.actions.WorkActionsClient;
 import de.planmarshall.operator.dialogue.ChoicePrompt;
+import de.planmarshall.operator.dialogue.LineReaders;
 import de.planmarshall.operator.epicview.EpicViewLevel;
 import de.planmarshall.operator.planview.ChangesLevel;
 import de.planmarshall.operator.planview.PlanChangeSizes;
@@ -5105,7 +5105,7 @@ public final class OverviewFullScreenApp {
             // one the context owns may be closed (never the console's lent terminal).
             boolean owned = driver == null && context.ownsTerminal(confirmTerminal);
             try {
-                var reader = LineReaderBuilder.builder().terminal(confirmTerminal).build();
+                var reader = LineReaders.on(confirmTerminal);
                 return new ChoicePrompt(reader, AsciiOutput.of(reader.getTerminal().writer(), context.environment()), locale,
                                     "project.adding.abandon")
                                     .title(prompt)

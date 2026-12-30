@@ -69,12 +69,13 @@ test.describe('Onboarding route (UC-ONB-1..10)', () => {
   test('walks from the mode choice into the language step', async ({ page }) => {
     await page.getByRole('button', { name: /Begin with step 1/i }).click();
 
-    await expect(page.getByRole('heading', { name: 'Choose your languages' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Choose the language of the models' })).toBeVisible();
     await expect(page.getByTestId('language-screen')).toBeVisible();
   });
 
   test('asks the harness-scan consent and holds on not now', async ({ page }) => {
     await page.getByRole('button', { name: /Begin with step 1/i }).click();
+    await page.getByTestId('language-terminal-other').click();
     await page.locator('input[name="interface-language"][value="en"]').check();
     await page.getByTestId('language-record').click();
 
@@ -88,6 +89,7 @@ test.describe('Onboarding route (UC-ONB-1..10)', () => {
     await expect(
       page.getByRole('heading', { name: 'Look for harnesses on this machine?' }),
     ).toBeVisible();
+    await expect(page.getByTestId('consent-box').getByText('Nothing was done.')).toBeVisible();
 
     // Accepting it moves on to the harness choice.
     await page.getByRole('button', { name: /^Look for harnesses$/i }).click();
@@ -98,6 +100,7 @@ test.describe('Onboarding route (UC-ONB-1..10)', () => {
 
   test('lists the found harnesses with their tokens and the default', async ({ page }) => {
     await page.getByRole('button', { name: /Begin with step 1/i }).click();
+    await page.getByTestId('language-terminal-other').click();
     await page.locator('input[name="interface-language"][value="en"]').check();
     await page.getByTestId('language-record').click();
     await page.getByRole('button', { name: /^Look for harnesses$/i }).click();
@@ -157,15 +160,16 @@ test.describe('Onboarding route (UC-ONB-1..10)', () => {
     expect(background.toUpperCase()).toBe('#0E1116');
   });
 
-  test('stays in the language of this browser after "Use Deutsch for both"', async ({ page }) => {
+  test('stays in the language of this browser after "Use Deutsch"', async ({ page }) => {
     await page.getByRole('button', { name: /Begin with step 1/i }).click();
     await expect(page.getByTestId('language-screen')).toBeVisible();
 
-    // The machine's proposal is Deutsch for the interface and "same as above" for the models, so
-    // the button is the design's "Use Deutsch for both".
+    // Deutsch for the terminal, opened through "Choose another", and "the same as plan-marshall"
+    // for the models: the button is the design's "Use Deutsch".
+    await page.getByTestId('language-terminal-other').click();
     await page.locator('input[name="interface-language"][value="de"]').check();
     await page.locator('input[name="model-language"][value="same"]').check();
-    await expect(page.getByTestId('language-record')).toHaveText('Use Deutsch for both');
+    await expect(page.getByTestId('language-record')).toHaveText('Use Deutsch');
     await page.getByTestId('language-record').click();
 
     // The next screen is the harness-scan consent, in the language this browser keeps: what the
@@ -185,6 +189,7 @@ test.describe('The language of a fresh browser', () => {
     // Arrange: onboarding records German for the interface and the models.
     await openOnboarding(page, request);
     await page.getByRole('button', { name: /Begin with step 1/i }).click();
+    await page.getByTestId('language-terminal-other').click();
     await page.locator('input[name="interface-language"][value="de"]').check();
     await page.locator('input[name="model-language"][value="de"]').check();
     await page.getByTestId('language-record').click();
@@ -407,7 +412,8 @@ test.describe('The Change round trips of the harness and the store (D2)', () => 
     await openResult(page, request);
 
     await page.getByTestId('auto-result-change-store').click();
-    await page.getByTestId('store-action-back').click();
+    // The later run shows the stores: its way back stands in the row of the act.
+    await page.getByRole('button', { name: 'Back to the settings' }).click();
 
     await expect(page).toHaveURL(/\/settings/);
     await expect(page.getByTestId('settings-view')).toBeVisible();
@@ -463,13 +469,28 @@ test.describe('The one settings view', () => {
 
   test('opens the onboarding at the aspect whose Change was clicked', async ({ page, request }) => {
     await openOnboarding(page, request, 'entry-device-lifecycle');
+    // The paired devices' state offers neither the aspect's link nor a way to the settings' own
+    // state; the Change starts where the settings stand, which offers `reconfigure:language`.
+    const moved = await request.post(`${MOCK_RUNTIME_URL}/mock/goto/settings.choose`);
+    expect(moved.ok()).toBeTruthy();
     await page.goto('/settings');
     await expect(page.getByTestId('aspect-list')).toBeVisible();
 
     await page.getByTestId('change-aspect-language').click();
 
-    await expect(page).toHaveURL(/\/onboarding\?step=1$/);
+    // The address names no step: the later run is the runtime's state, so a reload shows it again.
+    await expect(page).toHaveURL(/\/onboarding$/);
     await expect(page.getByTestId('onboarding-view')).toBeVisible();
+    // The bar of a later run holds that aspect alone, marked, and is named after the settings.
+    const steps = page
+      .getByRole('navigation', { name: 'Settings: Language' })
+      .getByRole('listitem');
+    await expect(steps).toHaveCount(1);
+    await expect(steps).toHaveText(/Language/);
+    await expect(steps).toHaveAttribute('aria-current', 'step');
+    // The screen is the aspect's own, with the way back to the settings beside its act.
+    await expect(page.getByTestId('language-screen')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Back to the settings' })).toBeVisible();
   });
 
   test('returns from the settings to the route it was opened from', async ({ page, request }) => {

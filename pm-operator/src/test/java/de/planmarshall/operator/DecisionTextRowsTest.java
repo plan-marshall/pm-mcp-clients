@@ -36,7 +36,7 @@ class DecisionTextRowsTest {
         var words = IntStream.range(0, 14).mapToObj(_ -> Generators.letterStrings(3, 8).next()).toList();
         var support = String.join(" ", words);
 
-        var rows = DecisionText.optionRows(List.of(new DecisionText.OptionRow(label, support, "")), columns);
+        var rows = DecisionText.optionRows(List.of(new DecisionText.OptionRow(label, support, List.of())), columns);
 
         assertAll(
                             () -> assertEquals(label, rows.getFirst()),

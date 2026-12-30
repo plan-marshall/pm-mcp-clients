@@ -1,13 +1,15 @@
 <script lang="ts">
-  import { onMount, tick } from 'svelte';
+  import { onDestroy, onMount, tick } from 'svelte';
   import { hasMessage, humanizeKey, t } from '../i18n';
   import Button from '../components/Button.svelte';
   import StepBar from '../components/StepBar.svelte';
+  import { MACHINE_STEP_COUNT, MACHINE_STEP_KEYS, isLaterRun, stepOfState } from '../machineSteps';
   import WizardFooter from '../templates/WizardFooter.svelte';
   import WizardPage from '../templates/WizardPage.svelte';
   import ProjectOnboardingView from './ProjectOnboardingView.svelte';
   import ScreenHost from './onboarding/ScreenHost.svelte';
   import {
+    preselectedLinkId,
     screenFor,
     screenNameFor,
     type OfferedLink,
@@ -20,7 +22,8 @@
     stepOnboarding,
     startOnboardingAuto,
     completedStepNumbers,
-    requestedOnboardingStep,
+    navigateTo,
+    openMachineAspect,
     replaceAddress,
   } from '../stores/runtime';
 
@@ -36,56 +39,87 @@
   let isSubmitting = false;
   let selectedStep: number | null = null;
   let loadFailed = false;
+  /** The page's own content, where a recovered step's heading is looked for. */
+  let page: HTMLElement | undefined;
   /** The newest state read, so an older answer never replaces a newer screen with the error card. */
   let readSeq = 0;
 
   onMount(async () => {
     // Pull the state the runtime reports; a machine that is not paired keeps the local one.
     const seq = ++readSeq;
-    const state = await loadOnboardingState();
+    // The read that opens the setup: what moved while it was not open was not answered elsewhere.
+    const state = await loadOnboardingState({ opening: true });
     // A Back or Retry that answered first owns the screen: this older mount read must not hide it.
     if (seq === readSeq) loadFailed = state === null && $runtimeStore.isPaired;
-    // A `Change` on the machine settings names the aspect's step; a reload repeats it from the
-    // address bar, so both open the onboarding at the same aspect.
-    const requested = requestedOnboardingStep(STEP_KEYS.length);
-    if (requested !== null) {
-      selectedStep = requested;
-      // The step is consumed once, so a later visit opens the onboarding where it stands.
-      runtimeStore.update((s) => ({ ...s, onboardingStep: null }));
-    }
     // The mount read has answered: a settings state from here on is a fresh return, not the stale
-    // one the store still held while a Change opened its requested step.
+    // one the store still held while a Change opened its later run.
     stateSettled = true;
   });
+
+  // The line *Answered elsewhere* and the word that a step did not open belong to one visit of
+  // this page: an earlier visit's line, or one a read set while the page was closed, is gone
+  // before the page draws, and both leave with it.
+  runtimeStore.update((s) => (s.onboardingMoved ? { ...s, onboardingMoved: false } : s));
+  onDestroy(() =>
+    runtimeStore.update((s) => ({
+      ...s,
+      onboardingUnopened: null,
+      onboardingUnopenedWorking: false,
+      onboardingMoved: false,
+    })),
+  );
 
   $: isProjectOnboarding = $runtimeStore.currentRoute === 'project-onboarding';
 
   $: onboardingState = $runtimeStore.onboarding;
   $: currentState = onboardingState ?? $runtimeStore.currentState;
   $: stateId = currentState?.state || 'onboard.mode';
-  $: activeStep = $runtimeStore.activeStep;
+  // A state answered in the terminal or on another device replaced the one that was open here.
+  $: answeredElsewhere = $runtimeStore.onboardingMoved === true;
+  // The bar marks the step of the state on screen, read from the state's id alone.
+  $: activeStep = stepOfState(stateId);
   $: doneSteps = completedStepNumbers($runtimeStore.completedSteps);
 
   // The one screen of the current state; `null` draws the fallback.
   $: screen = screenFor(stateId);
+
+  /**
+   * A later run from the machine settings: the machine is set up, and the page shows one aspect run
+   * again (`machine-settings.adoc`, The Aspects). The bar then shows that aspect alone.
+   */
+  $: laterRun = isLaterRun($runtimeStore.isOnboarded, stateId);
+  $: laterRunStep =
+    laterRun && activeStep >= 1 && activeStep <= MACHINE_STEP_COUNT ? activeStep : null;
+
+  /** The aspect a Change asked for and that did not open, or `null`. */
+  $: unopenedAspect = $runtimeStore.onboardingUnopened ?? null;
+
+  /**
+   * Whether the later run cannot be shown: its step did not open, or the runtime stands in a state
+   * no screen of the setup draws. A state the terminal answers keeps the terminal's sentence.
+   */
+  $: cannotOpen =
+    unopenedAspect !== null ||
+    (laterRun && !stateId.startsWith('entry.') && screenNameFor(stateId) === 'missing');
 
   $: offeredLinks = getLinks(currentState);
 
   /**
    * Reads the links a state offers, keeping the order the runtime reported.
    *
+   * The primary act is the link the runtime marks `preselected` in the state's operator envelope
+   * (`operator.links[]`), wherever it stands; a state that marks none has no primary act.
+   *
    * @param state the state to read
-   * @returns the links, the last one being the primary act
+   * @returns the links
    */
   function getLinks(state: typeof currentState): OfferedLink[] {
     if (!state) return [];
     const rawLinks = onboardingState?.links ?? state.links ?? state._links;
     if (!rawLinks || typeof rawLinks !== 'object') return [];
 
-    return Object.keys(rawLinks).map((id, index, arr) => ({
-      id,
-      isPrimary: index === arr.length - 1,
-    }));
+    const preselected = preselectedLinkId(onboardingState ?? state);
+    return Object.keys(rawLinks).map((id) => ({ id, isPrimary: id === preselected }));
   }
 
   /**
@@ -126,7 +160,7 @@
   let stateSettled = false;
 
   /** Whether the state belongs to the settings frame, whose own view draws it. */
-  $: isSettingsState = stateId.startsWith('settings.');
+  $: isSettingsState = stateId.startsWith('settings.') && unopenedAspect === null;
 
   // A state of the settings frame belongs to the settings view: the onboarding answered a Change
   // (its `set`) or its `back`, so the app returns to the settings rather than drawing a fallback with
@@ -152,8 +186,43 @@
   async function handleLinkClick(id: string, body: Record<string, unknown> = {}) {
     if (isSubmitting) return;
     isSubmitting = true;
+    declinedConsent = null;
     try {
       await stepOnboarding(id, body);
+    } finally {
+      isSubmitting = false;
+    }
+  }
+
+  /**
+   * The consent state whose *Not now* was the last act, or `null`. The screen that follows says that
+   * nothing was done (`consents.adoc`, What no does); the next act forgets it.
+   */
+  let declinedConsent: string | null = null;
+
+  /**
+   * Declines a consent: takes the link, and keeps which state was declined.
+   *
+   * @param id the link that declines
+   * @param body what the step records
+   */
+  async function handleDecline(id: string, body: Record<string, unknown> = {}): Promise<void> {
+    if (isSubmitting) return;
+    const declined = stateId;
+    await handleLinkClick(id, body);
+    declinedConsent = declined;
+  }
+
+  /** Asks again for the step that did not open, or reads the state again where none was asked. */
+  async function retryLaterRun(): Promise<void> {
+    if (unopenedAspect === null) {
+      await readAgain();
+      return;
+    }
+    if (isSubmitting) return;
+    isSubmitting = true;
+    try {
+      await openMachineAspect(unopenedAspect);
     } finally {
       isSubmitting = false;
     }
@@ -162,6 +231,7 @@
   async function handleAuto() {
     if (isSubmitting) return;
     isSubmitting = true;
+    declinedConsent = null;
     try {
       await startOnboardingAuto();
     } finally {
@@ -185,8 +255,10 @@
     loadFailed = state === null && $runtimeStore.isPaired;
     if (loadFailed) return;
     await tick();
-    const heading = document.querySelector<HTMLElement>(
-      '[data-testid="wizard-page-card"] h1, [data-testid="wizard-page-card"] h2',
+    // The screen's own heading, in the card: an open summary of a done step stands before the card
+    // and has a heading too.
+    const heading = page?.querySelector<HTMLElement>(
+      '.wizard-page__card h1, .wizard-page__card h2',
     );
     if (!heading) return;
     if (!heading.hasAttribute('tabindex')) heading.setAttribute('tabindex', '-1');
@@ -235,22 +307,6 @@
   function stringField(name: string): string | undefined {
     const value = currentState?.[name];
     return typeof value === 'string' && value.length > 0 ? value : undefined;
-  }
-
-  /**
-   * The body of the completed card.
-   *
-   * A runtime that sends the card's own title as the summary would print the title twice, so that
-   * summary is replaced by the catalogue's own sentence, which names what is ready.
-   *
-   * @returns the summary to show under the title
-   */
-  function completedSummary(): string {
-    const summary = stringField('summary');
-    if (summary !== undefined && summary.trim() !== $t('onboard.completed.title')) {
-      return summary;
-    }
-    return $t('onboard.completed.summary');
   }
 
   // Shared frozen sentinel so absent array fields keep reference identity across store updates.
@@ -303,43 +359,39 @@
   $: harnessNameMap = harnessNamesFrom(currentState?.harnesses, scannedHarnesses);
 
   /**
-   * The action the consent's primary button names, by the kind the runtime reports; a kind
-   * without a catalogue entry falls back to the link's own label.
+   * The action the consent's primary button names: the act of the state's own question where the
+   * catalogue has one (`onboard.<state>.action`), since two states may ask under one kind; else
+   * the act of the kind the runtime reports; a kind without a catalogue entry falls back to the
+   * link's own label.
+   *
+   * @param rememberedOnly whether the screen offers the remembered answer alone, as it reads it
+   *   from the state: the act is then never the one-run answer
+   * @returns the words of the act
    */
-  function consentAction(): string {
+  function consentAction(rememberedOnly = false): string {
+    const own = `onboard.${stateId}.action`;
+    if (hasMessage(own)) return $t(own);
     const kind = stringField('kind') ?? '';
     if (kind) {
       const key = `onboard.consent.action.${kind}`;
       if (hasMessage(key)) return $t(key);
     }
-    // A speech consent can only be remembered: its act is never the one-run answer.
-    const onlyRemembered = kind === 'transcribe_browser' || kind === 'transcribe_provider';
     const primary =
-      (onlyRemembered ? undefined : offeredLinks.find((l) => l.id === 'yes')) ??
+      (rememberedOnly ? undefined : offeredLinks.find((l) => l.id === 'yes')) ??
       offeredLinks.find((l) => l.id === 'remember' || l.id === 'yes_remember') ??
-      offeredLinks[offeredLinks.length - 1];
+      offeredLinks.find((l) => l.isPrimary);
     return primary ? linkLabel(primary.id) : $t('common.consent.yes');
   }
 
-  const STEP_KEYS = [
-    'language',
-    'harnesses',
-    'models',
-    'roles',
-    'credentials',
-    'providers',
-    'plans',
-  ];
-
   /** The step numbers the overview lists: the one list the intro's count comes from. */
-  const MACHINE_STEPS = STEP_KEYS.map((_, index) => index + 1);
+  const MACHINE_STEPS = MACHINE_STEP_KEYS.map((_, index) => index + 1);
 
   /**
    * @param step the step number, 1-based
    * @returns the catalogue key suffix of the step's name
    */
   function stepKey(step: number): string {
-    return STEP_KEYS[step - 1] ?? 'done';
+    return MACHINE_STEP_KEYS[step - 1] ?? 'done';
   }
 
   // Everything a screen reads and reports: the runtime conversation stays with this view.
@@ -351,27 +403,40 @@
     summaries: stepSummaries,
     machineSteps: MACHINE_STEPS,
     onLink: (id: string, body: Record<string, unknown> = {}) => void handleLinkClick(id, body),
+    onDecline: (id: string, body: Record<string, unknown> = {}) => void handleDecline(id, body),
+    declinedConsent,
     onAuto: () => void handleAuto(),
     onBack: goBack,
+    refusal: $runtimeStore.onboardingRefusal ?? null,
+    unopened: cannotOpen
+      ? {
+          onRetry: () => void retryLaterRun(),
+          onSettings: () => navigateTo('settings'),
+          working: unopenedAspect !== null && $runtimeStore.onboardingUnopenedWorking === true,
+        }
+      : undefined,
     stepKey,
     field: stringField,
     arrayField,
     linkLabel,
     consentAction,
-    completedSummary,
     harnessNames: harnessNameMap,
     linkBy,
   } satisfies OnboardingScreenContext;
 </script>
 
 {#snippet stepBar()}
-  <StepBar
-    {activeStep}
-    completedSteps={doneSteps}
-    {selectedStep}
-    summaries={stepSummaries}
-    onSelectStep={selectStep}
-  />
+  <!-- A later run shows its own aspect alone; where it has none to show, the bar is not drawn. -->
+  {#if !laterRun || laterRunStep !== null}
+    <StepBar
+      {activeStep}
+      completedSteps={doneSteps}
+      {selectedStep}
+      summaries={stepSummaries}
+      onSelectStep={selectStep}
+      only={laterRunStep}
+    />
+  {/if}
 {/snippet}
 
 {#if isProjectOnboarding}
@@ -381,7 +446,7 @@
   />
 {:else}
   <div class="onboarding" data-testid="onboarding-view">
-    <main class="onboarding__main">
+    <main class="onboarding__main" bind:this={page}>
       {#if isSettingsState && !loadFailed}
         <!-- The settings frame draws this state; the app is on its way there (`machine-settings.adoc:65`). -->
         {@render stepBar()}
@@ -403,7 +468,13 @@
                 {$runtimeStore.onboardingRefusal}
               </p>
             {/if}
-            <ScreenHost {screen} {view} />
+            <!-- The place stands before its line does, so the line's arrival is announced. -->
+            <div class="onboarding__moved" role="status" data-testid="onboarding-moved">
+              {#if answeredElsewhere}
+                <p>{$t('web.onboard.state_moved')}</p>
+              {/if}
+            </div>
+            <ScreenHost screen={cannotOpen ? null : screen} {view} />
           {/if}
         </WizardPage>
       {/if}
@@ -415,12 +486,20 @@
   .onboarding {
     display: flex;
     flex-direction: column;
-    min-height: 100vh;
+    /* The page stands below the top bar: it fills the frame's band, never the window's height. */
+    min-block-size: 100%;
     background-color: var(--color-bg-app);
   }
 
   .onboarding__main {
     flex: 1;
+  }
+
+  /* Answered elsewhere: one quiet line above the state the server moved to. */
+  .onboarding__moved > p {
+    margin-bottom: var(--space-4);
+    color: var(--color-text-secondary);
+    font-size: var(--text-sm);
   }
 
   .onboarding__refusal {

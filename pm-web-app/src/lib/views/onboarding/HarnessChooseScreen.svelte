@@ -1,7 +1,11 @@
 <script lang="ts">
   import HarnessChoice from '../../components/HarnessChoice.svelte';
-  import ScreenActs from './ScreenActs.svelte';
-  import type { ScreenProps } from './screens';
+  import { t } from '../../i18n';
+  import { dropHarnessAddDraft } from './harnessAdd';
+  import LaterRunUnread from './LaterRunUnread.svelte';
+  import { isLaterRunState } from './laterRun';
+  import ScreenBack from './ScreenBack.svelte';
+  import { ownActOf, ownActReasonKey, type ScreenProps } from './screens';
   import StateHeading from './StateHeading.svelte';
 
   /**
@@ -9,26 +13,47 @@
    * `harness.reconfigure`): every found harness with what it reports of its tokens.
    *
    * A later run offers `back` beside its `set`, so the screen draws that one link the choice itself
-   * does not take: leaving the later run returns to the settings, as the design states. The first
-   * run's `add` action is not drawn here; it belongs behind the design's *Advanced* disclosure.
+   * does not take: leaving the later run returns to the settings, as the design states. Where the
+   * state offers `recheck`, the choice draws *Look again*; where it offers `add`, the choice holds
+   * it behind the design's *Advanced* disclosure.
    */
   let { view }: ScreenProps = $props();
 
-  /** The later run's step out, when the state offers one. */
-  const backLinks = $derived(view.links.filter((link) => link.id === 'back'));
+  // The form for a harness that is not listed was left for the choice: what was typed into it is
+  // forgotten, so the form opens the next time with what the state proposes.
+  dropHarnessAddDraft();
+
+  /** A later run that serves no harness: the recorded ones did not arrive, so nothing is chosen. */
+  const noChoice = $derived(
+    isLaterRunState(view.state) && view.arrayField('harnesses').length === 0,
+  );
+
+  const lookAgain = $derived(view.linkBy('recheck'));
+  const add = $derived(view.linkBy('add'));
+
+  /** Why the check act cannot be sent, as a catalogue key. */
+  const notOffered = $derived(ownActReasonKey(view, 'choose', 'check'));
 </script>
 
-<div class="state-card">
-  <div class="state-card__header">
-    <StateHeading {view} />
+{#if noChoice}
+  <LaterRunUnread {view} />
+{:else}
+  <div class="state-card">
+    <div class="state-card__header">
+      <StateHeading {view} />
+    </div>
+    <HarnessChoice
+      harnesses={view.arrayField('harnesses')}
+      busy={view.busy}
+      notOffered={notOffered ? $t(notOffered) : undefined}
+      onLookAgain={lookAgain ? () => view.onLink(lookAgain.id) : undefined}
+      onAdd={add ? () => view.onLink(add.id) : undefined}
+      onCheck={(chosen, defaultId) => {
+        const target = ownActOf(view, 'choose', 'check');
+        if (target) view.onLink(target.id, { harnesses: chosen, default: defaultId });
+      }}
+    >
+      {#snippet wayBack()}<ScreenBack {view} />{/snippet}
+    </HarnessChoice>
   </div>
-  <HarnessChoice
-    harnesses={view.arrayField('harnesses')}
-    busy={view.busy}
-    onCheck={(chosen, defaultId) => {
-      const target = view.linkBy('choose', 'check') ?? view.links[view.links.length - 1];
-      if (target) view.onLink(target.id, { harnesses: chosen, default: defaultId });
-    }}
-  />
-  <ScreenActs {view} links={backLinks} />
-</div>
+{/if}

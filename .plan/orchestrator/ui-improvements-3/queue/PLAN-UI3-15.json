@@ -2,9 +2,9 @@
   "id": "PLAN-UI3-15",
   "slug": "printed-output-and-refusals",
   "workstream": "WS-06",
-  "status": "staged",
+  "status": "running",
   "lane": "plan-marshall",
-  "plan_marshall_plan_id": "",
+  "plan_marshall_plan_id": "rb-ui3-15-printed-output-and-refusals",
   "pr": "",
   "landing": "",
   "seq": 16

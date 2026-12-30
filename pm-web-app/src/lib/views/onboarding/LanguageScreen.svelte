@@ -1,39 +1,51 @@
 <script lang="ts">
   import LanguageChoice from '../../components/LanguageChoice.svelte';
-  import { t } from '../../i18n';
-  import ScreenActs from './ScreenActs.svelte';
-  import type { ScreenProps } from './screens';
+  import { currentLocale, t } from '../../i18n';
+  import ScreenBack from './ScreenBack.svelte';
+  import { ownActOf, ownActReasonKey, type ScreenProps } from './screens';
   import StateHeading from './StateHeading.svelte';
 
-  /** The language choice (`language.choose`, `language.reconfigure`). */
+  /**
+   * The language of the models (`language.choose`, `language.reconfigure`; onboarding-step-1.adoc).
+   *
+   * The first run proposes for the terminal the language this browser shows; a later run proposes
+   * what the machine has recorded, whatever this browser shows.
+   */
   let { view }: ScreenProps = $props();
 
-  /** The later run's step out, when the state offers one. */
-  const backLinks = $derived(view.links.filter((link) => link.id === 'back'));
+  const laterRun = $derived(view.state?.state === 'language.reconfigure');
 
-  /** Records both languages: the model language follows the interface one when it is "same". */
+  /**
+   * Records both languages as they were chosen: "the same as plan-marshall" is sent as `same`, so
+   * the model language follows a later change of the terminal's.
+   */
   function record(choice: { interface: string; model: string }): void {
-    const target = view.linkBy('set', 'record') ?? view.links[view.links.length - 1];
+    const target = ownActOf(view, 'set', 'record');
     if (!target) return;
     view.onLink(target.id, {
       language_interface: choice.interface,
-      language_model: choice.model === 'same' ? choice.interface : choice.model,
+      language_model: choice.model,
     });
   }
+
+  /** Why the record act cannot be sent, as a catalogue key. */
+  const notOffered = $derived(ownActReasonKey(view, 'set', 'record'));
 </script>
 
 <div class="state-card">
   <div class="state-card__header">
     <StateHeading {view} />
-    <p class="state-card__summary">{$t('onboard.language.choose.intro')}</p>
   </div>
   <LanguageChoice
     current={{
-      interface: view.field('interface') ?? 'en',
+      interface: laterRun ? (view.field('interface') ?? 'en') : $currentLocale,
       model: view.field('model') ?? 'same',
     }}
+    browser={laterRun ? null : $currentLocale}
     busy={view.busy}
+    notOffered={notOffered ? $t(notOffered) : undefined}
     onRecord={record}
-  />
-  <ScreenActs {view} links={backLinks} />
+  >
+    {#snippet wayBack()}<ScreenBack {view} />{/snippet}
+  </LanguageChoice>
 </div>

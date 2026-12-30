@@ -35,7 +35,6 @@ import de.planmarshall.operator.dialogue.PromptKeys;
 import de.planmarshall.operator.epicview.EpicViewFormatting;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.Style;
-import de.planmarshall.operator.tui.TuiLayout;
 
 /**
  * One action of a plan or an epic, run as its dialogue ({@code doc/design/terminal-client/19-actions.adoc}).
@@ -67,6 +66,8 @@ final class WorkActionDialogue {
     private static final String WITH_PLANS = "with_plans";
     private static final String KEY_STATE = "state";
     private static final String KEY_ACTION = "action";
+    /** The state of an epic that lands, and the kind the texts of a hold take for a landing beside the plans. */
+    private static final String LANDING = "landing";
     private static final String KEY_REASON = "reason";
     private static final String ACTION_ABORT = "abort";
     private static final String ACTION_CANCEL = "cancel";
@@ -217,7 +218,8 @@ final class WorkActionDialogue {
                                 Map.of(KEY_ACTION, HoldActs.question(prompt.locale(), action))) + GAP
                                 + text("control.hold.give_up_removal.explain", Map.of())
                                 : text("operator.actions.hold.confirm_unknown", Map.of(KEY_ACTION, clean(action))));
-            consent.explanation(text("operator.actions.hold.consent_explain", Map.of()));
+            // A landing beside the plans is held as a hold of its own: the text names neither a plan nor an epic.
+            consent.explanation(text("operator.actions.hold.consent_explain", Map.of("kind", LANDING)));
             if (!consent.askConsent()) {
                 prompt.line(Style.Role.MUTED, "common.consent.nothing_done", Map.of());
                 return 0;
@@ -319,7 +321,7 @@ final class WorkActionDialogue {
             return notAllowed(actions);
         }
         if (!availability.available()) {
-            if (EPIC.equals(kind) && ACTION_ARCHIVE.equals(action) && "landing".equals(actions.state())) {
+            if (EPIC.equals(kind) && ACTION_ARCHIVE.equals(action) && LANDING.equals(actions.state())) {
                 prompt.refusalLine("operator.actions.archive_landing", Map.of(EPIC, clean(id)));
                 return 1;
             }
@@ -491,9 +493,10 @@ final class WorkActionDialogue {
         prompt.raw(Style.Role.PLACE, text("operator.actions.epic.cancel.title", Map.of(EPIC, clean(id))));
         if (!live.isEmpty()) {
             prompt.raw(INDENT + text("operator.actions.epic.cancel.plans", Map.of()));
-            var width = live.stream().mapToInt(row -> clean(row.planId()).length()).max().orElse(0);
+            var width = live.stream().mapToInt(row -> AsciiOutput.cells(prompt.out(), clean(row.planId()))).max()
+                                .orElse(0);
             for (var row : live) {
-                prompt.raw(INDENT + INDENT + TuiLayout.pad(clean(row.planId()), width) + GAP
+                prompt.raw(INDENT + INDENT + AsciiOutput.pad(prompt.out(), clean(row.planId()), width) + GAP
                                     + EpicViewFormatting.statusText(prompt.locale(), row));
             }
         }

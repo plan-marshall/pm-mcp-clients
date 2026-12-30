@@ -247,7 +247,7 @@ public final class TuiLayout {
      * @param suffix     the suffix that marks the cut, in the table of the current locale
      * @return the sanitized text, cut at a code-point boundary with the suffix
      */
-    private static String truncate(String text, int maxColumns, String suffix) {
+    static String truncate(String text, int maxColumns, String suffix) {
         var safe = sanitizeCell(text);
         if (maxColumns <= 0) {
             return "";
@@ -552,7 +552,7 @@ public final class TuiLayout {
         }
         var content = new ArrayList<String>();
         var interior = Math.max(1, width - 4);
-        for (var group : TuiKeyRegistry.helpGroups(screen.kind(), locale)) {
+        for (var group : TuiKeyRegistry.helpGroups(screen.kind(), locale, ascii)) {
             content.addAll(wrap(text(group), interior));
         }
         var details = rowDetails(screen).stream()
@@ -797,12 +797,15 @@ public final class TuiLayout {
                 runs.add(new Run(piece.text(), piece.role(), piece.glyphEnd()));
             }
         } else {
+            var suffix = ascii ? "..." : Glyphs.ELLIPSIS;
             for (var segment : row.segments()) {
                 var piece = RowLayout.textPiece(segment.text(), segment.role());
                 if (ascii) {
                     piece = RowLayout.asciiPiece(piece);
                 }
-                runs.add(new Run(piece.text(), piece.role(), piece.glyphEnd()));
+                // A cell of a column is cut and padded on the text as it is written out (CR2-334).
+                runs.add(new Run(segment.fitted(piece.text(), suffix), piece.role(),
+                                    segment.rightAligned() ? 0 : piece.glyphEnd()));
             }
         }
         return styledLine(runs, width, selected);

@@ -89,7 +89,7 @@ public final class EpicViewLevel {
     public static final String EVENT_PREFIX = "event:";
 
     private static final String OPEN = Glyphs.EXPANDED + " ";
-    private static final String CLOSED = Glyphs.PLAN + " ";
+    private static final String CLOSED = Glyphs.COLLAPSED + " ";
     private static final String NO_CHILDREN = "  ";
     private static final String CHILD_INDENT = "    ";
     private static final String DOT = Glyphs.SEP;

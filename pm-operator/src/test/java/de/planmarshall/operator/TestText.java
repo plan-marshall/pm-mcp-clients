@@ -28,4 +28,39 @@ public final class TestText {
     public static String plain(String text) {
         return SGR.matcher(text).replaceAll("");
     }
+
+    /**
+     * @param text a printed text, possibly wrapped between its words at the terminal's width
+     * @return the text on one line: every run of blanks and line ends is one blank, so an expected
+     *         sentence is found wherever the writer of printed lines broke it
+     */
+    public static String unwrapped(String text) {
+        return text.replaceAll("\\s+", " ");
+    }
+
+    /**
+     * @param text printed text with its escape sequences
+     * @return whether an SGR sequence in it sets a foreground or background colour
+     */
+    public static boolean coloured(String text) {
+        var sequences = SGR.matcher(text);
+        while (sequences.find()) {
+            var sequence = sequences.group();
+            for (var parameter : sequence.substring(2, sequence.length() - 1).split(";")) {
+                if (isColour(parameter)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static boolean isColour(String parameter) {
+        if (parameter.isEmpty() || parameter.length() > 3) {
+            return false;
+        }
+        int code = Integer.parseInt(parameter);
+        return code >= 30 && code <= 38 || code >= 40 && code <= 48 || code >= 90 && code <= 97
+                            || code >= 100 && code <= 107;
+    }
 }

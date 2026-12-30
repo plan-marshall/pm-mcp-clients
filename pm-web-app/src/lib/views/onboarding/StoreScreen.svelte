@@ -1,7 +1,11 @@
 <script lang="ts">
   import AspectChoice, { type StoreRow } from '../../components/AspectChoice.svelte';
   import { t } from '../../i18n';
+  import LaterRunRecorded from './LaterRunRecorded.svelte';
+  import LaterRunUnread from './LaterRunUnread.svelte';
+  import { isLaterRunState } from './laterRun';
   import ScreenActs from './ScreenActs.svelte';
+  import ScreenBack from './ScreenBack.svelte';
   import type { ScreenProps } from './screens';
   import StateHeading from './StateHeading.svelte';
 
@@ -10,8 +14,11 @@
 
   let stores = $derived(view.arrayField<StoreRow>('stores'));
 
-  /** The later run's step out, when the state offers one. */
-  const backLinks = $derived(view.links.filter((link) => link.id === 'back'));
+  /** A later run that serves no store to choose from. */
+  let noChoice = $derived(isLaterRunState(view.state) && stores.length === 0);
+
+  /** The store the machine uses now, as a later run names it. */
+  let current = $derived(view.field('current'));
 
   /**
    * Records the link of the kind the operator chose: `os` for an available OS store, `file` for the
@@ -41,19 +48,33 @@
   }
 </script>
 
-<div class="state-card">
-  <div class="state-card__header">
-    <StateHeading {view} />
+{#if noChoice && current}
+  <!-- The recorded store arrived without the stores to choose from: it is shown, and kept. -->
+  <LaterRunRecorded
+    {view}
+    values={[current]}
+    keepLabel={$t('onboard.store.choose.action', { store: current })}
+    keepBody={{ current }}
+  />
+{:else if noChoice}
+  <LaterRunUnread {view} />
+{:else}
+  <div class="state-card">
+    <div class="state-card__header">
+      <StateHeading {view} />
+    </div>
+    {#if stores.length > 0}
+      <!-- A later run proposes the store the machine keeps its tokens in now (`current`). -->
+      <AspectChoice kind="store" {stores} {current} busy={view.busy} onRecord={record}>
+        {#snippet wayBack()}<ScreenBack {view} />{/snippet}
+      </AspectChoice>
+    {:else if view.links.length === 0}
+      <p class="state-card__next">{$t('onboard.state.no_links')}</p>
+    {:else}
+      <ScreenActs
+        {view}
+        testid={(link) => (link.isPrimary ? 'store-record' : `store-action-${link.id}`)}
+      />
+    {/if}
   </div>
-  {#if stores.length > 0}
-    <AspectChoice kind="store" {stores} busy={view.busy} onRecord={record} />
-    <ScreenActs {view} links={backLinks} />
-  {:else if view.links.length === 0}
-    <p class="state-card__next">{$t('onboard.state.no_links')}</p>
-  {:else}
-    <ScreenActs
-      {view}
-      testid={(link) => (link.isPrimary ? 'store-record' : `store-action-${link.id}`)}
-    />
-  {/if}
-</div>
+{/if}

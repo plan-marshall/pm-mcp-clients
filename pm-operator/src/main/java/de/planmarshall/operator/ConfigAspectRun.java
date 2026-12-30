@@ -14,7 +14,6 @@ import java.io.PrintWriter;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import org.jline.reader.LineReaderBuilder;
 import org.jline.terminal.Terminal;
 import org.jspecify.annotations.Nullable;
 
@@ -23,8 +22,8 @@ import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.operator.dialogue.AspectRunSource;
 import de.planmarshall.operator.dialogue.ChoicePrompt;
+import de.planmarshall.operator.dialogue.LineReaders;
 import de.planmarshall.operator.dialogue.StateDialogue;
-import de.planmarshall.operator.tui.Glyphs;
 
 /**
  * One aspect of the machine's onboarding as a later run: the verb {@code config <aspect>} walks the
@@ -218,7 +217,7 @@ final class ConfigAspectRun {
 
     private Outcome runWith(AspectRunSource source, String aspect, Terminal terminal) throws IOException {
         try {
-            var reader = LineReaderBuilder.builder().terminal(terminal).build();
+            var reader = LineReaders.on(terminal);
             var style = OperatorStyle.of(context);
             var dialogue = new StateDialogue(source, out, locale,
                                 (loc, stateId) -> new ChoicePrompt(reader, out, loc, stateId).style(style)).style(style);
@@ -247,7 +246,7 @@ final class ConfigAspectRun {
         }
         reportUnused(source);
         reportChanges(source, aspect);
-        out.println(MessageCatalogue.format(locale, "operator.config.aspect_done", Map.of(ASPECT, aspect)));
+        out.println(OperatorStyle.done(MessageCatalogue.format(locale, "operator.config.aspect_done", Map.of(ASPECT, aspect)), OperatorStyle.of(context)));
         out.flush();
         return outcome(source, 0);
     }
@@ -264,8 +263,7 @@ final class ConfigAspectRun {
             var labelKey = "onboard.field." + entry.getKey();
             if (entry.getValue() instanceof String text && !text.isBlank()
                                 && MessageCatalogue.hasKey(locale, labelKey)) {
-                out.println("  " + Glyphs.CHECK + " "
-                                    + MessageCatalogue.format(locale, labelKey, Map.of()) + "   " + text);
+                out.println(OperatorStyle.done("  " + MessageCatalogue.format(locale, labelKey, Map.of()) + "   " + text, OperatorStyle.of(context)));
             }
         }
         try {

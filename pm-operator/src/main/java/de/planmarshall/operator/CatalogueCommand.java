@@ -74,7 +74,7 @@ public final class CatalogueCommand implements Callable<Integer> {
     @Spec
     CommandSpec spec = CommandSpec.create();
 
-    @Parameters(index = "0", description = "Catalogue name")
+    @Parameters(index = "0", description = "Name of the catalogue, for example models")
     String catalogue = "";
 
     @Parameters(index = "1", description = "Action: show, set, unset, enable or disable")
@@ -83,7 +83,7 @@ public final class CatalogueCommand implements Callable<Integer> {
     @Parameters(index = "2..*", arity = "0..*", description = "<key> [<member> <value>]")
     List<String> args = List.of();
 
-    @Option(names = "--project", description = "Project level")
+    @Option(names = "--project", description = "Read and write the project's own level, by the project's id")
     @Nullable
     String project;
 
@@ -264,8 +264,8 @@ public final class CatalogueCommand implements Callable<Integer> {
         if (response.status() != 200) {
             refuse("catalogue set", response, err, locale);
         }
-        out.println(MessageCatalogue.format(locale, "operator.catalogue.set.done", Map.of(
-                            KEY_CATALOGUE, catalogue, KEY_KEY, key, KEY_MEMBER, member, KEY_VALUE, shown)));
+        out.println(OperatorStyle.done(MessageCatalogue.format(locale, "operator.catalogue.set.done", Map.of(
+                            KEY_CATALOGUE, catalogue, KEY_KEY, key, KEY_MEMBER, member, KEY_VALUE, shown)), OperatorStyle.of(context)));
         out.flush();
         return 0;
     }
@@ -284,8 +284,8 @@ public final class CatalogueCommand implements Callable<Integer> {
         if (response.status() != 200) {
             refuse("catalogue unset", response, err, locale);
         }
-        out.println(MessageCatalogue.format(locale, "operator.catalogue.unset.done", Map.of(
-                            KEY_CATALOGUE, catalogue, KEY_KEY, key, KEY_MEMBER, member)));
+        out.println(OperatorStyle.done(MessageCatalogue.format(locale, "operator.catalogue.unset.done", Map.of(
+                            KEY_CATALOGUE, catalogue, KEY_KEY, key, KEY_MEMBER, member)), OperatorStyle.of(context)));
         out.flush();
         return 0;
     }
@@ -303,9 +303,9 @@ public final class CatalogueCommand implements Callable<Integer> {
         if (response.status() != 200) {
             refuse(enabled ? "catalogue enable" : "catalogue disable", response, err, locale);
         }
-        out.println(MessageCatalogue.format(locale,
+        out.println(OperatorStyle.done(MessageCatalogue.format(locale,
                             enabled ? "operator.catalogue.enable.done" : "operator.catalogue.disable.done",
-                            Map.of(KEY_CATALOGUE, catalogue, KEY_KEY, key)));
+                            Map.of(KEY_CATALOGUE, catalogue, KEY_KEY, key)), OperatorStyle.of(context)));
         out.flush();
         return 0;
     }
