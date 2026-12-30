@@ -1944,7 +1944,7 @@ public final class OverviewFullScreenApp {
                             : line;
     }
 
-    static boolean isStructuralChange(String name) {
+    public static boolean isStructuralChange(String name) {
         return name.startsWith("project.") || name.startsWith("phase.") || name.startsWith("scope.")
                             || name.startsWith("hold.") || name.startsWith("condition.") || name.startsWith("task.")
                             || STRUCTURAL_EVENTS.contains(name);
@@ -4507,8 +4507,14 @@ public final class OverviewFullScreenApp {
                 openSystem(null, null, null);
                 return pushSystemSection(SystemLevel.Section.CLEANUP);
             }
-            if (planId != null && openPlan(runtime, planId, null)) {
-                return true;
+            // A report opens what it is about: a plan that cannot be shown is said so, and the
+            // report stays unread; its epic or project is never opened in its place without a word.
+            if (planId != null) {
+                var refusal = readPlan(runtime, planId, null);
+                if (refusal != null) {
+                    statusMessage = refusal.line();
+                }
+                return refusal == null;
             }
             if (epicId != null && openEpicView(epicId)) {
                 return true;

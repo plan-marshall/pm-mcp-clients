@@ -406,12 +406,13 @@ class WorkChatDialogueTest {
         }
 
         @ParameterizedTest(name = "[{0}]")
-        @ValueSource(strings = {"fix C:\\temp\\%s", "%s !!", "%s !$"})
-        @DisplayName("a message with a backslash or an exclamation mark is sent as it was typed")
+        @ValueSource(strings = {"fix C:\\temp\\%s", "fix C:\\temp\\E%s", "%s\\E", "%s !!", "%s !$"})
+        @DisplayName("a message with a backslash, also one before E, or an exclamation mark is sent as it was typed")
         void messageArrivesAsTyped(String pattern) throws Exception {
             var subject = "plan-" + Generators.letterStrings(4, 8).next().toLowerCase();
-            // The first line of the message is the line before, which !! and !$ would refer to.
-            var message = Generators.letterStrings(5, 9).next() + "\n"
+            // Both lines of the message hold the pattern: the first is the line before, which !! and
+            // !$ in the second would refer to, and each is read by a prompt of its own.
+            var message = pattern.formatted(Generators.letterStrings(5, 9).next()) + "\n"
                                 + pattern.formatted(Generators.letterStrings(5, 9).next());
             var turnTexts = new CopyOnWriteArrayList<String>();
             var base = "{\"id\":\"C-1\",\"subject\":{\"kind\":\"plan\",\"id\":\"" + subject

@@ -22,12 +22,16 @@ import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.nio.file.Path;
+import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.jline.terminal.impl.DumbTerminal;
 
 import de.planmarshall.api.overview.ActiveEpicSummary;
@@ -36,7 +40,6 @@ import de.planmarshall.api.overview.ProjectDetailResponse;
 import de.planmarshall.api.overview.ProjectOverviewResponse;
 import de.planmarshall.api.overview.ProjectSummary;
 import de.planmarshall.api.testsupport.RuntimeFixture;
-import de.planmarshall.operator.tui.TuiLayout;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -335,7 +338,7 @@ class StatusCommandTest {
     }
 
     @Test
-    @DisplayName("status names every need with its command, fits 80 columns and keeps the needs list on TERM=dumb")
+    @DisplayName("status names every need with its command, keeps a long title whole and keeps the needs list on TERM=dumb")
     void statusNamesEveryNeedWithItsCommand() throws Exception {
         var project = new ProjectSummary("prj-1", "Project One", 1, 0, 2, "decision", false, Instant.now(), null);
         var overview = new ProjectOverviewResponse(List.of(project));
@@ -376,9 +379,9 @@ class StatusCommandTest {
                             () -> assertTrue(output.contains("cleanup"), output),
                             () -> assertTrue(output.contains("credentials"), output),
                             () -> assertTrue(output.contains("plan plan-1"), output),
-                            () -> assertEquals(0, lines.stream().filter(line -> TuiLayout
-                                                                    .displayWidth(line) > 80).count(),
-                                                "a status line passed 80 columns:\n" + output)
+                            () -> assertTrue(lines.stream().anyMatch(line -> line.contains(
+                                                                    "plan  A plan with a very long title that would overflow a wide row")),
+                                                output)
         );
     }
 
@@ -423,5 +426,160 @@ class StatusCommandTest {
                             () -> assertEquals(0, exitCode, err.toString()),
                             () -> assertTrue(output.contains("1 running \u00b7 2 staged"), output),
                             () -> assertFalse(output.contains("3 running"), output));
+    }
+
+    private static final String STATUS_BODY = "{\"version\":\"0.1.0\",\"running_since\":\"2026-11-14T10:00:00Z\","
+                        + "\"workers_count\":12,\"build_slots_used\":1,\"build_slots_total\":2}";
+
+    private void serve(ProjectSummary project, ProjectDetailResponse detail) throws IOException {
+        var overview = new ProjectOverviewResponse(List.of(project));
+        fixture.start((request, response) -> {
+            if ("/api/v1/projects".equals(request.target())) {
+                response.json(200, overview.toJson());
+            } else if (("/api/v1/projects/" + project.projectId()).equals(request.target())) {
+                response.json(200, detail.toJson());
+            } else if ("/api/v1/status".equals(request.target())) {
+                response.json(200, STATUS_BODY);
+            } else {
+                response.send(404, null, "");
+            }
+        });
+    }
+
+    private int executeAt(Instant now, String... args) {
+        var env = fixture.environment();
+        var context = new OperatorContext(env, tempDir, true, ClientEnvironment.capture(env), null, null,
+                            Clock.fixed(now, ZoneOffset.UTC));
+        return PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), args);
+    }
+
+    @Test
+    @DisplayName("a plan's row carries the time in its phase and its whole title, and the warning keeps its reason (CR2-046)")
+    void planRowCarriesItsTimeAndIsNotCut() throws Exception {
+        var now = Instant.parse("2026-11-14T12:00:00Z");
+        var projectId = "prj-" + Generators.letterStrings(4, 8).next();
+        var title = Generators.letterStrings(44, 48).next();
+        var epicTitle = Generators.letterStrings(30, 34).next();
+        var plan = new ActivePlanSummary("pln-" + Generators.letterStrings(4, 8).next(), title, "execute",
+                            "waiting_for_you", null, now.minus(Duration.ofMinutes(88)), now.minus(Duration.ofHours(3)),
+                            2, 3, "epc-1", epicTitle, null, null, "token_budget", "decision", 1, null, null, null, null, null);
+        var project = new ProjectSummary(projectId, "Project " + Generators.letterStrings(4, 8).next(), 1, 0, 0,
+                            null, false, now, null);
+        serve(project, new ProjectDetailResponse(projectId, project.displayName(), List.of(plan), List.of(),
+                            List.of(), null));
+
+        int exitCode = executeAt(now, "status");
+        var lines = out.toString().lines().map(TestText::plain).toList();
+        var row = lines.stream().filter(line -> line.contains(title)).findFirst().orElse("");
+        var details = lines.stream().filter(line -> line.contains(epicTitle)).findFirst().orElse("");
+
+        assertAll(
+                            () -> assertEquals(0, exitCode, err.toString()),
+                            () -> assertTrue(row.contains("waiting for you \u00b7 1 h 28 min"), out.toString()),
+                            () -> assertTrue(details.contains("off track: "), out.toString()),
+                            () -> assertFalse(out.toString().contains("\u2026"), out.toString()));
+    }
+
+    @Test
+    @DisplayName("the runtime's line is whole, with the build slots on a line of their own (CR2-335)")
+    void runtimeLineIsWhole() throws Exception {
+        var projectId = "prj-" + Generators.letterStrings(4, 8).next();
+        var project = new ProjectSummary(projectId, "Project " + Generators.letterStrings(4, 8).next(), 0, 0, 0,
+                            null, false, Instant.now(), null);
+        serve(project, new ProjectDetailResponse(projectId, project.displayName(), List.of(), List.of(),
+                            List.of(), null));
+
+        int exitCode = execute("status");
+        var lines = out.toString().lines().toList();
+
+        assertAll(
+                            () -> assertEquals(0, exitCode, err.toString()),
+                            () -> assertTrue(lines.getFirst().endsWith("12 workers"), out.toString()),
+                            () -> assertEquals("  1 of 2 build slots in use", lines.get(1), out.toString()));
+    }
+
+    @Test
+    @DisplayName("a project's row says what its count counts (CR2-336)")
+    void projectRowWordsItsCount() throws Exception {
+        var projectId = "prj-" + Generators.letterStrings(4, 8).next();
+        var name = "Project " + Generators.letterStrings(4, 8).next();
+        var project = new ProjectSummary(projectId, name, 3, 1, 2, "decision", false, Instant.now(), null);
+        serve(project, new ProjectDetailResponse(projectId, name, List.of(), List.of(), List.of(), null));
+
+        int exitCode = execute("status");
+
+        assertAll(
+                            () -> assertEquals(0, exitCode, err.toString()),
+                            () -> assertTrue(out.toString().contains("!    " + name
+                                                + " \u00b7 needs you: 2 \u00b7 3 plans \u00b7 1 epic"), out.toString()));
+    }
+
+    @Test
+    @DisplayName("a project without plans and epics ends with its name, never with a separator (CR2-368)")
+    void projectRowWithoutFactsHasNoSeparator() throws Exception {
+        var projectId = "prj-" + Generators.letterStrings(4, 8).next();
+        var name = "Project " + Generators.letterStrings(4, 8).next();
+        var project = new ProjectSummary(projectId, name, 0, 0, 0, null, false, Instant.now(), null);
+        serve(project, new ProjectDetailResponse(projectId, name, List.of(), List.of(), List.of(), null));
+
+        int exitCode = execute("status");
+        var row = out.toString().lines().filter(line -> line.contains(name)).findFirst().orElse("");
+
+        assertAll(
+                            () -> assertEquals(0, exitCode, err.toString()),
+                            () -> assertEquals("     " + name, row, out.toString()));
+    }
+
+    @Test
+    @DisplayName("the short status names a draining runtime as draining and leaves out what is not served (CR2-282)")
+    void shortStatusNamesTheLifecycle() throws Exception {
+        var left = Generators.integers(2, 9).next();
+        fixture.start((request, response) -> {
+            if ("/api/v1/status".equals(request.target())) {
+                response.json(200, "{\"version\":\"0.9.1\",\"listener\":\"unix\",\"lifecycle_state\":\"draining\","
+                                    + "\"drain_remaining_count\":" + left + "}");
+            } else {
+                response.send(503, null, "");
+            }
+        });
+
+        int exitCode = execute("status");
+        var text = out.toString();
+
+        assertAll(
+                            () -> assertEquals(0, exitCode, err.toString()),
+                            () -> assertTrue(text.contains("runtime   draining \u00b7 " + left + " left"), text),
+                            () -> assertFalse(text.contains("running"), text),
+                            () -> assertFalse(text.contains("pid"), text),
+                            () -> assertFalse(text.contains("started"), text));
+    }
+
+    @Test
+    @DisplayName("plans --json --ended prints the document without opening a terminal (CC-063)")
+    void plansJsonEndedOpensNoTerminal() throws Exception {
+        var opened = new AtomicInteger();
+        var document = "{\"items\":[],\"page\":1,\"total_pages\":1,\"total\":0}";
+        fixture.start((request, response) -> {
+            if ("/api/v1/status?ended=true".equals(request.target())) {
+                response.json(200, document);
+            } else {
+                response.send(404, null, "");
+            }
+        });
+        var env = fixture.environment();
+        var context = new OperatorContext(env, tempDir, true, ClientEnvironment.capture(env), () -> {
+            opened.incrementAndGet();
+            return new DumbTerminal(new ByteArrayInputStream(new byte[0]), new ByteArrayOutputStream());
+        }, _ -> {
+        });
+
+        int exitCode = PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), "plans", "--json",
+                            "--ended");
+
+        assertAll(
+                            () -> assertEquals(0, exitCode, err.toString()),
+                            () -> assertEquals(document, out.toString().strip()),
+                            () -> assertEquals("", err.toString()),
+                            () -> assertEquals(0, opened.get(), "a machine-readable run opens no terminal: " + out + err));
     }
 }

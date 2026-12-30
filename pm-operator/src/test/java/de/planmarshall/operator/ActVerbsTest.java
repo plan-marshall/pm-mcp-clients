@@ -396,8 +396,8 @@ class ActVerbsTest {
         }
 
         @ParameterizedTest(name = "[{0}]")
-        @ValueSource(strings = {"fix C:\\temp\\%s", "%s !!", "%s !$"})
-        @DisplayName("send a reason with a backslash or an exclamation mark as it was typed")
+        @ValueSource(strings = {"fix C:\\temp\\%s", "fix C:\\temp\\E%s", "%s\\E", "%s !!", "%s !$"})
+        @DisplayName("send a reason with a backslash, also one before E, or an exclamation mark as it was typed")
         void reasonArrivesAsTyped(String pattern) throws Exception {
             var typed = pattern.formatted(reason);
             servePlan(planActions("running", "", CANCEL), false, "[]");

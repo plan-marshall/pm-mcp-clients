@@ -261,6 +261,7 @@ public class Glyphs {
     /** The ASCII fallback of every glyph of the UTF-8 table. */
     private static final Map<Integer, String> FALLBACK = Map.ofEntries(
                         Map.entry((int) '\u00b7', "-"),
+                        Map.entry((int) '\u23f3', "~"),
                         Map.entry((int) '\u203a', ">"),
                         Map.entry((int) '\u2026', "..."),
                         Map.entry((int) '\u2713', "+"),

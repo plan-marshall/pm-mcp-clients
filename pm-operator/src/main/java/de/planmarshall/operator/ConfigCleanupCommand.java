@@ -60,7 +60,7 @@ final class ConfigCleanupCommand implements Callable<Integer> {
     private static final String KIND_REMIND = "remind";
 
     /** The machine's durations: one per kind, and the postponement. */
-    private static final List<String> MACHINE_KINDS = List.of(KIND_PLANS, KIND_EPICS, KIND_LOGS,
+    static final List<String> MACHINE_KINDS = List.of(KIND_PLANS, KIND_EPICS, KIND_LOGS,
                         KIND_REPORTS, KIND_UNENROLLED, KIND_REMIND);
 
     /** A project's own durations: plans, epics and logs only. */
@@ -262,12 +262,20 @@ final class ConfigCleanupCommand implements Callable<Integer> {
                             : MessageCatalogue.format(locale, "operator.cleanup.durations.title_project",
                             Map.of("project", OutputSafety.stripControlSequences(project))));
         var kinds = project == null ? MACHINE_KINDS : PROJECT_KINDS;
+        // The label is a column as wide as its longest cell, so every value starts at one position.
+        var labels = new LinkedHashMap<String, String>();
+        int labelWidth = 0;
+        for (var kind : kinds) {
+            var label = MessageCatalogue.format(locale, "operator.cleanup.durations.kind." + kind, Map.of());
+            labels.put(kind, label);
+            labelWidth = Math.max(labelWidth, AsciiOutput.cells(out, label));
+        }
         int index = 1;
         for (var kind : kinds) {
+            var label = Objects.requireNonNull(labels.get(kind), "label");
             out.println(MessageCatalogue.format(locale, "operator.cleanup.durations.row", Map.of(
                                 "index", index++,
-                                "label", MessageCatalogue.format(locale,
-                                                    "operator.cleanup.durations.kind." + kind, Map.of()),
+                                "label", AsciiOutput.pad(out, label, labelWidth),
                                 VALUE, rendered(locale, Objects.requireNonNullElse(durations.get(kind),
                                 CleanupDurations.DEFAULT_DAYS)))));
         }

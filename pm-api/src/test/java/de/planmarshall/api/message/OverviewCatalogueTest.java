@@ -114,11 +114,11 @@ class OverviewCatalogueTest {
         var runtimeMsg = MessageCatalogue.format("en", "operator.status.runtime", Map.of(
                 "version", "0.9.1",
                 "time", "08:14",
-                "workers", 2,
-                "slots", 1,
-                "total", 2
+                "workers", 2
         ));
-        assertEquals("Runtime 0.9.1, running since 08:14 · 2 workers · 1 of 2 build slots in use", runtimeMsg);
+        assertEquals("Runtime 0.9.1, running since 08:14 · 2 workers", runtimeMsg);
+        assertEquals("1 of 2 build slots in use", MessageCatalogue.format("en", "operator.status.build_slots",
+                Map.of("slots", 1, "total", 2)));
 
         var pausingTask = MessageCatalogue.format("en", "overview.state.pausing", Map.of("point", "task"));
         assertEquals("pausing after the task", pausingTask);

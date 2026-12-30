@@ -21,6 +21,7 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import de.planmarshall.api.testsupport.RuntimeFixture;
@@ -70,6 +71,22 @@ class ReportsD4Test {
         return PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), args);
     }
 
+    /**
+     * The views the details of these tests name, as the runtime serves them: a report is read once
+     * its view was shown.
+     */
+    private static final Map<String, String> VIEWS = Map.of(
+                        "/api/v1/plans/fix-relay/process",
+                        "{\"plan_id\":\"fix-relay\",\"current_phase\":\"execute\",\"phase_state\":\"running\",\"nodes\":[]}",
+                        "/api/v1/epics/relay-hardening/process",
+                        "{\"epic_id\":\"relay-hardening\",\"title\":\"Relay hardening\",\"project\":\"pm-mcp-core\","
+                                            + "\"state\":\"running\",\"running_plans\":[],\"staged_plans\":[],"
+                                            + "\"review_ready\":false,\"alongside_landings\":[]}",
+                        "/api/v1/projects/pm-mcp-core",
+                        "{\"project_id\":\"pm-mcp-core\",\"display_name\":\"pm-mcp-core\"}",
+                        "/api/v1/plans/cancel/completion",
+                        "{\"plan\":\"cancel\",\"outcome\":\"merged\",\"from\":\"pm-mcp-clients > cancel\",\"deliverables\":[]}");
+
     private void stubReport(String body, String readResponse) throws IOException {
         fixture.start((request, response) -> {
             requests.add(request.method() + " " + request.target());
@@ -79,6 +96,8 @@ class ReportsD4Test {
                 response.json(200, readResponse);
             } else if ("GET".equals(request.method()) && "/api/v1/reports".equals(request.target())) {
                 response.json(200, "{\"items\":[],\"unread_count\":0,\"has_older\":false,\"older_count\":0}");
+            } else if ("GET".equals(request.method()) && VIEWS.containsKey(request.target())) {
+                response.json(200, VIEWS.get(request.target()));
             } else {
                 response.send(404, null, "");
             }
@@ -136,9 +155,10 @@ class ReportsD4Test {
         stubReport("{\"id\":\"rep-1\",\"kind\":\"plan.ended\",\"subject\":\"s\",\"detail\":\"" + detail + "\"}",
                             "{\"marked_count\":1}");
 
-        execute("reports", "open", "rep-1");
+        int code = execute("reports", "open", "rep-1");
 
         assertAll(
+                            () -> assertEquals(0, code, out + err.toString()),
                             () -> assertTrue(requests.contains("POST /api/v1/reports/rep-1/read"), requests.toString()),
                             () -> assertTrue(requests.stream().anyMatch(r -> r.startsWith("GET ")
                                                 && !r.contains("/reports/")), requests.toString()));
@@ -178,9 +198,10 @@ class ReportsD4Test {
         stubReport("{\"id\":\"rep-1\",\"kind\":\"plan.ended\",\"subject\":\"s\","
                             + "\"detail\":\"/api/v1/plans/cancel/completion\"}", "{\"marked_count\":1}");
 
-        execute("reports", "open", "rep-1");
+        int code = execute("reports", "open", "rep-1");
 
         assertAll(
+                            () -> assertEquals(0, code, out + err.toString()),
                             () -> assertTrue(requests.contains("POST /api/v1/reports/rep-1/read"), requests.toString()),
                             () -> assertTrue(requests.contains("GET /api/v1/plans/cancel/completion"),
                                                 requests.toString()));

@@ -23,12 +23,16 @@ import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
 import org.jline.terminal.impl.DumbTerminal;
 
+import de.planmarshall.api.display.Display;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.testsupport.FakeRuntimeServer;
@@ -138,11 +142,102 @@ class QuestionsCommandTest {
         var output = out.toString();
         assertAll(
                             () -> assertEquals(0, code),
-                            () -> assertTrue(output.contains("Open Questions · 1 pending")),
+                            () -> assertTrue(output.lines().anyMatch("Open questions · 1"::equals)),
                             () -> assertTrue(output.contains("Q-007")),
                             () -> assertTrue(output.contains("fix-relay")),
                             () -> assertTrue(output.contains("Resolve rebase conflict"))
         );
+    }
+
+    @Test
+    @DisplayName("the title is in sentence case with the count alone, and the list ends with the command that answers one (CR2-344, CR2-087)")
+    void questionsTitleAndAnswerHint() throws Exception {
+        var id = "Q-" + Generators.integers(100, 999).next();
+        var plan = "plan-" + Generators.letterStrings(4, 8).next();
+        serveDecisions("[{\"id\":\"" + id + "\",\"scope\":\"plan\",\"plan\":\"" + plan
+                            + "\",\"subject\":\"plan " + plan + "\",\"title\":\"" + words() + "\"}]");
+
+        int code = execute("questions");
+        var lines = out.toString().lines().toList();
+
+        assertAll(
+                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertEquals("Open questions \u00b7 1", lines.getFirst(), out.toString()),
+                            () -> assertEquals("Answer one: pm-operator answer <id>", lines.getLast(), out.toString()));
+    }
+
+    @Test
+    @DisplayName("a waiver and a question stand in the same columns, and the phase in a column of its own (CR2-087, CR2-089)")
+    void questionsAlignTheirColumns() throws Exception {
+        var plan = "plan-" + Generators.letterStrings(14, 18).next();
+        var shortPlan = "p" + Generators.letterStrings(1, 3).next();
+        var waiverId = "WR-" + Generators.integers(1, 9).next();
+        var questionId = "Q-" + Generators.integers(10000, 99999).next();
+        var waiverTitle = "Waive " + Generators.letterStrings(5, 9).next();
+        var questionTitle = "Decide " + Generators.letterStrings(5, 9).next();
+        serveDecisions("[{\"id\":\"" + waiverId + "\",\"is_waiver\":true,\"scope\":\"plan\",\"plan\":\"" + shortPlan
+                            + "\",\"subject\":\"plan " + shortPlan + "\","
+                            + "\"waiver_gate\":\"coverage\",\"title\":\"" + waiverTitle + "\"},"
+                            + "{\"id\":\"" + questionId + "\",\"scope\":\"plan\",\"plan\":\"" + plan + "\",\"subject\":\"plan " + plan
+                            + "\",\"asking_phase\":\"finalize\",\"blocks\":\"plan\",\"reversibility\":\"costly\","
+                            + "\"title\":\"" + questionTitle + "\"}]");
+
+        int code = execute("questions");
+        var lines = out.toString().lines().toList();
+        var waiver = lines.stream().filter(line -> line.contains(waiverTitle)).findFirst().orElse("");
+        var question = lines.stream().filter(line -> line.contains(questionTitle)).findFirst().orElse("");
+        var row = lines.stream().filter(line -> line.contains(plan)).findFirst().orElse("");
+
+        assertAll(
+                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertTrue(waiver.indexOf('"') > 0, "the waiver has its title row: " + out),
+                            () -> assertTrue(question.indexOf('"') > 0, "the question has its title row: " + out),
+                            () -> assertEquals(waiver.indexOf('"'), question.indexOf('"'), out.toString()),
+                            () -> assertTrue(row.contains("plan " + plan + "  finalize"), out.toString()));
+    }
+
+    @Test
+    @DisplayName("the scope is said in the interface language, not in the runtime's English subject (CR2-089)")
+    void questionsScopeInGerman() throws Exception {
+        var plan = "plan-" + Generators.letterStrings(4, 8).next();
+        var project = "prj-" + Generators.letterStrings(4, 8).next();
+        var machine = Generators.letterStrings(3, 8).next();
+        serveDecisions("[{\"id\":\"Q-1\",\"scope\":\"plan\",\"plan\":\"" + plan + "\",\"subject\":\"plan " + plan
+                            + "\",\"title\":\"" + words() + "\"},"
+                            + "{\"id\":\"Q-2\",\"scope\":\"setup\",\"project\":\"" + project + "\",\"subject\":\"setup of "
+                            + project + "\",\"title\":\"" + words() + "\"},"
+                            + "{\"id\":\"Q-3\",\"scope\":\"machine\",\"subject\":\"machine " + machine + "\",\"title\":\""
+                            + words() + "\"}]");
+
+        int code = executeWithLocale("de", "questions");
+        var text = out.toString();
+
+        assertAll(
+                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertTrue(text.contains("Plan " + plan), text),
+                            () -> assertTrue(text.contains("Einrichtung von " + project), text),
+                            () -> assertTrue(text.contains("Maschine " + machine), text),
+                            () -> assertFalse(text.contains("setup of"), text),
+                            () -> assertTrue(text.lines().toList().getLast().startsWith("Beantworte eine: "), text));
+    }
+
+    @Test
+    @DisplayName("a question that waits since another day says the day, never a bare clock time (CR2-071)")
+    void questionsWaitingSinceNamesTheDay() throws Exception {
+        var delivered = Instant.now().minus(Duration.ofDays(20 + Generators.integers(0, 40).next()));
+        var plan = "plan-" + Generators.letterStrings(4, 8).next();
+        serveDecisions("[{\"id\":\"Q-1\",\"scope\":\"plan\",\"plan\":\"" + plan + "\",\"subject\":\"plan " + plan
+                            + "\",\"title\":\"" + words() + "\",\"delivered_at\":\"" + delivered + "\"}]");
+
+        int code = execute("questions");
+        var waiting = out.toString().lines().filter(line -> line.contains("waiting since ")).findFirst().orElse("");
+        var since = waiting.substring(waiting.indexOf("waiting since ") + "waiting since ".length());
+
+        assertAll(
+                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertFalse(since.matches("\\d\\d:\\d\\d"), "a bare clock time reads as today: " + waiting),
+                            () -> assertEquals(Display.time("en", delivered, Display.TimeStyle.SHORT,
+                                                Clock.systemDefaultZone()), since, waiting));
     }
 
     private void serveDecisions(String decisions) throws IOException {
@@ -243,7 +338,7 @@ class QuestionsCommandTest {
         int code = execute("questions");
         assertAll(
                             () -> assertEquals(0, code),
-                            () -> assertTrue(out.toString().contains("Waiver Requests"), out.toString())
+                            () -> assertTrue(out.toString().lines().anyMatch("Waiver requests · 1"::equals), out.toString())
         );
     }
 
@@ -343,7 +438,7 @@ class QuestionsCommandTest {
         int codeWaiver = executeWithLocale("de", "questions");
         assertEquals(0, codeWaiver);
         var waiverText = out.toString();
-        assertTrue(waiverText.contains("Waiver-Anfragen · 1 offen"), waiverText);
+        assertTrue(waiverText.lines().anyMatch("Waiver-Anfragen · 1"::equals), waiverText);
         assertTrue(waiverText.contains("Waiver-Anfrage:"), waiverText);
         assertTrue(waiverText.contains("wartet seit"), waiverText);
 
@@ -1238,7 +1333,7 @@ class QuestionsCommandTest {
         int codeWaivers = execute("questions", "--project", "my-proj", "--plan", "my-plan");
         assertEquals(0, codeWaivers);
         var wOut = out.toString();
-        assertTrue(wOut.contains("Waiver Requests · 1 pending"));
+        assertTrue(wOut.lines().anyMatch("Waiver requests · 1"::equals));
         assertTrue(wOut.contains("WR-5"));
 
         // Non-waiver and plain string item
@@ -1246,7 +1341,7 @@ class QuestionsCommandTest {
         int codeMix = execute("questions");
         assertEquals(0, codeMix);
         var mixOut = out.toString();
-        assertTrue(mixOut.contains("Open Questions · 2 pending"));
+        assertTrue(mixOut.lines().anyMatch("Open questions · 2"::equals));
         assertTrue(mixOut.contains("String item raw"));
         assertTrue(mixOut.contains("Q-009"));
     }

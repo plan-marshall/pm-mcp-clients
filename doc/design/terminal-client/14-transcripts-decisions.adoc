@@ -294,8 +294,10 @@ Q-031 stays open; the setup of pm-mcp-clients waits for it. questions lists it.
 [source,text]
 ----
 pm !1 › questions
-  WR-2  plan fix-relay  waiver request: ci_check:integration-tests
+Waiver requests · 1
+  WR-2  plan fix-relay  waiver request: CI check · integration-tests
         "The test needs a second machine the CI does not have."   waiting since 13:10
+Answer one: answer <id>
 pm !1 › answer WR-2
 Waiver request WR-2 · plan fix-relay · gate ci_check:integration-tests
   The test needs a second machine the CI does not have.
