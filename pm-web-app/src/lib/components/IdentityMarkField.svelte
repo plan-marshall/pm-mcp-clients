@@ -186,9 +186,15 @@
    */
   function takePair(pair: string): void {
     emit({ ...value, letters: pair });
+    const field = document.getElementById(`${fieldId}-letters`);
+    // A pair taken by its button is a change the person made, as typed letters are. A button
+    // raises no event of a field by itself, so the field that now holds the pair reports it: a
+    // form around the mark that listens for changes counts it. The proposal a page writes into
+    // the fields comes another way and raises nothing.
+    field?.dispatchEvent(new Event('change', { bubbles: true }));
     // The list of free pairs leaves with the refusal, and the pressed button with it: the focus
     // goes to the field that now holds the pair, never to the page.
-    document.getElementById(`${fieldId}-letters`)?.focus();
+    field?.focus();
   }
 
   /**

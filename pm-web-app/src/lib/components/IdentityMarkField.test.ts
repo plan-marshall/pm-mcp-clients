@@ -206,6 +206,28 @@ describe('IdentityMarkField', () => {
       expect(lettersField()).toHaveFocus();
     });
 
+    it('reports a free pair taken by its button as a change of the person, as typed letters are', async () => {
+      const view = render(IdentityMarkField, {
+        subject: 'project',
+        value: { letters: 'CR', colour: 'ocean' },
+        proposal: PROPOSAL,
+        refusal: { holder: 'pm-mcp-core', pair: 'CR', free_pairs: ['CI', 'CN'] },
+      });
+      const changed = vi.fn();
+      view.container.addEventListener('change', changed);
+
+      await fireEvent.click(
+        within(screen.getByTestId('mark-field-free-pairs')).getByRole('button', {
+          name: 'Take CN',
+        }),
+      );
+
+      // The event comes from the field that now holds the pair, once, and rises to the form.
+      expect(changed).toHaveBeenCalledTimes(1);
+      expect(changed.mock.calls[0][0].target).toBe(lettersField());
+      expect(lettersField()).toHaveValue('CN');
+    });
+
     it('disables Letters and Glyph while the form is disabled', () => {
       const onchange = vi.fn();
       render(IdentityMarkField, {
