@@ -24,6 +24,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 import de.planmarshall.api.json.JsonTree;
@@ -433,7 +434,7 @@ class ActVerbsTest {
         @Test
         @DisplayName("name the state and its acts when the runtime refuses an act the read still offered (CR2-117)")
         void actRefusedAfterTheReadNamesTheState() throws Exception {
-            var reads = new java.util.concurrent.atomic.AtomicInteger();
+            var reads = new AtomicInteger();
             server = fixture.start((request, response) -> {
                 if (POST.equals(request.method())) {
                     response.json(409, "{\"error\":\"act_not_available\"}");

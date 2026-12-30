@@ -402,7 +402,7 @@ class RefusalCauseAndCommandTest {
                                 () -> assertEquals(1, code, errText()),
                                 () -> assertTrue(errText().contains("\u2717 No epic called " + id), errText()),
                                 () -> assertTrue(TestText.unwrapped(errText()).contains(
-                                                    "\u2192 Check the id, or list the epics with pm-operator status --by epic."),
+                                                                        "\u2192 Check the id, or list the epics with pm-operator status --by epic."),
                                                     errText()),
                                 () -> assertFalse(errText().contains("This entry does not exist"), errText())
             );
@@ -419,7 +419,7 @@ class RefusalCauseAndCommandTest {
             assertAll(
                                 () -> assertEquals(1, code, errText()),
                                 () -> assertTrue(TestText.unwrapped(errText()).contains("\u2717 " + id
-                                                    + " is no report of this machine; pm-operator reports lists the unread ones."),
+                                                                        + " is no report of this machine; pm-operator reports lists the unread ones."),
                                                     errText()),
                                 () -> assertFalse(errText().contains("This entry does not exist"), errText())
             );
@@ -477,7 +477,7 @@ class RefusalCauseAndCommandTest {
 
         @ParameterizedTest(name = "config {0} --no-input")
         @ValueSource(strings = {"language", "models", "roles", "credentials", "providers", "plan-defaults",
-            "documents", "consents"})
+                            "documents", "consents"})
         @DisplayName("every aspect of config takes --no-input (CR2-218)")
         void everyAspectTakesNoInput(String aspect) throws Exception {
             serve((_, response) -> response.send(404, null, ""));
@@ -515,7 +515,7 @@ class RefusalCauseAndCommandTest {
             assertAll(
                                 () -> assertEquals(0, code, errText()),
                                 () -> assertEquals(List.of("runtime   not running",
-                                                    "The runtime is not running. pm-operator runtime start starts it."),
+                                                                        "The runtime is not running. pm-operator runtime start starts it."),
                                                     outText().strip().lines().toList())
             );
         }
