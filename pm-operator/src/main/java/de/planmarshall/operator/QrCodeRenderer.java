@@ -9,11 +9,12 @@
  */
 package de.planmarshall.operator;
 
-import de.planmarshall.operator.tui.Glyphs;
 import io.nayuki.qrcodegen.QrCode;
 import java.util.List;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
+
+import de.planmarshall.operator.tui.Glyphs;
 
 /**
  * Renders a QR code to the terminal using Unicode half-block characters ({@code ▀}, {@code ▄}, {@code █}, {@code  }).

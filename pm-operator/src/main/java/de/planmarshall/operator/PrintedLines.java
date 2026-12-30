@@ -14,7 +14,6 @@ import java.util.List;
 import java.util.Objects;
 import java.util.regex.Pattern;
 import lombok.experimental.UtilityClass;
-
 import org.jline.utils.WCWidth;
 
 /**
@@ -162,7 +161,7 @@ class PrintedLines {
     private static int commandEnd(List<Unit> words, int start) {
         var first = ESCAPE.matcher(words.get(start).text()).replaceAll("");
         var quoted = first.startsWith("`") && !(first.length() > 1 && first.endsWith("`"));
-        if (!quoted && !first.equals(COMMAND) && !first.endsWith("`" + COMMAND)) {
+        if (!quoted && !COMMAND.equals(first) && !first.endsWith("`" + COMMAND)) {
             return start;
         }
         for (int index = start + 1; index < words.size(); index++) {
