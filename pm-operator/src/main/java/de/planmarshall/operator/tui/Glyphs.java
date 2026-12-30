@@ -127,6 +127,10 @@ public class Glyphs {
     public static final String TREE_BRANCH = "\u251c\u2500";
     /** The last tree branch ({@code └─}). */
     public static final String TREE_LAST = "\u2514\u2500";
+    /** The times sign before a count of runs ({@code ×}, ASCII {@code x}). */
+    public static final String TIMES = "\u00d7";
+    /** A full block, the dark module pair of a drawn code ({@code █}, ASCII {@code #}). */
+    public static final char FULL_BLOCK = '\u2588';
 
     /**
      * @param codePoint a code point

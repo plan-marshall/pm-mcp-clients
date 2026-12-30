@@ -9,6 +9,7 @@
  */
 package de.planmarshall.operator;
 
+import de.planmarshall.operator.tui.Glyphs;
 import io.nayuki.qrcodegen.QrCode;
 import java.util.List;
 import java.util.Objects;
@@ -138,7 +139,7 @@ public final class QrCodeRenderer {
         boolean top = isModuleDark(qr, x, y, size);
         boolean bottom = isModuleDark(qr, x, y + 1, size);
         if (top && bottom) {
-            return '█';
+            return Glyphs.FULL_BLOCK;
         }
         if (top) {
             return '▀';
