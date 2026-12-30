@@ -462,7 +462,7 @@ class StatusCommandTest {
         var epicTitle = Generators.letterStrings(30, 34).next();
         var plan = new ActivePlanSummary("pln-" + Generators.letterStrings(4, 8).next(), title, "execute",
                             "waiting_for_you", null, now.minus(Duration.ofMinutes(88)), now.minus(Duration.ofHours(3)),
-                            2, 3, "epc-1", epicTitle, null, null, "token_budget", "decision", 1, null, null, null);
+                            2, 3, "epc-1", epicTitle, null, null, "token_budget", "decision", 1, null, null, null, null, null);
         var project = new ProjectSummary(projectId, "Project " + Generators.letterStrings(4, 8).next(), 1, 0, 0,
                             null, false, now, null);
         serve(project, new ProjectDetailResponse(projectId, project.displayName(), List.of(plan), List.of(),
