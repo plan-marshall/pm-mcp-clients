@@ -72,6 +72,8 @@ public final class WebCommand implements Callable<Integer> {
     private static final String INDEX = "index";
     private static final String LOOPBACK = "loopback";
     private static final String ENABLED = "enabled";
+    private static final String POSITION = "position";
+    private static final String COUNT = "count";
     private static final String PORT = "port";
     /** The network listener's state where the status cannot be read: never drawn as on. */
     private static final String LISTENER_UNKNOWN = "unknown";
@@ -563,7 +565,7 @@ public final class WebCommand implements Callable<Integer> {
                     // refusal names the number as typed and what the list holds.
                     RefusalRenderer.renderParts(failures, locale, OperatorStyle.of(context),
                                         "operator.web.no_device_position",
-                                        Map.of("position", requested, "count", listed.size(),
+                                        Map.of(POSITION, requested, COUNT, listed.size(),
                                                             "program", context.program()));
                     failures.flush();
                     return new TargetOutcome(null, PmOperator.EXIT_FAILURE);
@@ -572,7 +574,7 @@ public final class WebCommand implements Callable<Integer> {
                 var shownId = shownId();
                 if (shownId != null && !chosen.id().equals(shownId)) {
                     failures.println(MessageCatalogue.format(locale, "operator.devices.revoke_position_changed",
-                                        Map.of("position", position,
+                                        Map.of(POSITION, position,
                                                             "expected", TerminalSanitizer.sanitizeLine(shownId),
                                                             "actual", TerminalSanitizer.sanitizeLine(chosen.id()),
                                                             LABEL, TerminalSanitizer.sanitizeLine(chosen.label()))));
@@ -581,7 +583,7 @@ public final class WebCommand implements Callable<Integer> {
                 }
                 if (shownId == null && yes) {
                     failures.println(MessageCatalogue.format(locale,
-                                        "operator.devices.revoke_position_needs_id", Map.of("position", position)));
+                                        "operator.devices.revoke_position_needs_id", Map.of(POSITION, position)));
                     failures.flush();
                     return new TargetOutcome(null, 1);
                 }
@@ -658,7 +660,7 @@ public final class WebCommand implements Callable<Integer> {
                                                         "id", TerminalSanitizer.sanitizeLine(revoked.id()))));
             } else {
                 out.println(MessageCatalogue.format(locale, "operator.devices.revoked_all",
-                                    Map.of("count", revokedCount)));
+                                    Map.of(COUNT, revokedCount)));
             }
         }
 
@@ -803,7 +805,7 @@ public final class WebCommand implements Callable<Integer> {
                     // no bulk mode: nothing to confirm here
                 } else {
                     out.println(MessageCatalogue.format(locale, "operator.devices.revoke_others_title",
-                                        Map.of("count", listedCount)));
+                                        Map.of(COUNT, listedCount)));
                     out.flush();
                 }
                 var back = MessageCatalogue.format(locale, "operator.key.back", Map.of());
