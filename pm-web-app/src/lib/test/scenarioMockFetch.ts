@@ -87,8 +87,9 @@ export function scenario(name: ScenarioName): ScenarioFile {
 /**
  * Answers `fetch` from a scenario file with the routing rules of
  * `05-mock-runtime.adoc#scenario-files`: a request that matches a link of the current state moves
- * to that link's next state and answers with its representation, a request that matches a static
- * route answers with the route's representation, and any other request is refused `404` with
+ * to that link's next state and answers with its representation, a request that matches a route
+ * of the current state answers with that route's body, a request that matches a static route
+ * answers with the route's representation, and any other request is refused `404` with
  * `mock_no_route`, naming the state and the links it offers.
  */
 export class ScenarioMockFetch {
@@ -166,6 +167,11 @@ export class ScenarioMockFetch {
       return json(this.current.representation, link.status ?? 200);
     }
 
+    const ofState = this.stateRoutes()[`${method} ${path}`];
+    if (ofState !== undefined) {
+      return json(ofState, 200);
+    }
+
     const route = this.file.routes[`${method} ${path}`];
     if (route) {
       return json(route.representation, route.status ?? 200, route.headers);
@@ -180,6 +186,17 @@ export class ScenarioMockFetch {
       },
       404,
     );
+  }
+
+  /**
+   * @returns the routes the current state keeps of its own (`facts.runtime.routes`), each the bare
+   *   body the mock runtime answers with `200`; none where the state keeps none
+   */
+  private stateRoutes(): Record<string, unknown> {
+    const facts = this.current.representation.facts;
+    const runtime = isRecord(facts) ? facts.runtime : undefined;
+    const routes = isRecord(runtime) ? runtime.routes : undefined;
+    return isRecord(routes) ? routes : {};
   }
 
   private matchLink(method: string, path: string): ScenarioLink | undefined {
@@ -219,6 +236,14 @@ function requestUrl(input: RequestInfo | URL): string {
     return input.toString();
   }
   return input.url;
+}
+
+/**
+ * @param value a value of a scenario file
+ * @returns whether it is an object with members
+ */
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function json(body: unknown, status: number, headers: Record<string, string> = {}): Response {

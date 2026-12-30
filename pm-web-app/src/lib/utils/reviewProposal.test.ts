@@ -16,7 +16,7 @@ function item(kind: string | null): ReviewItem {
     rules: [],
     origin: '',
     trust: 'trusted',
-    state: 'open',
+    disposition: 'open',
     version: 'sha256:1',
     proposal: kind === null ? null : { kind, rationale: 'covered by F-0002' },
   };
@@ -44,7 +44,7 @@ describe('the proposal of a review item', () => {
   );
 
   it('is sent as it was seen, for every undecided item that has one', () => {
-    const decided = { ...item('keep'), item_id: 'F-0002', state: 'kept' };
+    const decided = { ...item('keep'), item_id: 'F-0002', disposition: 'kept' };
     const review = { items: [item('promote'), decided, item('merge')] } as ReviewResource;
 
     expect(proposalsAsSeen(review)).toEqual([
@@ -54,6 +54,14 @@ describe('the proposal of a review item', () => {
         version: 'sha256:1',
       },
     ]);
+  });
+
+  it('is read by the disposition of its item, never by a member state', () => {
+    const open = { ...item('keep'), item_id: 'F-0003', state: 'kept' } as ReviewItem;
+    const decided = { ...item('keep'), item_id: 'F-0004', disposition: 'kept', state: 'open' } as ReviewItem;
+    const review = { items: [open, decided] } as ReviewResource;
+
+    expect(proposalsAsSeen(review).map((seen) => seen.item_id)).toEqual(['F-0003']);
   });
 
   it('is known only for the kinds of the contract', () => {

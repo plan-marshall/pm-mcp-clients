@@ -464,6 +464,19 @@ class TypicalRunFiguresTest {
         }
 
         @Test
+        @DisplayName("tokens of the epic that none of its plans used, and an epic that names no plan")
+        void otherTokensOfTheEpic() {
+            var more = served(MERGED).with(EPIC, epic -> add(
+                    child(children(child(epic, "tokens"), "plans").getFirst(), "figure"), "total"));
+            var none = served(MERGED).with(EPIC, epic -> child(epic, "tokens").put("plans", List.of()));
+
+            assertAll(
+                    () -> assertEquals(List.of("the epic: its plans and its own calls have " + fault
+                            + " tokens more than its total"), partsOfTheTokens(more)),
+                    () -> assertEquals(List.of("the epic: its tokens name no plan"), partsOfTheTokens(none)));
+        }
+
+        @Test
         @DisplayName("tokens that are neither input nor output, and a report whose parts leave some out")
         void otherParts() {
             var answers = served(MERGED).with(process(PLAN), process -> add(child(process, TOKENS), "input"))
@@ -910,7 +923,16 @@ class TypicalRunFiguresTest {
         for (var id : answers.plans()) {
             compareInputAndOutput(id, child(answers.get(process(id)), TOKENS), found);
         }
-        compareInputAndOutput("the epic", child(child(answers.get(EPIC), "tokens"), "total"), found);
+        var ofTheEpic = child(answers.get(EPIC), "tokens");
+        compareInputAndOutput("the epic", child(ofTheEpic, "total"), found);
+        var ofItsPlans = children(ofTheEpic, "plans");
+        var beyond = ofItsPlans.stream().mapToLong(plan -> seconds(child(plan, "figure"), "total")).sum()
+                + seconds(child(ofTheEpic, "own"), "total") - seconds(child(ofTheEpic, "total"), "total");
+        if (ofItsPlans.isEmpty()) {
+            found.add("the epic: its tokens name no plan");
+        } else if (beyond != 0) {
+            found.add("the epic: its plans and its own calls have %d tokens more than its total".formatted(beyond));
+        }
         for (var item : children(answers.get(ENDED_WORK), ITEMS)) {
             var usage = child(answers.get(report(text(item, "id"))), TOKEN_USAGE);
             for (var part : TOKENS_BY) {

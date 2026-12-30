@@ -792,3 +792,179 @@ test.describe('Projects lens: narrow rows, the head and the state dots (PLAN-UI3
     }
   });
 });
+
+/**
+ * What a release ends, and what refused an unenrolment, after the project was read (PLAN-UI3-26).
+ * The scenario is `projects-and-start`, whose project `pm-mcp-clients` counts three running plans
+ * and one epic: the read of the project lists the rows of those counts, so neither dialogue loses
+ * them once the read has answered.
+ */
+test.describe('Projects lens: the running work of a release and of a refused unenrolment (PLAN-UI3-26)', () => {
+  /** The read of the project both dialogues ask for once they are open. */
+  const PROJECT_READ = /\/api\/v1\/projects\/pm-mcp-clients$/;
+
+  test.beforeEach(async ({ page, request }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await switchScenario(request, 'projects-and-start');
+    await pair(page, request);
+
+    await page.goto('/projects');
+    await expect(page.getByTestId('project-explorer-view')).toBeVisible();
+    await expect(page.getByTestId('section-favourites')).toBeVisible();
+  });
+
+  /**
+   * @param {import('@playwright/test').Page} page the paired page
+   * @returns the read of the project the next act asks for, answered
+   */
+  function projectRead(page) {
+    return page.waitForResponse(
+      (response) =>
+        response.request().method() === 'GET' &&
+        PROJECT_READ.test(new URL(response.url()).pathname),
+    );
+  }
+
+  test('names the running plans and the epic a release ends, also after the project was read', async ({
+    page,
+  }) => {
+    const row = page.getByTestId('section-favourites').getByTestId('project-row-pm-mcp-clients');
+    await row.getByRole('button', { name: 'Actions for plan-marshall/pm-mcp-clients' }).click();
+    const read = projectRead(page);
+    await page.getByTestId('action-release').click();
+
+    const dialog = page.getByTestId('release-modal');
+    await expect(dialog).toBeVisible();
+    const answer = await read;
+    const project = await answer.json();
+    expect(project.plans).toHaveLength(3);
+    expect(project.epics).toHaveLength(1);
+
+    await expect(dialog.getByTestId('release-what-ends')).toContainText(
+      '3 plans, each ended as released and archived; 1 epic, released with its plans and archived',
+    );
+  });
+
+  test('lists the running work that refused an unenrolment, each row opening it', async ({
+    page,
+  }) => {
+    const row = page.getByTestId('section-favourites').getByTestId('project-row-pm-mcp-clients');
+    await row.getByRole('button', { name: 'Actions for plan-marshall/pm-mcp-clients' }).click();
+    await page.getByTestId('action-unenrol').click();
+    const read = projectRead(page);
+    await page.getByTestId('unenrol-modal').getByTestId('confirm-dialog-confirm').click();
+
+    const refused = page.getByTestId('unenrol-refused');
+    await expect(refused).toBeVisible();
+    await read;
+
+    const work = refused.getByTestId('unenrol-refused-work');
+    await expect(work.locator('> li')).toHaveCount(4);
+    await expect(work.getByRole('link', { name: 'Relay Hardening' })).toHaveAttribute(
+      'href',
+      /\/epics\/relay-hardening$/,
+    );
+    await expect(work.getByRole('link', { name: 'Fix Relay Transport' })).toHaveAttribute(
+      'href',
+      /\/plans\/fix-relay$/,
+    );
+  });
+});
+
+/**
+ * The setup tab of a project keeps what was typed (PLAN-UI3-26): leaving it with a value that is
+ * not saved asks first, by its own tab and by the rail, and _Stay_ keeps the tab and the value.
+ * The mock serves no values of a project, so the read is answered here through `page.route`.
+ */
+test.describe('Projects lens: the setup tab asks before a typed value is lost (PLAN-UI3-26)', () => {
+  /** The values of the project, as the runtime serves them. */
+  const VALUES = {
+    project_id: 'pm-mcp-clients',
+    revision: 7,
+    values: [
+      {
+        aspect: 'landing',
+        value: 'landing.main',
+        origin: 'team',
+        choices: ['landing.main', 'landing.files'],
+      },
+      { aspect: 'branch_prefix', value: 'feature/', origin: 'team' },
+    ],
+  };
+
+  test.beforeEach(async ({ page, request }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await switchScenario(request, 'projects-and-start');
+    await pair(page, request);
+    await page.route('**/api/v1/projects/pm-mcp-clients/settings', async (route) => {
+      if (route.request().method() !== 'GET') {
+        await route.continue();
+        return;
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(VALUES),
+      });
+    });
+
+    await page.goto('/projects');
+    await expect(page.getByTestId('project-explorer-view')).toBeVisible();
+    await page
+      .getByTestId('section-favourites')
+      .getByTestId('project-row-pm-mcp-clients')
+      .getByRole('link')
+      .first()
+      .click();
+    await expect(page.getByTestId('project-page')).toBeVisible();
+    await page.getByRole('tab', { name: 'Setup' }).click();
+    await expect(page).toHaveURL(/\/projects\/pm-mcp-clients\?tab=setup$/);
+    await page.getByTestId('setting-input-branch_prefix').fill('fix/');
+  });
+
+  test('asks before its own tab leaves it: Stay keeps the tab and the value, Leave shows the work and asks nothing after it', async ({
+    page,
+  }) => {
+    const question = page.getByTestId('unsaved-changes-dialog');
+
+    await page.getByRole('tab', { name: 'Work' }).click();
+
+    await expect(question).toBeVisible();
+    await expect(question).toContainText('Leave this page?');
+    await page.getByTestId('confirm-dialog-cancel').click();
+    await expect(question).toHaveCount(0);
+    await expect(page).toHaveURL(/tab=setup$/);
+    await expect(page.getByTestId('setting-input-branch_prefix')).toHaveValue('fix/');
+
+    await page.getByRole('tab', { name: 'Work' }).click();
+    await expect(question).toBeVisible();
+    await page.getByTestId('confirm-dialog-confirm').click();
+    await expect(question).toHaveCount(0);
+    await expect(page.getByTestId('project-page-work')).toBeVisible();
+
+    // What was typed went with the tab: the rail is followed without a second question.
+    await page
+      .locator('.nav-rail')
+      .getByRole('link', { name: /Reports/i })
+      .click();
+    await expect(page).toHaveURL(/\/reports/);
+    await expect(question).toHaveCount(0);
+  });
+
+  test('asks before the rail leaves the page, and Stay keeps the project, its tab and the value', async ({
+    page,
+  }) => {
+    const question = page.getByTestId('unsaved-changes-dialog');
+
+    await page
+      .locator('.nav-rail')
+      .getByRole('link', { name: /Reports/i })
+      .click();
+
+    await expect(question).toBeVisible();
+    await page.getByTestId('confirm-dialog-cancel').click();
+    await expect(question).toHaveCount(0);
+    await expect(page).toHaveURL(/\/projects\/pm-mcp-clients\?tab=setup$/);
+    await expect(page.getByTestId('setting-input-branch_prefix')).toHaveValue('fix/');
+  });
+});

@@ -49,6 +49,126 @@ describe('ApiClient wire normalisation', () => {
     expect(page.items[0].subject_deleted).toBe(true);
   });
 
+  it('reads a report origin by the names of the contract only, never by the names the view reads', async () => {
+    respond({
+      items: [
+        {
+          id: 'rep-1',
+          from: { project: 'pm-mcp-clients', epic: 'relay', plan: 'fix' },
+          kind: 'plan.ended',
+          subject: 'fix ended',
+          created_at: '2026-10-16T11:20:00Z',
+          detail_disabled: true,
+        },
+      ],
+      unread_count: 1,
+      has_older: false,
+      older_count: 0,
+    });
+
+    const page = await client.getReports();
+
+    expect(page.items[0].from.project).toBeUndefined();
+    expect(page.items[0].from.epic).toBeUndefined();
+    expect(page.items[0].from.plan).toBeUndefined();
+    expect(page.items[0].subject_deleted).toBe(false);
+  });
+
+  it.each([
+    ['a bare array', [{ id: 'rep-1', from: {}, kind: 'plan.ended', subject: 's', created_at: 'now' }]],
+    ['a member reports', { reports: [{ id: 'rep-1', from: {}, kind: 'plan.ended', subject: 's', created_at: 'now' }] }],
+  ])('reads the one shape of the reports page, and no report from %s', async (_name, body) => {
+    respond(body);
+
+    const page = await client.getReports();
+
+    expect(page).toEqual({
+      items: [],
+      unread_count: 0,
+      oldest_unread_time: undefined,
+      has_older: false,
+      older_count: 0,
+    });
+  });
+
+  it('reads the oldest unread time and the older reports by the names of the contract only', async () => {
+    respond({ items: [], unread_count: 0, oldest_unread: '2026-10-16T11:20:00Z', older_count: 2 });
+
+    const page = await client.getReports();
+
+    expect(page.oldest_unread_time).toBeUndefined();
+    // Whether older reports exist is the runtime's own word, not a count read as one.
+    expect(page.has_older).toBe(false);
+    expect(page.older_count).toBe(2);
+  });
+
+  it('reads no runtime metric by a name the view reads: the snapshot writes the contract names', async () => {
+    respond({
+      runtime: {
+        version: '0.9.1',
+        build_date: '2026-10-02',
+        memory_used_bytes: 100,
+        memory_max_bytes: 200,
+        memory_resident_bytes: 150,
+        disk_measured_at: 'today',
+        loopback_address: '127.0.0.1:7420',
+        lan_address: '192.168.0.2:7420',
+        lan_devices_count: 2,
+        upgrade_available_version: '0.10.0',
+        upgrade_possible: true,
+        upgrade_disabled_reason: 'none',
+      },
+      work: {},
+      workers: [],
+      jobs: {},
+      models: [],
+      cleanup: {},
+      window: 'today',
+    });
+
+    const { runtime } = await client.getSystemSnapshot('today');
+
+    expect(runtime).toMatchObject({ version: '0.9.1', loopback_address: null, lan_address: null, upgrade_possible: false });
+    expect(runtime.build_date).toBeUndefined();
+    expect(runtime.memory_used_bytes).toBeUndefined();
+    expect(runtime.memory_max_bytes).toBeUndefined();
+    expect(runtime.memory_resident_bytes).toBeUndefined();
+    expect(runtime.disk_measured_at).toBeUndefined();
+    expect(runtime.lan_devices_count).toBeUndefined();
+    expect(runtime.upgrade_available_version).toBeUndefined();
+    expect(runtime.upgrade_disabled_reason).toBeUndefined();
+  });
+
+  it('reads no token figure by a name the view reads: the report writes the contract names', async () => {
+    respond({
+      plan_id: 'fix',
+      title: 'fix',
+      from: { project_id: 'pm-mcp-clients', plan_id: 'fix' },
+      outcome: 'merged',
+      token_usage: {
+        total: 10,
+        input: 8,
+        output: 2,
+        by_phase: [{ name: 'execute', total: 10, input: 8, output: 2, unmeasured: 1, floor: true, harness_model: 'claude:opus' }],
+        by_role: [],
+        by_model: [],
+      },
+    });
+
+    const report = await client.getPlanCompletion('fix');
+
+    expect(report.token_usage).toMatchObject({ total: 0, input: 0, output: 0 });
+    expect(report.token_usage?.by_phase[0]).toMatchObject({
+      name: '',
+      total: 0,
+      input: 0,
+      output: 0,
+      unmeasured: 0,
+      floor: false,
+    });
+    expect(report.token_usage?.by_phase[0].harness_model).toBeUndefined();
+  });
+
   it('reads the completion report tokens under the names the view reads', async () => {
     respond({
       plan_id: 'fix',

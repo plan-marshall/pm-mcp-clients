@@ -134,7 +134,7 @@ final class ActionSupport {
      * @param first   whether the first flag was given
      * @param second  whether the second flag was given
      * @param pair    the names of the two flags, as the operator types them
-     * @throws Usage.Refusal when both flags were given
+     * @throws picocli.CommandLine.ParameterException when both flags were given
      */
     static void refuseBoth(OperatorContext context, CommandSpec spec, boolean first, boolean second,
                         FlagPair pair) {

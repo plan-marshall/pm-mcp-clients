@@ -3,13 +3,13 @@
  * a project's setup).
  *
  * The runtime names the reason as one of the contract's closed codes (`role_undefined`,
- * `role_unqualified`, `no_planning_role`), bare or as a key of the start's pack, or as the key of
- * the start's own guard (`start.chat.waits`). Each has a sentence in the catalogue, under
- * `start.chat.disabled.<code>`, and the catalogue is the one list of the codes this client knows:
- * a code is known where that key exists, so a sentence added to the packs needs no change here.
- * The served value is never printed and never read as a key of its own: a reason without a
- * sentence gets the one for an unknown reason. `pm-operator` reads the member the same way
- * (`StartDialogue.chatReason`).
+ * `role_unqualified`, `no_planning_role`, `tool_set_advisory`), bare or as a key of the start's
+ * pack, or as the key of the start's own guard (`start.chat.waits`). Each has a sentence in the
+ * catalogue, under `start.chat.disabled.<code>`, and the catalogue is the one list of the codes
+ * this client knows: a code is known where that key exists, so a sentence added to the packs needs
+ * no change here. The served value is never printed and never read as a key of its own: a reason
+ * without a sentence gets the one for an unknown reason. `pm-operator` reads the member the same
+ * way (`StartDialogue.chatReason`).
  */
 import { hasMessage } from '../i18n';
 

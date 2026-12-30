@@ -10,6 +10,7 @@ describe('chatDisabledReasonKey', () => {
     ['role_undefined', 'start.chat.disabled.role_undefined'],
     ['role_unqualified', 'start.chat.disabled.role_unqualified'],
     ['no_planning_role', 'start.chat.disabled.no_planning_role'],
+    ['tool_set_advisory', 'start.chat.disabled.tool_set_advisory'],
   ])('gives the closed code %s its sentence', (code, key) => {
     expect(chatDisabledReasonKey(code)).toBe(key);
   });
@@ -39,18 +40,18 @@ describe('chatDisabledReasonKey', () => {
     afterEach(() => messagesStore.set(loaded));
 
     it('gets its sentence as soon as the catalogue carries it', () => {
-      expect(chatDisabledReasonKey('tool_set_advisory')).toBe('start.chat.disabled.unknown');
+      expect(chatDisabledReasonKey('a_code_of_tomorrow')).toBe('start.chat.disabled.unknown');
 
       messagesStore.set({
         ...loaded,
-        'start.chat.disabled.tool_set_advisory': 'the tool set of the role is only advisory',
+        'start.chat.disabled.a_code_of_tomorrow': 'a sentence of tomorrow',
       });
 
-      expect(chatDisabledReasonKey('tool_set_advisory')).toBe(
-        'start.chat.disabled.tool_set_advisory',
+      expect(chatDisabledReasonKey('a_code_of_tomorrow')).toBe(
+        'start.chat.disabled.a_code_of_tomorrow',
       );
-      expect(chatDisabledReasonKey('start.chat.tool_set_advisory')).toBe(
-        'start.chat.disabled.tool_set_advisory',
+      expect(chatDisabledReasonKey('start.chat.a_code_of_tomorrow')).toBe(
+        'start.chat.disabled.a_code_of_tomorrow',
       );
     });
 
@@ -68,6 +69,7 @@ describe('chatDisabledReasonKey', () => {
       'role_undefined',
       'role_unqualified',
       'no_planning_role',
+      'tool_set_advisory',
       'start.chat.waits',
       'anything else',
     ].map((reason) => chatDisabledReasonKey(reason));

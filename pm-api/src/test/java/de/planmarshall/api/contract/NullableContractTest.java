@@ -27,6 +27,7 @@ import org.junit.jupiter.api.Test;
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
 import de.planmarshall.api.control.HoldRecord;
+import de.planmarshall.api.control.ReviewDisposition;
 import de.planmarshall.api.control.ReviewItemResource;
 import de.planmarshall.api.designer.UnitPlacingResult;
 import de.planmarshall.api.designer.WorkflowFinding;
@@ -126,7 +127,8 @@ class NullableContractTest {
             assertAll(
                     () -> assertNull(item.origin(), "an absent origin stays absent"),
                     () -> assertEquals("findings", item.register(), "the register keeps its default"),
-                    () -> assertEquals("open", item.state(), "the state keeps its default"));
+                    () -> assertEquals(ReviewDisposition.OPEN, item.disposition(),
+                            "the disposition keeps its default"));
         }
 
         @Test

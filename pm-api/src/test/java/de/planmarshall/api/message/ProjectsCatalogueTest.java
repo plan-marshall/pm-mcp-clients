@@ -18,6 +18,8 @@ import java.util.Map;
 import java.util.TreeSet;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 @DisplayName("ProjectsCatalogueTest")
 class ProjectsCatalogueTest {
@@ -102,6 +104,7 @@ class ProjectsCatalogueTest {
                 "project.step.descriptions",
                 "project.step.commit",
                 "project.step.skipped",
+                "project.step.skipped_without_reason",
                 "project.setup.step_out",
                 "project.repair.retry",
                 "project.checkout.title",
@@ -188,6 +191,43 @@ class ProjectsCatalogueTest {
 
         var enStep = MessageCatalogue.format("en", "project.adding.step", Map.of("step", 2, "total", 10, "name", "Identity"));
         assertEquals("step 2 of 10: Identity", enStep);
+    }
+
+    @Test
+    @DisplayName("names a step that was skipped without a reason by the one word, and a ready project without its name")
+    void shouldSayWhatTheReadyCardSaysWithoutAReasonOrAName() {
+        assertEquals("skipped", MessageCatalogue.format("en", "project.step.skipped_without_reason", Map.of()));
+        assertEquals("\u00fcbersprungen",
+                MessageCatalogue.format("de", "project.step.skipped_without_reason", Map.of()));
+        assertEquals("The project is ready", MessageCatalogue.format("en", "project.completed.title", Map.of()));
+        assertEquals("Das Projekt ist bereit", MessageCatalogue.format("de", "project.completed.title", Map.of()));
+    }
+
+    @Test
+    @DisplayName("says in German with two verbs that a run records its identity until the project is enrolled")
+    void shouldTellRecordingFromEnrollingInGerman() {
+        assertEquals("This run records its identity in the terminal client until the project is enrolled.",
+                MessageCatalogue.format("en", "project.identity.enrol_in_terminal", Map.of()));
+        assertEquals("Dieser Lauf nimmt seine Identit\u00e4t im Terminal-Client auf, bis das Projekt eingetragen ist.",
+                MessageCatalogue.format("de", "project.identity.enrol_in_terminal", Map.of()));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {
+            "project.adding.path_label",
+            "project.adding.path_required",
+            "project.explorer.move_up",
+            "project.explorer.move_down",
+            "project.act.release",
+            "project.act.setup",
+            "project.page.load_failed"
+    })
+    @DisplayName("carries in neither pack a key that no client reads")
+    void shouldCarryNoKeyWithoutAReader(String key) {
+        for (var locale : MessageCatalogue.SUPPORTED_LOCALES) {
+            assertFalse(MessageCatalogue.getMessages(locale, "projects").containsKey(key),
+                    "the key " + key + " has no reader and is still in " + locale);
+        }
     }
 
     @Test

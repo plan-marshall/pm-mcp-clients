@@ -326,7 +326,76 @@
                 "active_epics_count": 1,
                 "last_active": "2026-10-17T10:04:00Z",
                 "is_favourite": true,
-                "is_released": false
+                "is_released": false,
+                "plans": [
+                  {
+                    "plan_id": "fix-relay",
+                    "title": "Fix Relay Transport",
+                    "current_phase": "execute",
+                    "phase_state": "running",
+                    "running_since": "2026-10-16T13:28:00Z",
+                    "phase_entered_at": "2026-10-16T15:13:00Z",
+                    "tasks_done": 2,
+                    "tasks_total": 3,
+                    "epic_id": "relay-hardening",
+                    "epic_title": "Relay Hardening",
+                    "pull_request_number": 214,
+                    "pull_request_url": "https://github.com/plan-marshall/pm-mcp-clients/pull/214",
+                    "off_track_signal": "repeating"
+                  },
+                  {
+                    "plan_id": "drop-legacy-api",
+                    "title": "Drop the legacy endpoints",
+                    "current_phase": "finalize",
+                    "phase_state": "waiting_for_you",
+                    "needs_operator_kind": "decision",
+                    "needs_operator_count": 1,
+                    "running_since": "2026-10-16T12:10:00Z",
+                    "phase_entered_at": "2026-10-16T15:05:00Z",
+                    "tasks_done": 4,
+                    "tasks_total": 4
+                  },
+                  {
+                    "plan_id": "relay-metrics",
+                    "title": "Relay metrics",
+                    "current_phase": "execute",
+                    "phase_state": "paused",
+                    "running_since": "2026-10-16T09:20:00Z",
+                    "phase_entered_at": "2026-10-16T14:20:00Z",
+                    "tasks_done": 8,
+                    "tasks_total": 8,
+                    "epic_id": "relay-hardening",
+                    "epic_title": "Relay Hardening"
+                  }
+                ],
+                "epics": [
+                  {
+                    "epic_id": "relay-hardening",
+                    "title": "Relay Hardening",
+                    "running_since": "2026-10-13T15:38:00Z",
+                    "running_plans_count": 1,
+                    "staged_plans_count": 3,
+                    "plans_done": 4,
+                    "plans_total": 9,
+                    "plans": [
+                      {
+                        "plan_id": "fix-relay",
+                        "title": "Fix Relay Transport",
+                        "current_phase": "execute",
+                        "phase_state": "running",
+                        "running_since": "2026-10-16T13:28:00Z",
+                        "phase_entered_at": "2026-10-16T15:13:00Z",
+                        "tasks_done": 2,
+                        "tasks_total": 3,
+                        "epic_id": "relay-hardening",
+                        "epic_title": "Relay Hardening",
+                        "pull_request_number": 214,
+                        "pull_request_url": "https://github.com/plan-marshall/pm-mcp-clients/pull/214",
+                        "off_track_signal": "repeating"
+                      }
+                    ]
+                  }
+                ]
               },
               {
                 "project_id": "pm-mcp-core",
@@ -338,7 +407,32 @@
                 "active_epics_count": 0,
                 "last_active": "2026-10-17T09:57:00Z",
                 "is_favourite": true,
-                "is_released": false
+                "is_released": false,
+                "plans": [
+                  {
+                    "plan_id": "session-log",
+                    "title": "Session log and generations",
+                    "current_phase": "execute",
+                    "phase_state": "running",
+                    "running_since": "2026-10-16T11:38:00Z",
+                    "phase_entered_at": "2026-10-16T11:38:00Z",
+                    "tasks_done": 3,
+                    "tasks_total": 5,
+                    "pull_request_number": 198,
+                    "pull_request_url": "https://github.com/plan-marshall/pm-mcp-core/pull/198"
+                  },
+                  {
+                    "plan_id": "profile-loader",
+                    "title": "Profile loader",
+                    "current_phase": "finalize",
+                    "phase_state": "paused",
+                    "running_since": "2026-10-16T09:38:00Z",
+                    "phase_entered_at": "2026-10-16T14:38:00Z",
+                    "tasks_done": 8,
+                    "tasks_total": 8
+                  }
+                ],
+                "epics": []
               }
             ],
             "being_added": [
@@ -517,7 +611,76 @@
                 "active_epics_count": 1,
                 "last_active": "2026-10-17T10:04:00Z",
                 "is_favourite": true,
-                "is_released": false
+                "is_released": false,
+                "plans": [
+                  {
+                    "plan_id": "fix-relay",
+                    "title": "Fix Relay Transport",
+                    "current_phase": "execute",
+                    "phase_state": "running",
+                    "running_since": "2026-10-16T13:28:00Z",
+                    "phase_entered_at": "2026-10-16T15:13:00Z",
+                    "tasks_done": 2,
+                    "tasks_total": 3,
+                    "epic_id": "relay-hardening",
+                    "epic_title": "Relay Hardening",
+                    "pull_request_number": 214,
+                    "pull_request_url": "https://github.com/plan-marshall/pm-mcp-clients/pull/214",
+                    "off_track_signal": "repeating"
+                  },
+                  {
+                    "plan_id": "drop-legacy-api",
+                    "title": "Drop the legacy endpoints",
+                    "current_phase": "finalize",
+                    "phase_state": "waiting_for_you",
+                    "needs_operator_kind": "decision",
+                    "needs_operator_count": 1,
+                    "running_since": "2026-10-16T12:10:00Z",
+                    "phase_entered_at": "2026-10-16T15:05:00Z",
+                    "tasks_done": 4,
+                    "tasks_total": 4
+                  },
+                  {
+                    "plan_id": "relay-metrics",
+                    "title": "Relay metrics",
+                    "current_phase": "execute",
+                    "phase_state": "paused",
+                    "running_since": "2026-10-16T09:20:00Z",
+                    "phase_entered_at": "2026-10-16T14:20:00Z",
+                    "tasks_done": 8,
+                    "tasks_total": 8,
+                    "epic_id": "relay-hardening",
+                    "epic_title": "Relay Hardening"
+                  }
+                ],
+                "epics": [
+                  {
+                    "epic_id": "relay-hardening",
+                    "title": "Relay Hardening",
+                    "running_since": "2026-10-13T15:38:00Z",
+                    "running_plans_count": 1,
+                    "staged_plans_count": 3,
+                    "plans_done": 4,
+                    "plans_total": 9,
+                    "plans": [
+                      {
+                        "plan_id": "fix-relay",
+                        "title": "Fix Relay Transport",
+                        "current_phase": "execute",
+                        "phase_state": "running",
+                        "running_since": "2026-10-16T13:28:00Z",
+                        "phase_entered_at": "2026-10-16T15:13:00Z",
+                        "tasks_done": 2,
+                        "tasks_total": 3,
+                        "epic_id": "relay-hardening",
+                        "epic_title": "Relay Hardening",
+                        "pull_request_number": 214,
+                        "pull_request_url": "https://github.com/plan-marshall/pm-mcp-clients/pull/214",
+                        "off_track_signal": "repeating"
+                      }
+                    ]
+                  }
+                ]
               },
               {
                 "project_id": "pm-mcp-core",
@@ -529,7 +692,32 @@
                 "active_epics_count": 0,
                 "last_active": "2026-10-17T09:57:00Z",
                 "is_favourite": true,
-                "is_released": false
+                "is_released": false,
+                "plans": [
+                  {
+                    "plan_id": "session-log",
+                    "title": "Session log and generations",
+                    "current_phase": "execute",
+                    "phase_state": "running",
+                    "running_since": "2026-10-16T11:38:00Z",
+                    "phase_entered_at": "2026-10-16T11:38:00Z",
+                    "tasks_done": 3,
+                    "tasks_total": 5,
+                    "pull_request_number": 198,
+                    "pull_request_url": "https://github.com/plan-marshall/pm-mcp-core/pull/198"
+                  },
+                  {
+                    "plan_id": "profile-loader",
+                    "title": "Profile loader",
+                    "current_phase": "finalize",
+                    "phase_state": "paused",
+                    "running_since": "2026-10-16T09:38:00Z",
+                    "phase_entered_at": "2026-10-16T14:38:00Z",
+                    "tasks_done": 8,
+                    "tasks_total": 8
+                  }
+                ],
+                "epics": []
               }
             ],
             "being_added": [
@@ -708,7 +896,76 @@
                 "active_epics_count": 1,
                 "last_active": "2026-10-17T10:04:00Z",
                 "is_favourite": true,
-                "is_released": false
+                "is_released": false,
+                "plans": [
+                  {
+                    "plan_id": "fix-relay",
+                    "title": "Fix Relay Transport",
+                    "current_phase": "execute",
+                    "phase_state": "running",
+                    "running_since": "2026-10-16T13:28:00Z",
+                    "phase_entered_at": "2026-10-16T15:13:00Z",
+                    "tasks_done": 2,
+                    "tasks_total": 3,
+                    "epic_id": "relay-hardening",
+                    "epic_title": "Relay Hardening",
+                    "pull_request_number": 214,
+                    "pull_request_url": "https://github.com/plan-marshall/pm-mcp-clients/pull/214",
+                    "off_track_signal": "repeating"
+                  },
+                  {
+                    "plan_id": "drop-legacy-api",
+                    "title": "Drop the legacy endpoints",
+                    "current_phase": "finalize",
+                    "phase_state": "waiting_for_you",
+                    "needs_operator_kind": "decision",
+                    "needs_operator_count": 1,
+                    "running_since": "2026-10-16T12:10:00Z",
+                    "phase_entered_at": "2026-10-16T15:05:00Z",
+                    "tasks_done": 4,
+                    "tasks_total": 4
+                  },
+                  {
+                    "plan_id": "relay-metrics",
+                    "title": "Relay metrics",
+                    "current_phase": "execute",
+                    "phase_state": "paused",
+                    "running_since": "2026-10-16T09:20:00Z",
+                    "phase_entered_at": "2026-10-16T14:20:00Z",
+                    "tasks_done": 8,
+                    "tasks_total": 8,
+                    "epic_id": "relay-hardening",
+                    "epic_title": "Relay Hardening"
+                  }
+                ],
+                "epics": [
+                  {
+                    "epic_id": "relay-hardening",
+                    "title": "Relay Hardening",
+                    "running_since": "2026-10-13T15:38:00Z",
+                    "running_plans_count": 1,
+                    "staged_plans_count": 3,
+                    "plans_done": 4,
+                    "plans_total": 9,
+                    "plans": [
+                      {
+                        "plan_id": "fix-relay",
+                        "title": "Fix Relay Transport",
+                        "current_phase": "execute",
+                        "phase_state": "running",
+                        "running_since": "2026-10-16T13:28:00Z",
+                        "phase_entered_at": "2026-10-16T15:13:00Z",
+                        "tasks_done": 2,
+                        "tasks_total": 3,
+                        "epic_id": "relay-hardening",
+                        "epic_title": "Relay Hardening",
+                        "pull_request_number": 214,
+                        "pull_request_url": "https://github.com/plan-marshall/pm-mcp-clients/pull/214",
+                        "off_track_signal": "repeating"
+                      }
+                    ]
+                  }
+                ]
               },
               {
                 "project_id": "pm-mcp-core",
@@ -720,7 +977,32 @@
                 "active_epics_count": 0,
                 "last_active": "2026-10-17T09:57:00Z",
                 "is_favourite": true,
-                "is_released": false
+                "is_released": false,
+                "plans": [
+                  {
+                    "plan_id": "session-log",
+                    "title": "Session log and generations",
+                    "current_phase": "execute",
+                    "phase_state": "running",
+                    "running_since": "2026-10-16T11:38:00Z",
+                    "phase_entered_at": "2026-10-16T11:38:00Z",
+                    "tasks_done": 3,
+                    "tasks_total": 5,
+                    "pull_request_number": 198,
+                    "pull_request_url": "https://github.com/plan-marshall/pm-mcp-core/pull/198"
+                  },
+                  {
+                    "plan_id": "profile-loader",
+                    "title": "Profile loader",
+                    "current_phase": "finalize",
+                    "phase_state": "paused",
+                    "running_since": "2026-10-16T09:38:00Z",
+                    "phase_entered_at": "2026-10-16T14:38:00Z",
+                    "tasks_done": 8,
+                    "tasks_total": 8
+                  }
+                ],
+                "epics": []
               }
             ],
             "being_added": [
