@@ -1153,10 +1153,10 @@ final class StartDialogue {
 
     /**
      * Says why the chat is not offered. The runtime names the reason as one of the specification's
-     * closed codes ({@code role_undefined}, {@code role_unqualified}, {@code no_planning_role}),
-     * bare or as a key of the start's pack, or as the key of the start's own guard
-     * ({@code start.chat.waits}); each has a sentence in the catalogue. A reason this client does not know gets a neutral sentence: the raw code is the
-     * runtime's and is never printed.
+     * closed codes ({@code role_undefined}, {@code role_unqualified}, {@code no_planning_role},
+     * {@code tool_set_advisory}), bare or as a key of the start's pack, or as the key of the start's
+     * own guard ({@code start.chat.waits}); each has a sentence in the catalogue. A reason this client
+     * does not know gets a neutral sentence: the raw code is the runtime's and is never printed.
      */
     private String chatReason(@Nullable String disabled) {
         if (disabled == null || disabled.isBlank()) {

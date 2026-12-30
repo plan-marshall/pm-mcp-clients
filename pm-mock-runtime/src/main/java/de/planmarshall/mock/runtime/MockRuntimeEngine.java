@@ -26,7 +26,6 @@ import java.util.Comparator;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -144,6 +143,7 @@ import de.planmarshall.api.onboarding.MachineSettingsUpdateResult;
 import de.planmarshall.api.onboarding.OnboardingAspect;
 import de.planmarshall.api.onboarding.PlanDefaults;
 import de.planmarshall.api.overview.ActiveEpicSummary;
+import de.planmarshall.api.overview.ActivePlanSummary;
 import de.planmarshall.api.overview.ActivityChangedEvent;
 import de.planmarshall.api.overview.ChangeSize;
 import de.planmarshall.api.overview.FindKind;
@@ -154,6 +154,8 @@ import de.planmarshall.api.overview.NeedsOperatorKind;
 import de.planmarshall.api.overview.NeedsOperatorPage;
 import de.planmarshall.api.overview.PlanWaitChangedEvent;
 import de.planmarshall.api.overview.WorkLocation;
+import de.planmarshall.api.process.EpicProcess;
+import de.planmarshall.api.process.EpicProcessPlan;
 import de.planmarshall.api.process.ProcessTokens;
 import de.planmarshall.api.project.BeingAddedProject;
 import de.planmarshall.api.project.EnrolledProject;
@@ -678,6 +680,9 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private static final String SUFFIX_PLAN_CHANGES = "/changes";
     private static final String SUFFIX_PLAN_CHANGES_FILE = "/changes/file";
     private static final String QUERY_PATH = "path";
+    /** The word of a commit: the query member of the changes routes, and the act that commits a decomposition. */
+    private static final String COMMIT = "commit";
+    private static final String FIXTURE_COMMIT_CHANGES = "commit_changes";
     private static final String PATH_RUNTIME_FACTS = PATH_FACTS + "runtime.";
     private static final String PATH_PLAN_CHANGES = PATH_RUNTIME_FACTS + FIXTURE_PLAN_CHANGES;
     private static final String PATH_DECISIONS = PATH_RUNTIME_FACTS + FIXTURE_DECISIONS;
@@ -686,9 +691,9 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private static final String FIXTURE_COMPLETION_REPORTS = "completion_reports";
     private static final String PATH_COMPLETION_REPORTS = PATH_RUNTIME_FACTS + FIXTURE_COMPLETION_REPORTS;
     /** The member of a completion report and of an epic's resource that says where the time went. */
-    private static final String FIXTURE_TIME = "time";
-    private static final String PATH_COMPLETION_REPORTS_TIME = PATH_COMPLETION_REPORTS + "." + FIXTURE_TIME;
     private static final String FIXTURE_PROJECTS = "projects";
+    private static final String PATH_PROJECT_PLANS = "facts.runtime.projects.plans";
+    private static final String PATH_PROJECT_EPICS = "facts.runtime.projects.epics";
     private static final String FIXTURE_BEING_ADDED = "being_added";
     private static final String FIXTURE_IDENTITY_MARKS = "identity_marks";
     private static final String FIELD_VERSION = "version";
@@ -779,6 +784,11 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private static final String SUFFIX_ACTIVITY = "/activity";
     /** The activity route every task without a route of its own is answered from. */
     private static final String TEMPLATE_ACTIVITY_PATH = "/api/v1/plans/fix-relay/tasks/TASK-003/activity";
+    /** The most entries one page of a task's activity holds, and its default. */
+    private static final int ACTIVITY_PAGE_LIMIT = 200;
+    private static final String QUERY_CURSOR = "cursor";
+    private static final String KEY_ENTRIES = "entries";
+    private static final String KEY_NEXT_CURSOR = "next_cursor";
     private static final String CONST_DOMAIN = "domain";
     private static final String CONST_STANDARD = "standard";
     private static final String CONST_COVERAGE = "coverage";
@@ -867,6 +877,18 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     }
 
     /**
+     * The running work a scenario's fixture lists for a project.
+     *
+     * @param plans the rows of its running plans
+     * @param epics the rows of its running epics
+     */
+    private record ProjectWork(List<Map<String, Object>> plans, List<Map<String, Object>> epics) {
+
+        /** The work of a project that lists none. */
+        private static final ProjectWork NONE = new ProjectWork(List.of(), List.of());
+    }
+
+    /**
      * A plan a start flow created in this run, so its process view stays retrievable.
      *
      * @param title     the plan's title
@@ -917,12 +939,14 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private final Map<String, PairingVerb> devicePairedBy = new LinkedHashMap<>();
     private final Object reportsLock = new Object();
     private final List<ReportItem> mockReports = new ArrayList<>();
-    private final Map<String, TimedReport> completionReports = new ConcurrentHashMap<>();
+    private final Map<String, PlanCompletionReport> completionReports = new ConcurrentHashMap<>();
     private final Object planChangesLock = new Object();
     /** The answer of a plan's changes, guarded by {@link #planChangesLock}. */
     private final Map<String, PlanChangesAnswer> planChanges = new LinkedHashMap<>();
     /** One file's hunks per plan and path, guarded by {@link #planChangesLock}. */
     private final Map<String, Map<String, PlanChangeFile>> planChangeFiles = new LinkedHashMap<>();
+    /** What a plan's routes answer per commit, by plan and by the commit's id, guarded by {@link #planChangesLock}. */
+    private final Map<String, Map<String, ScenarioLoader.DecodedCapture>> planCommitChanges = new LinkedHashMap<>();
     /**
      * The figures of each plan's last successful capture, guarded by {@link #planChangesLock}: a capture
      * that turns unavailable keeps them, because the tab stays present on them.
@@ -967,6 +991,14 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private Map<String, String> lastBuildEnvironment = Map.of();
     private final Object projectsLock = new Object();
     private final List<EnrolledProject> enrolledProjects = new ArrayList<>();
+
+    /**
+     * The running plans and epics the scenario's fixture lists for a project, by project id: the
+     * rows its counts name. A project that was not seeded by the fixture has no entry, and neither
+     * has one that was released. Read without a lock, since the started epics are told from the
+     * listed ones under the control lock.
+     */
+    private final Map<String, ProjectWork> projectWork = new ConcurrentHashMap<>();
     private final List<String> favouriteProjectIds = new ArrayList<>();
     private final List<BeingAddedProject> beingAddedProjects = new ArrayList<>();
     /** The build environment each being-added run was opened with, by the run's entry id. */
@@ -1081,8 +1113,6 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private final Map<String, Integer> controlSettingsRevisions = new LinkedHashMap<>();
     private final Map<String, Map<String, PlanSettingsValue>> controlSettings = new LinkedHashMap<>();
     private final Map<String, EpicResource> controlEpics = new LinkedHashMap<>();
-    /** The {@code time} object of an epic's resource by epic, served as declared: {@link EpicResource} has none yet. */
-    private final Map<String, Map<String, Object>> controlEpicTimes = new LinkedHashMap<>();
     /** A row's status once an epic's act moved it, by epic and plan; the epic's row is the seed. */
     private final Map<String, Map<String, String>> controlEpicRowStates = new LinkedHashMap<>();
     private final Map<String, ReviewResource> controlReviews = new LinkedHashMap<>();
@@ -1252,7 +1282,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      */
     private static ReviewItemResource changedInChat(ReviewItemResource item, ReviewDisposition disposition) {
         return new ReviewItemResource(item.itemId(), item.register(), item.statement(), item.rules(), item.origin(),
-                item.trust(), disposition.value(), item.proposal(), item.version());
+                item.trust(), disposition, item.proposal(), item.version());
     }
 
     /**
@@ -2038,6 +2068,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         synchronized (planChangesLock) {
             planChanges.clear();
             planChangeFiles.clear();
+            planCommitChanges.clear();
             planChangeSizes.clear();
             for (var entry : fixtureObjects(startRuntimeFixture(), FIXTURE_PLAN_CHANGES,
                     PATH_PLAN_CHANGES)) {
@@ -2066,6 +2097,10 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             planChangeSizes.remove(answer.planId());
         }
         planChangeFiles.put(answer.planId(), files);
+        // The load held the commits to their list; here they are read the same way and kept.
+        planCommitChanges.put(answer.planId(), entry.containsKey(FIXTURE_COMMIT_CHANGES)
+                ? ScenarioLoader.readCapture(entry, PATH_PLAN_CHANGES).commits()
+                : Map.of());
     }
 
     private void initDefaultDevices() {
@@ -2663,6 +2698,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         synchronized (planChangesLock) {
             planChanges.clear();
             planChangeFiles.clear();
+            planCommitChanges.clear();
             planChangeSizes.clear();
             for (var entry : entries) {
                 seedPlanChanges(entry);
@@ -3501,7 +3537,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             if (planId == null) {
                 return false;
             }
-            answerPlanChanges(response, planId);
+            answerPlanChanges(request, response, planId);
             return true;
         }
         return false;
@@ -3529,10 +3565,15 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         }
     }
 
-    private void answerPlanChanges(MockHttpResponse response, String planId) throws IOException {
+    private void answerPlanChanges(MockHttpRequest request, MockHttpResponse response, String planId)
+            throws IOException {
         PlanChangesAnswer answer;
         synchronized (planChangesLock) {
             answer = planChanges.get(planId);
+        }
+        if (namesCommit(request)) {
+            answerCommitChanges(request, response, planId, answer != null);
+            return;
         }
         if (answer == null) {
             if (!knowsPlan(planId)) {
@@ -3547,6 +3588,64 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         response.json(200, answer.toMap());
     }
 
+    /**
+     * Answers a plan's list for one commit ({@code ?commit=<sha>}): that commit against its parent,
+     * beside the plan's commits. A commit that is none of the plan's — one of another plan, one a
+     * rebase replaced, one of a plan without a capture — is refused {@code target_not_found}.
+     *
+     * @param request    the request, whose query names the commit
+     * @param response   the response
+     * @param planId     the plan
+     * @param hasCapture whether the plan has an answer of its own
+     * @throws IOException on I/O error
+     */
+    private void answerCommitChanges(MockHttpRequest request, MockHttpResponse response, String planId,
+            boolean hasCapture) throws IOException {
+        if (!hasCapture && !knowsPlan(planId)) {
+            response.json(404, Map.of(KEY_ERROR, ERR_SCOPE_NOT_FOUND,
+                    KEY_MESSAGE, MESSAGE_PLAN_NOT_FOUND + planId));
+            return;
+        }
+        var commit = commitChangesOf(request, planId);
+        if (commit == null) {
+            response.json(404, Map.of(KEY_ERROR, ApiErrorCode.TARGET_NOT_FOUND.wire(),
+                    KEY_MESSAGE, "No such commit among the plan's: " + planId));
+            return;
+        }
+        response.json(200, commit.answer().toMap());
+    }
+
+    /**
+     * @param request the request
+     * @param planId  the plan
+     * @return what the plan's routes answer for the commit the query names, or {@code null} when the
+     *         query names none of the plan's commits
+     */
+    private ScenarioLoader.@Nullable DecodedCapture commitChangesOf(MockHttpRequest request, String planId) {
+        String sha;
+        try {
+            sha = queryValue(request, COMMIT);
+        } catch (IllegalArgumentException _) {
+            return null;
+        }
+        synchronized (planChangesLock) {
+            var commits = planCommitChanges.get(planId);
+            return commits != null && sha != null ? commits.get(sha) : null;
+        }
+    }
+
+    /**
+     * @param request the request
+     * @return whether its query names a commit, also one that is not validly encoded
+     */
+    private static boolean namesCommit(MockHttpRequest request) {
+        try {
+            return queryValue(request, COMMIT) != null;
+        } catch (IllegalArgumentException _) {
+            return true;
+        }
+    }
+
     private void answerPlanChangeFile(MockHttpRequest request, MockHttpResponse response, String planId)
             throws IOException {
         var filePath = planChangePathOf(request);
@@ -3555,12 +3654,17 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                     KEY_MESSAGE, "A file's path is required, and it must be validly encoded"));
             return;
         }
+        var ofCommit = namesCommit(request);
+        var commit = ofCommit ? commitChangesOf(request, planId) : null;
         PlanChangeFile file;
         boolean hasCapture;
         synchronized (planChangesLock) {
             hasCapture = planChanges.containsKey(planId);
-            var files = planChangeFiles.get(planId);
+            var files = ofCommit ? null : planChangeFiles.get(planId);
             file = files != null ? files.get(filePath) : null;
+        }
+        if (commit != null) {
+            file = commit.contents().get(filePath);
         }
         if (!hasCapture && !knowsPlan(planId)) {
             // An unknown plan is a missing scope on both routes, so a client maps the two the same way.
@@ -4723,7 +4827,6 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             controlSettingsRevisions.clear();
             controlSettings.clear();
             controlEpics.clear();
-            controlEpicTimes.clear();
             controlEpicRowStates.clear();
             controlReviews.clear();
             controlArchiveChecks.clear();
@@ -4751,7 +4854,6 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             controlSettingsRevisions.putAll(seed.settingsRevisions());
             controlSettings.putAll(seed.settings());
             controlEpics.putAll(seed.epics());
-            controlEpicTimes.putAll(seed.epicTimes());
             controlReviews.putAll(seed.reviews());
             controlArchiveChecks.putAll(seed.archiveChecks());
         }
@@ -4775,7 +4877,6 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     Map<String, Integer> settingsRevisions,
     Map<String, Map<String, PlanSettingsValue>> settings,
     Map<String, EpicResource> epics,
-    Map<String, Map<String, Object>> epicTimes,
     Map<String, ReviewResource> reviews,
     Map<String, ArchiveCheck> archiveChecks) {
     }
@@ -4801,19 +4902,16 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         }
     }
 
-    /** Reads an epic's control resource, its time and its archive check, each when its fixture member is present. */
+    /**
+     * Reads an epic's control resource and its archive check, each when its fixture member is present. The
+     * epic's {@code time} is a member of the resource, read and served by {@link EpicResource}.
+     */
     private static void readEpicResources(Map<String, Object> epic, String epicId, Map<String, EpicResource> epics,
-            Map<String, Map<String, Object>> times, Map<String, ArchiveCheck> archiveChecks) {
+            Map<String, ArchiveCheck> archiveChecks) {
         var path = PATH_CONTROL_EPICS + epicId + ".resource";
         var resource = fixtureObject(epic, "resource", path);
         if (resource != null) {
             epics.put(epicId, readFixture(() -> EpicResource.fromMap(resource), path));
-            var time = fixtureObject(resource, FIXTURE_TIME, path + "." + FIXTURE_TIME);
-            if (time == null) {
-                times.remove(epicId);
-            } else {
-                times.put(epicId, time);
-            }
         }
         var archiveCheck = fixtureObject(epic, "archive_check",
                 PATH_CONTROL_EPICS + epicId + ".archive_check");
@@ -4858,7 +4956,6 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         var epicRunning = new LinkedHashMap<String, Integer>();
         var epicOverlap = new LinkedHashMap<String, Integer>();
         var epics = new LinkedHashMap<String, EpicResource>();
-        var epicTimes = new LinkedHashMap<String, Map<String, Object>>();
         var archiveChecks = new LinkedHashMap<String, ArchiveCheck>();
         var reviews = new LinkedHashMap<String, ReviewResource>();
         for (var epic : fixtureObjects(control, KEY_EPICS, "facts.runtime.control.epics")) {
@@ -4877,7 +4974,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             epicRunning.put(epicId, intMember(epic, ACTIVITY_RUNNING));
             epicOverlap.put(epicId, intMember(epic, FIELD_OVERLAP_MAX_FILES));
 
-            readEpicResources(epic, epicId, epics, epicTimes, archiveChecks);
+            readEpicResources(epic, epicId, epics, archiveChecks);
             readEpicReviews(epic, epicId, reviews);
         }
 
@@ -4904,8 +5001,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         }
 
         return new ControlSeed(planStates, pausePoints, planEpics, epicStates, epicAuto, epicScope,
-                epicRunning, epicOverlap, holds, observedChanges, settingsRevisions, settings, epics, epicTimes,
-                reviews, archiveChecks);
+                epicRunning, epicOverlap, holds, observedChanges, settingsRevisions, settings, epics, reviews,
+                archiveChecks);
     }
 
     /**
@@ -5049,10 +5146,10 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         }
         for (var report : fixtureObjects(fixture, FIXTURE_COMPLETION_REPORTS)) {
             readFixture(() -> PlanCompletionReport.fromMap(report), PATH_COMPLETION_REPORTS);
-            fixtureObject(report, FIXTURE_TIME, PATH_COMPLETION_REPORTS_TIME);
         }
         for (var project : fixtureObjects(fixture, FIXTURE_PROJECTS)) {
             readFixture(() -> EnrolledProject.fromMap(project), "facts.runtime.projects");
+            readProjectWork(project);
         }
         readIdentityMarkSeed(fixture);
         for (var changes : fixtureObjects(fixture, FIXTURE_PLAN_CHANGES)) {
@@ -5592,7 +5689,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             case "" -> handleGetDecomposition(response, projectId, epicId);
             case "check" -> handleCheckDecomposition(response, projectId, epicId);
             case "instruct" -> handleInstructDecomposition(request, response, projectId, epicId);
-            case "commit" -> handleCommitDecomposition(response, projectId, epicId);
+            case COMMIT -> handleCommitDecomposition(response, projectId, epicId);
             default -> {
                 return false;
             }
@@ -8015,7 +8112,9 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
 
     private void handleGetEpicResource(MockHttpResponse response, String epicId) throws IOException {
         synchronized (controlLock) {
-            var resource = controlEpics.get(epicId);
+            var held = controlEpics.get(epicId);
+            // An epic only a project's row lists is served from that row.
+            var resource = held != null ? held : listedEpicResource(epicId);
             if (resource == null) {
                 response.json(404, Map.of(KEY_ERROR, ERR_SCOPE_NOT_FOUND, KEY_MESSAGE, epicNotFound(epicId)));
                 return;
@@ -8028,10 +8127,6 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 map.put(FIELD_OVERLAP_MAX_FILES, overlap);
             }
             map.put(SCOPE_KEY, controlEpicScope.getOrDefault(epicId, resource.scope()));
-            var time = controlEpicTimes.get(epicId);
-            if (time != null) {
-                map.put(FIXTURE_TIME, time);
-            }
             response.json(200, map);
         }
     }
@@ -8306,7 +8401,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 "their worker was terminated",
                 fixRelayPhase, fixRelayRole, fixRelayModel, fixRelayWaste, 52000, 13
         );
-        keepCompletionReport(null, new PlanCompletionReport(
+        keepCompletionReport(new PlanCompletionReport(
                 CONST_FIX_RELAY,
                 CONST_FIX_RELAY,
                 new ReportFrom(CONST_PM_MCP_CLIENTS, CONST_RELAY_HARDENING, CONST_FIX_RELAY),
@@ -8331,7 +8426,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 new ChangeSize(12, 340, 27, 2), null
         ));
 
-        keepCompletionReport(null, new PlanCompletionReport(
+        keepCompletionReport(new PlanCompletionReport(
                 CONST_DOCS_TYPO,
                 CONST_DOCS_TYPO,
                 new ReportFrom(CONST_PM_MCP_CLIENTS, null, CONST_DOCS_TYPO),
@@ -8366,32 +8461,13 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             return false;
         }
         for (var entry : fixtureObjects(fixture, FIXTURE_COMPLETION_REPORTS)) {
-            keepCompletionReport(fixtureObject(entry, FIXTURE_TIME, PATH_COMPLETION_REPORTS_TIME),
-                    readFixture(() -> PlanCompletionReport.fromMap(entry), PATH_COMPLETION_REPORTS));
+            keepCompletionReport(readFixture(() -> PlanCompletionReport.fromMap(entry), PATH_COMPLETION_REPORTS));
         }
         return true;
     }
 
-    private void keepCompletionReport(@Nullable Map<String, Object> time, PlanCompletionReport report) {
-        completionReports.put(report.planId(), new TimedReport(report, time));
-    }
-
-    /**
-     * A completion report with its {@code time} object. The contract of the local API has the object and
-     * {@link PlanCompletionReport} does not read it yet, so it is served as the scenario declares it.
-     *
-     * @param report the report
-     * @param time   its time, or {@code null} when the fixture declares none
-     */
-    private record TimedReport(PlanCompletionReport report, @Nullable Map<String, Object> time) {
-
-        Map<String, Object> toMap() {
-            var body = new LinkedHashMap<>(report.toMap());
-            if (time != null) {
-                body.put(FIXTURE_TIME, time);
-            }
-            return body;
-        }
+    private void keepCompletionReport(PlanCompletionReport report) {
+        completionReports.put(report.planId(), report);
     }
 
     /**
@@ -8532,16 +8608,31 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     }
 
     /**
-     * Serves the completion report of a plan, unless the scenario has none and answers the path by a route of its own:
-     * what a cleanup left of a plan is such a route, as every other answer about that plan is.
+     * Serves the completion report of a plan, unless the mock holds none and a route answers the path:
+     * what a cleanup left of a plan is such a route, as every other answer about that plan is. A state
+     * that declares its completion reports says which plans have one, so only a route of that state
+     * answers for another plan there; a route of the scenario does not, and the plan has no report.
      */
     private boolean handleCompletionRoute(String path, MockHttpResponse response) throws IOException {
         var planId = path.substring(PATH_PLANS_PREFIX.length(), path.length() - "/completion".length());
-        if (!completionReports.containsKey(planId) && activeRoute("GET", path) != null) {
+        if (!completionReports.containsKey(planId) && completionRouteOfTheState(path)) {
             return false;
         }
         handleGetPlanCompletion(response, planId);
         return true;
+    }
+
+    /**
+     * @param path the path of a plan's completion report
+     * @return whether a route answers the path in the current state: one the state declares itself, or
+     *         one of the scenario where the state does not declare its completion reports
+     */
+    private boolean completionRouteOfTheState(String path) {
+        var runtime = currentRuntimeFixture();
+        if (runtime == null || !runtime.containsKey(FIXTURE_COMPLETION_REPORTS)) {
+            return activeRoute("GET", path) != null;
+        }
+        return runtime.get(FIXTURE_ROUTES) instanceof Map<?, ?> own && own.get("GET " + path) instanceof Map<?, ?>;
     }
 
     private void handleListReports(MockHttpRequest request, MockHttpResponse response) throws IOException {
@@ -8939,14 +9030,17 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
 
     /**
      * @param projectId a project
-     * @return the epics the scenario's detail of the project lists, empty where it serves none
+     * @return the epics the scenario lists for the project, in the detail it serves and in the
+     *         fixture of its projects; empty where it lists none
      */
     private List<?> listedEpics(String projectId) {
         var detail = Optional.ofNullable(activeRoute("GET", PREFIX_PROJECTS + projectId))
                 .map(RouteDefinition::representation)
                 .map(JsonTree::asObject)
                 .orElse(null);
-        return rowsOf(detail, KEY_EPICS);
+        var listed = new ArrayList<Object>(rowsOf(detail, KEY_EPICS));
+        listed.addAll(projectWork.getOrDefault(projectId, ProjectWork.NONE).epics());
+        return listed;
     }
 
     /**
@@ -9057,6 +9151,24 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             return startB.compareTo(startA);
         });
         return ordered;
+    }
+
+    /**
+     * @param epics the epics of one project as its fixture lists them
+     * @return the epics in the one stable order, the plans below each of them in the same order
+     */
+    private List<Object> orderedEpicRows(List<Map<String, Object>> epics) {
+        var rows = new ArrayList<Object>();
+        for (var epic : epics) {
+            if (epic.get(KEY_PLANS) instanceof List<?> plans) {
+                var copy = new LinkedHashMap<String, Object>(epic);
+                copy.put(KEY_PLANS, orderedActiveWork(plans));
+                rows.add(copy);
+            } else {
+                rows.add(epic);
+            }
+        }
+        return orderedActiveWork(rows);
     }
 
     private static boolean needsTheOperator(@Nullable Object row) {
@@ -9234,8 +9346,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      * in the state it moves to. Deriving the list from the stores here would make the mock a second
      * implementation of the runtime's derivation and disagree with the fixtures the tests pin. The
      * item id is absent as well: the contract's {@link NeedsOperatorItem} has none, and that was the
-     * operator's decision (2026-11-05). The title of a decision is in the contract of the local API
-     * and that record does not read it yet, so it is served as the scenario declares it.
+     * operator's decision (2026-11-05). The title of a decision is a member of that record, so it
+     * is served as the record writes it.
      */
     private void serveNeedsOperatorPage(MockHttpRequest request, MockHttpResponse response) throws IOException {
         var route = activeRoute("GET", MachineApiPaths.NEEDS_OPERATOR);
@@ -9248,18 +9360,11 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             return;
         }
         var items = new ArrayList<NeedsOperatorItem>();
-        // By the item itself and not by what it says: two decisions can differ in their title alone.
-        var titles = new IdentityHashMap<NeedsOperatorItem, String>();
         var rep = JsonTree.asObject(route.representation());
         for (var raw : rowsOf(rep, KEY_ITEMS)) {
             var fixture = JsonTree.asObject(raw);
             if (fixture != null) {
-                var item = NeedsOperatorItem.fromMap(fixture);
-                items.add(item);
-                var title = JsonTree.string(fixture, KEY_TITLE);
-                if (title != null) {
-                    titles.put(item, title);
-                }
+                items.add(NeedsOperatorItem.fromMap(fixture));
             }
         }
         items.sort((a, b) -> {
@@ -9270,18 +9375,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             }
             return sinceOf(a).compareTo(sinceOf(b));
         });
-        var page = pageOf(items, request);
-        var body = page.toMap();
-        body.put(KEY_ITEMS, page.items().stream().map(item -> titled(item, titles.get(item))).toList());
-        response.json(200, body);
-    }
-
-    private static Map<String, Object> titled(NeedsOperatorItem item, @Nullable String title) {
-        var map = item.toMap();
-        if (title != null) {
-            map.put(KEY_TITLE, title);
-        }
-        return map;
+        response.json(200, pageOf(items, request).toMap());
     }
 
     /**
@@ -9814,6 +9908,29 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      * @throws IOException on write failure
      */
     private void handleEventStream(MockHttpRequest request, MockHttpResponse response, String scope) throws IOException {
+        final @Nullable Long activityCursor;
+        try {
+            activityCursor = scope.startsWith(STREAM_ACTIVITY_PREFIX) ? activityCursorOf(request) : null;
+        } catch (IllegalArgumentException refused) {
+            response.json(400, Map.of(KEY_ERROR, ApiErrorCode.INVALID_ARGUMENTS.wire(),
+                    KEY_MESSAGE, String.valueOf(refused.getMessage())));
+            return;
+        }
+        serveEventStream(request, response, scope, activityCursor);
+    }
+
+    /**
+     * Opens the stream {@link #handleEventStream} serves, once the request's position is read.
+     *
+     * @param request        the request carrying the optional {@code Last-Event-ID}
+     * @param response       the response to write
+     * @param scope          the subscription scope key
+     * @param activityCursor the last position of a task's activity the client holds, or {@code null} where the
+     *                       request names none or the stream is no activity stream
+     * @throws IOException on write failure
+     */
+    private void serveEventStream(MockHttpRequest request, MockHttpResponse response, String scope,
+            @Nullable Long activityCursor) throws IOException {
         var lastEventId = parseLastEventId(request.header("Last-Event-ID"));
         MockEventStream stream;
         synchronized (eventLock) {
@@ -9853,7 +9970,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         try {
             stream.sendComment("connected to mock runtime");
             if (scope.startsWith(STREAM_ACTIVITY_PREFIX)) {
-                sendActivitySeed(stream, scope);
+                sendActivityEntries(stream, scope, activityCursor);
             }
         } catch (IOException _) {
             dropStream(stream);
@@ -9945,12 +10062,19 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     }
 
     /**
-     * Sends the one live entry a task's activity stream opens with: the event {@code activity},
-     * whose payload is one entry of the task's journal in the journal's own form, one position
-     * above the last entry the task's activity read answers: that of its own route, or that of the
-     * template route a task without one is answered from.
+     * Sends what a task's activity stream opens with, each as the event {@code activity} whose payload
+     * is one entry of the task's journal in the journal's own form and whose SSE id is the entry's
+     * position: every entry of the journal after the {@code cursor} the request names, so that nothing
+     * is lost between the read and the connect, and then the one live entry, one position above the
+     * last entry the task's activity read answers (that of its own route, or that of the template
+     * route a task without one is answered from). A request without a cursor is sent the live entry
+     * alone; a cursor at or above the live entry's position is sent nothing.
+     *
+     * @param stream the stream that just opened
+     * @param scope  the stream's scope, which names the plan and the task
+     * @param cursor the last position the client holds, or {@code null} where the request names none
      */
-    private void sendActivitySeed(MockEventStream stream, String scope) {
+    private void sendActivityEntries(MockEventStream stream, String scope, @Nullable Long cursor) {
         var rest = scope.substring(STREAM_ACTIVITY_PREFIX.length());
         var separator = rest.indexOf(':');
         var planId = separator > 0 ? rest.substring(0, separator) : rest;
@@ -9958,26 +10082,63 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         if (taskId != null && hasEmptyActivityRoute(planId, taskId)) {
             return;
         }
-        var payload = new LinkedHashMap<String, Object>();
-        payload.put("format_version", 1);
-        payload.put("seq", lastServedActivityPosition(planId, taskId) + 1);
-        payload.put("attempt", 1);
-        payload.put(KEY_SOURCE, "harness");
-        payload.put(KEY_KIND, FIELD_TEXT);
-        payload.put(EventEnvelope.FIELD_AT, Instant.now().toString());
-        payload.put(FIELD_TEXT, "Analyzing module dependencies...");
+        var live = lastServedActivityPosition(planId, taskId) + 1;
+        var entries = new ArrayList<Map<String, Object>>();
+        if (cursor != null) {
+            entries.addAll(servedActivityEntriesAfter(planId, taskId, cursor));
+        }
+        if (cursor == null || live > cursor) {
+            var payload = new LinkedHashMap<String, Object>();
+            payload.put("format_version", 1);
+            payload.put("seq", live);
+            payload.put("attempt", 1);
+            payload.put(KEY_SOURCE, "harness");
+            payload.put(KEY_KIND, FIELD_TEXT);
+            payload.put(EventEnvelope.FIELD_AT, Instant.now().toString());
+            payload.put(FIELD_TEXT, "Analyzing module dependencies...");
+            entries.add(payload);
+        }
         var event = EventName.ACTIVITY.wire();
-        long id;
-        String envelope;
+        var planScope = new EventScope(EventScopeKind.PLAN, planId, null);
+        var envelopes = new LinkedHashMap<Long, String>();
         synchronized (eventLock) {
-            id = nextStreamId(scope);
-            envelope = envelopeJson(event, id, new EventScope(EventScopeKind.PLAN, planId, null), payload);
+            // An event the mock announces on this stream stands above the whole journal: the position is raised
+            // once, before the first entry leaves, so that no announcement takes the id of an entry still to send.
+            for (var entry : entries) {
+                var seq = JsonTree.number(entry, "seq");
+                if (seq != null) {
+                    var id = seq.longValue();
+                    streamSequences.merge(scope, id, Math::max);
+                    envelopes.put(id, envelopeJson(event, id, planScope, entry));
+                }
+            }
         }
         try {
-            stream.sendJson(event, id, envelope);
+            for (var envelope : envelopes.entrySet()) {
+                stream.sendJson(event, envelope.getKey(), envelope.getValue());
+            }
         } catch (IOException _) {
             dropStream(stream);
         }
+    }
+
+    /**
+     * @param planId the plan named by the activity scope
+     * @param taskId the task named by the activity scope, or {@code null}
+     * @param cursor the last position the client holds
+     * @return the entries after that position the task's activity read answers: those of its own
+     *         route, or those of the template route a task without one is answered from
+     */
+    private List<Map<String, Object>> servedActivityEntriesAfter(String planId, @Nullable String taskId,
+            long cursor) {
+        if (taskId == null) {
+            return List.of();
+        }
+        var own = activeRoute("GET", activityPath(planId, taskId));
+        var route = own != null ? own : activeRoute("GET", TEMPLATE_ACTIVITY_PATH);
+        return route != null && route.representation() instanceof Map<?, ?> activity
+                ? activityEntriesAfter(activity, cursor)
+                : List.of();
     }
 
     /**
@@ -10002,7 +10163,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      *         journal's bound trimmed the older ones; {@code 0} without an entry
      */
     static long lastActivityPosition(@Nullable Object representation) {
-        if (!(representation instanceof Map<?, ?> activity && activity.get("entries") instanceof List<?> entries)) {
+        if (!(representation instanceof Map<?, ?> activity && activity.get(KEY_ENTRIES) instanceof List<?> entries)) {
             return 0;
         }
         return entries.stream()
@@ -10026,7 +10187,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         var route = activeRoute("GET", activityPath(planId, taskId));
         return route != null
                 && route.representation() instanceof Map<?, ?> representation
-                && representation.get("entries") instanceof List<?> entries
+                && representation.get(KEY_ENTRIES) instanceof List<?> entries
                 && entries.isEmpty();
     }
 
@@ -10544,7 +10705,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             }
             planChanges.put(announced.planId(), new PlanChangesCaptured(captured.planId(),
                     announced.head(), captured.baseRef(), captured.files(),
-                    captured.truncated(), captured.filesOmitted()));
+                    captured.truncated(), captured.filesOmitted(), captured.commits()));
         }
         return null;
     }
@@ -10579,6 +10740,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             }
             planChanges.put(answer.planId(), answer);
             planChangeFiles.put(answer.planId(), new LinkedHashMap<>(decoded.contents()));
+            planCommitChanges.put(answer.planId(), decoded.commits());
             applyCaptureSize(answer, announced.size());
         }
         return null;
@@ -12432,9 +12594,30 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 : null;
     }
 
+    /**
+     * Reads the running work a fixture project lists beside its counts: its {@code plans} and its
+     * {@code epics}, each row as the project's resource serves it.
+     *
+     * @param project the project as the fixture declares it
+     * @return its rows, empty where it lists none
+     * @throws IllegalStateException when a listed row is not one the contract reads
+     */
+    private static ProjectWork readProjectWork(Map<String, Object> project) {
+        var plans = fixtureObjects(project, KEY_PLANS, PATH_PROJECT_PLANS);
+        var epics = fixtureObjects(project, KEY_EPICS, PATH_PROJECT_EPICS);
+        for (var plan : plans) {
+            readFixture(() -> ActivePlanSummary.fromMap(plan), PATH_PROJECT_PLANS);
+        }
+        for (var epic : epics) {
+            readFixture(() -> ActiveEpicSummary.fromMap(epic), PATH_PROJECT_EPICS);
+        }
+        return new ProjectWork(List.copyOf(plans), List.copyOf(epics));
+    }
+
     private void initDefaultProjects() {
         synchronized (projectsLock) {
             enrolledProjects.clear();
+            projectWork.clear();
             favouriteProjectIds.clear();
             beingAddedProjects.clear();
             projectSetupStates.clear();
@@ -12447,6 +12630,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 for (var project : fixtureProjects) {
                     var enrolled = readFixture(() -> EnrolledProject.fromMap(project), "facts.runtime.projects");
                     enrolledProjects.add(enrolled);
+                    projectWork.put(enrolled.projectId(), readProjectWork(project));
                     if (enrolled.isFavourite()) {
                         favouriteProjectIds.add(enrolled.projectId());
                     }
@@ -13038,10 +13222,14 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 if (p.projectId().equals(projectId)) {
                     var map = new LinkedHashMap<String, Object>(p.toMap());
                     // A released project reports no active work, as its release said.
-                    var rows = p.isReleased() ? List.<Map<String, Object>>of() : startedRows;
-                    map.put(EnrolledProject.FIELD_ACTIVE_EPICS_COUNT, p.activeEpicsCount() + rows.size());
-                    map.put(KEY_PLANS, List.of());
-                    map.put(KEY_EPICS, rows);
+                    var listed = p.isReleased() ? ProjectWork.NONE
+                            : projectWork.getOrDefault(projectId, ProjectWork.NONE);
+                    var started = p.isReleased() ? List.<Map<String, Object>>of() : startedRows;
+                    var epics = new ArrayList<>(listed.epics());
+                    epics.addAll(started);
+                    map.put(EnrolledProject.FIELD_ACTIVE_EPICS_COUNT, p.activeEpicsCount() + started.size());
+                    map.put(KEY_PLANS, orderedActiveWork(listed.plans()));
+                    map.put(KEY_EPICS, orderedEpicRows(epics));
                     map.put("alongside_landings", List.of());
                     response.json(200, map);
                     return;
@@ -13341,6 +13529,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             }
             enrolledProjects.clear();
             enrolledProjects.addAll(updatedList);
+            // The release ended them: enrolled again, the project starts without running work.
+            projectWork.remove(projectId);
 
             var result = new ProjectReleaseResult(projectId, plans, epics, 0, Instant.now(), reason, ReleaseWaitStatus.NONE);
             broadcastEvent(ProjectChangedEvent.EVENT_NAME,
@@ -13375,6 +13565,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 return;
             }
             enrolledProjects.removeIf(p -> p.projectId().equals(projectId));
+            projectWork.remove(projectId);
             favouriteProjectIds.remove(projectId);
             projectSetupStates.remove(projectId);
             identityMarks.forgetProject(projectId);
@@ -14864,11 +15055,11 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         }
 
         // 1. If static route is defined for this exact process path, return it directly
-        if (answerStaticProcessRoute(path, response, isPlanProcess)) {
+        if (answerStaticProcessRoute(request, response, isPlanProcess, isPlanActivity)) {
             return true;
         }
 
-        if (isPlanActivity && answerPlanActivity(path, response)) {
+        if (isPlanActivity && answerPlanActivity(request, response)) {
             return true;
         }
         if (isPlanProcess && answerPlanProcess(path, response)) {
@@ -14883,11 +15074,17 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      *
      * @return {@code true} when a response was written
      */
-    private boolean answerStaticProcessRoute(String path, MockHttpResponse response, boolean isPlanProcess)
-            throws IOException {
+    private boolean answerStaticProcessRoute(MockHttpRequest request, MockHttpResponse response,
+            boolean isPlanProcess, boolean isPlanActivity) throws IOException {
+        var path = request.path();
         var route = activeRoute("GET", path);
         if (route == null) {
             return false;
+        }
+        if (isPlanActivity && route.status() >= 200 && route.status() < 300
+                && route.representation() instanceof Map<?, ?> activity) {
+            answerActivityPage(request, response, activity, null);
+            return true;
         }
         if (isPlanProcess && route.representation() instanceof Map<?, ?> planRep) {
             var sub = path.substring(PATH_PLANS_PREFIX.length());
@@ -14908,8 +15105,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      *
      * @return {@code true} when a response was written
      */
-    private boolean answerPlanActivity(String path, MockHttpResponse response) throws IOException {
-        var parts = path.split("/");
+    private boolean answerPlanActivity(MockHttpRequest request, MockHttpResponse response) throws IOException {
+        var parts = request.path().split("/");
         if (parts.length < 7 || !"tasks".equals(parts[5])) {
             return false;
         }
@@ -14922,13 +15119,113 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         var taskId = parts[6];
         var defaultRoute = activeRoute("GET", TEMPLATE_ACTIVITY_PATH);
         if (defaultRoute != null && defaultRoute.representation() instanceof Map<?, ?> repMap) {
-            var copy = new LinkedHashMap<String, Object>();
-            repMap.forEach((k, v) -> copy.put(String.valueOf(k), v));
-            copy.put(KEY_TASK_ID, taskId);
-            response.json(200, copy);
+            answerActivityPage(request, response, repMap, taskId);
             return true;
         }
         return false;
+    }
+
+    /**
+     * Answers one page of a task's activity journal: the entries after the {@code cursor} the request
+     * names, at most {@code limit} of them, with the position of the last one as {@code next_cursor}
+     * and whether entries follow it as {@code has_more}. Without a cursor the page begins with the
+     * first entry. A cursor that is no position and a limit outside 1 to 200 are refused, never
+     * clamped: a client that asks for more than the contract serves has a fault to see.
+     *
+     * @param request  the request
+     * @param response the response
+     * @param activity the task's activity as the scenario declares it, whole
+     * @param taskId   the task the answer names, or {@code null} to keep the one the scenario names
+     * @throws IOException on I/O error
+     */
+    private static void answerActivityPage(MockHttpRequest request, MockHttpResponse response,
+            Map<?, ?> activity, @Nullable String taskId) throws IOException {
+        final @Nullable Long cursor;
+        final int limit;
+        try {
+            cursor = activityCursorOf(request);
+            limit = activityLimitOf(request);
+        } catch (IllegalArgumentException refused) {
+            response.json(400, Map.of(KEY_ERROR, ApiErrorCode.INVALID_ARGUMENTS.wire(),
+                    KEY_MESSAGE, String.valueOf(refused.getMessage())));
+            return;
+        }
+        var answer = new LinkedHashMap<String, Object>();
+        activity.forEach((key, value) -> answer.put(String.valueOf(key), value));
+        if (taskId != null) {
+            answer.put(KEY_TASK_ID, taskId);
+        }
+        var after = activityEntriesAfter(activity, cursor);
+        var page = after.size() > limit ? after.subList(0, limit) : after;
+        answer.put(KEY_ENTRIES, new ArrayList<>(page));
+        if (!page.isEmpty()) {
+            answer.put(KEY_NEXT_CURSOR, lastActivityPosition(Map.of(KEY_ENTRIES, page)));
+        } else if (cursor != null) {
+            answer.put(KEY_NEXT_CURSOR, cursor);
+        }
+        answer.put("has_more", after.size() > page.size());
+        response.json(200, answer);
+    }
+
+    /**
+     * @param activity a task's activity as a scenario declares it
+     * @param cursor   the last position the client holds, or {@code null} for none
+     * @return the entries after that position, in the journal's order; every entry without a cursor
+     */
+    static List<Map<String, Object>> activityEntriesAfter(Map<?, ?> activity, @Nullable Long cursor) {
+        var after = new ArrayList<Map<String, Object>>();
+        if (activity.get(KEY_ENTRIES) instanceof List<?> entries) {
+            for (var each : entries) {
+                var entry = JsonTree.asObject(each);
+                var seq = JsonTree.number(entry, "seq");
+                if (entry != null && (cursor == null || seq != null && seq.longValue() > cursor)) {
+                    after.add(entry);
+                }
+            }
+        }
+        return after;
+    }
+
+    /**
+     * @param request a request for a task's activity or for its stream
+     * @return the last position the client holds, or {@code null} where the request names none
+     * @throws IllegalArgumentException if the cursor is no position
+     */
+    private static @Nullable Long activityCursorOf(MockHttpRequest request) {
+        var named = queryValue(request, QUERY_CURSOR);
+        if (named == null) {
+            return null;
+        }
+        try {
+            var cursor = Long.parseLong(named.trim());
+            if (cursor >= 0) {
+                return cursor;
+            }
+        } catch (NumberFormatException _) {
+            // Refused below, with the value the request named.
+        }
+        throw new IllegalArgumentException("cursor is the last seq the client has, not " + named);
+    }
+
+    /**
+     * @param request a request for a task's activity
+     * @return the most entries the page holds: what the request names, or the contract's 200
+     * @throws IllegalArgumentException if the limit is no number from 1 to 200
+     */
+    private static int activityLimitOf(MockHttpRequest request) {
+        var named = queryValue(request, "limit");
+        if (named == null) {
+            return ACTIVITY_PAGE_LIMIT;
+        }
+        try {
+            var limit = Integer.parseInt(named.trim());
+            if (limit >= 1 && limit <= ACTIVITY_PAGE_LIMIT) {
+                return limit;
+            }
+        } catch (NumberFormatException _) {
+            // Refused below, with the value the request named.
+        }
+        throw new IllegalArgumentException("limit is 1 to " + ACTIVITY_PAGE_LIMIT + ", not " + named);
     }
 
     /**
@@ -14971,18 +15268,23 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         if (epicId.contains("/")) {
             return false;
         }
-        if (!knowsEpic(epicId)) {
-            response.json(404, Map.of(KEY_ERROR, ERR_SCOPE_NOT_FOUND,
-                    KEY_MESSAGE, epicNotFound(epicId)));
-            return true;
-        }
+        var known = knowsEpic(epicId);
         var defaultRoute = activeRoute("GET", "/api/v1/epics/relay-hardening/process");
-        if (defaultRoute != null && defaultRoute.representation() instanceof Map<?, ?> repMap) {
+        if (known && defaultRoute != null && defaultRoute.representation() instanceof Map<?, ?> repMap) {
             var copy = new LinkedHashMap<String, Object>();
             repMap.forEach((k, v) -> copy.put(String.valueOf(k), v));
             copy.put(KEY_EPIC_ID, epicId);
             copy.put(KEY_TITLE, epicId);
             response.json(200, copy);
+            return true;
+        }
+        // An epic a project's row lists is a link the client draws: it opens from that row.
+        if (answerListedEpicProcess(epicId, response)) {
+            return true;
+        }
+        if (!known) {
+            response.json(404, Map.of(KEY_ERROR, ERR_SCOPE_NOT_FOUND,
+                    KEY_MESSAGE, epicNotFound(epicId)));
             return true;
         }
         return false;
@@ -15050,7 +15352,146 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 }
             }
         }
-        return planListedByAnEpic(planId);
+        var listed = planListedByAProject(planId);
+        return listed != null ? listed : planListedByAnEpic(planId);
+    }
+
+    /**
+     * Looks a plan id up among the rows the fixture's projects list, below their epics too: a row a
+     * project lists is a link the client draws, so the plan it names is one the scenario serves.
+     *
+     * @param planId the requested plan id
+     * @return the summary built from the project's row, or {@code null} when no project lists the id
+     */
+    private @Nullable Map<String, Object> planListedByAProject(String planId) {
+        for (var work : projectWork.entrySet()) {
+            var rows = new ArrayList<Object>(work.getValue().plans());
+            work.getValue().epics().forEach(epic -> rows.addAll(rowsOf(epic, KEY_PLANS)));
+            for (var element : rows) {
+                var row = JsonTree.asObject(element);
+                if (row != null && planId.equals(JsonTree.string(row, KEY_PLAN_ID))) {
+                    return projectRowSummary(work.getKey(), row, planId);
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * @param projectId the project that lists the plan
+     * @param row       the project's row for the plan
+     * @param planId    the plan id
+     * @return the summary the process synthesis reads, in the phase and the state the row names
+     */
+    private static Map<String, Object> projectRowSummary(String projectId, Map<String, Object> row, String planId) {
+        var summary = new LinkedHashMap<String, Object>();
+        summary.put(KEY_ID, planId);
+        summary.put(KEY_TITLE, summaryText(row, KEY_TITLE, planId));
+        summary.put(KEY_PROJECT, projectId);
+        var epicId = JsonTree.string(row, KEY_EPIC_ID);
+        if (epicId != null) {
+            summary.put("epic", Map.of(KEY_EPIC_ID, epicId));
+        }
+        var pullRequest = JsonTree.integer(row, KEY_PULL_REQUEST);
+        if (pullRequest != null) {
+            summary.put(KEY_PULL_REQUEST, pullRequest);
+        }
+        summary.put(KEY_PHASE, summaryText(row, KEY_CURRENT_PHASE, PHASE_EXECUTE));
+        summary.put(KEY_STATE, summaryText(row, KEY_PHASE_STATE, ACTIVITY_RUNNING));
+        return summary;
+    }
+
+    /**
+     * One epic a fixture's project lists.
+     *
+     * @param projectId the project that lists it
+     * @param row       the project's row for the epic
+     * @param plans     the rows of the plans that belong to it, below the epic or beside it
+     */
+    private record ListedEpic(String projectId, Map<String, Object> row, List<Map<String, Object>> plans) {
+    }
+
+    /**
+     * @param epicId the requested epic id
+     * @return the epic as a fixture's project lists it, or {@code null} when none lists the id
+     */
+    private @Nullable ListedEpic listedEpic(String epicId) {
+        for (var work : projectWork.entrySet()) {
+            for (var epic : work.getValue().epics()) {
+                if (epicId.equals(JsonTree.string(epic, KEY_EPIC_ID))) {
+                    return new ListedEpic(work.getKey(), epic, plansOfEpic(work.getValue(), epic, epicId));
+                }
+            }
+        }
+        return null;
+    }
+
+    private static List<Map<String, Object>> plansOfEpic(ProjectWork work, Map<String, Object> epic, String epicId) {
+        var rows = new ArrayList<Object>(rowsOf(epic, KEY_PLANS));
+        work.plans().stream().filter(plan -> epicId.equals(JsonTree.string(plan, KEY_EPIC_ID))).forEach(rows::add);
+        var plans = new LinkedHashMap<String, Map<String, Object>>();
+        for (var element : rows) {
+            var plan = JsonTree.asObject(element);
+            var id = plan != null ? JsonTree.string(plan, KEY_PLAN_ID) : null;
+            if (id != null) {
+                plans.putIfAbsent(id, plan);
+            }
+        }
+        return List.copyOf(plans.values());
+    }
+
+    /**
+     * Builds the resource of an epic that only a project's row lists: one workstream of the plans
+     * the row and its project name for it, each in the state its row says.
+     *
+     * @param epicId the requested epic id
+     * @return the resource, or {@code null} when no project lists the epic
+     * @throws IOException when the rows give no resource the contract reads
+     */
+    private @Nullable EpicResource listedEpicResource(String epicId) throws IOException {
+        var listed = listedEpic(epicId);
+        if (listed == null) {
+            return null;
+        }
+        var rows = new ArrayList<Map<String, Object>>();
+        for (var plan : listed.plans()) {
+            var state = summaryText(plan, KEY_PHASE_STATE, ACTIVITY_RUNNING);
+            var row = new LinkedHashMap<String, Object>(plan);
+            row.put(KEY_STATUS, STATE_WAITING_FOR_YOU.equals(state) ? STATUS_WAITING_FOR_YOU : state);
+            rows.add(row);
+        }
+        var map = new LinkedHashMap<String, Object>();
+        map.put(KEY_EPIC_ID, epicId);
+        map.put(KEY_PROJECT_ID, listed.projectId());
+        map.put(SCOPE_KEY, 1);
+        map.put(ACTIVITY_RUNNING, intMember(listed.row(), "running_plans_count"));
+        map.put("workstreams", List.of(Map.of(KEY_ID, WORKSTREAM_FIRST,
+                "name", summaryText(listed.row(), KEY_TITLE, epicId), "open", true, "rows", rows)));
+        return EpicResource.fromMap(map);
+    }
+
+    /**
+     * Answers the process of an epic that only a project's row lists, from that row and its plans.
+     *
+     * @return {@code true} when a response was written
+     */
+    private boolean answerListedEpicProcess(String epicId, MockHttpResponse response) throws IOException {
+        var listed = listedEpic(epicId);
+        if (listed == null) {
+            return false;
+        }
+        var plans = new ArrayList<EpicProcessPlan>();
+        for (var plan : listed.plans()) {
+            var id = summaryText(plan, KEY_PLAN_ID, epicId);
+            var state = summaryText(plan, KEY_PHASE_STATE, ACTIVITY_RUNNING);
+            plans.add(new EpicProcessPlan(id, summaryText(plan, KEY_TITLE, id),
+                    summaryText(plan, KEY_CURRENT_PHASE, PHASE_EXECUTE), state, intMember(plan, "tasks_done"),
+                    intMember(plan, KEY_TASKS_TOTAL), ACTIVITY_RUNNING.equals(state)));
+        }
+        response.json(200, new EpicProcess(epicId, listed.projectId(), summaryText(listed.row(), KEY_TITLE, epicId),
+                ACTIVITY_RUNNING, plans, List.of(), List.of(),
+                new ProcessTokens(0L, 0L, 0L, false, 0, 0, true, false), false, null, null).toMap());
+        return true;
     }
 
     /**

@@ -155,6 +155,8 @@ class ConfigCommandTest {
         assertAll(
                             () -> assertEquals(0, code, err.toString()),
                             () -> assertTrue(out.toString().contains("How this machine is set up"), out.toString()),
+                            () -> assertTrue(out.toString().contains("English, models English"), out.toString()),
+                            () -> assertEquals("", prompts()),
                             () -> assertEquals("", err.toString())
         );
     }

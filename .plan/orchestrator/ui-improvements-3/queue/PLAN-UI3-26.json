@@ -2,9 +2,9 @@
   "id": "PLAN-UI3-26",
   "slug": "nothing-typed-is-lost-in-start-and-setup",
   "workstream": "WS-05",
-  "status": "staged",
+  "status": "running",
   "lane": "plan-marshall",
-  "plan_marshall_plan_id": "",
+  "plan_marshall_plan_id": "rb-ui3-26-nothing-typed-is-lost-in-start-and-setup",
   "pr": "",
   "landing": "",
   "seq": 27

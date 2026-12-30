@@ -49,9 +49,17 @@ Plan B of the design review, and the pass that needs everything else in place: t
    - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css
    - Persona: plan-marshall:persona-implementer
    - Done when: each statement above has a test that fails before the change and passes after it; what no test can show is named in the landing; the documents of the design say what is built (evidence order: `test-first`).
+6. **Back and Forward ask before typed text is lost**
+   - What: The operator, 2026-12-30: the web app asks at the browser's Back and Forward too, as at every other leave of a changed form. Today the shell adopts the address in its `popstate` listener (`routes/+layout.svelte:329`) whatever a guard answers, and `UnsavedChangesGuard.svelte:99` lets a navigation of that type pass. Every entry the app writes carries its position (`writeAddress` in `navigation/history.ts`, the one writer; `writeEndedPage` and the two other `replaceState` calls keep it). A step over a changed form is taken back by the difference of the positions, the app's own dialog asks, _Stay_ leaves page, address, text and the history as they were, _Leave_ takes the same step once.
+   - Not asked: a form without changes, an entry the app did not write (no position, so nothing can be taken back), a step out of the app (the browser's own prompt has it).
+   - The design says the opposite today and follows: `components-fields.adoc:115`, `project-onboarding.adoc:52`, `starting-work.adoc:232`.
+   - Skills: pm-dev-frontend:javascript
+   - Persona: plan-marshall:persona-implementer
+   - Done when: browser tests press Back and Forward over a changed form of the start, of a project's setup and of the settings: _Stay_ keeps text and address, and a second Back asks again; _Leave_ arrives where the step led, and Forward still leads back; a step over several entries (the list behind the Back button) and two quick presses end on one question and the right entry; an unchanged form is left without a question; the page of Ended work is still found by Back (evidence order: `test-first`).
 
 ### Settle first
 
+- Deliverable 6: SvelteKit keeps its own index in the state of an entry and steps back itself when a `popstate` navigation is cancelled; the comment in `UnsavedChangesGuard.svelte:24-30` (read at `0210c599f`, after #1059) says why that was not used. Read it first, and use one mechanism, not both: the guard #1059 left, with its one question for several forms and its `canLeave`.
 - Settled by PLAN-UI3-2: a bear, "the marshal", eight poses and `source`. `thumbs-up` and `hat-off` are spare and have no files in the app.
 - **A trap:** `NavRail.test.ts:434-440` compares the rail with `mascotFiles('welcome', 'bust')`. Once `welcome` has its own files it fails; compare with `source`, do not change the CSS.
 - Each bust is drawn by the model: `source` ends at the shoulders, the poses at the chest or lower. `brand-mark-mascot.adoc:79` says "head and shoulders" for all, `components-brand.adoc:45` names eight poses; both follow the code. The comment in `routes/dev/components/+page.test.ts:12` names a limit that no longer holds.
@@ -60,7 +68,7 @@ Plan B of the design review, and the pass that needs everything else in place: t
 ## Standing Constraints
 
 - **Runner:** `/land-spec`; `.claude/skills/land-spec/SKILL.md` governs setup, builds, gates, reviews, merge and landing.
-- **At most 90 changed files** in a pull request; the estimate is about 100, so **two pull requests**: deliverables 1 and 2 (about 50), then 3 to 5 (about 50). Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
+- **At most 90 changed files** in a pull request; the estimate is about 112, so **two pull requests**: deliverables 1, 2 and 6 (about 62), then 3 to 5 (about 50). Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
 - **The located lines are leads.** They were read at `a279b859f`, before other plans of this epic landed: read each place again, and look at the screen in both languages before repairing what was only read. A finding that is already repaired is named in the landing with the line that proves it.
 - **A decision wins over a finding's proposal:** _The collected questions, answered_ and _From the landing of PLAN-43_ in `epic.md`. What the design does not say is a question to the operator, not a choice of the run.
 - **The client writes the words,** the runtime serves a key with its values. Where only the mock was changed because a real runtime does not serve it yet, the landing lists the member as an ask to core or the daemon; nothing is filed there without the operator's word.
@@ -77,7 +85,7 @@ Plan B of the design review, and the pass that needs everything else in place: t
 
 - OBSERVED: each finding was seen on a screen by the review of 2026-12-26 — read in `findings.md` of the review
 - HYPOTHESIS: the cause and the files of each finding — read by sub-agents at `a279b859f`, not run; confirm at the lines in `located/` (verify-at-outline)
-- HYPOTHESIS: the pull request is about 100 files in two parts, each below 90 — confirm by counting at the setup (verify-at-outline)
+- HYPOTHESIS: the pull request is about 112 files in two parts, each below 90 — confirm by counting at the setup (verify-at-outline)
 
 ## Expected Surface
 
@@ -150,10 +158,19 @@ The unit test beside each named part belongs to it. New files are named in the d
 - HYPOTHESIS: `pm-web-e2e/tests/pairing.spec.js`
 - HYPOTHESIS: `pm-web-e2e/tests/visual.spec.js`
 - HYPOTHESIS: `doc/claude_review/use-cases/analysis.adoc`
+- OBSERVED: `pm-web-app/src/lib/navigation/history.ts`
+- OBSERVED: `pm-web-app/src/lib/forms/UnsavedChangesGuard.svelte`
+- OBSERVED: `pm-web-app/src/lib/forms/index.ts`
+- OBSERVED: `pm-web-app/src/lib/stores/runtime.ts`
+- OBSERVED: `pm-web-app/src/routes/+layout.svelte`
+- HYPOTHESIS: `pm-web-e2e/tests/navigation.spec.js`
+- OBSERVED: `doc/design/web-app/components-fields.adoc`
+- OBSERVED: `doc/design/shared/project-onboarding.adoc`
+- OBSERVED: `doc/design/shared/starting-work.adoc`
 
 ## Dependencies and Sequencing
 
-- Depends on: PLAN-UI3-2, PLAN-UI3-5, PLAN-UI3-7, PLAN-UI3-8, PLAN-UI3-9, PLAN-UI3-10, PLAN-UI3-11, PLAN-UI3-12, PLAN-UI3-24, PLAN-UI3-25, PLAN-UI3-26
+- Depends on: PLAN-UI3-2, PLAN-UI3-5, PLAN-UI3-7, PLAN-UI3-8, PLAN-UI3-9, PLAN-UI3-10, PLAN-UI3-11, PLAN-UI3-12, PLAN-UI3-24, PLAN-UI3-25, PLAN-UI3-26, PLAN-UI3-27
 - It runs last among the web plans that change what a person sees; PLAN-UI3-23 follows with the syntax: words and pictures touch every view. It then hands PLAN-UI3-3 the list of changed originals.
 
 ## Hand-Off Command

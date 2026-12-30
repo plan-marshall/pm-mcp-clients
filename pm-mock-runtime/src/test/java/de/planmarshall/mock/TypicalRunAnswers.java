@@ -160,7 +160,7 @@ class TypicalRunAnswers {
         var tasks = answers.plans().stream().flatMap(id -> nodes(answers.get(process(id))).stream())
                 .flatMap(node -> children(node, "leaf_tasks").stream()).map(task -> task.get("activity_link"));
         var awaited = answers.plans().stream().flatMap(id -> openWaits(answers.time(id)).stream())
-                .filter(wait -> wait.containsKey("subject")).map(wait -> child(wait, "subject").get("link"));
+                .filter(wait -> wait.containsKey("subject")).map(wait -> child(wait, "subject").get("address"));
         return Stream.of(items, reports, tasks, awaited).flatMap(links -> links).filter(Objects::nonNull)
                 .map(Object::toString).filter(link -> link.startsWith("/api/"))
                 .collect(Collectors.toCollection(LinkedHashSet::new));

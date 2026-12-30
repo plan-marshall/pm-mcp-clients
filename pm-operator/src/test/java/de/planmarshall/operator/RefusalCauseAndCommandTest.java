@@ -42,7 +42,11 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
+
+import picocli.CommandLine;
+import picocli.CommandLine.Model.CommandSpec;
 
 /**
  * A refusal names the true cause, the exact next command and nothing that cannot be done, and its
@@ -56,8 +60,9 @@ class RefusalCauseAndCommandTest {
 
     private static final String SCOPE_NOT_FOUND = "{\"error\":\"scope_not_found\"}";
     private static final String TARGET_NOT_FOUND = "{\"error\":\"target_not_found\"}";
-    private static final String STATUS = "{\"status\":\"ready\",\"onboarded\":true,\"version\":\"0.9.0\","
-                        + "\"needs_operator\":{},\"web\":{\"enabled\":false,\"port\":7420}}";
+    /** The ten aspects {@code 01-commands.adoc} names as taking {@code --no-input}. */
+    private static final List<String> ASPECTS = List.of("language", "harnesses", "models", "roles", "credentials",
+                        "providers", "plan-defaults", "consents", "documents", "cleanup");
     private static final String ENGLISH = "en_US.UTF-8";
     private static final String GERMAN = "de_DE.UTF-8";
 
@@ -65,6 +70,11 @@ class RefusalCauseAndCommandTest {
     Path tempDir;
 
     private RuntimeFixture fixture;
+    /** What the runtime says of itself: its version and its web port are any, no test reads them. */
+    private final String status = "{\"status\":\"ready\",\"onboarded\":true,\"version\":\""
+                        + Generators.integers(0, 9).next() + "." + Generators.integers(0, 99).next() + "."
+                        + Generators.integers(0, 99).next() + "\",\"needs_operator\":{},\"web\":{\"enabled\":false,"
+                        + "\"port\":" + Generators.integers(1024, 65535).next() + "}}";
     private StringWriter out;
     private StringWriter err;
     private final Map<String, String> extra = new HashMap<>();
@@ -92,7 +102,7 @@ class RefusalCauseAndCommandTest {
         PmOperatorTest.writeLiveRecord(fixture);
         fixture.start((request, response) -> {
             if ("/api/v1/status".equals(request.target())) {
-                response.json(200, STATUS);
+                response.json(200, status);
             } else if ("/api/v1/reports".equals(request.target())) {
                 response.json(200, "{\"unread_count\":0}");
             } else if ("/api/v1/decisions".equals(request.target())) {
@@ -697,9 +707,29 @@ class RefusalCauseAndCommandTest {
     @DisplayName("without a runtime or a terminal")
     class WithoutRuntimeOrTerminal {
 
+        /**
+         * @return the aspects as the command tree registers them: every sub-verb of {@code config}
+         *         that is named by its word alone and takes no argument of its own
+         */
+        static List<String> aspects() {
+            var environment = Map.of("LANG", ENGLISH);
+            var context = new OperatorContext(environment, Path.of(System.getProperty("java.io.tmpdir")), false,
+                                ClientEnvironment.capture(environment),
+                                null, null);
+            var config = PmOperator.rootCommandLine(context, new PrintWriter(new StringWriter()),
+                                new PrintWriter(new StringWriter())).getSubcommands().get("config");
+            return config.getSubcommands().values().stream().map(CommandLine::getCommandSpec)
+                                .filter(spec -> spec.positionalParameters().isEmpty()).map(CommandSpec::name).toList();
+        }
+
+        @Test
+        @DisplayName("the aspects the command tree registers are the ten the design names (CR2-218)")
+        void theAspectsAreTheDesigns() {
+            assertEquals(ASPECTS, aspects());
+        }
+
         @ParameterizedTest(name = "config {0} --no-input")
-        @ValueSource(strings = {"language", "models", "roles", "credentials", "providers", "plan-defaults",
-                            "documents", "consents"})
+        @MethodSource("aspects")
         @DisplayName("every aspect of config takes --no-input (CR2-218)")
         void everyAspectTakesNoInput(String aspect) throws Exception {
             serve((_, response) -> response.send(404, null, ""));
@@ -818,6 +848,106 @@ class RefusalCauseAndCommandTest {
                                 () -> assertTrue(errText().contains(
                                                     "\u2717 Hier werden keine Bedienhandlungen angenommen: runtime stop"), errText()),
                                 () -> assertFalse(errText().contains("Operatorische"), errText())
+            );
+        }
+    }
+
+    @Nested
+    @DisplayName("what the form of a refusal still owes")
+    class FormOfARefusal {
+
+        @Test
+        @DisplayName("a wrong number of arguments is the one marked line with the verb's help, in the shell")
+        void wrongCountIsMarked() throws Exception {
+            serveNotFound();
+
+            var code = execute("catalogue", word(), "set");
+
+            assertAll(
+                                () -> assertEquals(2, code, errText()),
+                                () -> assertEquals("\u2717 The catalogue set action needs its arguments: <key> [<member> <value>]"
+                                                    + " \u2192 pm-operator catalogue --help shows what it takes.", errLine())
+            );
+        }
+
+        @Test
+        @DisplayName("a wrong number of arguments is a wrong line whatever the machine is in: exit 2 without a terminal")
+        void wrongCountIsRefusedBeforeTheOperatorIsChecked() throws Exception {
+            serveNotFound();
+            interactive = false;
+
+            var code = execute("catalogue", word(), "unset", word());
+
+            assertAll(
+                                () -> assertEquals(2, code, errText()),
+                                () -> assertTrue(errLine().startsWith("\u2717 The catalogue unset action needs its arguments"),
+                                                    errLine())
+            );
+        }
+
+        @Test
+        @DisplayName("a wrong number of arguments names the bare verb inside the console")
+        void wrongCountInTheConsole() throws Exception {
+            serveNotFound();
+
+            executeTyping("catalogue " + word() + " enable\nexit\n", ENGLISH);
+
+            assertAll(
+                                () -> assertTrue(TestText.unwrapped(outText()).contains(
+                                                    "\u2717 The catalogue enable action needs its arguments: <key> [<member> <value>]"
+                                                                        + " \u2192 catalogue --help shows what it takes."), outText()),
+                                () -> assertFalse(outText().contains("pm-operator catalogue --help"), outText())
+            );
+        }
+
+        @Test
+        @DisplayName("the name the operator typed stays whole in the console, also where it holds the program's name")
+        void typedNameKeepsTheProgramsName() throws Exception {
+            serve((_, response) -> response.send(404, null, TARGET_NOT_FOUND));
+            var name = "pm-operator " + word();
+
+            executeTyping("catalogue \"" + name + "\" show\nexit\n", ENGLISH);
+
+            assertAll(
+                                () -> assertTrue(TestText.unwrapped(outText()).contains("\u2717 No catalogue called " + name + " "),
+                                                    outText()),
+                                () -> assertTrue(TestText.unwrapped(outText()).contains(
+                                                    "\u2192 Check the name; catalogue --help shows the form."), outText())
+            );
+        }
+
+        @Test
+        @DisplayName("a sub-verb's name behind -- is the id: the word too many is the one refused")
+        void registeredNameBehindTheSeparatorIsTheId() throws Exception {
+            serveNotFound();
+            var extraWord = word();
+
+            var code = execute("plan", "--", "cancel", extraWord);
+
+            assertAll(
+                                () -> assertEquals(2, code, errText()),
+                                () -> assertEquals("\u2717 " + extraWord + " is not accepted for plan."
+                                                    + " \u2192 pm-operator plan --help shows what it takes.", errLine())
+            );
+        }
+
+        @Test
+        @DisplayName("--tui where no terminal can be opened says why before the tree, as plans does")
+        void tuiWithoutATerminalToOpenSaysWhy() throws Exception {
+            serveNotFound();
+            var environment = new HashMap<>(fixture.environment());
+            environment.put("LANG", ENGLISH);
+            var context = new OperatorContext(environment, tempDir, true, ClientEnvironment.capture(environment),
+                                () -> {
+                                    throw new IOException(word());
+                                }, null);
+
+            var code = PmOperator.execute(context, new PrintWriter(out, true), new PrintWriter(err, true), "--tui");
+
+            assertAll(
+                                () -> assertTrue(errLine().startsWith("The full-screen view needs an interactive terminal;"
+                                                    + " here is the scrollback instead."), errLine()),
+                                () -> assertNotEquals(2, code)
             );
         }
     }

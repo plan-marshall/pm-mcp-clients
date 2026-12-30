@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { tick, untrack } from 'svelte';
+  import { onDestroy, tick, untrack } from 'svelte';
   import { t, currentLocale, hasMessage } from '../i18n';
   import { formatTime } from '../display/format';
   import Button from '../components/Button.svelte';
@@ -103,8 +103,15 @@
   let isSubmitting = $state(false);
   /** Whether a "Check again" is reading the state, so its own button carries the busy state. */
   let isRefreshing = $state(false);
-  /** Whether _Continue_ is reading the run again, so its own button carries the busy state. */
-  let isContinuing = $state(false);
+  /** Whether the run is being abandoned: its question stays, busy, and the act is not sent twice. */
+  let isAbandoning = $state(false);
+  /**
+   * The name of a run that is gone: the page showed it or its address names it, and the runtime
+   * lists it no longer. The page then says so and leads to the projects; it starts no setup.
+   */
+  let goneRun = $state<string | null>(null);
+  /** The checkout of the run being added that the page shows, by which a run that is gone is named. */
+  let shownBeingAdded: string | null = null;
   /** The step act that is running, so only its own button carries the busy state. */
   let runningAct = $state<string | null>(null);
   let error = $state('');
@@ -141,6 +148,13 @@
     const pressedAt = runNumber;
     return () => pressedAt === runNumber;
   }
+
+  // A page that was left shows no run any more: an act or a read still under way writes nothing
+  // and moves nobody who has gone elsewhere.
+  onDestroy(() => {
+    runNumber += 1;
+    loadSequence += 1;
+  });
 
   /** The number of the read under way: the answer of an earlier one is dropped. */
   let loadSequence = 0;
@@ -230,14 +244,15 @@
     run !== null && currentStep === 3 && !run.build_environment?.captured_at,
   );
   const canSave = $derived(Boolean(activeProjectId || run?.links?.set));
-  /** The name the ready card calls the project by: its recorded name, else its checkout. */
-  const readyName = $derived(identity.name || run?.checkout_path || '');
   /**
-   * Whether the run being added shows _Continue_, which reads its state again: only at a step that
-   * has no act of its own. The identity step has its one main act, and a step that waits on the
-   * terminal has _Check again_, which is the same read.
+   * The name the ready card calls the project by: its recorded name, else its checkout, else its
+   * id; empty where the run names none of them, and the card then names no project.
    */
-  const offersContinue = $derived(currentStep !== 2 && !needsTerminal);
+  const readyName = $derived(identity.name || run?.checkout_path || activeProjectId || '');
+  /** The title of the ready card: with the project's name, or the sentence that needs none. */
+  const readyTitle = $derived(
+    readyName ? $t('project.ready.title', { project: readyName }) : $t('project.completed.title'),
+  );
   /**
    * The menu of the step: abandoning a run being added is a destructive act, so it is an entry of
    * the menu and asks before it runs (`interaction-affordances.adoc#acts`).
@@ -292,9 +307,11 @@
     isChatting = false;
     awaitingMark = false;
     isStarting = false;
-    isContinuing = false;
+    isAbandoning = false;
     isRefreshing = false;
     confirmAbandon = false;
+    goneRun = null;
+    shownBeingAdded = null;
     markRefusal = null;
     markErrors = false;
     checkoutTyped = false;
@@ -499,18 +516,25 @@
   }
 
   /**
-   * The steps the run skipped and gives a reason for, which the ready card names
-   * (`project-onboarding.adoc`, ✓ Ready).
+   * The steps the run skipped, which the ready card names, each with the reason the run gives for
+   * it or, without one, with the word alone (`project-onboarding.adoc`, ✓ Ready).
    */
   const skippedSteps = $derived(
     (run?.steps ?? []).filter(
-      (step) =>
-        step.status === 'skipped' &&
-        Boolean(step.reason?.trim()) &&
-        step.step >= 1 &&
-        step.step <= PROJECT_STEPS.length,
+      (step) => step.status === 'skipped' && step.step >= 1 && step.step <= PROJECT_STEPS.length,
     ),
   );
+
+  /**
+   * @param step a step the run skipped
+   * @returns what the ready card says of it: `skipped` with its reason, or the word alone
+   */
+  function skippedText(step: ProjectOnboardingStep): string {
+    const reason = step.reason?.trim();
+    return reason
+      ? $t('project.step.skipped', { reason })
+      : $t('project.step.skipped_without_reason');
+  }
 
   /**
    * Whether the identity on screen differs from the one the run proposed: text the operator typed
@@ -535,6 +559,7 @@
     // also where a question about a step was typed and never sent.
     !leftByAct &&
       !isComplete &&
+      goneRun === null &&
       ((isNewRun && checkoutTyped && checkoutDraft.trim() !== '') ||
         identityChanged ||
         (markTouched && currentStep === 2) ||
@@ -601,8 +626,9 @@
         const answer = await apiClient.actByHref<ProjectOnboardingState | null>(setHref, payload);
         if (!isShown()) return;
         if (answer?.state === COMPLETED_STATE) {
-          run = completedRunOf(answer, sent);
+          takeAnswer(completedRunOf(answer, sent));
           beingAdded = null;
+          shownBeingAdded = null;
           return;
         }
         // The mark was recorded with the identity: it is no unsent change any more.
@@ -714,7 +740,6 @@
     }
     loadError = null;
     error = '';
-    const wasBeingAdded = beingAdded !== null;
     beingAdded = null;
     try {
       if (projectId) {
@@ -727,11 +752,6 @@
         if (!isCurrent()) {
           return;
         }
-        // The explorer no longer lists the run this page showed — the terminal enrolled or
-        // abandoned it — so the screen stops showing a step that no longer exists.
-        if (!beingAdded && wasBeingAdded) {
-          run = null;
-        }
       }
       hasShownRun = run !== null || beingAdded !== null;
     } catch (err: unknown) {
@@ -739,6 +759,21 @@
     } finally {
       if (isCurrent()) isLoading = false;
     }
+  }
+
+  /**
+   * Takes the run an act answered with. The answer is newer than any read that started before it:
+   * such a read is retired, so its late answer never puts an older step back on screen. A retired
+   * read ends none of what it began, so its skeleton goes here, and so does the failure of a read
+   * that ended before the answer: the run on screen is the one the act brought.
+   *
+   * @param answered the run as the act answered it
+   */
+  function takeAnswer(answered: ProjectOnboardingState): void {
+    loadSequence += 1;
+    run = answered;
+    isLoading = false;
+    loadError = null;
   }
 
   /**
@@ -802,6 +837,7 @@
       const entry = entryId ? await apiClient.getEntry(entryId) : ({} as StartStateResource);
       if (!isCurrent()) return;
       run = runOfBeingAdded(match, entry);
+      shownBeingAdded = match.checkout_path;
       checkoutDraft = match.checkout_path;
       checkoutTyped = false;
       return;
@@ -813,10 +849,22 @@
       // A failed read reaches `load`'s catch, so it shows the error with its retry and never the
       // form that starts another run.
       const read = await apiClient.getProjectOnboarding(wanted);
-      if (isCurrent()) run = read;
+      if (isCurrent()) {
+        run = read;
+        shownBeingAdded = null;
+      }
       return;
     }
     startedRunTarget = null;
+    // The explorer no longer lists the run this page showed, or the one its address names: the
+    // terminal enrolled or abandoned it. The page says so, whether or not a read failed in between,
+    // and shows neither a step that no longer exists nor the form that starts another setup. A
+    // checkout that was only typed here and never became a run keeps its form.
+    if (shownBeingAdded !== null || onboardingId?.trim()) {
+      goneRun = shownBeingAdded ?? wanted;
+      shownBeingAdded = null;
+      run = null;
+    }
   }
 
   /**
@@ -948,7 +996,7 @@
       }
       // A mark that was recorded with the step's values is no unsent change any more.
       if (step === SET_ACT) markTouched = false;
-      run = result;
+      takeAnswer(result);
     } catch (err: unknown) {
       if (isShown()) error = actFailureText(err, $t('project.settings.update_failed'));
     } finally {
@@ -967,9 +1015,21 @@
     await applyStep(step, body);
   }
 
-  /** Keeps the other client's value and closes the card, without writing anything. */
+  /**
+   * Keeps the other client's value and closes the card, without writing anything. Where the
+   * refused act carried the identity, the person's own text and mark are given up with it: the
+   * fields take what the run holds, and the next act sends that.
+   */
   async function keepCurrentValue(): Promise<void> {
+    const gaveUpIdentity = conflict?.step === SET_ACT;
     conflict = null;
+    if (gaveUpIdentity) {
+      identityDraft = null;
+      markTouched = false;
+      markRefusal = null;
+      markErrors = false;
+      readHeldMark();
+    }
     if (activeProjectId) {
       await load();
     }
@@ -1011,23 +1071,13 @@
     return hasMessage(key) ? $t(key) : id.replaceAll('_', ' ');
   }
 
-  /** Reloads a pre-enrolment run from the explorer, which is where its step is reported. */
-  async function continueRun(): Promise<void> {
-    if (isContinuing) return;
-    const isShown = pressedForThisRun();
-    isContinuing = true;
-    try {
-      await load();
-    } finally {
-      if (isShown()) isContinuing = false;
-    }
-  }
-
   /** Abandons a pre-enrolment run, after the operator confirmed that nothing was enrolled. */
   async function abandonRun(): Promise<void> {
-    if (!beingAdded) return;
+    if (!beingAdded || isAbandoning) return;
     const isShown = pressedForThisRun();
-    confirmAbandon = false;
+    // The question stays while the act runs, busy: it is the control that shows the act running,
+    // and a second confirmation sends nothing.
+    isAbandoning = true;
     try {
       await apiClient.abandonOnboarding(beingAdded.abandon_link || beingAdded.checkout_path);
       if (!isShown()) return;
@@ -1038,6 +1088,11 @@
       navigateTo('projects');
     } catch (err: unknown) {
       if (isShown()) error = actFailureText(err, $t('project.adding.abandon_failed'));
+    } finally {
+      if (isShown()) {
+        isAbandoning = false;
+        confirmAbandon = false;
+      }
     }
   }
 
@@ -1082,7 +1137,7 @@
         chatError = $t(CHAT_FAILED);
         return;
       }
-      run = answer;
+      takeAnswer(answer);
       chatDraft = '';
     } catch (err: unknown) {
       if (isShown()) chatError = actFailureText(err, $t(CHAT_FAILED));
@@ -1191,6 +1246,22 @@
           announce={hasShownRun}
         />
       </div>
+    {:else if goneRun !== null}
+      <!-- The run is gone: the page says so and leads to the projects; it starts no other setup. -->
+      <div class="state-card" data-testid="project-onboarding-gone">
+        <div class="state-card__header">
+          <h2 class="state-card__title">{$t('web.nav.gone', { name: goneRun })}</h2>
+        </div>
+        <div class="state-card__actions">
+          <Button
+            variant="secondary"
+            on:click={() => navigateTo('projects')}
+            data-testid="project-gone-to-projects"
+          >
+            {$t('project.ready.to_projects')}
+          </Button>
+        </div>
+      </div>
     {:else if isComplete}
       <div class="state-card" data-testid="project-onboarding-complete">
         <div class="state-card__header">
@@ -1200,24 +1271,22 @@
             {#if activeProjectId}
               <Link
                 href={pathForRoute('project', { projectId: activeProjectId }) ?? ''}
-                label={$t('project.ready.title', { project: readyName })}
+                label={readyTitle}
               />
             {:else}
-              {$t('project.ready.title', { project: readyName })}
+              {readyTitle}
             {/if}
           </h2>
           <!-- The run's `summary` is the runtime's own sentence and is not printed: a run that was
                read draws the card a run answered by its last act draws. -->
         </div>
         {#if skippedSteps.length > 0}
-          <!-- What the run skipped, each with the reason the runtime gives. -->
+          <!-- What the run skipped, each with the reason the runtime gives, or the word alone. -->
           <dl class="ready-skipped" data-testid="project-ready-skipped">
             {#each skippedSteps as step (step.step)}
               <div class="ready-skipped__step">
                 <dt class="ready-skipped__name">{$t(stepKey(step.step))}</dt>
-                <dd class="ready-skipped__reason">
-                  {$t('project.step.skipped', { reason: step.reason ?? '' })}
-                </dd>
+                <dd class="ready-skipped__reason">{skippedText(step)}</dd>
               </div>
             {/each}
           </dl>
@@ -1258,6 +1327,7 @@
           placeholder={$t('project.adding.path_placeholder')}
           mono
           bind:value={checkoutDraft}
+          readonly={isStarting}
           oninput={() => (checkoutTyped = true)}
           testid="project-checkout-path"
         />
@@ -1514,15 +1584,6 @@
                   {link.label}
                 </Button>
               {/each}
-            {:else if offersContinue}
-              <Button
-                variant="secondary"
-                loading={isContinuing}
-                on:click={continueRun}
-                data-testid="project-continue"
-              >
-                {$t('project.adding.continue')}
-              </Button>
             {/if}
             <RowMenu
               items={stepMenuItems}
@@ -1567,6 +1628,7 @@
       <TextField
         label={$t('project.chat.question')}
         bind:value={chatDraft}
+        readonly={isChatting}
         testid="project-chat-input"
       />
       <Button
@@ -1604,7 +1666,7 @@
     consequences={[$t('project.adding.abandon_confirm')]}
     actionLabel={$t('project.adding.abandon')}
     cancelLabel={$t('common.action.cancel')}
-    busy={false}
+    busy={isAbandoning}
     testid="project-abandon-modal"
     onConfirm={abandonRun}
     onClose={() => (confirmAbandon = false)}

@@ -188,6 +188,17 @@ class StartCatalogueTest {
                 MessageCatalogue.format("de", "start.epic.title", Map.of("project", "pm-mcp-clients")));
     }
 
+    @Test
+    @DisplayName("says in both languages why a chat is not offered where the tool set is advice only")
+    void shouldSayWhyAChatIsNotOfferedForAnAdvisoryToolSet() {
+        assertEquals("the platform confines no job, and the harness of the role the chat goes to takes its "
+                + "read-only tool set as advice only, so a chat could write",
+                MessageCatalogue.getMessages("en", "start").get("start.chat.disabled.tool_set_advisory"));
+        assertEquals("die Plattform sperrt keinen Job ein, und das Harness der Rolle, an die der Chat geht, "
+                + "nimmt seinen nur lesenden Werkzeugsatz nur als Empfehlung, sodass ein Chat schreiben k\u00f6nnte",
+                MessageCatalogue.getMessages("de", "start").get("start.chat.disabled.tool_set_advisory"));
+    }
+
     @ParameterizedTest(name = "in {0}")
     @ValueSource(strings = {"en", "de"})
     @DisplayName("every reason a creation is refused for has its own cause")

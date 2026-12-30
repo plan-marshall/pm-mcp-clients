@@ -33,7 +33,8 @@
   import Chat from '../components/Chat.svelte';
   import { chatStoreFor, releaseChatStoreByKey } from '../chat/registry';
   import { subjectKeyFor } from '../chat/routes';
-  import { createCutOrder, sameCutPlans } from '../display/cutFreshness';
+  import { agreedCutStands, createCutOrder } from '../display/cutFreshness';
+  import { failingChecks } from '../display/decompositionPlans';
   import { whatFollowsTheCommit, type WhatFollows } from '../display/decompositionThen';
   import type { ChatStore } from '../chat/store';
   import { isChatEndedState, type ChatTarget } from '../chat/types';
@@ -98,6 +99,16 @@
     | 'started'
     | 'adopt'
     | 'decomposition';
+
+  /** The steps of an entry that is open and not started: what was typed for it can still be added. */
+  const UNSTARTED_STEPS: ReadonlySet<StartStep> = new Set<StartStep>([
+    'choose',
+    'sources',
+    'recipe',
+    'parameters',
+    'ready',
+    'adopt',
+  ]);
 
   let state: StartState | null = null;
   let operatorLinks: unknown = null;
@@ -187,7 +198,18 @@
   let unsubscribeChat: (() => void) | null = null;
 
   let readyTitle = '';
-  let readyId = '';
+  /**
+   * What the person typed into the id's field of ② Ready, also the empty text, or `null` while the
+   * field is untouched: only a typed id is sent, and without one the runtime makes it from the title.
+   */
+  let readyTypedId: string | null = null;
+  /**
+   * The free id the runtime answered a refused id with, while it is still what the runtime
+   * proposes: it was made from no title, also once a later answer no longer carries the cause.
+   */
+  let refusedFreeId: string | null = null;
+  /** The title the runtime proposed with that free id: under another title the id is a new one. */
+  let refusedFreeTitle: string | null = null;
   let readyTouched = false;
   /** Whether the list of sources holds a typed reason for accepting one, which it reports. */
   let acceptReasonTyped = false;
@@ -386,18 +408,43 @@
   ] satisfies RadioOption[];
 
   /**
-   * Whether a form of the page holds text that was typed and not sent: a description, a reference
-   * of an open form, the reason for accepting a source, or a title, an id or the mark at ② Ready.
-   * A reference whose add is under way is being sent and is not counted. Leaving then asks first;
-   * the entry and its sources wait in the runtime and are never what would be lost.
+   * The step of the entry itself, behind the block of a read that runs or failed: what was typed
+   * for it is kept while that block stands in its place, and is still what leaving would lose.
+   */
+  $: entryStep = stepOf(
+    projectId,
+    entryId,
+    false,
+    null,
+    state,
+    showDecomposition,
+    decompositionCommitted,
+  );
+  /**
+   * Whether text of ① Sources was typed and not added: a description, a reference, the reason for
+   * accepting a source. One rule for every form: the text counts whether its form stands open or
+   * was closed by "Not now", because it waits behind its kind either way. A reference whose add is
+   * under way is being sent and is not counted.
+   */
+  /**
+   * Whether a reference of ① is on its way into the entry: from the press of its Add, through the
+   * read of the project's repository it may wait for, to the answer of its act. It counts as no
+   * unsent text, so the step neither goes on nor starts over it: it would be given up unasked.
+   */
+  $: referenceSubmitting = issueSubmitting || prSubmitting;
+  $: sourceTextTyped =
+    descriptionText.trim().length > 0 ||
+    (!issueSubmitting && issueReference.trim().length > 0) ||
+    (!prSubmitting && prReference.trim().length > 0) ||
+    acceptReasonTyped;
+  /**
+   * Whether the page holds text that was typed and not sent: the text of ① on every step of an
+   * entry that is not started yet, since a start would pass over it, or a title, an id or the mark
+   * at ② Ready. Leaving then asks first; the entry and its sources wait in the runtime and are
+   * never what would be lost.
    */
   $: typedAndNotSent =
-    (step === 'sources' &&
-      (descriptionText.trim().length > 0 ||
-        (issueOpen && !issueSubmitting && issueReference.trim().length > 0) ||
-        (prOpen && !prSubmitting && prReference.trim().length > 0) ||
-        acceptReasonTyped)) ||
-    (step === 'ready' && readyTouched);
+    (UNSTARTED_STEPS.has(entryStep) && sourceTextTyped) || (entryStep === 'ready' && readyTouched);
 
   const descriptionKeyboard = createFormKeyboard(() => void addDescription());
   const issueKeyboard = createFormKeyboard(() => void submitIssue());
@@ -674,7 +721,59 @@
     decompositionAgreeChanged = false;
     decompositionThen = null;
     forgetEntryInput();
-    void load(++entryGeneration);
+    void load(nextEntryGeneration());
+  }
+
+  /**
+   * Starts another generation of the page's entry: another entry, or the same one read anew. The
+   * acts that are under way belong to the generation before (`beginAct`), so they hold nothing of
+   * this one.
+   *
+   * @returns the new generation
+   */
+  function nextEntryGeneration(): number {
+    busy = false;
+    entryGeneration += 1;
+    return entryGeneration;
+  }
+
+  /** An act of the entry, from the moment it was started. */
+  interface EntryAct {
+    /** Whether the entry the act was started for is still the one shown. */
+    current: () => boolean;
+    /** Frees the acts of the page, where they are still held for this act's entry. */
+    end: () => void;
+  }
+
+  /**
+   * Holds the acts of the page for an act of the entry shown now. `busy`, the act's failure and
+   * its line belong to that entry: an act that outlasts it neither frees the acts of the entry
+   * shown then nor writes its failure there.
+   *
+   * @returns the act, which says whether its entry is still shown and frees the page's acts
+   */
+  function beginAct(): EntryAct {
+    const generation = entryGeneration;
+    const current = (): boolean => !destroyed && generation === entryGeneration;
+    busy = true;
+    return {
+      current,
+      end: () => {
+        if (current()) busy = false;
+      },
+    };
+  }
+
+  /**
+   * Gives up the text of ① that was typed and not added, once the person said so and the step
+   * went on: nothing of it is left to ask about.
+   */
+  function discardSourceText(): void {
+    descriptionText = '';
+    issueReference = '';
+    prReference = '';
+    acceptReasonTyped = false;
+    closeSourceForms();
   }
 
   /**
@@ -703,6 +802,12 @@
     // The state and what was typed at ② Ready: the next entry is applied as a new one.
     lastState = '';
     readyTouched = false;
+    readyTypedId = null;
+    refusedFreeId = null;
+    refusedFreeTitle = null;
+    // The reason typed for accepting a source goes with the entry too: its list reports only a
+    // change, and the entry that is gone brings none.
+    acceptReasonTyped = false;
   }
 
   onDestroy(() => {
@@ -907,9 +1012,33 @@
     }
   }
 
+  /**
+   * Follows the free id of a taken id: remembered from the answer that refused the taken one,
+   * with the title it was proposed under, and forgotten once the runtime proposes another id or
+   * another title (an answer without the ready step proposes nothing and forgets nothing). Only a taken id is answered with a free one: an id refused for another reason
+   * is still made from the title.
+   *
+   * @param start the start the runtime answered
+   */
+  function followFreeId(start: StartState): void {
+    // An answer of another step proposes nothing: the id is remembered across a step back to the
+    // sources, and the entry that goes takes it along.
+    if (!start.ready) return;
+    const proposed = start.ready.plan_id ?? null;
+    const title = start.ready.title ?? null;
+    if (start.commit_refused?.reason === 'plan_id_taken') {
+      refusedFreeId = proposed;
+      refusedFreeTitle = title;
+    } else if (proposed !== refusedFreeId || title !== refusedFreeTitle) {
+      refusedFreeId = null;
+      refusedFreeTitle = null;
+    }
+  }
+
   function apply(resource: StartStateResource): void {
     state = resource.start;
     operatorLinks = resource.links ?? null;
+    followFreeId(resource.start);
     const work = committedWork(resource.start);
     if (work !== null) {
       createUnknown = false;
@@ -935,7 +1064,7 @@
   function applyReady(readyState: StartReadyResource | null): void {
     if (!readyState) return;
     readyTitle = readyState.title ?? '';
-    readyId = readyState.plan_id;
+    readyTypedId = null;
     if (readyState.parameters.length > 0) {
       applyParameters(readyState.parameters);
     }
@@ -977,7 +1106,7 @@
     if (!target || (entryId !== null && target !== entryId)) return null;
     const generation = entryGeneration;
     const read = ++entryReadSeq;
-    busy = true;
+    const running = beginAct();
     actionError = '';
     actFailure = null;
     createUnknown = false;
@@ -992,12 +1121,15 @@
       }
       return resource.start;
     } catch (e) {
-      actFailure = e;
-      actionError = messageOf(e);
-      await refresh();
+      // The failure is the act's entry's: where another entry is shown by now, it says nothing there.
+      if (running.current()) {
+        actFailure = e;
+        actionError = messageOf(e);
+        await refresh();
+      }
       return null;
     } finally {
-      busy = false;
+      running.end();
     }
   }
 
@@ -1085,12 +1217,12 @@
   }
 
   async function continueToReady(): Promise<void> {
-    if (!canContinue) return;
+    if (!canContinue || referenceSubmitting) return;
     // Text that was typed and not added does not go on with the step: the person is asked first.
     const leave = (await leaveGuard?.canLeave()) ?? true;
     if (!leave) return;
     // The text is given up only when the step went on: a refused start keeps it in its field.
-    if (await act('start')) descriptionText = '';
+    if (await act('start')) discardSourceText();
   }
 
   /** Goes back one step: the server owns the steps, so Back follows the offered `back` link. */
@@ -1325,15 +1457,21 @@
 
   async function create(): Promise<void> {
     // Nothing starts without a title: Enter in the empty field is the same press as the act.
-    if (!entry?.entry_id || busy || readyTitleMissing) return;
+    if (!entry?.entry_id || busy || referenceSubmitting || readyTitleMissing) return;
     // The entry the press was made on: the waits below can outlast it, and a start that waited
     // for one entry's proposal is never sent to the entry that was opened meanwhile.
     const pressedOn = entry.entry_id;
     const generation = entryGeneration;
     const stillPressedOn = (): boolean =>
       !destroyed && generation === entryGeneration && entry?.entry_id === pressedOn;
+    // Text of ① that is still not added (the step went on from elsewhere, or by a way that never
+    // asked) does not go into the work, and the start does not go on over it unasked.
+    if (sourceTextTyped) {
+      const leave = (await leaveGuard?.canLeave()) ?? true;
+      if (!leave || !stillPressedOn() || busy) return;
+    }
     // Reading the mark and ending the chat hold the acts, so a second press cannot start twice.
-    busy = true;
+    const waiting = beginAct();
     let mark: IdentityMarkRecord | null | undefined;
     try {
       // `undefined` without a mark field (the proposal could not be read), `null` for no pair.
@@ -1347,12 +1485,15 @@
       epicMarkErrors = false;
       await endLiveChat();
     } finally {
-      busy = false;
+      waiting.end();
     }
     if (!stillPressedOn()) return;
     const body: Record<string, unknown> = { title: readyTitle };
-    if (ready?.id_editable) {
-      body[epic ? 'epic_slug' : 'plan_slug'] = readyId;
+    // Only an id the person typed is sent: without one the runtime makes it from the title, so a
+    // changed title never starts work under the id of the title before.
+    const typedId = readyTypedId?.trim() ?? '';
+    if (ready?.id_editable && typedId) {
+      body[epic ? 'epic_slug' : 'plan_slug'] = typedId;
     }
     // The mark travels with the start: `create` takes it as `mark`, and no second act sets it.
     if (mark) body.mark = mark;
@@ -1370,13 +1511,16 @@
     }
     if (result.commit_refused) {
       // Nothing was created: the step stands with the cause. What was typed stays, but an id that was
-      // itself refused gives way to the free one the runtime proposes.
-      if (refusesId(result.commit_refused)) readyId = result.ready?.plan_id ?? readyId;
+      // itself refused gives way to the free one the runtime proposes, which is not a typed one.
+      if (refusesId(result.commit_refused)) readyTypedId = null;
       return;
     }
     if (committedWork(result) === null) {
       createUnknown = true;
+      return;
     }
+    // The work is started: text of ① the person chose to start without is given up with the entry.
+    discardSourceText();
   }
 
   async function abandon(): Promise<void> {
@@ -1415,6 +1559,11 @@
   const cutOrder = createCutOrder();
   /** Counts the cuts that were shown: a read that fails after a newer one says nothing of it. */
   let cutsShown = 0;
+  /**
+   * Whether the error beside the draft is of a read of it: a draft that an answer brings after
+   * the failure is newer than that read, and the error goes with it. An act's failure stays.
+   */
+  let decompositionErrorOfRead = false;
 
   /**
    * Shows the cut an answer brought where it is the later one. Where nothing orders it against
@@ -1430,10 +1579,24 @@
     if (verdict === 'replace') {
       decomposition = arrived;
       cutsShown += 1;
+      if (decompositionErrorOfRead) {
+        decompositionError = '';
+        decompositionErrorOfRead = false;
+      }
       return true;
     }
     if (verdict === 'read-again') void loadDecomposition();
     return false;
+  }
+
+  /**
+   * Says why an act on the draft failed. The line is the act's own: no later draft takes it away.
+   *
+   * @param failure what the act threw
+   */
+  function decompositionActFailed(failure: unknown): void {
+    decompositionError = messageOf(failure);
+    decompositionErrorOfRead = false;
   }
 
   async function loadDecomposition(): Promise<void> {
@@ -1468,15 +1631,25 @@
       // nothing about the draft that is shown.
       if (!current() || cutsShown !== shownBefore) return;
       decompositionError = messageOf(e);
+      decompositionErrorOfRead = true;
     }
   }
 
+  /**
+   * Sends an instruction to the draft and reads its change back.
+   *
+   * @param planId the plan the instruction is about, or `null` for a new plan or a new draft
+   * @param instruction the person's words
+   * @param action what the instruction asks for
+   * @returns whether the runtime took the instruction: a refusal leaves the words in their form
+   */
   async function instructDecomposition(
     planId: string | null,
     instruction: string,
     action: 'edit' | 'add' | 'rewrite' = planId ? 'edit' : 'add',
-  ): Promise<void> {
-    busy = true;
+  ): Promise<boolean> {
+    // The acts are held for the entry shown now, and freed only while it is still shown.
+    const running = beginAct();
     decompositionError = '';
     // The entry the instruction is for: an answer that returns to another entry changes nothing
     // there.
@@ -1491,7 +1664,7 @@
         instruction,
         action,
       });
-      if (destroyed || generation !== entryGeneration) return;
+      if (destroyed || generation !== entryGeneration) return false;
       // The answer of an instruction that a newer cut overtook does not replace that cut.
       takeCut(result, sent);
       let changed: ChangedPlan | null = null;
@@ -1507,11 +1680,13 @@
       if (changed) {
         decompositionReadBack = changed;
       }
+      return true;
     } catch (e) {
-      if (destroyed || generation !== entryGeneration) return;
-      decompositionError = messageOf(e);
+      if (destroyed || generation !== entryGeneration) return false;
+      decompositionActFailed(e);
+      return false;
     } finally {
-      busy = false;
+      running.end();
     }
   }
 
@@ -1521,30 +1696,69 @@
   }
 
   /**
+   * Runs the server's checks on the draft and shows the checked draft where it is the later one.
+   * The one path to the checks: _Accept_ of a read-back and _Agree_ both go through it.
+   *
+   * @param generation the entry the check is for
+   * @returns the checked draft, or `null` where the answer returned to another entry
+   */
+  async function checkedDraft(generation: number): Promise<EpicDecomposition | null> {
+    const sent = cutOrder.sent();
+    const checked = await apiClient.checkDecomposition(currentProject, createdId);
+    if (destroyed || generation !== entryGeneration) return null;
+    takeCut(checked, sent);
+    return checked;
+  }
+
+  /**
+   * Accepts the read-back and goes on to the checks (`starting-work.adoc#decomposition`), as the
+   * epic's own page does: an edit can resolve a failing check or cause one, and only a check says
+   * which, so _Agree_ and the line beside it follow the edited draft, not the one before it.
+   */
+  async function acceptReadBack(): Promise<void> {
+    decompositionReadBack = null;
+    // The acts are held for the entry shown now, and freed only while it is still shown.
+    const running = beginAct();
+    decompositionError = '';
+    // The entry the check is for: an answer that returns to another entry changes nothing there.
+    const generation = entryGeneration;
+    try {
+      await checkedDraft(generation);
+    } catch (e) {
+      if (destroyed || generation !== entryGeneration) return;
+      decompositionActFailed(e);
+    } finally {
+      running.end();
+    }
+  }
+
+  /**
    * Agrees to the draft on screen. Only the draft the person sees is committed
    * (`starting-work.adoc#decomposition`): the draft is checked first, and where the checked draft
    * holds other plans than the one shown at the click, it is shown, one line says so, and nothing
-   * is committed until the person agrees to what is shown now.
+   * is committed until the person agrees to what is shown now. A read that answered while the
+   * check was under way keeps the page; the agreement then stands where the checked plans are
+   * those of the click and those on the page.
    */
   async function commitDecomposition(): Promise<void> {
     const agreedTo = decomposition;
     if (agreedTo === null) return;
-    busy = true;
+    // The acts are held for the entry shown now, and freed only while it is still shown.
+    const running = beginAct();
     decompositionError = '';
     decompositionAgreeChanged = false;
     // The entry the commit is for: an answer that returns to another entry changes nothing there.
     const generation = entryGeneration;
     try {
-      const sent = cutOrder.sent();
-      const checked = await apiClient.checkDecomposition(currentProject, createdId);
-      if (destroyed || generation !== entryGeneration) return;
-      const shown = takeCut(checked, sent);
-      if (!shown || !sameCutPlans(agreedTo, checked)) {
+      const checked = await checkedDraft(generation);
+      if (checked === null) return;
+      if (!agreedCutStands(agreedTo, checked, decomposition)) {
         decompositionAgreeChanged = true;
         return;
       }
-      // A check that fails now holds the act back as the draft's own checks do: it is on screen.
-      if (checked.findings.some((finding) => finding.severity === 'error')) return;
+      // A check that fails now holds the act back as the draft's own checks do: it is on screen,
+      // or the draft on screen, which a read brought meanwhile, shows one of its own.
+      if (failingChecks(checked).length > 0 || failingChecks(decomposition).length > 0) return;
       await apiClient.commitDecomposition(currentProject, createdId);
       if (destroyed || generation !== entryGeneration) return;
       decompositionCommitted = true;
@@ -1555,9 +1769,9 @@
       if (chatOpen) setChatOpen(false);
     } catch (e) {
       if (destroyed || generation !== entryGeneration) return;
-      decompositionError = messageOf(e);
+      decompositionActFailed(e);
     } finally {
-      busy = false;
+      running.end();
     }
   }
 
@@ -1579,6 +1793,16 @@
       // The cut is committed; what the epic does next is said on the epic.
     }
   }
+
+  /**
+   * The replies the act of the draft's chat counts: those that arrived while that chat was hidden.
+   * Until the draft's chat was opened the page still holds the store of the entry's chat, whose
+   * replies are not the draft's.
+   */
+  $: draftChatReplies =
+    chatStoreKey === subjectKeyFor({ kind: 'decomposition', id: createdId })
+      ? chatHiddenReplies
+      : 0;
 
   type Refusal = NonNullable<StartState['refusal']>;
 
@@ -1819,10 +2043,13 @@
         recipe={ready?.recipe ?? null}
         parameters={ready?.parameters ?? []}
         sources={entry?.sources ?? []}
-        planId={readyId}
+        planId={ready?.plan_id ?? ''}
+        typedId={readyTypedId}
         idEditable={ready?.id_editable ?? true}
         idFromTitle={ready?.id_from_title ?? false}
         title={readyTitle}
+        proposedTitle={ready?.title ?? ''}
+        proposedIdFree={refusedFreeId !== null && ready?.plan_id === refusedFreeId}
         kind={epic ? 'epic' : 'plan'}
         epicAutoStart={ready?.epic_auto_start ?? null}
         epicAutoStartOrigin={ready?.epic_auto_start_origin ?? null}
@@ -1835,7 +2062,7 @@
         }}
         onId={(value) => {
           readyTouched = true;
-          readyId = value;
+          readyTypedId = value;
         }}
         onSubmit={create}
       />
@@ -1889,7 +2116,7 @@
           readBack={decompositionReadBack}
           {busy}
           onInstruct={instructDecomposition}
-          onAccept={() => (decompositionReadBack = null)}
+          onAccept={() => void acceptReadBack()}
           onInstructAgain={() => {
             const readBack = decompositionReadBack;
             const plan = readBack?.after;
@@ -1897,10 +2124,10 @@
             void instructDecomposition(readBack.planId, plan.objective ?? plan.title);
           }}
           onDiscard={discardReadBack}
-          onDraftAgain={(instruction) => void instructDecomposition(null, instruction, 'rewrite')}
+          onDraftAgain={(instruction) => instructDecomposition(null, instruction, 'rewrite')}
           onAgree={commitDecomposition}
           onChat={openChat}
-          chatCount={chatHiddenReplies}
+          chatCount={draftChatReplies}
         />
         {#if decompositionAgreeChanged}
           <p class="start-view__hint" role="status" data-testid="decomposition-agree-changed">
@@ -2164,7 +2391,7 @@
     {#if step === 'ready' && state?.commit_refused}
       <p class="start-view__error" role="alert" data-testid="start-create-refused">
         {$t('start.create.failed', {
-          name: ready?.title || readyId,
+          name: ready?.title || readyTypedId || (ready?.plan_id ?? ''),
           cause: commitRefusalCause($t, state.commit_refused),
         })}
       </p>
@@ -2255,7 +2482,7 @@
           data-testid="start-gate-retry"
           on:click={() => {
             retried = true;
-            void load(++entryGeneration);
+            void load(nextEntryGeneration());
           }}
         >
           {$t('common.action.retry')}
@@ -2273,7 +2500,7 @@
         <Button
           variant="primary"
           data-testid="source-continue"
-          disabled={busy || !canContinue}
+          disabled={busy || referenceSubmitting || !canContinue}
           disabledReason={canContinue ? undefined : continueWaits}
           on:click={continueToReady}
         >
@@ -2293,7 +2520,7 @@
         <Button
           variant="primary"
           data-testid="ready-start"
-          disabled={busy || readyTitleMissing}
+          disabled={busy || referenceSubmitting || readyTitleMissing}
           disabledReason={readyTitleMissing
             ? $t('start.ready.title_missing', { kind: epic ? 'epic' : 'plan' })
             : undefined}

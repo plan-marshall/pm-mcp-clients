@@ -29,27 +29,42 @@ import picocli.CommandLine.Model.CommandSpec;
 @UtilityClass
 class Usage {
 
-    /** A line a verb refuses itself, in the catalogue's words. */
-    static final class Refusal extends CommandLine.ParameterException {
+    /**
+     * Marks a usage error as a line a verb refuses itself, in the catalogue's words: it travels as the cause
+     * of picocli's exception, so that the refusal needs no exception type below picocli's own.
+     */
+    static final class Raised extends Exception {
 
         @Serial
         private static final long serialVersionUID = 1L;
 
         private final boolean document;
 
-        Refusal(CommandLine commandLine, String text) {
-            this(commandLine, text, false);
-        }
-
-        Refusal(CommandLine commandLine, String text, boolean document) {
-            super(commandLine, text);
+        Raised(String text, boolean document) {
+            super(text);
             this.document = document;
         }
+    }
 
-        /** @return whether the line asked for a document, so its refusal is the error document */
-        boolean document() {
-            return document;
-        }
+    /**
+     * @param error a usage error
+     * @return whether a verb raised it itself through {@link #refuse}, so that its text is the sentence to print
+     */
+    static boolean isRefusal(Throwable error) {
+        return error.getCause() instanceof Raised;
+    }
+
+    /**
+     * @param error a usage error
+     * @return whether a verb raised it for a line that asked for a document, so that its refusal is the
+     *         error document
+     */
+    static boolean isDocument(Throwable error) {
+        return error.getCause() instanceof Raised raised && raised.document;
+    }
+
+    private static CommandLine.ParameterException refusal(CommandLine commandLine, String text, boolean document) {
+        return new CommandLine.ParameterException(commandLine, text, new Raised(text, document));
     }
 
     /**
@@ -59,8 +74,8 @@ class Usage {
      * @param params the sentence's values
      * @return the usage error to throw before the verb checks the operator or asks the runtime
      */
-    static Refusal refuse(CommandSpec spec, String locale, String key, Map<String, ?> params) {
-        return new Refusal(spec.commandLine(), MessageCatalogue.format(locale, key, params));
+    static CommandLine.ParameterException refuse(CommandSpec spec, String locale, String key, Map<String, ?> params) {
+        return refusal(spec.commandLine(), MessageCatalogue.format(locale, key, params), false);
     }
 
     /**
@@ -71,8 +86,9 @@ class Usage {
      * @return the usage error of a line that asks for a document: its refusal is the error document
      *         ({@code 01-commands.adoc#machine-readable}), with the exit code of a wrong line
      */
-    static Refusal refuseDocument(CommandSpec spec, String locale, String key, Map<String, ?> params) {
-        return new Refusal(spec.commandLine(), MessageCatalogue.format(locale, key, params), true);
+    static CommandLine.ParameterException refuseDocument(CommandSpec spec, String locale, String key,
+                        Map<String, ?> params) {
+        return refusal(spec.commandLine(), MessageCatalogue.format(locale, key, params), true);
     }
 
     /**
@@ -86,7 +102,7 @@ class Usage {
      */
     static int print(PrintWriter err, OperatorContext context, CommandLine commandLine, String sentence) {
         err.println(OperatorStyle.paintByLeadingGlyph(
-                            Objects.requireNonNull(UsageErrors.text(new Refusal(commandLine, sentence), context)),
+                            Objects.requireNonNull(UsageErrors.text(refusal(commandLine, sentence, false), context)),
                             OperatorStyle.of(context)));
         err.flush();
         return CommandLine.ExitCode.USAGE;

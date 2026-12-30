@@ -215,7 +215,7 @@ final class ConfigCleanupCommand implements Callable<Integer> {
     /**
      * @param locale the interface locale
      * @return the durations the arguments name
-     * @throws Usage.Refusal when one of them is no number of days the option takes
+     * @throws picocli.CommandLine.ParameterException when one of them is no number of days the option takes
      */
     private Map<String, Integer> argumentChanges(String locale) {
         var changes = new LinkedHashMap<String, Integer>();

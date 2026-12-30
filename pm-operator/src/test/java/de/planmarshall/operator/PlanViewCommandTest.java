@@ -12,6 +12,7 @@ package de.planmarshall.operator;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.cuioss.test.generator.Generators;
@@ -26,6 +27,7 @@ import java.time.ZoneOffset;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import de.planmarshall.api.display.Display;
 import de.planmarshall.api.testsupport.RuntimeFixture;
@@ -543,8 +545,10 @@ class PlanViewCommandTest {
     @DisplayName("prints the notes the full-screen level draws: the gap, the harness without steps, no entries")
     void shouldPrintTheNotesOfTheLevel(String locale, String gap, String serverOnly, String empty) throws Exception {
         var count = Generators.integers(2, 99).next();
-        serveActivity("TASK-003", ActivityKindsFixture.activity("\"gap_count\":" + count + ",\"server_only\":true",
-                            ActivityKindsFixture.entry(1, "14:03:05", "harness", "turn", "\"stop_reason\":\"end_turn\"")));
+        // No count is served: the first position the journal still holds shows how many gave way.
+        serveActivity("TASK-003", ActivityKindsFixture.activity("\"server_only\":true",
+                            ActivityKindsFixture.entry(count + 1, "14:03:05", "harness", "turn",
+                                                "\"stop_reason\":\"end_turn\"")));
 
         int code = execute(UTC, locale, "plan", "fix-relay", "--activity", "TASK-003");
         var lines = out.toString().lines().toList();
@@ -559,7 +563,7 @@ class PlanViewCommandTest {
     @DisplayName("prints no note for a whole journal of a harness that reports its steps")
     void shouldPrintNoNoteForAWholeJournal() throws Exception {
         var text = Generators.letterStrings(8, 24).next();
-        serveActivity("TASK-003", ActivityKindsFixture.activity("\"gap_count\":0,\"server_only\":false",
+        serveActivity("TASK-003", ActivityKindsFixture.activity("\"server_only\":false",
                             ActivityKindsFixture.entry(1, "12:00:01", "harness", "text", "\"text\":\"" + text + "\"")));
 
         int code = execute(UTC, "en", "plan", "fix-relay", "--activity", "TASK-003");
@@ -569,6 +573,70 @@ class PlanViewCommandTest {
                             () -> assertEquals(0, code, err.toString()),
                             () -> assertEquals(List.of("  12:00:01  wrote     " + text), lines.subList(2, lines.size()),
                                                 out.toString()));
+    }
+
+    @Test
+    @DisplayName("reads the activity page by page: the first without a position, each further one at the last position")
+    void shouldReadTheFurtherPages() throws Exception {
+        var first = Generators.letterStrings(8, 24).next();
+        var second = Generators.letterStrings(8, 24).next();
+        var third = Generators.letterStrings(8, 24).next();
+        var target = "/api/v1/plans/fix-relay/tasks/TASK-003/activity";
+        var pages = Map.of(
+                            target, ActivityKindsFixture.activity("\"next_cursor\":1,\"has_more\":true",
+                                                ActivityKindsFixture.entry(1, "12:00:01", "harness", "text",
+                                                                    "\"text\":\"" + first + "\"")),
+                            target + "?cursor=1", ActivityKindsFixture.activity("\"next_cursor\":2,\"has_more\":true",
+                                                ActivityKindsFixture.entry(2, "12:00:02", "harness", "text",
+                                                                    "\"text\":\"" + second + "\"")),
+                            target + "?cursor=2", ActivityKindsFixture.activity("\"next_cursor\":3,\"has_more\":false",
+                                                ActivityKindsFixture.entry(3, "12:00:03", "harness", "text",
+                                                                    "\"text\":\"" + third + "\"")));
+        var asked = new CopyOnWriteArrayList<String>();
+        fixture.start((request, response) -> {
+            var body = pages.get(request.target());
+            if (body != null && "GET".equals(request.method())) {
+                asked.add(request.target());
+                response.json(200, body);
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        int code = execute(UTC, "en", "plan", "fix-relay", "--activity", "TASK-003");
+        var lines = out.toString().lines().toList();
+
+        assertAll(
+                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertEquals(List.of(target, target + "?cursor=1", target + "?cursor=2"), List.copyOf(asked)),
+                            () -> assertEquals(List.of("  12:00:01  wrote     " + first, "  12:00:02  wrote     " + second,
+                                                "  12:00:03  wrote     " + third), lines.subList(2, lines.size()), out.toString()));
+    }
+
+    @Test
+    @DisplayName("fails when a further page fails, and prints no first page as if it were the whole activity")
+    void shouldFailWhenAFurtherPageFails() throws Exception {
+        var text = Generators.letterStrings(8, 24).next();
+        var target = "/api/v1/plans/fix-relay/tasks/TASK-003/activity";
+        var firstPage = ActivityKindsFixture.activity("\"next_cursor\":1,\"has_more\":true",
+                            ActivityKindsFixture.entry(1, "12:00:01", "harness", "text", "\"text\":\"" + text + "\""));
+        var asked = new CopyOnWriteArrayList<String>();
+        fixture.start((request, response) -> {
+            asked.add(request.target());
+            if (target.equals(request.target()) && "GET".equals(request.method())) {
+                response.json(200, firstPage);
+            } else {
+                response.send(500, null, "");
+            }
+        });
+
+        int code = execute(UTC, "en", "plan", "fix-relay", "--activity", "TASK-003");
+
+        assertAll(
+                            () -> assertNotEquals(0, code, out.toString()),
+                            () -> assertEquals(List.of(target, target + "?cursor=1"), List.copyOf(asked)),
+                            () -> assertFalse(out.toString().contains(text), out.toString()),
+                            () -> assertFalse(err.toString().isBlank(), "the failure is said"));
     }
 
     private void serveActivity(String taskId, String body) throws IOException {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { EpicDecomposition } from '../api/client';
-import { createCutOrder, sameCutPlans } from './cutFreshness';
+import { agreedCutStands, createCutOrder, sameCutPlans } from './cutFreshness';
 
 function cut(revision: number, epicId = 'relay-hardening'): EpicDecomposition {
   return { epic_id: epicId, status: 'review', revision, workstreams: [], findings: [] };
@@ -32,6 +32,7 @@ describe('which cut replaces the one a page shows', () => {
 
   it('offers the order and the comparison of the plans, and no rule beside them', async () => {
     expect(Object.keys(await import('./cutFreshness')).sort()).toEqual([
+      'agreedCutStands',
       'createCutOrder',
       'sameCutPlans',
     ]);
@@ -144,5 +145,35 @@ describe('whether two cuts hold the same plans', () => {
     { name: 'a plan now locked', other: planned({ status: 'locked' }) },
   ])('tells $name apart', ({ other }) => {
     expect(sameCutPlans(planned(), other)).toBe(false);
+  });
+
+  describe('whether an agreement stands', () => {
+    it('stands where the check brought the plans of the click and the page shows them, whichever answer it shows', () => {
+      // The page shows a read that answered while the check was under way: the same plans.
+      const read = planned({}, { status: 'review' });
+
+      expect(agreedCutStands(planned(), planned({}, { findings: [] }), read)).toBe(true);
+    });
+
+    it.each([
+      {
+        name: 'the check brought other plans than the click',
+        checked: planned({ objective: 'two orders' }),
+        shown: planned({ objective: 'two orders' }),
+      },
+      {
+        name: 'the page shows other plans than the check brought',
+        checked: planned(),
+        shown: planned({ objective: 'two orders' }),
+      },
+      {
+        name: 'the page shows a later revision than the checked one',
+        checked: planned(),
+        shown: planned({}, { revision: 4 }),
+      },
+      { name: 'the page shows no draft', checked: planned(), shown: null },
+    ])('does not stand where $name', ({ checked, shown }) => {
+      expect(agreedCutStands(planned(), checked, shown)).toBe(false);
+    });
   });
 });

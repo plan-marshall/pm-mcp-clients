@@ -324,7 +324,7 @@ class WorkerActivityLevelTest {
         var json = "{\"task_id\":\"TASK-9\",\"role\":\"audit\",\"harness\":\"opencode\",\"model\":\"deepseek\","
                             + "\"attempt\":2,\"duration_seconds\":120,\"tokens_so_far\":100,\"entries\":["
                             + entry(4, "12:00:00", "server", "link", "\"link\":{\"rel\":\"submit\",\"target\":\"TASK-9\"}")
-                            + "],\"server_only\":true,\"gap_count\":3}";
+                            + "],\"server_only\":true}";
         var text = text(new WorkerActivityLevel("fix-relay", "execute", TaskActivity.fromJson(json)));
         assertAll(
                             () -> assertTrue(text.contains("3 older entries gave way"), text),
@@ -466,16 +466,16 @@ class WorkerActivityLevelTest {
         void addsTheNext() throws Exception {
             var one = word();
             var words = word();
-            var level = level(activity("\"gap_count\":2,\"server_only\":true," + OFF_TRACK, written(1, one)));
+            var level = level(activity("\"server_only\":true," + OFF_TRACK, written(3, one)));
 
-            var arrival = level.offer(read(written(2, words)));
+            var arrival = level.offer(read(written(4, words)));
 
             assertAll(
                                 () -> assertEquals(WorkerActivityLevel.Arrival.ADDED, arrival),
-                                () -> assertEquals(List.of("  14:01:00  wrote     " + one, "  14:02:00  wrote     " + words),
+                                () -> assertEquals(List.of("  14:03:00  wrote     " + one, "  14:04:00  wrote     " + words),
                                                     entryLines(level, "en")),
                                 // The head, the banner and the notes of the read stay as they were.
-                                () -> assertEquals(2, level.activity().gapCount()),
+                                () -> assertEquals(2, ActivityPages.gap(level.activity())),
                                 () -> assertTrue(level.activity().serverOnly()),
                                 () -> assertNotNull(level.activity().offTrack()),
                                 () -> assertEquals("TASK-003", level.taskId()));

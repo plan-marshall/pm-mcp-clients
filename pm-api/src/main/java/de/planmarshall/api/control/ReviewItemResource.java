@@ -31,7 +31,8 @@ import de.planmarshall.api.json.JsonTree;
  * @param rules     the rules a fix or a check must hold
  * @param origin    where it came from, or {@code null}
  * @param trust     {@code trusted} or {@code untrusted}
- * @param state     the item's disposition
+ * @param disposition the item's disposition ({@code disposition}); an item that names none is open. A
+ *                  member {@code state} is not read: the contract names the member {@code disposition}
  * @param proposal  what the planning role proposes to do with it, or {@code null} where it made no proposal
  * @param version   the version of the record the item stands on, which an answer to the proposal names,
  *                  or {@code null} where the runtime names none
@@ -43,13 +44,14 @@ public record ReviewItemResource(
         List<String> rules,
         @Nullable String origin,
         String trust,
-        String state,
+        ReviewDisposition disposition,
         @Nullable ReviewProposal proposal,
         @Nullable String version
 ) {
 
     private static final String DEFAULT_REGISTER = "findings";
     private static final String KEY_VERSION = "version";
+    private static final String KEY_DISPOSITION = "disposition";
     private static final String DEFAULT_TRUST = "trusted";
 
     public ReviewItemResource {
@@ -58,14 +60,7 @@ public record ReviewItemResource(
         statement = statement != null ? statement : "";
         rules = rules != null ? List.copyOf(rules) : List.of();
         trust = trust != null && !trust.isBlank() ? trust : DEFAULT_TRUST;
-        state = state != null && !state.isBlank() ? state : ReviewDisposition.OPEN.value();
-    }
-
-    /**
-     * @return the disposition as a closed enum
-     */
-    public ReviewDisposition disposition() {
-        return ReviewDisposition.parse(state);
+        disposition = disposition != null ? disposition : ReviewDisposition.OPEN;
     }
 
     /**
@@ -106,7 +101,7 @@ public record ReviewItemResource(
         map.put("rules", rules);
         map.put("origin", origin);
         map.put("trust", trust);
-        map.put("state", state);
+        map.put(KEY_DISPOSITION, disposition.value());
         if (proposal != null) {
             map.put("proposal", proposal.toMap());
         }
@@ -134,9 +129,10 @@ public record ReviewItemResource(
         if (itemId == null) {
             throw new JsonFormatException("Missing item_id in ReviewItemResource");
         }
-        var state = JsonTree.string(map, "state");
-        if (state != null && !state.isBlank() && ReviewDisposition.fromValue(state) == null) {
-            throw new JsonFormatException("Unknown state in ReviewItemResource: " + state);
+        var named = JsonTree.string(map, KEY_DISPOSITION);
+        var disposition = named != null && !named.isBlank() ? ReviewDisposition.fromValue(named) : ReviewDisposition.OPEN;
+        if (disposition == null) {
+            throw new JsonFormatException("Unknown disposition in ReviewItemResource: " + named);
         }
         var register = JsonTree.string(map, "register");
         var statement = JsonTree.string(map, "statement");
@@ -148,7 +144,7 @@ public record ReviewItemResource(
                 ControlJson.readStrings(map, "rules"),
                 JsonTree.string(map, "origin"),
                 trust != null && !trust.isBlank() ? trust : DEFAULT_TRUST,
-                state != null && !state.isBlank() ? state : ReviewDisposition.OPEN.value(),
+                disposition,
                 ReviewProposal.fromValue(map.get("proposal")),
                 version != null && !version.isBlank() ? version : null);
     }
