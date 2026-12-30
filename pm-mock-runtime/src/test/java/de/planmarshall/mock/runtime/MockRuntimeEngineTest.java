@@ -185,7 +185,7 @@ class MockRuntimeEngineTest {
         var create = JsonTree.write(Map.of("title", "Xq " + Generators.letterStrings(6, 12).next(), "mark", mark))
                 .getBytes(StandardCharsets.UTF_8);
         try (var live = new MockRuntimeEngine(registry, registry.resolve(StandardScenarios.PROJECTS_AND_START),
-                runtimeToken, deviceSecret)) {
+                     runtimeToken, deviceSecret)) {
             live.goToState("projects.explorer");
             var first = openEpicEntry(live);
             var second = openEpicEntry(live);
@@ -199,7 +199,7 @@ class MockRuntimeEngineTest {
 
                 @Override
                 public void write(int value) throws IOException {
-                    write(new byte[] {(byte) value}, 0, 1);
+                    write(new byte[]{(byte) value}, 0, 1);
                 }
 
                 @Override
