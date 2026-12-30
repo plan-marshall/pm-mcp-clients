@@ -30,6 +30,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HexFormat;
 import org.jline.terminal.impl.DumbTerminal;
+import org.jspecify.annotations.Nullable;
 
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
@@ -80,6 +81,9 @@ class EnrolHarnessCommandTest {
         }
     }
 
+    /** The language of the next run, or {@code null} for the fixture's own. */
+    private @Nullable String language;
+
     private Path executable(String name, String output, int exitCode) throws IOException {
         var path = bin.resolve(name);
         Files.writeString(path, "#!/bin/sh\nprintf '%s\\n' \"" + output + "\"\nexit " + exitCode + "\n");
@@ -90,6 +94,9 @@ class EnrolHarnessCommandTest {
     private int execute(String input, String... args) {
         var environment = new HashMap<>(fixture.environment());
         environment.put("PATH", bin.toString());
+        if (language != null) {
+            environment.put("LANG", language);
+        }
         var context = new OperatorContext(environment, tempDir, true,
                             ClientEnvironment.capture(environment),
                             () -> new DumbTerminal(
@@ -258,6 +265,23 @@ class EnrolHarnessCommandTest {
     void reportsMissingExecutable() {
         assertEquals(1, execute("", "enrol-harness", "claude", "--yes"));
         assertTrue(err.toString().contains("not found on PATH"), err.toString());
+    }
+
+    @Test
+    @DisplayName("the reason of a failed probe is the catalogue's, in the operator's language (CC-088)")
+    void probeReasonIsGerman() throws Exception {
+        int exit = Generators.integers(2, 9).next();
+        executable("claude", "broken", exit);
+        language = "de_DE.UTF-8";
+
+        int code = execute("", "enrol-harness", "claude", "--yes");
+
+        var text = err.toString();
+        assertAll(
+                            () -> assertEquals(1, code, text),
+                            () -> assertTrue(text.contains("\u2717 Die Versionsabfrage von claude ist fehlgeschlagen:"
+                                                + " sie endete mit Exit-Code " + exit), text),
+                            () -> assertFalse(text.contains("version probe of"), text));
     }
 
     @Test
