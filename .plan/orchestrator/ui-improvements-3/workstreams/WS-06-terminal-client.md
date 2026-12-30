@@ -22,7 +22,7 @@ Every finding of the terminal review and the agreed design of PLAN-43 is built i
 | PLAN-UI3-18-setup-and-settings-dialogues | staged | Setting up the machine and a project, and changing the settings |
 | PLAN-UI3-19-projects-and-starting-work | staged | Projects, and starting a plan or an epic |
 | PLAN-UI3-20-console-tab-history-and-help | staged | The console: Tab, history, notices and help |
-| PLAN-UI3-21-harness-names-and-catalogue-routes | staged | The verb `harness`, five names, and the catalogues on their specified routes |
+| PLAN-UI3-21-harness-names-and-catalogue-routes | staged | The verb `harness`, five names, and the catalogues on their specified routes, in both clients |
 | PLAN-UI3-22-words-and-help-in-both-languages | staged | One word for one thing, and the help in both languages |
 
 ## Sequencing and Surface Notes

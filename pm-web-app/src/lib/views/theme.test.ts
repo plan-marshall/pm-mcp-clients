@@ -106,7 +106,7 @@ const mockFindingsReview: ReviewResource = {
       rules: ['no-event-loss'],
       origin: 'review',
       trust: 'high',
-      state: 'open',
+      disposition: 'open',
     },
   ],
 };

@@ -36,13 +36,15 @@ import de.planmarshall.api.overview.ChangeSize;
  * @param files        the changed files, in path order
  * @param truncated    whether the runtime left files out of the answer
  * @param filesOmitted the count of the files left out, {@code 0} when nothing was cut
+ * @param commits      the plan's own commits up to the head, newest first; empty where the runtime names none
  */
 public record PlanChanges(
         String head,
         String baseRef,
         List<PlanChangedFile> files,
         boolean truncated,
-        int filesOmitted
+        int filesOmitted,
+        List<PlanCommit> commits
 ) {
 
     private static final String FIELD_HEAD = "head";
@@ -50,11 +52,13 @@ public record PlanChanges(
     private static final String FIELD_FILES = "files";
     private static final String FIELD_TRUNCATED = "truncated";
     private static final String FIELD_FILES_OMITTED = "files_omitted";
+    private static final String FIELD_COMMITS = "commits";
 
     public PlanChanges {
         Objects.requireNonNull(head, "head");
         Objects.requireNonNull(baseRef, "baseRef");
         files = files != null ? List.copyOf(files) : List.of();
+        commits = commits != null ? List.copyOf(commits) : List.of();
         requireCoherentCut(truncated, filesOmitted);
     }
 
@@ -126,6 +130,13 @@ public record PlanChanges(
         if (truncated) {
             map.put(FIELD_FILES_OMITTED, filesOmitted);
         }
+        if (!commits.isEmpty()) {
+            var list = new ArrayList<Map<String, Object>>(commits.size());
+            for (var commit : commits) {
+                list.add(commit.toMap());
+            }
+            map.put(FIELD_COMMITS, list);
+        }
         return map;
     }
 
@@ -152,7 +163,7 @@ public record PlanChanges(
         var truncated = readTruncated(map);
         var filesOmitted = readFilesOmitted(map);
         try {
-            return new PlanChanges(head, baseRef, files, truncated, filesOmitted);
+            return new PlanChanges(head, baseRef, files, truncated, filesOmitted, readCommits(map));
         } catch (IllegalArgumentException incoherent) {
             // A wire answer that contradicts itself is no answer: it is refused like a malformed one.
             throw new JsonFormatException(incoherent.getMessage(), incoherent);
@@ -186,6 +197,35 @@ public record PlanChanges(
             files.add(changed);
         }
         return files;
+    }
+
+    /**
+     * @param map the map representation
+     * @return the plan's commits, each once; none when the member is absent
+     * @throws IOException if the commits are no array, a commit does not parse or is named twice
+     */
+    private static List<PlanCommit> readCommits(Map<String, Object> map) throws IOException {
+        var commits = new ArrayList<PlanCommit>();
+        if (!map.containsKey(FIELD_COMMITS)) {
+            return commits;
+        }
+        var rows = JsonTree.asArray(map.get(FIELD_COMMITS));
+        if (rows == null) {
+            throw new JsonFormatException(FIELD_COMMITS + " must be an array");
+        }
+        var seen = new HashSet<String>();
+        for (var row : rows) {
+            var commit = JsonTree.asObject(row);
+            if (commit == null) {
+                throw new JsonFormatException("A commit is a JSON object");
+            }
+            var parsed = PlanCommit.fromMap(commit);
+            if (!seen.add(parsed.sha())) {
+                throw new JsonFormatException("The list names the commit " + parsed.sha() + " twice");
+            }
+            commits.add(parsed);
+        }
+        return commits;
     }
 
     /**

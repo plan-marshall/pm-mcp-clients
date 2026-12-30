@@ -48,6 +48,44 @@ describe('scenarioMockFetch', () => {
     expect(body.state.state_id).toBe('reports.all-read');
   });
 
+  it('serves the routes of the state it is in, which the scenario keeps below the state', async () => {
+    const file = scenario('typical-run');
+    const route = 'GET /api/v1/overview';
+    const routesOf = (state: string) =>
+      (file.states[state].representation.facts as { runtime: { routes: Record<string, unknown> } }).runtime
+        .routes;
+    // The scenario has no such route of its own: only its states answer it.
+    expect(file.routes[route]).toBeUndefined();
+    expect(routesOf('plan.paused')[route]).not.toEqual(routesOf('ended.merged')[route]);
+
+    const paused = new ScenarioMockFetch(file, 'plan.paused');
+    const pausedAnswer = await paused.fetch('http://localhost/api/v1/overview');
+    paused.goto('ended.merged');
+    const endedAnswer = await paused.fetch('http://localhost/api/v1/overview');
+
+    expect(pausedAnswer.status).toBe(200);
+    expect(await pausedAnswer.json()).toEqual(routesOf('plan.paused')[route]);
+    expect(await endedAnswer.json()).toEqual(routesOf('ended.merged')[route]);
+  });
+
+  it('answers a route of the state before the scenario route of the same request', async () => {
+    const file = scenario('running-work');
+    const route = 'GET /api/v1/machine/needs-operator';
+    const ofState = (
+      file.states['control.overdue'].representation.facts as { runtime: { routes: Record<string, unknown> } }
+    ).runtime.routes[route];
+    expect(ofState).toBeDefined();
+    expect(file.routes[route].representation).not.toEqual(ofState);
+
+    const overdue = new ScenarioMockFetch(file, 'control.overdue');
+    const started = new ScenarioMockFetch(file);
+
+    expect(await (await overdue.fetch('http://localhost/api/v1/machine/needs-operator')).json()).toEqual(ofState);
+    expect(await (await started.fetch('http://localhost/api/v1/machine/needs-operator')).json()).toEqual(
+      file.routes[route].representation,
+    );
+  });
+
   it('refuses a request no link and no route answers with mock_no_route', async () => {
     const mock = new ScenarioMockFetch(scenario('designer'), 'designer.removed');
 

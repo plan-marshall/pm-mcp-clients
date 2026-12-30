@@ -198,7 +198,7 @@ describe('EpicView component', () => {
         rules: [],
         origin: 'review comment of #212',
         trust: 'trusted',
-        state: 'kept',
+        disposition: 'kept',
       },
       {
         item_id: 'F-0004',
@@ -207,7 +207,7 @@ describe('EpicView component', () => {
         rules: ['a fix must hold for every transport'],
         origin: 'landing of relay-reconnect (#211)',
         trust: 'trusted',
-        state: 'open',
+        disposition: 'open',
         proposal: { kind: 'promote', rationale: 'it needs a change across two modules' },
       },
       {
@@ -217,7 +217,7 @@ describe('EpicView component', () => {
         rules: [],
         origin: 'review comment of #213',
         trust: 'untrusted',
-        state: 'open',
+        disposition: 'open',
       },
     ],
   };
@@ -814,7 +814,7 @@ describe('EpicView component', () => {
           ...mockReview.items[1],
           item_id: `F-${index}`,
           register,
-          state: 'open',
+          disposition: 'open',
           version: `sha256:${index}`,
           proposal: kind === null ? null : { kind, rationale: `rationale ${index}` },
         })),
@@ -1145,7 +1145,7 @@ describe('EpicView component', () => {
             ...mockReview,
             decided: 2,
             items: mockReview.items.map((item) =>
-              item.item_id === 'F-0004' ? { ...item, state: 'watch' } : item,
+              item.item_id === 'F-0004' ? { ...item, disposition: 'watch' } : item,
             ),
           }
         : mockReview,

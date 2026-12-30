@@ -118,7 +118,7 @@ class ControlDialoguesTest {
                          "decided":0,"total":1,"items":[
                            {"item_id":"F-1","register":"findings","statement":"Reconnect loses the last event",
                             "rules":["cover every transport"],"origin":"landing of relay-reconnect (#211)",
-                            "trust":"trusted","state":"open",
+                            "trust":"trusted","disposition":"open",
                             "proposal":{"kind":"promote","rationale":"two modules"}}]}
                         """;
 
@@ -127,7 +127,7 @@ class ControlDialoguesTest {
                          "decided":1,"total":1,"items":[
                            {"item_id":"F-1","register":"findings","statement":"Reconnect loses the last event",
                             "rules":["cover every transport"],"origin":"landing of relay-reconnect (#211)",
-                            "trust":"trusted","state":"kept","proposal":{"kind":"promote","rationale":"two modules"}}]}
+                            "trust":"trusted","disposition":"kept","proposal":{"kind":"promote","rationale":"two modules"}}]}
                         """;
 
     private static final String REVIEW_COMMITTED = """
@@ -135,7 +135,7 @@ class ControlDialoguesTest {
                          "decided":1,"total":1,"items":[
                            {"item_id":"F-1","register":"findings","statement":"Reconnect loses the last event",
                             "rules":["cover every transport"],"origin":"landing of relay-reconnect (#211)",
-                            "trust":"trusted","state":"kept","proposal":{"kind":"promote","rationale":"two modules"}}]}
+                            "trust":"trusted","disposition":"kept","proposal":{"kind":"promote","rationale":"two modules"}}]}
                         """;
 
     private static final String CHAT = """
@@ -1259,7 +1259,7 @@ class ControlDialoguesTest {
         var two = REVIEW.replace("\"trust\":\"trusted\",", "\"trust\":\"trusted\",\"version\":\"" + version.next() + "\",")
                             .replace("\"total\":1", "\"total\":2").replace("]}", "," +
                             "{\"item_id\":\"F-2\",\"register\":\"findings\",\"statement\":\"Second\"," +
-                            "\"rules\":[],\"origin\":\"landing\",\"trust\":\"trusted\",\"state\":\"open\"," +
+                            "\"rules\":[],\"origin\":\"landing\",\"trust\":\"trusted\",\"disposition\":\"open\"," +
                             "\"version\":\"" + version.next() + "\"," +
                             "\"proposal\":{\"kind\":\"keep\",\"rationale\":\"still true\"}}]}");
         serve((request, response) -> {
