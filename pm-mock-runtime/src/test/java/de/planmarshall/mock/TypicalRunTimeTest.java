@@ -107,6 +107,7 @@ class TypicalRunTimeTest {
             "now", new Members(Set.of("node_id", "entered_at", "waits"), Set.of()),
             "waits", new Members(Set.of("group", REASON, "since"), Set.of("expected_seconds", "last_change", SUBJECT, "usage_limit")),
             SUBJECT, new Members(Set.of("kind", "address"), Set.of("label")),
+            "usage_limit", new Members(Set.of("harness", "resets_at", "text"), Set.of()),
             SPLIT, new Members(Set.of("group", SECONDS), Set.of(QUEUED_SECONDS)),
             UNMEASURED, new Members(Set.of(SECONDS, REASONS), Set.of()),
             REASONS, new Members(Set.of(REASON, SECONDS, "count"), Set.of()),

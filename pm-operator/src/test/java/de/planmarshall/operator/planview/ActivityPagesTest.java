@@ -14,6 +14,7 @@ import static de.planmarshall.operator.planview.ActivityKindsFixture.entry;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.cuioss.test.generator.Generators;
@@ -26,6 +27,7 @@ import java.util.Map;
 import de.planmarshall.api.http.HttpResponse;
 import de.planmarshall.api.process.ActivityEntry;
 import de.planmarshall.api.process.TaskActivity;
+import de.planmarshall.operator.OperatorRefusedException;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -111,11 +113,24 @@ class ActivityPagesTest {
     }
 
     @Test
-    @DisplayName("ends the reading with a page the runtime refuses, and keeps what it held")
-    void endsWithARefusedPage() throws Exception {
+    @DisplayName("fails the reading with a page the runtime refuses, and returns no cut journal as the whole one")
+    void failsWithARefusedPage() throws Exception {
+        var first = TaskActivity.fromJson(page(1, true, written(1)));
+        var status = Generators.fixedValues(400, 404, 410, 500, 503).next();
+        ActivityPages.Sender refusing = _ -> new HttpResponse(status, null, new byte[0]);
+
+        var refused = assertThrows(OperatorRefusedException.class,
+                            () -> ActivityPages.readFurther(first, PATH, refusing));
+
+        assertEquals(status, refused.status());
+    }
+
+    @Test
+    @DisplayName("ends the reading with a page that holds no entry, and keeps what it held")
+    void endsWithAnEmptyPage() throws Exception {
         var first = TaskActivity.fromJson(page(1, true, written(1)));
 
-        var whole = ActivityPages.readFurther(first, PATH, _ -> new HttpResponse(404, null, new byte[0]));
+        var whole = ActivityPages.readFurther(first, PATH, _ -> answer(page(2, false)));
 
         assertEquals(List.of(1L), positions(whole));
     }

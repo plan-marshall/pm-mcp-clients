@@ -18,6 +18,7 @@ import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.http.HttpResponse;
 import de.planmarshall.api.process.ActivityEntry;
 import de.planmarshall.api.process.TaskActivity;
+import de.planmarshall.operator.OperatorRefusedException;
 
 /**
  * The pages of a task's activity ({@code 16-plan-view.adoc#activity}): the runtime serves the journal
@@ -48,14 +49,16 @@ public final class ActivityPages {
 
     /**
      * Reads the pages that follow the first one and joins their entries below it, in the order
-     * served. The reading ends with a page after which nothing follows, with one that is refused or
-     * holds no entry, and with one that does not move the position on, so that a runtime that names
-     * the same position again is not asked without end.
+     * served. The reading ends with a page after which nothing follows, with one that holds no entry,
+     * and with one that does not move the position on, so that a runtime that names the same position
+     * again is not asked without end. A further page the runtime refuses fails the reading: the pages
+     * held so far are a cut journal and are never returned as the whole one.
      *
      * @param first  the first page, as it was read without a position
      * @param path   the path of the task's activity, without a query
      * @param sender sends the requests for the further pages
      * @return the activity with the entries of every page read
+     * @throws OperatorRefusedException when the runtime answers a further page with another status than 200
      * @throws IOException when a further page cannot be read or parsed
      */
     public static TaskActivity readFurther(TaskActivity first, String path, Sender sender) throws IOException {
@@ -83,14 +86,15 @@ public final class ActivityPages {
      * @param path   the path of the task's activity, without a query
      * @param cursor the last position held
      * @param sender sends the request
-     * @return the page after that position, or {@code null} where the runtime refuses it, it holds no
-     *         entry or it does not move the position on
+     * @return the page after that position, or {@code null} where it holds no entry or does not move
+     *         the position on
+     * @throws OperatorRefusedException when the runtime answers with another status than 200
      * @throws IOException when the page cannot be read or parsed
      */
     private static @Nullable TaskActivity furtherPage(String path, long cursor, Sender sender) throws IOException {
         var response = sender.send(HttpRequest.get(path + CURSOR_QUERY + cursor));
         if (response.status() != 200) {
-            return null;
+            throw new OperatorRefusedException("plan activity", response);
         }
         var page = TaskActivity.fromJson(response.bodyText());
         var next = page.nextCursor();

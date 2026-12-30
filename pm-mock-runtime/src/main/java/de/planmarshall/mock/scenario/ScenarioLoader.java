@@ -779,6 +779,8 @@ public class ScenarioLoader {
             for (var changes : fixtureEntries(entry.get(FIXTURE_COMMIT_CHANGES), scenario)) {
                 var commit = commitOf(changes, captured, scenario);
                 var answer = commitAnswer(changes, captured, commit, scenario);
+                requireWithinTheBound(answer, "the commit " + commit.sha() + " of " + captured.planId() + " lists ",
+                        scenario);
                 requirePathOrder(answer, scenario);
                 var contents = new LinkedHashMap<String, PlanChangeFile>();
                 if (changes.containsKey(FIXTURE_CONTENTS)) {
@@ -866,7 +868,7 @@ public class ScenarioLoader {
      */
     private static Map<String, PlanChangeFile> readContents(Map<String, Object> entry,
             PlanChangesCaptured captured, String scenario) {
-        requireWithinTheBound(captured, scenario);
+        requireWithinTheBound(captured, "the changes of " + captured.planId() + " list ", scenario);
         requirePathOrder(captured, scenario);
         var contents = new LinkedHashMap<String, PlanChangeFile>();
         if (entry.containsKey(FIXTURE_CONTENTS)) {
@@ -877,13 +879,14 @@ public class ScenarioLoader {
     }
 
     /**
-     * @param captured the captured answer
+     * @param captured the captured answer, of the whole plan or of one commit
+     * @param subject  whose list it is, as the refusal starts
      * @param scenario the scenario identifier for error reporting
      */
-    private static void requireWithinTheBound(PlanChangesCaptured captured, String scenario) {
+    private static void requireWithinTheBound(PlanChangesCaptured captured, String subject, String scenario) {
         if (captured.files().size() > PLAN_CHANGES_FILES_BOUND) {
             throw new ScenarioValidationException(scenario, null, "facts.runtime." + FIXTURE_PLAN_CHANGES,
-                    "the changes of " + captured.planId() + " list " + captured.files().size()
+                    subject + captured.files().size()
                             + " files, more than the runtime's bound of " + PLAN_CHANGES_FILES_BOUND);
         }
     }

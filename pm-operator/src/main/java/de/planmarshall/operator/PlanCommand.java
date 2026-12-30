@@ -348,18 +348,20 @@ public final class PlanCommand implements Callable<Integer> {
                             + "/tasks/" + OperatorUrlUtil.encodePathSegment(activity) + "/activity";
         var response = runtime.send(HttpRequest.get(path));
         if (response.status() == 200) {
+            final TaskActivity first;
             try {
-                var taskActivity = ActivityPages.readFurther(TaskActivity.fromJson(response.bodyText()), path,
-                                    runtime::send);
-                var taskState = taskStateOf(runtime, planId, taskActivity.taskId());
-                printTaskActivity(out, planId, taskActivity, taskState);
-                return 0;
+                first = TaskActivity.fromJson(response.bodyText());
             } catch (IOException _) {
                 // Not a task activity the parser can read: print the body as it came
                 out.println(response.bodyText());
                 out.flush();
                 return 0;
             }
+            // A further page that fails is no first page to print as it came: the read fails as a whole.
+            var taskActivity = ActivityPages.readFurther(first, path, runtime::send);
+            var taskState = taskStateOf(runtime, planId, taskActivity.taskId());
+            printTaskActivity(out, planId, taskActivity, taskState);
+            return 0;
         }
         if (response.status() == 404) {
             return refuseRead(err, context.locale(), "plan", response);

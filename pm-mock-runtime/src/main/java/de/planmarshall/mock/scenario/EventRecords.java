@@ -11,6 +11,7 @@ package de.planmarshall.mock.scenario;
 
 import java.io.IOException;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 
@@ -18,6 +19,7 @@ import lombok.experimental.UtilityClass;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.chat.PlanRevisionQueuedEvent;
+import de.planmarshall.api.control.HoldChangedEvent;
 import de.planmarshall.api.decision.DecisionAnsweredEvent;
 import de.planmarshall.api.decision.DecisionChangedEvent;
 import de.planmarshall.api.decision.DecisionClosedEvent;
@@ -26,10 +28,12 @@ import de.planmarshall.api.entry.DevicePairedEvent;
 import de.planmarshall.api.entry.DeviceRenamedEvent;
 import de.planmarshall.api.entry.DeviceRevokedEvent;
 import de.planmarshall.api.entry.ListenerChangedEvent;
+import de.planmarshall.api.event.EventName;
 import de.planmarshall.api.overview.ActivityChangedEvent;
 import de.planmarshall.api.overview.NeedsOperatorChangedEvent;
 import de.planmarshall.api.overview.PhaseChangedEvent;
 import de.planmarshall.api.overview.PlanWaitChangedEvent;
+import de.planmarshall.api.overview.ProjectWorkChangedEvent;
 import de.planmarshall.api.process.InstanceChangedEvent;
 import de.planmarshall.api.process.StateEnteredEvent;
 import de.planmarshall.api.process.StateLeftEvent;
@@ -99,6 +103,12 @@ class EventRecords {
         readers.put(SubworkflowReturnedEvent.EVENT_NAME, SubworkflowReturnedEvent::fromMap);
         readers.put(TaskOffTrackEvent.EVENT_NAME, TaskOffTrackEvent::fromMap);
         readers.put(TokensChangedEvent.EVENT_NAME, TokensChangedEvent::fromMap);
+        for (var hold : List.of(EventName.HOLD_OPENED, EventName.HOLD_CHANGED, EventName.HOLD_CLEARED)) {
+            readers.put(hold.wire(), payload -> HoldChangedEvent.fromMap(hold, payload));
+        }
+        for (var work : List.of(EventName.PROJECT_WORK_STARTED, EventName.PROJECT_WORK_ENDED)) {
+            readers.put(work.wire(), payload -> ProjectWorkChangedEvent.fromMap(work, payload));
+        }
         return Map.copyOf(readers);
     }
 

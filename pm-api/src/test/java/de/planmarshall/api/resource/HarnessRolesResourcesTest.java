@@ -499,16 +499,16 @@ class HarnessRolesResourcesTest {
     @DisplayName("Should carry the usage limit that holds a role, with its reset time and the harness's own words")
     void shouldCarryTheUsageLimitOfARole() throws Exception {
         var words = Generators.nonBlankStrings().next() + "\u001b[2J";
+        var resetsAt = Instant.ofEpochSecond(Generators.longs(0, 4_102_444_800L).next());
         var json = JsonTree.write(Map.of("role", "implementer", "qualification_state", "qualified",
                 "start_failure_guard_held", false, "usage_limit",
-                Map.of("harness", "claude", "resets_at", "2026-12-29T18:00:00Z", "text", words)));
+                Map.of("harness", "claude", "resets_at", resetsAt.toString(), "text", words)));
 
         var role = RoleSummaryResource.fromJson(json);
 
         assertAll(
-                () -> assertEquals(new UsageLimit("claude",
-                        Instant.parse("2026-12-29T18:00:00Z"), words), role.usageLimit()),
-                () -> assertEquals(Map.of("harness", "claude", "resets_at", "2026-12-29T18:00:00Z", "text", words),
+                () -> assertEquals(new UsageLimit("claude", resetsAt, words), role.usageLimit()),
+                () -> assertEquals(Map.of("harness", "claude", "resets_at", resetsAt.toString(), "text", words),
                         role.toMap().get("usage_limit")),
                 () -> assertEquals(role, RoleSummaryResource.fromJson(role.toJson())));
     }

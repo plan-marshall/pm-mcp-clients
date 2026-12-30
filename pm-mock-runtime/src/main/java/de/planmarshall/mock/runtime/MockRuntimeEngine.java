@@ -677,7 +677,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private static final String SUFFIX_PLAN_CHANGES = "/changes";
     private static final String SUFFIX_PLAN_CHANGES_FILE = "/changes/file";
     private static final String QUERY_PATH = "path";
-    private static final String QUERY_COMMIT = "commit";
+    /** The word of a commit: the query member of the changes routes, and the act that commits a decomposition. */
+    private static final String COMMIT = "commit";
     private static final String FIXTURE_COMMIT_CHANGES = "commit_changes";
     private static final String PATH_RUNTIME_FACTS = PATH_FACTS + "runtime.";
     private static final String PATH_PLAN_CHANGES = PATH_RUNTIME_FACTS + FIXTURE_PLAN_CHANGES;
@@ -3587,7 +3588,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private ScenarioLoader.@Nullable DecodedCapture commitChangesOf(MockHttpRequest request, String planId) {
         String sha;
         try {
-            sha = queryValue(request, QUERY_COMMIT);
+            sha = queryValue(request, COMMIT);
         } catch (IllegalArgumentException _) {
             return null;
         }
@@ -3603,7 +3604,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      */
     private static boolean namesCommit(MockHttpRequest request) {
         try {
-            return queryValue(request, QUERY_COMMIT) != null;
+            return queryValue(request, COMMIT) != null;
         } catch (IllegalArgumentException _) {
             return true;
         }
@@ -5632,7 +5633,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             case "" -> handleGetDecomposition(response, projectId, epicId);
             case "check" -> handleCheckDecomposition(response, projectId, epicId);
             case "instruct" -> handleInstructDecomposition(request, response, projectId, epicId);
-            case "commit" -> handleCommitDecomposition(response, projectId, epicId);
+            case COMMIT -> handleCommitDecomposition(response, projectId, epicId);
             default -> {
                 return false;
             }
@@ -9821,7 +9822,6 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      * @throws IOException on write failure
      */
     private void handleEventStream(MockHttpRequest request, MockHttpResponse response, String scope) throws IOException {
-        var lastEventId = parseLastEventId(request.header("Last-Event-ID"));
         final @Nullable Long activityCursor;
         try {
             activityCursor = scope.startsWith(STREAM_ACTIVITY_PREFIX) ? activityCursorOf(request) : null;
@@ -9830,6 +9830,22 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                     KEY_MESSAGE, String.valueOf(refused.getMessage())));
             return;
         }
+        serveEventStream(request, response, scope, activityCursor);
+    }
+
+    /**
+     * Opens the stream {@link #handleEventStream} serves, once the request's position is read.
+     *
+     * @param request        the request carrying the optional {@code Last-Event-ID}
+     * @param response       the response to write
+     * @param scope          the subscription scope key
+     * @param activityCursor the last position of a task's activity the client holds, or {@code null} where the
+     *                       request names none or the stream is no activity stream
+     * @throws IOException on write failure
+     */
+    private void serveEventStream(MockHttpRequest request, MockHttpResponse response, String scope,
+            @Nullable Long activityCursor) throws IOException {
+        var lastEventId = parseLastEventId(request.header("Last-Event-ID"));
         MockEventStream stream;
         synchronized (eventLock) {
             if (streamDropped) {

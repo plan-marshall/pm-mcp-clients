@@ -12,6 +12,7 @@ package de.planmarshall.operator;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.cuioss.test.generator.Generators;
@@ -588,6 +589,32 @@ class PlanViewCommandTest {
                             () -> assertEquals(List.of(target, target + "?cursor=1", target + "?cursor=2"), List.copyOf(asked)),
                             () -> assertEquals(List.of("  12:00:01  wrote     " + first, "  12:00:02  wrote     " + second,
                                                 "  12:00:03  wrote     " + third), lines.subList(2, lines.size()), out.toString()));
+    }
+
+    @Test
+    @DisplayName("fails when a further page fails, and prints no first page as if it were the whole activity")
+    void shouldFailWhenAFurtherPageFails() throws Exception {
+        var text = Generators.letterStrings(8, 24).next();
+        var target = "/api/v1/plans/fix-relay/tasks/TASK-003/activity";
+        var firstPage = ActivityKindsFixture.activity("\"next_cursor\":1,\"has_more\":true",
+                            ActivityKindsFixture.entry(1, "12:00:01", "harness", "text", "\"text\":\"" + text + "\""));
+        var asked = new CopyOnWriteArrayList<String>();
+        fixture.start((request, response) -> {
+            asked.add(request.target());
+            if (target.equals(request.target()) && "GET".equals(request.method())) {
+                response.json(200, firstPage);
+            } else {
+                response.send(500, null, "");
+            }
+        });
+
+        int code = execute(UTC, "en", "plan", "fix-relay", "--activity", "TASK-003");
+
+        assertAll(
+                            () -> assertNotEquals(0, code, out.toString()),
+                            () -> assertEquals(List.of(target, target + "?cursor=1"), List.copyOf(asked)),
+                            () -> assertFalse(out.toString().contains(text), out.toString()),
+                            () -> assertFalse(err.toString().isBlank(), "the failure is said"));
     }
 
     private void serveActivity(String taskId, String body) throws IOException {

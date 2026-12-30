@@ -71,6 +71,7 @@ public record NeedsOperatorItem(
     public NeedsOperatorItem {
         Objects.requireNonNull(kind, "kind");
         Objects.requireNonNull(blocks, BLOCKS_KEY);
+        title = kind == NeedsOperatorKind.DECISION && title != null && !title.isBlank() ? title : null;
     }
 
     /**
@@ -158,11 +159,10 @@ public record NeedsOperatorItem(
 
     /**
      * @param map the map representation
-     * @return the item's title, or {@code null} where the runtime names none or a blank one
+     * @return the title the runtime names, or {@code null}; the record keeps it for a decision only
      */
     private static @Nullable String titleOf(Map<String, Object> map) {
-        var title = JsonTree.string(map, TITLE_KEY);
-        return title != null && !title.isBlank() ? title : null;
+        return JsonTree.string(map, TITLE_KEY);
     }
 
     /**

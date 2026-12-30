@@ -330,8 +330,8 @@ class NeedsAndFindContractTest {
         @DisplayName("has no title for a decision that carries none and for every other kind")
         void hasNoTitleOtherwise() throws Exception {
             var decision = NeedsOperatorItem.fromJson("{\"kind\":\"decision\",\"blocks\":\"plan\"}");
-            var hold = new NeedsOperatorItem(NeedsOperatorKind.HELD, null, CLIENTS, HARDENING, FIX_RELAY, null,
-                    "plan");
+            var hold = NeedsOperatorItem.fromJson(JsonTree.write(Map.of("kind", "held", "blocks", "plan",
+                    "title", Generators.nonBlankStrings().next())));
 
             assertAll(() -> assertNull(decision.title()), () -> assertFalse(decision.toMap().containsKey("title")),
                     () -> assertNull(hold.title()), () -> assertFalse(hold.toMap().containsKey("title")));

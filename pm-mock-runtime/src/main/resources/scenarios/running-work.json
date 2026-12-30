@@ -18,8 +18,8 @@
               "build"
             ],
             "source_set": "core",
-            "class": "worker",
-            "form": "agent",
+            "class": "writer",
+            "form": "warm",
             "harness": "claude",
             "model": "sonnet",
             "effort": "high",
@@ -39,8 +39,8 @@
               "read"
             ],
             "source_set": "core",
-            "class": "worker",
-            "form": "agent",
+            "class": "read_only",
+            "form": "fresh",
             "harness": "codex",
             "model": "gpt-5",
             "effort": "medium",

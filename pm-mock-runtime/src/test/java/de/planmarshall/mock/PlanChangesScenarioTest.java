@@ -898,6 +898,9 @@ class PlanChangesScenarioTest {
         private static final String KIND_FILE =
                 "pm-api/src/main/java/de/planmarshall/api/process/ActivityEntryKind.java";
 
+        /** The one file of the oldest commit of the fixture, the commit the rebase replaces. */
+        private static final String REPLACED_FILE = "pm-api/src/main/java/de/planmarshall/api/event/EventName.java";
+
         @Test
         @DisplayName("a plan with several commits names them newest first, each with what it belongs to and its size")
         void severalCommits() throws Exception {
@@ -988,6 +991,8 @@ class PlanChangesScenarioTest {
             try (var runtime = MockRuntime.start(StandardScenarios.RUNNING_WORK)) {
                 var routes = PlanChangesRoutes.plan(FIX_RELAY);
                 assertEquals(200, get(runtime, routes.list(replaced)).status(), "before the rebase it is the plan's");
+                assertEquals(200, get(runtime, routes.file(REPLACED_FILE, replaced)).status(),
+                        "before the rebase the commit answers its file");
 
                 var broadcast = broadcastPayload(runtime, PlanChangeCapturedEvent.EVENT_NAME,
                         announcement(FIX_RELAY, rebased, new ChangeSize(1, 2, 0, 0),
@@ -995,7 +1000,7 @@ class PlanChangesScenarioTest {
                 assertEquals(200, broadcast.status(), broadcast.bodyText());
 
                 var list = get(runtime, routes.list(replaced));
-                var file = get(runtime, routes.file("pm-api/src/A.java", replaced));
+                var file = get(runtime, routes.file(REPLACED_FILE, replaced));
                 assertAll(
                         () -> assertEquals(404, list.status(), list.bodyText()),
                         () -> assertEquals("target_not_found", errorOf(list)),
@@ -1046,6 +1051,35 @@ class PlanChangesScenarioTest {
                             () -> ScenarioLoader.readCapture(unlisted, "test")).getMessage().contains(sha)),
                     () -> assertTrue(assertThrows(ScenarioValidationException.class,
                             () -> ScenarioLoader.readCapture(notAddingUp, "test")).getMessage().contains("2/3")));
+        }
+
+        @Test
+        @DisplayName("refuses a commit that names more files than the runtime's bound")
+        void refusesACommitOverTheBound() {
+            var sha = Generators.letterStrings(12, 12).next().toLowerCase(Locale.ROOT);
+            var count = 1001 + Generators.integers(0, 20).next();
+            var capture = withItsOneCommit(oneFileCapture(FIX_RELAY), sha);
+            var shell = JsonTree.asObject(JsonTree.asArray(capture.get("files")).getFirst());
+            var rows = new ArrayList<Object>();
+            for (var index = 0; index < count; index++) {
+                var row = new LinkedHashMap<>(shell);
+                row.put("path", String.format("zz/%05d.java", index));
+                rows.add(row);
+            }
+            var changes = new LinkedHashMap<String, Object>();
+            changes.put("commit", sha);
+            changes.put("files", rows);
+            capture.put("commits", List.of(commit(sha, count, 2 * count, 0)));
+            capture.put("commit_changes", List.of(changes));
+
+            var refused = assertThrows(ScenarioValidationException.class,
+                    () -> ScenarioLoader.readCapture(capture, "test"));
+
+            assertAll(
+                    () -> assertTrue(refused.getMessage().contains("more than the runtime's bound"),
+                            refused.getMessage()),
+                    () -> assertTrue(refused.getMessage().contains(sha), refused.getMessage()),
+                    () -> assertTrue(refused.getMessage().contains(count + " files"), refused.getMessage()));
         }
 
         /**

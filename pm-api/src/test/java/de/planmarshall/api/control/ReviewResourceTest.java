@@ -26,6 +26,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -131,13 +132,14 @@ class ReviewResourceTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @ValueSource(strings = {"open", "kept", "watch", "dropped", "promoted"})
+    @EnumSource(ReviewDisposition.class)
     @DisplayName("Should read an item by its disposition and write it under that name, never as state")
-    void shouldReadTheDisposition(String wire) throws Exception {
+    void shouldReadTheDisposition(ReviewDisposition disposition) throws Exception {
+        var wire = disposition.value();
         var item = ReviewItemResource.fromMap(Map.of("item_id", text(), "disposition", wire));
 
         assertAll(
-                () -> assertEquals(wire, item.disposition().value()),
+                () -> assertEquals(disposition, item.disposition()),
                 () -> assertEquals(wire, item.toMap().get("disposition")),
                 () -> assertFalse(item.toMap().containsKey("state")),
                 () -> assertEquals(item, ReviewItemResource.fromJson(item.toJson())));
