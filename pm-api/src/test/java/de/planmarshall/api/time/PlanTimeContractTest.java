@@ -427,7 +427,8 @@ class PlanTimeContractTest {
         }
 
         @ParameterizedTest(name = "{0}")
-        @ValueSource(strings = {"100e2147483647", "1e400", "1e19", "1.5", "0.5e-2147483647", "-1"})
+        @ValueSource(strings = {"100e2147483647", "1e400", "1e19", "1.5", "0.5e-2147483000", "0.5e-2147483647",
+                "-1"})
         @DisplayName("refuses a count that is no whole number a long holds, whatever its exponent")
         void refusesACountOutOfRange(String count) {
             var reason = new LinkedHashMap<String, Object>();
