@@ -1934,11 +1934,15 @@ public final class ConfigCommand implements Callable<Integer> {
 
         private void printConsents(PrintWriter out, String locale, List<ConsentRecord> consents) {
             out.println(MessageCatalogue.format(locale, "operator.consents.title", Map.of()));
-            int idx = 1;
+            // The title is a column as wide as its longest cell, so every kind starts at one position.
+            var titles = consents.stream().map(consent -> MessageCatalogue.format(locale, consent.titleKey(), Map.of()))
+                                .toList();
+            int titleWidth = PrintedColumns.width(out, titles);
+            int idx = 0;
             for (var consent : consents) {
+                var title = AsciiOutput.pad(out, titles.get(idx++), titleWidth);
                 out.println(MessageCatalogue.format(locale, "operator.consents.row", Map.of(
-                                    INDEX, idx++, TITLE, MessageCatalogue.format(locale, consent.titleKey(), Map.of()),
-                                    "kind", consent.kind().wireValue())));
+                                    INDEX, idx, TITLE, title, "kind", consent.kind().wireValue())));
                 out.println(MessageCatalogue.format(locale, "operator.consents.row_detail", Map.of(
                                     "when", grantedAt(consent, locale),
                                     "where", consent.channel() != null

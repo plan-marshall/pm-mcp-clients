@@ -68,6 +68,9 @@ public final class WebCommand implements Callable<Integer> {
     private final OperatorContext context;
     private static final String LOOPBACK_URL_PREFIX = "http://127.0.0.1:";
     private static final String LABEL = "label";
+
+    /** The blanks between two columns of a printed row. */
+    private static final String COLUMN_GAP = "   ";
     private static final String STATUS = "status";
     private static final String INDEX = "index";
     private static final String LOOPBACK = "loopback";
@@ -724,10 +727,7 @@ public final class WebCommand implements Callable<Integer> {
                 out.println(MessageCatalogue.format(locale, "devices.list.title", Map.of())
                                     + Glyphs.SEP
                                     + MessageCatalogue.format(locale, "devices.list.subtitle", Map.of()));
-                int idx = 1;
-                for (var item : list) {
-                    printDevice(out, idx++, item, locale, clock);
-                }
+                printDevices(out, list, locale, clock);
                 out.println(MessageCatalogue.format(locale, "operator.devices.console_not_listed",
                                     Map.of("state", listenerState)));
             } else {
@@ -736,32 +736,81 @@ public final class WebCommand implements Callable<Integer> {
             out.println(CommandWords.here(context, MessageCatalogue.format(locale, "operator.devices.act_on_one", Map.of())));
         }
 
-        private static void printDevice(PrintWriter out, int idx, Object item, String locale, Clock clock) {
-            if (item instanceof Map<?, ?> dev) {
-                var rawLabel = dev.get(LABEL);
-                var labelVal = rawLabel != null
-                                    ? TerminalSanitizer.sanitizeLine(rawLabel.toString())
-                                    : MessageCatalogue.format(locale, "operator.devices.unnamed", Map.of());
-                var idObj = dev.get("device_id");
-                var idVal = TerminalSanitizer.sanitizeLine(idObj != null ? idObj.toString() : String.valueOf(idx));
-                var pairedFrom = dev.get("paired_from");
-                var fromStr = MessageCatalogue.format(locale, "operator.devices.from_network", Map.of());
-                if (LOOPBACK.equals(pairedFrom)) {
-                    fromStr = MessageCatalogue.format(locale, "operator.devices.from_loopback", Map.of());
-                } else if (pairedFrom != null && !"network".equals(pairedFrom) && !"lan".equals(pairedFrom)) {
-                    fromStr = TerminalSanitizer.sanitizeLine(pairedFrom.toString());
-                }
-                var pairedDate = formatPairedDate(dev.get("created_at"), locale, clock);
-                var lastUsed = formatLastUsed(locale, dev.get("last_used_at"), clock);
+        /** The cells of one device: its label, its id, and, where the runtime names them, the pairing and the last use. */
+        private record DeviceRow(String label, String id, @Nullable String paired, @Nullable String used) {
+        }
 
-                out.println(MessageCatalogue.format(locale, "operator.devices.row",
-                                    Map.of(INDEX, idx, LABEL, labelVal, "id", idVal, "date", pairedDate,
-                                                        "from", fromStr, "last_used", lastUsed)));
-            } else {
-                out.println(MessageCatalogue.format(locale, "operator.devices.row_plain",
-                                    Map.of(INDEX, idx, LABEL, TerminalSanitizer.sanitizeLine(String.valueOf(item)),
-                                                        "id", String.valueOf(idx))));
+        /**
+         * Prints the devices in columns as wide as their longest cell. Where a row does not fit the
+         * terminal, the pairing and the last use of every row hang whole on a line below the label,
+         * so a row never breaks inside a date or an age ({@code 08-transcripts-later.adoc#t-devices}).
+         */
+        private static void printDevices(PrintWriter out, List<?> list, String locale, Clock clock) {
+            var rows = new ArrayList<DeviceRow>();
+            for (var item : list) {
+                rows.add(deviceRow(rows.size() + 1, item, locale, clock));
             }
+            int indexWidth = String.valueOf(rows.size()).length();
+            int labelWidth = PrintedColumns.width(out, rows.stream().map(DeviceRow::label).toList());
+            int idWidth = PrintedColumns.width(out, rows.stream().map(DeviceRow::id).toList());
+            int pairedWidth = PrintedColumns.width(out,
+                                rows.stream().map(row -> row.paired() != null ? row.paired() : "").toList());
+            var heads = new ArrayList<String>();
+            var whole = new ArrayList<String>();
+            for (var row : rows) {
+                var index = AsciiOutput.padLeft(out, String.valueOf(heads.size() + 1), indexWidth);
+                var label = AsciiOutput.pad(out, row.label(), labelWidth);
+                heads.add(MessageCatalogue.format(locale, "operator.devices.row_plain",
+                                    Map.of(INDEX, index, LABEL, label, "id", row.id())));
+                var head = MessageCatalogue.format(locale, "operator.devices.row_plain",
+                                    Map.of(INDEX, index, LABEL, label, "id", AsciiOutput.pad(out, row.id(), idWidth)));
+                whole.add(row.paired() == null ? heads.getLast()
+                                    : head + COLUMN_GAP + when(out, row, pairedWidth));
+            }
+            int columns = AsciiOutput.wrapColumns(out);
+            boolean hanging = columns > 0 && whole.stream().anyMatch(line -> AsciiOutput.cells(out, line) > columns);
+            // Below the label: behind the indentation, the number and its bracket.
+            var below = " ".repeat(AsciiOutput.cells(out, MessageCatalogue.format(locale, "operator.devices.row_plain",
+                                Map.of(INDEX, " ".repeat(indexWidth), LABEL, "", "id", "")).stripTrailing()) + 1);
+            for (int index = 0; index < rows.size(); index++) {
+                var row = rows.get(index);
+                if (!hanging || row.paired() == null) {
+                    out.println(whole.get(index));
+                } else {
+                    out.println(heads.get(index));
+                    out.println(below + when(out, row, pairedWidth));
+                }
+            }
+        }
+
+        private static String when(PrintWriter out, DeviceRow row, int pairedWidth) {
+            return AsciiOutput.pad(out, Objects.requireNonNull(row.paired(), "paired"), pairedWidth) + COLUMN_GAP
+                                + row.used();
+        }
+
+        private static DeviceRow deviceRow(int idx, Object item, String locale, Clock clock) {
+            if (!(item instanceof Map<?, ?> dev)) {
+                return new DeviceRow(TerminalSanitizer.sanitizeLine(String.valueOf(item)), String.valueOf(idx), null, null);
+            }
+            var rawLabel = dev.get(LABEL);
+            var labelVal = rawLabel != null
+                                ? TerminalSanitizer.sanitizeLine(rawLabel.toString())
+                                : MessageCatalogue.format(locale, "operator.devices.unnamed", Map.of());
+            var idObj = dev.get("device_id");
+            var idVal = TerminalSanitizer.sanitizeLine(idObj != null ? idObj.toString() : String.valueOf(idx));
+            var pairedFrom = dev.get("paired_from");
+            var fromStr = MessageCatalogue.format(locale, "operator.devices.from_network", Map.of());
+            if (LOOPBACK.equals(pairedFrom)) {
+                fromStr = MessageCatalogue.format(locale, "operator.devices.from_loopback", Map.of());
+            } else if (pairedFrom != null && !"network".equals(pairedFrom) && !"lan".equals(pairedFrom)) {
+                fromStr = TerminalSanitizer.sanitizeLine(pairedFrom.toString());
+            }
+            return new DeviceRow(labelVal, idVal,
+                                MessageCatalogue.format(locale, "operator.devices.paired",
+                                                    Map.of("date", formatPairedDate(dev.get("created_at"), locale, clock),
+                                                                        "from", fromStr)),
+                                MessageCatalogue.format(locale, "operator.devices.last_used",
+                                                    Map.of("last_used", formatLastUsed(locale, dev.get("last_used_at"), clock))));
         }
 
         private static String formatPairedDate(@Nullable Object raw, String locale, Clock clock) {
