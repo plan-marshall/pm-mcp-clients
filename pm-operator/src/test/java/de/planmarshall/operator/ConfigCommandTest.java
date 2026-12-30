@@ -1734,8 +1734,8 @@ class ConfigCommandTest {
 
 
     @Test
-    @DisplayName("the overview shortens a long label and right-aligns a two-digit index")
-    void overviewShortensALongLabel() throws Exception {
+    @DisplayName("the overview keeps a long label whole and right-aligns a two-digit index")
+    void overviewKeepsALongLabelWhole() throws Exception {
         fixture.start((request, response) -> {
             if ("/api/v1/machine/settings".equals(request.target())) {
                 response.json(200, manyAspects());
@@ -1748,7 +1748,8 @@ class ConfigCommandTest {
         var text = out.toString();
 
         assertAll(
-                            () -> assertTrue(text.contains("\u2026"), text),
+                            () -> assertFalse(text.contains("\u2026"), text),
+                            () -> assertTrue(text.contains("a-very-long-credential-key-name"), text),
                             () -> assertTrue(text.contains("  10)"), text));
     }
 

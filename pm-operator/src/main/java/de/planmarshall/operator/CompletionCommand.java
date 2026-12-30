@@ -17,7 +17,6 @@ import java.util.concurrent.Callable;
 import de.planmarshall.api.message.MessageCatalogue;
 
 import picocli.AutoComplete;
-import picocli.CommandLine;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Model.CommandSpec;
 import picocli.CommandLine.Parameters;

@@ -244,8 +244,9 @@ class SystemCommandTest {
         PmOperatorTest.writeLiveRecord(fixture);
         var base = sampleSnapshot();
         var models = List.of(
+                            // From two calls on: one call is worded "1 call", and the rows are found by "calls".
                             new ModelMetric("claude:" + Generators.letterStrings(4, 8).next(), "planner",
-                                                Generators.integers(1, 9).next(), 2020000L, 1900000L, 120000L, 0, 1, false, 0),
+                                                Generators.integers(2, 9).next(), 2020000L, 1900000L, 120000L, 0, 1, false, 0),
                             new ModelMetric("codex:" + Generators.letterStrings(9, 14).next(), "implementer",
                                                 Generators.integers(100, 999).next(), 3610000L, 3200000L, 410000L, 0, 0,
                                                 false, 0));

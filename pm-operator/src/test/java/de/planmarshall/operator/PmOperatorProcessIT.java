@@ -83,6 +83,8 @@ import picocli.CommandLine;
 class PmOperatorProcessIT {
 
     private static final Duration WAIT = Duration.ofSeconds(10);
+    /** What runtime start prints before the round trip: the start is under way (25-system.adoc). */
+    private static final String STARTING = "Starting the runtime \u2026\n";
     private static final int STARTUP_RUNS = 15;
     private static final long BUDGET_MS = 50;
 
@@ -301,15 +303,18 @@ class PmOperatorProcessIT {
         try (var process = operator(environment, "runtime", "start")) {
             var started = staged.awaitStart(WAIT);
             assertNotNull(started, "pm-mcpd was not started; stderr: " + process.stderr());
-            // The round trip stays in flight: while the daemon start is pending, stdout stays empty.
+            // The round trip stays in flight: while the daemon start is pending, stdout holds the line
+            // that says the start is under way and nothing else (25-system.adoc, runtime start).
             await().dontCatchUncaughtExceptions().during(Duration.ofMillis(100)).atMost(Duration.ofSeconds(1))
-                                .until(() -> process.stdout().length == 0);
-            assertEquals(0, process.stdout().length, "running is reported only after the round trip");
+                                .until(() -> STARTING.equals(new String(process.stdout(), StandardCharsets.UTF_8)));
+            assertEquals(STARTING, new String(process.stdout(), StandardCharsets.UTF_8),
+                                "running is reported only after the round trip");
             fixture.start((request, response) -> response.json(200, PmOperatorTest.STATUS));
 
             assertEquals(0, process.awaitExit(WAIT), process.stderr());
             try {
-                assertEquals("runtime   running (pid 42)\n", new String(process.stdout(), StandardCharsets.UTF_8));
+                assertEquals(STARTING + "\u2713 Runtime pm-mcpd 0.1 running.\n",
+                                    new String(process.stdout(), StandardCharsets.UTF_8));
                 assertEquals(started[0], started[1], "pm-mcpd leads its own process group (setsid)");
                 assertNotEquals(ProcessHandle.current().pid(), started[1]);
                 assertTrue(staged.alive(), "pm-mcpd outlives pm-operator");
@@ -342,7 +347,8 @@ class PmOperatorProcessIT {
             var code = process.awaitExit(WAIT);
             assertAll(
                                 () -> assertEquals(PmOperator.EXIT_FAILURE, code, process.stderr()),
-                                () -> assertEquals("", new String(process.stdout(), StandardCharsets.UTF_8)),
+                                // The start was under way and no runtime is reported as running.
+                                () -> assertEquals(STARTING, new String(process.stdout(), StandardCharsets.UTF_8)),
                                 () -> assertFalse(process.stderr().isBlank(), "the failed start says nothing"));
         }
     }

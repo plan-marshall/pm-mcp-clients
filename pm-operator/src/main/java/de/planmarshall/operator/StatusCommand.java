@@ -137,7 +137,8 @@ final class StatusCommand implements Callable<Integer> {
         var out = spec.commandLine().getOut();
         if (json && watch) {
             // A watch is a stream of frames, never one document: the two cannot both be asked for.
-            throw Usage.refuse(spec, context.clientEnvironment().locale(), "operator.json.watch_conflict", Map.of());
+            throw new OperatorRefusedException(MessageCatalogue.format(context.clientEnvironment().locale(),
+                                "operator.json.watch_conflict", Map.of()));
         }
         var runtimeRecord = RuntimeRecord.read(context.paths().runtimeRecord());
         if (runtimeRecord.isEmpty() || !runtimeRecord.get().processAlive()) {
@@ -569,8 +570,8 @@ final class StatusCommand implements Callable<Integer> {
                             "workers", workers))
                             + System.lineSeparator() + "  "
                             + MessageCatalogue.format(locale, "operator.status.build_slots", Map.of(
-                                                "slots", slots,
-                                                TOTAL, total));
+                            "slots", slots,
+                            TOTAL, total));
     }
 
     private void renderOverviewTree(PrintWriter out, Map<String, Object> status, List<ProjectSummary> projects) {

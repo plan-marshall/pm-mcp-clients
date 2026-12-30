@@ -14,7 +14,6 @@ import java.util.List;
 import java.util.Objects;
 import java.util.regex.Pattern;
 import lombok.experimental.UtilityClass;
-
 import org.jline.utils.WCWidth;
 
 /**
@@ -37,7 +36,7 @@ import org.jline.utils.WCWidth;
  * </ul>
  */
 @UtilityClass
-class PrintedLines {
+public class PrintedLines {
 
     /** The width a caller takes that needs a number where the terminal reports none. */
     static final int DEFAULT_COLUMNS = 80;
@@ -86,7 +85,7 @@ class PrintedLines {
      *                and the line stays whole
      * @return the rows the line is printed as, one or more
      */
-    static List<String> wrap(String line, int columns) {
+    public static List<String> wrap(String line, int columns) {
         return wrap(line, columns, -1);
     }
 

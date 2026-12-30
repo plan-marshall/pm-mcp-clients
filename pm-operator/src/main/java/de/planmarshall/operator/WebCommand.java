@@ -75,6 +75,9 @@ public final class WebCommand implements Callable<Integer> {
     private static final String INDEX = "index";
     private static final String LOOPBACK = "loopback";
     private static final String ENABLED = "enabled";
+    private static final String POSITION = "position";
+    private static final String COUNT = "count";
+    private static final String ROW_PLAIN = "operator.devices.row_plain";
     private static final String PORT = "port";
     /** The network listener's state where the status cannot be read: never drawn as on. */
     private static final String LISTENER_UNKNOWN = "unknown";
@@ -231,10 +234,10 @@ public final class WebCommand implements Callable<Integer> {
                 var validUntil = pairing.validUntil(context.clock());
                 var named = label != null && !label.isBlank()
                                     ? MessageCatalogue.format(locale, "operator.web.pair_code_for",
-                                                        Map.of(LABEL, TerminalSanitizer.sanitizeLine(label), "code", issued,
-                                                                            "time", validUntil))
+                                    Map.of(LABEL, TerminalSanitizer.sanitizeLine(label), "code", issued,
+                                                        "time", validUntil))
                                     : MessageCatalogue.format(locale, "operator.web.pair_code",
-                                                        Map.of("code", issued, "time", validUntil));
+                                    Map.of("code", issued, "time", validUntil));
                 out.println(OperatorStyle.paintByLeadingGlyph(named, OperatorStyle.of(context)));
                 out.println(MessageCatalogue.format(locale, "operator.web.pair_url", Map.of("url", url)));
                 out.println();
@@ -565,7 +568,7 @@ public final class WebCommand implements Callable<Integer> {
                     // The list is the runtime's state: a number past it is no usage error, and the
                     // refusal names the number as typed and what the list holds.
                     RefusalRenderer.renderParts(failures, context, "operator.web.no_device_position",
-                                        Map.of("position", requested, "count", listed.size()));
+                                        Map.of(POSITION, requested, COUNT, listed.size()));
                     failures.flush();
                     return new TargetOutcome(null, PmOperator.EXIT_FAILURE);
                 }
@@ -573,7 +576,7 @@ public final class WebCommand implements Callable<Integer> {
                 var shownId = shownId();
                 if (shownId != null && !chosen.id().equals(shownId)) {
                     failures.println(OperatorStyle.refused(MessageCatalogue.format(locale, "operator.devices.revoke_position_changed",
-                                        Map.of("position", position,
+                                        Map.of(POSITION, position,
                                                             "expected", TerminalSanitizer.sanitizeLine(shownId),
                                                             "actual", TerminalSanitizer.sanitizeLine(chosen.id()),
                                                             LABEL, TerminalSanitizer.sanitizeLine(chosen.label())))));
@@ -582,7 +585,7 @@ public final class WebCommand implements Callable<Integer> {
                 }
                 if (shownId == null && yes) {
                     failures.println(OperatorStyle.refused(MessageCatalogue.format(locale,
-                                        "operator.devices.revoke_position_needs_id", Map.of("position", position))));
+                                        "operator.devices.revoke_position_needs_id", Map.of(POSITION, position))));
                     failures.flush();
                     return new TargetOutcome(null, 1);
                 }
@@ -654,12 +657,12 @@ public final class WebCommand implements Callable<Integer> {
             if (revoked != null) {
                 var shownLabel = label != null ? label : revoked.label();
                 out.println(OperatorStyle.done(MessageCatalogue.format(locale, "operator.devices.revoked",
-                                    Map.of(LABEL, TerminalSanitizer.sanitizeLine(shownLabel),
-                                                        "id", TerminalSanitizer.sanitizeLine(revoked.id()))),
+                                                        Map.of(LABEL, TerminalSanitizer.sanitizeLine(shownLabel),
+                                                                            "id", TerminalSanitizer.sanitizeLine(revoked.id()))),
                                     OperatorStyle.of(context)));
             } else {
                 out.println(OperatorStyle.done(MessageCatalogue.format(locale, "operator.devices.revoked_all",
-                                    Map.of("count", revokedCount)), OperatorStyle.of(context)));
+                                    Map.of(COUNT, revokedCount)), OperatorStyle.of(context)));
             }
         }
 
@@ -760,9 +763,9 @@ public final class WebCommand implements Callable<Integer> {
             for (var row : rows) {
                 var index = AsciiOutput.padLeft(out, String.valueOf(heads.size() + 1), indexWidth);
                 var label = AsciiOutput.pad(out, row.label(), labelWidth);
-                heads.add(MessageCatalogue.format(locale, "operator.devices.row_plain",
+                heads.add(MessageCatalogue.format(locale, ROW_PLAIN,
                                     Map.of(INDEX, index, LABEL, label, "id", row.id())));
-                var head = MessageCatalogue.format(locale, "operator.devices.row_plain",
+                var head = MessageCatalogue.format(locale, ROW_PLAIN,
                                     Map.of(INDEX, index, LABEL, label, "id", AsciiOutput.pad(out, row.id(), idWidth)));
                 whole.add(row.paired() == null ? heads.getLast()
                                     : head + COLUMN_GAP + when(out, row, pairedWidth));
@@ -770,7 +773,7 @@ public final class WebCommand implements Callable<Integer> {
             int columns = AsciiOutput.wrapColumns(out);
             boolean hanging = columns > 0 && whole.stream().anyMatch(line -> AsciiOutput.cells(out, line) > columns);
             // Below the label: behind the indentation, the number and its bracket.
-            var below = " ".repeat(AsciiOutput.cells(out, MessageCatalogue.format(locale, "operator.devices.row_plain",
+            var below = " ".repeat(AsciiOutput.cells(out, MessageCatalogue.format(locale, ROW_PLAIN,
                                 Map.of(INDEX, " ".repeat(indexWidth), LABEL, "", "id", "")).stripTrailing()) + 1);
             for (int index = 0; index < rows.size(); index++) {
                 var row = rows.get(index);
@@ -852,7 +855,7 @@ public final class WebCommand implements Callable<Integer> {
                     // no bulk mode: nothing to confirm here
                 } else {
                     out.println(MessageCatalogue.format(locale, "operator.devices.revoke_others_title",
-                                        Map.of("count", listedCount)));
+                                        Map.of(COUNT, listedCount)));
                     out.flush();
                 }
                 var back = MessageCatalogue.format(locale, "operator.key.back", Map.of());

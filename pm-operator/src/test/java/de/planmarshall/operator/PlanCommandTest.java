@@ -16,7 +16,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
-import de.planmarshall.api.display.Display;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -39,6 +38,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.jline.terminal.impl.DumbTerminal;
 
 import de.planmarshall.api.MachinePaths;
+import de.planmarshall.api.display.Display;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.testsupport.FakeRuntimeServer;
 import de.planmarshall.api.testsupport.RuntimeFixture;
@@ -351,7 +351,7 @@ class PlanCommandTest {
                                 () -> assertTrue(lines.stream().anyMatch(line -> line.matches(
                                                     "Waste\\s+52 k tokens \\(13 % of measured\\)")), out.toString()),
                                 () -> assertTrue(lines.stream().anyMatch(line -> line.matches(
-                                                    "Coverage\\s+3 of 41 tasks not measured: their worker was terminated")),
+                                                                        "Coverage\\s+3 of 41 tasks not measured: their worker was terminated")),
                                                     out.toString()));
         }
 

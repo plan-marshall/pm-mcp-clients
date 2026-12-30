@@ -9,12 +9,12 @@
  */
 package de.planmarshall.operator;
 
-import de.planmarshall.operator.tui.Glyphs;
-
 import io.nayuki.qrcodegen.QrCode;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+
+import de.planmarshall.operator.tui.Glyphs;
 
 /**
  * Draws a QR code for the terminal with a quiet zone of four modules on every side, as the

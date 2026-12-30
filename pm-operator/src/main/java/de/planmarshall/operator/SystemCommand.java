@@ -135,7 +135,8 @@ public final class SystemCommand implements Callable<Integer> {
      */
     private void refuseWatchWithJson() throws OperatorRefusedException {
         if (json && watch) {
-            throw Usage.refuse(spec, context.clientEnvironment().locale(), "operator.json.watch_conflict", Map.of());
+            throw new OperatorRefusedException(MessageCatalogue.format(context.clientEnvironment().locale(),
+                                "operator.json.watch_conflict", Map.of()));
         }
     }
 
