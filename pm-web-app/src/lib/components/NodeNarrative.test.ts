@@ -54,7 +54,7 @@ describe('NodeNarrative component', () => {
     current_run: 1,
     duration_seconds: 1800,
     waits_for: 'Q-031',
-    prune_reason: 'lane_choice',
+    prune_reason: 'other_lane',
     sub_nodes: [
       {
         node_id: 'execute.session-log',
@@ -120,8 +120,8 @@ describe('NodeNarrative component', () => {
     expect(screen.getByTestId('node-narrative-state')).toHaveTextContent('running');
     expect(screen.getByTestId('node-narrative-duration')).toHaveTextContent('30 min');
     expect(screen.getByTestId('node-narrative-waits')).toHaveTextContent('Q-031');
-    expect(screen.getByTestId('node-narrative-prune')).toHaveTextContent('the land lane');
-    expect(screen.getByTestId('node-narrative-prune')).not.toHaveTextContent('lane_choice');
+    expect(screen.getByTestId('node-narrative-prune')).toHaveTextContent('the planning lane this plan did not take');
+    expect(screen.getByTestId('node-narrative-prune')).not.toHaveTextContent('other_lane');
     expect(screen.getByTestId('node-narrative')).toHaveTextContent('2 runs');
   });
 
@@ -436,7 +436,7 @@ describe('NodeNarrative component', () => {
     const unsafe: ProcessNode = {
       ...donePhase,
       title: '\u001b[31minit\u001b[0m',
-      prune_reason: '\u001b[33mlane_choice\u001b[0m',
+      prune_reason: '\u001b[33mother_lane\u001b[0m',
       waits_for: '\u001b[36mQ-031\u001b[0m',
     };
 

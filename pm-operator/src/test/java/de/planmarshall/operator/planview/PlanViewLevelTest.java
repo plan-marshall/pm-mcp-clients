@@ -80,7 +80,7 @@ class PlanViewLevelTest {
                              ]},
                             {"node_id": "finalize", "title": "phase finalize", "kind": "phase", "state": "planned"},
                             {"node_id": "refine", "title": "refine, outline, plan", "kind": "phase",
-                             "state": "not_in_plan", "prune_reason": "lane_choice"}
+                             "state": "not_in_plan", "prune_reason": "other_lane"}
                           ],
                           "current_position_path": ["execute", "execute.envelope", "TASK-003"]
                         }
@@ -421,6 +421,9 @@ class PlanViewLevelTest {
     void notInPlanToggle() throws Exception {
         var view = view();
         assertTrue(ids(view).contains("node:refine"));
+        assertTrue(view.rows("en").stream().map(TuiRow::line)
+                                                .anyMatch(line -> line.contains("(the planning lane this plan did not take)")),
+                            "the row names the reason in the words of the catalogue");
         view.toggleNonLane();
         assertFalse(ids(view).contains("node:refine"));
         view.toggleNonLane();

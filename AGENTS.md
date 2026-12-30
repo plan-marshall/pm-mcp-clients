@@ -109,6 +109,8 @@ them with a fixture project below `src/guard-controls`:
   module that logs, never one holder for the repository. `LogAsserts` covers every `LogRecord`.
 - JUnit 5 only (`@DisplayName`, `@Nested`, AAA, `@ParameterizedTest` for 3+ variants). Forbidden: Mockito, PowerMock,
   Hamcrest.
+- The test classes of `pm-mock-runtime` run concurrently and share the recorded log. A test there asserts the line it
+  caused, with the text that tells it from another class's line, never that a message occurs exactly once.
 - Input test data comes from `Generators` (`de.cuioss.test:cui-test-generator`), and every test class that takes input
   data carries `@EnableGeneratorController`; a hand-written literal is not input. The expected value of a contract
   (catalogue text, wire name, golden capture) stays literal, because it is the expectation, not input.
