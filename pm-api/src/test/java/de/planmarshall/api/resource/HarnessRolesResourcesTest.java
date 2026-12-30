@@ -530,6 +530,15 @@ class HarnessRolesResourcesTest {
         assertThrows(JsonFormatException.class, () -> RoleSummaryResource.fromJson(json));
     }
 
+    @Test
+    @DisplayName("Should refuse a usage limit that is no object")
+    void shouldRefuseAUsageLimitThatIsNoObject() {
+        var json = JsonTree.write(Map.of("role", "implementer", "qualification_state", "qualified",
+                "start_failure_guard_held", false, "usage_limit", Generators.letterStrings(3, 12).next()));
+
+        assertThrows(JsonFormatException.class, () -> RoleSummaryResource.fromJson(json));
+    }
+
     @FunctionalInterface
     private interface ParserReader<T> {
         T read(JsonParser parser) throws IOException;

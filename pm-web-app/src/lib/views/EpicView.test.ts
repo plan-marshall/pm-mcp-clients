@@ -1145,7 +1145,7 @@ describe('EpicView component', () => {
             ...mockReview,
             decided: 2,
             items: mockReview.items.map((item) =>
-              item.item_id === 'F-0004' ? { ...item, state: 'watch' } : item,
+              item.item_id === 'F-0004' ? { ...item, disposition: 'watch' } : item,
             ),
           }
         : mockReview,

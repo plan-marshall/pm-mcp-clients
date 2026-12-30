@@ -1726,13 +1726,16 @@
   async function readActivityPages(pId: string, tId: string, first: TaskActivity): Promise<TaskActivity> {
     let page = first;
     const entries = readActivityEntries(page.entries);
+    const held = new Set(entries.map((entry) => entry.seq).filter((seq) => seq > 0));
     let cursor = cursorOf(page);
     while (page.has_more === true && cursor !== null) {
       const next = await apiClient.getTaskActivity(pId, tId, cursor);
       const moved = cursorOf(next);
       if (moved === null || moved <= cursor) break;
       for (const entry of readActivityEntries(next.entries)) {
-        if (!isKnownEntry(entries, entry.seq)) entries.push(entry);
+        if (held.has(entry.seq)) continue;
+        if (entry.seq > 0) held.add(entry.seq);
+        entries.push(entry);
       }
       page = next;
       cursor = moved;
@@ -2264,7 +2267,8 @@
    */
   const activityGap = $derived.by(() => {
     const positions = (taskActivity?.entries ?? []).map((entry) => entry.seq).filter((seq) => seq > 0);
-    return positions.length > 0 ? Math.min(...positions) - 1 : 0;
+    // No spread: a journal read page by page can hold more entries than a call takes arguments.
+    return positions.length > 0 ? positions.reduce((lowest, seq) => Math.min(lowest, seq)) - 1 : 0;
   });
 
   /**

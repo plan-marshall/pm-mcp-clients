@@ -560,7 +560,12 @@ class CatalogueEventsOverHttpTest {
                     () -> assertEquals(state, refusal.state()),
                     () -> assertTrue(refusal.getMessage().contains("events[0].data"), refusal.getMessage()),
                     () -> assertTrue(refusal.getMessage().contains(event), refusal.getMessage()),
-                    () -> assertTrue(refusal.getMessage().contains(missing), refusal.getMessage()));
+                    () -> assertTrue(afterTheEvent(refusal.getMessage(), event).contains(missing),
+                            "the member is named, apart from the event's own name: " + refusal.getMessage()));
+        }
+
+        private static String afterTheEvent(String message, String event) {
+            return message.substring(message.indexOf(event) + event.length());
         }
 
         @Test

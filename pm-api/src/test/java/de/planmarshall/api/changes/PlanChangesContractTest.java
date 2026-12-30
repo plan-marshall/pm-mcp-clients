@@ -19,9 +19,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Objects;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
@@ -536,11 +540,29 @@ class PlanChangesContractTest {
         void refusesMalformedCommits() {
             var noArray = LIST.substring(0, LIST.length() - 1) + ",\"commits\":{}}";
             var noSha = LIST.substring(0, LIST.length() - 1) + ",\"commits\":[{\"title\":\"x\"}]}";
-            var twice = LIST.substring(0, LIST.length() - 1) + ",\"commits\":[{\"sha\":\"a1\"},{\"sha\":\"a1\"}]}";
+            var commit = "{\"sha\":\"a1\",\"files\":1,\"added\":2,\"removed\":0}";
+            var twice = LIST.substring(0, LIST.length() - 1) + ",\"commits\":[" + commit + "," + commit + "]}";
+            var noObject = LIST.substring(0, LIST.length() - 1) + ",\"commits\":[\"a1\"]}";
 
             assertAll(() -> assertThrows(IOException.class, () -> PlanChangesAnswer.fromJson(noArray)),
                     () -> assertThrows(IOException.class, () -> PlanChangesAnswer.fromJson(noSha)),
-                    () -> assertThrows(IOException.class, () -> PlanChangesAnswer.fromJson(twice)));
+                    () -> assertThrows(IOException.class, () -> PlanChangesAnswer.fromJson(noObject)),
+                    () -> assertEquals("The list names the commit a1 twice",
+                            assertThrows(IOException.class, () -> PlanChangesAnswer.fromJson(twice)).getMessage()));
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @ValueSource(strings = {"\"sha\":\" \",\"files\":1,\"added\":0,\"removed\":0",
+                "\"sha\":\"a1\",\"at\":\"yesterday\",\"files\":1,\"added\":0,\"removed\":0",
+                "\"sha\":\"a1\",\"files\":-1,\"added\":0,\"removed\":0",
+                "\"sha\":\"a1\",\"files\":1,\"added\":0"})
+        @DisplayName("refuses a commit with a blank sha, a time that is no instant, a negative size and a missing size")
+        void refusesAMalformedCommit(String members) throws IOException {
+            var json = "{" + members + "}";
+
+            var commit = Objects.requireNonNull(JsonTree.asObject(JsonTree.parse(json)));
+
+            assertThrows(IOException.class, () -> PlanCommit.fromMap(commit));
         }
 
         @Test

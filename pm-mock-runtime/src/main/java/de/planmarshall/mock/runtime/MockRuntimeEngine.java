@@ -1250,7 +1250,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      */
     private static ReviewItemResource changedInChat(ReviewItemResource item, ReviewDisposition disposition) {
         return new ReviewItemResource(item.itemId(), item.register(), item.statement(), item.rules(), item.origin(),
-                item.trust(), disposition.value(), item.proposal(), item.version());
+                item.trust(), disposition, item.proposal(), item.version());
     }
 
     /**
@@ -9998,20 +9998,22 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         }
         var event = EventName.ACTIVITY.wire();
         var planScope = new EventScope(EventScopeKind.PLAN, planId, null);
-        try {
+        var envelopes = new LinkedHashMap<Long, String>();
+        synchronized (eventLock) {
+            // An event the mock announces on this stream stands above the whole journal: the position is raised
+            // once, before the first entry leaves, so that no announcement takes the id of an entry still to send.
             for (var entry : entries) {
                 var seq = JsonTree.number(entry, "seq");
-                if (seq == null) {
-                    continue;
-                }
-                var id = seq.longValue();
-                String envelope;
-                synchronized (eventLock) {
-                    // An event the mock announces on this stream later stands above the journal.
+                if (seq != null) {
+                    var id = seq.longValue();
                     streamSequences.merge(scope, id, Math::max);
-                    envelope = envelopeJson(event, id, planScope, entry);
+                    envelopes.put(id, envelopeJson(event, id, planScope, entry));
                 }
-                stream.sendJson(event, id, envelope);
+            }
+        }
+        try {
+            for (var envelope : envelopes.entrySet()) {
+                stream.sendJson(event, envelope.getKey(), envelope.getValue());
             }
         } catch (IOException _) {
             dropStream(stream);

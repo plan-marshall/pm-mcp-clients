@@ -66,9 +66,9 @@ class EventRecords {
         Object read(Map<String, Object> payload) throws IOException;
     }
 
-    private static final Map<String, Reader> READERS = readers();
+    private static final Map<String, Reader> READERS = everyReader();
 
-    private static Map<String, Reader> readers() {
+    private static Map<String, Reader> everyReader() {
         var readers = new HashMap<String, Reader>();
         readers.put(ActivityChangedEvent.EVENT_NAME, ActivityChangedEvent::fromMap);
         readers.put(CleanupDecidedEvent.EVENT_NAME, CleanupDecidedEvent::fromMap);
