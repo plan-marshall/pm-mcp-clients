@@ -785,8 +785,11 @@ class ExitCodesTest {
             assertEquals("", out.toString(), label + " printed on stdout." + streams());
             var ownLines = row.ownLines();
             if (ownLines != null) {
-                assertEquals(ownLines.apply(ExitCodesTest.this), errLines(),
-                                    label + " did not print its own refusal line." + streams());
+                // A verb's own refusal has the one form too: its first line begins with the mark
+                // (03-dialogues.adoc#refusals, CR2-303).
+                var own = new ArrayList<>(ownLines.apply(ExitCodesTest.this));
+                own.set(0, GLYPH_REFUSED + own.getFirst());
+                assertEquals(own, errLines(), label + " did not print its own refusal line." + streams());
                 return;
             }
             var lines = errLinesAfterNotice();
