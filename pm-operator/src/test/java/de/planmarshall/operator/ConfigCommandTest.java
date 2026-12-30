@@ -35,12 +35,14 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.jline.terminal.impl.DumbTerminal;
 
 import de.planmarshall.api.config.ConfigCheckResult;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
+import de.planmarshall.api.onboarding.DocumentsMode;
 import de.planmarshall.api.onboarding.OnboardingAspect;
 import de.planmarshall.api.resource.ApiErrorCode;
 import de.planmarshall.api.resource.ErrorTexts;
@@ -966,6 +968,79 @@ class ConfigCommandTest {
         assertTrue(out.toString().contains("--allow was not used"), out.toString());
     }
 
+    private void serveSettings() throws IOException {
+        fixture.start((request, response) -> {
+            if ("/api/v1/machine/settings".equals(request.target()) && "GET".equals(request.method())) {
+                response.json(200, SETTINGS);
+            } else if ("/api/v1/machine/settings".equals(request.target())) {
+                response.json(200, "{\"applied\":true,\"conflict\":false,\"revision\":5}");
+            } else {
+                response.send(404, null, "");
+            }
+        });
+    }
+
+    /**
+     * Runs the verb on a terminal whose {@code LANG} names the interface language and the alphabet:
+     * one without UTF-8 is written in ASCII, where a sign and an umlaut take a cell more.
+     */
+    private int executeWithLang(String lang, String... args) {
+        var environment = new HashMap<>(fixture.environment());
+        environment.put("LANG", lang);
+        var context = new OperatorContext(environment, tempDir, true, ClientEnvironment.capture(environment),
+                            null, null);
+        return PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), args);
+    }
+
+    /** The text of a catalogue key as a terminal of that {@code LANG} shows it. */
+    private static String written(String lang, String key) {
+        var environment = Map.of("LANG", lang);
+        return AsciiOutput.text(environment,
+                            MessageCatalogue.format(ClientEnvironment.capture(environment).locale(), key, Map.of()));
+    }
+
+    @ParameterizedTest(name = "LANG={0}")
+    @ValueSource(strings = {"en_US.UTF-8", "de_DE.UTF-8", "C", "de_DE"})
+    @DisplayName("the rows of config documents start their texts in one column, in ASCII too (CR2-044)")
+    void documentsRowsAlign(String lang) throws Exception {
+        serveSettings();
+
+        int code = executeWithLang(lang, "config", "documents", "--mode", "copy", "--yes");
+        var offsets = new ArrayList<Integer>();
+        for (var mode : DocumentsMode.values()) {
+            var text = written(lang, "onboard.settings.documents." + mode.wireValue() + "_text");
+            offsets.add(out.toString().lines().filter(line -> line.contains(text)).findFirst()
+                                .map(line -> line.indexOf(text)).orElse(-1));
+        }
+
+        assertAll(
+                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertTrue(offsets.getFirst() > 0, out.toString()),
+                            () -> assertEquals(1, offsets.stream().distinct().count(), out.toString()));
+    }
+
+    @ParameterizedTest(name = "LANG={0}")
+    @ValueSource(strings = {"en_US.UTF-8", "de_DE.UTF-8", "C", "de_DE"})
+    @DisplayName("every row of config cleanup starts its value in one column, in ASCII too (CR2-044)")
+    void cleanupRowsAlign(String lang) throws Exception {
+        serveSettings();
+
+        int code = executeWithLang(lang, "config", "cleanup", "--no-input");
+        var offsets = new ArrayList<Integer>();
+        for (var kind : ConfigCleanupCommand.MACHINE_KINDS) {
+            var row = Pattern.compile("\\s+\\d+\\) " + Pattern.quote(
+                                written(lang, "operator.cleanup.durations.kind." + kind)) + " +");
+            offsets.add(out.toString().lines().map(row::matcher).filter(Matcher::lookingAt).findFirst()
+                                .map(Matcher::end).orElse(-1));
+        }
+
+        assertAll(
+                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertTrue(offsets.stream().allMatch(offset -> offset > 0),
+                                                "every kind has its row: " + offsets + "\n" + out),
+                            () -> assertEquals(1, offsets.stream().distinct().count(), out.toString()));
+    }
+
     @Test
     @DisplayName("config documents updates documents mode")
     void configDocuments() throws Exception {
@@ -1408,7 +1483,7 @@ class ConfigCommandTest {
 
         assertAll(
                             () -> assertEquals(0, code, out.toString()),
-                            () -> assertTrue(out.toString().contains("Archived plans   after 90 days"), out.toString()),
+                            () -> assertTrue(out.toString().contains("Archived plans       after 90 days"), out.toString()),
                             () -> assertTrue(out.toString().contains("project pm"), out.toString()));
     }
 

@@ -35,7 +35,6 @@ import org.jline.terminal.impl.DumbTerminal;
 import de.planmarshall.api.testsupport.FakeRuntimeServer;
 import de.planmarshall.api.testsupport.RuntimeFixture;
 import de.planmarshall.mock.StandardScenarios;
-import de.planmarshall.operator.tui.TuiLayout;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -255,7 +254,7 @@ class EpicCommandTest {
     }
 
     @Test
-    @DisplayName("the printed epic fits 80 columns and names every need of the epic with its command")
+    @DisplayName("the printed epic cuts nothing and names every need of the epic with its command (CR2-148)")
     void printedEpicNamesNeedsWithCommands() throws Exception {
         var epicId = "epic-" + Generators.letterStrings(4, 8).next().toLowerCase();
         var body = "{\"epic_id\":\"" + epicId + "\",\"title\":\"A very long epic title that fills the row\","
@@ -287,10 +286,12 @@ class EpicCommandTest {
                             () -> assertEquals(0, code, err.toString()),
                             () -> assertTrue(output.contains("epic findings " + epicId), output),
                             () -> assertTrue(output.contains("plan plan-1"), output),
-                            () -> assertEquals(0, lines.stream().filter(line ->
-                                                                    TuiLayout.displayWidth(
-                                                                                        TestText.plain(line)) > 80).count(),
-                                                "an epic line passed 80 columns:\n" + output)
+                            () -> assertTrue(lines.stream().map(TestText::plain).anyMatch(line -> line.contains(
+                                                                    "A very long running plan title that would overflow an eighty column row")),
+                                                output),
+                            () -> assertTrue(output.contains("A very long epic title that fills the row"), output),
+                            () -> assertTrue(output.contains("Long epic"), output),
+                            () -> assertFalse(output.contains("\u2026"), "nothing is cut:\n" + output)
         );
     }
 

@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.ToIntFunction;
 import java.util.function.UnaryOperator;
 import org.jspecify.annotations.Nullable;
 
@@ -36,6 +37,7 @@ import de.planmarshall.operator.OutputSafety;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.RowLayout;
 import de.planmarshall.operator.tui.Style;
+import de.planmarshall.operator.tui.TuiLayout;
 
 /**
  * The one formatter of the system view: it turns the snapshot the runtime served into the six
@@ -54,6 +56,9 @@ public final class SystemView {
 
     /** The separator between two facts of one line. */
     public static final String DOT = Glyphs.SEP;
+
+    /** The least width of the label column of the model rows. */
+    private static final int MODEL_LABEL_WIDTH = 22;
 
     /** The column of a figure's label in the printed view. */
     private static final String LABEL_FORMAT = "%-9s ";
@@ -144,13 +149,27 @@ public final class SystemView {
      */
     public static List<Figure> root(SystemSnapshot snapshot, String locale, SystemWindow window,
                         @Nullable String groupBy) {
+        return root(snapshot, locale, window, groupBy, TuiLayout::displayWidth);
+    }
+
+    /**
+     * @param snapshot the snapshot the runtime served
+     * @param locale   the interface locale
+     * @param window   the models' window
+     * @param groupBy  {@code model} or {@code role}
+     * @param cells    the cells a text takes where the figures are written: a writer of ASCII writes
+     *                 a sign or a wide character in another width than the screen draws it
+     * @return the six figures in the order the design lists them
+     */
+    public static List<Figure> root(SystemSnapshot snapshot, String locale, SystemWindow window,
+                        @Nullable String groupBy, ToIntFunction<String> cells) {
         Objects.requireNonNull(snapshot, "snapshot");
         var rows = new ArrayList<Figure>(6);
         rows.add(runtime(snapshot.runtime(), locale));
         rows.add(work(snapshot.work(), locale));
         rows.add(workers(snapshot.workers(), locale));
         rows.add(jobs(snapshot.jobs(), locale));
-        rows.add(models(snapshot.models(), locale, window, groupBy));
+        rows.add(models(snapshot.models(), locale, window, groupBy, cells));
         rows.add(cleanup(snapshot.cleanup(), locale));
         return rows;
     }
@@ -500,8 +519,13 @@ public final class SystemView {
      */
     public static Figure models(List<ModelMetric> models, String locale, SystemWindow window,
                         @Nullable String groupBy) {
+        return models(models, locale, window, groupBy, TuiLayout::displayWidth);
+    }
+
+    private static Figure models(List<ModelMetric> models, String locale, SystemWindow window,
+                        @Nullable String groupBy, ToIntFunction<String> cells) {
         var summary = modelsSummary(models, locale, window, groupBy);
-        var details = models.isEmpty() ? List.<String>of() : modelLines(locale, models, groupBy);
+        var details = models.isEmpty() ? List.<String>of() : modelLines(locale, models, groupBy, cells);
         return new Figure(SystemLevel.ROW_MODELS, MessageCatalogue.format(locale, "system.models.title", Map.of()), summary, details);
     }
 
@@ -512,9 +536,24 @@ public final class SystemView {
      * @return one line per model or per role
      */
     public static List<String> modelLines(String locale, List<ModelMetric> models, @Nullable String groupBy) {
+        return modelLines(locale, models, groupBy, TuiLayout::displayWidth);
+    }
+
+    private static List<String> modelLines(String locale, List<ModelMetric> models, @Nullable String groupBy,
+                        ToIntFunction<String> cells) {
+        var groups = grouped(models, groupBy);
+        // Each column is as wide as its longest cell, and the count of calls stands right-aligned,
+        // so that the models can be compared downwards.
+        int labelWidth = MODEL_LABEL_WIDTH;
+        int callsWidth = 0;
+        for (var entry : groups.entrySet()) {
+            labelWidth = Math.max(labelWidth, cells.applyAsInt(entry.getKey()));
+            callsWidth = Math.max(callsWidth, cells.applyAsInt(callsCell(locale, entry.getValue())));
+        }
+        var columns = new ModelColumns(labelWidth, callsWidth, cells);
         var lines = new ArrayList<String>();
-        for (var entry : grouped(models, groupBy).entrySet()) {
-            lines.add(modelLine(locale, entry.getKey(), entry.getValue()));
+        for (var entry : groups.entrySet()) {
+            lines.add(modelLine(locale, entry.getKey(), entry.getValue(), columns));
         }
         return lines;
     }
@@ -547,10 +586,34 @@ public final class SystemView {
      * @return the models' line
      */
     public static String modelLine(String locale, String label, List<ModelMetric> models) {
+        return modelLine(locale, label, models, new ModelColumns(MODEL_LABEL_WIDTH, 0, TuiLayout::displayWidth));
+    }
+
+    /**
+     * The columns of the models' lines.
+     *
+     * @param label the width of the label column
+     * @param calls the width of the column of the calls
+     * @param cells the cells a text takes where the lines are written
+     */
+    private record ModelColumns(int label, int calls, ToIntFunction<String> cells) {
+
+        int of(String text) {
+            return cells.applyAsInt(text);
+        }
+    }
+
+    private static String callsCell(String locale, List<ModelMetric> models) {
         var totals = totals(models.stream().map(ModelTotals::of).toList());
-        var calls = MessageCatalogue.format(locale, "system.models.line",
-                            Map.of(PARAM_CALLS, totals.calls(), PARAM_TOKENS, modelTokensText(locale, totals, models)));
-        var line = String.format(Locale.ROOT, "%-22s %s", label, calls);
+        return MessageCatalogue.format(locale, "system.models.calls", Map.of(PARAM_CALLS, totals.calls()));
+    }
+
+    private static String modelLine(String locale, String label, List<ModelMetric> models, ModelColumns columns) {
+        var totals = totals(models.stream().map(ModelTotals::of).toList());
+        var calls = callsCell(locale, models);
+        var line = label + " ".repeat(Math.max(0, columns.label() - columns.of(label))) + " "
+                            + " ".repeat(Math.max(0, columns.calls() - columns.of(calls))) + calls
+                            + "   " + modelTokensText(locale, totals, models);
         var extras = new ArrayList<String>(2);
         if (totals.errors() > 0) {
             extras.add(MessageCatalogue.format(locale, "system.models.error", Map.of(PARAM_COUNT, totals.errors())));

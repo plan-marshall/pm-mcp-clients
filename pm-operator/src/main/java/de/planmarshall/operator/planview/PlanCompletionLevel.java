@@ -9,6 +9,7 @@
  */
 package de.planmarshall.operator.planview;
 
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -19,6 +20,7 @@ import org.jspecify.annotations.Nullable;
 import de.planmarshall.api.display.Display;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.report.ChangeMapRecord;
+import de.planmarshall.api.report.DecisionRecord;
 import de.planmarshall.api.report.OwnCallRecord;
 import de.planmarshall.api.report.PlanCompletionReport;
 import de.planmarshall.api.report.TokenFormat;
@@ -101,7 +103,7 @@ public record PlanCompletionLevel(PlanCompletionReport report) {
         if (report.pullRequestNumber() != null) {
             parts.add("#" + report.pullRequestNumber());
         }
-        var ended = report.ended();
+        var ended = endedText(report, locale, Clock.systemDefaultZone());
         parts.add(ended != null && !ended.isBlank()
                             ? PlanViewFormatting.clean(ended)
                             : unknown(locale));
@@ -143,9 +145,65 @@ public record PlanCompletionLevel(PlanCompletionReport report) {
             if (decision.question() != null && !decision.question().isBlank()) {
                 text += " " + PlanViewFormatting.clean(decision.question());
             }
-            rows.add(TuiRow.leaf("completion:decision:" + index++,
-                                INDENT + INDENT + text + " (" + PlanViewFormatting.clean(decision.by()) + ")"));
+            rows.add(TuiRow.leaf("completion:decision:" + index, INDENT + INDENT + text));
+            rows.add(TuiRow.leaf("completion:decision:" + index++ + ":answer",
+                                INDENT + INDENT + INDENT + answerLine(decision, locale)));
         }
+    }
+
+    /**
+     * When the plan ended, as the moment in the interface language
+     * ({@code texts-and-languages.adoc}, the short time): the runtime's own text when it wrote one
+     * that is no instant.
+     *
+     * @param report the completion report
+     * @param locale the interface locale
+     * @param clock  the reference clock
+     * @return the end, or {@code null} when the report carries none
+     */
+    public static @Nullable String endedText(PlanCompletionReport report, String locale, Clock clock) {
+        var endedAt = report.endedAt();
+        return endedAt != null ? Display.time(locale, endedAt, Display.TimeStyle.SHORT, clock) : report.ended();
+    }
+
+    /**
+     * The line below a decision: its answer and how it was taken
+     * ({@code completion-report.adoc#texts}, {@code report.completion.decision_by}).
+     *
+     * @param decision the decision's record
+     * @param locale   the interface locale
+     * @return the answer and who gave it, the answer left out when the record carries none
+     */
+    public static String answerLine(DecisionRecord decision, String locale) {
+        var by = decidedBy(decision, locale);
+        var answer = decision.answer();
+        return answer == null || answer.isBlank()
+                            ? by
+                            : PlanViewFormatting.clean(answer) + PlanViewFormatting.DOT_SEPARATOR + by;
+    }
+
+    /**
+     * How a decision was taken, as its record names it: by you with the client and its device,
+     * left to the plan, by a quorum, or withdrawn; any other value is shown as the runtime wrote it.
+     */
+    private static String decidedBy(DecisionRecord decision, String locale) {
+        var channel = decision.channel();
+        if ("operator".equals(decision.by()) && (channel == null || channel.isBlank())) {
+            return MessageCatalogue.format(locale, "operator.actions.chat.you", Map.of());
+        }
+        var where = "";
+        if (channel != null && !channel.isBlank()) {
+            var key = "decision.channel." + channel.toLowerCase(Locale.ROOT);
+            where = MessageCatalogue.format(locale,
+                                MessageCatalogue.hasKey(locale, key) ? key : "decision.channel.other", Map.of());
+            var device = decision.device();
+            if (device != null && !device.isBlank()) {
+                where += " (" + PlanViewFormatting.clean(device) + ")";
+            }
+        }
+        return MessageCatalogue.format(locale, "report.completion.decision_by", Map.of(
+                            "by", PlanViewFormatting.clean(decision.by()),
+                            "channel", where));
     }
 
     private void appendOwnCalls(List<TuiRow> rows, String locale) {

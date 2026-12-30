@@ -11,7 +11,6 @@ package de.planmarshall.operator;
 
 import java.io.IOException;
 import java.io.PrintWriter;
-import java.io.StringWriter;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -116,32 +115,18 @@ public final class EpicCommand implements Callable<Integer> {
             return epicId != null && !epicId.isBlank() ? showEpicJson(out, runtime) : listJson(out, runtime);
         }
         if (epicId != null && !epicId.isBlank()) {
-            var buffer = new StringWriter();
-            var code = showEpic(new PrintWriter(buffer), runtime);
-            printFitted(out, buffer.toString());
+            // Every line is printed whole: the one writer breaks it at the terminal's width, and a
+            // print has no key that shows what was cut (03-dialogues.adoc, Width).
+            var code = showEpic(out, runtime);
+            out.flush();
             return code;
         }
         return listRunning(out, runtime);
     }
 
     /**
-     * Prints the epic's rendered lines fitted to 80 columns, so a long title never wraps inside a
-     * printed line ({@code 15-overview.adoc#status-tree}).
-     *
-     * @param out  the command's writer
-     * @param text the rendered text
-     */
-    private void printFitted(PrintWriter out, String text) {
-        var ascii = Glyphs.asciiMode(context.clientEnvironment().buildEnvironment());
-        for (var line : text.lines().toList()) {
-            out.println(OverviewFormatting.fitPrintedLine(line, 80, ascii));
-        }
-        out.flush();
-    }
-
-    /**
      * Prints the needs of the epic (items that name the epic or one of its plans), each with its
-     * command, fitted to the 78 columns that leave room for the two-cell indent.
+     * command, whole behind the two-cell indent.
      *
      * @param out     the writer of the tree
      * @param locale  the interface locale
@@ -151,7 +136,7 @@ public final class EpicCommand implements Callable<Integer> {
     private void printNeeds(PrintWriter out, String locale, String epicId, HashSet<String> planIds) {
         var result = collectEpicNeeds(epicId, planIds);
         var ascii = Glyphs.asciiMode(context.clientEnvironment().buildEnvironment());
-        for (var row : OverviewFormatting.printedNeedsRows(result.items(), 1, locale, context.clock(), 78, ascii)) {
+        for (var row : OverviewFormatting.printedNeedsRows(result.items(), 1, locale, context.clock(), ascii)) {
             out.println("  " + row);
         }
         if (result.failedPage() > 0) {
@@ -596,6 +581,14 @@ public final class EpicCommand implements Callable<Integer> {
         var stateWord = encoded(Display.word(locale, "plan", running ? RUNNING : STAGED), ascii);
         var glyph = running ? Glyphs.RUNNING : Glyphs.PLANNED;
         var glyphText = encoded(glyph, ascii);
+        // The title column is as wide as the longest title, at most the 25 cells the design draws; a
+        // longer title stands whole and moves only its own row.
+        int fieldWidth = 1;
+        for (var plan : plans) {
+            fieldWidth = Math.max(fieldWidth, TuiLayout.displayWidth(encoded(OutputSafety.stripControlSequences(
+                                Display.title(locale, plan.title(), plan.planId())), ascii)));
+        }
+        fieldWidth = Math.min(25, fieldWidth);
         for (var plan : plans) {
             var rawTitle = OutputSafety.stripControlSequences(
                                 Display.title(locale, plan.title(), plan.planId()));
@@ -604,13 +597,7 @@ public final class EpicCommand implements Callable<Integer> {
             var pState = encoded(OutputSafety.stripControlSequences(
                                 planStateWord(locale, plan.phaseState())), ascii);
             var pRole = OperatorStyle.stateRole(plan.phaseState());
-            int fixed = 4 + TuiLayout.displayWidth(glyphText) + 1
-                                + Math.max(9, TuiLayout.displayWidth(stateWord)) + 1 + 1
-                                + TuiLayout.displayWidth(phase) + TuiLayout.displayWidth(Glyphs.SEP)
-                                + TuiLayout.displayWidth(pState);
-            int titleWidth = Math.max(1, 80 - fixed);
-            var planTitle = OverviewFormatting.fitPrintedLine(rawTitle, titleWidth, ascii);
-            int fieldWidth = Math.min(25, titleWidth);
+            var planTitle = encoded(rawTitle, ascii);
             var titleField = planTitle + " ".repeat(Math.max(0, fieldWidth - TuiLayout.displayWidth(planTitle)));
             var row = String.format("    %s %-9s %s %s%s%s",
                                 glyphText, stateWord, titleField, phase, Glyphs.SEP,

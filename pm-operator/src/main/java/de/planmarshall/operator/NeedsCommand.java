@@ -144,7 +144,7 @@ public final class NeedsCommand implements Callable<Integer> {
                             MessageCatalogue.format(locale, "operator.needs.title", Map.of("total", list.total()))));
 
         var ascii = Glyphs.asciiMode(context.clientEnvironment().buildEnvironment());
-        for (var row : OverviewFormatting.printedNeedsRows(items, startNumber, locale, context.clock(), 80, ascii)) {
+        for (var row : OverviewFormatting.printedNeedsRows(items, startNumber, locale, context.clock(), ascii)) {
             out.println(row);
         }
         context.needsListSession().remember(items, LocalTime.now(context.clock()), all ? 1 : page, all);

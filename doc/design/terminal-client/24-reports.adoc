@@ -37,18 +37,22 @@ pm › reports
 Reports · 5 unread
 pm-mcp-clients
   relay-hardening
-    rep-0142  fix-relay           Ended: merged (#214)                  today 11:20
-              3 of 3 deliverables · 2 h 40 min                reports open rep-0142
-    rep-0143  relay-token-store   Started by relay-hardening (2 of 3)   today 11:21
-    rep-0144  relay-docs          Waits: overlap with relay-auth-v2     today 11:21
-  rep-0139    docs-typo           Ended: no change                      today 09:02 · sent 09:40
+    rep-0142  fix-relay          Ended: merged (#214)                           today 11:20
+              3 of 3 deliverables · 2 h 40 min · reports open rep-0142
+    rep-0143  relay-token-store  Started by relay-hardening (2 of 3 at once)    today 11:21
+    rep-0144  relay-docs         Waits: overlap with relay-auth-v2              today 11:21
+  rep-0139    docs-typo          Ended: no change                               today 09:02 · sent 09:40
 pm-mcp-core
-  rep-0131    project             Onboarded                             yesterday 18:40
+  rep-0131    project            Onboarded                                      yesterday 18:40
 reports read rep-0142 · reports read --all
 pm › reports read --all
 ✓ 5 reports marked read.
 pm ›
 ----
+
+* *A printed report is one row*: its id, the name of what it is about, its subject and its time, in columns as wide as their longest cell; nothing is cut, and a row wider than the terminal is broken by the one writer of printed lines. The row names its plan once: where the subject's text begins with the name the name column already holds, the name column wins and the subject goes on behind it, beginning with a capital (link:../shared/reports.adoc[Reports]). A body and the command that opens the detail follow on one line below, under the name.
+* `reports open` marks a report read only after it showed its detail: a report without a detail, with a detail this client cannot read or with a path `reports open` does not run stays unread. The refused path is printed without control sequences, and a path with a malformed escape is refused as a path.
+* `reports read --all` takes an answer without a body (`204`) as the ids it sent.
 
 * *Grouped and ordered* as link:../shared/reports.adoc#list[Reports, The List] says: project, then epic, then plan; the newest first. The first line names the plan, the epic, or `project`; the second the body, with the command of its detail where it has one.
 * *The subject's role*: the role the outcome names paints the whole subject cell — not only the words after the colon.

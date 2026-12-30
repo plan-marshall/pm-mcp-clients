@@ -31,6 +31,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Stream;
 
 import de.planmarshall.api.MachinePaths;
@@ -47,6 +48,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -581,8 +583,36 @@ class ReportsCommandTest {
                             () -> assertEquals(0, code, out + err.toString()),
                             () -> assertTrue(out.toString().contains(project), out.toString()),
                             () -> assertEquals(List.of("GET /api/v1/reports/" + reportId,
-                                                "POST /api/v1/reports/" + reportId + "/read",
-                                                "GET /api/v1/projects/" + project), requests));
+                                                "GET /api/v1/projects/" + project,
+                                                "POST /api/v1/reports/" + reportId + "/read"), requests));
+    }
+
+    @Test
+    @DisplayName("reports open leaves a report unread whose detail the runtime refuses to show")
+    void reportsOpenLeavesUnreadWhatTheRuntimeRefuses() throws Exception {
+        var reportId = "rep-" + Generators.integers(1000, 9999).next();
+        var plan = "plan-" + Generators.letterStrings(4, 8).next().toLowerCase(Locale.ROOT);
+        var task = "TASK-" + Generators.integers(1, 999).next();
+        var detail = "/api/v1/plans/" + plan + "/tasks/" + task + "/activity";
+        var requests = new CopyOnWriteArrayList<String>();
+        fixture.start((request, response) -> {
+            requests.add(request.method() + " " + request.target());
+            if (("/api/v1/reports/" + reportId).equals(request.target())) {
+                response.json(200, "{\"id\":\"%s\",\"detail\":\"%s\"}".formatted(reportId, detail));
+            } else if (request.target().startsWith("/api/v1/reports/")) {
+                response.json(200, "{\"ok\":true}");
+            } else {
+                response.json(404, "{\"error\":\"not_found\"}");
+            }
+        });
+
+        int code = execute("reports", "open", reportId);
+
+        assertAll(
+                            () -> assertEquals(1, code, out + err.toString()),
+                            () -> assertFalse(err.toString().isBlank(), "the refusal of the detail is said: " + out),
+                            () -> assertFalse(requests.contains("POST /api/v1/reports/" + reportId + "/read"),
+                                                "what was not shown stays unread: " + requests));
     }
 
     /** The acts {@code project} has a command for, by the command's name. */
@@ -649,6 +679,128 @@ class ReportsCommandTest {
                                                 ReportsCommand.OpenCommand.detailArgs(
                                                                     "/api/v1/plans/fix-relay/completion?view=1")),
                             () -> assertEquals(List.of(), ReportsCommand.OpenCommand.detailArgs("status")));
+    }
+
+    @Test
+    @DisplayName("a report is one row with its time, and names its plan once (CR2-048)")
+    void reportNamesItsPlanOnceOnOneRow() throws Exception {
+        var plan = "plan-" + Generators.letterStrings(6, 10).next();
+        var epic = "epic-" + Generators.letterStrings(6, 10).next();
+        var reportId = "rep-" + Generators.integers(1000, 9999).next();
+        fixture.start((request, response) -> {
+            if ("/api/v1/reports".equals(request.target())) {
+                response.json(200, """
+                                    {"reports":[{"id":"%1$s","from":"pm-mcp-clients > %3$s > %2$s","kind":"plan.started",
+                                      "subject":"%2$s started by %3$s (2 of 3 at once)",
+                                      "subject_params":{"plan":"%2$s","by":"epic","epic":"%3$s","running":2,"scope":3},
+                                      "created_at":"2026-10-16T09:21:00Z"}],
+                                     "unread_count":1,"older_count":0,"has_older":false}
+                                    """.formatted(reportId, plan, epic));
+            } else {
+                response.send(404, null, "");
+            }
+        });
+        var clock = Clock.fixed(Instant.parse("2026-10-16T10:00:00Z"), ZoneId.of("Europe/Berlin"));
+
+        int code = executeWithLocaleAndClock("en", clock, "reports");
+        var row = out.toString().lines().filter(line -> line.contains(reportId) && !line.contains("reports "))
+                            .findFirst().orElse("");
+
+        assertAll(
+                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertEquals(1, row.split(plan, -1).length - 1, "the plan is named once: " + out),
+                            () -> assertTrue(row.contains("  Started by " + epic + " (2 of 3 at once)  "), out.toString()),
+                            () -> assertTrue(row.endsWith("today 11:21"), "the time stands on the row: " + out));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '|', value = {
+                        "{\"id\":\"rep-1\",\"kind\":\"plan.ended\",\"subject\":\"s\"} | has no detail to open.",
+                        "no report at all | has a detail this client cannot read."})
+    @DisplayName("reports open leaves a report unread that it cannot show (CC-017)")
+    void reportsOpenLeavesUnreadWhatItCannotShow(String body, String line) throws Exception {
+        var requests = new CopyOnWriteArrayList<String>();
+        fixture.start((request, response) -> {
+            requests.add(request.method() + " " + request.target());
+            response.json(200, body);
+        });
+
+        int code = execute("reports", "open", "rep-1");
+
+        assertAll(
+                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertTrue(out.toString().contains("Report rep-1 " + line), out.toString()),
+                            () -> assertEquals(List.of("GET /api/v1/reports/rep-1"), requests));
+    }
+
+    @Test
+    @DisplayName("the activity of a task and a decision below a plan or an epic map to their read verbs (CC-018)")
+    void reportDetailPathsOfActivityAndDecisions() {
+        var plan = "plan-" + Generators.letterStrings(4, 8).next();
+        var task = "TASK-" + Generators.integers(1, 999).next();
+        var epic = "epic-" + Generators.letterStrings(4, 8).next();
+        assertAll(
+                            () -> assertEquals(List.of("plan", plan, "--activity", task),
+                                                ReportsCommand.OpenCommand.detailArgs(
+                                                                    "/api/v1/plans/" + plan + "/tasks/" + task + "/activity")),
+                            () -> assertEquals(List.of("plan", plan),
+                                                ReportsCommand.OpenCommand.detailArgs("/api/v1/plans/" + plan + "/decisions/q-1")),
+                            () -> assertEquals(List.of("epic", epic),
+                                                ReportsCommand.OpenCommand.detailArgs("/api/v1/epics/" + epic + "/decisions/q-1")),
+                            () -> assertEquals(List.of("/api/v1/projects/p/decisions/q-1"),
+                                                ReportsCommand.OpenCommand.detailArgs("/api/v1/projects/p/decisions/q-1")));
+    }
+
+    @Test
+    @DisplayName("a refused detail is printed without control sequences, and a malformed escape is refused as a path (CC-081)")
+    void reportsOpenStripsAndRefusesAMalformedDetail() throws Exception {
+        var reportId = "rep-" + Generators.integers(1000, 9999).next();
+        var requests = new CopyOnWriteArrayList<String>();
+        var detail = new AtomicReference<>("/api/v1/system/\\u001b[31mcleanup");
+        fixture.start((request, response) -> {
+            requests.add(request.method() + " " + request.target());
+            response.json(200, "{\"id\":\"%s\",\"detail\":\"%s\"}".formatted(reportId, detail.get()));
+        });
+
+        int stripped = execute("reports", "open", reportId);
+        var first = err.toString();
+        err = new StringWriter();
+        detail.set("/api/v1/plans/%zz");
+        int malformed = execute("reports", "open", reportId);
+
+        assertAll(
+                            () -> assertEquals(1, stripped, first),
+                            () -> assertFalse(first.contains("\u001b"), first),
+                            () -> assertEquals(1, malformed, err.toString()),
+                            () -> assertEquals("Report " + reportId
+                                                + " names /api/v1/plans/%zz, which reports open does not run.",
+                                                err.toString().trim()),
+                            () -> assertTrue(requests.stream().noneMatch(request -> request.startsWith("POST")),
+                                                requests.toString()));
+    }
+
+    @Test
+    @DisplayName("reports read --all counts the ids it sent when the runtime answers 204 without a body (CC-082)")
+    void reportsReadAllAcceptsNoContent() throws Exception {
+        fixture.start((request, response) -> {
+            if ("/api/v1/reports".equals(request.target()) && "GET".equals(request.method())) {
+                response.json(200, """
+                                    {"reports":[{"id":"rep-1","from":"p","kind":"plan.ended","subject":"s"},
+                                                {"id":"rep-2","from":"p","kind":"plan.ended","subject":"s"}],
+                                     "unread_count":2,"older_count":0,"has_older":false}
+                                    """);
+            } else if ("/api/v1/reports/read".equals(request.target())) {
+                response.send(204, null, "");
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        int code = execute("reports", "read", "--all");
+
+        assertAll(
+                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertTrue(out.toString().contains("2 reports marked read."), out.toString()));
     }
 
     @Test

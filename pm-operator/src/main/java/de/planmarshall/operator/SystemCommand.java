@@ -23,7 +23,6 @@ import org.jline.terminal.Terminal;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.http.HttpRequest;
-import de.planmarshall.api.http.SseEvent;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.runtime.RuntimeRecord;
 import de.planmarshall.api.runtime.RuntimeUnavailableException;
@@ -103,10 +102,12 @@ public final class SystemCommand implements Callable<Integer> {
             }
         }
 
+        if (watch) {
+            // A watch that cannot open its stream is a refusal, never the line of a stopped runtime
+            // with exit 0: the operator asked to be told when something changes.
+            return followSystem(out);
+        }
         try {
-            if (watch) {
-                return followSystem(out);
-            }
             return printSystem(out);
         } catch (RuntimeUnavailableException _) {
             return printNotRunning(out);
@@ -114,29 +115,16 @@ public final class SystemCommand implements Callable<Integer> {
     }
 
     /**
-     * Prints the view and prints it again on each {@code system.update} event of the runtime's
-     * stream, as {@code status --watch} does ({@code 25-system.adoc#commands}).
+     * Prints the view and prints it again on each event of the runtime's stream that changes its
+     * figures, as {@code status --watch} does ({@code 25-system.adoc#commands}).
      *
      * @param out the verb's output
      * @return the exit code
+     * @throws OperatorRefusedException when the stream cannot be opened
      */
     private int followSystem(PrintWriter out) throws IOException {
-        printSystem(out);
-        try (var exchange = context.runtime(false).open(HttpRequest.get("/api/v1/events"))) {
-            if (exchange.status() != 200 || !exchange.isEventStream()) {
-                return 0;
-            }
-            var events = exchange.events();
-            SseEvent event;
-            while ((event = events.next()) != null) {
-                if ("system.update".equals(event.event())) {
-                    printSystem(out);
-                }
-            }
-        } catch (IOException _) {
-            // the stream ended or could not be opened; the printed view stands
-        }
-        return 0;
+        return PrintedWatch.follow(context, out, "system --watch", PrintedWatch::changesSystem,
+                            () -> printSystem(out));
     }
 
     /**
@@ -279,7 +267,8 @@ public final class SystemCommand implements Callable<Integer> {
             out.println(style.paint(lifecycleRole, lifecycle));
         }
         out.println(style.paint(Style.Role.PLACE, MessageCatalogue.format(locale, "system.view.title", Map.of())));
-        for (var figure : SystemView.root(snapshot, locale, snapshot.window(), by)) {
+        var figures = SystemView.root(snapshot, locale, snapshot.window(), by, text -> AsciiOutput.cells(out, text));
+        for (var figure : figures) {
             printFigure(out, snapshot, figure, locale, style);
         }
         out.println(style.paint(Style.Role.MUTED, footer(snapshot)));
@@ -303,8 +292,9 @@ public final class SystemCommand implements Callable<Integer> {
         };
         var effectiveBy = by != null ? by : SystemView.GROUP_MODEL;
         var nextBy = SystemView.GROUP_ROLE.equals(effectiveBy) ? SystemView.GROUP_MODEL : SystemView.GROUP_ROLE;
-        return "plans" + Glyphs.SEP + "cleanup" + Glyphs.SEP + "system --window " + nextWindow.value()
-                            + Glyphs.SEP + "system --by " + nextBy;
+        return MessageCatalogue.format(context.clientEnvironment().locale(), "operator.system.follow",
+                            Map.of("commands", "plans" + Glyphs.SEP + "cleanup" + Glyphs.SEP + "system --window "
+                                                + nextWindow.value() + Glyphs.SEP + "system --by " + nextBy));
     }
 
     private static void printFigure(PrintWriter out, SystemSnapshot snapshot, SystemView.Figure figure,

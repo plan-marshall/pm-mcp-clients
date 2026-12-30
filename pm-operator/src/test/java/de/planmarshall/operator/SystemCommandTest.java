@@ -14,6 +14,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import de.cuioss.test.generator.Generators;
+import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
@@ -39,6 +41,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+@EnableGeneratorController
 @DisplayName("SystemCommand")
 class SystemCommandTest {
 
@@ -233,6 +236,68 @@ class SystemCommandTest {
                             () -> assertTrue(footer.contains("system --by model"), footer),
                             () -> assertFalse(footer.contains("system --window today"), footer),
                             () -> assertFalse(footer.contains("system --by role"), footer));
+    }
+
+    @Test
+    @DisplayName("the last line is introduced, and the calls of the models stand right-aligned in one column (CR2-047)")
+    void footerIsIntroducedAndModelRowsAlign() throws Exception {
+        PmOperatorTest.writeLiveRecord(fixture);
+        var jsonText = JsonTree.write(sampleSnapshot().toMap());
+        fixture.start((request, response) -> {
+            if (request.target().startsWith("/api/v1/system")) {
+                response.json(200, jsonText);
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        int code = execute("system");
+        var lines = out.toString().lines().map(TestText::plain).filter(line -> !line.isBlank()).toList();
+        var modelRows = lines.stream().filter(line -> line.contains(" calls   tokens")).toList();
+        var offsets = modelRows.stream().map(line -> line.indexOf(" calls   tokens")).distinct().toList();
+
+        assertAll(
+                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertTrue(lines.getLast().startsWith("\u2192 more: plans \u00b7 cleanup"), lines.getLast()),
+                            () -> assertTrue(modelRows.size() >= 2, out.toString()),
+                            () -> assertEquals(1, offsets.size(), "the calls end in one column: " + modelRows));
+    }
+
+    @Test
+    @DisplayName("in ASCII a model's label is measured as it is written: a wide character that becomes ? moves no"
+                        + " later cell (CR2-044)")
+    void modelRowsAlignInAscii() throws Exception {
+        PmOperatorTest.writeLiveRecord(fixture);
+        var base = sampleSnapshot();
+        var wide = "claude:" + Generators.letterStrings(4, 8).next() + "\u6a21";
+        var narrow = "codex:" + Generators.letterStrings(4, 8).next();
+        var models = List.of(
+                            new ModelMetric(wide, "planner", 42, 2020000L, 1900000L, 120000L, 0, 1, false, 0),
+                            new ModelMetric(narrow, "implementer", 118, 3610000L, 3200000L, 410000L, 0, 0, false, 0));
+        var jsonText = JsonTree.write(new SystemSnapshot(base.runtime(), base.work(), base.workers(), base.jobs(),
+                            models, base.cleanup(), base.window(), base.project()).toMap());
+        fixture.start((request, response) -> {
+            if (request.target().startsWith("/api/v1/system")) {
+                response.json(200, jsonText);
+            } else {
+                response.send(404, null, "");
+            }
+        });
+        var env = new HashMap<>(fixture.environment());
+        env.put("TERM", "dumb");
+        env.put("LANG", "C");
+
+        int code = PmOperator.execute(new OperatorContext(env, tempDir, true), new PrintWriter(out),
+                            new PrintWriter(err), "system");
+        var modelRows = out.toString().lines().map(TestText::plain).filter(line -> line.contains(" calls   tokens"))
+                            .toList();
+        var offsets = modelRows.stream().map(line -> line.indexOf(" calls   tokens")).distinct().toList();
+
+        assertAll(
+                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertEquals(2, modelRows.size(), out.toString()),
+                            () -> assertTrue(modelRows.getFirst().contains("?"), modelRows.getFirst()),
+                            () -> assertEquals(1, offsets.size(), "the calls end in one column: " + modelRows));
     }
 
     @Test
