@@ -52,6 +52,8 @@ import de.planmarshall.api.time.OpenWait;
  *                           {@code null} when the runtime sends none
  * @param openWait           the short form of the plan's first open wait ({@code wait}: its group, its reason
  *                           and its start; PM-WF-14), or {@code null} while nothing waits
+ * @param unmeasured         whether the plan's state waits for something no writer recorded
+ *                           ({@code unmeasured: true}), which tells such a plan from one that works
  */
 public record ActivePlanSummary(
         String planId,
@@ -74,10 +76,12 @@ public record ActivePlanSummary(
         @Nullable QueuedRevision queuedRevision,
         @Nullable IdentityMark epicMark,
         @Nullable Instant stateEnteredAt,
-        @Nullable OpenWait openWait
+        @Nullable OpenWait openWait,
+        boolean unmeasured
 ) {
     private static final String QUEUED_REVISION = "queued_revision";
     private static final String STATE_ENTERED_AT = "state_entered_at";
+    private static final String FIELD_UNMEASURED = "unmeasured";
     private static final String WAIT = "wait";
     private static final String TYPE = "ActivePlanSummary";
 
@@ -143,6 +147,9 @@ public record ActivePlanSummary(
         }
         if (openWait != null) {
             map.put(WAIT, openWait.shortForm().toMap());
+        }
+        if (unmeasured) {
+            map.put(FIELD_UNMEASURED, true);
         }
         return map;
     }
@@ -218,7 +225,8 @@ public record ActivePlanSummary(
                 queuedRevision,
                 IdentityMark.fromValue(map.get(IdentityMark.EPIC_MEMBER)),
                 stateEnteredAtOf(map),
-                waitMap.isPresent() ? OpenWait.fromMap(waitMap.get()).shortForm() : null
+                waitMap.isPresent() ? OpenWait.fromMap(waitMap.get()).shortForm() : null,
+                unmeasuredOf(map)
         );
     }
 
@@ -226,6 +234,22 @@ public record ActivePlanSummary(
     static @Nullable String firstString(Map<String, Object> map, String current, String legacy) {
         var value = JsonTree.string(map, current);
         return value != null ? value : JsonTree.string(map, legacy);
+    }
+
+    /**
+     * @param map the row
+     * @return whether the row says that the plan waits for something nobody recorded
+     * @throws JsonFormatException if the member is no boolean
+     */
+    private static boolean unmeasuredOf(Map<String, Object> map) throws JsonFormatException {
+        var value = map.get(FIELD_UNMEASURED);
+        if (value == null) {
+            return false;
+        }
+        if (!(value instanceof Boolean flag)) {
+            throw new JsonFormatException("Member " + FIELD_UNMEASURED + " must be true or false in ActivePlanSummary");
+        }
+        return flag;
     }
 
     private static @Nullable Integer optInt(Map<String, Object> map, String key) {

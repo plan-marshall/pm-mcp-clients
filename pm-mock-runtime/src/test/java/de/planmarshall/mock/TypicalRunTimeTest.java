@@ -33,6 +33,7 @@ import static de.planmarshall.mock.TypicalRunAnswers.text;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Duration;
@@ -104,7 +105,7 @@ class TypicalRunTimeTest {
     private static final Map<String, Members> MEMBERS = Map.of(
             TIME, new Members(Set.of(STARTED_AT, AS_OF, TOTAL, SPLIT, REASONS, PHASES),
                     Set.of("ended_at", "now", UNMEASURED)),
-            "now", new Members(Set.of("node_id", "entered_at", "waits"), Set.of()),
+            "now", new Members(Set.of("node_id", "entered_at", "waits"), Set.of("unmeasured")),
             "waits", new Members(Set.of("group", REASON, "since"), Set.of("expected_seconds", "last_change", SUBJECT, "usage_limit")),
             SUBJECT, new Members(Set.of("kind", "address"), Set.of("label")),
             "usage_limit", new Members(Set.of("harness", "resets_at", "text"), Set.of()),
@@ -358,17 +359,23 @@ class TypicalRunTimeTest {
         }
 
         @Test
-        @DisplayName("A wait that is open is known without a record, the ones before it are not")
-        void openWaitIsKnown() {
-            var time = served(TODAY_RUNNING).time(PLAN);
-            var checks = openWaits(time).getFirst();
+        @DisplayName("A wait nobody records is named by no wait: the state and the row say unmeasured")
+        void openWaitWithoutARecord() {
+            var answers = served(TODAY_RUNNING);
+            var time = answers.time(PLAN);
+            var row = answers.rows().get(PLAN);
             var parts = split(time);
 
             assertAll(
-                    () -> assertEquals("ci", text(checks, REASON)),
-                    () -> assertEquals(age(time, checks), parts.get(EXTERNAL)),
+                    () -> assertEquals(List.of(), openWaits(time)),
+                    () -> assertEquals(Boolean.TRUE, child(time, "now").get(UNMEASURED)),
+                    () -> assertEquals(Boolean.TRUE, row.get(UNMEASURED), "the row tells it from a plan that works"),
+                    () -> assertFalse(row.containsKey("wait")),
+                    () -> assertNull(parts.get(EXTERNAL), "the checks that run now count for no part: " + parts),
                     () -> assertTrue(parts.getOrDefault(UNMEASURED, Duration.ZERO).toHours() >= 2,
-                            "the checks before: " + parts));
+                            "the checks before and those of now: " + parts),
+                    () -> assertFalse(served("finalize.concurrent-wait").rows().get(PLAN).containsKey(UNMEASURED),
+                            "where the wait for the checks has a record, the row names the wait instead"));
         }
 
         @Test

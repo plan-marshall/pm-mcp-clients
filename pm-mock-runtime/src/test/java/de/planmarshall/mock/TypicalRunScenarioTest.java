@@ -321,7 +321,9 @@ class TypicalRunScenarioTest {
                 () -> assertEquals("handed_back", outcomeOf("ended.handed-back")),
                 () -> assertTrue(ordinary.getOrDefault(UNMEASURED, Duration.ZERO).toHours() >= 3,
                         "not measured: " + ordinary),
-                () -> assertEquals(external, openGroups("time.unmeasured-running")));
+                () -> assertEquals(List.of(), openGroups("time.unmeasured-running"), "no wait names what nobody recorded"),
+                () -> assertEquals(Boolean.TRUE,
+                        child(served("time.unmeasured-running").time(PLAN), NOW).get(UNMEASURED)));
     }
 
     /** A check that never fails proves nothing: each one is shown a fault planted into the served answers. */
