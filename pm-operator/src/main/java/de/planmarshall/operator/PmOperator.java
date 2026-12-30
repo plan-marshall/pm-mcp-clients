@@ -227,6 +227,11 @@ public final class PmOperator implements Callable<Integer> {
      *         accepts for a boolean option ({@code --json}, {@code --json=true},
      *         {@code --json=FALSE}); the last spelling wins, as it does for picocli
      */
+    static boolean machineReadable(OperatorContext context, String... args) {
+        // The stub of the red test: the context is not read yet.
+        return context != null && machineReadable(args);
+    }
+
     static boolean machineReadable(String... args) {
         var machineReadable = false;
         for (var arg : args) {
