@@ -14,6 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -37,6 +38,7 @@ import de.cuioss.test.generator.junit.EnableGeneratorController;
 import de.cuioss.test.juli.LogAsserts;
 import de.cuioss.test.juli.TestLogLevel;
 import de.cuioss.test.juli.junit5.EnableTestLogger;
+import de.planmarshall.api.chat.ChatOrigin;
 import de.planmarshall.api.chat.ChatProposal;
 import de.planmarshall.api.chat.ChatProposalEvent;
 import de.planmarshall.api.chat.ChatResource;
@@ -223,7 +225,8 @@ class ChatProposalsTest {
         void rows() throws Exception {
             var routes = ChatRoutes.epic(EPIC_ID);
             try (var runtime = ordered(CHAT_STATE)) {
-                assertEquals(ChatScopeKind.EPIC, openChat(runtime, routes).scope());
+                var chat = openChat(runtime, routes);
+                assertEquals(ChatScopeKind.EPIC, chat.scope());
                 var proposal = proposeAt(runtime, routes, 2, ProposalKind.ROWS);
                 var before = decomposition(runtime);
 
@@ -245,6 +248,12 @@ class ChatProposalsTest {
                                 < indexOfPlan(Objects.requireNonNull(updatedPlans), "relay-token-rotation")),
                         () -> assertEquals(StagedPlanRecord.STATUS_CHANGED,
                                 Objects.requireNonNull(after.plan("relay-token-rotation")).status()));
+                assertAll("the rows the chat changed record the chat and the turn of the proposal, the others none",
+                        () -> assertEquals(new ChatOrigin(chat.id(), proposal.turnId()),
+                                Objects.requireNonNull(after.plan("relay-token-rotation")).origin()),
+                        () -> assertEquals(new ChatOrigin(chat.id(), proposal.turnId()),
+                                Objects.requireNonNull(after.plan("relay-cursor-order")).origin()),
+                        () -> assertNull(Objects.requireNonNull(after.plan("relay-reconnect-backoff")).origin()));
                 assertRefusedTwice(runtime, routes, proposal);
             }
         }
@@ -286,7 +295,11 @@ class ChatProposalsTest {
                         () -> assertEquals(ProposalState.APPLIED, Objects.requireNonNull(accepted.proposal()).state()),
                         () -> assertEquals(before.revision() + 1, after.revision()),
                         () -> assertEquals(before.workstreams().size() + 1, after.workstreams().size(),
-                                "splitting the workstream adds a workstream"));
+                                "splitting the workstream adds a workstream"),
+                        () -> assertEquals(List.of(new ChatOrigin(chat.id(), draft.turnId())),
+                                after.workstreams().stream().flatMap(ws -> ws.stagedPlans().stream())
+                                        .map(StagedPlanRecord::origin).filter(Objects::nonNull).distinct().toList(),
+                                "the plans the split moved record the chat and the turn of the proposal"));
             }
         }
 
@@ -385,8 +398,7 @@ class ChatProposalsTest {
                 answer(runtime, routes.accept(), proposal);
 
                 assertEquals(404, get(runtime, ENTRIES + FOLLOW_UP_ENTRY).status(), "no start was opened");
-                LogAsserts.assertSingleLogMessagePresentContaining(TestLogLevel.WARN,
-                        MockRuntimeLogMessages.WARN.CHAT_PROPOSAL_NOT_APPLIED.resolveIdentifierString());
+                assertLoggedNotApplied(ProposalKind.FOLLOW_UP);
             }
         }
 
@@ -404,8 +416,7 @@ class ChatProposalsTest {
                 answer(runtime, routes.accept(), proposal);
 
                 assertEquals(404, get(runtime, ENTRIES + FOLLOW_UP_ENTRY).status(), "no start was opened");
-                LogAsserts.assertSingleLogMessagePresentContaining(TestLogLevel.WARN,
-                        MockRuntimeLogMessages.WARN.CHAT_PROPOSAL_NOT_APPLIED.resolveIdentifierString());
+                assertLoggedNotApplied(ProposalKind.FOLLOW_UP);
             }
         }
 
@@ -420,8 +431,7 @@ class ChatProposalsTest {
                 var accepted = answer(runtime, routes.accept(), proposal);
 
                 assertEquals(ProposalState.APPLIED, Objects.requireNonNull(accepted.proposal()).state());
-                LogAsserts.assertSingleLogMessagePresentContaining(TestLogLevel.WARN,
-                        MockRuntimeLogMessages.WARN.CHAT_PROPOSAL_NOT_APPLIED.resolveIdentifierString());
+                assertLoggedNotApplied(ProposalKind.ROWS);
             }
         }
 
@@ -438,8 +448,7 @@ class ChatProposalsTest {
                 answer(runtime, routes.accept(), proposal);
 
                 assertEquals(before, descriptions(runtime), "the blank description replaced nothing");
-                LogAsserts.assertSingleLogMessagePresentContaining(TestLogLevel.WARN,
-                        MockRuntimeLogMessages.WARN.CHAT_PROPOSAL_NOT_APPLIED.resolveIdentifierString());
+                assertLoggedNotApplied(ProposalKind.DESCRIPTION);
             }
         }
 
@@ -455,8 +464,7 @@ class ChatProposalsTest {
                 answer(runtime, routes.accept(), proposal);
 
                 assertEquals(before, decomposition(runtime), "the blank rows after changed nothing");
-                LogAsserts.assertSingleLogMessagePresentContaining(TestLogLevel.WARN,
-                        MockRuntimeLogMessages.WARN.CHAT_PROPOSAL_NOT_APPLIED.resolveIdentifierString());
+                assertLoggedNotApplied(ProposalKind.ROWS);
             }
         }
 
@@ -473,8 +481,7 @@ class ChatProposalsTest {
                 answer(runtime, routes.accept(), proposal);
 
                 assertEquals(before, decomposition(runtime), "locked row target changed nothing");
-                LogAsserts.assertSingleLogMessagePresentContaining(TestLogLevel.WARN,
-                        MockRuntimeLogMessages.WARN.CHAT_PROPOSAL_NOT_APPLIED.resolveIdentifierString());
+                assertLoggedNotApplied(ProposalKind.ROWS);
             }
         }
 
@@ -491,8 +498,7 @@ class ChatProposalsTest {
                 answer(runtime, routes.accept(), proposal);
 
                 assertEquals(before, decomposition(runtime), "unknown plan ID list fell back to no open row");
-                LogAsserts.assertSingleLogMessagePresentContaining(TestLogLevel.WARN,
-                        MockRuntimeLogMessages.WARN.CHAT_PROPOSAL_NOT_APPLIED.resolveIdentifierString());
+                assertLoggedNotApplied(ProposalKind.ROWS);
             }
             try (var runtime = MockRuntime.start(MockRuntimeConfig.builder()
                          .initialScenario(withEpicRowsProposal("missing, unknown", false))
@@ -985,5 +991,15 @@ class ChatProposalsTest {
                 .open(HttpRequest.get(path).withHeader(AUTH_HEADER, "Bearer " + runtime.token()));
         assertTrue(exchange.isEventStream(), path);
         return exchange;
+    }
+
+    /**
+     * The classes of this module run at the same time and share the recorded log, so the line is told
+     * by the kind of its proposal from the same record another class logs meanwhile.
+     */
+    private static void assertLoggedNotApplied(ProposalKind kind) {
+        LogAsserts.assertSingleLogMessagePresentContaining(TestLogLevel.WARN,
+                MockRuntimeLogMessages.WARN.CHAT_PROPOSAL_NOT_APPLIED.resolveIdentifierString() + ": The applied "
+                        + kind.wireValue() + " proposal");
     }
 }

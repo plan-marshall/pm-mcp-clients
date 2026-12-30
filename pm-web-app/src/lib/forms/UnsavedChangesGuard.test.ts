@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/svelte';
 import type * as AppNavigation from '$app/navigation';
 import UnsavedChangesGuard from './UnsavedChangesGuard.svelte';
+import { passesLeaveGuards } from './index';
 
 /** The navigation SvelteKit hands a `beforeNavigate` callback. */
 type BeforeNavigate = Parameters<Parameters<typeof AppNavigation.beforeNavigate>[0]>[0];
@@ -158,7 +159,7 @@ describe('UnsavedChangesGuard', () => {
     await screen.findByRole('dialog');
 
     const elsewhere = new URL('http://localhost/settings');
-    const further = navigationTo('popstate', elsewhere);
+    const further = navigationTo('link', elsewhere);
     navigate(further);
     expect(further.cancel).toHaveBeenCalledOnce();
 
@@ -263,5 +264,82 @@ describe('UnsavedChangesGuard', () => {
     const unload = new Event('beforeunload', { cancelable: true });
     window.dispatchEvent(unload);
     expect(unload.defaultPrevented).toBe(false);
+  });
+
+  it("does not cancel the browser's Back or Forward: the shell adopts their address whatever is answered", async () => {
+    render(UnsavedChangesGuard, { props: { dirty: true } });
+    const back = navigationTo('popstate', TARGET);
+
+    navigate(back);
+
+    expect(back.cancel).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    // A link is still asked afterwards.
+    const link = navigationTo('link', TARGET);
+    navigate(link);
+    expect(link.cancel).toHaveBeenCalledOnce();
+  });
+
+  describe("the app's own route changes, which no navigation of SvelteKit carries", () => {
+    it('holds the change back, asks through the dialog and repeats it once on Leave', async () => {
+      render(UnsavedChangesGuard, { props: { dirty: true } });
+      const change = vi.fn();
+
+      expect(passesLeaveGuards(change)).toBe(false);
+
+      expect(await screen.findByTestId('unsaved-changes-dialog')).toBeInTheDocument();
+      // A further change while the question is on screen is held back and asks nothing new.
+      expect(passesLeaveGuards(vi.fn())).toBe(false);
+      expect(screen.getAllByRole('dialog')).toHaveLength(1);
+
+      await fireEvent.click(screen.getByTestId('confirm-dialog-confirm'));
+
+      await waitFor(() => expect(change).toHaveBeenCalledOnce());
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(navigation.goto).not.toHaveBeenCalled();
+    });
+
+    it('keeps the page on Stay and asks again at the next change', async () => {
+      render(UnsavedChangesGuard, { props: { dirty: true } });
+      const change = vi.fn();
+      passesLeaveGuards(change);
+
+      await fireEvent.click(await screen.findByTestId('confirm-dialog-cancel'));
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(change).not.toHaveBeenCalled();
+      expect(passesLeaveGuards(change)).toBe(false);
+      expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    });
+
+    it('leaves no question behind when it is unmounted while asking: the held change is dropped, the next passes', async () => {
+      const { unmount } = render(UnsavedChangesGuard, { props: { dirty: true } });
+      const held = vi.fn();
+      expect(passesLeaveGuards(held)).toBe(false);
+      await screen.findByTestId('unsaved-changes-dialog');
+      const settled = vi.fn();
+      navigation.goto.mockImplementation(() => Promise.resolve());
+
+      unmount();
+      await Promise.resolve();
+      await Promise.resolve();
+
+      // Nobody chose to leave: the held change does not happen by itself.
+      expect(held).not.toHaveBeenCalled();
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(passesLeaveGuards(settled)).toBe(true);
+      expect(settled).not.toHaveBeenCalled();
+    });
+
+    it('lets the change pass on a clean form and once the guard is gone', () => {
+      const { unmount } = render(UnsavedChangesGuard, { props: { dirty: false } });
+      expect(passesLeaveGuards(vi.fn())).toBe(true);
+      unmount();
+
+      const gone = render(UnsavedChangesGuard, { props: { dirty: true } });
+      gone.unmount();
+
+      expect(passesLeaveGuards(vi.fn())).toBe(true);
+    });
   });
 });
