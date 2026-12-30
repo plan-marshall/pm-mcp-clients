@@ -437,7 +437,7 @@ class FixtureConsistencyTest {
                 assertEquals("project_not_enrolled", JsonTree.string(detail, "error"));
                 assertNull(detail.get("plans"), "a project that is gone lists no rows");
                 assertTrue(listedProjects(engine).stream()
-                        .noneMatch(project -> id.equals(JsonTree.string(project, "project_id"))),
+                                .noneMatch(project -> id.equals(JsonTree.string(project, "project_id"))),
                         id + " is still listed");
             }
         }
@@ -462,7 +462,7 @@ class FixtureConsistencyTest {
                 assertAll(
                         () -> assertEquals(before + 1, rows.size(), "the started epic is one more row"),
                         () -> assertTrue(rows.stream().map(JsonTree::asObject)
-                                .anyMatch(row -> row != null && title.equals(JsonTree.string(row, "title"))),
+                                        .anyMatch(row -> row != null && title.equals(JsonTree.string(row, "title"))),
                                 "the row carries the title the epic was started under"),
                         () -> assertEquals(rows.size(), JsonTree.integer(detail, "active_epics_count"),
                                 "the count of the project's own resource"),
