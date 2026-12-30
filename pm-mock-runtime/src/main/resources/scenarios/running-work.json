@@ -5,6 +5,51 @@
   "start": "running_work.active",
   "pairing_code": "KXQB-MRTN",
   "routes": {
+    "GET /api/v1/roles": {
+      "representation": {
+        "roles": [
+          {
+            "role": "implementer",
+            "display_name": "Implementer",
+            "description": "Writes the code of a task.",
+            "capabilities": [
+              "read",
+              "edit",
+              "build"
+            ],
+            "source_set": "core",
+            "class": "worker",
+            "form": "agent",
+            "harness": "claude",
+            "model": "sonnet",
+            "effort": "high",
+            "qualification_state": "qualified",
+            "start_failure_guard_held": false,
+            "usage_limit": {
+              "harness": "claude",
+              "resets_at": "2026-10-16T18:00:00Z",
+              "text": "You've hit your usage limit \u00b7 resets 6pm (UTC)"
+            }
+          },
+          {
+            "role": "reviewer",
+            "display_name": "Reviewer",
+            "description": "Reads a change and says what it found.",
+            "capabilities": [
+              "read"
+            ],
+            "source_set": "core",
+            "class": "worker",
+            "form": "agent",
+            "harness": "codex",
+            "model": "gpt-5",
+            "effort": "medium",
+            "qualification_state": "qualified",
+            "start_failure_guard_held": false
+          }
+        ]
+      }
+    },
     "GET /api/v1/status": {
       "representation": {
         "status": "ready",
@@ -93,6 +138,7 @@
           {
             "kind": "decision",
             "link": "/api/v1/plans/drop-legacy-api",
+            "title": "Which clients still call the v1 endpoints?",
             "project": {
               "id": "pm-mcp-clients",
               "title": "pm-mcp-clients"
@@ -111,6 +157,7 @@
           {
             "kind": "decision",
             "link": "/api/v1/plans/drop-legacy-api/decisions/Q-009",
+            "title": "Delete published v1 endpoints?",
             "project": {
               "id": "pm-mcp-clients",
               "title": "pm-mcp-clients"
@@ -129,6 +176,7 @@
           {
             "kind": "decision",
             "link": "/api/v1/plans/storage-v2/decisions/Q-012",
+            "title": "How should the new store be introduced?",
             "project": {
               "id": "plan-marshall",
               "title": "plan-marshall"
@@ -147,6 +195,7 @@
           {
             "kind": "decision",
             "link": "/api/v1/projects/pm-mcp-clients/workspace/decisions/Q-031",
+            "title": "Module description for generated sources",
             "project": {
               "id": "pm-mcp-clients",
               "title": "pm-mcp-clients"
@@ -157,6 +206,7 @@
           {
             "kind": "decision",
             "link": "/api/v1/epics/relay-hardening/decisions/Q-015",
+            "title": "Which reconnect ceiling?",
             "project": {
               "id": "pm-mcp-clients",
               "title": "pm-mcp-clients"
@@ -171,6 +221,7 @@
           {
             "kind": "decision",
             "link": "/api/v1/machine/decisions/Q-016",
+            "title": "Keep the desktop notification sound?",
             "since": "2026-10-16T16:02:00Z",
             "blocks": "nothing"
           },
@@ -1173,8 +1224,7 @@
           "value": 5,
           "threshold": 5
         },
-        "server_only": false,
-        "gap_count": 0
+        "server_only": false
       }
     },
     "GET /api/v1/plans/fix-relay/tasks/TASK-001/activity": {
@@ -1228,8 +1278,7 @@
             "unmapped_lines": 0
           }
         ],
-        "server_only": false,
-        "gap_count": 0
+        "server_only": false
       }
     },
     "GET /api/v1/plans/fix-relay/tasks/TASK-002/activity": {
@@ -1242,8 +1291,7 @@
         "duration_seconds": 180,
         "tokens_so_far": 18000,
         "entries": [],
-        "server_only": false,
-        "gap_count": 0
+        "server_only": false
       }
     },
     "GET /api/v1/epics/relay-hardening/process": {
@@ -1748,8 +1796,7 @@
             "unmapped_lines": 0
           }
         ],
-        "server_only": false,
-        "gap_count": 0
+        "server_only": false
       }
     },
     "GET /api/v1/plans/storage-v2/tasks/TASK-002/activity": {
@@ -1788,8 +1835,7 @@
           "signal": "agent_started",
           "action": "restart"
         },
-        "server_only": false,
-        "gap_count": 0
+        "server_only": false
       }
     },
     "GET /api/v1/plans/session-log/process": {
@@ -2022,8 +2068,7 @@
             "question_id": "Q-021"
           }
         ],
-        "server_only": false,
-        "gap_count": 0
+        "server_only": false
       }
     },
     "GET /api/v1/plans/session-log/tasks/TASK-002/activity": {
@@ -2036,8 +2081,7 @@
         "duration_seconds": 180,
         "tokens_so_far": 15000,
         "entries": [],
-        "server_only": false,
-        "gap_count": 0
+        "server_only": false
       }
     },
     "GET /api/v1/plans/session-log/tasks/TASK-003/activity": {
@@ -2166,8 +2210,7 @@
             "question_id": "Q-022"
           }
         ],
-        "server_only": false,
-        "gap_count": 0
+        "server_only": false
       }
     }
   },
@@ -2430,7 +2473,7 @@
                           ],
                           "origin": "landing of relay-reconnect (#211) · 2 days ago",
                           "trust": "trusted",
-                          "state": "open",
+                          "disposition": "open",
                           "version": "sha256:41d0febf7b63b945f579bc675bf699c97beb9de17234d48adbaf05f8b32febf9",
                           "proposal": {
                             "kind": "promote",
@@ -2446,7 +2489,7 @@
                           ],
                           "origin": "review comment of #212",
                           "trust": "untrusted",
-                          "state": "kept",
+                          "disposition": "kept",
                           "version": "sha256:0f1f5e62e0402e9005f40775a7ba46af4564bb2a19a85b5fb689a7554ded8478"
                         },
                         {
@@ -2456,7 +2499,7 @@
                           "rules": [],
                           "origin": "the plan's own review",
                           "trust": "trusted",
-                          "state": "dropped",
+                          "disposition": "dropped",
                           "version": "sha256:a82948f3faea56916b1367b076ffc9cb997a6ecd9535d74ae6c3bbbd17b36f01"
                         }
                       ],
@@ -2478,7 +2521,7 @@
                           ],
                           "origin": "the epic's review",
                           "trust": "trusted",
-                          "state": "watch",
+                          "disposition": "watch",
                           "version": "sha256:f40ffa8477ea9098c57f4b6c09241b6a0055c57fab91811625b5fc8ca9e4dab0"
                         },
                         {
@@ -2488,7 +2531,7 @@
                           "rules": [],
                           "origin": "a later review",
                           "trust": "trusted",
-                          "state": "kept",
+                          "disposition": "kept",
                           "version": "sha256:0e5017ee945ce4b76da7b8df29217fee624293b7cdb80da1b7310f31fb294508"
                         }
                       ],
@@ -3884,6 +3927,234 @@
                 "base_ref": "main",
                 "truncated": true,
                 "files_omitted": 4,
+                "commits": [
+                  {
+                    "sha": "9f3c2ab41d7e",
+                    "title": "fix: keep the cut of a list in the client",
+                    "at": "2026-10-16T13:52:00Z",
+                    "remediation": "R-2",
+                    "files": 1,
+                    "added": 2,
+                    "removed": 1
+                  },
+                  {
+                    "sha": "4d5e6f708192",
+                    "title": "test: the activity entry of a changed file",
+                    "at": "2026-10-16T13:20:00Z",
+                    "deliverable": "D-2",
+                    "files": 2,
+                    "added": 5,
+                    "removed": 0
+                  },
+                  {
+                    "sha": "1b2c3d4e5f60",
+                    "title": "feat: the event of a captured change",
+                    "at": "2026-10-16T12:41:00Z",
+                    "deliverable": "D-1",
+                    "files": 1,
+                    "added": 7,
+                    "removed": 1
+                  }
+                ],
+                "commit_changes": [
+                  {
+                    "commit": "9f3c2ab41d7e",
+                    "files": [
+                      {
+                        "path": "pm-web-app/src/lib/plan-changes.ts",
+                        "status": "modified",
+                        "added": 2,
+                        "removed": 1,
+                        "binary": false,
+                        "unplanned": true
+                      }
+                    ],
+                    "contents": [
+                      {
+                        "path": "pm-web-app/src/lib/plan-changes.ts",
+                        "hunks": [
+                          {
+                            "old_start": 1,
+                            "old_len": 1,
+                            "new_start": 1,
+                            "new_len": 2,
+                            "lines": [
+                              {
+                                "kind": "removed",
+                                "text": "export const tabs = [];"
+                              },
+                              {
+                                "kind": "added",
+                                "text": "export const tabs = ['changes'];"
+                              },
+                              {
+                                "kind": "added",
+                                "text": "// \u001b[2Jthe plan's changes, read from the runtime"
+                              }
+                            ]
+                          }
+                        ],
+                        "binary": false,
+                        "truncated": false
+                      }
+                    ]
+                  },
+                  {
+                    "commit": "4d5e6f708192",
+                    "files": [
+                      {
+                        "path": "pm-api/src/main/java/de/planmarshall/api/process/ActivityEntryKind.java",
+                        "status": "modified",
+                        "added": 3,
+                        "removed": 0,
+                        "binary": false,
+                        "unplanned": false
+                      },
+                      {
+                        "path": "pm-mock-runtime/src/main/resources/scenarios/running-work.json",
+                        "status": "modified",
+                        "added": 2,
+                        "removed": 0,
+                        "binary": false,
+                        "unplanned": true
+                      }
+                    ],
+                    "contents": [
+                      {
+                        "path": "pm-api/src/main/java/de/planmarshall/api/process/ActivityEntryKind.java",
+                        "hunks": [
+                          {
+                            "old_start": 22,
+                            "old_len": 2,
+                            "new_start": 22,
+                            "new_len": 5,
+                            "lines": [
+                              {
+                                "kind": "context",
+                                "text": "    LINK(\"link\"),"
+                              },
+                              {
+                                "kind": "context",
+                                "text": ""
+                              },
+                              {
+                                "kind": "added",
+                                "text": "    /** The harness answered a turn with another model than the launch model. */"
+                              },
+                              {
+                                "kind": "added",
+                                "text": "    MODEL_DIFFERS(\"model_differs\"),"
+                              },
+                              {
+                                "kind": "added",
+                                "text": ""
+                              }
+                            ]
+                          }
+                        ],
+                        "binary": false,
+                        "truncated": false
+                      },
+                      {
+                        "path": "pm-mock-runtime/src/main/resources/scenarios/running-work.json",
+                        "hunks": [
+                          {
+                            "old_start": 3069,
+                            "old_len": 1,
+                            "new_start": 3069,
+                            "new_len": 3,
+                            "lines": [
+                              {
+                                "kind": "context",
+                                "text": "            ],"
+                              },
+                              {
+                                "kind": "added",
+                                "text": "            \"plan_changes\": ["
+                              },
+                              {
+                                "kind": "added",
+                                "text": "              {\"plan_id\": \"fix-relay\", \"state\": \"captured\"}"
+                              }
+                            ]
+                          }
+                        ],
+                        "binary": false,
+                        "truncated": false
+                      }
+                    ]
+                  },
+                  {
+                    "commit": "1b2c3d4e5f60",
+                    "files": [
+                      {
+                        "path": "pm-api/src/main/java/de/planmarshall/api/event/EventName.java",
+                        "status": "modified",
+                        "added": 7,
+                        "removed": 1,
+                        "binary": false,
+                        "unplanned": false
+                      }
+                    ],
+                    "contents": [
+                      {
+                        "path": "pm-api/src/main/java/de/planmarshall/api/event/EventName.java",
+                        "hunks": [
+                          {
+                            "old_start": 40,
+                            "old_len": 3,
+                            "new_start": 40,
+                            "new_len": 9,
+                            "lines": [
+                              {
+                                "kind": "context",
+                                "text": "    PLAN_ENDED(\"plan.ended\"),"
+                              },
+                              {
+                                "kind": "context",
+                                "text": ""
+                              },
+                              {
+                                "kind": "removed",
+                                "text": "    // The catalogue's plan.change_captured is not a member yet."
+                              },
+                              {
+                                "kind": "added",
+                                "text": "    // The catalogue's plan.change_captured is the event of the changes package."
+                              },
+                              {
+                                "kind": "added",
+                                "text": "    PLAN_CHANGE_CAPTURED(PlanChangeCapturedEvent.EVENT_NAME),"
+                              },
+                              {
+                                "kind": "added",
+                                "text": ""
+                              },
+                              {
+                                "kind": "added",
+                                "text": "    private final String wire;"
+                              },
+                              {
+                                "kind": "added",
+                                "text": ""
+                              },
+                              {
+                                "kind": "added",
+                                "text": "    public String wire() {"
+                              },
+                              {
+                                "kind": "added",
+                                "text": "        return wire;"
+                              }
+                            ]
+                          }
+                        ],
+                        "binary": false,
+                        "truncated": false
+                      }
+                    ]
+                  }
+                ],
                 "files": [
                   {
                     "path": "doc/design/shared/\u001B[2Jplan-changes.svg",
@@ -5261,7 +5532,11 @@
               "project_id": "pm-mcp-clients"
             },
             "kind": "project",
-            "id": "pm-mcp-clients"
+            "id": "pm-mcp-clients",
+            "needs_operator": {
+              "count": 11,
+              "items": []
+            }
           },
           "mock": {
             "project_id": "pm-mcp-clients",
@@ -7294,7 +7569,8 @@
               "id": "fix-relay",
               "project_id": "pm-mcp-clients"
             },
-            "plan_id": "fix-relay"
+            "plan_id": "fix-relay",
+            "activity": "running"
           },
           "mock": {
             "task_id": "TASK-003"
@@ -7403,8 +7679,7 @@
                     "unmapped_lines": 0
                   }
                 ],
-                "server_only": false,
-                "gap_count": 0
+                "server_only": false
               }
             }
           }
@@ -9250,6 +9525,7 @@
                   {
                     "kind": "decision",
                     "link": "/api/v1/plans/drop-legacy-api",
+                    "title": "Which clients still call the v1 endpoints?",
                     "project": {
                       "id": "pm-mcp-clients",
                       "title": "pm-mcp-clients"
@@ -9268,6 +9544,7 @@
                   {
                     "kind": "decision",
                     "link": "/api/v1/plans/drop-legacy-api/decisions/Q-009",
+                    "title": "Delete published v1 endpoints?",
                     "project": {
                       "id": "pm-mcp-clients",
                       "title": "pm-mcp-clients"
@@ -9286,6 +9563,7 @@
                   {
                     "kind": "decision",
                     "link": "/api/v1/plans/storage-v2/decisions/Q-012",
+                    "title": "How should the new store be introduced?",
                     "project": {
                       "id": "plan-marshall",
                       "title": "plan-marshall"
@@ -9304,6 +9582,7 @@
                   {
                     "kind": "decision",
                     "link": "/api/v1/projects/pm-mcp-clients/workspace/decisions/Q-031",
+                    "title": "Module description for generated sources",
                     "project": {
                       "id": "pm-mcp-clients",
                       "title": "pm-mcp-clients"
@@ -9314,6 +9593,7 @@
                   {
                     "kind": "decision",
                     "link": "/api/v1/epics/relay-hardening/decisions/Q-015",
+                    "title": "Which reconnect ceiling?",
                     "project": {
                       "id": "pm-mcp-clients",
                       "title": "pm-mcp-clients"
@@ -9328,6 +9608,7 @@
                   {
                     "kind": "decision",
                     "link": "/api/v1/machine/decisions/Q-016",
+                    "title": "Keep the desktop notification sound?",
                     "since": "2026-10-16T16:02:00Z",
                     "blocks": "nothing"
                   },

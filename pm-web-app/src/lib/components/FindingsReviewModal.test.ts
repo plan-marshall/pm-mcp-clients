@@ -24,7 +24,7 @@ describe('FindingsReviewModal component', () => {
         rules: ['a fix must hold for every transport'],
         origin: 'landing of relay-reconnect (#211)',
         trust: 'trusted',
-        state: 'open',
+        disposition: 'open',
         version: 'sha256:4',
         proposal: { kind: 'promote', rationale: 'it needs a change across two modules' },
       },
@@ -35,7 +35,7 @@ describe('FindingsReviewModal component', () => {
         rules: [],
         origin: 'review comment of #212',
         trust: 'untrusted',
-        state: 'kept',
+        disposition: 'kept',
       },
     ],
   };
@@ -133,7 +133,7 @@ describe('FindingsReviewModal component', () => {
           rules: [],
           origin: 'landing of relay-reconnect (#211)',
           trust: 'trusted',
-          state: 'open',
+          disposition: 'open',
         },
         {
           item_id: 'F-0005',
@@ -142,13 +142,13 @@ describe('FindingsReviewModal component', () => {
           rules: [],
           origin: 'review comment of #212',
           trust: 'trusted',
-          state: 'open',
+          disposition: 'open',
         },
       ],
     };
     const decided: ReviewResource = {
       ...both,
-      items: [{ ...both.items[0], state: 'kept' }, both.items[1]],
+      items: [{ ...both.items[0], disposition: 'kept' }, both.items[1]],
     };
 
     const { rerender } = render(FindingsReviewModal, {
@@ -175,7 +175,7 @@ describe('FindingsReviewModal component', () => {
           rules: [],
           origin: 'review comment of #212',
           trust: 'trusted',
-          state: 'kept',
+          disposition: 'kept',
         },
         {
           item_id: 'F-0004',
@@ -184,7 +184,7 @@ describe('FindingsReviewModal component', () => {
           rules: [],
           origin: 'landing of relay-reconnect (#211)',
           trust: 'trusted',
-          state: 'open',
+          disposition: 'open',
         },
       ],
     };
@@ -386,7 +386,7 @@ describe('FindingsReviewModal component', () => {
       review: {
         ...review,
         items: [
-          { ...review.items[1], item_id: 'F-0006', statement: 'A newer finding', state: 'open' },
+          { ...review.items[1], item_id: 'F-0006', statement: 'A newer finding', disposition: 'open' },
           review.items[1],
         ],
       },
@@ -474,7 +474,7 @@ describe('FindingsReviewModal component', () => {
   it('reads a change back at the item it was asked for only, and names it in each act', async () => {
     const onAcceptReadBack = vi.fn();
     const onDiscardReadBack = vi.fn();
-    const twoOpen = { ...review, items: review.items.map((item) => ({ ...item, state: 'open' })) };
+    const twoOpen = { ...review, items: review.items.map((item) => ({ ...item, disposition: 'open' })) };
     const props = {
       epicId: 'relay-hardening',
       review: twoOpen as ReviewResource,
@@ -506,7 +506,7 @@ describe('FindingsReviewModal component', () => {
   it('keeps a read-back at its item when the review is closed and opened again, and in its register', async () => {
     const twoOpen = {
       ...review,
-      items: review.items.map((item) => ({ ...item, state: 'open' })),
+      items: review.items.map((item) => ({ ...item, disposition: 'open' })),
       read_back: { kind: 'statement', before: 'before', after: 'after' },
     } as ReviewResource;
     const props = { epicId: 'relay-hardening', review: twoOpen, open: true };
@@ -532,7 +532,7 @@ describe('FindingsReviewModal component', () => {
   });
 
   it('leaves the draft and the read-back at their item where an act on another one is refused', async () => {
-    const twoOpen = { ...drafted, items: review.items.map((item) => ({ ...item, state: 'open' })) };
+    const twoOpen = { ...drafted, items: review.items.map((item) => ({ ...item, disposition: 'open' })) };
     const props = {
       epicId: 'relay-hardening',
       review: twoOpen as ReviewResource,
@@ -698,7 +698,7 @@ describe('FindingsReviewModal component', () => {
   });
 
   it('offers the reason of a refused drop again when its item is selected again', async () => {
-    const twoOpen = { ...review, items: review.items.map((item) => ({ ...item, state: 'open' })) };
+    const twoOpen = { ...review, items: review.items.map((item) => ({ ...item, disposition: 'open' })) };
     render(FindingsReviewModal, {
       props: {
         epicId: 'relay-hardening',

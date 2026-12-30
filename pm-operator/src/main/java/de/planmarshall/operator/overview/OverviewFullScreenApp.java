@@ -87,6 +87,7 @@ import de.planmarshall.operator.actions.ActionMenus;
 import de.planmarshall.operator.actions.ActionsMenu;
 import de.planmarshall.operator.actions.WorkActionsClient;
 import de.planmarshall.operator.epicview.EpicViewLevel;
+import de.planmarshall.operator.planview.ActivityPages;
 import de.planmarshall.operator.planview.ChangesLevel;
 import de.planmarshall.operator.planview.PlanChangeSizes;
 import de.planmarshall.operator.planview.PlanCompletionLevel;
@@ -2264,7 +2265,8 @@ public final class OverviewFullScreenApp {
             if (planView != null) {
                 refreshPlanForActivity(runtime, planView, view.planId());
             }
-            var fresh = TaskActivity.fromJson(response.bodyText());
+            var fresh = ActivityPages.readFurther(TaskActivity.fromJson(response.bodyText()), activityPath(view),
+                                request -> read(runtime, request));
             var taskState = planView != null ? planView.taskStatusOf(view.taskId()) : null;
             synchronized (this) {
                 if (!isCurrentActivity(view)) {
@@ -2312,7 +2314,7 @@ public final class OverviewFullScreenApp {
     }
 
     private WorkerActivityStream openActivityStream(WorkerActivityLevel view) {
-        var path = activityPath(view) + "/events";
+        var path = ActivityPages.streamPath(activityPath(view), view.activity());
         var stream = new WorkerActivityStream(() -> context.runtime(false).open(HttpRequest.get(path)),
                             new WorkerActivityStream.Listener() {
                                 @Override
@@ -3950,7 +3952,9 @@ public final class OverviewFullScreenApp {
                     return false;
                 }
                 var activity = new WorkerActivityLevel(planId, view.planTitle(), view.nodeIdOfTask(taskId),
-                                    TaskActivity.fromJson(response.bodyText()), view.taskStatusOf(taskId), clock);
+                                    ActivityPages.readFurther(TaskActivity.fromJson(response.bodyText()), path,
+                                                        runtime::send),
+                                    view.taskStatusOf(taskId), clock);
                 var levelId = planId + "/" + taskId;
                 currentActivity.set(activity);
                 activities.put(levelId, activity);

@@ -1587,10 +1587,13 @@
     const reread = { held, again: false };
     activityReread = reread;
     try {
-      const loaded = await apiClient.getTaskActivity(pId, tId);
+      const first = await apiClient.getTaskActivity(pId, tId);
+      const loaded = hasFurtherPage(first)
+        ? await readActivityPages(pId, tId, first)
+        : { ...first, entries: readActivityEntries(first.entries) };
       if (generation !== activityLoadGeneration) return;
       activityReread = null;
-      const answered = readActivityEntries(loaded.entries);
+      const answered = loaded.entries;
       taskActivity = { ...loaded, entries: mergeHeldEntries(answered, reread.held) };
       activityReadFailed = false;
       if (reread.again || jumpsBeyond(answered, reread.held)) {
@@ -1664,6 +1667,55 @@
     taskActivity = { ...taskActivity, entries: next };
   }
 
+  /**
+   * @param page a page of a task's activity
+   * @returns the position the page ended on, or `null` where the runtime names none
+   */
+  function cursorOf(page: TaskActivity): number | null {
+    const cursor: unknown = page.next_cursor;
+    return typeof cursor === 'number' && Number.isFinite(cursor) ? cursor : null;
+  }
+
+  /**
+   * @param page a page of a task's activity
+   * @returns whether the runtime says entries follow it and names the position to ask them at
+   */
+  function hasFurtherPage(page: TaskActivity): boolean {
+    return page.has_more === true && cursorOf(page) !== null;
+  }
+
+  /**
+   * Reads the further pages of a task's activity, until the runtime says that nothing follows.
+   *
+   * The first page was asked without a position; each further one is asked at the position the
+   * page before ended on. A page that does not move that position on ends the reading, so a runtime
+   * that keeps answering "more" cannot hold the view in a loop. The first read and the stream go
+   * through the one reader of an entry: every member of an entry is untrusted, whichever way it
+   * came.
+   *
+   * @param pId the plan the task belongs to
+   * @param tId the task's id
+   * @param first the first page, as the runtime answered it
+   * @returns the activity with the entries of all its pages, in the order served, and the
+   *   position and the word about more of its last page
+   */
+  async function readActivityPages(pId: string, tId: string, first: TaskActivity): Promise<TaskActivity> {
+    let page = first;
+    const entries = readActivityEntries(page.entries);
+    let cursor = cursorOf(page);
+    while (page.has_more === true && cursor !== null) {
+      const next = await apiClient.getTaskActivity(pId, tId, cursor);
+      const moved = cursorOf(next);
+      if (moved === null || moved <= cursor) break;
+      for (const entry of readActivityEntries(next.entries)) {
+        if (!isKnownEntry(entries, entry.seq)) entries.push(entry);
+      }
+      page = next;
+      cursor = moved;
+    }
+    return { ...page, entries };
+  }
+
   async function loadTaskActivity(pId: string, tId: string) {
     const generation = ++activityLoadGeneration;
     activityReread = null;
@@ -1676,16 +1728,22 @@
 
     isLoadingActivity = true;
     try {
-      const loaded = await apiClient.getTaskActivity(pId, tId);
+      const first = await apiClient.getTaskActivity(pId, tId);
+      // A journal of one page is drawn in the turn its answer arrives; only further pages wait.
+      const loaded = hasFurtherPage(first)
+        ? await readActivityPages(pId, tId, first)
+        : { ...first, entries: readActivityEntries(first.entries) };
       if (generation !== activityLoadGeneration) return;
-      // The first read and the stream go through the one reader of an entry: every member of an
-      // entry is untrusted, whichever way it came.
-      taskActivity = { ...loaded, entries: readActivityEntries(loaded.entries) };
+      taskActivity = loaded;
       // An entry the journal took between this read and the stream's first event shows as a jump
-      // of the position, which reads the list again.
-      unsubscribeActivity = apiClient.subscribeTaskActivity(pId, tId, (event, data) =>
-        onActivityEvent(pId, tId, generation, event, data),
-      );
+      // of the position, which reads the list again. The stream opens at the position the last
+      // page ended on, so it brings what follows that page and nothing the pages already hold.
+      const onEvent = (event: string, data: unknown) => onActivityEvent(pId, tId, generation, event, data);
+      const cursor = cursorOf(loaded);
+      unsubscribeActivity =
+        cursor === null
+          ? apiClient.subscribeTaskActivity(pId, tId, onEvent)
+          : apiClient.subscribeTaskActivity(pId, tId, onEvent, undefined, cursor);
       activityReadFailed = false;
     } catch {
       if (generation === activityLoadGeneration) {
@@ -2176,10 +2234,13 @@
   /** The rows the feed draws: a result stands on the row of its call, a turn draws nothing. */
   const activityEntries = $derived(activityRows(taskActivity?.entries ?? []));
 
-  /** How many older entries gave way to the journal's bound; `0` where the wire names no count. */
+  /**
+   * How many older entries gave way to the journal's bound. The contract serves no count: the
+   * positions before the lowest one the journal still holds are the entries it dropped.
+   */
   const activityGap = $derived.by(() => {
-    const count: unknown = taskActivity?.gap_count;
-    return typeof count === 'number' && Number.isFinite(count) && count > 0 ? Math.floor(count) : 0;
+    const positions = (taskActivity?.entries ?? []).map((entry) => entry.seq).filter((seq) => seq > 0);
+    return positions.length > 0 ? Math.min(...positions) - 1 : 0;
   });
 
   /**

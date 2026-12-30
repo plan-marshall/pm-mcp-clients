@@ -16,14 +16,18 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.IOException;
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
@@ -139,6 +143,72 @@ class ReportsScenarioTest {
                 var secondData = JsonTree.asObject(JsonTree.parse(secondRes.body()));
                 assertEquals("already_read", JsonTree.string(secondData, "status"));
             }
+        }
+    }
+
+    @Test
+    @DisplayName("announces one report.read for all reports of a marking")
+    void shouldAnnounceOneEventForAllReportsOfAMarking() throws Exception {
+        try (var runtime = MockRuntime.start(StandardScenarios.REPORTS)) {
+            var client = new UnixSocketHttpClient(runtime.socketPath());
+            var auth = "Bearer " + runtime.token();
+            var shown = ReportsPage.fromJson(client.send(HttpRequest.get("/api/v1/reports")
+                    .withHeader("Authorization", auth)).bodyText()).items().stream().map(ReportItem::id).toList();
+            var count = Generators.integers(2, shown.size() - 1).next();
+            var several = shown.subList(0, count);
+            var after = shown.get(count);
+
+            try (var exchange = client.open(HttpRequest.get("/api/v1/events").withHeader("Authorization", auth))) {
+                assertTrue(exchange.isEventStream());
+                var sse = exchange.events();
+
+                var marked = client.send(HttpRequest.json("POST", "/api/v1/reports/read",
+                        ReadReportsRequest.of(several).toJson()).withHeader("Authorization", auth));
+                assertEquals(200, marked.status(), marked.bodyText());
+                // The marking after it tells where the first one's events end.
+                var next = client.send(HttpRequest.json("POST", "/api/v1/reports/" + after + "/read", "{}")
+                        .withHeader("Authorization", auth));
+                assertEquals(200, next.status(), next.bodyText());
+
+                var first = sse.next();
+                var second = sse.next();
+                assertNotNull(first);
+                assertNotNull(second);
+                assertAll(
+                        () -> assertEquals(count, ReadReportsResponse.fromJson(marked.bodyText()).markedCount()),
+                        () -> assertEquals("report.read", first.event()),
+                        () -> assertEquals(Set.copyOf(several), idsOf(first.data()), first.data()),
+                        () -> assertEquals("report.read", second.event()),
+                        () -> assertEquals(Set.of(after), idsOf(second.data()),
+                                "one event carried every report of the first marking"));
+            }
+        }
+    }
+
+    private static Set<Object> idsOf(String data) throws IOException {
+        var event = JsonTree.asObject(JsonTree.parse(data));
+        assertNotNull(event, data);
+        return event.get("report_ids") instanceof List<?> ids ? Set.copyOf(ids) : Set.of();
+    }
+
+    @ParameterizedTest(name = "{0} has no report of {1}")
+    @CsvSource({
+            "reports.empty, fix-relay",
+            "reports.completion-landed, docs-typo",
+            "reports.completion-nothing, fix-relay",
+            "reports.completion-aborted, relay-failed",
+            "reports.completion-failed, relay-aborted"})
+    @DisplayName("answers 404 for a completion report the state does not carry, though the scenario has a route for it")
+    void shouldServeOnlyTheCompletionReportsOfTheState(String state, String planId) throws Exception {
+        try (var runtime = MockRuntime.start(StandardScenarios.REPORTS_AND_SYSTEM + "#" + state)) {
+            var client = new UnixSocketHttpClient(runtime.socketPath());
+
+            var res = client.send(HttpRequest.get("/api/v1/plans/" + planId + "/completion")
+                    .withHeader("Authorization", "Bearer " + runtime.token()));
+
+            assertEquals(404, res.status(), res.bodyText());
+            assertEquals("scope_not_found",
+                    JsonTree.string(JsonTree.asObject(JsonTree.parse(res.body())), "error"));
         }
     }
 

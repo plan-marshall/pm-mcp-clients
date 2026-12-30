@@ -3229,6 +3229,7 @@
             "job_id": "cln-0012",
             "done": 7,
             "total": 12,
+            "failed": 0,
             "event": "cleanup.progress",
             "at": "2026-10-16T12:00:00Z",
             "scope": {

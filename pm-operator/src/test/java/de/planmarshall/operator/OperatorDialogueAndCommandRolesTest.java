@@ -849,15 +849,15 @@ class OperatorDialogueAndCommandRolesTest {
                                 {"review_id":"R-1","epic_id":"relay","register":"findings","state":"open",
                                  "decided":0,"total":2,"items":[
                                    {"item_id":"F-1","register":"findings","statement":"Check timeout",
-                                    "rules":["R-1"],"origin":"review","trust":"untrusted","state":"open"},
+                                    "rules":["R-1"],"origin":"review","trust":"untrusted","disposition":"open"},
                                    {"item_id":"F-2","register":"findings","statement":"Drop duplicate",
-                                    "rules":[],"origin":"review","trust":"trusted","state":"open"}]}
+                                    "rules":[],"origin":"review","trust":"trusted","disposition":"open"}]}
                                 """;
             var reviewTwo = """
                                 {"review_id":"R-1","epic_id":"relay","register":"findings","state":"open",
                                  "decided":1,"total":2,"items":[
                                    {"item_id":"F-2","register":"findings","statement":"Drop duplicate",
-                                    "rules":[],"origin":"review","trust":"trusted","state":"open"}]}
+                                    "rules":[],"origin":"review","trust":"trusted","disposition":"open"}]}
                                 """;
             var reviewDone = "{\"review_id\":\"R-1\",\"epic_id\":\"relay\",\"register\":\"findings\","
                                 + "\"state\":\"committed\",\"decided\":2,\"total\":2,\"items\":[]}";

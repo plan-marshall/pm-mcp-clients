@@ -35,6 +35,7 @@ import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -538,6 +539,28 @@ class CatalogueEventsOverHttpTest {
             assertAll(
                     () -> assertEquals(state, refusal.state()),
                     () -> assertTrue(refusal.getMessage().contains("from." + member), refusal.getMessage()));
+        }
+
+        @ParameterizedTest(name = "{0} without {2}")
+        @CsvSource(delimiter = '|', value = {
+                "runtime.draining | \"asked_by\":\"operator\",\"then\":\"exit\" | withdrawable",
+                "report.sent | \"report_id\":\"r-1\",\"from\":{\"project_id\":\"p\"} | kind",
+                "decision.changed | \"address\":\"p/Q-1\" | revision",
+                "activity.changed | \"plan_id\":\"p\" | activity"})
+        @DisplayName("with an event that lacks a member its record requires does not load: state, event and member")
+        void refusesAMissingRequiredMember(String event, String members, String missing, @TempDir Path directory)
+                throws Exception {
+            var state = "s" + Generators.letterStrings(3, 8).next().toLowerCase();
+            var file = directory.resolve("incomplete.json");
+            Files.writeString(file, scenario(state, event, members));
+
+            var refusal = assertThrows(ScenarioValidationException.class, () -> ScenarioLoader.load(file));
+
+            assertAll(
+                    () -> assertEquals(state, refusal.state()),
+                    () -> assertTrue(refusal.getMessage().contains("events[0].data"), refusal.getMessage()),
+                    () -> assertTrue(refusal.getMessage().contains(event), refusal.getMessage()),
+                    () -> assertTrue(refusal.getMessage().contains(missing), refusal.getMessage()));
         }
 
         @Test

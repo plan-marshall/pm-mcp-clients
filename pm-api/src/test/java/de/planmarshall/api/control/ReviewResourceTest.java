@@ -130,8 +130,30 @@ class ReviewResourceTest {
                 "back"), Stream.of(ReviewItemAction.values()).map(ReviewItemAction::wireValue).toList());
     }
 
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"open", "kept", "watch", "dropped", "promoted"})
+    @DisplayName("Should read an item by its disposition and write it under that name, never as state")
+    void shouldReadTheDisposition(String wire) throws Exception {
+        var item = ReviewItemResource.fromMap(Map.of("item_id", text(), "disposition", wire));
+
+        assertAll(
+                () -> assertEquals(wire, item.disposition().value()),
+                () -> assertEquals(wire, item.toMap().get("disposition")),
+                () -> assertFalse(item.toMap().containsKey("state")),
+                () -> assertEquals(item, ReviewItemResource.fromJson(item.toJson())));
+    }
+
+    @Test
+    @DisplayName("Should not read the disposition of an item from a member state")
+    void shouldNotReadState() throws Exception {
+        var item = ReviewItemResource.fromMap(Map.of("item_id", text(), "state", "kept"));
+
+        assertEquals(ReviewDisposition.OPEN, item.disposition());
+    }
+
     private static ReviewItemResource item(String id, String state) {
-        return new ReviewItemResource(id, null, text(), List.of(), text(), null, state, null, null);
+        return new ReviewItemResource(id, null, text(), List.of(), text(), null, ReviewDisposition.parse(state),
+                null, null);
     }
 
     @Test

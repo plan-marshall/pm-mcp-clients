@@ -313,6 +313,39 @@ class NeedsAndFindContractTest {
         }
 
         @Test
+        @DisplayName("carries the title of a decision, as plain text")
+        void carriesTheTitleOfADecision() throws Exception {
+            var title = Generators.nonBlankStrings().next();
+            var json = JsonTree.write(Map.of("kind", "decision", "link", "/api/v1/decisions/d-1", "blocks", "plan",
+                    "title", title));
+
+            var item = NeedsOperatorItem.fromJson(json);
+
+            assertEquals(title, item.title());
+            assertEquals(title, item.toMap().get("title"));
+            assertEquals(item, NeedsOperatorItem.fromJson(item.toJson()));
+        }
+
+        @Test
+        @DisplayName("has no title for a decision that carries none and for every other kind")
+        void hasNoTitleOtherwise() throws Exception {
+            var decision = NeedsOperatorItem.fromJson("{\"kind\":\"decision\",\"blocks\":\"plan\"}");
+            var hold = new NeedsOperatorItem(NeedsOperatorKind.HELD, null, CLIENTS, HARDENING, FIX_RELAY, null,
+                    "plan");
+
+            assertAll(() -> assertNull(decision.title()), () -> assertFalse(decision.toMap().containsKey("title")),
+                    () -> assertNull(hold.title()), () -> assertFalse(hold.toMap().containsKey("title")));
+        }
+
+        @Test
+        @DisplayName("reads a blank title as none")
+        void readsABlankTitleAsNone() throws Exception {
+            var item = NeedsOperatorItem.fromJson("{\"kind\":\"decision\",\"blocks\":\"plan\",\"title\":\" \"}");
+
+            assertNull(item.title());
+        }
+
+        @Test
         @DisplayName("names the paths of its summary, its list, and find")
         void paths() {
             assertEquals("/api/v1/machine", MachineApiPaths.MACHINE);

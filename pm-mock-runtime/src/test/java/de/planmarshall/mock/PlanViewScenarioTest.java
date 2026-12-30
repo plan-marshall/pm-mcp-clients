@@ -40,6 +40,7 @@ import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -381,6 +382,135 @@ class PlanViewScenarioTest {
                     assertEquals(List.of(), violations("stream", List.of(
                             withoutEnvelope(JsonTree.asObject(JsonTree.parse(event.data()))))));
                 }
+            }
+        }
+
+        @Test
+        @DisplayName("serves the journal a page at a time: the first page, a further one at its cursor, and the last without more")
+        void pagesTheJournal() throws Exception {
+            try (var runtime = MockRuntime.start(StandardScenarios.RUNNING_WORK)) {
+                var path = "/api/v1/plans/fix-relay/tasks/TASK-003/activity";
+                var whole = TaskActivity.fromJson(get(runtime, path).bodyText());
+                var all = whole.entries();
+                var size = Generators.integers(1, all.size() / 2 - 1).next();
+
+                var first = TaskActivity.fromJson(get(runtime, path + "?limit=" + size).bodyText());
+                var second = TaskActivity.fromJson(
+                        get(runtime, path + "?cursor=" + first.nextCursor() + "&limit=" + size).bodyText());
+                var rest = TaskActivity.fromJson(get(runtime, path + "?cursor=" + second.nextCursor()).bodyText());
+                var beyond = TaskActivity.fromJson(get(runtime, path + "?cursor=" + rest.nextCursor()).bodyText());
+
+                assertAll(
+                        () -> assertFalse(whole.hasMore(), "the journal fits the page of 200"),
+                        () -> assertEquals(Long.valueOf(all.getLast().seq()), whole.nextCursor()),
+                        () -> assertEquals(all.subList(0, size), first.entries()),
+                        () -> assertTrue(first.hasMore()),
+                        () -> assertEquals(Long.valueOf(first.entries().getLast().seq()), first.nextCursor()),
+                        () -> assertEquals(all.subList(size, 2 * size), second.entries()),
+                        () -> assertTrue(second.hasMore()),
+                        () -> assertEquals(all.subList(2 * size, all.size()), rest.entries()),
+                        () -> assertFalse(rest.hasMore()),
+                        () -> assertEquals(Long.valueOf(all.getLast().seq()), rest.nextCursor()),
+                        () -> assertEquals(whole.offTrack(), first.offTrack(), "every page carries the head of the task"),
+                        () -> assertEquals(List.of(), beyond.entries()),
+                        () -> assertFalse(beyond.hasMore()),
+                        () -> assertEquals(rest.nextCursor(), beyond.nextCursor(),
+                                "a page without an entry leaves the client where it was"));
+            }
+        }
+
+        @Test
+        @DisplayName("pages the journal of a task without a route of its own too")
+        void pagesATemplateTask() throws Exception {
+            var taskId = "TASK-" + Generators.integers(900, 999).next();
+            try (var runtime = MockRuntime.start(StandardScenarios.RUNNING_WORK)) {
+                var page = TaskActivity.fromJson(
+                        get(runtime, "/api/v1/plans/fix-relay/tasks/" + taskId + "/activity?limit=1").bodyText());
+
+                assertAll(
+                        () -> assertEquals(taskId, page.taskId()),
+                        () -> assertEquals(1, page.entries().size()),
+                        () -> assertTrue(page.hasMore()),
+                        () -> assertEquals(Long.valueOf(page.entries().getFirst().seq()), page.nextCursor()));
+            }
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @ValueSource(strings = {"limit=0", "limit=201", "limit=many", "cursor=-1", "cursor=last"})
+        @DisplayName("refuses a limit outside 1 to 200 and a cursor that is no position, and clamps neither")
+        void refusesAPageOutsideTheContract(String query) throws Exception {
+            try (var runtime = MockRuntime.start(StandardScenarios.RUNNING_WORK)) {
+                var path = "/api/v1/plans/fix-relay/tasks/TASK-003/activity";
+                var refused = get(runtime, path + "?" + query);
+
+                assertAll(
+                        () -> assertEquals(400, refused.status(), refused.bodyText()),
+                        () -> assertTrue(refused.bodyText().contains("invalid_arguments"), refused.bodyText()),
+                        () -> assertEquals(200, get(runtime, path + "?limit=200").status()),
+                        () -> assertEquals(200, get(runtime, path + "?limit=1&cursor=0").status()));
+            }
+        }
+
+        @Test
+        @DisplayName("opens the stream at the cursor of the read: every later entry of the journal under its position, then the live entry")
+        @Timeout(30)
+        void streamAtTheCursor() throws Exception {
+            try (var runtime = MockRuntime.start(StandardScenarios.RUNNING_WORK)) {
+                var client = new UnixSocketHttpClient(runtime.socketPath());
+                var path = "/api/v1/plans/fix-relay/tasks/TASK-003/activity";
+                var all = TaskActivity.fromJson(get(runtime, path).bodyText()).entries();
+                var held = Generators.integers(1, all.size() - 2).next();
+                var page = TaskActivity.fromJson(get(runtime, path + "?limit=" + held).bodyText());
+                var later = all.subList(held, all.size()).stream().map(ActivityEntry::seq).toList();
+
+                try (var exchange = client.open(HttpRequest.get(path + "/events?cursor=" + page.nextCursor())
+                             .withHeader(AUTH_HEADER, "Bearer " + runtime.token()))) {
+                    var positions = new ArrayList<Long>();
+                    var ids = new ArrayList<String>();
+                    var sent = new ArrayList<ActivityEntry>();
+                    for (int index = 0; index <= later.size(); index++) {
+                        var event = exchange.events().next();
+                        assertNotNull(event);
+                        assertEquals(ActivityEvent.EVENT_NAME, event.event());
+                        var entry = ActivityEvent.fromJson(event.data()).entry();
+                        sent.add(entry);
+                        positions.add(entry.seq());
+                        ids.add(event.id());
+                    }
+                    var expected = new ArrayList<>(later);
+                    expected.add(all.getLast().seq() + 1);
+
+                    assertAll(
+                            () -> assertEquals(expected, positions,
+                                    "nothing of the journal is lost between the read and the connect"),
+                            () -> assertEquals(expected.stream().map(String::valueOf).toList(), ids,
+                                    "the SSE id of an event is the entry's position"),
+                            () -> assertEquals(all.subList(held, all.size()), sent.subList(0, later.size()),
+                                    "the stream sends the entries the read would answer"));
+                }
+            }
+        }
+
+        @Test
+        @DisplayName("sends a client that holds the whole journal the live entry alone, and refuses a cursor that is no position")
+        @Timeout(30)
+        void streamAtTheEndOfTheJournal() throws Exception {
+            try (var runtime = MockRuntime.start(StandardScenarios.RUNNING_WORK)) {
+                var client = new UnixSocketHttpClient(runtime.socketPath());
+                var path = "/api/v1/plans/fix-relay/tasks/TASK-003/activity";
+                var last = TaskActivity.fromJson(get(runtime, path).bodyText()).nextCursor();
+
+                try (var exchange = client.open(HttpRequest.get(path + "/events?cursor=" + last)
+                             .withHeader(AUTH_HEADER, "Bearer " + runtime.token()))) {
+                    var event = exchange.events().next();
+                    assertNotNull(event);
+                    assertEquals(last + 1, ActivityEvent.fromJson(event.data()).entry().seq(),
+                            "no entry of the journal is sent again");
+                    assertEquals(String.valueOf(last + 1), event.id());
+                }
+                var refused = get(runtime, path + "/events?cursor=last");
+                assertEquals(400, refused.status(), refused.bodyText());
+                assertTrue(refused.bodyText().contains("invalid_arguments"), refused.bodyText());
             }
         }
 

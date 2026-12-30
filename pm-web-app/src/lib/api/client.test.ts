@@ -1901,6 +1901,19 @@ describe('ApiClient', () => {
       expect(signal.aborted).toBe(true);
     });
 
+    it('opens the activity stream at the position the client holds', async () => {
+      const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 200, body: sseBody('') });
+      globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+      const off = client.subscribeTaskActivity('plan-1', 'task-1', vi.fn(), undefined, 41);
+
+      await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled());
+      expect(String(fetchMock.mock.calls[0][0])).toBe(
+        'http://localhost:7420/api/v1/plans/plan-1/tasks/task-1/activity/events?cursor=41',
+      );
+      off();
+    });
+
     it('opens no activity stream without a pairing and delivers nothing for a refused one', async () => {
       // Arrange
       const fetchMock = vi.fn().mockResolvedValue({ ok: false, status: 404 });
@@ -2934,6 +2947,13 @@ describe('ApiClient routes', () => {
       (c) => c.getTaskActivity('fix', 'TASK-3'),
       'GET',
       '/api/v1/plans/fix/tasks/TASK-3/activity',
+      undefined,
+    ],
+    [
+      'getTaskActivity, a further page',
+      (c) => c.getTaskActivity('fix', 'TASK-3', 41),
+      'GET',
+      '/api/v1/plans/fix/tasks/TASK-3/activity?cursor=41',
       undefined,
     ],
     [

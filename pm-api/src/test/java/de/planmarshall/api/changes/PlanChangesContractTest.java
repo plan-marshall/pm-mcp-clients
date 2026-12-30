@@ -494,6 +494,69 @@ class PlanChangesContractTest {
     }
 
     @Nested
+    @DisplayName("By commit")
+    class ByCommit {
+
+        private static final String COMMITS = "\"commits\":[{\"sha\":\"9f3c2ab41d7e\",\"title\":\"fix: " + CONTROL_JSON
+                + "close the frame\",\"at\":\"2026-12-28T17:41:00Z\",\"remediation\":\"R-2\",\"files\":1,"
+                + "\"added\":3,\"removed\":1},{\"sha\":\"1b2c3d4e5f60\",\"title\":\"feat: the frame\","
+                + "\"deliverable\":\"D-1\",\"files\":2,\"added\":142,\"removed\":7}]";
+
+        private static final String LIST_WITH_COMMITS = LIST.substring(0, LIST.length() - 1) + "," + COMMITS + "}";
+
+        @Test
+        @DisplayName("the list names the plan's commits, newest first, each with its title, its time, what it belongs to and its size")
+        void namesTheCommits() throws IOException {
+            var captured = assertInstanceOf(PlanChangesCaptured.class, PlanChangesAnswer.fromJson(LIST_WITH_COMMITS));
+
+            assertEquals(List.of(
+                    new PlanCommit("9f3c2ab41d7e", "fix: " + CONTROL + "close the frame",
+                            java.time.Instant.parse("2026-12-28T17:41:00Z"), null, "R-2", 1, 3, 1),
+                    new PlanCommit("1b2c3d4e5f60", "feat: the frame", null, "D-1", null, 2, 142, 7)),
+                    captured.commits());
+        }
+
+        @Test
+        @DisplayName("round-trips the list with its commits literally")
+        void roundTrips() throws IOException {
+            assertEquals(LIST_WITH_COMMITS, wireJson(PlanChangesAnswer.fromJson(LIST_WITH_COMMITS)));
+        }
+
+        @Test
+        @DisplayName("reads an answer without commits as a list that names none, and writes no member for it")
+        void readsAnAnswerWithoutCommits() throws IOException {
+            var captured = assertInstanceOf(PlanChangesCaptured.class, PlanChangesAnswer.fromJson(LIST));
+
+            assertTrue(captured.commits().isEmpty());
+            assertFalse(captured.toMap().containsKey("commits"));
+        }
+
+        @Test
+        @DisplayName("refuses commits that are no array, a commit without its sha and a commit named twice")
+        void refusesMalformedCommits() {
+            var noArray = LIST.substring(0, LIST.length() - 1) + ",\"commits\":{}}";
+            var noSha = LIST.substring(0, LIST.length() - 1) + ",\"commits\":[{\"title\":\"x\"}]}";
+            var twice = LIST.substring(0, LIST.length() - 1) + ",\"commits\":[{\"sha\":\"a1\"},{\"sha\":\"a1\"}]}";
+
+            assertAll(() -> assertThrows(IOException.class, () -> PlanChangesAnswer.fromJson(noArray)),
+                    () -> assertThrows(IOException.class, () -> PlanChangesAnswer.fromJson(noSha)),
+                    () -> assertThrows(IOException.class, () -> PlanChangesAnswer.fromJson(twice)));
+        }
+
+        @Test
+        @DisplayName("both requests take the commit as a query value")
+        void routesOfACommit() {
+            var routes = PlanChangesRoutes.plan("fix-relay");
+            var sha = Generators.letterStrings(7, 12).next();
+
+            assertEquals("/api/v1/plans/fix-relay/changes?commit=" + sha, routes.list(sha));
+            assertEquals("/api/v1/plans/fix-relay/changes/file?path=pm-api%2Fsrc%2FA.java&commit=" + sha,
+                    routes.file("pm-api/src/A.java", sha));
+            assertThrows(IllegalArgumentException.class, () -> routes.list(" "));
+        }
+    }
+
+    @Nested
     @DisplayName("The routes")
     class TheRoutes {
 

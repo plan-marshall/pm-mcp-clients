@@ -62,6 +62,7 @@ import de.planmarshall.api.runtime.RuntimeClient;
 import de.planmarshall.api.start.EntryKind;
 import de.planmarshall.operator.overview.OverviewFullScreenApp;
 import de.planmarshall.operator.planview.ActivityLines;
+import de.planmarshall.operator.planview.ActivityPages;
 import de.planmarshall.operator.planview.ChangesLevel;
 import de.planmarshall.operator.planview.PlanChangeSizes;
 import de.planmarshall.operator.planview.PlanCompletionLevel;
@@ -350,7 +351,8 @@ public final class PlanCommand implements Callable<Integer> {
         var response = runtime.send(HttpRequest.get(path));
         if (response.status() == 200) {
             try {
-                var taskActivity = TaskActivity.fromJson(response.bodyText());
+                var taskActivity = ActivityPages.readFurther(TaskActivity.fromJson(response.bodyText()), path,
+                                    runtime::send);
                 var taskState = taskStateOf(runtime, planId, taskActivity.taskId());
                 printTaskActivity(out, planId, taskActivity, taskState);
                 return 0;
@@ -625,8 +627,9 @@ public final class PlanCommand implements Callable<Integer> {
                             KEY_TOKENS, tokensStr)));
 
         // The notes the full-screen level draws below its head (16-plan-view.adoc#activity).
-        if (act.gapCount() > 0) {
-            out.println("  " + MessageCatalogue.format(locale, "plan.activity.gap", Map.of(KEY_COUNT, act.gapCount())));
+        long gap = ActivityPages.gap(act);
+        if (gap > 0) {
+            out.println("  " + MessageCatalogue.format(locale, "plan.activity.gap", Map.of(KEY_COUNT, gap)));
         }
         if (act.serverOnly()) {
             out.println("  " + MessageCatalogue.format(locale, "plan.activity.server_only", Map.of()));

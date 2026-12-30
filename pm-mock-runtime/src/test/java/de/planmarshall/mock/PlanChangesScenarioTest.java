@@ -21,10 +21,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 
@@ -44,6 +46,7 @@ import de.planmarshall.api.changes.PlanChangesCaptured;
 import de.planmarshall.api.changes.PlanChangesNotCaptured;
 import de.planmarshall.api.changes.PlanChangesRoutes;
 import de.planmarshall.api.changes.PlanChangesUnavailable;
+import de.planmarshall.api.changes.PlanCommit;
 import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.http.HttpResponse;
 import de.planmarshall.api.http.UnixSocketHttpClient;
@@ -880,6 +883,199 @@ class PlanChangesScenarioTest {
                                 "the state inherits the base capture, as the loader validates it"),
                         () -> assertEquals(CAPTURED_HEAD, captured.head()));
             }
+        }
+    }
+
+    @Nested
+    @DisplayName("By commit")
+    class ByCommit {
+
+        /** The commits the fixture names for the plan, newest first. */
+        private static final List<String> COMMITS = List.of("9f3c2ab41d7e", "4d5e6f708192", "1b2c3d4e5f60");
+
+        private static final String SECOND_COMMIT = "4d5e6f708192";
+
+        private static final String KIND_FILE =
+                "pm-api/src/main/java/de/planmarshall/api/process/ActivityEntryKind.java";
+
+        @Test
+        @DisplayName("a plan with several commits names them newest first, each with what it belongs to and its size")
+        void severalCommits() throws Exception {
+            try (var runtime = MockRuntime.start(StandardScenarios.RUNNING_WORK)) {
+                var captured = assertInstanceOf(PlanChangesCaptured.class, readChanges(runtime, FIX_RELAY));
+
+                var second = captured.commits().get(1);
+                assertAll(
+                        () -> assertEquals(COMMITS, captured.commits().stream().map(PlanCommit::sha).toList()),
+                        () -> assertEquals(captured.head(), captured.commits().getFirst().sha()),
+                        () -> assertEquals("R-2", captured.commits().getFirst().remediation()),
+                        () -> assertEquals(new PlanCommit(SECOND_COMMIT, "test: the activity entry of a changed file",
+                                Instant.parse("2026-10-16T13:20:00Z"), "D-2", null, 2, 5, 0), second));
+            }
+        }
+
+        @Test
+        @DisplayName("the list of a commit answers that commit's files, which are not the whole's")
+        void aCommitsFilesDifferFromTheWholes() throws Exception {
+            try (var runtime = MockRuntime.start(StandardScenarios.RUNNING_WORK)) {
+                var whole = assertInstanceOf(PlanChangesCaptured.class, readChanges(runtime, FIX_RELAY));
+                var response = get(runtime, PlanChangesRoutes.plan(FIX_RELAY).list(SECOND_COMMIT));
+                assertEquals(200, response.status(), response.bodyText());
+                var ofCommit = assertInstanceOf(PlanChangesCaptured.class,
+                        PlanChangesAnswer.fromMap(JsonTree.asObject(JsonTree.parse(response.body()))));
+
+                assertAll(
+                        () -> assertEquals(List.of(KIND_FILE,
+                                "pm-mock-runtime/src/main/resources/scenarios/running-work.json"),
+                                ofCommit.files().stream().map(file -> file.path()).toList()),
+                        () -> assertEquals(12, whole.files().size()),
+                        () -> assertNotEquals(whole.files(), ofCommit.files()),
+                        () -> assertEquals(new ChangeSize(2, 5, 0, 1), ofCommit.totals(),
+                                "the files add up to the size the list states for the commit"),
+                        () -> assertFalse(ofCommit.truncated(), "the cut of the whole is not the commit's"),
+                        () -> assertEquals(whole.commits(), ofCommit.commits()));
+            }
+        }
+
+        @Test
+        @DisplayName("a file of a commit answers its hunks, and a file the commit did not change is refused")
+        void aFileOfACommit() throws Exception {
+            try (var runtime = MockRuntime.start(StandardScenarios.RUNNING_WORK)) {
+                var routes = PlanChangesRoutes.plan(FIX_RELAY);
+                var changed = get(runtime, routes.file(KIND_FILE, SECOND_COMMIT));
+                var untouched = get(runtime, routes.file(PLAN_CHANGES_FILE, SECOND_COMMIT));
+
+                assertEquals(200, changed.status(), changed.bodyText());
+                var file = PlanChangeFile.fromMap(JsonTree.asObject(JsonTree.parse(changed.body())));
+                assertAll(
+                        () -> assertEquals(KIND_FILE, file.path()),
+                        () -> assertFalse(file.hunks().isEmpty()),
+                        () -> assertEquals(200, get(runtime, routes.file(PLAN_CHANGES_FILE)).status(),
+                                "the whole holds the file"),
+                        () -> assertEquals(404, untouched.status(), untouched.bodyText()),
+                        () -> assertEquals("target_not_found", errorOf(untouched)));
+            }
+        }
+
+        @Test
+        @DisplayName("a plan with one commit answers the same files for the commit as for the whole")
+        void oneCommit() throws Exception {
+            var sha = Generators.letterStrings(12, 12).next().toLowerCase(Locale.ROOT);
+            try (var runtime = MockRuntime.start(StandardScenarios.RUNNING_WORK)) {
+                var broadcast = broadcastPayload(runtime, PlanChangeCapturedEvent.EVENT_NAME,
+                        announcement("drop-legacy-api", sha, new ChangeSize(1, 2, 0, 0),
+                                withItsOneCommit(oneFileCapture("drop-legacy-api"), sha)));
+                assertEquals(200, broadcast.status(), broadcast.bodyText());
+
+                var whole = assertInstanceOf(PlanChangesCaptured.class, readChanges(runtime, "drop-legacy-api"));
+                var response = get(runtime, PlanChangesRoutes.plan("drop-legacy-api").list(sha));
+                assertEquals(200, response.status(), response.bodyText());
+                var ofCommit = assertInstanceOf(PlanChangesCaptured.class,
+                        PlanChangesAnswer.fromMap(JsonTree.asObject(JsonTree.parse(response.body()))));
+                assertAll(
+                        () -> assertEquals(List.of(sha), whole.commits().stream().map(PlanCommit::sha).toList()),
+                        () -> assertEquals(whole.files(), ofCommit.files()),
+                        () -> assertEquals(200, get(runtime,
+                                PlanChangesRoutes.plan("drop-legacy-api").file("pm-api/src/A.java", sha)).status()));
+            }
+        }
+
+        @Test
+        @DisplayName("a commit a rebase replaced is none of the plan's any more, on both routes")
+        void aCommitARebaseReplaced() throws Exception {
+            var rebased = Generators.letterStrings(12, 12).next().toLowerCase(Locale.ROOT);
+            var replaced = COMMITS.getLast();
+            try (var runtime = MockRuntime.start(StandardScenarios.RUNNING_WORK)) {
+                var routes = PlanChangesRoutes.plan(FIX_RELAY);
+                assertEquals(200, get(runtime, routes.list(replaced)).status(), "before the rebase it is the plan's");
+
+                var broadcast = broadcastPayload(runtime, PlanChangeCapturedEvent.EVENT_NAME,
+                        announcement(FIX_RELAY, rebased, new ChangeSize(1, 2, 0, 0),
+                                withItsOneCommit(oneFileCapture(FIX_RELAY), rebased)));
+                assertEquals(200, broadcast.status(), broadcast.bodyText());
+
+                var list = get(runtime, routes.list(replaced));
+                var file = get(runtime, routes.file("pm-api/src/A.java", replaced));
+                assertAll(
+                        () -> assertEquals(404, list.status(), list.bodyText()),
+                        () -> assertEquals("target_not_found", errorOf(list)),
+                        () -> assertEquals(404, file.status(), file.bodyText()),
+                        () -> assertEquals("target_not_found", errorOf(file)),
+                        () -> assertEquals(200, get(runtime, routes.list(rebased)).status(),
+                                "the commit that replaced it is the plan's"));
+            }
+        }
+
+        @Test
+        @DisplayName("a commit of another plan, of a plan without a capture and of an unknown plan is refused")
+        void aCommitThatIsNotThePlans() throws Exception {
+            var unknownPlan = Generators.letterStrings(8, 12).next().toLowerCase(Locale.ROOT);
+            try (var runtime = MockRuntime.start(StandardScenarios.RUNNING_WORK)) {
+                var other = get(runtime, PlanChangesRoutes.plan("drop-legacy-api").list(SECOND_COMMIT));
+                var gone = get(runtime, PlanChangesRoutes.plan("docs-typo").list(SECOND_COMMIT));
+                var unknown = get(runtime, PlanChangesRoutes.plan(unknownPlan).list(SECOND_COMMIT));
+                var none = get(runtime, PlanChangesRoutes.plan(FIX_RELAY).list(unknownPlan));
+
+                assertAll(
+                        () -> assertEquals(404, other.status(), other.bodyText()),
+                        () -> assertEquals("target_not_found", errorOf(other)),
+                        () -> assertEquals("target_not_found", errorOf(gone)),
+                        () -> assertEquals("target_not_found", errorOf(none)),
+                        () -> assertEquals(404, unknown.status(), unknown.bodyText()),
+                        () -> assertEquals("scope_not_found", errorOf(unknown)));
+            }
+        }
+
+        @Test
+        @DisplayName("refuses a capture whose commit has no files of its own, names a commit that is not listed, or does not add up")
+        void refusesCommitsTheRoutesCannotAnswer() {
+            var sha = Generators.letterStrings(12, 12).next().toLowerCase(Locale.ROOT);
+            var withoutChanges = withItsOneCommit(oneFileCapture(FIX_RELAY), sha);
+            withoutChanges.remove("commit_changes");
+            var unlisted = withItsOneCommit(oneFileCapture(FIX_RELAY), sha);
+            unlisted.put("commits", List.of());
+            var notAddingUp = withItsOneCommit(oneFileCapture(FIX_RELAY), sha);
+            notAddingUp.put("commits", List.of(commit(sha, 1, 3, 0)));
+
+            assertAll(
+                    () -> assertDoesNotThrow(() -> ScenarioLoader.readCapture(
+                            withItsOneCommit(oneFileCapture(FIX_RELAY), sha), "test")),
+                    () -> assertTrue(assertThrows(ScenarioValidationException.class,
+                            () -> ScenarioLoader.readCapture(withoutChanges, "test")).getMessage().contains(sha)),
+                    () -> assertTrue(assertThrows(ScenarioValidationException.class,
+                            () -> ScenarioLoader.readCapture(unlisted, "test")).getMessage().contains(sha)),
+                    () -> assertTrue(assertThrows(ScenarioValidationException.class,
+                            () -> ScenarioLoader.readCapture(notAddingUp, "test")).getMessage().contains("2/3")));
+        }
+
+        /**
+         * @param capture a capture of one file, as {@link #oneFileCapture} spells it
+         * @param sha     the id of the plan's one commit
+         * @return the capture with that commit, whose files and hunks are the capture's own
+         */
+        private static Map<String, Object> withItsOneCommit(Map<String, Object> capture, String sha) {
+            var changes = new LinkedHashMap<String, Object>();
+            changes.put("commit", sha);
+            changes.put("files", capture.get("files"));
+            changes.put("contents", capture.get("contents"));
+            capture.put("head", sha);
+            capture.put("commits", List.of(commit(sha, 1, 2, 0)));
+            capture.put("commit_changes", List.of(changes));
+            return capture;
+        }
+
+        private static Map<String, Object> commit(String sha, int files, int added, int removed) {
+            var commit = new LinkedHashMap<String, Object>();
+            commit.put("sha", sha);
+            commit.put("title", "feat: the first class");
+            commit.put("files", files);
+            commit.put("added", added);
+            commit.put("removed", removed);
+            return commit;
+        }
+
+        private static String errorOf(HttpResponse response) throws IOException {
+            return JsonTree.string(JsonTree.asObject(JsonTree.parse(response.body())), "error");
         }
     }
 

@@ -93,7 +93,7 @@ class RolesCommandTest {
         return new RoleSummaryResource(role, role, role + " role", List.of("pm_wait", "pm_do"),
                             "shipped", "writer", "fresh", "claude", "opus-4.5", "high",
                             "project", "machine", "shipped",
-                            RoleQualificationState.requireWire(qualification), false);
+                            RoleQualificationState.requireWire(qualification), false, null);
     }
 
     private static RoleDetailResource detail(String role) {

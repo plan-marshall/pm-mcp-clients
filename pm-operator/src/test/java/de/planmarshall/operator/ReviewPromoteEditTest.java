@@ -121,7 +121,7 @@ class ReviewPromoteEditTest {
         return """
                             {"item_id":"F-1","register":"findings","statement":"%s",
                              "rules":["%s"],"origin":"%s",
-                             "trust":"trusted","state":"%s","version":"%s",
+                             "trust":"trusted","disposition":"%s","version":"%s",
                              "proposal":{"kind":"promote","rationale":"%s"}}"""
                             .formatted(statement, rule, origin, state, version, rationale);
     }
@@ -508,7 +508,7 @@ class ReviewPromoteEditTest {
         private String remaining(String register) {
             var items = states.keySet().stream().map(id -> """
                                 {"item_id":"%s","register":"%s","statement":"%s","rules":[],"origin":"%s",
-                                 "trust":"trusted","state":"%s"%s%s}""".formatted(id, register, statement, origin,
+                                 "trust":"trusted","disposition":"%s"%s%s}""".formatted(id, register, statement, origin,
                                 states.get(id), versions.get(id) == null ? ""
                                                     : ",\"version\":\"" + versions.get(id) + "\"", kinds.get(id) == null ? ""
                                                     : ",\"proposal\":{\"kind\":\"%s\",\"rationale\":\"%s\"}"

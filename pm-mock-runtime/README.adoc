@@ -427,6 +427,13 @@ A state is a jump target where the engine applies the operator facts it carries:
 
 A start entry a state carries can refuse its creation: with the member `create_refusal` (`{"reason": <a reason of the contract>}`) the first `create` answers with the ready step and that cause, and the next one creates the work. The state `start.create-refused` plays it.
 
+Beside the routes a scenario writes, the engine answers these from its fixtures:
+
+* *A task's activity* (`GET …/tasks/<task>/activity`) a page at a time: `cursor` is the last `seq` the client holds and `limit` the most entries of the page, 1 to 200 and 200 without one; the answer carries `next_cursor`, the `seq` of the page's last entry, and `has_more`. A `limit` outside 1 to 200 and a `cursor` that is no position are refused with `400` `invalid_arguments`, never clamped. The stream `…/activity/events` takes the same `cursor`: it sends every entry of the journal after it and then the live entry, each under its `seq` as the SSE id; without a cursor it sends the live entry alone.
+* *A plan's changes by commit*: a capture lists its `commits`, newest first, and `…/changes?commit=<sha>` and `…/changes/file?path=…&commit=<sha>` answer the files and hunks of that commit from the capture's `commit_changes` (`[{commit, files, contents}]`, a member of the fixture only, never sent). A commit that is not the plan's, one a later capture replaced among them, answers `404` `target_not_found`. `fix-relay` of `running-work` has three commits; a capture an announcement carries (`plan.change_captured` with `capture`) brings its own.
+* *The roles* (`GET /api/v1/roles` of `running-work`): `implementer` is held by a usage limit (`usage_limit` with `harness`, `resets_at` and `text`), `reviewer` by none.
+* *A plan's completion report*: a state that declares `completion_reports` says which plans have one. Another plan answers `404` there, also where the scenario has a route for its report; only a route the state itself declares answers for it.
+
 A case is a state of one of these files. `<scenario>#<state>` starts in it, and `ScenarioRegistry` resolves the case names (`status-only`, `onboarding-happy`, `web-pairing`, the onboarding harness cases, and the per-flow cases) to their states.
 
 `StandardScenarios.ALL` provides an unmodifiable list of all delivered standard scenario names.
@@ -474,10 +481,11 @@ python3 -B pm-mock-runtime/scripts/typical-run/typical_run.py
 
 A round of the landing is one attempt to land: from the start of a run of `finalize`, or from the end of a repair in the branch, to the start of the next attempt. What a round found is repaired by tasks in `execute` or in the branch itself, so a run of `finalize` can hold more than one round.
 
-The scenario serves members `pm-api` does not read yet. These stand in the contract of the local API already (link:../../plan-marshall-documentation/doc/specification/runtime-model/01-processes-and-transport.adoc#plan-time[Where the Time Went], link:../../plan-marshall-documentation/doc/specification/runtime-model/01-processes-and-transport.adoc#process-resource[The Plan's Process as a Structure], link:../../plan-marshall-documentation/doc/specification/runtime-model/01-processes-and-transport.adoc#timeline-resource[The Plan's Timeline] and link:../../plan-marshall-documentation/doc/specification/runtime-model/01-processes-and-transport.adoc#needs-operator-list[Everything That Waits]):
+The scenario serves members beside those the clients show today. These stand in the contract of the local API already (link:../../plan-marshall-documentation/doc/specification/runtime-model/01-processes-and-transport.adoc#plan-time[Where the Time Went], link:../../plan-marshall-documentation/doc/specification/runtime-model/01-processes-and-transport.adoc#process-resource[The Plan's Process as a Structure], link:../../plan-marshall-documentation/doc/specification/runtime-model/01-processes-and-transport.adoc#timeline-resource[The Plan's Timeline] and link:../../plan-marshall-documentation/doc/specification/runtime-model/01-processes-and-transport.adoc#needs-operator-list[Everything That Waits]):
 
-* `time` of a plan, of its completion report and of an epic, where it stands in the epic's `resource`. The mock serves it as the scenario writes it and checks only that it is an object. In a plan's row stands the short form of it, `state_entered_at` and `wait`, and `created_at`. The row keeps `running_since` too, the name the clients read today;
-* of a decision that waits its `title`;
+* `time` of a plan, of its completion report and of an epic, where it stands in the epic's `resource`. The records of `pm-api` read it (`PlanResource`, `PlanCompletionReport` and `EpicResource` with the records of `de.planmarshall.api.time`), so the mock serves the report's and the epic's as those records write them and keeps no copy of its own; the plan's resource is a route of the scenario. What an open wait waits for is its `subject` with `kind`, `address` and, where it has a name, `label`: the checks, the analysis and the merge queue are a `pr`, a review is its `reviewer`. In a plan's row stands the short form of it, `state_entered_at` and `wait`, and `created_at`. The row keeps `running_since` too, the name the clients read today;
+* of a decision that waits its `title`, a member of `NeedsOperatorItem`;
+* of the epic's tokens the figure of each of its plans (`tokens.plans`), which add up with the epic's own to its total;
 * of a node its first and last entry and exit times. Its `unit` stands at the parts the plan leaves out only, which keeps the file small;
 * the timeline of the large plan, its newest 60 entries. The mock answers with them for every page, so they say that there is no other. An entry stands where the thing began and names the instant it ended, as the engine orders them. A `step.firing` ends with the states of its step, where the engine ends it at the next opening of the same step.
 
@@ -664,7 +672,8 @@ Simulates asynchronous backend progress (e.g. background job finishing) by advan
 * Every link `next` must reference an existing state in `states` (no dangling links).
 * Every `auto.next` must reference an existing state in `states`.
 * Every `representation` must be a valid JSON object.
-* Every event must be one of the closed event catalogue of `pm-api` (`EventName`), and the payload of a chat event must read through its `pm-api` record.
+* Every event must be one of the closed event catalogue of `pm-api` (`EventName`), and its payload must read through the event's `pm-api` record where it has one: an event that lacks a member its record requires does not load, with the state, the event and the member named. Events without a record are held to the catalogue's members only.
+* A capture of a plan's changes that lists `commits` carries the files and contents of each of them in `commit_changes`, and the files of a commit add up to the size the list states for it.
 
 If any invariant is violated, a `ScenarioValidationException` is thrown, naming the file, state, field, and violation reason (e.g. `routes.GET /api/v1/status: route definition must be an object`).
 

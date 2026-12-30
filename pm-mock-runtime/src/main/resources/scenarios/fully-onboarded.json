@@ -812,8 +812,7 @@
           "value": 5,
           "threshold": 5
         },
-        "server_only": false,
-        "gap_count": 0
+        "server_only": false
       }
     },
     "GET /api/v1/plans/fix-relay/tasks/TASK-001/activity": {
@@ -867,8 +866,7 @@
             "unmapped_lines": 0
           }
         ],
-        "server_only": false,
-        "gap_count": 0
+        "server_only": false
       }
     },
     "GET /api/v1/plans/fix-relay/tasks/TASK-002/activity": {
@@ -881,8 +879,7 @@
         "duration_seconds": 180,
         "tokens_so_far": 18000,
         "entries": [],
-        "server_only": false,
-        "gap_count": 0
+        "server_only": false
       }
     },
     "GET /api/v1/epics/relay-hardening/process": {
@@ -1635,8 +1632,7 @@
             "unmapped_lines": 0
           }
         ],
-        "server_only": false,
-        "gap_count": 0
+        "server_only": false
       }
     },
     "GET /api/v1/plans/storage-v2/tasks/TASK-002/activity": {
@@ -1671,8 +1667,7 @@
             }
           }
         ],
-        "server_only": false,
-        "gap_count": 0
+        "server_only": false
       }
     },
     "GET /api/v1/plans/session-log/process": {
@@ -1905,8 +1900,7 @@
             "question_id": "Q-021"
           }
         ],
-        "server_only": false,
-        "gap_count": 0
+        "server_only": false
       }
     },
     "GET /api/v1/plans/session-log/tasks/TASK-002/activity": {
@@ -1919,8 +1913,7 @@
         "duration_seconds": 180,
         "tokens_so_far": 15000,
         "entries": [],
-        "server_only": false,
-        "gap_count": 0
+        "server_only": false
       }
     },
     "GET /api/v1/plans/session-log/tasks/TASK-003/activity": {
@@ -2049,8 +2042,7 @@
             "question_id": "Q-022"
           }
         ],
-        "server_only": false,
-        "gap_count": 0
+        "server_only": false
       }
     }
   },
@@ -2353,7 +2345,7 @@
                           ],
                           "origin": "landing of relay-reconnect (#211) \u00b7 2 days ago",
                           "trust": "trusted",
-                          "state": "open",
+                          "disposition": "open",
                           "version": "sha256:41d0febf7b63b945f579bc675bf699c97beb9de17234d48adbaf05f8b32febf9",
                           "proposal": {
                             "kind": "promote",
@@ -2369,7 +2361,7 @@
                           ],
                           "origin": "review comment of #212",
                           "trust": "untrusted",
-                          "state": "kept",
+                          "disposition": "kept",
                           "version": "sha256:0f1f5e62e0402e9005f40775a7ba46af4564bb2a19a85b5fb689a7554ded8478"
                         },
                         {
@@ -2379,7 +2371,7 @@
                           "rules": [],
                           "origin": "the plan's own review",
                           "trust": "trusted",
-                          "state": "dropped",
+                          "disposition": "dropped",
                           "version": "sha256:a82948f3faea56916b1367b076ffc9cb997a6ecd9535d74ae6c3bbbd17b36f01"
                         }
                       ],
@@ -2401,7 +2393,7 @@
                           ],
                           "origin": "the epic's review",
                           "trust": "trusted",
-                          "state": "watch",
+                          "disposition": "watch",
                           "version": "sha256:f40ffa8477ea9098c57f4b6c09241b6a0055c57fab91811625b5fc8ca9e4dab0"
                         },
                         {
@@ -2411,7 +2403,7 @@
                           "rules": [],
                           "origin": "a later review",
                           "trust": "trusted",
-                          "state": "kept",
+                          "disposition": "kept",
                           "version": "sha256:0e5017ee945ce4b76da7b8df29217fee624293b7cdb80da1b7310f31fb294508"
                         }
                       ],

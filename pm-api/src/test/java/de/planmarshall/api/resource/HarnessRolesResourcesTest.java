@@ -151,7 +151,7 @@ class HarnessRolesResourcesTest {
         var resource = new RoleSummaryResource("implementer", displayName, description,
                 List.of("pm_wait", "pm_do", "write"), "shipped", "writer", "fresh", "claude",
                 "opus-4.5", "high", "project", "machine", "shipped",
-                RoleQualificationState.QUALIFIED, false);
+                RoleQualificationState.QUALIFIED, false, null);
 
         assertEquals(resource, RoleSummaryResource.fromJson(resource.toJson()));
         assertEquals(resource, RoleSummaryResource.fromMap(resource.toMap()));
@@ -195,7 +195,7 @@ class HarnessRolesResourcesTest {
                 () -> assertThrows(IllegalArgumentException.class,
                         () -> new RoleSummaryResource("Implementer", null, null, List.of(), null, null,
                                 null, null, null, null, null, null, null,
-                                RoleQualificationState.QUALIFIED, false)),
+                                RoleQualificationState.QUALIFIED, false, null)),
                 () -> assertThrows(JsonFormatException.class,
                         () -> RoleSummaryResource.fromMap(Map.of("role", "judge", "qualification_state", "maybe"))),
                 () -> assertThrows(JsonFormatException.class,
@@ -235,10 +235,10 @@ class HarnessRolesResourcesTest {
     void roleSummaryList() throws Exception {
         var first = new RoleSummaryResource("implementer", null, null, List.of(),
                 "shipped", "writer", "fresh", "claude", "opus-4.5", "high",
-                "project", "machine", "shipped", RoleQualificationState.QUALIFIED, false);
+                "project", "machine", "shipped", RoleQualificationState.QUALIFIED, false, null);
         var second = new RoleSummaryResource("judge", null, null, List.of(),
                 "shipped", "read_only", "fresh", "claude", "opus-4.5", null,
-                "project", "shipped", null, RoleQualificationState.UNQUALIFIED, false);
+                "project", "shipped", null, RoleQualificationState.UNQUALIFIED, false, null);
 
         assertEquals(List.of(first, second), RoleSummaryResource.listFromJson(
                 "[" + first.toJson() + "," + second.toJson() + "]"));
@@ -491,6 +491,43 @@ class HarnessRolesResourcesTest {
             case RoleDetailResource detail -> detail.writeTo(generator);
             default -> throw new IllegalArgumentException("Not a resource: " + resource);
         }
+    }
+
+    @Test
+    @DisplayName("Should carry the usage limit that holds a role, with its reset time and the harness's own words")
+    void shouldCarryTheUsageLimitOfARole() throws IOException {
+        var words = Generators.nonBlankStrings().next() + "\u001b[2J";
+        var json = JsonTree.write(Map.of("role", "implementer", "qualification_state", "qualified",
+                "start_failure_guard_held", false, "usage_limit",
+                Map.of("harness", "claude", "resets_at", "2026-12-29T18:00:00Z", "text", words)));
+
+        var role = RoleSummaryResource.fromJson(json);
+
+        assertAll(
+                () -> assertEquals(new de.planmarshall.api.time.UsageLimit("claude",
+                        java.time.Instant.parse("2026-12-29T18:00:00Z"), words), role.usageLimit()),
+                () -> assertEquals(Map.of("harness", "claude", "resets_at", "2026-12-29T18:00:00Z", "text", words),
+                        role.toMap().get("usage_limit")),
+                () -> assertEquals(role, RoleSummaryResource.fromJson(role.toJson())));
+    }
+
+    @Test
+    @DisplayName("Should read a role that no usage limit holds, and write no member for it")
+    void shouldReadARoleWithoutAUsageLimit() throws IOException {
+        var role = RoleSummaryResource.fromJson(JsonTree.write(Map.of("role", "implementer",
+                "qualification_state", "qualified", "start_failure_guard_held", false)));
+
+        assertNull(role.usageLimit());
+        assertFalse(role.toMap().containsKey("usage_limit"));
+    }
+
+    @Test
+    @DisplayName("Should refuse a usage limit that names no reset time")
+    void shouldRefuseAUsageLimitWithoutAResetTime() {
+        var json = JsonTree.write(Map.of("role", "implementer", "qualification_state", "qualified",
+                "start_failure_guard_held", false, "usage_limit", Map.of("harness", "claude")));
+
+        assertThrows(JsonFormatException.class, () -> RoleSummaryResource.fromJson(json));
     }
 
     @FunctionalInterface
