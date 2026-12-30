@@ -130,7 +130,7 @@ class OperatorGateTest {
                                 () -> assertEquals(4, refusal.exitCode()),
                                 () -> assertEquals("operator_checks", RefusalRenderer.errorCode(refusal)),
                                 () -> assertEquals(List.of("\u2717 Operator acts are refused here: this terminal belongs to a"
-                                                    + " coding agent (CLAUDECODE is set). Run pm-operator in a terminal of your own."),
+                                                                        + " coding agent (CLAUDECODE is set). Run pm-operator in a terminal of your own."),
                                                     RefusalRenderer.linesOf("en", refusal)));
         }
 

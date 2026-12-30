@@ -657,8 +657,8 @@ public final class WebCommand implements Callable<Integer> {
             if (revoked != null) {
                 var shownLabel = label != null ? label : revoked.label();
                 out.println(OperatorStyle.done(MessageCatalogue.format(locale, "operator.devices.revoked",
-                                    Map.of(LABEL, TerminalSanitizer.sanitizeLine(shownLabel),
-                                                        "id", TerminalSanitizer.sanitizeLine(revoked.id()))),
+                                                        Map.of(LABEL, TerminalSanitizer.sanitizeLine(shownLabel),
+                                                                            "id", TerminalSanitizer.sanitizeLine(revoked.id()))),
                                     OperatorStyle.of(context)));
             } else {
                 out.println(OperatorStyle.done(MessageCatalogue.format(locale, "operator.devices.revoked_all",
