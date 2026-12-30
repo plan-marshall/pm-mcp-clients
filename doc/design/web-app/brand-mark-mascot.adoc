@@ -225,51 +225,51 @@ The poses are reviewed as one set on a sheet rendered on the real surfaces on th
 
 [cols="1,2,2,2",options="header"]
 |===
-|Pose |Made by (person or tool) |Accepted by, on |Files
+|Pose |Made by (person or tool) |Accepted by |Files
 
 |`source`
 |plan-marshall, from its own model
-|the operator, 2026-12-27
+|the operator
 |`mascot-source-full`, `mascot-source-bust`
 
 |`welcome`
 |plan-marshall, from its own model
-|the operator, 2026-12-27
+|the operator
 |`mascot-welcome-full`, `mascot-welcome-bust`
 
 |`done`
 |plan-marshall, from its own model
-|the operator, 2026-12-27
+|the operator
 |`mascot-done-full`, `mascot-done-bust`
 
 |`all-clear`
 |plan-marshall, from its own model
-|the operator, 2026-12-27
+|the operator
 |`mascot-all-clear-full`, `mascot-all-clear-bust`
 
 |`start-here`
 |plan-marshall, from its own model
-|the operator, 2026-12-27
+|the operator
 |`mascot-start-here-full`, `mascot-start-here-bust`
 
 |`searching`
 |plan-marshall, from its own model
-|the operator, 2026-12-27
+|the operator
 |`mascot-searching-full`, `mascot-searching-bust`
 
 |`access-ended`
 |plan-marshall, from its own model
-|the operator, 2026-12-27
+|the operator
 |`mascot-access-ended-full`, `mascot-access-ended-bust`
 
 |`confused`
 |plan-marshall, from its own model
-|the operator, 2026-12-27
+|the operator
 |`mascot-confused-full`, `mascot-confused-bust`
 
 |`questioning`
 |plan-marshall, from its own model
-|the operator, 2026-12-27
+|the operator
 |`mascot-questioning-full`, `mascot-questioning-bust`
 |===
 
