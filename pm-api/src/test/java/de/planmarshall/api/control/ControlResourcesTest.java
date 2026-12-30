@@ -167,7 +167,7 @@ class ControlResourcesTest {
         var decided = Generators.integers(0, total).next();
         var item = new ReviewItemResource(itemId, "findings", itemTitle,
                 List.of(rule), origin,
-                "untrusted", "open", new ReviewProposal("promote", promotion), null);
+                "untrusted", ReviewDisposition.OPEN, new ReviewProposal("promote", promotion), null);
         var review = new ReviewResource(reviewId, epicId, "findings", List.of(item), decided, total,
                 "read-back",
                 new DraftedPlan(draftedPlanId, draftedObjective,
@@ -361,6 +361,6 @@ class ControlResourcesTest {
         assertThrows(JsonFormatException.class,
                 () -> WorkRow.fromJson("{\"plan_id\":\"p\",\"deliverables\":\"x\"}"));
         assertThrows(JsonFormatException.class,
-                () -> ReviewItemResource.fromJson("{\"item_id\":\"F\",\"state\":\"fixed\"}"));
+                () -> ReviewItemResource.fromJson("{\"item_id\":\"F\",\"disposition\":\"fixed\"}"));
     }
 }

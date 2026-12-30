@@ -109,18 +109,27 @@ def staged(rows):
     return [name for name, each in rows.items() if each["status"] == "staged"]
 
 
+def token_figure(tokens):
+    """The tokens of a plan or of all plans of the epic, as the epic's resource writes a figure."""
+    return {"total": tokens["total"], "input": tokens["input"], "output": tokens["output"], "measured": True,
+            "floor": tokens["floor"], "measured_tasks": tokens["tasks_measured"],
+            "not_measured_tasks": tokens["tasks_total"] - tokens["tasks_measured"]}
+
+
 def epic_resource(plans, rows, at, deleted):
     tokens = epic_tokens(plans)
     not_measured = tokens["tasks_total"] - tokens["tasks_measured"]
-    figure = {"total": tokens["total"], "input": tokens["input"], "output": tokens["output"], "measured": True,
-              "floor": tokens["floor"], "measured_tasks": tokens["tasks_measured"], "not_measured_tasks": not_measured}
+    figure = token_figure(tokens)
     none = dict.fromkeys(("total", "input", "output", "measured_tasks", "not_measured_tasks"), 0)
     nothing = {"new": 0, "open": 0, "kept": 0}
     return {"epic_id": EPIC, "project_id": PROJECT, "display_name": PROJECT, **running_epic(plans),
             "workstreams": [{"id": ident, "name": title, "open": True, "rows": [rows[name] for name in names]}
                             for ident, title, names in WORKSTREAMS],
             "sources": ["1 document"], "landings": shipped(rows), "findings": nothing, "watches": nothing,
-            "tokens": {"total": figure, "own": figure | none | {"floor": False}, "plans": [], "not_measured": False,
+            "tokens": {"total": figure, "own": figure | none | {"floor": False},
+                       "plans": [{"plan_id": plan.run.plan_id, "figure": token_figure(plan.tokens())}
+                                 for plan in plans],
+                       "not_measured": False,
                        "not_measured_count": not_measured},
             "events": [], "time": epic_time(plans, at, deleted)}
 

@@ -247,7 +247,7 @@ final class ControlFixture implements AutoCloseable {
                                 {"review_id":"R-1","epic_id":"relay-hardening","register":"findings",
                                  "state":"open","decided":0,"total":1,"items":[
                                    {"item_id":"F-1","register":"findings","statement":"The cursor is late",
-                                    "rules":[],"origin":"landing","trust":"trusted","state":"open"}]}
+                                    "rules":[],"origin":"landing","trust":"trusted","disposition":"open"}]}
                                 """);
         } else if (path.contains("/landings/remediation.ci-failure/actions/")) {
             response.json(200, "{}");

@@ -258,7 +258,7 @@ class FixtureConsistencyTest {
                 var epic = epic(engine);
                 var review = ReviewResource.fromJson(body(engine,
                         "/api/v1/epics/relay-hardening/registers/findings"));
-                var states = review.items().stream().map(item -> item.state()).toList();
+                var states = review.items().stream().map(item -> item.disposition().value()).toList();
                 assertEquals(countOf(states, "new"), epic.findings().newCount(), "new");
                 assertEquals(countOf(states, "open"), epic.findings().open(), "open");
                 assertEquals(countOf(states, "kept"), epic.findings().kept(), "kept");
