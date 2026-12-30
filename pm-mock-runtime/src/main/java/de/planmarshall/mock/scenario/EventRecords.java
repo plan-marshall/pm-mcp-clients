@@ -13,6 +13,7 @@ import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
 
+import lombok.experimental.UtilityClass;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.chat.PlanRevisionQueuedEvent;
@@ -43,7 +44,6 @@ import de.planmarshall.api.report.ReportSentEvent;
 import de.planmarshall.api.system.CleanupDecidedEvent;
 import de.planmarshall.api.system.CleanupJobOpenedEvent;
 import de.planmarshall.api.system.RuntimeDrainingEvent;
-import lombok.experimental.UtilityClass;
 
 /**
  * The {@code pm-api} records that read an event's payload. What an event must carry is what its

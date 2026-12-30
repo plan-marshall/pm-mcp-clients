@@ -23,6 +23,7 @@ import java.io.IOException;
 import java.io.StringWriter;
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -40,6 +41,7 @@ import de.cuioss.test.generator.junit.EnableGeneratorController;
 import de.planmarshall.api.json.JsonFormatException;
 import de.planmarshall.api.json.JsonNumber;
 import de.planmarshall.api.json.JsonTree;
+import de.planmarshall.api.time.UsageLimit;
 
 @DisplayName("Harness enrolment and role resource records")
 @EnableGeneratorController
@@ -495,7 +497,7 @@ class HarnessRolesResourcesTest {
 
     @Test
     @DisplayName("Should carry the usage limit that holds a role, with its reset time and the harness's own words")
-    void shouldCarryTheUsageLimitOfARole() throws IOException {
+    void shouldCarryTheUsageLimitOfARole() throws Exception {
         var words = Generators.nonBlankStrings().next() + "\u001b[2J";
         var json = JsonTree.write(Map.of("role", "implementer", "qualification_state", "qualified",
                 "start_failure_guard_held", false, "usage_limit",
@@ -504,8 +506,8 @@ class HarnessRolesResourcesTest {
         var role = RoleSummaryResource.fromJson(json);
 
         assertAll(
-                () -> assertEquals(new de.planmarshall.api.time.UsageLimit("claude",
-                        java.time.Instant.parse("2026-12-29T18:00:00Z"), words), role.usageLimit()),
+                () -> assertEquals(new UsageLimit("claude",
+                        Instant.parse("2026-12-29T18:00:00Z"), words), role.usageLimit()),
                 () -> assertEquals(Map.of("harness", "claude", "resets_at", "2026-12-29T18:00:00Z", "text", words),
                         role.toMap().get("usage_limit")),
                 () -> assertEquals(role, RoleSummaryResource.fromJson(role.toJson())));
@@ -513,7 +515,7 @@ class HarnessRolesResourcesTest {
 
     @Test
     @DisplayName("Should read a role that no usage limit holds, and write no member for it")
-    void shouldReadARoleWithoutAUsageLimit() throws IOException {
+    void shouldReadARoleWithoutAUsageLimit() throws Exception {
         var role = RoleSummaryResource.fromJson(JsonTree.write(Map.of("role", "implementer",
                 "qualification_state", "qualified", "start_failure_guard_held", false)));
 

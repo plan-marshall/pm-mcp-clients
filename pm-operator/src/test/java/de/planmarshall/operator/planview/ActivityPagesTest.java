@@ -18,7 +18,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
-import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -58,7 +57,7 @@ class ActivityPagesTest {
 
     @Test
     @DisplayName("reads the pages that follow at the position of the page before and joins them in order")
-    void readsTheFurtherPages() throws IOException {
+    void readsTheFurtherPages() throws Exception {
         var first = TaskActivity.fromJson(page(2, true, written(1), written(2)));
         var pages = Map.of(PATH + "?cursor=2", page(4, true, written(3), written(4)),
                 PATH + "?cursor=4", page(5, false, written(5)));
@@ -79,7 +78,7 @@ class ActivityPagesTest {
 
     @Test
     @DisplayName("asks for no page after one that says nothing follows")
-    void asksNothingAfterTheLastPage() throws IOException {
+    void asksNothingAfterTheLastPage() throws Exception {
         var first = TaskActivity.fromJson(page(2, false, written(1), written(2)));
         var asked = new ArrayList<String>();
 
@@ -95,7 +94,7 @@ class ActivityPagesTest {
 
     @Test
     @DisplayName("ends the reading with a page that does not move the position on, and keeps what it held")
-    void endsWhenThePositionDoesNotMove() throws IOException {
+    void endsWhenThePositionDoesNotMove() throws Exception {
         var first = TaskActivity.fromJson(page(2, true, written(1), written(2)));
         var asked = new ArrayList<String>();
 
@@ -113,7 +112,7 @@ class ActivityPagesTest {
 
     @Test
     @DisplayName("ends the reading with a page the runtime refuses, and keeps what it held")
-    void endsWithARefusedPage() throws IOException {
+    void endsWithARefusedPage() throws Exception {
         var first = TaskActivity.fromJson(page(1, true, written(1)));
 
         var whole = ActivityPages.readFurther(first, PATH, _ -> new HttpResponse(404, null, new byte[0]));
@@ -124,7 +123,7 @@ class ActivityPagesTest {
     @ParameterizedTest(name = "first position {0}: {1} gave way")
     @CsvSource({"1, 0", "2, 1", "4, 3", "41, 40"})
     @DisplayName("counts the positions before the first entry held as the entries that gave way")
-    void countsTheGap(int firstSeq, long gap) throws IOException {
+    void countsTheGap(int firstSeq, long gap) throws Exception {
         var held = TaskActivity.fromJson(activity("", written(firstSeq), written(firstSeq + 1)));
 
         assertEquals(gap, ActivityPages.gap(held));
@@ -132,7 +131,7 @@ class ActivityPagesTest {
 
     @Test
     @DisplayName("counts no gap for a journal without an entry or without positions")
-    void countsNoGapWithoutPositions() throws IOException {
+    void countsNoGapWithoutPositions() throws Exception {
         var empty = TaskActivity.fromJson(activity(""));
         var unplaced = TaskActivity.fromJson(activity("", written(0)));
 
@@ -143,7 +142,7 @@ class ActivityPagesTest {
 
     @Test
     @DisplayName("opens the stream at the last position held, and without a position while none is known")
-    void opensTheStreamAtThePosition() throws IOException {
+    void opensTheStreamAtThePosition() throws Exception {
         var held = TaskActivity.fromJson(page(2, false, written(1), written(2)));
         var ahead = TaskActivity.fromJson(activity("", written(1), written(2), written(3)));
         var empty = TaskActivity.fromJson(activity(""));

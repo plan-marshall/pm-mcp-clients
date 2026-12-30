@@ -18,6 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
+import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 
@@ -510,25 +511,25 @@ class PlanChangesContractTest {
 
         @Test
         @DisplayName("the list names the plan's commits, newest first, each with its title, its time, what it belongs to and its size")
-        void namesTheCommits() throws IOException {
+        void namesTheCommits() throws Exception {
             var captured = assertInstanceOf(PlanChangesCaptured.class, PlanChangesAnswer.fromJson(LIST_WITH_COMMITS));
 
             assertEquals(List.of(
                     new PlanCommit("9f3c2ab41d7e", "fix: " + CONTROL + "close the frame",
-                            java.time.Instant.parse("2026-12-28T17:41:00Z"), null, "R-2", 1, 3, 1),
+                            Instant.parse("2026-12-28T17:41:00Z"), null, "R-2", 1, 3, 1),
                     new PlanCommit("1b2c3d4e5f60", "feat: the frame", null, "D-1", null, 2, 142, 7)),
                     captured.commits());
         }
 
         @Test
         @DisplayName("round-trips the list with its commits literally")
-        void roundTrips() throws IOException {
+        void roundTrips() throws Exception {
             assertEquals(LIST_WITH_COMMITS, wireJson(PlanChangesAnswer.fromJson(LIST_WITH_COMMITS)));
         }
 
         @Test
         @DisplayName("reads an answer without commits as a list that names none, and writes no member for it")
-        void readsAnAnswerWithoutCommits() throws IOException {
+        void readsAnAnswerWithoutCommits() throws Exception {
             var captured = assertInstanceOf(PlanChangesCaptured.class, PlanChangesAnswer.fromJson(LIST));
 
             assertTrue(captured.commits().isEmpty());
@@ -557,7 +558,7 @@ class PlanChangesContractTest {
                 "\"sha\":\"a1\",\"files\":-1,\"added\":0,\"removed\":0",
                 "\"sha\":\"a1\",\"files\":1,\"added\":0"})
         @DisplayName("refuses a commit with a blank sha, a time that is no instant, a negative size and a missing size")
-        void refusesAMalformedCommit(String members) throws IOException {
+        void refusesAMalformedCommit(String members) throws Exception {
             var json = "{" + members + "}";
 
             var commit = Objects.requireNonNull(JsonTree.asObject(JsonTree.parse(json)));
