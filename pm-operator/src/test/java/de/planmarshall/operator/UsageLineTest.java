@@ -127,7 +127,7 @@ class UsageLineTest {
         void takesCapitals() {
             int code = execute("status", "--by", "EPIC");
 
-            assertFalse(error().contains("is not a value"), error());
+            assertFalse(error().contains("is no value for"), error());
             assertTrue(code != 2, error());
         }
 
@@ -187,6 +187,8 @@ class UsageLineTest {
                         config unset k --machine --plan P-1     | one level
                         epic cancel ep-1 --with-plans --without-plans | --with-plans
                         find                                    | find
+                        plan P-1 --json --changes               | --json
+                        status --json --watch                   | --watch
                         """)
         @DisplayName("are refused with exit code 2 before anything is asked of the runtime")
         void refusesTheLine(String line, String named) {
@@ -263,7 +265,7 @@ class UsageLineTest {
     class Missing {
 
         @ParameterizedTest(name = "{0}")
-        @ValueSource(strings = {"lesson", "recipe", "client", "roles", "credentials", "accept-edit"})
+        @ValueSource(strings = {"lesson", "recipe", "client", "roles", "credentials", "accept-edit", "project"})
         @DisplayName("a group verb alone prints its usage on stderr and exits 2")
         void groupVerbAlone(String verb) {
             int code = execute(verb);
@@ -281,6 +283,7 @@ class UsageLineTest {
                         enrol-harness | enrol-harness needs <harness_id>.
                         reports read  | Give the report ids, or --all.
                         plan pause    | plan pause needs <planId>.
+                        status --by --json | --by needs a value.
                         """)
         @DisplayName("a missing argument is refused with exit code 2 in the catalogue's words")
         void missingArgument(String line, String expected) {
@@ -299,6 +302,7 @@ class UsageLineTest {
                         plan pause                  | plan pause braucht <planId>. \u2192 pm-operator plan pause --help zeigt die Form.
                         needs --page x              | x ist kein Wert f\u00fcr --page. \u2192 Gib eine ganze Zahl an.
                         status --by                 | --by braucht einen Wert. \u2192 pm-operator status --help zeigt die Form.
+                        status --by --json          | --by braucht einen Wert. \u2192 pm-operator status --help zeigt die Form.
                         lesson release              | lesson release braucht --lesson. \u2192 pm-operator lesson release --help zeigt die Form.
                         status --by epci            | epci ist kein Wert f\u00fcr --by. \u2192 Verwende eines von: plan, epic.
                         status --watch --watch      | --watch ist zweimal angegeben. \u2192 pm-operator status --help zeigt, was es nimmt.

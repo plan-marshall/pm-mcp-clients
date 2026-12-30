@@ -220,6 +220,21 @@ class OperatorD7FindingsTest {
     }
 
     @Test
+    @DisplayName("--no-input of a refused line is read as --json is: not behind --, and by its value (R2-N4)")
+    void noInputIsReadAsJsonIs() {
+        var context = context();
+        var bogus = "--" + Generators.letterStrings(4, 8).next();
+
+        assertAll(
+                            () -> assertTrue(PmOperator.noInput(context, "plan", "add", bogus, "--no-input")),
+                            () -> assertFalse(PmOperator.noInput(context, "plan", "add", bogus, "--", "--no-input"),
+                                                "what stands behind -- is data"),
+                            () -> assertFalse(PmOperator.noInput(context, "plan", "add", bogus, "--no-input=false")),
+                            () -> assertFalse(PmOperator.noInput(context, "plan", "add", "--no-input=false")),
+                            () -> assertTrue(PmOperator.noInput(context, "plan", "add", "--no-input")));
+    }
+
+    @Test
     @DisplayName("the help request is read from the line the program runs, with --help on every verb (CC-169)")
     void helpIsReadFromTheRealLine() {
         var id = Generators.letterStrings(4, 8).next();

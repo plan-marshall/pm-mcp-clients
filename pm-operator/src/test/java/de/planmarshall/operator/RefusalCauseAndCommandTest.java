@@ -24,6 +24,7 @@ import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -40,6 +41,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /**
@@ -160,10 +162,174 @@ class RefusalCauseAndCommandTest {
 
             assertAll(
                                 () -> assertEquals(2, code, errText()),
-                                () -> assertTrue(errText().contains("plan has no command timeline."), errText()),
+                                () -> assertTrue(errText().contains("plan has no command in timeline " + id + "."),
+                                                    errText()),
                                 () -> assertTrue(errText().contains("pm-operator plan --help lists the commands."),
                                                     errText()),
                                 () -> assertFalse(errText().contains(id + " is not accepted"), errText())
+            );
+        }
+
+        @ParameterizedTest(name = "{0} <id> <word>")
+        @ValueSource(strings = {"plan", "epic", "project"})
+        @DisplayName("a word behind the id is named with the id, and the id alone is never called a command (R2-M1)")
+        void aWordBehindTheIdIsNamed(String verb) throws Exception {
+            serveNotFound();
+            var id = word();
+            var extraWord = word();
+
+            var code = execute(verb, id, extraWord);
+
+            assertAll(
+                                () -> assertEquals(2, code, errText()),
+                                () -> assertEquals("\u2717 " + verb + " has no command in " + id + " " + extraWord
+                                                    + ". \u2192 pm-operator " + verb + " --help lists the commands.", errLine()),
+                                () -> assertFalse(errText().contains("has no command " + id + "."), errText())
+            );
+        }
+
+        @Test
+        @DisplayName("a usage error refused before the selector is painted as every other one (R2-N2)")
+        void usageErrorBeforeTheSelectorIsPainted() throws Exception {
+            serveNotFound();
+
+            var code = execute("config", "set", word(), word(), "--machine", "--project", word());
+
+            assertAll(
+                                () -> assertEquals(2, code, errText()),
+                                () -> assertTrue(err.toString().contains("\u001B[31m\u2717 "), err.toString())
+            );
+        }
+
+        @ParameterizedTest(name = "config {0} --project <id>")
+        @ValueSource(strings = {"harnesses", "credentials"})
+        @DisplayName("an aspect without a project level is a usage error with its help command (CR2-303)")
+        void aspectWithoutAProjectLevel(String aspect) throws Exception {
+            serveNotFound();
+            interactive = false;
+
+            var code = execute("config", aspect, "--project", word());
+
+            assertAll(
+                                () -> assertEquals(2, code, errText()),
+                                () -> assertEquals("\u2717 " + aspect + " has only the machine level; this setting has no"
+                                                    + " project level. \u2192 pm-operator config " + aspect
+                                                    + " --help shows what it takes.", errLine())
+            );
+        }
+
+        @Test
+        @DisplayName("--by-others without a document is a usage error with its help command (CR2-303)")
+        void byOthersNeedsADocument() throws Exception {
+            serveNotFound();
+
+            var code = execute("plan", "add", "--by-others", "--no-input");
+
+            assertAll(
+                                () -> assertEquals(2, code, errText()),
+                                () -> assertEquals("\u2717 --by-others needs --document. \u2192 pm-operator plan add --help"
+                                                    + " shows what it takes.", errLine())
+            );
+        }
+
+        @Test
+        @DisplayName("--copy with --move is a usage error with its help command (CR2-303)")
+        void copyAndMoveExcludeEachOther() throws Exception {
+            serveNotFound();
+
+            var code = execute("epic", "add", "--copy", "--move", "--no-input");
+
+            assertAll(
+                                () -> assertEquals(2, code, errText()),
+                                () -> assertEquals("\u2717 --copy and --move exclude each other. \u2192 pm-operator epic add"
+                                                    + " --help shows what it takes.", errLine())
+            );
+        }
+
+        @Test
+        @DisplayName("epic instruct without its words is a usage error where no terminal is (CR2-303)")
+        void instructNeedsItsWords() throws Exception {
+            serveNotFound();
+            interactive = false;
+
+            var code = execute("epic", "instruct", word());
+
+            assertAll(
+                                () -> assertEquals(2, code, errText()),
+                                () -> assertEquals("\u2717 What should change? Give it with --instruction. \u2192 pm-operator"
+                                                    + " epic instruct --help shows what it takes.", errLine())
+            );
+        }
+
+        @Test
+        @DisplayName("epic instruct that edits no named plan is a usage error (CR2-303)")
+        void instructNeedsThePlanItEdits() throws Exception {
+            serveNotFound();
+
+            var code = execute("epic", "instruct", word(), "--instruction", word());
+
+            assertAll(
+                                () -> assertEquals(2, code, errText()),
+                                () -> assertEquals("\u2717 --plan is required to edit a staged plan. \u2192 pm-operator"
+                                                    + " epic instruct --help shows what it takes.", errLine())
+            );
+        }
+
+        @Test
+        @DisplayName("a harness the machine does not know is a usage error where no terminal is (R2-E4)")
+        void unknownHarnessIsAUsageError() throws Exception {
+            serveNotFound();
+            interactive = false;
+            var harness = word();
+
+            var code = execute("enrol-harness", harness);
+
+            assertAll(
+                                () -> assertEquals(2, code, errText()),
+                                () -> assertTrue(errLine().startsWith("\u2717 "), errLine()),
+                                () -> assertTrue(errLine().contains(harness), errLine()),
+                                () -> assertTrue(errLine().endsWith("\u2192 pm-operator enrol-harness --help shows what it takes."),
+                                                    errLine())
+            );
+        }
+
+        @ParameterizedTest(name = "web devices {0}")
+        @ValueSource(strings = {"rename", "revoke"})
+        @DisplayName("web devices without what it changes is a usage error where no terminal is (R2-E5)")
+        void devicesNeedTheirArgument(String action) throws Exception {
+            serveNotFound();
+            interactive = false;
+
+            var code = execute("web", "devices", action);
+
+            assertAll(
+                                () -> assertEquals(2, code, errText()),
+                                () -> assertTrue(errLine().endsWith("\u2192 pm-operator web devices --help shows what it takes."),
+                                                    errLine())
+            );
+        }
+
+        @Test
+        @DisplayName("two levels on an act are a usage error where no terminal is, before the gate (R2, order of the checks)")
+        void twoLevelsComeBeforeTheGate() throws Exception {
+            serveNotFound();
+            interactive = false;
+
+            var code = execute("config", "language", "--machine", "--project", word());
+
+            assertEquals(2, code, errText());
+        }
+
+        @Test
+        @DisplayName("--json given to a verb that hands it down is a usage error, as a document (R2-E3)")
+        void jsonHandedDownIsAUsageError() throws Exception {
+            serveNotFound();
+
+            var code = execute("plan", "--json", "report", word());
+
+            assertAll(
+                                () -> assertEquals(2, code, errText()),
+                                () -> assertTrue(errText().startsWith("{\"error\":"), errText())
             );
         }
 
@@ -451,7 +617,30 @@ class RefusalCauseAndCommandTest {
 
             assertAll(
                                 () -> assertEquals(3, code, errText()),
-                                () -> assertEquals("Needs a choice: --pilot", errLine())
+                                () -> assertTrue(outText().lines().anyMatch("Needs a choice: --pilot"::equals), outText()),
+                                () -> assertEquals("", errLine())
+            );
+        }
+
+        @ParameterizedTest(name = "project {0} --no-input")
+        @CsvSource(delimiter = '|', textBlock = """
+                        release %s             | --reason
+                        release %s --reason %s | --yes
+                        unenrol %s             | --yes
+                        """)
+        @DisplayName("a missing reason or confirmation is the one line of a choice, on stdout, exit 3 (CR2-303, R2-N1)")
+        void missingConfirmationIsAChoice(String form, String option) throws Exception {
+            serveNotFound();
+            var words = new ArrayList<>(List.of("project"));
+            words.addAll(List.of(form.formatted(word(), word()).split(" ")));
+            words.add("--no-input");
+
+            var code = execute(words.toArray(String[]::new));
+
+            assertAll(
+                                () -> assertEquals(3, code, errText()),
+                                () -> assertTrue(outText().lines().anyMatch(("Needs a choice: " + option)::equals), outText()),
+                                () -> assertEquals("", errLine())
             );
         }
 
@@ -501,8 +690,9 @@ class RefusalCauseAndCommandTest {
             var code = execute("project", "setup", id);
 
             assertAll(
-                                () -> assertNotEquals(0, code, errText()),
-                                () -> assertFalse(errText().contains("could not be read"), errText())
+                                () -> assertEquals(1, code, errText()),
+                                () -> assertEquals("\u2717 The runtime is not running. pm-operator runtime start starts it.",
+                                                    errLine())
             );
         }
 
@@ -531,7 +721,7 @@ class RefusalCauseAndCommandTest {
 
             assertAll(
                                 () -> assertEquals(4, code, errText()),
-                                () -> assertEquals("The console needs an interactive terminal. pm-operator status prints the"
+                                () -> assertEquals("\u2717 The console needs an interactive terminal. pm-operator status prints the"
                                                     + " running work, pm-operator --help lists the verbs.", errLine()),
                                 () -> assertEquals("", outText().strip())
             );
