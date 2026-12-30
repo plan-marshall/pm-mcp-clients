@@ -211,7 +211,7 @@ public final class OperatorContext {
             measuredColumns.set(Math.max(0, terminal.getColumns()));
             measuredRows.set(Math.max(0, terminal.getRows()));
         } catch (IOException _) {
-            // No width is known: the printed lines are wrapped to COLUMNS or to 80.
+            // No width is measured: the printed lines are wrapped to COLUMNS, and without it stay whole.
         }
     }
 
@@ -220,7 +220,8 @@ public final class OperatorContext {
      * terminal lent to this context, else the one measured at the start of the process, else what
      * {@code COLUMNS} names.
      *
-     * @return the width in cells, or {@code 0} when none is known, which the writer reads as 80
+     * @return the width in cells, or {@code 0} when none is known: the writer then keeps every line
+     *         whole, and only a caller that needs a number takes 80 ({@code AsciiOutput.columns})
      */
     public int printedColumns() {
         var scoped = scopedTerminal();

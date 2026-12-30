@@ -306,8 +306,9 @@ final class ActionSupport {
                         String... arguments) {
         // The target runs with the operator's own command line: the context through the factory, and
         // the same parameter/execution handlers and resource bundle as a verb.
-        var commandLine = PmOperator.commandLine(context, command,
-                            new PrintWriter(out, true), new PrintWriter(out, true));
+        // The writer itself, never a plain one over it: the target measures its columns on the writer
+        // of printed lines, which a wrapper would hide.
+        var commandLine = PmOperator.commandLine(context, command, out, out);
         commandLine.execute(arguments);
     }
 

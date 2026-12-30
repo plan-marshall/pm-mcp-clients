@@ -180,7 +180,7 @@ public final class PmOperator implements Callable<Integer> {
             selected = selection.args();
         }
         var commandLine = rootCommandLine(context, stdout, stderr);
-        commandLine.setParameterExceptionHandler((ex, parseArgs) ->
+        commandLine.setParameterExceptionHandler((ex, _) ->
                             handleParameterException(ex, context));
         commandLine.setExecutionExceptionHandler((exception, command, _) ->
                             handleExecutionException(exception, command, context, stderr, machineReadable));
@@ -445,7 +445,7 @@ public final class PmOperator implements Callable<Integer> {
         commandLine.setErr(err);
         applyResourceBundle(commandLine, MessageCatalogue.resourceBundle(context.locale()));
         applyTerminalCapability(commandLine, context);
-        commandLine.setParameterExceptionHandler((ex, parseArgs) ->
+        commandLine.setParameterExceptionHandler((ex, _) ->
                             handleParameterException(ex, context));
         commandLine.setExecutionExceptionHandler((exception, executed, _) ->
                             handleExecutionException(exception, executed, context, err, false));

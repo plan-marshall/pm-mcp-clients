@@ -25,7 +25,6 @@ import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.operator.tui.Glyphs;
-import de.planmarshall.operator.tui.TuiLayout;
 
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Model.CommandSpec;
@@ -41,6 +40,7 @@ public final class QuestionsCommand implements Callable<Integer> {
 
     private static final String KEY_COUNT = "count";
     private static final String COMMON_UNKNOWN = "common.unknown";
+    private static final String KEY_PROJECT = "project";
 
     private final OperatorContext context;
 
@@ -102,7 +102,7 @@ public final class QuestionsCommand implements Callable<Integer> {
 
             // Each column is as wide as its longest cell, so a waiver and a question stand in the
             // same columns and the phase never reads as a part of the scope before it.
-            var columns = columnsOf(list, addresses, locale);
+            var columns = columnsOf(out, list, addresses, locale);
             for (var item : list) {
                 printQuestionItem(out, item, addresses, locale, clock, columns);
             }
@@ -116,31 +116,29 @@ public final class QuestionsCommand implements Callable<Integer> {
     }
 
     /** The widths of the id and the scope column of one list. */
-    private record Columns(int id, int scope) {
+    private record Columns(PrintWriter out, int id, int scope) {
 
         String row(String id, String scope, String rest) {
-            return "  " + pad(id, this.id) + "  " + pad(scope, this.scope) + "  " + rest;
+            return "  " + AsciiOutput.pad(out, id, this.id) + "  " + AsciiOutput.pad(out, scope, this.scope) + "  "
+                                + rest;
         }
 
         String below(String text) {
             return " ".repeat(2 + id + 2) + text;
         }
-
-        private static String pad(String text, int width) {
-            return text + " ".repeat(Math.max(0, width - TuiLayout.displayWidth(text)));
-        }
     }
 
-    private static Columns columnsOf(List<?> list, @Nullable List<DecisionAddress> addresses, String locale) {
+    private static Columns columnsOf(PrintWriter out, List<?> list, @Nullable List<DecisionAddress> addresses,
+                        String locale) {
         int id = 0;
         int scope = 0;
         for (var item : list) {
             if (item instanceof Map<?, ?> q) {
-                id = Math.max(id, TuiLayout.displayWidth(addressOf(q, addresses)));
-                scope = Math.max(scope, TuiLayout.displayWidth(scopeOf(q, locale)));
+                id = Math.max(id, AsciiOutput.cells(out, addressOf(q, addresses)));
+                scope = Math.max(scope, AsciiOutput.cells(out, scopeOf(q, locale)));
             }
         }
-        return new Columns(id, scope);
+        return new Columns(out, id, scope);
     }
 
     private static void printQuestionItem(PrintWriter out, Object item, @Nullable List<DecisionAddress> addresses,
@@ -249,9 +247,9 @@ public final class QuestionsCommand implements Callable<Integer> {
         if (scope.isEmpty() && !plan.isEmpty()) {
             scope = "plan";
         }
-        if ("setup".equals(scope) && q.get("project") != null) {
+        if ("setup".equals(scope) && q.get(KEY_PROJECT) != null) {
             return MessageCatalogue.format(locale, "operator.questions.scope.setup",
-                                Map.of("project", text(q.get("project"))));
+                                Map.of(KEY_PROJECT, text(q.get(KEY_PROJECT))));
         }
         var kindKey = "common.kind." + scope;
         if (scope.isEmpty() || !MessageCatalogue.hasKey(locale, kindKey)) {

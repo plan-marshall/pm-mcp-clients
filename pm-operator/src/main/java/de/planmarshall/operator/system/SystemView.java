@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.ToIntFunction;
 import java.util.function.UnaryOperator;
 import org.jspecify.annotations.Nullable;
 
@@ -56,13 +57,11 @@ public final class SystemView {
     /** The separator between two facts of one line. */
     public static final String DOT = Glyphs.SEP;
 
-    /** The column of a figure's label in the printed view. */
     /** The least width of the label column of the model rows. */
     private static final int MODEL_LABEL_WIDTH = 22;
-    private static final String LABEL_FORMAT = "%-9s ";
 
-    /** The indent of a detail line in the printed view. */
-    private static final String PRINTED_INDENT = "          ";
+    /** The fewest cells of the column of a figure's label in the printed view. */
+    private static final int LABEL_COLUMN = 9;
 
     /** The indent of a detail line in the full-screen view. */
     public static final String DETAIL_INDENT = "      ";
@@ -166,17 +165,81 @@ public final class SystemView {
      */
     public static List<String> printedLines(SystemSnapshot snapshot, String locale, @Nullable String groupBy) {
         var lines = new ArrayList<String>();
-        for (var figure : root(snapshot, locale, snapshot.window(), groupBy)) {
-            var line = String.format(Locale.ROOT, LABEL_FORMAT, figure.label());
+        var figures = root(snapshot, locale, snapshot.window(), groupBy);
+        int width = labelWidth(figures, TuiLayout::displayWidth);
+        for (var figure : figures) {
+            var line = padded(figure.label(), width, TuiLayout::displayWidth) + " ";
             if (figure.printedHeadline() != null) {
                 line += figure.printedHeadline() + DOT;
             }
             lines.add(line + figure.line());
             for (var detail : figure.details()) {
-                lines.add(PRINTED_INDENT + detail);
+                lines.add(" ".repeat(width + 1) + detail);
             }
         }
         return lines;
+    }
+
+    /**
+     * @param figures the figures of the view
+     * @param cells   the cells a text takes as it is written
+     * @return the cells of the label column of the printed view: as wide as the longest label
+     */
+    public static int labelWidth(List<Figure> figures, ToIntFunction<String> cells) {
+        int width = LABEL_COLUMN;
+        for (var figure : figures) {
+            width = Math.max(width, cells.applyAsInt(figure.label()));
+        }
+        return width;
+    }
+
+    /**
+     * @param text  the text of a cell
+     * @param width the cells of its column
+     * @param cells the cells a text takes as it is written
+     * @return the text, followed by the blanks that fill its column
+     */
+    public static String padded(String text, int width, ToIntFunction<String> cells) {
+        return text + " ".repeat(Math.max(0, width - cells.applyAsInt(text)));
+    }
+
+    /**
+     * The columns of the worker rows of the printed view.
+     *
+     * @param role    the cells of the role
+     * @param harness the cells of the harness
+     * @param model   the cells of the model
+     * @param state   the cells of the state
+     * @param cells   the cells a text takes as it is written
+     */
+    public record WorkerColumns(int role, int harness, int model, int state, ToIntFunction<String> cells) {
+
+        /** The columns of one worker's own line, measured as plain text. */
+        static final WorkerColumns DEFAULT = new WorkerColumns(14, 10, 12, 12, TuiLayout::displayWidth);
+    }
+
+    /**
+     * @param locale  the interface locale
+     * @param workers the workers of the view
+     * @param cells   the cells a text takes as it is written
+     * @return the columns of their rows: each as wide as its longest cell and one blank
+     */
+    public static WorkerColumns workerColumns(String locale, List<WorkerMetric> workers, ToIntFunction<String> cells) {
+        int role = WorkerColumns.DEFAULT.role();
+        int harness = WorkerColumns.DEFAULT.harness();
+        int model = WorkerColumns.DEFAULT.model();
+        int state = WorkerColumns.DEFAULT.state();
+        for (var worker : workers) {
+            role = Math.max(role, cells.applyAsInt(clean(worker.role())) + 1);
+            harness = Math.max(harness, cells.applyAsInt(clean(worker.harness())) + 1);
+            model = Math.max(model, cells.applyAsInt(clean(worker.model())) + 1);
+            state = Math.max(state, cells.applyAsInt(workerState(locale, worker)) + 1);
+        }
+        return new WorkerColumns(role, harness, model, state, cells);
+    }
+
+    private static String workerState(String locale, WorkerMetric worker) {
+        return MessageCatalogue.format(locale, "system.workers.state", Map.of(PARAM_STATE, worker.state().value()));
     }
 
     /**
@@ -416,16 +479,29 @@ public final class SystemView {
      * @return the worker's line
      */
     public static String workerLine(String locale, WorkerMetric worker, UnaryOperator<String> styleState) {
-        var state = MessageCatalogue.format(locale, "system.workers.state",
-                            Map.of(PARAM_STATE, worker.state().value()));
+        return workerLine(locale, worker, styleState, WorkerColumns.DEFAULT);
+    }
+
+    /**
+     * @param locale     the interface locale
+     * @param worker     the worker
+     * @param styleState decorator applied strictly to the state cell before appending any plan
+     * @param columns    the columns of the worker rows, measured as they are written
+     * @return the worker's line
+     */
+    public static String workerLine(String locale, WorkerMetric worker, UnaryOperator<String> styleState,
+                        WorkerColumns columns) {
+        var state = workerState(locale, worker);
         var styled = styleState.apply(state);
-        var prefix = String.format(Locale.ROOT, "%-14s%-10s%-12s", clean(worker.role()),
-                            clean(worker.harness()), clean(worker.model()));
+        var cells = columns.cells();
+        var prefix = padded(clean(worker.role()), columns.role(), cells)
+                            + padded(clean(worker.harness()), columns.harness(), cells)
+                            + padded(clean(worker.model()), columns.model(), cells);
         var plan = worker.currentPlanTitle();
         if (plan == null || plan.isBlank()) {
             return (prefix + styled).stripTrailing();
         }
-        var pad = " ".repeat(Math.max(0, 12 - state.length()));
+        var pad = " ".repeat(Math.max(0, columns.state() - cells.applyAsInt(state)));
         return prefix + styled + pad + clean(plan);
     }
 

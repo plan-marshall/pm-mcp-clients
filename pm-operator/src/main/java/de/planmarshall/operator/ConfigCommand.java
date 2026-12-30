@@ -52,7 +52,6 @@ import de.planmarshall.api.onboarding.OnboardingAspect;
 import de.planmarshall.operator.dialogue.PromptKeys;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.Style;
-import de.planmarshall.operator.tui.TuiLayout;
 
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Mixin;
@@ -500,8 +499,10 @@ public final class ConfigCommand implements Callable<Integer> {
         int indexWidth = String.valueOf(Math.max(items.size(), 1)).length();
         int labelWidth = 0;
         for (var item : items) {
-            labelWidth = Math.max(labelWidth, AsciiOutput.cells(out, shortened(item.label())));
+            labelWidth = Math.max(labelWidth, AsciiOutput.cells(out, item.label()));
         }
+        // No label is cut: the column ends at its limit, and a longer label moves only its own row.
+        labelWidth = Math.min(labelWidth, LABEL_COLUMN);
         int number = 1;
         @Nullable String group = null;
         for (var item : items) {
@@ -512,21 +513,9 @@ public final class ConfigCommand implements Callable<Integer> {
             }
             out.println(MessageCatalogue.format(locale, "operator.settings.row", Map.of(
                                 INDEX, rightAligned(String.valueOf(number++), indexWidth),
-                                "name", AsciiOutput.pad(out, shortened(item.label()), labelWidth),
+                                "name", AsciiOutput.pad(out, item.label(), labelWidth),
                                 VALUE, OperatorStyle.paintWarning(item.value(), style))));
         }
-    }
-
-    /**
-     * @param label a row's label
-     * @return the label, shortened to the label column so a long one never pushes the value column
-     *         past the screen's width
-     */
-    private static String shortened(String label) {
-        if (label.length() <= LABEL_COLUMN) {
-            return label;
-        }
-        return label.substring(0, LABEL_COLUMN - 1) + Glyphs.ELLIPSIS;
     }
 
     private static String rightAligned(String text, int width) {
@@ -2181,7 +2170,7 @@ public final class ConfigCommand implements Callable<Integer> {
                 var name = MessageCatalogue.format(locale, DOCUMENTS_TEXT_PREFIX + candidate.wireValue(), Map.of())
                                     + (candidate == current ? " " + Glyphs.ARROW_LEFT : "");
                 names.add(name);
-                nameWidth = Math.max(nameWidth, TuiLayout.displayWidth(name));
+                nameWidth = Math.max(nameWidth, AsciiOutput.cells(out, name));
             }
             int idx = 0;
             for (var candidate : DocumentsMode.values()) {
@@ -2190,7 +2179,7 @@ public final class ConfigCommand implements Callable<Integer> {
                                     DOCUMENTS_TEXT_PREFIX + candidate.wireValue() + "_text", Map.of());
                 out.println(MessageCatalogue.format(locale, "onboard.settings.documents.row",
                                     Map.of(INDEX, idx, "name",
-                                                        name + " ".repeat(nameWidth - TuiLayout.displayWidth(name)),
+                                                        AsciiOutput.pad(out, name, nameWidth),
                                                         "text", text)));
             }
             out.flush();

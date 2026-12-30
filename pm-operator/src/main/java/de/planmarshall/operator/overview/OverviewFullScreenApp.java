@@ -1278,7 +1278,7 @@ public final class OverviewFullScreenApp {
         // delegate.
         return consoleOut != null ? consoleOut
                             : AsciiOutput.of(new PrintWriter(System.out, true),
-                            context.clientEnvironment().buildEnvironment());
+                            context.clientEnvironment().buildEnvironment(), context::printedColumns);
     }
 
     /**
@@ -5112,7 +5112,8 @@ public final class OverviewFullScreenApp {
             boolean owned = driver == null && context.ownsTerminal(confirmTerminal);
             try {
                 var reader = LineReaders.on(confirmTerminal);
-                return new ChoicePrompt(reader, AsciiOutput.of(reader.getTerminal().writer(), context.environment()), locale,
+                return new ChoicePrompt(reader, AsciiOutput.of(reader.getTerminal().writer(), context.environment(),
+                                                    context::printedColumns), locale,
                                     "project.adding.abandon")
                                     .title(prompt)
                                     .leaveLabel(MessageCatalogue.format(locale, "operator.dialogue.label.act", Map.of()))
