@@ -138,10 +138,10 @@ class ActivityPagesTest {
         });
 
         assertAll(
-                () -> assertEquals(List.of(PATH + "?cursor=1"), asked, "a page without an entry is not followed"),
-                () -> assertEquals(List.of(1L), positions(whole)),
-                () -> assertEquals(1L, whole.nextCursor()),
-                () -> assertTrue(whole.hasMore()));
+                            () -> assertEquals(List.of(PATH + "?cursor=1"), asked, "a page without an entry is not followed"),
+                            () -> assertEquals(List.of(1L), positions(whole)),
+                            () -> assertEquals(1L, whole.nextCursor()),
+                            () -> assertTrue(whole.hasMore()));
     }
 
     @ParameterizedTest(name = "first position {0}: {1} gave way")
