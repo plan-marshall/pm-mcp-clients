@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import path from 'node:path';
 import { fireEvent, render, screen, within } from '@testing-library/svelte';
+import { ruleOf, stylesheetOf } from '../test/stylesheet';
 import IdentityMarkField, { lettersOf, markToSend } from './IdentityMarkField.svelte';
 import { IDENTITY_HUES, IDENTITY_TONES } from './ProjectMark.svelte';
 import type { IdentityMarkRecord } from '../api/client';
@@ -385,6 +387,62 @@ describe('IdentityMarkField', () => {
         within(screen.getByTestId('mark-field-others')).getByRole('img', { name: 'U2' }),
       ).toBeInTheDocument();
     });
+  });
+
+  describe('an epic of a project without a mark (WR2-132)', () => {
+    const OWN: IdentityMarkRecord = { letters: 'RH', colour: 'plum' };
+
+    it('says what is missing for the tile in place of an empty preview', () => {
+      render(IdentityMarkField, { subject: 'epic', value: { ...OWN }, proposal: OWN });
+
+      const preview = screen.getByTestId('mark-field-preview');
+      expect(within(preview).getByTestId('mark-field-preview-missing')).toHaveTextContent(
+        "The project holds no mark yet: the epic's tile and the tones of the project's colour cannot be drawn.",
+      );
+      // No box of four empty places is drawn where no tile can stand.
+      expect(preview.querySelectorAll('.mark-field__size')).toHaveLength(0);
+    });
+
+    it('calls its only group of colours just Colour and marks the proposed one', () => {
+      render(IdentityMarkField, { subject: 'epic', value: { ...OWN }, proposal: OWN });
+
+      expect(screen.queryByText('Other colours')).toBeNull();
+      expect(screen.queryByRole('group', { name: 'Other colours' })).toBeNull();
+      expect(screen.getByRole('group', { name: 'Colour' })).toBeInTheDocument();
+      expect(screen.getByRole('radio', { name: 'Plum (proposed)' })).toBeChecked();
+    });
+
+    it('says nothing is missing while the mark of the project is not read yet', () => {
+      render(IdentityMarkField, {
+        subject: 'epic',
+        value: { ...OWN },
+        proposal: OWN,
+        projectMarkKnown: false,
+      });
+
+      expect(screen.queryByTestId('mark-field-preview-missing')).toBeNull();
+    });
+
+    it('keeps the group Other colours where the project holds a mark', () => {
+      render(IdentityMarkField, {
+        subject: 'epic',
+        value: { ...OWN },
+        proposal: OWN,
+        projectMark: PROJECT,
+      });
+
+      expect(screen.getByRole('group', { name: 'Other colours' })).toBeInTheDocument();
+      expect(screen.queryByTestId('mark-field-preview-missing')).toBeNull();
+    });
+  });
+
+  // Reads the style source: jsdom lays nothing out. A legend is no item of its field set's flex
+  // row, so the gap does not reach it and the ring of the chosen colour touched the word above.
+  it('keeps the label of a group off its first option (WR2-153, style source)', () => {
+    const sheet = stylesheetOf(path.resolve(__dirname, 'IdentityMarkField.svelte'));
+    expect(ruleOf(sheet, '.mark-field__group > .mark-field__label')).toMatch(
+      /margin-block-end:\s*var\(--space-2\);/,
+    );
   });
 
   describe('the letters a field can hold', () => {

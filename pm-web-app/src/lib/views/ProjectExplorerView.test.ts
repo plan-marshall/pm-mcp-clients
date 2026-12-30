@@ -13,6 +13,7 @@ import { apiClient, type ProjectExplorer, type WorkflowUnit } from '../api/clien
 import { ClientError } from '../api/errors';
 import { IDENTITY_MARK_EVENTS } from '../stores/refreshEvents';
 import { allowDictation } from '../test/voice';
+import { mountDirtyForm } from '../test/leaveGuard';
 
 /**
  * The Projects lens (PLAN-59 D1, D4): the list of rows, the one project page beside it, and the acts
@@ -501,7 +502,7 @@ describe('ProjectExplorerView component', () => {
   it('abandons a being-added run after its confirmation', async () => {
     render(ProjectExplorerView);
 
-    await fireEvent.click(await screen.findByTestId('abandon-onboarding-btn'));
+    await chooseAbandon();
     const modal = await screen.findByTestId('abandon-modal');
     await fireEvent.click(within(modal).getByTestId('confirm-dialog-confirm'));
 
@@ -597,22 +598,24 @@ describe('ProjectExplorerView component', () => {
     );
   });
 
-  it('refuses an unenrol while work runs, with the way out', async () => {
+  it('names the way out of a refused unenrolment also where the running work cannot be read', async () => {
     vi.spyOn(apiClient, 'unenrolProject').mockRejectedValue(new Error('scope_active'));
+    vi.spyOn(apiClient, 'getProjectDetail').mockRejectedValue(new ClientError('network_offline'));
 
     render(ProjectExplorerView);
-
-    const row = await screen.findByTestId('project-row-pm-mcp-clients');
-    await fireEvent.click(
-      within(row).getByRole('button', { name: 'Actions for pm-mcp-clients' }),
-    );
-    await fireEvent.click(await screen.findByTestId('action-unenrol'));
+    await chooseRowAct('pm-mcp-clients', 'unenrol');
     const modal = await screen.findByTestId('unenrol-modal');
     await fireEvent.click(within(modal).getByTestId('confirm-dialog-confirm'));
 
-    const banner = await screen.findByTestId('unenrol-error-banner');
-    expect(banner).toHaveTextContent('cannot be unenrolled while work runs');
-    expect(banner).toHaveTextContent('release the project');
+    const refused = await screen.findByTestId('unenrol-refused');
+    expect(refused).toHaveTextContent('cannot be unenrolled while work runs');
+    expect(refused).toHaveTextContent('release the project');
+    expect(within(refused).queryByTestId('unenrol-refused-work')).toBeNull();
+    expect(within(refused).getByTestId('unenrol-refused-release')).toHaveTextContent(
+      'Release the project…',
+    );
+    await fireEvent.click(within(refused).getByTestId('unenrol-refused-close'));
+    expect(screen.queryByTestId('unenrol-refused')).toBeNull();
   });
 
   it('reports a release the runtime refuses', async () => {
@@ -631,6 +634,533 @@ describe('ProjectExplorerView component', () => {
     await fireEvent.click(screen.getByTestId('confirm-dialog-confirm'));
 
     expect(await screen.findByTestId('release-error-banner')).toBeInTheDocument();
+  });
+
+  /**
+   * Opens the row menu of a project and presses one of its entries.
+   *
+   * @param projectId the project of the row
+   * @param act the id of the entry
+   */
+  async function chooseRowAct(projectId: string, act: string): Promise<void> {
+    const row = await screen.findByTestId(`project-row-${projectId}`);
+    await fireEvent.click(within(row).getByTestId(`row-menu-${projectId}`));
+    await fireEvent.click(await within(row).findByTestId(`action-${act}`));
+  }
+
+  /** Opens the menu of the project being added and presses _Abandon…_. */
+  async function chooseAbandon(): Promise<void> {
+    const being = await screen.findByTestId('being-added-row');
+    await fireEvent.click(within(being).getByTestId('being-added-menu'));
+    await fireEvent.click(await within(being).findByTestId('action-abandon'));
+  }
+
+  /**
+   * Runs a body with the German catalogue, and restores the English one.
+   *
+   * @param body what runs in German
+   */
+  async function inGerman(body: () => Promise<void>): Promise<void> {
+    currentLocale.set('de');
+    messagesStore.set(loadMessages('de'));
+    try {
+      await body();
+    } finally {
+      currentLocale.set('en');
+      messagesStore.set(loadMessages('en'));
+    }
+  }
+
+  it('lists the favourites first and the projects being added after Recent (WR2-146)', async () => {
+    render(ProjectExplorerView);
+
+    await screen.findByTestId('section-favourites');
+    const order = Array.from(
+      screen.getByTestId('project-explorer-view').querySelectorAll('[data-testid^="section-"]'),
+    ).map((section) => section.getAttribute('data-testid'));
+    expect(order).toEqual([
+      'section-favourites',
+      'section-recent',
+      'section-being-added',
+      'section-all-projects',
+    ]);
+  });
+
+  it('counts only the work that runs: nothing on an idle row, no "0 epics" beside plans (WR2-147)', async () => {
+    render(ProjectExplorerView);
+
+    const idle = await screen.findByTestId('project-row-API-Sheriff');
+    expect(idle.querySelector('.project-counts')).toBeNull();
+    expect(idle).not.toHaveTextContent('0 plans');
+    const plansOnly = screen.getByTestId('project-row-pm-mcp-core');
+    expect(plansOnly.querySelector('.project-counts')).toHaveTextContent(/^\s*2 plans\s*$/);
+    const both = screen.getByTestId('project-row-pm-mcp-clients');
+    expect(both.querySelector('.project-counts')).toHaveTextContent('3 plans · 1 epic');
+  });
+
+  it('says what a release ends and what stays in two labelled parts, and what comes afterwards (WR2-011)', async () => {
+    render(ProjectExplorerView);
+    await chooseRowAct('pm-mcp-clients', 'release');
+
+    const modal = await screen.findByTestId('release-modal');
+    const ends = within(modal).getByTestId('release-what-ends');
+    expect(within(ends).getByText('What ends')).toBeInTheDocument();
+    expect(ends).toHaveTextContent('3 plans, each ended as released and archived');
+    expect(ends).not.toHaveTextContent('the repository');
+    const stays = within(modal).getByTestId('release-what-stays');
+    expect(within(stays).getByText('What stays')).toBeInTheDocument();
+    expect(stays).toHaveTextContent('the repository: branches, worktrees, pull requests');
+    // What stays is no consequence: only what ends is drawn in the danger colour.
+    expect(stays.querySelector('.release-facts__value--ends')).toBeNull();
+    expect(ends.querySelector('.release-facts__value--ends')).not.toBeNull();
+    const afterwards = within(modal).getByTestId('release-afterwards');
+    expect(within(afterwards).getByText('Afterwards')).toBeInTheDocument();
+    expect(afterwards).toHaveTextContent('can be enrolled again with its values');
+  });
+
+  it('leaves "What ends" out of the release of a project that runs nothing (WR2-011)', async () => {
+    render(ProjectExplorerView);
+    await chooseRowAct('API-Sheriff', 'release');
+
+    const modal = await screen.findByTestId('release-modal');
+    expect(within(modal).queryByTestId('release-what-ends')).toBeNull();
+    expect(within(modal).getByTestId('release-what-stays')).toBeInTheDocument();
+  });
+
+  it('asks in German whether the adding is discarded, and leaves the question with the shared word (WR2-012)', async () => {
+    await inGerman(async () => {
+      render(ProjectExplorerView);
+      await chooseAbandon();
+
+      const modal = await screen.findByTestId('abandon-modal');
+      expect(
+        within(modal).getByRole('heading', { name: 'Hinzufügen von ~/git/cui-parent verwerfen?' }),
+      ).toBeInTheDocument();
+      expect(modal).toHaveTextContent('Es wurde nichts eingetragen.');
+      expect(within(modal).getByTestId('confirm-dialog-cancel')).toHaveTextContent('Abbrechen');
+      expect(within(modal).getByTestId('confirm-dialog-confirm')).toHaveTextContent(/^\s*Verwirf es\s*$/);
+    });
+  });
+
+  it('does not repeat the title of the abandon question below it (WR2-012)', async () => {
+    render(ProjectExplorerView);
+    await chooseAbandon();
+
+    const modal = await screen.findByTestId('abandon-modal');
+    expect(within(modal).getAllByText(/Abandon adding/)).toHaveLength(1);
+    expect(modal).toHaveTextContent('Nothing was enrolled.');
+  });
+
+  it('keeps Continue and Abandon… of a project being added in its row menu, no button in the row (WR2-150)', async () => {
+    render(ProjectExplorerView);
+
+    const being = await screen.findByTestId('being-added-row');
+    expect(within(being).queryByTestId('abandon-onboarding-btn')).toBeNull();
+    expect(within(being).queryByTestId('continue-onboarding-btn')).toBeNull();
+    await fireEvent.click(
+      within(being).getByRole('button', { name: 'Actions for ~/git/cui-parent' }),
+    );
+    expect(await within(being).findByTestId('action-continue')).toHaveTextContent('Continue');
+    expect(within(being).getByTestId('action-abandon')).toHaveTextContent('Abandon…');
+  });
+
+  it('opens the run of a project being added from its row menu (WR2-150)', async () => {
+    render(ProjectExplorerView);
+
+    const being = await screen.findByTestId('being-added-row');
+    await fireEvent.click(within(being).getByTestId('being-added-menu'));
+    await fireEvent.click(await within(being).findByTestId('action-continue'));
+
+    await waitFor(() => expect(get(runtimeStore).currentRoute).toBe('project-onboarding'));
+  });
+
+  it('leaves each of the three questions with the one shared word (WR2-167)', async () => {
+    render(ProjectExplorerView);
+
+    await chooseRowAct('pm-mcp-clients', 'release');
+    const release = await screen.findByTestId('release-modal');
+    expect(within(release).getByTestId('confirm-dialog-cancel')).toHaveTextContent('Cancel');
+    await fireEvent.click(within(release).getByTestId('confirm-dialog-cancel'));
+
+    await chooseRowAct('pm-mcp-clients', 'unenrol');
+    const unenrol = await screen.findByTestId('unenrol-modal');
+    expect(within(unenrol).getByTestId('confirm-dialog-cancel')).toHaveTextContent('Cancel');
+    await fireEvent.click(within(unenrol).getByTestId('confirm-dialog-cancel'));
+
+    await chooseAbandon();
+    const abandon = await screen.findByTestId('abandon-modal');
+    expect(within(abandon).getByTestId('confirm-dialog-cancel')).toHaveTextContent('Cancel');
+  });
+
+  it('calls each act by one German word in menu, title and button (WR2-167)', async () => {
+    await inGerman(async () => {
+      render(ProjectExplorerView);
+
+      const row = await screen.findByTestId('project-row-pm-mcp-clients');
+      await fireEvent.click(within(row).getByTestId('row-menu-pm-mcp-clients'));
+      expect(await within(row).findByTestId('action-release')).toHaveTextContent('Gib es ab…');
+      expect(within(row).getByTestId('action-unenrol')).toHaveTextContent('Trage es aus…');
+      await fireEvent.click(within(row).getByTestId('action-release'));
+      const release = await screen.findByTestId('release-modal');
+      expect(
+        within(release).getByRole('heading', { name: 'pm-mcp-clients abgeben?' }),
+      ).toBeInTheDocument();
+      expect(within(release).getByTestId('confirm-dialog-confirm')).toHaveTextContent(
+        'Gib das Projekt ab',
+      );
+      expect(within(release).getByTestId('release-reason-input')).toHaveAttribute(
+        'placeholder',
+        'Grund für die Abgabe des Projekts',
+      );
+      await fireEvent.click(within(release).getByTestId('confirm-dialog-cancel'));
+
+      await chooseRowAct('pm-mcp-clients', 'unenrol');
+      const unenrol = await screen.findByTestId('unenrol-modal');
+      expect(
+        within(unenrol).getByRole('heading', { name: 'pm-mcp-clients austragen?' }),
+      ).toBeInTheDocument();
+      expect(within(unenrol).getByTestId('confirm-dialog-confirm')).toHaveTextContent(
+        'Trage das Projekt aus',
+      );
+    });
+  });
+
+  it('replaces the question of an unenrolment that is refused while work runs by the running work, with Close and Release the project… (WR2-172)', async () => {
+    vi.spyOn(apiClient, 'unenrolProject').mockRejectedValue(
+      Object.assign(new Error('scope_active'), { status: 409, code: 'scope_active' }),
+    );
+    vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue({
+      project_id: 'pm-mcp-clients',
+      display_name: 'pm-mcp-clients',
+      plans: [
+        {
+          plan_id: 'fix-relay',
+          title: 'Fix Relay Transport',
+          current_phase: 'execute',
+          phase_state: 'running',
+        },
+      ],
+      epics: [
+        {
+          epic_id: 'relay-hardening',
+          title: 'Relay Hardening',
+          running_plans_count: 1,
+          staged_plans_count: 0,
+          plans: [],
+        },
+      ],
+      alongside_landings: [],
+    });
+    render(ProjectExplorerView);
+    await chooseRowAct('pm-mcp-clients', 'unenrol');
+    await fireEvent.click(
+      within(await screen.findByTestId('unenrol-modal')).getByTestId('confirm-dialog-confirm'),
+    );
+
+    const refused = await screen.findByTestId('unenrol-refused');
+    expect(screen.queryByTestId('unenrol-modal')).toBeNull();
+    expect(
+      within(refused).getByRole('heading', {
+        name: 'pm-mcp-clients cannot be unenrolled while work runs',
+      }),
+    ).toBeInTheDocument();
+    expect(await within(refused).findByRole('link', { name: 'Fix Relay Transport' })).toHaveAttribute(
+      'href',
+      '/plans/fix-relay',
+    );
+    expect(within(refused).getByRole('link', { name: 'Relay Hardening' })).toHaveAttribute(
+      'href',
+      '/epics/relay-hardening',
+    );
+    expect(refused).toHaveTextContent('End them first, or release the project, which ends them.');
+    expect(within(refused).getByTestId('unenrol-refused-close')).toHaveTextContent('Close');
+
+    await fireEvent.click(within(refused).getByTestId('unenrol-refused-release'));
+    expect(screen.queryByTestId('unenrol-refused')).toBeNull();
+    expect(
+      within(await screen.findByTestId('release-modal')).getByRole('heading', {
+        name: 'Release pm-mcp-clients?',
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it('takes the announcement of a moved favourite back when the new order is refused (review 2.3)', async () => {
+    vi.spyOn(apiClient, 'reorderFavouriteProjects').mockRejectedValue(new Error('refused'));
+    render(ProjectExplorerView);
+    const favouriteRows = await screen.findByTestId('favourite-rows');
+    const title = within(favouriteRows)
+      .getByTestId('project-row-pm-mcp-clients')
+      .querySelector('.row-link__title') as HTMLElement;
+
+    await fireEvent.keyDown(title, { key: 'ArrowDown', altKey: true });
+
+    expect(await screen.findByTestId('reorder-error')).toBeInTheDocument();
+    expect(screen.getByTestId('favourite-moved').textContent).toBe('');
+  });
+
+  it('gives the one visible act of every row the same slot: each holds the label of the other act as its measure (review 3.1)', async () => {
+    render(ProjectExplorerView);
+    const ready = await screen.findByTestId('add-plan-API-Sheriff');
+    const released = screen.getByTestId('enrol-again-legacy-portal');
+
+    for (const [act, other] of [
+      [ready, 'Enrol again'],
+      [released, 'Add a plan'],
+    ] as const) {
+      const slot = act.closest('.project-row__act') as HTMLElement;
+      expect(slot).not.toBeNull();
+      const measure = slot.querySelector('.project-row__act-measure') as HTMLElement;
+      expect(measure).toHaveTextContent(other);
+      // The measure is no control: it is out of the accessibility tree and takes no focus.
+      expect(measure).toHaveAttribute('aria-hidden', 'true');
+      expect(measure).toHaveAttribute('inert');
+    }
+    // A row still offers one act of that kind to a reader of the roles.
+    const row = screen.getByTestId('project-row-legacy-portal');
+    expect(within(row).queryByRole('button', { name: 'Add a plan' })).toBeNull();
+    expect(within(row).getAllByRole('button', { name: 'Enrol again' })).toHaveLength(1);
+  });
+
+  it('opens a project on its setup tab as one address: a form that holds the leaving keeps route, tab and address, and Leave opens that tab (review 3.3)', async () => {
+    const values = vi.spyOn(apiClient, 'getProjectSettings').mockResolvedValue({
+      project_id: 'pm-mcp-clients',
+      revision: 1,
+      values: [],
+    });
+    vi.spyOn(apiClient, 'getProjectOnboarding').mockResolvedValue({ project_id: 'pm-mcp-clients' });
+    vi.spyOn(apiClient, 'getWorkflows').mockResolvedValue([]);
+    render(ProjectExplorerView);
+    const address = () => `${window.location.pathname}${window.location.search}`;
+    const before = address();
+    const form = mountDirtyForm();
+    try {
+      await chooseRowAct('pm-mcp-clients', 'setup');
+
+      expect(form.asked()).toBe(true);
+      await form.settle(false);
+      // Stay: nothing of the page that stayed has changed, and nothing of the other one was read.
+      expect(get(runtimeStore).currentRoute).toBe('projects');
+      expect(get(runtimeStore).objectTab ?? null).toBeNull();
+      expect(address()).toBe(before);
+      expect(values).not.toHaveBeenCalled();
+
+      await chooseRowAct('pm-mcp-clients', 'setup');
+      await form.settle(true);
+
+      expect(get(runtimeStore).currentRoute).toBe('project');
+      expect(get(runtimeStore).selectedProjectId).toBe('pm-mcp-clients');
+      expect(get(runtimeStore).objectTab).toBe('setup');
+      expect(address()).toBe('/projects/pm-mcp-clients?tab=setup');
+    } finally {
+      form.unmount();
+    }
+  });
+
+  /**
+   * Presses a button as a person does: the button holds the focus when its click arrives.
+   *
+   * @param button the button to press
+   */
+  async function press(button: HTMLElement): Promise<void> {
+    button.focus();
+    await fireEvent.click(button);
+  }
+
+  /**
+   * Asks for the unenrolment of a project from its row menu and lets the runtime refuse it because
+   * work runs.
+   *
+   * @param projectId the project of the row
+   * @returns the button of the row's menu, which opened the question
+   */
+  async function unenrolRefusedFor(projectId: string): Promise<HTMLElement> {
+    vi.spyOn(apiClient, 'unenrolProject').mockRejectedValue(
+      Object.assign(new Error('scope_active'), { status: 409, code: 'scope_active' }),
+    );
+    const row = await screen.findByTestId(`project-row-${projectId}`);
+    const opener = within(row).getByRole('button', { name: `Actions for ${projectId}` });
+    await fireEvent.click(opener);
+    await fireEvent.click(await within(row).findByTestId('action-unenrol'));
+    await press(await screen.findByTestId('confirm-dialog-confirm'));
+    await screen.findByTestId('unenrol-refused');
+    return opener;
+  }
+
+  it('says what the release ends from the work the refusal read, where the list still counts none (review 1)', async () => {
+    // The list's snapshot of API-Sheriff counts no plan and no epic; the refusal has just read one of each.
+    vi.mocked(apiClient.getProjectDetail).mockResolvedValue({
+      project_id: 'API-Sheriff',
+      display_name: 'API-Sheriff',
+      plans: [
+        { plan_id: 'late-plan', title: 'A late plan', current_phase: 'execute', phase_state: 'running' },
+      ],
+      epics: [
+        {
+          epic_id: 'late-epic',
+          title: 'A late epic',
+          plans: [],
+          running_plans_count: 0,
+          staged_plans_count: 1,
+        },
+      ],
+      alongside_landings: [],
+    });
+    render(ProjectExplorerView);
+    await unenrolRefusedFor('API-Sheriff');
+    await screen.findByTestId('unenrol-refused-work');
+
+    await fireEvent.click(screen.getByTestId('unenrol-refused-release'));
+
+    expect(await screen.findByTestId('release-what-ends')).toHaveTextContent(
+      '1 plan, ended as released and archived; 1 epic, released with its plans and archived',
+    );
+  });
+
+  it('gives the focus back to the act that opened the question when the refusal is closed (review 2)', async () => {
+    render(ProjectExplorerView);
+    const opener = await unenrolRefusedFor('pm-mcp-clients');
+
+    await press(screen.getByTestId('unenrol-refused-close'));
+
+    await waitFor(() => expect(screen.queryByTestId('unenrol-refused')).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(opener));
+  });
+
+  it('gives the focus back to the act that opened the question when the release that followed the refusal is left (review 2)', async () => {
+    render(ProjectExplorerView);
+    const opener = await unenrolRefusedFor('pm-mcp-clients');
+
+    await press(screen.getByTestId('unenrol-refused-release'));
+    await screen.findByTestId('release-modal');
+    await press(screen.getByTestId('confirm-dialog-cancel'));
+
+    await waitFor(() => expect(screen.queryByTestId('release-modal')).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(opener));
+  });
+
+  it('offers Enrol again on a released row in the place of a grey Add a plan (WR2-148)', async () => {
+    render(ProjectExplorerView);
+
+    const row = await screen.findByTestId('project-row-legacy-portal');
+    expect(within(row).queryByTestId('add-plan-legacy-portal')).toBeNull();
+    const enrol = within(row).getByTestId('enrol-again-legacy-portal');
+    expect(enrol).toHaveTextContent('Enrol again');
+    expect(enrol).toBeEnabled();
+    await fireEvent.click(enrol);
+    await waitFor(() => expect(get(runtimeStore).currentRoute).toBe('project-onboarding'));
+  });
+
+  it('names the button of the empty list as it is written, in both languages (WR2-333)', async () => {
+    vi.spyOn(apiClient, 'getProjectExplorer').mockResolvedValue({
+      favourites: [],
+      recent: [],
+      all_projects: [],
+      being_added: [],
+    });
+
+    render(ProjectExplorerView);
+    const empty = await screen.findByTestId('empty-projects-state');
+    expect(empty.querySelector('.empty-state__text')).toHaveTextContent(
+      'No project is enrolled yet. “Add a project” starts one.',
+    );
+
+    cleanup();
+    runtimeStore.set(state());
+    await inGerman(async () => {
+      render(ProjectExplorerView);
+      const leer = await screen.findByTestId('empty-projects-state');
+      expect(leer.querySelector('.empty-state__text')).toHaveTextContent(
+        'Noch ist kein Projekt eingetragen. Mit „Füge ein Projekt hinzu“ legst du eines an.',
+      );
+    });
+  });
+
+  it('leaves the epics out of what a release ends where none runs (WC-198)', async () => {
+    render(ProjectExplorerView);
+
+    await chooseRowAct('pm-mcp-core', 'release');
+
+    const ends = await screen.findByTestId('release-what-ends');
+    expect(ends).toHaveTextContent('2 plans, each ended as released and archived');
+    expect(ends).not.toHaveTextContent('0 epics');
+    expect(ends).not.toHaveTextContent(';');
+  });
+
+  it('lists the entries not started yet among what a release ends (WC-198)', async () => {
+    vi.mocked(apiClient.getProjectDetail).mockResolvedValue({
+      project_id: 'API-Sheriff',
+      display_name: 'API-Sheriff',
+      plans: [],
+      epics: [],
+      alongside_landings: [],
+      open_entries: [{ entry_id: 'ent-1', kind: 'plan', source_count: 2 }],
+    });
+    render(ProjectExplorerView);
+
+    await chooseRowAct('API-Sheriff', 'release');
+
+    // Nothing runs in the project, and still the release ends something: the open start.
+    expect(await screen.findByTestId('release-what-ends')).toHaveTextContent(
+      '1 entry not started yet, deleted with its sources',
+    );
+    expect(apiClient.getProjectDetail).toHaveBeenCalledWith('API-Sheriff');
+  });
+
+  it('says why the release cannot be confirmed yet: its reason is missing (WC-198)', async () => {
+    render(ProjectExplorerView);
+
+    await chooseRowAct('pm-mcp-clients', 'release');
+
+    const confirm = await screen.findByTestId('confirm-dialog-confirm');
+    expect(confirm).toHaveAttribute('aria-disabled', 'true');
+    expect(confirm).toHaveAccessibleDescription('Give a reason.');
+  });
+
+  it('never says of a released project that it is not ready because of its setup (WC-201)', async () => {
+    render(ProjectExplorerView);
+
+    const row = await screen.findByTestId('project-row-legacy-portal');
+    await fireEvent.click(within(row).getByTestId('row-menu-legacy-portal'));
+    await within(row).findByTestId('action-enrol_again');
+
+    expect(row).not.toHaveTextContent('is not ready');
+    expect(within(row).queryByTestId('action-add_epic')).toBeNull();
+    expect(within(row).queryByTestId('add-plan-legacy-portal')).toBeNull();
+  });
+
+  it('remembers the filter and the sort of the list in this browser (WC-200)', async () => {
+    const first = render(ProjectExplorerView);
+    await fireEvent.input(await screen.findByTestId('project-filter-input'), {
+      target: { value: 'http' },
+    });
+    await fireEvent.change(screen.getByTestId('project-sort-select'), {
+      target: { value: 'most_used' },
+    });
+    first.unmount();
+
+    render(ProjectExplorerView);
+
+    expect(await screen.findByTestId('project-filter-input')).toHaveValue('http');
+    expect(screen.getByTestId('project-sort-select')).toHaveValue('most_used');
+    expect(await screen.findByTestId('section-filtered-matches')).toBeInTheDocument();
+  });
+
+  it('announces the new place of a moved favourite and keeps the focus on its title (WC-202)', async () => {
+    render(ProjectExplorerView);
+    const favouriteRows = await screen.findByTestId('favourite-rows');
+    const titleOf = (projectId: string) =>
+      within(favouriteRows)
+        .getByTestId(`project-row-${projectId}`)
+        .querySelector('.row-link__title') as HTMLElement;
+    const moved = screen.getByTestId('favourite-moved');
+    expect(moved).toHaveAttribute('role', 'status');
+    expect(moved.textContent).toBe('');
+    titleOf('pm-mcp-clients').focus();
+
+    await fireEvent.keyDown(titleOf('pm-mcp-clients'), { key: 'ArrowDown', altKey: true });
+
+    await waitFor(() => expect(moved).toHaveTextContent('pm-mcp-clients moved to place 2 of 2'));
+    await waitFor(() => expect(document.activeElement).toBe(titleOf('pm-mcp-clients')));
   });
 });
 
@@ -1097,6 +1627,100 @@ describe('the one project page', () => {
     await waitFor(() =>
       expect(within(work).getByRole('button', { name: 'Try again' })).toBeVisible(),
     );
+  });
+
+  it('says under the heading of the values what could not be read (WR2-152)', async () => {
+    vi.spyOn(apiClient, 'getProjectSettings').mockRejectedValue(new ClientError('network_offline'));
+    runtimeStore.set(
+      state({ currentRoute: 'project', selectedProjectId: 'pm-mcp-clients', objectTab: 'setup' }),
+    );
+
+    render(ProjectExplorerView);
+
+    const setup = await screen.findByTestId('project-page-setup');
+    const failure = await within(setup).findByTestId('setup-values-unread');
+    const heading = within(setup).getByRole('heading', { name: 'Values of the project' });
+    expect(
+      heading.compareDocumentPosition(failure) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it('keeps Setup out of the head, where its tab stands right below (WR2-334)', async () => {
+    render(ProjectExplorerView);
+
+    const head = await screen.findByTestId('project-page-acts');
+    await fireEvent.click(within(head).getByTestId('action-bar-overflow'));
+    await within(head).findByTestId('action-release');
+    expect(within(head).queryByTestId('action-setup')).toBeNull();
+    expect(screen.getByRole('tab', { name: 'Setup' })).toBeInTheDocument();
+  });
+
+  it('offers Ended work once on the work tab of a released project, and in the head on its setup tab (WR2-334)', async () => {
+    runtimeStore.set(
+      state({ currentRoute: 'project', selectedProjectId: 'legacy-portal', objectTab: null }),
+    );
+    vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue({
+      project_id: 'legacy-portal',
+      display_name: 'legacy-portal',
+      plans: [],
+      epics: [],
+      alongside_landings: [],
+    });
+
+    render(ProjectExplorerView);
+
+    await screen.findByTestId('project-ended-toggle');
+    expect(screen.getAllByRole('button', { name: 'Ended work' })).toHaveLength(1);
+    expect(
+      within(screen.getByTestId('project-page-acts')).queryByTestId('action-ended_work'),
+    ).toBeNull();
+
+    await fireEvent.click(screen.getByRole('tab', { name: 'Setup' }));
+    expect(
+      await within(screen.getByTestId('project-page-acts')).findByTestId('action-ended_work'),
+    ).toBeInTheDocument();
+  });
+
+  it('draws an ended row without an id as plain text, never as a link that leads nowhere', async () => {
+    vi.spyOn(apiClient, 'getEndedWork').mockResolvedValue({
+      project_id: 'pm-mcp-clients',
+      page: 1,
+      total_pages: 1,
+      has_newer: false,
+      has_older: false,
+      items: [
+        { kind: 'plan', title: 'A plan without an id', outcome: 'completed', ended_at: '2026-10-15T10:00:00Z' },
+        { kind: 'epic', title: 'An epic without an id', ended_at: '2026-10-14T10:00:00Z' },
+      ],
+    });
+    render(ProjectExplorerView);
+
+    await fireEvent.click(await screen.findByTestId('project-ended-toggle'));
+    const rows = await screen.findByTestId('project-ended-rows');
+    expect(within(rows).getByText('A plan without an id')).toBeInTheDocument();
+    expect(within(rows).getByText('An epic without an id')).toBeInTheDocument();
+    expect(rows.querySelectorAll('a')).toHaveLength(0);
+    expect(rows.querySelectorAll('li')).toHaveLength(2);
+  });
+
+  // Reads the style source: jsdom lays nothing out, so the air between the parts is read where it
+  // is written.
+  it('gives the parts of the setup tab air: a section spaces its heading from its content (WR2-153, style source)', async () => {
+    const sheet = stylesheetOf(path.resolve(__dirname, 'ProjectExplorerView.svelte'));
+    const section = ruleOf(sheet, '.settings-section');
+    expect(section).toMatch(/display:\s*flex;/);
+    expect(section).toMatch(/gap:\s*var\(--space-3\);/);
+    expect(section).toMatch(/margin-block-start:\s*var\(--space-4\);/);
+    // A unit of the process is one line: its name, its id, its level and its act.
+    expect(ruleOf(sheet, '.process-row')).toMatch(/display:\s*flex;/);
+
+    runtimeStore.set(
+      state({ currentRoute: 'project', selectedProjectId: 'pm-mcp-clients', objectTab: 'setup' }),
+    );
+    render(ProjectExplorerView);
+    const unit = await screen.findByTestId('project-process-unit-phase-6-finalize');
+    expect(unit).toHaveClass('process-row');
+    expect(unit).not.toHaveClass('setting-row');
   });
 
   it('offers Continue the setup first on a project that is not ready', async () => {
@@ -1594,6 +2218,367 @@ describe('the one project page', () => {
 
     const list = screen.getByTestId('triage-list').querySelector('.projects-list');
     expect(list).toHaveClass('projects-list--bounded');
+  });
+
+  /**
+   * Takes the stream's callback, so that a test sends an event of the runtime itself.
+   *
+   * @returns the sender of one event
+   */
+  function takeEvents(): (event: string) => void {
+    let onEvent: ((event: string, data?: unknown) => void) | undefined;
+    vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
+      onEvent = callback;
+      return () => {};
+    });
+    return (event) => onEvent?.(event);
+  }
+
+  /** Shows the setup tab of the project the page is on. */
+  function onSetupTab(): void {
+    runtimeStore.set(
+      state({ currentRoute: 'project', selectedProjectId: 'pm-mcp-clients', objectTab: 'setup' }),
+    );
+  }
+
+  /**
+   * @param landing the stored landing
+   * @param prefix the stored branch prefix
+   * @param revision the revision of the record
+   * @returns the setup values of a project with two of them
+   */
+  function twoValues(landing: string, prefix: string, revision: number) {
+    return {
+      project_id: 'pm-mcp-clients',
+      revision,
+      values: [
+        {
+          aspect: 'landing',
+          value: landing,
+          origin: 'team',
+          choices: ['landing.main', 'landing.files', 'landing.pull-request'],
+        },
+        { aspect: 'branch_prefix', value: prefix, origin: 'team' },
+      ],
+    };
+  }
+
+  it('shows the ended work whose read was under way when the project was read again (WC-042)', async () => {
+    const send = takeEvents();
+    const page = await apiClient.getEndedWork('pm-mcp-clients');
+    let answer: (value: typeof page) => void = () => {};
+    vi.mocked(apiClient.getEndedWork).mockClear();
+    vi.mocked(apiClient.getEndedWork).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    );
+    render(ProjectExplorerView);
+    await fireEvent.click(await screen.findByTestId('project-ended-toggle'));
+    await waitFor(() => expect(apiClient.getEndedWork).toHaveBeenCalledTimes(1));
+
+    send('project.changed');
+    await waitFor(() => expect(apiClient.getProjectDetail).toHaveBeenCalledTimes(2));
+    answer(page);
+
+    expect(await screen.findByTestId('project-ended-rows')).toHaveTextContent(
+      'Session log and generations',
+    );
+  });
+
+  it('says that a value was saved when the project was read again meanwhile (WC-042)', async () => {
+    const send = takeEvents();
+    let answer: (value: { applied: boolean; conflict: boolean; revision: number }) => void =
+      () => {};
+    vi.mocked(apiClient.saveProjectSettings).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    );
+    onSetupTab();
+    render(ProjectExplorerView);
+    await fireEvent.change(await screen.findByTestId('setting-input-landing'), {
+      target: { value: 'landing.files' },
+    });
+    await fireEvent.click(screen.getByTestId('save-setting-landing'));
+    await waitFor(() => expect(apiClient.saveProjectSettings).toHaveBeenCalledTimes(1));
+    const readsBefore = vi.mocked(apiClient.getProjectDetail).mock.calls.length;
+
+    send('project.changed');
+    await waitFor(() =>
+      expect(vi.mocked(apiClient.getProjectDetail).mock.calls.length).toBeGreaterThan(readsBefore),
+    );
+    answer({ applied: true, conflict: false, revision: 8 });
+
+    expect(await screen.findByTestId('setup-notice')).toBeInTheDocument();
+  });
+
+  it('keeps the running work on screen while the project is read again, and says quietly that it reads (WC-043)', async () => {
+    const send = takeEvents();
+    render(ProjectExplorerView);
+    const panel = await screen.findByTestId('project-page-work');
+    const row = await within(panel).findByText('Fix Relay Transport');
+    const loaded = await apiClient.getProjectDetail('pm-mcp-clients');
+    let answer: (value: typeof loaded) => void = () => {};
+    vi.mocked(apiClient.getProjectDetail).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    );
+    const cue = screen.getByTestId('project-page-refreshing');
+    expect(cue.textContent).toBe('');
+
+    send('project.changed');
+
+    await waitFor(() => expect(cue).toHaveTextContent('Loading the project…'));
+    expect(cue).toHaveAttribute('role', 'status');
+    // The very row stays: a skeleton in its place would take the focus and an open menu with it.
+    expect(row).toBeInTheDocument();
+    answer(loaded);
+    await waitFor(() => expect(cue.textContent).toBe(''));
+    expect(row).toBeInTheDocument();
+  });
+
+  it('keeps what was typed into another value when one value is saved (WC-044)', async () => {
+    vi.mocked(apiClient.getProjectSettings)
+      .mockResolvedValueOnce(twoValues('landing.main', 'feature/', 7))
+      .mockResolvedValueOnce(twoValues('landing.files', 'feature/', 8));
+    onSetupTab();
+    render(ProjectExplorerView);
+    await fireEvent.input(await screen.findByTestId('setting-input-branch_prefix'), {
+      target: { value: 'fix/' },
+    });
+    await fireEvent.change(screen.getByTestId('setting-input-landing'), {
+      target: { value: 'landing.files' },
+    });
+
+    await fireEvent.click(screen.getByTestId('save-setting-landing'));
+
+    expect(await screen.findByTestId('setup-notice')).toBeInTheDocument();
+    await waitFor(() => expect(apiClient.getProjectSettings).toHaveBeenCalledTimes(2));
+    await tick();
+    expect(screen.getByTestId('setting-input-branch_prefix')).toHaveValue('fix/');
+    expect(screen.getByTestId('setting-input-landing')).toHaveValue('landing.files');
+  });
+
+  it('keeps what was typed into another value when the other client’s value is kept, and reads the values alone (WC-044)', async () => {
+    vi.mocked(apiClient.saveProjectSettings).mockResolvedValueOnce({
+      applied: false,
+      conflict: true,
+      revision: 9,
+      current_value: 'landing.pull-request',
+    });
+    vi.mocked(apiClient.getProjectSettings)
+      .mockResolvedValueOnce(twoValues('landing.main', 'feature/', 7))
+      .mockResolvedValueOnce(twoValues('landing.pull-request', 'feature/', 9));
+    onSetupTab();
+    render(ProjectExplorerView);
+    await fireEvent.input(await screen.findByTestId('setting-input-branch_prefix'), {
+      target: { value: 'fix/' },
+    });
+    await fireEvent.change(screen.getByTestId('setting-input-landing'), {
+      target: { value: 'landing.files' },
+    });
+    await fireEvent.click(screen.getByTestId('save-setting-landing'));
+    const conflict = await screen.findByTestId('project-conflict');
+    const steps = screen.getByTestId('project-setup-steps');
+
+    await fireEvent.click(within(conflict).getByTestId('project-conflict-keep'));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('setting-input-landing')).toHaveValue('landing.pull-request'),
+    );
+    expect(screen.getByTestId('setting-input-branch_prefix')).toHaveValue('fix/');
+    // Only the values were read again: the steps of the setup stand as they stood.
+    expect(steps).toBeInTheDocument();
+    expect(apiClient.getProjectOnboarding).toHaveBeenCalledTimes(1);
+  });
+
+  it('pages the ended work older and newer again, and says the page of pages (WC-045)', async () => {
+    const item = (id: string, title: string) => ({
+      id,
+      kind: 'plan' as const,
+      title,
+      outcome: 'completed',
+      ended_at: '2026-10-15T10:00:00Z',
+    });
+    vi.mocked(apiClient.getEndedWork).mockImplementation(async (_project, page = 1) => ({
+      project_id: 'pm-mcp-clients',
+      page,
+      total_pages: 2,
+      has_newer: page > 1,
+      has_older: page < 2,
+      items: page === 1 ? [item('newest', 'The newest plan')] : [item('oldest', 'The oldest plan')],
+    }));
+    render(ProjectExplorerView);
+    await fireEvent.click(await screen.findByTestId('project-ended-toggle'));
+
+    expect(await screen.findByTestId('project-ended-page')).toHaveTextContent('page 1 of 2');
+    expect(screen.getByTestId('project-ended-newer')).toHaveTextContent('Newer');
+    expect(screen.getByTestId('project-ended-newer')).toBeDisabled();
+    const list = screen.getByTestId('project-ended-rows');
+    await fireEvent.click(screen.getByTestId('project-ended-older'));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('project-ended-rows')).toHaveTextContent('The oldest plan'),
+    );
+    // The list is the same list: an older page takes no skeleton's place.
+    expect(screen.getByTestId('project-ended-rows')).toBe(list);
+    expect(screen.getByTestId('project-ended-page')).toHaveTextContent('page 2 of 2');
+    expect(screen.getByTestId('project-ended-older')).toBeDisabled();
+    await fireEvent.click(screen.getByTestId('project-ended-newer'));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('project-ended-rows')).toHaveTextContent('The newest plan'),
+    );
+    expect(apiClient.getEndedWork).toHaveBeenLastCalledWith('pm-mcp-clients', 1);
+  });
+
+  it('leaves the page line and the two page acts out of ended work of one page (WC-045)', async () => {
+    render(ProjectExplorerView);
+    await fireEvent.click(await screen.findByTestId('project-ended-toggle'));
+    await screen.findByTestId('project-ended-rows');
+
+    expect(screen.queryByTestId('project-ended-page')).toBeNull();
+    expect(screen.queryByTestId('project-ended-older')).toBeNull();
+    expect(screen.queryByTestId('project-ended-newer')).toBeNull();
+  });
+
+  it('names the tab list by the project and gives each tab the panel it controls (WC-203)', async () => {
+    render(ProjectExplorerView);
+    await screen.findByTestId('project-page-work');
+
+    expect(screen.getByRole('tablist', { name: 'pm-mcp-clients' })).toBeInTheDocument();
+    const tab = screen.getByRole('tab', { name: 'Work' });
+    const panel = screen.getByRole('tabpanel', { name: 'Work' });
+    expect(tab).toHaveAttribute('aria-controls', panel.id);
+    expect(panel).toBe(screen.getByTestId('project-page-work'));
+
+    await fireEvent.click(screen.getByRole('tab', { name: 'Setup' }));
+
+    const setup = await screen.findByRole('tabpanel', { name: 'Setup' });
+    expect(screen.getByRole('tab', { name: 'Setup' })).toHaveAttribute('aria-controls', setup.id);
+  });
+
+  it('takes the value another client gave on Try again, and keeps no field as typed that was not (review 2.1)', async () => {
+    vi.mocked(apiClient.getProjectSettings)
+      .mockResolvedValueOnce(twoValues('landing.main', 'feature/', 7))
+      .mockRejectedValueOnce(new Error('unreadable'))
+      .mockResolvedValueOnce(twoValues('landing.files', 'fix/', 9));
+    onSetupTab();
+    render(ProjectExplorerView);
+    await fireEvent.input(await screen.findByTestId('setting-input-branch_prefix'), {
+      target: { value: 'fix/' },
+    });
+    await fireEvent.click(screen.getByTestId('save-setting-branch_prefix'));
+
+    // The write landed, its read again failed; meanwhile another client changed the landing.
+    await fireEvent.click(await screen.findByTestId('setup-refresh-retry'));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('setting-input-landing')).toHaveValue('landing.files'),
+    );
+  });
+
+  it('keeps the line of a read again in the document, in a place of its own before the busy panel (review 2.2, 3.2)', async () => {
+    const send = takeEvents();
+    render(ProjectExplorerView);
+    const panel = await screen.findByTestId('project-page-work');
+    await within(panel).findByText('Fix Relay Transport');
+    const cue = screen.getByTestId('project-page-refreshing');
+    expect(panel.contains(cue)).toBe(false);
+    const loaded = await apiClient.getProjectDetail('pm-mcp-clients');
+    let answer: (value: typeof loaded) => void = () => {};
+    vi.mocked(apiClient.getProjectDetail).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    );
+
+    send('project.changed');
+
+    await waitFor(() => expect(panel).toHaveAttribute('aria-busy', 'true'));
+    expect(screen.getByTestId('project-page-refreshing')).toBe(cue);
+    expect(cue.closest('[aria-busy="true"]')).toBeNull();
+    // The line has a place of its own right before the panel, on either tab.
+    expect(cue.nextElementSibling).toBe(panel);
+    answer(loaded);
+    await fireEvent.click(screen.getByRole('tab', { name: 'Setup' }));
+    const setup = await screen.findByTestId('project-page-setup');
+    expect(screen.getByTestId('project-page-refreshing').nextElementSibling).toBe(setup);
+  });
+
+  it('says a failed read again once: the block is the alert, its box is none (review 2.5)', async () => {
+    const send = takeEvents();
+    render(ProjectExplorerView);
+    const panel = await screen.findByTestId('project-page-work');
+    await within(panel).findByText('Fix Relay Transport');
+    vi.mocked(apiClient.getProjectDetail).mockRejectedValueOnce(new Error('unreadable'));
+
+    send('project.changed');
+
+    const box = await screen.findByTestId('project-page-refresh-error');
+    expect(box).not.toHaveAttribute('role');
+    expect(within(box).getAllByRole('alert')).toHaveLength(1);
+    expect(within(panel).getByText('Fix Relay Transport')).toBeInTheDocument();
+  });
+
+  it('keeps the rows when an older page cannot be read, and reads that page on Try again (review 2.5)', async () => {
+    const item = (id: string, title: string) => ({
+      id,
+      kind: 'plan' as const,
+      title,
+      outcome: 'completed',
+      ended_at: '2026-10-15T10:00:00Z',
+    });
+    const pageOf = (page: number) => ({
+      project_id: 'pm-mcp-clients',
+      page,
+      total_pages: 2,
+      has_newer: page > 1,
+      has_older: page < 2,
+      items: page === 1 ? [item('newest', 'The newest plan')] : [item('oldest', 'The oldest plan')],
+    });
+    vi.mocked(apiClient.getEndedWork)
+      .mockReset()
+      .mockResolvedValueOnce(pageOf(1))
+      .mockRejectedValueOnce(new Error('unreadable'))
+      .mockResolvedValueOnce(pageOf(2));
+    render(ProjectExplorerView);
+    await fireEvent.click(await screen.findByTestId('project-ended-toggle'));
+    await screen.findByTestId('project-ended-rows');
+
+    await fireEvent.click(screen.getByTestId('project-ended-older'));
+
+    const failure = await screen.findByTestId('project-ended-error');
+    expect(screen.getByTestId('project-ended-rows')).toHaveTextContent('The newest plan');
+    await fireEvent.click(within(failure).getByRole('button', { name: 'Try again' }));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('project-ended-rows')).toHaveTextContent('The oldest plan'),
+    );
+    expect(apiClient.getEndedWork).toHaveBeenLastCalledWith('pm-mcp-clients', 2);
+    expect(screen.queryByTestId('project-ended-error')).toBeNull();
+  });
+
+  it('lets only the shown tab name a panel: the other one controls nothing that is in the document (review 2.5)', async () => {
+    render(ProjectExplorerView);
+    await screen.findByTestId('project-page-work');
+
+    expect(screen.getByRole('tab', { name: 'Work' })).toHaveAttribute('aria-controls');
+    expect(screen.getByRole('tab', { name: 'Setup' })).not.toHaveAttribute('aria-controls');
+  });
+
+  it('lets the column scroll the project page: the page is not sticky and has no scroll of its own (WR2-153, style source)', () => {
+    const sheet = stylesheetOf(path.resolve(__dirname, 'ProjectExplorerView.svelte'));
+
+    expect(sheet).not.toMatch(/position:\s*sticky/);
+    expect(sheet).not.toMatch(/100vh/);
+    expect(ruleOf(sheet, '.project-page')).not.toMatch(/overflow/);
   });
 
   describe('the identity marks', () => {
