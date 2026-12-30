@@ -187,8 +187,6 @@ class UsageLineTest {
                         config unset k --machine --plan P-1     | one level
                         epic cancel ep-1 --with-plans --without-plans | --with-plans
                         find                                    | find
-                        plan P-1 --json --changes               | --json
-                        status --json --watch                   | --watch
                         """)
         @DisplayName("are refused with exit code 2 before anything is asked of the runtime")
         void refusesTheLine(String line, String named) {
@@ -199,6 +197,21 @@ class UsageLineTest {
                                 () -> assertEquals(2, code, text + out),
                                 () -> assertTrue(text.startsWith("\u2717 "), text),
                                 () -> assertTrue(text.contains(named), text),
+                                () -> assertEquals(List.of(), List.copyOf(requests)));
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @ValueSource(strings = {"plan %s --json --changes", "plan %s --json --watch", "status --json --watch",
+            "system --json --watch"})
+        @DisplayName("what --json does not go with is a wrong line: exit code 2 and the error document (R2-E2)")
+        void jsonConflictsAreUsageErrors(String form) {
+            int code = execute(form.formatted(Generators.letterStrings(4, 8).next()).split(" "));
+
+            var text = error();
+            assertAll(
+                                () -> assertEquals(2, code, text + out),
+                                () -> assertTrue(text.startsWith("{\"error\":\"refused\",\"message\":\""), text),
+                                () -> assertEquals("", out.toString()),
                                 () -> assertEquals(List.of(), List.copyOf(requests)));
         }
 

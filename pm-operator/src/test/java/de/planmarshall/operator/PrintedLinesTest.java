@@ -121,9 +121,9 @@ class PrintedLinesTest {
     @Test
     @DisplayName("a word between backticks with a comma behind it opens no quoted run")
     void aQuotedWordIsAWord() {
-        var rows = PrintedLines.wrap("Run `status`, then look at the plans and at the `needs` of the day.", 30);
+        var rows = PrintedLines.wrap("Run it once with `status`, then with `needs` again please.", 30);
 
-        assertEquals(List.of("Run `status`, then look at the", "plans and at the `needs` of the", "day."), rows);
+        assertEquals(List.of("Run it once with `status`,", "then with `needs` again", "please."), rows);
     }
 
     @Test
