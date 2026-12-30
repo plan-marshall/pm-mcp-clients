@@ -20,6 +20,7 @@
   import DashboardPage from '../templates/DashboardPage.svelte';
   import { DEVICE_ACTS, type ActSpec } from '../actions/byState';
   import {
+    addressesOneConsent,
     apiClient,
     type ConsentRecord,
     type MachineCredentialStatus,
@@ -100,6 +101,8 @@
   interface WithdrawnConsent {
     consent: ConsentRecord;
     index: number;
+    /** The other records of its kind and project that stood beside it, by their keys. */
+    beside: string[];
   }
 
   /** The line of a form: its sentence and the tone it is said in. */
@@ -186,7 +189,7 @@
     messagesTab = activeTab;
     clearMessages();
     // The dialogue of a token belongs to the Credentials tab: leaving the tab closes it, and what
-    // was typed into it is dropped without a question.
+    // was typed into it is dropped without a question. A store under way holds it until the answer.
     closeRotate();
   }
 
@@ -241,6 +244,11 @@
   let loadSequence = 0;
   /** How many events changed the list, so a read that started before one cannot replace it. */
   let eventEpoch = 0;
+  /**
+   * Whether the list is owed a read whatever an event changes meanwhile: after _Revoke all others_
+   * only the runtime knows which devices are left, so a read an event superseded is taken again.
+   */
+  let rereadOwed = false;
   /** How long the status read is given before the listener counts as unknown. */
   const STATUS_READ_BOUND_MS = 10_000;
 
@@ -295,13 +303,13 @@
 
   function handleEvent(event: string, data: unknown) {
     if (event === 'device.renamed') {
-      const payload = data as { device_id: string; label: string };
-      if (payload?.device_id && payload?.label) {
+      const payload = data as { device_id?: unknown; label?: unknown } | null;
+      const deviceId = textOf(payload?.device_id);
+      const label = textOf(payload?.label);
+      if (deviceId && label) {
         // The event is newer than every read in flight: its answer must not replace this change.
         eventEpoch += 1;
-        devices = devices.map((d) =>
-          d.device_id === payload.device_id ? { ...d, label: payload.label } : d,
-        );
+        devices = devices.map((d) => (d.device_id === deviceId ? { ...d, label } : d));
       }
     } else if (event === 'device.revoked') {
       const payload = data as { device_id: string };
@@ -310,7 +318,7 @@
         devices = devices.filter((d) => d.device_id !== payload.device_id);
       }
     } else if (event === 'device.paired') {
-      showPaired(data as { device_id?: string; label?: string; paired_from?: string });
+      showPaired(data as { device_id?: unknown; label?: unknown; paired_from?: unknown } | null);
     } else if (event === 'listener.changed') {
       const payload = data as { listener?: string; state?: string };
       // The line is the network listener's: the loopback listener has none here.
@@ -324,14 +332,27 @@
   }
 
   /**
+   * @param value a field of an event
+   * @returns the field where it is a text, the empty text otherwise
+   */
+  function textOf(value: unknown): string {
+    return typeof value === 'string' ? value : '';
+  }
+
+  /**
    * Shows a device that was paired while the page stands: its row joins the list, and a question
    * that revokes all others names it, because it is one of them from now on.
    *
    * @param payload what `device.paired` says of the device
    */
-  function showPaired(payload: { device_id?: string; label?: string; paired_from?: string }): void {
-    if (!payload?.device_id || !payload.label) return;
-    const { device_id, label, paired_from } = payload;
+  function showPaired(
+    payload: { device_id?: unknown; label?: unknown; paired_from?: unknown } | null,
+  ): void {
+    // An id or a name that is no text names no device: such an event adds and changes no row.
+    const device_id = textOf(payload?.device_id);
+    const label = textOf(payload?.label);
+    if (!device_id || !label) return;
+    const paired_from = textOf(payload?.paired_from) || undefined;
     eventEpoch += 1;
     if (devices.some((d) => d.device_id === device_id)) {
       devices = devices.map((d) => (d.device_id === device_id ? { ...d, label } : d));
@@ -374,11 +395,13 @@
         // An event changed the list after this read started, so the snapshot predates the event.
         // Keep what the event left and, when there was no list before this read, ask once more:
         // dropping the first answer would leave the operator with an empty list.
-        if (!hasShownDevices) void loadData();
+        // The same holds where the list is owed a read: the events do not say all of it.
+        if (!hasShownDevices || rereadOwed) void loadData();
         return;
       }
       devices = Array.isArray(devList) ? devList : [];
       hasShownDevices = true;
+      rereadOwed = false;
       listenerKnown = Boolean(status?.web && typeof status.web.lan === 'boolean');
       if (listenerKnown) {
         lanListenerOn = status?.web?.lan === true;
@@ -388,6 +411,7 @@
       controller.abort();
       if (!isMounted || sequence !== loadSequence) return;
       loadError = errorCodeOf(err);
+      rereadOwed = false;
       devices = [];
       // Nothing says how the listener stands any more: the earlier answer is not a current one.
       listenerKnown = false;
@@ -501,7 +525,7 @@
    * @param deviceId the device whose row is edited
    */
   function cancelRename(deviceId: string): void {
-    if (renameSaving) return;
+    if (renameSaving.has(deviceId)) return;
     void endRename(deviceId);
   }
 
@@ -511,9 +535,9 @@
   async function saveRename(deviceId: string): Promise<void> {
     const label = renameValue.trim();
     // A name is saved once: by the button, or by Enter, whichever came first.
-    if (!label || renameSaving) return;
+    if (!label || renameSaving.has(deviceId)) return;
     actionError = '';
-    renameSaving = true;
+    renameSaving = new Set([...renameSaving, deviceId]);
     try {
       await apiClient.renameDevice(deviceId, label);
       devices = devices.map((d) => (d.device_id === deviceId ? { ...d, label } : d));
@@ -521,12 +545,16 @@
     } catch (err: unknown) {
       actionError = actFailureText(err, $t('web.settings.devices.rename_failed'));
     } finally {
-      renameSaving = false;
+      renameSaving = new Set([...renameSaving].filter((id) => id !== deviceId));
     }
   }
 
-  /** Whether a name is being saved: the act runs once, and its button shows it. */
-  let renameSaving = false;
+  /**
+   * The devices whose name is being saved: the act runs once per row, and its button shows it. The
+   * row that saves is held, and no other: a name opened in another row meanwhile is saved and
+   * given up as ever.
+   */
+  let renameSaving: ReadonlySet<string> = new Set();
 
   /**
    * The keys of the name's field: Enter saves, except the Enter that confirms a composition;
@@ -587,13 +615,14 @@
     if (pendingRevokeTarget === 'others') {
       try {
         await apiClient.revokeOtherDevices();
-        // Every other row is gone; a read that started before it must not bring them back.
-        loadSequence += 1;
-        loadController?.abort();
-        loadController = null;
-        isLoadingDevices = false;
+        // Every other row the runtime held is gone. A device paired after the request started is
+        // none of them, and nothing here says which one it is: the list is read again. That read
+        // takes the number of the newest, so one that started before the revocation is aborted
+        // and cannot bring the revoked rows back.
         devices = devices.filter((d) => isThisBrowser(d));
         pendingRevokeTarget = null;
+        rereadOwed = true;
+        void loadData();
       } catch (err: unknown) {
         revokeError = actFailureText(err, $t('web.settings.devices.revoke_failed'));
         // The runtime may have applied the revoke before the deadline: read the list again.
@@ -695,6 +724,8 @@
   $: thisDeviceLabel = $runtimeStore.deviceLabel;
   $: otherDevices = devices.filter((d) => !isThisBrowser(d, thisDeviceLabel));
   $: otherDevicesCount = otherDevices.length;
+  /** The devices _Revoke all others_ ends, by id: the list a typed name confirms. */
+  $: otherDeviceIds = JSON.stringify(otherDevices.map((d) => d.device_id));
   $: thisLabel = devices.find((d) => isThisBrowser(d, thisDeviceLabel))?.label ?? thisDeviceLabel;
 
   // The statements below name `$t` themselves: a legacy reactive statement follows only what it
@@ -1703,6 +1734,16 @@
    * @returns what tells its row from every other
    */
   function consentKey(consent: ConsentRecord): string {
+    // The id tells two records of one kind and project apart; a record without one has its kind
+    // and project alone.
+    return JSON.stringify([consent.kind, consent.project ?? '', consent.consent_id ?? '']);
+  }
+
+  /**
+   * @param consent a remembered consent
+   * @returns the kind and the project of its row, as the row carries them (`data-consent-row`)
+   */
+  function consentRowName(consent: ConsentRecord): string {
     return `${consent.kind}|${consent.project ?? ''}`;
   }
 
@@ -1714,13 +1755,21 @@
   // A consent another client granted again after its withdrawal is a remembered consent: the
   // record names it with a newer grant, and its row is no longer the withdrawn one.
   $: standingWithdrawn = withdrawnRows.filter(
-    (row) =>
-      !(settings?.consents ?? []).some(
-        (consent) =>
-          consentKey(consent) === consentKey(row.consent) &&
-          consent.granted_at !== row.consent.granted_at,
-      ),
+    (row) => !(settings?.consents ?? []).some((consent) => grantedAgain(row, consent)),
   );
+
+  /**
+   * @param row a consent this page withdrew
+   * @param consent a consent the record names
+   * @returns whether the record names the withdrawn consent anew: the same record with a newer
+   *   grant, or another record of its kind and project that did not stand beside it before
+   */
+  function grantedAgain(row: WithdrawnConsent, consent: ConsentRecord): boolean {
+    if (consentRowName(consent) !== consentRowName(row.consent)) return false;
+    const key = consentKey(consent);
+    if (key === consentKey(row.consent)) return consent.granted_at !== row.consent.granted_at;
+    return !row.beside.includes(key);
+  }
   $: withdrawnKeys = new Set(standingWithdrawn.map((row) => consentKey(row.consent)));
 
   /**
@@ -1754,7 +1803,7 @@
     const key = consentKey(consent);
     const row = Array.from(
       consentList?.querySelectorAll<HTMLElement>('li[data-consent-row]') ?? [],
-    ).find((candidate) => candidate.dataset.consentRow === key);
+    ).find((candidate) => candidate.dataset.consentKey === key);
     const target = part === null ? row : row?.querySelector<HTMLElement>(`[data-part="${part}"]`);
     target?.focus();
   }
@@ -1766,7 +1815,7 @@
    */
   function askWithdraw(consent: ConsentRecord): void {
     // A record the runtime names no id for has no address: its act says so and asks nothing.
-    if (!consent.consent_id) return;
+    if (!addressesOneConsent(consent.consent_id)) return;
     withdrawAsking = consentKey(consent);
     // The act that held the focus leaves the row: the way back takes it.
     void focusConsent(consent, 'keep');
@@ -1791,13 +1840,17 @@
   async function withdraw(consent: ConsentRecord): Promise<void> {
     // One withdrawal at a time: its row shows that it runs, and a second press starts nothing.
     const id = consent.consent_id;
-    if (withdrawing || !id) return;
+    if (withdrawing || !addressesOneConsent(id)) return;
     const row = consentKey(consent);
     sayRefusal('', '', row);
     const withdrawal: WithdrawnConsent = {
       consent,
       // The place among the rows on screen: the record no longer names an earlier withdrawn one.
       index: consentRows.findIndex((entry) => consentKey(entry) === row),
+      beside: consentRows
+        .filter((entry) => consentRowName(entry) === consentRowName(consent))
+        .map(consentKey)
+        .filter((key) => key !== row),
     };
     withdrawing = withdrawal;
     const held = focusedControl();
@@ -1853,7 +1906,13 @@
     tokenError = '';
   }
 
+  /**
+   * Closes the dialogue of a token and drops what was typed. A store under way holds it, as a
+   * running act holds a confirmation: Escape, the way back and a tab that is left close nothing
+   * until the answer is there, so a refusal is said in the dialogue that asked for the store.
+   */
   function closeRotate(): void {
+    if (isSavingToken) return;
     rotating = null;
     rotatingSecret = '';
   }
@@ -1876,6 +1935,7 @@
     if (result.ok) {
       tokenNotice = $t('web.settings.credentials.rotated', { key: target.key });
       rotating = null;
+      rotatingSecret = '';
       // A stored credential re-reads the record, revision included: a later write that kept the old
       // revision would be a spurious conflict, unless another client moved a record meanwhile.
       adoptReadRevision();
@@ -2307,7 +2367,7 @@
                               <Button
                                 variant="primary"
                                 type="submit"
-                                loading={renameSaving}
+                                loading={renameSaving.has(device.device_id)}
                                 disabled={renameValue.trim() === ''}
                                 disabledReason={$t('web.settings.devices.rename_empty')}
                                 data-testid={`save-rename-${device.device_id}`}
@@ -2316,7 +2376,7 @@
                               </Button>
                               <Button
                                 variant="ghost"
-                                disabled={renameSaving}
+                                disabled={renameSaving.has(device.device_id)}
                                 on:click={() => cancelRename(device.device_id)}
                               >
                                 {$t('web.settings.devices.cancel')}
@@ -2541,7 +2601,8 @@
                   <li
                     class="consent-row list-row"
                     data-consent={consent.kind}
-                    data-consent-row={row}
+                    data-consent-row={consentRowName(consent)}
+                    data-consent-key={row}
                     data-testid={`consent-row-${consent.kind}`}
                     tabindex="-1"
                   >
@@ -2607,7 +2668,7 @@
                     {:else if !withdrawnKeys.has(row)}
                       <Button
                         variant="ghost"
-                        disabled={!consent.consent_id}
+                        disabled={!addressesOneConsent(consent.consent_id)}
                         disabledReason={$t('common.consent.withdraw.no_id')}
                         on:click={() => askWithdraw(consent)}
                         data-part="withdraw"
@@ -2745,6 +2806,7 @@
         ? $t('devices.revoke.others_keep', { count: otherDevicesCount })
         : $t('devices.revoke.keep')}
       typedName={pendingRevokeTarget === 'others' ? (thisLabel ?? '') : undefined}
+      typedFor={pendingRevokeTarget === 'others' ? otherDeviceIds : undefined}
       busy={revoking}
       onConfirm={confirmRevoke}
       onClose={cancelRevoke}

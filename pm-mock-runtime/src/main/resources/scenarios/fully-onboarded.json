@@ -4178,7 +4178,11 @@
             "rel": "submit",
             "method": "POST",
             "href": "/api/v1/onboarding/language/set",
-            "preselected": true
+            "preselected": true,
+            "params": {
+              "interface": "enum[de|en]",
+              "model": "enum[same|de|en]"
+            }
           }
         ]
       },

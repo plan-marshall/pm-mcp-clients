@@ -37,6 +37,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 @EnableGeneratorController
 @DisplayName("config consents withdrawal")
@@ -307,10 +308,71 @@ class ConsentWithdrawTest {
     void withdrawByKindLeftWithdrawsNone() throws Exception {
         fixture(PROJECT_SETTINGS, 200, WITHDRAWN);
 
-        run("q\n", CONFIG, CONSENTS, WITHDRAW, INSPECT_CHECKOUT);
+        int code = run("q\n", CONFIG, CONSENTS, WITHDRAW, INSPECT_CHECKOUT);
 
         assertAll(
+                            () -> assertEquals(StartPrompt.EXIT_NOT_FINISHED, code, out + err.toString()),
                             () -> assertTrue(out.toString().contains("Which one?"), out.toString()),
+                            () -> assertTrue(out.toString().contains("Left the consents."), out.toString()),
+                            () -> assertTrue(acts.isEmpty(), acts.toString()));
+    }
+
+    @Test
+    @DisplayName("--withdraw with several projects and no interactive terminal chooses none: the piped number is not read, and the run says what it needs")
+    void withdrawByKindWithoutATerminalChoosesNone() throws Exception {
+        fixture(PROJECT_SETTINGS, 200, WITHDRAWN);
+
+        int code = run(false, "1\n", CONFIG, CONSENTS, WITHDRAW, INSPECT_CHECKOUT, "--yes");
+
+        var refusal = err.toString();
+        assertAll(
+                            () -> assertEquals(OperatorGate.EXIT_OPERATOR_CHECKS, code, out + refusal),
+                            () -> assertTrue(refusal.contains("not attached to an interactive terminal"), refusal),
+                            () -> assertFalse(out.toString().contains("consent withdrawn"), out.toString()),
+                            () -> assertTrue(acts.isEmpty(), acts.toString()));
+    }
+
+    @Test
+    @DisplayName("config consents takes no --no-input: the run is refused as a usage error and withdraws nothing")
+    void withdrawByKindTakesNoNoInput() throws Exception {
+        fixture(PROJECT_SETTINGS, 200, WITHDRAWN);
+
+        int code = run("1\n", CONFIG, CONSENTS, WITHDRAW, INSPECT_CHECKOUT, "--no-input");
+
+        var refusal = err.toString();
+        assertAll(
+                            () -> assertNotEquals(0, code, out + refusal),
+                            () -> assertTrue(refusal.contains("--no-input"), refusal),
+                            () -> assertTrue(acts.isEmpty(), acts.toString()));
+    }
+
+    @ParameterizedTest(name = "\"{0}\"")
+    @ValueSource(strings = {"", ".", ".."})
+    @DisplayName("a consent whose id leaves its path segment is one without an id: --withdraw says so and sends nothing")
+    void recordWithAnIdThatLeavesItsSegmentIsRefused(String id) throws Exception {
+        fixture(NO_ID_SETTINGS.replace("{\"kind\"", "{\"consent_id\":\"" + id + "\",\"kind\""), 200, WITHDRAWN);
+
+        int code = run("", CONFIG, CONSENTS, WITHDRAW, SCAN_HARNESSES, "--yes");
+
+        var refusal = err.toString();
+        assertAll(
+                            () -> assertEquals(PmOperator.EXIT_FAILURE, code, out + refusal),
+                            () -> assertTrue(refusal.contains("cannot be withdrawn from here"), refusal),
+                            () -> assertTrue(acts.isEmpty(), acts.toString()));
+    }
+
+    @Test
+    @DisplayName("a consent whose id leaves its path segment says so in the list too, and the list is asked again")
+    void recordWithAnIdThatLeavesItsSegmentInTheList() throws Exception {
+        fixture(NO_ID_SETTINGS.replace("{\"kind\"", "{\"consent_id\":\"..\",\"kind\""), 200, WITHDRAWN);
+
+        int code = run("1\nq\n", CONFIG, CONSENTS);
+
+        var text = out.toString();
+        assertAll(
+                            () -> assertEquals(3, code, text + err),
+                            () -> assertTrue(text.contains("cannot be withdrawn from here"), text),
+                            () -> assertFalse(text.contains("Withdraw \"look for harnesses\"?"), text),
                             () -> assertTrue(acts.isEmpty(), acts.toString()));
     }
 

@@ -205,13 +205,17 @@
    *
    * @param id the link's id
    * @param body what the step records
+   * @returns whether the runtime took the step, or nothing where no step was sent
    */
-  async function handleLinkClick(id: string, body: Record<string, unknown> = {}) {
-    if (isSubmitting) return;
+  async function handleLinkClick(
+    id: string,
+    body: Record<string, unknown> = {},
+  ): Promise<boolean | undefined> {
+    if (isSubmitting) return undefined;
     isSubmitting = true;
     declinedConsent = null;
     try {
-      await stepOnboarding(id, body);
+      return await stepOnboarding(id, body);
     } finally {
       isSubmitting = false;
     }
@@ -426,7 +430,7 @@
     laterRun: laterRunScreen,
     summaries: stepSummaries,
     machineSteps: MACHINE_STEPS,
-    onLink: (id: string, body: Record<string, unknown> = {}) => void handleLinkClick(id, body),
+    onLink: (id: string, body: Record<string, unknown> = {}) => handleLinkClick(id, body),
     onDecline: (id: string, body: Record<string, unknown> = {}) => void handleDecline(id, body),
     declinedConsent,
     onAuto: () => void handleAuto(),

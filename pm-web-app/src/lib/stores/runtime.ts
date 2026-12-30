@@ -2967,11 +2967,12 @@ const STATE_MOVED_CODES: ReadonlySet<string> = new Set(['conflict', 'act_not_ava
  *
  * @param link the link the step names
  * @param body what the step records
+ * @returns whether the runtime took the step; `false` for a step it refused
  */
 export async function stepOnboarding(
   link: string,
   body: Record<string, unknown> = {},
-): Promise<void> {
+): Promise<boolean> {
   const seq = beginOnboardingRequest();
   ownOnboardingSteps += 1;
   const changes =
@@ -2981,11 +2982,12 @@ export async function stepOnboarding(
     // Marked before the state is applied, which keeps the mark only for a state of a step.
     if (changes) runtimeStore.update((s) => ({ ...s, onboardingChange: true }));
     applyOnboardingState(next, seq);
+    return true;
   } catch (err) {
     // A refused step leaves the state as it is; the refusal is shown, so the operator sees why the
     // act did nothing instead of a screen that silently ignores the click. A newer outcome that
     // already landed supersedes this refusal; an older one does not.
-    if (seq < onboardingAppliedSeq) return;
+    if (seq < onboardingAppliedSeq) return false;
     const refusedAt = STATE_MOVED_CODES.has(errorCodeOf(err) ?? '')
       ? await rereadOnboardingState()
       : seq;
@@ -2997,6 +2999,7 @@ export async function stepOnboarding(
         onboardingRefusal: actFailureReason(err, fallback),
       }));
     }
+    return false;
   } finally {
     ownOnboardingSteps -= 1;
   }

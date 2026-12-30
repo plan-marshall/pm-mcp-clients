@@ -934,11 +934,57 @@ describe('a token belongs to the provider it was typed for (PLAN-UI3-27)', () =>
     await fireEvent.click(act);
     await fireEvent.keyDown(field, { key: 'Enter' });
     // What is sent next is what is typed now: the one call, which carries nothing of GitHub's.
+    await fireEvent.focus(field);
     await fireEvent.input(field, { target: { value: 'squ_now' } });
     await fireEvent.click(screen.getByRole('button', { name: 'Store and check it' }));
     await waitFor(() => expect(step).toHaveBeenCalledWith('set:sonar', { token: 'squ_now' }));
     expect(step).toHaveBeenCalledTimes(1);
     expect(JSON.stringify(step.mock.calls)).not.toContain('ghp_typed');
+  });
+
+  it('takes nothing into the next provider’s field until it is focused anew: the rest of a token typed for the one before lands nowhere', async () => {
+    arrange(tokenState('github', 'GitHub'));
+    const step = stepSpy();
+    render(OnboardingView);
+    await fireEvent.input(screen.getByLabelText('Token'), { target: { value: 'ghp_ty' } });
+    readFinds(tokenState('sonar', 'SonarCloud'));
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { name: 'SonarCloud needs a token' })).toBeInTheDocument(),
+    );
+    const field = screen.getByLabelText('Token');
+
+    // The keys that were on their way for GitHub, and the Enter that ends them.
+    await fireEvent.input(field, { target: { value: 'ped' } });
+    await fireEvent.keyDown(field, { key: 'Enter' });
+
+    await waitFor(() => expect(field).toHaveValue(''));
+    expect(screen.getByRole('button', { name: 'Store and check it' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    expect(step).not.toHaveBeenCalled();
+    // A focus the operator gives the field is the new start: what is typed then is this provider's.
+    await fireEvent.focus(field);
+    await fireEvent.input(field, { target: { value: 'squ_now' } });
+    await fireEvent.keyDown(field, { key: 'Enter' });
+    await waitFor(() => expect(step).toHaveBeenCalledWith('set:sonar', { token: 'squ_now' }));
+    expect(step).toHaveBeenCalledTimes(1);
+  });
+
+  it('takes what is typed into the next provider’s field at once where nothing was typed for the one before', async () => {
+    arrange(tokenState('github', 'GitHub'));
+    const step = stepSpy();
+    render(OnboardingView);
+    await tick();
+    readFinds(tokenState('sonar', 'SonarCloud'));
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { name: 'SonarCloud needs a token' })).toBeInTheDocument(),
+    );
+
+    await fireEvent.input(screen.getByLabelText('Token'), { target: { value: 'squ_now' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Store and check it' }));
+
+    await waitFor(() => expect(step).toHaveBeenCalledWith('set:sonar', { token: 'squ_now' }));
   });
 
   it('masks the field of the next provider again, whatever the reveal stood at', async () => {

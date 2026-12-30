@@ -130,7 +130,8 @@
             </div>
             {#if harness.lines.length > 0}
               <ul class="harness-check__lines" {...listRole}>
-                {#each harness.lines as line (line.id)}
+                <!-- A check the state names twice has two lines: the place tells them apart. -->
+                {#each harness.lines as line, place (`${line.id} ${place}`)}
                   <li
                     class="harness-check__line"
                     data-testid="harness-check-line"

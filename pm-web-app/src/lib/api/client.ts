@@ -3564,7 +3564,8 @@ export class ApiClient {
     link: string,
     body: Record<string, unknown> = {},
   ): Promise<OnboardingState> {
-    return this.request<OnboardingState>('POST', '/api/v1/onboarding/step', { link, ...body });
+    // The link is the act: a member of the body that is named `link` never replaces it.
+    return this.request<OnboardingState>('POST', '/api/v1/onboarding/step', { ...body, link });
   }
 
   public async startOnboardingAuto(): Promise<OnboardingState> {
@@ -3658,11 +3659,15 @@ export class ApiClient {
 
   /**
    * Withdraws one remembered consent: the record of that id and no other of its kind. A refusal
-   * reaches the caller with its code (`target_not_found` for an id the runtime does not hold).
+   * reaches the caller with its code (`target_not_found` for an id the runtime does not hold, and
+   * for an id that addresses no single record, which is refused here before any request).
    *
    * @param consentId the id of the record, as the machine's settings name it
    */
   public async withdrawConsent(consentId: string): Promise<void> {
+    // An id that is empty, `.` or `..` is no segment of its own: the address would name the
+    // collection or its parent. No request is sent for it.
+    if (!addressesOneConsent(consentId)) throw new Error('target_not_found');
     await this.send('DELETE', `/api/v1/machine/consents/${encodeURIComponent(consentId)}`);
   }
 
@@ -5682,3 +5687,17 @@ function handleSseMessage(
 }
 
 export const apiClient = new ApiClient();
+
+/**
+ * Whether an id addresses one remembered consent: a text that fills a path segment of its own. The
+ * empty text, `.` and `..` do not: the first names the collection, the others are resolved away by
+ * the address, so the request would reach another resource.
+ *
+ * @param consentId the id a record of the machine's settings names
+ * @returns whether a withdrawal can be addressed to it
+ */
+export function addressesOneConsent(consentId: unknown): consentId is string {
+  return (
+    typeof consentId === 'string' && consentId !== '' && consentId !== '.' && consentId !== '..'
+  );
+}

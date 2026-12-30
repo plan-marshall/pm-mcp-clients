@@ -169,7 +169,7 @@
   title={$t('devices.listener_off.confirm_title')}
   consequences={[$t('devices.listener_off.confirm_explain')]}
   actionLabel={$t('devices.act.listener_off')}
-  cancelLabel={$t('devices.revoke.keep')}
+  cancelLabel={$t('entry.lan.keep')}
   onConfirm={() => {
     confirmingTurnOff = false;
     void turnOff();

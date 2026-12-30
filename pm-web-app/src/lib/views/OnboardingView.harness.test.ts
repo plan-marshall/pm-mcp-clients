@@ -573,6 +573,91 @@ describe('one gender and one word for a harness in German (PLAN-UI3-27)', () => 
     expect(german['onboard.harness.choose.not_enrolled']).toBe('nicht eingetragen');
     expect(german['onboard.consent.action.verify_harness_profile']).toBe('Prüfe dieses Harness');
   });
+
+  it('says no harness in the masculine anywhere in the German catalogue', () => {
+    const german = loadMessages('de');
+    // The singular alone: "der Harnesses" and "den Harnesses" are the plural, "der
+    // Harness-Eintragung" is another noun.
+    const masculine =
+      /(^|[^\p{L}])(der|den|einen|diesen|dieser|jeder|jeden|keinen|keiner|unbekannter|welcher|welchen)\s+(\p{L}+\s+)?Harness(?![\p{L}-])/iu;
+
+    const found = Object.entries(german)
+      .filter(([, text]) => masculine.test(text))
+      .map(([key]) => key);
+
+    expect(found).toEqual([]);
+    expect(german['common.consent.kind.verify_harness_profile']).toBe(
+      'ein unbekanntes Harness ausführen, um sein Profil zu prüfen',
+    );
+    expect(german['onboard.auto.consent.detail.verify_harness_profile']).toBe(
+      'Führt das unbekannte Harness aus, um sein Profil zu prüfen',
+    );
+    expect(german['onboard.auto.consent.detail.probe_harness_login']).toBe(
+      'Prüft, ob jedes gewählte Harness angemeldet ist',
+    );
+    expect(german['enrolment.harness.declined']).toBe(
+      'Das Harness wurde nicht eingetragen; es wurde nichts gesendet.',
+    );
+    expect(german['error.harness_version_unsupported.fix']).toBe(
+      'Aktualisiere das Harness oder trage eine unterstützte Version ein.',
+    );
+    expect(german['plan.activity.server_only']).toBe(
+      'Dieses Harness meldet keine Schritte; gezeigt wird nur, was der Server gesehen hat.',
+    );
+  });
+});
+
+describe('a later run of the harnesses whose recorded values did not arrive (PLAN-UI3-27)', () => {
+  /** The rows of the later run as the scenario serves them. */
+  const served = scenarioState('harness.choose@later').harnesses as Array<Record<string, unknown>>;
+
+  it('proposes no removal where no row says what is enrolled: it says so and offers the way back alone', () => {
+    const unread = served.map(({ enrolled: _enrolled, ...row }) => row);
+    arrange(scenarioState('harness.choose@later', { harnesses: unread }));
+    const step = stepSpy();
+
+    render(OnboardingView);
+
+    expect(screen.getByTestId('later-run-unread')).toHaveTextContent(
+      'The recorded values could not be read.',
+    );
+    expect(screen.queryByTestId('harness-check')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Back to the settings' })).toBeInTheDocument();
+    expect(step).not.toHaveBeenCalled();
+  });
+
+  it('keeps the choice where the rows say what is enrolled', () => {
+    arrange(scenarioState('harness.choose@later'));
+
+    render(OnboardingView);
+
+    expect(screen.queryByTestId('later-run-unread')).toBeNull();
+    expect(screen.getByTestId('harness-check')).toBeInTheDocument();
+  });
+});
+
+describe('the lines of a harness check that names one check twice (PLAN-UI3-27)', () => {
+  it('draws both lines', () => {
+    arrange(
+      scenarioState('harness.probe', {
+        harnesses: [
+          {
+            harness_id: 'claude',
+            name: 'Claude Code',
+            checks: [
+              { check_id: 'version', result: 'pass' },
+              { check_id: 'version', result: 'fail' },
+            ],
+          },
+        ],
+      }),
+    );
+
+    render(OnboardingView);
+
+    const lines = within(screen.getByTestId('harness-check')).getAllByTestId('harness-check-line');
+    expect(lines.map((line) => line.getAttribute('data-mark'))).toEqual(['ok', 'failed']);
+  });
 });
 
 describe('the verification of a profile (harness.verify-profile)', () => {

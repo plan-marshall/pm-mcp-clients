@@ -1455,6 +1455,31 @@ describe('ApiClient', () => {
       ]);
     });
 
+    it.each(['', '.', '..'])(
+      'sends nothing for the consent id "%s", which leaves its path segment',
+      async (id) => {
+        answer(200, { status: 'withdrawn', consent_id: id });
+
+        await expect(client.withdrawConsent(id)).rejects.toThrow('target_not_found');
+
+        expect(sent).toEqual([]);
+      },
+    );
+
+    it('sends the link of a step, whatever the body names as its link', async () => {
+      answer(200, { state: 'language.choose' });
+
+      await client.stepOnboarding('set', { link: 'reset', language: 'de' });
+
+      expect(sent).toEqual([
+        {
+          method: 'POST',
+          url: '/api/v1/onboarding/step',
+          body: { language: 'de', link: 'set' },
+        },
+      ]);
+    });
+
     it('hands the refusal of an unknown consent id to the caller with its code', async () => {
       // Arrange
       answer(404, { error: 'target_not_found', message: 'no such consent' });

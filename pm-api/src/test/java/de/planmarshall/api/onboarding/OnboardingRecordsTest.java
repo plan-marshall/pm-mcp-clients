@@ -9,6 +9,7 @@
  */
 package de.planmarshall.api.onboarding;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -233,6 +234,27 @@ class OnboardingRecordsTest {
         @DisplayName("is withdrawn at the path of its id, the id as one segment")
         void shouldBeAddressedByItsId() {
             assertEquals("/api/v1/machine/consents/con%2F1%20a%3Fb", MachineApiPaths.consent("con/1 a?b"));
+        }
+
+        @ParameterizedTest(name = "\"{0}\"")
+        @ValueSource(strings = {"", ".", ".."})
+        @DisplayName("has no path for an id that leaves its segment: the empty one and the dot segments")
+        void shouldRefuseAnIdThatLeavesItsSegment(String id) {
+            assertAll(
+                    () -> assertThrows(IllegalArgumentException.class, () -> MachineApiPaths.consent(id)),
+                    () -> assertFalse(MachineApiPaths.isConsentId(id)));
+        }
+
+        @Test
+        @DisplayName("takes every other id as one segment, a dot inside it included")
+        void shouldTakeAnIdOfItsOwnSegment() {
+            var id = Generators.letterStrings(1, 12).next();
+
+            assertAll(
+                    () -> assertTrue(MachineApiPaths.isConsentId(id)),
+                    () -> assertTrue(MachineApiPaths.isConsentId("." + id)),
+                    () -> assertFalse(MachineApiPaths.isConsentId(null)),
+                    () -> assertEquals("/api/v1/machine/consents/..." + id, MachineApiPaths.consent("..." + id)));
         }
 
         @Test

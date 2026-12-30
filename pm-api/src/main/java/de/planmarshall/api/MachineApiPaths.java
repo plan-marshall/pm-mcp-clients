@@ -12,6 +12,8 @@ package de.planmarshall.api;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 
+import org.jspecify.annotations.Nullable;
+
 /**
  * The paths of the runtime's operator API that the operator's two views are read at (UC-PLN-7,
  * UC-PLN-8): the machine resource with its {@code needs_operator} summary, the one list of
@@ -54,11 +56,26 @@ public final class MachineApiPaths {
     }
 
     /**
+     * @param consentId the id a record of the machine's settings names, or {@code null} where it names none
+     * @return whether the id addresses one remembered consent: a text that fills a path segment of its
+     *         own. The empty text names the collection, and {@code .} and {@code ..} are resolved away by
+     *         the address, so a request for them would reach another resource
+     */
+    public static boolean isConsentId(@Nullable String consentId) {
+        return consentId != null && !consentId.isEmpty() && !".".equals(consentId) && !"..".equals(consentId);
+    }
+
+    /**
      * @param consentId the id the runtime names one remembered consent by ({@code consent_id} of a
      *                  record of the machine's settings)
      * @return the path of that one consent, which {@code DELETE} withdraws: the id as one segment
+     * @throws IllegalArgumentException for an id that addresses no single consent
+     *                                  ({@link #isConsentId(String)}): no request is built for it
      */
     public static String consent(String consentId) {
+        if (!isConsentId(consentId)) {
+            throw new IllegalArgumentException("The consent id names no path segment of its own");
+        }
         return CONSENTS + "/" + URLEncoder.encode(consentId, StandardCharsets.UTF_8).replace("+", "%20");
     }
 }

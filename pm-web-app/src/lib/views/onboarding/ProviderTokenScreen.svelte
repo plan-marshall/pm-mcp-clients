@@ -19,7 +19,9 @@
    * The act is the link the runtime preselects, and the token is that link's body, under the name
    * the link asks its text for. The token is held only while it is typed: it is forgotten the
    * moment it is sent and the moment the state names another provider, and it is never written
-   * anywhere else on the page.
+   * anywhere else on the page. Where the state names another provider while a token is being typed,
+   * the new field takes nothing until it is focused anew: the keys still on their way, and the Enter
+   * that ends them, were meant for the provider before.
    *
    * A token is entered on the machine only: a browser of the network gets the command for a
    * terminal of the machine in place of the field, and reads the state again once it ran. The
@@ -79,7 +81,45 @@
     return false;
   });
 
+  /**
+   * What the field asked its token for when something was last typed into it, or null while it is
+   * empty. It is no state of the page: it is read at the moment the state names another provider.
+   */
+  let typedFor: string | null = null;
+
+  /**
+   * Whether the field takes nothing: the state named another provider while a token was being
+   * typed, so the keys still on their way belong to the provider before. The field takes input
+   * again once it is focused anew, which is the operator's own start for this provider.
+   */
+  let held = $derived.by(() => {
+    // The provider asked for is read first: it alone says when this is worked out again.
+    const asked = askedFor;
+    return typedFor !== null && typedFor !== asked;
+  });
+
   const fieldId = uniqueId('provider-token');
+
+  /**
+   * Notes what was typed, or drops it while the field is held.
+   *
+   * @param event the input of the field
+   */
+  function typed(event: Event & { currentTarget: HTMLInputElement }): void {
+    if (held) {
+      token = '';
+      event.currentTarget.value = '';
+      return;
+    }
+    typedFor = event.currentTarget.value === '' ? null : askedFor;
+    typedSinceSend = true;
+  }
+
+  /** A focus the field is given ends the hold: what is typed from here on is this provider's. */
+  function focused(): void {
+    typedFor = null;
+    held = false;
+  }
 
   /** The refusal of the last send, said at the field until another token is typed. */
   const refusal = $derived(sends > 0 && !typedSinceSend ? (view.refusal ?? null) : null);
@@ -120,9 +160,10 @@
    */
   function send(): void {
     const secret = token.trim();
-    if (!store || secret === '' || view.busy) return;
+    if (!store || secret === '' || view.busy || held) return;
     const hadFocus = document.activeElement?.id === fieldId;
     token = '';
+    typedFor = null;
     sends += 1;
     typedSinceSend = false;
     view.onLink(store.id, { [fieldOf(store)]: secret });
@@ -168,7 +209,8 @@
           : $t('onboard.providers.credentials.stored_note_unnamed')}
         error={refusal}
         testid="provider-token-input"
-        oninput={() => (typedSinceSend = true)}
+        oninput={typed}
+        onfocus={focused}
         onkeydown={(event) => {
           if (isConfirmingEnter(event)) {
             event.preventDefault();

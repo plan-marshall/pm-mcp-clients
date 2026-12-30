@@ -549,6 +549,24 @@ describe('an edit of the roles that the state took in, or that was replaced, is 
     expect(row('plan')).toHaveTextContent('Changed');
   });
 
+  it('keeps the edits of a record the runtime refused when the list is left and opened again', async () => {
+    arrange(planAt('medium'));
+    vi.spyOn(apiClient, 'stepOnboarding').mockRejectedValue(new Error('validation_failed'));
+    render(OnboardingView);
+    await setHigh();
+    await fireEvent.click(screen.getByTestId('roles-record'));
+    await screen.findByTestId('onboarding-refusal');
+
+    // The runtime moves elsewhere and comes back to the list: nothing of the edit was recorded.
+    readFinds(scenarioState('roles.validate'));
+    await waitFor(() => expect(screen.queryByTestId('roles-screen')).toBeNull());
+    readFinds(planAt('medium'));
+    await waitFor(() => expect(screen.getByTestId('roles-screen')).toBeInTheDocument());
+
+    expect(effortOf('plan')).toBe('high');
+    expect(row('plan')).toHaveTextContent('Changed');
+  });
+
   it('shows a proposal that was asked for twice as undecided, and records no decision on it', async () => {
     // The scenario's list without its open role, so the record can be sent.
     const assigned = (scenarioState('roles.review').roles as Array<{ role: string }>).filter(

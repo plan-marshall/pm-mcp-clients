@@ -23,9 +23,10 @@ import de.planmarshall.api.json.JsonTree;
  * (UC-ONB-10; Concurrent Changes of a Setting).
  *
  * @param key      the setting key, e.g. {@code documents_mode}, {@code cleanup_durations} or
- *                 {@code plan_defaults}. A remembered consent is no setting of this route: it is
+ *                 {@code plan_defaults}. A remembered consent is not withdrawn by this route: it is
  *                 withdrawn by its id ({@code DELETE /api/v1/machine/consents/{consent_id}}), because a
- *                 kind is remembered once per project
+ *                 kind is remembered once per project. The grant of {@code check_updates} still goes
+ *                 through it, under the key {@code consent:check_updates}
  * @param value    the new value, or {@code null} where the change carries none
  * @param revision the revision the change was made against
  */

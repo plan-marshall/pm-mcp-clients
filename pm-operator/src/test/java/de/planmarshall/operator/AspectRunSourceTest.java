@@ -126,7 +126,8 @@ class AspectRunSourceTest {
     @Test
     @DisplayName("the providers are answered with the list that results, the body the web app sends")
     void providersAreSentAsTheListThatResults() throws Exception {
-        var kept = Generators.letterStrings(4, 8).next();
+        // Each id has a prefix of its own, so the three differ whatever is generated.
+        var kept = "k" + Generators.letterStrings(4, 8).next();
         var added = "a" + Generators.letterStrings(4, 8).next();
         var dropped = "d" + Generators.letterStrings(4, 8).next();
         fixture.start((request, response) -> {

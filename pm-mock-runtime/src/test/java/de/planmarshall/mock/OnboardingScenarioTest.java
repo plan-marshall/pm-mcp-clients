@@ -1191,7 +1191,7 @@ class OnboardingScenarioTest {
                 runtime.goToState("settings.choose");
                 assertEquals(200, stepStatus(client, auth, "{\"link\":\"reconfigure:language\"}"));
                 assertEquals(200, stepStatus(client, auth,
-                        "{\"link\":\"set\",\"language_interface\":\"de\",\"language_model\":\"same\"}"));
+                        "{\"link\":\"set\",\"interface\":\"de\",\"model\":\"same\"}"));
                 var recorded = MachineSettingsRecord.fromJson(new String(
                         client.send(HttpRequest.get("/api/v1/machine/settings").withHeader("Authorization", auth))
                                 .body(), StandardCharsets.UTF_8));
@@ -1242,8 +1242,8 @@ class OnboardingScenarioTest {
         }
 
         @Test
-        @DisplayName("records the language values of a later run under the names the first run's link takes")
-        void shouldRecordTheLaterRunLanguageUnderTheFirstRunNames() throws Exception {
+        @DisplayName("records the language values of a later run under the names its own link declares")
+        void shouldRecordTheLaterRunLanguageUnderItsOwnNames() throws Exception {
             try (var runtime = MockRuntime.start(StandardScenarios.ONBOARDING)) {
                 var client = new UnixSocketHttpClient(runtime.socketPath());
                 var auth = "Bearer " + runtime.token();
@@ -1251,7 +1251,7 @@ class OnboardingScenarioTest {
                 // Neither value is the mock's default (en, en): a name the engine does not read
                 // would leave it.
                 assertEquals(200, stepStatus(client, auth,
-                        "{\"link\":\"set\",\"language_interface\":\"de\",\"language_model\":\"de\"}"));
+                        "{\"link\":\"set\",\"interface\":\"de\",\"model\":\"de\"}"));
                 var recorded = MachineSettingsRecord.fromJson(new String(
                         client.send(HttpRequest.get("/api/v1/machine/settings").withHeader("Authorization", auth))
                                 .body(), StandardCharsets.UTF_8));

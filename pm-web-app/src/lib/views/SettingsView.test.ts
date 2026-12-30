@@ -422,6 +422,11 @@ describe('SettingsView component', () => {
     await waitFor(() => {
       expect(screen.getByTestId('devices-section-acts')).toBeInTheDocument();
     });
+    // The list is read again after the revocation: the runtime then holds this device alone.
+    const listed = await apiClient.getDevices();
+    vi.spyOn(apiClient, 'getDevices').mockResolvedValue(
+      listed.filter((device) => device.label === 'Firefox on mbp-oliver'),
+    );
 
     await fireEvent.click(
       within(screen.getByTestId('devices-section-acts')).getByTestId('action-bar-overflow'),

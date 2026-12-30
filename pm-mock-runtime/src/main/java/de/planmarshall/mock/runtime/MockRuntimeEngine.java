@@ -3603,6 +3603,14 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         if (segment.contains("/")) {
             return null;
         }
+        return decodedSegment(segment);
+    }
+
+    /**
+     * @param segment one path segment as the request carries it
+     * @return the segment decoded, or {@code null} where it is no valid encoding
+     */
+    private static @Nullable String decodedSegment(String segment) {
         try {
             return URLDecoder.decode(segment, StandardCharsets.UTF_8);
         } catch (IllegalArgumentException _) {
@@ -3917,7 +3925,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
 
         var body = new LinkedHashMap<String, Object>();
         body.put(KEY_ERROR, "act_not_available");
-        body.put(KEY_MESSAGE, requestKey + " belongs to the state '" + offeredBy + "' left meanwhile");
+        body.put(KEY_MESSAGE, requestKey + " belongs to the state '" + servedStateId(offeredBy) + "' left meanwhile");
         body.put(KEY_STATE, servedStateId(activeStateId));
         response.json(409, body);
         return true;
@@ -11455,7 +11463,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         }
         var stale = new LinkedHashMap<String, Object>();
         stale.put(KEY_ERROR, ApiErrorCode.ACT_NOT_AVAILABLE.wire());
-        stale.put(KEY_MESSAGE, "The state '" + stateId + "' was left meanwhile");
+        stale.put(KEY_MESSAGE, "The state '" + (stateId == null ? null : servedStateId(stateId))
+                + "' was left meanwhile");
         stale.put(KEY_STATE, current == null ? null : servedStateId(current));
         response.json(409, stale);
         return true;
@@ -11695,9 +11704,9 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     /**
      * Records the interface and model language the operator chose at the language step (UC-ONB-3).
      * The first run names the fields {@code language_interface}/{@code language_model}. A later run
-     * records only through {@code set}, and takes the first run's names as well as the state's own
-     * {@code interface}/{@code model} facts: the web app sends one form in both runs, the terminal
-     * the parameters the later run's link declares.
+     * records only through {@code set}, under the names its link declares and its state serves the
+     * recorded languages by, {@code interface}/{@code model}: both clients send those, and a body in
+     * the first run's spelling records nothing there.
      *
      * @param body          the step's request body
      * @param previousState the state the step left
@@ -11709,8 +11718,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         if (reconfigure && !LINK_SET.equals(linkName)) {
             return;
         }
-        var chosenInterface = languageValue(body, KEY_LANGUAGE_INTERFACE, KEY_INTERFACE, reconfigure);
-        var chosenModel = languageValue(body, KEY_LANGUAGE_MODEL, KEY_MODEL, reconfigure);
+        var chosenInterface = JsonTree.string(body, reconfigure ? KEY_INTERFACE : KEY_LANGUAGE_INTERFACE);
+        var chosenModel = JsonTree.string(body, reconfigure ? KEY_MODEL : KEY_LANGUAGE_MODEL);
         // The language values are part of the settings snapshot: a change moves its revision, so a
         // stale settings write is refused with 409 as any other stale write.
         synchronized (onboardingLock) {
@@ -11736,19 +11745,6 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 machineSettingsRevision++;
             }
         }
-    }
-
-    /**
-     * @param body        the step's request body
-     * @param firstRun    the name the first run's link takes
-     * @param laterRun    the name of the later run's own fact
-     * @param reconfigure whether the step left a later run
-     * @return the value under the first run's name, or in a later run under the state's own
-     */
-    private static @Nullable String languageValue(Map<String, Object> body, String firstRun, String laterRun,
-            boolean reconfigure) {
-        var named = JsonTree.string(body, firstRun);
-        return named == null && reconfigure ? JsonTree.string(body, laterRun) : named;
     }
 
     /**
@@ -11847,7 +11843,9 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
 
     /**
      * Records the providers a later run chose: the list both clients send ({@code providers}). A body
-     * without the list keeps what is recorded.
+     * without the list keeps what is recorded. The providers are an aspect of the settings snapshot: a
+     * list that differs from the recorded one moves its revision, as a recorded language does, so a
+     * stale settings write is refused with 409.
      *
      * @param body the step's request body
      */
@@ -11862,7 +11860,11 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             }
         }
         synchronized (onboardingLock) {
-            machineProviders = List.copyOf(ids);
+            var recorded = List.copyOf(ids);
+            if (!recorded.equals(machineProviders)) {
+                machineProviders = recorded;
+                machineSettingsRevision++;
+            }
         }
     }
 
@@ -12089,7 +12091,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      * Withdraws one remembered consent ({@code DELETE /api/v1/machine/consents/{consent_id}}): the
      * record of that id and no other of its kind, so the same kind remembered for another project
      * stays. The withdrawal moves the settings' revision and is announced as a changed setting of the
-     * machine; an id no record carries is refused with {@code target_not_found}.
+     * machine; an id no record carries is refused with {@code target_not_found}, and so is an address
+     * that is no valid encoding of an id.
      *
      * @param request  the request
      * @param response the response
@@ -12098,8 +12101,12 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      */
     private void handleWithdrawConsent(MockHttpRequest request, MockHttpResponse response, boolean isWeb)
             throws IOException {
-        var consentId = URLDecoder.decode(request.path().substring(PATH_CONSENTS_SLASH.length()),
-                StandardCharsets.UTF_8);
+        var consentId = decodedSegment(request.path().substring(PATH_CONSENTS_SLASH.length()));
+        if (consentId == null) {
+            response.json(404, Map.of(KEY_ERROR, ERR_TARGET_NOT_FOUND,
+                    KEY_MESSAGE, "Consent not found: the address is no valid encoding of an id"));
+            return;
+        }
         synchronized (onboardingLock) {
             var withdrawn = machineRememberedConsents.stream()
                     .filter(consent -> consentId.equals(consent.get(KEY_CONSENT_ID)))

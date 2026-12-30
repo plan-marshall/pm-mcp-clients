@@ -23,8 +23,17 @@
   // forgotten, so the form opens the next time with what the state proposes.
   dropHarnessAddDraft();
 
-  /** A later run that serves no harness: the recorded ones did not arrive, so nothing is chosen. */
-  const noChoice = $derived(view.laterRun && view.arrayField('harnesses').length === 0);
+  /**
+   * A later run whose recorded harnesses did not arrive: it serves no harness, or no row that says
+   * it is enrolled. Nothing is chosen then: a choice drawn from such rows would propose none of
+   * the enrolled harnesses, and recording it would remove them all.
+   */
+  const noChoice = $derived(
+    view.laterRun &&
+      !view
+        .arrayField('harnesses')
+        .some((row) => (row as { enrolled?: unknown } | null)?.enrolled === true),
+  );
 
   const lookAgain = $derived(view.linkBy('recheck'));
   const add = $derived(view.linkBy('add'));

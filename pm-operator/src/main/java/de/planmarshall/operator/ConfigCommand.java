@@ -1976,8 +1976,7 @@ public final class ConfigCommand implements Callable<Integer> {
             if (ofTheKind.size() == 1) {
                 return withdraw(out, locale, ofTheKind.getFirst());
             }
-            var chosen = chooseAmong(out, locale, ofTheKind, kind);
-            return chosen == null ? 0 : withdraw(out, locale, chosen);
+            return withdraw(out, locale, chooseAmong(out, locale, ofTheKind, kind));
         }
 
         /**
@@ -1987,10 +1986,12 @@ public final class ConfigCommand implements Callable<Integer> {
          * @param locale    the interface locale
          * @param ofTheKind the entries of the kind, more than one
          * @param kind      the kind the operator named
-         * @return the entry chosen, or {@code null} when the question was left
-         * @throws IOException on I/O error
+         * @return the entry chosen
+         * @throws IOException                    on I/O error
+         * @throws StartPrompt.StartLeftException when the question was left: nothing is withdrawn, and
+         *                                        the run ends as one that was not finished
          */
-        private @Nullable ConsentRecord chooseAmong(PrintWriter out, String locale, List<ConsentRecord> ofTheKind,
+        private ConsentRecord chooseAmong(PrintWriter out, String locale, List<ConsentRecord> ofTheKind,
                             String kind) throws IOException {
             out.println();
             out.println(MessageCatalogue.format(locale, "operator.consents.which",
@@ -2003,7 +2004,7 @@ public final class ConfigCommand implements Callable<Integer> {
                                                         MessageCatalogue.format(locale, "operator.consents.withdraw_prompt", Map.of())),
                                     CONSENTS_LABEL,
                                     MessageCatalogue.format(locale, "operator.consents.explain_withdraw", Map.of()));
-                return answer == null ? null : ofTheKind.get(Integer.parseInt(answer) - 1);
+                return ofTheKind.get(Integer.parseInt(answer) - 1);
             }
         }
 
@@ -2013,7 +2014,8 @@ public final class ConfigCommand implements Callable<Integer> {
         /**
          * Withdraws one entry, by the id the runtime names it by
          * ({@code DELETE /api/v1/machine/consents/{consent_id}}): the same kind remembered for another
-         * project stays. An entry the runtime names no id for cannot be addressed and is refused here.
+         * project stays. An entry the runtime names no id for cannot be addressed and is refused here,
+         * and so is one whose id fills no path segment of its own ({@link MachineApiPaths#isConsentId}).
          *
          * @param out     the output
          * @param locale  the interface locale
@@ -2023,7 +2025,7 @@ public final class ConfigCommand implements Callable<Integer> {
          */
         private int withdraw(PrintWriter out, String locale, ConsentRecord consent) throws IOException {
             var id = consent.consentId();
-            if (id == null) {
+            if (id == null || !MachineApiPaths.isConsentId(id)) {
                 out.flush();
                 return refuse(spec.commandLine().getErr(), MessageCatalogue.format(locale, NO_CONSENT_ID, Map.of()));
             }
@@ -2132,8 +2134,9 @@ public final class ConfigCommand implements Callable<Integer> {
                         return;
                     }
                     var chosen = current.consents().get(Integer.parseInt(answer) - 1);
-                    if (chosen.consentId() == null) {
-                        // The runtime names no id for it: the list says so and asks again.
+                    if (!MachineApiPaths.isConsentId(chosen.consentId())) {
+                        // The runtime names no id for it, or none that addresses it: the list says so
+                        // and asks again.
                         out.println(MessageCatalogue.format(locale, NO_CONSENT_ID, Map.of()));
                         continue;
                     }

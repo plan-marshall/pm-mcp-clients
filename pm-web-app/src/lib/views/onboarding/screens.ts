@@ -88,8 +88,11 @@ export interface OnboardingScreenContext {
   summaries: Record<string, string>;
   /** The machine's step numbers, 1-based. */
   machineSteps: number[];
-  /** Takes the step a link names. */
-  onLink: (id: string, body?: Record<string, unknown>) => void;
+  /**
+   * Takes the step a link names. Where the caller answers, it says whether the runtime took the
+   * step: `false` for a step it refused, nothing where no step was sent.
+   */
+  onLink: (id: string, body?: Record<string, unknown>) => void | Promise<boolean | undefined>;
   /** Declines a consent by the link that says no; the view keeps which state was declined. */
   onDecline: (id: string, body?: Record<string, unknown>) => void;
   /**

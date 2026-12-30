@@ -58,6 +58,9 @@ public final class AspectRunSource implements StateDialogue.Source {
     /** The relation of the link that sends a state's values. */
     private static final String SUBMIT_REL = "submit";
     private static final String YES_FLAG = "yes";
+    private static final String FIELD_USE = "use";
+    private static final String FIELD_WITHOUT = "without";
+    private static final String FIELD_PROVIDERS = "providers";
     private static final int MAX_STEPS = 32;
 
     private final RuntimeClient runtime;
@@ -66,10 +69,6 @@ public final class AspectRunSource implements StateDialogue.Source {
     private final String locale;
     private final String scopePath;
     private final String stepScopePath;
-    private static final String FIELD_USE = "use";
-    private static final String FIELD_WITHOUT = "without";
-    private static final String FIELD_PROVIDERS = "providers";
-
     private final Map<String, String> facts;
     private final Set<String> consents;
     private final Flags flags;

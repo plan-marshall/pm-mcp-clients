@@ -42,7 +42,8 @@
 
   /**
    * The act this browser left the screen by, where it is one the edits outlive: the record, which
-   * a refusal returns from, and the choice of the dictation methods, which returns by itself.
+   * a refusal returns from, and the choice of the dictation methods, which returns by itself. A
+   * record the runtime refused outright is no such act: the mark is taken back with its answer.
    */
   let leftBy: 'record' | 'speech' | null = null;
 
@@ -548,7 +549,12 @@
       });
     }
     leftBy = 'record';
-    view.onLink(target.id, body);
+    const sent = view.onLink(target.id, body);
+    // The edits are forgotten only with a record the runtime took: a refused one recorded none of
+    // them, so the list is not left by it, however the screen is left afterwards.
+    void Promise.resolve(sent).then((taken) => {
+      if (taken === false && leftBy === 'record') leftBy = null;
+    });
   }
 
   /**
