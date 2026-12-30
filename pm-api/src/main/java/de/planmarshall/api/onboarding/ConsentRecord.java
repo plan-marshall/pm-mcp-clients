@@ -22,7 +22,11 @@ import de.planmarshall.api.json.JsonTree;
  * One remembered consent as kept in {@code consents.json} and listed in the machine settings
  * (UC-ONB-10, design Consents, The Remembered Consents).
  *
- * @param kind        the consent kind
+ * <p>A consent of a kind this contract does not know stays in the list, by its wire name: leaving it
+ * out would hide a permission that was given, and the clients list it with that name and can
+ * withdraw it.
+ *
+ * @param kind        the wire name of the consent kind, e.g. {@code scan_harnesses}
  * @param status      the outcome of the consent state
  * @param remember    {@code true} when {@code yes, and don't ask again} was chosen
  * @param grantedAt   when the consent was given, ISO-8601, or {@code null} where unknown
@@ -31,7 +35,7 @@ import de.planmarshall.api.json.JsonTree;
  * @param scriptCount the number of scripts a {@code run_checkout_scripts} covers, or {@code null}
  */
 public record ConsentRecord(
-        ConsentKind kind,
+        String kind,
         ConsentStatus status,
         boolean remember,
         @Nullable String grantedAt,
@@ -42,13 +46,41 @@ public record ConsentRecord(
     public ConsentRecord {
         Objects.requireNonNull(kind, "kind");
         Objects.requireNonNull(status, "status is required");
+        var known = ConsentKind.fromWire(kind);
+        kind = known != null ? known.wireValue() : kind;
     }
 
     /**
-     * @return the message key of the kind's title
+     * A consent of a kind of the contract.
+     *
+     * @param kind        the consent kind
+     * @param status      the outcome of the consent state
+     * @param remember    {@code true} when {@code yes, and don't ask again} was chosen
+     * @param grantedAt   when the consent was given, ISO-8601, or {@code null} where unknown
+     * @param channel     the channel that gave it
+     * @param project     the project of a kind that belongs to a project, or {@code null}
+     * @param scriptCount the number of scripts a {@code run_checkout_scripts} covers, or {@code null}
      */
-    public String titleKey() {
-        return kind.titleKey();
+    public ConsentRecord(ConsentKind kind, ConsentStatus status, boolean remember, @Nullable String grantedAt,
+            @Nullable String channel, @Nullable String project, @Nullable Integer scriptCount) {
+        this(kind.wireValue(), status, remember, grantedAt, channel, project, scriptCount);
+    }
+
+    /**
+     * @return the kind of the contract the wire name answers to, or {@code null} for a kind this
+     *         contract does not know
+     */
+    public @Nullable ConsentKind knownKind() {
+        return ConsentKind.fromWire(kind);
+    }
+
+    /**
+     * @return the message key of the kind's title, or {@code null} for a kind this contract does not
+     *         know, which a client names by its wire name
+     */
+    public @Nullable String titleKey() {
+        var known = knownKind();
+        return known != null ? known.titleKey() : null;
     }
 
     /**
@@ -58,7 +90,7 @@ public record ConsentRecord(
      */
     public Map<String, Object> toMap() {
         var map = new LinkedHashMap<String, Object>();
-        map.put("kind", kind.wireValue());
+        map.put("kind", kind);
         map.put("status", status.wireValue());
         map.put("remember", remember);
         if (grantedAt != null) {
@@ -94,9 +126,9 @@ public record ConsentRecord(
      */
     public static ConsentRecord fromMap(Map<String, Object> map) throws IOException {
         Objects.requireNonNull(map, "map");
-        var kind = ConsentKind.fromWire(JsonTree.string(map, "kind"));
-        if (kind == null) {
-            throw new JsonFormatException("Missing or unknown kind in ConsentRecord");
+        var kind = JsonTree.string(map, "kind");
+        if (kind == null || kind.isBlank()) {
+            throw new JsonFormatException("Missing kind in ConsentRecord");
         }
         var status = ConsentStatus.fromWire(JsonTree.string(map, "status"));
         if (status == null) {

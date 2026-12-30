@@ -25,6 +25,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.jline.terminal.impl.DumbTerminal;
 
@@ -248,6 +249,43 @@ class ConfigSettingsTest {
                             () -> assertEquals(PmOperator.EXIT_FAILURE, code),
                             () -> assertTrue(err.toString().contains("No consent is remembered."), err.toString()),
                             () -> assertFalse(out.toString().contains("No consent is remembered"), out.toString()));
+    }
+
+    @Test
+    @DisplayName("a consent of a kind this client does not know is listed by its wire name and can be withdrawn, beside a consent to updates of a project")
+    void listsAndWithdrawsAConsentOfAnUnknownKind() throws Exception {
+        var wireName = "kind_of_" + Generators.letterStrings(4, 12).next().toLowerCase(Locale.ROOT);
+        var project = Generators.letterStrings(4, 12).next();
+        var withConsents = SETTINGS.replace("\"consents\":[", "\"consents\":[{\"kind\":\"" + wireName
+                            + "\",\"status\":\"remembered\",\"remember\":true,\"channel\":\"terminal\"},"
+                            + "{\"kind\":\"update_project_skill\",\"status\":\"remembered\",\"remember\":true,"
+                            + "\"project\":\"" + project + "\"},");
+        var puts = new ArrayList<String>();
+        fixture.start((request, response) -> {
+            if (!"/api/v1/machine/settings".equals(request.target())) {
+                response.send(404, null, "");
+            } else if ("GET".equals(request.method())) {
+                response.json(200, withConsents);
+            } else {
+                puts.add(request.bodyText());
+                response.json(200, "{\"applied\":true,\"conflict\":false,\"revision\":5}");
+            }
+        });
+
+        var code = run(context(""), "config", "consents", "--withdraw", wireName, "--yes");
+
+        var text = out.toString();
+        assertAll(
+                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertTrue(text.contains("1) " + wireName + "    " + wireName), text),
+                            () -> assertTrue(text.contains("2) update the skills of " + project + " without asking"), text),
+                            () -> assertTrue(text.contains("3) look for harnesses"), text),
+                            () -> assertTrue(text.contains("Withdraw \"" + wireName + "\"?"), text),
+                            () -> assertFalse(text.contains("Asked again in"),
+                                                "no step of the terminal asks a kind it does not know: " + text),
+                            () -> assertTrue(text.contains("1 consent withdrawn"), text),
+                            () -> assertEquals(1, puts.size()),
+                            () -> assertTrue(puts.getFirst().contains("\"consent:" + wireName + "\""), puts.toString()));
     }
 
     @Test

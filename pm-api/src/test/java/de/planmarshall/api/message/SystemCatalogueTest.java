@@ -85,4 +85,16 @@ class SystemCatalogueTest {
         var formattedDe = MessageCatalogue.format("de", "system.runtime.cpu", Map.of("percent", 4));
         assertEquals("CPU 4 %", formattedDe);
     }
+
+    @Test
+    void shouldCarryTheRememberChoiceOfAnUpgradeInBothLanguages() {
+        assertEquals("Don't ask again: upgrade by itself when no work runs",
+                MessageCatalogue.format("en", "system.upgrade.remember", Map.of()));
+        assertEquals("Nicht mehr fragen: von selbst aktualisieren, wenn keine Arbeit läuft",
+                MessageCatalogue.format("de", "system.upgrade.remember", Map.of()));
+        assertEquals("Needs the daily check for a newer version, which is off.",
+                MessageCatalogue.format("en", "system.upgrade.remember_needs_check", Map.of()));
+        assertEquals("Braucht die tägliche Suche nach einer neueren Version, die ausgeschaltet ist.",
+                MessageCatalogue.format("de", "system.upgrade.remember_needs_check", Map.of()));
+    }
 }

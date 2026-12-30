@@ -49,6 +49,21 @@ class ReportRolesTest {
         assertEquals(expected, ReportRoles.subjectRole(endedReport(subject)), subject);
     }
 
+    @ParameterizedTest(name = "[{index}] {0} {1} -> {2}")
+    @CsvSource(delimiter = '|', textBlock = """
+                        kit.updated     | updated  | DONE
+                        system.upgraded | upgraded | DONE
+                        system.upgraded | failed   | DANGER
+                        """)
+    @DisplayName("what the runtime updated by itself is done, and an upgrade that failed is a danger")
+    void roleOfAnUpdateWithoutAQuestion(String kind, String result, String expectedRole) {
+        var report = new ReportItem("rep-2", new ReportFrom("system", null, null), ReportKind.fromValue(kind),
+                            kind, Map.of("result", result), null, Instant.parse("2026-12-09T09:00:00Z"), null, null,
+                            null, null, null);
+
+        assertEquals(Style.Role.valueOf(expectedRole), ReportRoles.subjectRole(report));
+    }
+
     private static ReportItem endedReport(String subject) {
         return new ReportItem("rep-1", new ReportFrom(PROJECT, null, "plan-1"), ReportKind.PLAN_ENDED,
                             subject, Map.of(), null, Instant.parse("2026-12-09T09:00:00Z"), null, null,

@@ -1910,8 +1910,8 @@ public final class ConfigCommand implements Callable<Integer> {
             int idx = 1;
             for (var consent : consents) {
                 out.println(MessageCatalogue.format(locale, "operator.consents.row", Map.of(
-                                    INDEX, idx++, TITLE, MessageCatalogue.format(locale, consent.titleKey(), Map.of()),
-                                    "kind", consent.kind().wireValue())));
+                                    INDEX, idx++, TITLE, consentTitle(locale, consent),
+                                    "kind", TerminalSanitizer.sanitizeLine(consent.kind()))));
                 out.println(MessageCatalogue.format(locale, "operator.consents.row_detail", Map.of(
                                     "when", grantedAt(consent, locale),
                                     "where", consent.channel() != null
@@ -1919,6 +1919,22 @@ public final class ConfigCommand implements Callable<Integer> {
                                                         : MessageCatalogue.format(locale, "operator.consents.channel_terminal",
                                                         Map.of()))));
             }
+        }
+
+        /**
+         * @param locale  the interface locale
+         * @param consent a remembered consent
+         * @return its kind's title, with the project of a kind that names one, or the wire name of a kind
+         *         this client does not know
+         */
+        private static String consentTitle(String locale, ConsentRecord consent) {
+            var key = consent.titleKey();
+            if (key == null) {
+                return TerminalSanitizer.sanitizeLine(consent.kind());
+            }
+            var project = consent.project();
+            return MessageCatalogue.format(locale, key,
+                                project != null ? Map.of("project", TerminalSanitizer.sanitizeLine(project)) : Map.of());
         }
 
         private String grantedAt(ConsentRecord consent, String locale) {
@@ -1929,7 +1945,7 @@ public final class ConfigCommand implements Callable<Integer> {
         private int withdrawByKind(PrintWriter out, String locale, MachineSettingsRecord settings, String kind)
                             throws IOException {
             for (var consent : settings.consents()) {
-                if (consent.kind().wireValue().equals(kind)) {
+                if (consent.kind().equals(kind)) {
                     return withdraw(out, locale, settings, consent);
                 }
             }
@@ -1943,11 +1959,13 @@ public final class ConfigCommand implements Callable<Integer> {
 
         private int withdraw(PrintWriter out, String locale, MachineSettingsRecord settings, ConsentRecord consent)
                             throws IOException {
-            var title = MessageCatalogue.format(locale, consent.titleKey(), Map.of());
+            var title = consentTitle(locale, consent);
             out.println(MessageCatalogue.format(locale, "operator.consents.withdraw_confirm", Map.of(TITLE, title)));
             out.println(MessageCatalogue.format(locale, "operator.consents.withdraw_machine_wide", Map.of()));
-            out.println(MessageCatalogue.format(locale, "operator.consents.withdraw_explain",
-                                Map.of("step", consentStep(locale, consent.kind()))));
+            var step = consentStep(locale, consent.knownKind());
+            if (step != null) {
+                out.println(MessageCatalogue.format(locale, "operator.consents.withdraw_explain", Map.of("step", step)));
+            }
             out.println(MessageCatalogue.format(locale, "operator.consents.withdraw_consequence", Map.of()));
             out.flush();
             if (!yes && context.isInteractiveTerminal() && !confirmWithdraw(out, locale)) {
@@ -1985,9 +2003,14 @@ public final class ConfigCommand implements Callable<Integer> {
         /**
          * @param locale the interface locale
          * @param kind   the consent kind
-         * @return the step the consent belongs to, numbered as the onboarding numbers its steps
+         * @return the step the consent belongs to, numbered as the onboarding numbers its steps, or
+         *         {@code null} for a kind no step of the terminal asks: a consent to updates, and a kind
+         *         this client does not know
          */
-        private static String consentStep(String locale, ConsentKind kind) {
+        private static @Nullable String consentStep(String locale, @Nullable ConsentKind kind) {
+            if (kind == null) {
+                return null;
+            }
             var aspect = switch (kind) {
                 case SCAN_HARNESSES, FETCH_ICONS, PROBE_HARNESS_LOGIN, VERIFY_HARNESS_PROFILE -> OnboardingAspect.HARNESSES;
                 case PROBE_HARNESS_MODELS, MODEL_ADVICE -> OnboardingAspect.MODELS;
@@ -2006,6 +2029,7 @@ public final class ConfigCommand implements Callable<Integer> {
                 case INSPECT_CHECKOUT, RUN_CHECKOUT_SCRIPTS, MODEL_COST -> MessageCatalogue.format(locale,
                                     "operator.consents.step.project", Map.of());
                 case AUTO_RUN -> MessageCatalogue.format(locale, "operator.consents.step.auto_run", Map.of());
+                case UPDATE_KIT_SKILL, UPDATE_KIT_SERVER, UPDATE_PROJECT_SKILL, CHECK_KIT_UPDATES, INSTALL_RELEASE -> null;
                 default -> MessageCatalogue.format(locale, "operator.consents.step.check_updates", Map.of());
             };
         }

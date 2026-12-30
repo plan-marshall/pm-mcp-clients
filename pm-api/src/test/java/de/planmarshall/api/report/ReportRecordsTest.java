@@ -42,8 +42,10 @@ import de.planmarshall.api.json.JsonTree;
 class ReportRecordsTest {
 
     @Test
-    void shouldVerifyAll15ReportKinds() {
-        assertEquals(15, ReportKind.values().length);
+    void shouldVerifyAll17ReportKinds() {
+        assertEquals(17, ReportKind.values().length);
+        assertEquals("kit.updated", ReportKind.fromValue("kit.updated").value());
+        assertEquals("system.upgraded", ReportKind.fromValue("system.upgraded").value());
         for (ReportKind kind : ReportKind.values()) {
             assertEquals(kind, ReportKind.fromValue(kind.value()));
             assertEquals(kind, ReportKind.fromValue(kind.name()));

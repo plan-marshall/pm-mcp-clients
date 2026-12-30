@@ -9,6 +9,7 @@
  */
 package de.planmarshall.api.onboarding;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -19,6 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.IOException;
 import java.util.EnumMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -32,6 +34,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
+import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.system.CleanupDurations;
 
 @DisplayName("Onboarding records")
@@ -110,7 +113,7 @@ class OnboardingRecordsTest {
         @Test
         @DisplayName("is a closed list whose titles all reside in the common area")
         void shouldBeClosedList() {
-            assertEquals(17, ConsentKind.values().length);
+            assertEquals(22, ConsentKind.values().length);
             for (var kind : ConsentKind.values()) {
                 assertTrue(kind.titleKey().startsWith("common.consent.kind.")
                         || kind.titleKey().startsWith("onboard.auto."));
@@ -142,6 +145,11 @@ class OnboardingRecordsTest {
                 "run_checkout_scripts, yes|yes_remember|no",
                 "model_cost, yes|yes_remember|no",
                 "check_updates, yes|yes_remember|no",
+                "update_kit_skill, yes_remember|no",
+                "update_kit_server, yes_remember|no",
+                "update_project_skill, yes_remember|no",
+                "check_kit_updates, yes_remember|no",
+                "install_release, yes_remember|no",
                 "scan_speech_model, yes|yes_remember|no",
                 "transcribe_browser, yes_remember|no",
                 "transcribe_provider, yes_remember|no",
@@ -215,6 +223,70 @@ class OnboardingRecordsTest {
             var parsed = ConsentRecord.fromJson("{\"kind\":\"scan_harnesses\"}");
             assertEquals(ConsentStatus.REMEMBERED, parsed.status());
             assertFalse(parsed.remember());
+            assertEquals(ConsentKind.SCAN_HARNESSES, parsed.knownKind());
+        }
+
+        @Test
+        @DisplayName("keeps a consent of a kind this contract does not know, by its wire name and with its values")
+        void shouldKeepAConsentOfAnUnknownKind() throws Exception {
+            var wireName = "kind_of_" + Generators.letterStrings(4, 12).next().toLowerCase(Locale.ROOT);
+            var recordedAt = Generators.nonBlankStrings().next();
+            var channel = Generators.nonBlankStrings().next();
+            var consent = new ConsentRecord(wireName, ConsentStatus.REMEMBERED, true, recordedAt, channel, null,
+                    null);
+
+            var parsed = ConsentRecord.fromJson(consent.toJson());
+
+            assertAll(
+                    () -> assertEquals(consent, parsed),
+                    () -> assertEquals(wireName, parsed.kind()),
+                    () -> assertNull(parsed.knownKind(), "no kind of the contract answers to the name"),
+                    () -> assertNull(parsed.titleKey(), "a kind without a title is named by its wire name"),
+                    () -> assertEquals(recordedAt, parsed.grantedAt()),
+                    () -> assertEquals(channel, parsed.channel()));
+        }
+
+        @Test
+        @DisplayName("refuses a consent that names no kind at all")
+        void shouldRefuseAConsentWithoutAKind() {
+            assertThrows(IOException.class, () -> ConsentRecord.fromJson("{\"status\":\"remembered\"}"));
+            assertThrows(IOException.class, () -> ConsentRecord.fromJson("{\"kind\":\" \"}"));
+        }
+
+        @ParameterizedTest
+        @CsvSource({
+                "update_kit_skill, STAYS",
+                "update_kit_server, STAYS",
+                "update_project_skill, STAYS",
+                "check_kit_updates, GOES_ON",
+                "install_release, GOES_ON"})
+        @DisplayName("carries the five consents to updates, each only remembered")
+        void shouldCarryTheConsentsToUpdates(String wire, ConsentKind.NoBehavior no) {
+            var kind = ConsentKind.parse(wire);
+
+            assertAll(
+                    () -> assertTrue(kind.onlyRemembered(), wire),
+                    () -> assertTrue(kind.rememberable(), wire),
+                    () -> assertEquals(no, kind.noBehavior(), wire),
+                    () -> assertEquals("common.consent.kind." + wire, kind.titleKey()));
+        }
+
+        @ParameterizedTest
+        @CsvSource(delimiter = '|', value = {
+                "en|update_kit_skill|update skills without asking",
+                "de|update_kit_skill|Skills ohne Rückfrage aktualisieren",
+                "en|update_kit_server|update MCP servers without asking",
+                "de|update_kit_server|MCP-Server ohne Rückfrage aktualisieren",
+                "en|update_project_skill|update the skills of api-sheriff without asking",
+                "de|update_project_skill|Skills von api-sheriff ohne Rückfrage aktualisieren",
+                "en|check_kit_updates|look for newer releases of the kit daily",
+                "de|check_kit_updates|täglich nach neueren Versionen des Kits suchen",
+                "en|install_release|upgrade PM-MCP without asking",
+                "de|install_release|PM-MCP ohne Rückfrage aktualisieren"})
+        @DisplayName("titles the five consents to updates as the design does, in both languages")
+        void shouldTitleTheConsentsToUpdates(String locale, String wire, String title) {
+            assertEquals(title, MessageCatalogue.format(locale, ConsentKind.parse(wire).titleKey(),
+                    Map.of("project", "api-sheriff")));
         }
     }
 
@@ -351,6 +423,29 @@ class OnboardingRecordsTest {
             assertEquals(settings, parsed);
             assertEquals(1, parsed.aspects().size());
             assertTrue(parsed.credentials().getFirst().expiresSoon());
+        }
+
+        @Test
+        @DisplayName("reads a settings record with a consent of an unknown kind, with all its other values")
+        void shouldReadARecordWithAConsentOfAnUnknownKind() throws Exception {
+            var revision = Generators.integers(1, 100).next();
+            var wireName = "kind_of_" + Generators.letterStrings(4, 12).next().toLowerCase(Locale.ROOT);
+            var json = "{\"revision\":" + revision + ",\"language_interface\":\"de\",\"consents\":["
+                    + "{\"kind\":\"scan_harnesses\",\"status\":\"remembered\",\"remember\":true},"
+                    + "{\"kind\":\"" + wireName + "\",\"status\":\"remembered\",\"remember\":true}],"
+                    + "\"credentials\":[{\"key\":\"github\",\"label\":\"GitHub\"}]}";
+
+            var settings = MachineSettingsRecord.fromJson(json);
+
+            assertAll(
+                    () -> assertEquals(revision, settings.revision()),
+                    () -> assertEquals("de", settings.languageInterface()),
+                    () -> assertEquals(List.of("scan_harnesses", wireName),
+                            settings.consents().stream().map(ConsentRecord::kind).toList()),
+                    () -> assertNull(settings.consents().getLast().knownKind()),
+                    () -> assertEquals(1, settings.credentials().size()),
+                    () -> assertEquals(settings, MachineSettingsRecord.fromJson(settings.toJson()),
+                            "the unknown consent survives the way back to the wire"));
         }
 
         @Test

@@ -162,6 +162,30 @@ class ReportItemLocalizationTest {
                 () -> assertEquals("ist beendet: ohne \u00c4nderung", noChange.localizedSubject("de")));
     }
 
+    @Test
+    @DisplayName("localizedSubject writes what was updated or upgraded without a question, and a failed upgrade with its reason")
+    void shouldWriteTheSubjectsOfUpdatesWithoutAQuestion() {
+        var project = Generators.letterStrings(4, 8).next();
+        var fallback = Generators.letterStrings(8, 12).next();
+        var kit = item(project, ReportKind.fromValue("kit.updated"), fallback, Map.of("item", "Fancy MCP", "release", "1.04"),
+                Instant.EPOCH, null, null, null);
+        var upgraded = item(project, ReportKind.fromValue("system.upgraded"), fallback,
+                Map.of("result", "upgraded", "version", "0.10.0"), Instant.EPOCH, null, null, null);
+        var failed = item(project, ReportKind.fromValue("system.upgraded"), fallback,
+                Map.of("result", "failed", "version", "0.10.0", "reason", "the release is not attested"),
+                Instant.EPOCH, null, null, null);
+
+        assertAll(
+                () -> assertEquals("Fancy MCP updated to 1.04", kit.localizedSubject("en")),
+                () -> assertEquals("Fancy MCP auf 1.04 aktualisiert", kit.localizedSubject("de")),
+                () -> assertEquals("PM-MCP upgraded to 0.10.0", upgraded.localizedSubject("en")),
+                () -> assertEquals("PM-MCP auf 0.10.0 aktualisiert", upgraded.localizedSubject("de")),
+                () -> assertEquals("The upgrade to 0.10.0 failed: the release is not attested",
+                        failed.localizedSubject("en")),
+                () -> assertEquals("Das Upgrade auf 0.10.0 ist fehlgeschlagen: the release is not attested",
+                        failed.localizedSubject("de")));
+    }
+
     private static ReportItem item(String project, ReportKind kind, String subject,
                                    Map<String, Object> subjectParams, Instant createdAt, Instant sentAt,
                                    String rawCreated, String rawSent) {
