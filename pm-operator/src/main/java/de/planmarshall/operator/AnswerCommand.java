@@ -318,7 +318,7 @@ public final class AnswerCommand implements Callable<Integer> {
             var address = questionId;
             var end = address.lastIndexOf('/');
             if (end > 0 && !plan.equals(address.substring(0, end))) {
-                notFound(address, locale);
+                notFound(address);
                 return false;
             }
             questionId = end > 0 ? address.substring(end + 1) : address;
@@ -342,7 +342,7 @@ public final class AnswerCommand implements Callable<Integer> {
                             .filter(open -> open.id().equals(questionId) && (scope == null || open.scopeId().equals(scope)))
                             .distinct().toList();
         if (named.isEmpty()) {
-            notFound(typed, locale);
+            notFound(typed);
             return false;
         }
         if (named.size() > 1) {
@@ -385,7 +385,7 @@ public final class AnswerCommand implements Callable<Integer> {
     }
 
     /** Says that no open decision has the address, so that nothing was sent. */
-    private void notFound(String address, String locale) {
+    private void notFound(String address) {
         RefusalRenderer.renderParts(spec.commandLine().getErr(), context, "operator.answer.not_found",
                             Map.of(ID_KEY, TerminalSanitizer.sanitizeLine(address)));
     }
@@ -442,7 +442,7 @@ public final class AnswerCommand implements Callable<Integer> {
         var refusal = new OperatorRefusedException(verb, qResponse);
         if (refusal.code() == ApiErrorCode.SCOPE_NOT_FOUND
                             || "scope_not_found".equals(refusal.rawCode())) {
-            notFound(questionId, locale);
+            notFound(questionId);
             return 1;
         }
         if (refusal.rawCode() != null || refusal.serverMessage() != null) {
