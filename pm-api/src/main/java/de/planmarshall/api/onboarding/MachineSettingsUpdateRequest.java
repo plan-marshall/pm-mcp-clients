@@ -42,7 +42,16 @@ public record MachineSettingsUpdateRequest(
      * @return a request that withdraws the remembered consent of the kind
      */
     public static MachineSettingsUpdateRequest withdrawConsent(ConsentKind kind, int revision) {
-        return new MachineSettingsUpdateRequest("consent:" + kind.wireValue(), null, revision);
+        return withdrawConsent(kind.wireValue(), revision);
+    }
+
+    /**
+     * @param kind the wire name of the consent kind to withdraw, also one this contract does not know
+     * @param revision the revision the change was made against
+     * @return a request that withdraws the remembered consent of the kind
+     */
+    public static MachineSettingsUpdateRequest withdrawConsent(String kind, int revision) {
+        return new MachineSettingsUpdateRequest("consent:" + Objects.requireNonNull(kind, "kind"), null, revision);
     }
 
     /**

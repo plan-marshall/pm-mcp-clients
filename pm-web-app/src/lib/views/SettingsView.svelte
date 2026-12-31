@@ -51,6 +51,7 @@
   import {
     aspectValue,
     consentAskedIn,
+    consentTitle,
     stepOfAspect,
     storeName,
     type Translate,
@@ -2525,7 +2526,7 @@
                       <span class="consent-row__question">
                         <span class="consent-row__ask">
                           {$t('common.consent.withdraw.title', {
-                            action: $t(`common.consent.kind.${consent.kind}`),
+                            action: consentTitle(consent, catalogue),
                           })}
                         </span>
                         <span class="consent-row__where">
@@ -2535,7 +2536,7 @@
                         </span>
                       </span>
                     {:else}
-                      <span>{$t(`common.consent.kind.${consent.kind}`)}</span>
+                      <span>{consentTitle(consent, catalogue)}</span>
                       {#if !withdrawnKeys.has(row)}
                         <span class="consent-row__where">
                           {formatTime(consent.granted_at, 'short', $currentLocale)} · {consentChannel(

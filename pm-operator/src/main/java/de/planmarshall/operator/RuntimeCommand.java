@@ -81,10 +81,6 @@ public final class RuntimeCommand implements Callable<Integer> {
     /** The step in which an upgrade waits for what runs: the links are switched, so it cannot be withdrawn. */
     private static final String STEP_DRAINING = "draining";
 
-    /** The steps of an upgrade in their order, as the event {@code runtime.upgrading} names them. */
-    private static final List<String> UPGRADE_STEPS = List.of("fetching", "verifying", "unpacking", "switching",
-                        STEP_DRAINING);
-
     /** The catalogue's word for a value the runtime did not name. */
     private static final String KEY_UNKNOWN = "common.unknown";
 
@@ -473,8 +469,9 @@ public final class RuntimeCommand implements Callable<Integer> {
             var shown = line != null ? line : MessageCatalogue.get(locale, "system.restart.running");
             out.println(style.paint(Style.Role.RUNNING, PROGRESS_MARK + shown));
             // The restart now is offered only to shorten a wait: after a restart now it is the act just
-            // done, and where the status cannot be read nothing says that a wait is left to shorten.
-            if (!restartNow && status != null) {
+            // done, and only a runtime that drains waits. Where the status cannot be read, or says that
+            // the runtime runs again, the same command would start another restart.
+            if (!restartNow && status != null && status.state() == RuntimeLifecycleState.DRAINING) {
                 printWay(context, out, "restart_now", Map.of());
             }
             out.flush();
@@ -673,7 +670,7 @@ public final class RuntimeCommand implements Callable<Integer> {
             try {
                 var settings = new ConfigCommand(context).readSettingsQuiet();
                 return settings != null && settings.consents().stream()
-                                    .anyMatch(c -> c.kind() == ConsentKind.CHECK_UPDATES);
+                                    .anyMatch(c -> c.knownKind() == ConsentKind.CHECK_UPDATES);
             } catch (OperatorRefusedException _) {
                 return false;
             }
@@ -763,7 +760,8 @@ public final class RuntimeCommand implements Callable<Integer> {
             if (!upgradeNow && (waits || step == null)) {
                 printWay(context, out, "upgrade_now", Map.of());
             }
-            var withdrawable = step == null || (UPGRADE_STEPS.contains(step) && !waits && status.upgradeWithdrawable());
+            // Whether the upgrade can be withdrawn is the runtime's to say, in any step it names.
+            var withdrawable = step == null || (!waits && status.upgradeWithdrawable());
             if (withdrawable) {
                 printWay(context, out, "upgrade_withdraw", Map.of(PARAM_INSTALLED, installed));
             }

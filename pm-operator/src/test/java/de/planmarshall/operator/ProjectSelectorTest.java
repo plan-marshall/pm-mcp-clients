@@ -628,6 +628,43 @@ class ProjectSelectorTest {
         }
     }
 
+    @Test
+    @DisplayName("what stands behind a lone -- is data: a value there that reads like --no-input=true still asks")
+    void aTokenBehindTheBoundaryIsNoOption() throws Exception {
+        var first = "pln-" + Generators.letterStrings(4, 8).next().toLowerCase(Locale.ROOT);
+        var second = "pln-" + Generators.letterStrings(9, 12).next().toLowerCase(Locale.ROOT);
+        try (var fixture = RuntimeFixture.create();
+             var borrowed = VirtualScreenTerminal.create(120, 30)) {
+            PmOperatorTest.writeLiveRecord(fixture);
+            fixture.start((request, response) -> {
+                if ("/api/v1/plans".equals(request.target())) {
+                    response.json(200, "{\"plans\":["
+                                        + "{\"id\":\"" + first + "\",\"title\":\"One\",\"project\":\"p\","
+                                        + "\"phase\":\"execute\",\"state\":\"running\"},"
+                                        + "{\"id\":\"" + second + "\",\"title\":\"Two\",\"project\":\"p\","
+                                        + "\"phase\":\"finalize\",\"state\":\"waiting_for_you\"}]}");
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            var context = new OperatorContext(fixture.environment(), fixture.base().getParent(), true,
+                                ClientEnvironment.capture(fixture.environment()), () -> {
+                                    throw new IllegalStateException("a scoped terminal must be used");
+                                }, null);
+            context.useTerminal(borrowed.terminal());
+            borrowed.type("2\n");
+            var err = new StringWriter();
+
+            var outcome = ProjectSelector.rewrite(context, new PrintWriter(new StringWriter()), new PrintWriter(err),
+                                new String[]{"config", "show", "--plan", "?", "--", "--no-input=true"});
+
+            assertAll(
+                                () -> assertTrue(outcome.proceed(), err.toString()),
+                                () -> assertEquals(List.of("config", "show", "--plan", second, "--", "--no-input=true"),
+                                                    outcome.args(), err.toString()));
+        }
+    }
+
     private static EnrolledProject project(String id) {
         return new EnrolledProject(id, id, null, ProjectReadiness.READY, null, 0, 0, 0, null, false, false, null);
     }

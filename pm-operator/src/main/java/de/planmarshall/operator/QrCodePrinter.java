@@ -26,8 +26,10 @@ import de.planmarshall.operator.tui.Glyphs;
  *
  * <ul>
  * <li>The code is drawn whole or not at all. It is drawn where it fits the terminal: its rows are
- *     no wider than the terminal, and its rows, the rows of the lines below it (a line the writer
- *     breaks counts every row it takes) and the line of the prompt are no more than the terminal's rows, so that its upper edge is still on the screen when the verb
+ *     no wider than the terminal, and its rows, the rows of the screen the lines below it take
+ *     ({@link #screenRows}: a line the writer or the terminal breaks counts every row it takes)
+ *     and the line of the prompt are no more than the terminal's rows, so that its upper edge is
+ *     still on the screen when the verb
  *     is done. Where it does not fit, one line says which window it needs, and the lines follow:
  *     the address and the code to type remain.</li>
  * <li>Its rows are black on white whatever the theme and go through
@@ -57,9 +59,10 @@ class QrCodePrinter {
      * @param context   the operator context
      * @param out       the verb's writer
      * @param pairing   the code
-     * @param following the lines the verb prints below this block, which the screen must hold too
+     * @param following the lines the verb prints below this block, as it prints them, which the
+     *                  screen must hold too
      */
-    static void print(OperatorContext context, PrintWriter out, EntryFlow.PairingCode pairing, int following) {
+    static void print(OperatorContext context, PrintWriter out, EntryFlow.PairingCode pairing, List<String> following) {
         var locale = context.clientEnvironment().locale();
         var lines = new ArrayList<String>();
         lines.add(pairing.url());
@@ -75,9 +78,11 @@ class QrCodePrinter {
      * @param out       the verb's writer
      * @param address   the address the code carries
      * @param lines     the lines beside or below the code, the address first
-     * @param following the lines the verb prints below this block, which the screen must hold too
+     * @param following the lines the verb prints below this block, as it prints them, which the
+     *                  screen must hold too
      */
-    static void print(OperatorContext context, PrintWriter out, String address, List<String> lines, int following) {
+    static void print(OperatorContext context, PrintWriter out, String address, List<String> lines,
+                        List<String> following) {
         var locale = context.clientEnvironment().locale();
         // The note on a loopback address is a sentence, not a part of the code's caption: it stands
         // below the code always, so that it never decides whether the address stands beside it.
@@ -93,12 +98,12 @@ class QrCodePrinter {
         var beside = besideCount(drawing, lines, ascii, columns, firstBeside);
         var neededColumns = INDENT.length() + drawing.columns();
         var below = INDENT + " ".repeat(QrCodeRenderer.QUIET_ZONE * (ascii ? 2 : 1));
-        // A line below the code that is longer than the terminal is wide takes the rows the writer
-        // of printed lines breaks it into: each of them is a row the screen must hold.
-        var wrapAt = AsciiOutput.wrapColumns(out);
+        // A line below the code that is longer than the terminal is wide takes more than one row,
+        // and so does a line the verb prints below this block: each is a row the screen must hold.
         var rowsBelow = shown.subList(beside, shown.size()).stream()
-                            .mapToInt(line -> PrintedLines.wrap(below + line, wrapAt).size()).sum();
-        var neededRows = rows.size() + rowsBelow + following + 1;
+                            .mapToInt(line -> screenRows(out, below + line, columns)).sum();
+        var rowsFollowing = following.stream().mapToInt(line -> screenRows(out, line, columns)).sum();
+        var neededRows = rows.size() + rowsBelow + rowsFollowing + 1;
         var screenRows = context.printedRows();
         if ((columns > 0 && neededColumns > columns) || (screenRows > 0 && neededRows > screenRows)) {
             out.println(MessageCatalogue.format(locale, "operator.web.qr_left_out",
@@ -114,6 +119,22 @@ class QrCodePrinter {
                                 + (side >= 0 && side < beside ? BESIDE + shown.get(side) : ""));
         }
         shown.subList(beside, shown.size()).forEach(line -> out.println(below + line));
+    }
+
+    /**
+     * @param out     the verb's writer
+     * @param line    a line as the verb prints it, with its indentation
+     * @param columns the terminal's width in cells, or {@code 0} where none is known
+     * @return the rows of the screen the line takes: the rows the writer breaks it into, measured on
+     *         the text as the writer writes it (the ASCII table can make it longer), and for each of
+     *         them the rows the terminal breaks it into where it is wider than the terminal
+     */
+    static int screenRows(PrintWriter out, String line, int columns) {
+        var taken = 0;
+        for (var row : PrintedLines.wrap(AsciiOutput.written(out, line), AsciiOutput.wrapColumns(out))) {
+            taken += columns > 0 ? Math.max(1, (PrintedLines.cells(row) + columns - 1) / columns) : 1;
+        }
+        return taken;
     }
 
     /**

@@ -455,7 +455,7 @@ public final class CredentialsCommand implements Callable<Integer> {
             return null;
         }
         return settings != null
-                            && settings.consents().stream().anyMatch(c -> c.kind() == ConsentKind.VERIFY_PROVIDERS);
+                            && settings.consents().stream().anyMatch(c -> c.knownKind() == ConsentKind.VERIFY_PROVIDERS);
     }
 
     private void printRememberedConsent(PrintWriter out, String locale) {
