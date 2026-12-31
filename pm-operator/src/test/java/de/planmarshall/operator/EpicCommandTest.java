@@ -12,6 +12,7 @@ package de.planmarshall.operator;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.cuioss.test.generator.Generators;
@@ -41,6 +42,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -785,14 +787,17 @@ class EpicCommandTest {
             int code = PmOperator.execute(context, new PrintWriter(help), new PrintWriter(help), "epic", "next", "--help");
 
             var text = TestText.plain(help.toString()).replaceAll("\\s+", " ");
+            // The options are the command's own, so one added without a text is found.
+            var options = new CommandLine(new EpicCommand.NextCommand(context)).getCommandSpec().options();
             assertAll(
                                 () -> assertEquals(0, code, help.toString()),
-                                () -> assertTrue(text.contains(MessageCatalogue.format(locale,
-                                                    "control.epic.next.option.over_scope", Map.of())), text),
-                                () -> assertTrue(text.contains(MessageCatalogue.format(locale,
-                                                    "control.epic.next.option.no_over_scope", Map.of())), text),
-                                () -> assertTrue(text.contains(MessageCatalogue.format(locale,
-                                                    "control.epic.next.option.no_input", Map.of())), text));
+                                () -> assertFalse(options.isEmpty(), "epic next declares no option"),
+                                () -> assertAll(options.stream().<Executable>map(option -> () -> {
+                                    var key = option.descriptionKey();
+                                    assertNotNull(key, option.longestName() + " names no text of the catalogue");
+                                    assertTrue(text.contains(MessageCatalogue.format(locale, key, Map.of())),
+                                                        option.longestName() + ": " + text);
+                                })));
         }
     }
 

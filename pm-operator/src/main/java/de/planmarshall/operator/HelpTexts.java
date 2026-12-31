@@ -52,8 +52,8 @@ final class HelpTexts {
     /** A plan named by its id. */
     static final String PLAN_ID = "Id of the plan, as `plans` shows it";
 
-    /** {@code --watch} of the printed plan. */
-    static final String WATCH_PLAN = "Follow the plan: print it again when it changes, until Ctrl+C";
+    /** {@code --watch} of the printed plan, which is read and printed once. */
+    static final String WATCH_PLAN = "Print the plan once into the scrollback; it is not followed yet";
 
     /** {@code --document} of a start. */
     static final String ADD_DOCUMENT = "A document the work starts from; repeat the option for several";

@@ -97,6 +97,14 @@ class HelpTextsTest {
     }
 
     @Test
+    @DisplayName("plan --watch does not promise to follow the plan, which it prints once")
+    void planWatchPromisesNoRepetition() {
+        var text = description(root().getSubcommands().get("plan").getCommandSpec().findOption("--watch"));
+
+        assertEquals("Print the plan once into the scrollback; it is not followed yet", text);
+    }
+
+    @Test
     @DisplayName("--no-input is described by one sentence in every verb")
     void noInputHasOneSentence() {
         var other = new ArrayList<String>();
