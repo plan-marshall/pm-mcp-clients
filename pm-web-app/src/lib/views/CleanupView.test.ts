@@ -1719,6 +1719,46 @@ describe('CleanupView component', () => {
     expect(get(runtimeStore).openObject).toBeNull();
   });
 
+  it('takes an item neither list holds out of the address the browser goes forward to', async () => {
+    serve();
+    render(CleanupView);
+    await screen.findByText('fix-relay');
+
+    window.history.pushState(null, '', '/system/cleanup?open=plan:gone');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+
+    await waitFor(() => expect(window.location.search).toBe(''));
+    expect(get(runtimeStore).openObject).toBeNull();
+  });
+
+  it('scrolls to the kept items an address names once they are there, also after a failed read', async () => {
+    const own = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollIntoView');
+    const scrolledTo: string[] = [];
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolledTo.push(this.id);
+    };
+    try {
+      serve();
+      vi.mocked(apiClient.getCleanupJob).mockRejectedValueOnce(new ClientError('timeout'));
+      window.history.replaceState(null, '', '/system/cleanup#cleanup-kept');
+      render(CleanupView);
+      const failure = await screen.findByTestId('cleanup-error');
+      expect(scrolledTo).toEqual([]);
+
+      await fireEvent.click(within(failure).getByRole('button'));
+      await waitFor(() => expect(scrolledTo).toEqual(['cleanup-kept']));
+
+      const reads = vi.mocked(apiClient.getCleanupJob).mock.calls.length;
+      eventHandler?.('reset', {});
+      await waitFor(() => expect(apiClient.getCleanupJob).toHaveBeenCalledTimes(reads + 1));
+      await screen.findByText('fix-relay');
+      expect(scrolledTo).toEqual(['cleanup-kept']);
+    } finally {
+      if (own) Object.defineProperty(Element.prototype, 'scrollIntoView', own);
+      else delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+    }
+  });
+
   it('moves the history back once when Back to the job is pressed twice (WC-025)', async () => {
     serve();
     render(CleanupView);

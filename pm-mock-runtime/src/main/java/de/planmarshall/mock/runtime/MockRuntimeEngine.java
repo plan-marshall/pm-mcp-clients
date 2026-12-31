@@ -968,6 +968,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private final List<PairedDevice> pairedDevices = new ArrayList<>();
     private final Map<String, PairingVerb> devicePairedBy = new LinkedHashMap<>();
     private final Object reportsLock = new Object();
+    /** Held by an act on the reading of reports until its event is out, so the events keep the order of the acts. */
+    private final Object reportsActLock = new Object();
     private final List<ReportItem> mockReports = new ArrayList<>();
     private final Map<String, PlanCompletionReport> completionReports = new ConcurrentHashMap<>();
     private final Object planChangesLock = new Object();
@@ -8901,17 +8903,11 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     }
 
     private void handleMarkSingleReportRead(MockHttpResponse response, String reportId, boolean isWeb) throws IOException {
-        ReportItem target = null;
-        synchronized (reportsLock) {
-            for (int i = 0; i < mockReports.size(); i++) {
-                var rep = mockReports.get(i);
-                if (rep.id().equals(reportId)) {
-                    target = rep;
-                    if (!rep.isRead()) {
-                        mockReports.set(i, markAsRead(rep, isWeb));
-                    }
-                    break;
-                }
+        ReportItem target;
+        synchronized (reportsActLock) {
+            target = readReport(reportId, isWeb);
+            if (target != null && !target.isRead()) {
+                broadcastReportsRead(List.of(target.id()));
             }
         }
         if (target == null) {
@@ -8922,7 +8918,6 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             response.json(200, new ReadReportsResponse(0, List.of(), "already_read").toMap());
             return;
         }
-        broadcastReportsRead(List.of(target.id()));
         response.json(200, new ReadReportsResponse(1, List.of(target.id()), "ok").toMap());
     }
 
@@ -8931,22 +8926,49 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         if (ids.isEmpty()) {
             return;
         }
-        var marked = new ArrayList<ReportItem>();
+        List<String> marked;
+        synchronized (reportsActLock) {
+            marked = readReports(ids, isWeb);
+            if (!marked.isEmpty()) {
+                broadcastReportsRead(marked);
+            }
+        }
+        response.json(200, new ReadReportsResponse(marked.size(), marked, "ok").toMap());
+    }
+
+    /**
+     * Marks one report read.
+     *
+     * @return the report as it was before, or {@code null} where there is none of that id
+     */
+    private @Nullable ReportItem readReport(String reportId, boolean isWeb) {
+        synchronized (reportsLock) {
+            for (int i = 0; i < mockReports.size(); i++) {
+                var rep = mockReports.get(i);
+                if (rep.id().equals(reportId)) {
+                    if (!rep.isRead()) {
+                        mockReports.set(i, markAsRead(rep, isWeb));
+                    }
+                    return rep;
+                }
+            }
+        }
+        return null;
+    }
+
+    /** Marks the named reports read and answers the ids of those that were unread. */
+    private List<String> readReports(List<String> ids, boolean isWeb) {
+        var marked = new ArrayList<String>();
         synchronized (reportsLock) {
             for (int i = 0; i < mockReports.size(); i++) {
                 var rep = mockReports.get(i);
                 if (!rep.isRead() && ids.contains(rep.id())) {
-                    var readItem = markAsRead(rep, isWeb);
-                    mockReports.set(i, readItem);
-                    marked.add(readItem);
+                    mockReports.set(i, markAsRead(rep, isWeb));
+                    marked.add(rep.id());
                 }
             }
         }
-        if (!marked.isEmpty()) {
-            broadcastReportsRead(marked.stream().map(ReportItem::id).toList());
-        }
-        response.json(200, new ReadReportsResponse(marked.size(), marked.stream().map(ReportItem::id).toList(), "ok")
-                .toMap());
+        return List.copyOf(marked);
     }
 
     /** Makes exactly the named reports unread again; one that is gone is left out of the answer. */
@@ -8957,6 +8979,21 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         }
         var unread = new ArrayList<String>();
         var changed = new ArrayList<String>();
+        synchronized (reportsActLock) {
+            takeReadingBack(ids, unread, changed);
+            if (!changed.isEmpty()) {
+                broadcastEvent(ReportUnreadEvent.EVENT_NAME, new ReportUnreadEvent(changed).toMap());
+            }
+        }
+        response.json(200, new UnreadReportsResponse(unread).toMap());
+    }
+
+    /**
+     * @param ids     the reports to make unread
+     * @param unread  takes each of them that is there
+     * @param changed takes each of them that was read
+     */
+    private void takeReadingBack(List<String> ids, List<String> unread, List<String> changed) {
         synchronized (reportsLock) {
             for (int i = 0; i < mockReports.size(); i++) {
                 var rep = mockReports.get(i);
@@ -8970,10 +9007,6 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 }
             }
         }
-        if (!changed.isEmpty()) {
-            broadcastEvent(ReportUnreadEvent.EVENT_NAME, new ReportUnreadEvent(changed).toMap());
-        }
-        response.json(200, new UnreadReportsResponse(unread).toMap());
     }
 
     /**
@@ -8987,7 +9020,12 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         List<String> ids = List.of();
         if (request.body().length > 0) {
             try {
-                ids = ReadReportsRequest.fromJson(request.bodyText()).reportIds();
+                var body = JsonTree.asObject(JsonTree.parse(request.bodyText()));
+                // The record leaves out a member that is no id; the runtime does not act on the rest.
+                if (body != null && body.get("report_ids") instanceof List<?> named
+                        && named.stream().allMatch(String.class::isInstance)) {
+                    ids = ReadReportsRequest.fromMap(body).reportIds();
+                }
             } catch (IOException _) {
                 // A malformed body carries no ids either; it is refused below with them.
                 ids = List.of();
@@ -13023,7 +13061,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
 
     /** The disks a state declares below {@code facts.runtime}. */
     private static List<DiskState> declaredDisks(Map<String, Object> runtime) {
-        return readFixture(() -> DiskState.listOf(runtime.get(FIXTURE_DISKS)),
+        return readFixture(() -> DiskState.listOf(fixtureObjects(runtime, FIXTURE_DISKS)),
                 PATH_FACTS + FIXTURE_RUNTIME + "." + FIXTURE_DISKS);
     }
 

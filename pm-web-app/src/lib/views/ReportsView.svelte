@@ -167,6 +167,19 @@
    */
   let isReadOwed = false;
 
+  /** How many `report.unread` events came, and at which of them each report was unread again. */
+  let unreadEvents = 0;
+  const unreadAgainAt = new Map<string, number>();
+
+  /**
+   * @param ids the reports an answer says a marking read
+   * @param since how many `report.unread` events had come when the marking was sent
+   * @returns those that are still read: one that was unread again meanwhile has nothing to take back
+   */
+  function stillRead(ids: string[], since: number): string[] {
+    return ids.filter((id) => (unreadAgainAt.get(id) ?? 0) <= since);
+  }
+
   /** A marking of the operator that can be taken back (`reports.adoc#undo-read`). */
   interface Marking {
     /** The place of the marking among those the operator made. */
@@ -784,7 +797,10 @@
     }
     if (event === 'reset') {
       // The stream lost events: which reports they read or brought back is not known.
-      if (isMounted) void loadReports();
+      if (!isMounted) return;
+      // A reading under way can be answered after this read, and take a row away that it brought back.
+      if (pendingReadIds.size > 0) isReadOwed = true;
+      void loadReports();
       return;
     }
     if (!isMounted || !handlesReportsViewEvent(event)) return;
@@ -810,6 +826,8 @@
       }
     } else {
       const ids = (data as { report_ids?: string[] } | null)?.report_ids ?? [];
+      unreadEvents += 1;
+      for (const id of ids) unreadAgainAt.set(id, unreadEvents);
       if (isUndoing) for (const id of ids) unreadWhileUndoing.add(id);
       putUnread(ids);
     }
@@ -1144,6 +1162,7 @@
   async function markRead(item: ReportItem, retain = false, marking = 0) {
     // A report the runtime served as read (one opened by its address again) moves no count either.
     const alreadyRead = Boolean(retainedReadIds[item.id]) || Boolean(item.read_at);
+    const since = unreadEvents;
     holdPendingRead(item.id);
     if (retain) retainedReadIds[item.id] = true;
     try {
@@ -1152,7 +1171,7 @@
         // The runtime says whether this act read it: another device can have read it before, and its
         // event may not have come yet.
         const read = answer.report_ids ?? (answer.marked_count === 1 ? [item.id] : []);
-        offerUndo(marking, read, answer.marked_count);
+        offerUndo(marking, stillRead(read, since), answer.marked_count);
       }
       listEpoch++;
       // The read event and this response report the same read. Whichever arrives first counts it,
@@ -1205,6 +1224,7 @@
     if (isMarkingAll || matchingItems.length === 0) return;
     isMarkingAll = true;
     const marking = ++markings;
+    const since = unreadEvents;
     const shownIds = matchingItems.map((i) => i.id);
     const shownIdSet = new Set(shownIds);
     const unreadIds = matchingItems
@@ -1231,11 +1251,12 @@
     try {
       const answer = await apiClient.markAllReportsRead(shownIds);
       // Another client may have read some of them before. Where the runtime does not name those this
-      // act read, they are known only if it read every one that was unread here; a guess could make
-      // another client's reading undone, so otherwise nothing is offered.
-      const marked =
-        answer.report_ids ?? (answer.marked_count === unreadIds.length ? unreadIds : []);
-      offerUndo(marking, marked, answer.report_ids?.length ?? answer.marked_count);
+      // act read, they are known only if every shown one was unread here and it read them all; a guess
+      // could make another client's reading undone, so otherwise nothing is offered.
+      const areAllMarked =
+        unreadIds.length === shownIds.length && answer.marked_count === shownIds.length;
+      const marked = answer.report_ids ?? (areAllMarked ? shownIds : []);
+      offerUndo(marking, stillRead(marked, since), answer.report_ids?.length ?? answer.marked_count);
       // Count every shown read the view has not counted yet, the retained open row included. The
       // `report.read` event and this response report the same read; the marker the event set keeps
       // whichever arrives first from counting it twice.

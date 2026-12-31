@@ -1,45 +1,17 @@
 <script lang="ts" module>
+  import { ATTENTION_KINDS, type AttentionKind } from '../stores/attention';
+
   /**
    * The reasons of the closed list (shared/needs-and-find.adoc, The Kinds of an Item Are Reasons),
    * plus `completion_review` for an epic whose completion review waits for the operator
-   * (components-tags.adoc, reason-badge). They are the runtime's order.
+   * (components-tags.adoc, reason-badge).
    */
-  export type Reason =
-    | 'decision'
-    | 'waiver'
-    | 'waits_for_you'
-    | 'stalled'
-    | 'overdue'
-    | 'condition'
-    | 'integrity_hold'
-    | 'held'
-    | 'landing_failed'
-    | 'findings'
-    | 'setup'
-    | 'credential'
-    | 'cleanup_due'
-    | 'disk_short'
-    | 'kit_refused'
-    | 'completion_review';
+  export type Reason = Exclude<AttentionKind, 'other'> | 'completion_review';
 
   /** The closed list of reasons, in the order the runtime serves them. */
   export const REASONS: readonly Reason[] = Object.freeze([
-    'decision',
-    'waiver',
-    'waits_for_you',
-    'stalled',
-    'overdue',
-    'condition',
-    'integrity_hold',
-    'held',
-    'landing_failed',
-    'findings',
-    'setup',
-    'credential',
-    'cleanup_due',
-    'disk_short',
-    'kit_refused',
-    'completion_review',
+    ...ATTENTION_KINDS.filter((kind) => kind !== 'other'),
+    'completion_review' as const,
   ]);
 
   /** The tone of a badge: amber for every reason, red for the two that stop the work as it is. */

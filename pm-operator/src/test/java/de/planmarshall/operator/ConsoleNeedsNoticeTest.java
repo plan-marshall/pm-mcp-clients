@@ -116,7 +116,7 @@ class ConsoleNeedsNoticeTest {
 
         var lines = TestText.plain(output());
         assertAll(
-                            () -> assertTrue(lines.contains("! Show  \u2192  system"), lines),
+                            () -> assertTrue(lines.contains("! Show  disk almost full  \u2192  system"), lines),
                             () -> assertTrue(lines.contains("! Confirm  " + kitItem + "  \u2192  kit"), lines));
     }
 

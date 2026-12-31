@@ -562,18 +562,20 @@ function diskIdentityOf(item: AttentionItem): string {
  * @param item a short disk that was in the list
  * @param served the items the read served
  * @returns whether one of them is the same disk: it holds the machine's store as well, or a project
- *   of it. Which projects lie on a disk changes while it stays short
+ *   of it. Which projects lie on a disk changes while it stays short. Where one of the two names no
+ *   disk they are taken for the same, so space that did not come back is never announced
  */
 function isStillShort(item: AttentionItem, served: AttentionItem[]): boolean {
+  if (item.kind !== 'disk_short') return false;
   const { disk } = item;
-  if (!disk) return false;
-  const projects = new Set(disk.projects.map((project) => project.id));
+  const projects = new Set(disk?.projects.map((project) => project.id));
   return served.some(
     ({ kind, disk: other }) =>
       kind === item.kind &&
-      Boolean(other) &&
-      ((disk.machine_store && other?.machine_store) ||
-        other?.projects.some((project) => projects.has(project.id))),
+      (!disk ||
+        !other ||
+        (disk.machine_store && other.machine_store) ||
+        other.projects.some((project) => projects.has(project.id))),
   );
 }
 

@@ -222,12 +222,7 @@
     });
     // Shown per project, the first figures start the round that reads the list.
     if (!perProject) void readProjects();
-    void loadSnapshot(true).then(async () => {
-      // The disks an address names are there only once the figures were read.
-      if (!isMounted || window.location.hash !== `#${SYSTEM_DISKS_ID}`) return;
-      await tick();
-      document.getElementById(SYSTEM_DISKS_ID)?.scrollIntoView?.();
-    });
+    void loadSnapshot(true);
   });
 
   // The frame covers the view while the runtime is stopped; the figures are read again once it runs.
@@ -295,8 +290,16 @@
     ),
   );
 
+  /** Scrolls to the disks where the address names them, which are there only with the figures. */
+  async function showDisksOfAddress(): Promise<void> {
+    if (window.location.hash !== `#${SYSTEM_DISKS_ID}`) return;
+    await tick();
+    document.getElementById(SYSTEM_DISKS_ID)?.scrollIntoView?.();
+  }
+
   /** @param snap the figures the runtime answered, shown from now on */
   function showSnapshot(snap: SystemSnapshot): void {
+    if (snapshot === null) void showDisksOfAddress();
     snapshot = snap;
     snapshotAt = new Date();
     loadError = null;

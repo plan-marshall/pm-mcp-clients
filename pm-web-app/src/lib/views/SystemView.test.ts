@@ -1376,6 +1376,31 @@ describe('SystemView component', () => {
       expect(screen.getByRole('button', { name: /^3 running/ })).toBeInTheDocument();
     });
 
+    it('scrolls to the disks an address names once they are there, also after a failed read', async () => {
+      const own = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollIntoView');
+      const scrolledTo: string[] = [];
+      Element.prototype.scrollIntoView = function (this: Element) {
+        scrolledTo.push(this.id);
+      };
+      const address = window.location.href;
+      window.history.replaceState(null, '', '/system#disks');
+      try {
+        vi.spyOn(apiClient, 'getSystemSnapshot')
+          .mockRejectedValueOnce(new ClientError('timeout'))
+          .mockResolvedValue(mockSnapshot);
+        render(SystemView);
+        const failure = await screen.findByTestId('system-error');
+
+        await fireEvent.click(within(failure).getByRole('button', { name: 'Try again' }));
+
+        await waitFor(() => expect(scrolledTo).toEqual(['disks']));
+      } finally {
+        window.history.replaceState(null, '', address);
+        if (own) Object.defineProperty(Element.prototype, 'scrollIntoView', own);
+        else delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+      }
+    });
+
     it('marks the runtime offline when the snapshot cannot reach it, and retries', async () => {
       const fetchSpy = vi
         .spyOn(apiClient, 'getSystemSnapshot')

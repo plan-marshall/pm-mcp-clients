@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, onDestroy, tick } from 'svelte';
+  import { onMount, onDestroy, tick, untrack } from 'svelte';
   import { get } from 'svelte/store';
   import { focusOpenedHeading } from '../navigation/openedHeading';
   import { writeAddress } from '../navigation/history';
@@ -81,11 +81,7 @@
   let unsubscribeEvents: (() => void) | null = null;
 
   onMount(() => {
-    void loadData().then(() => {
-      // The part an address names is there only once the page was read.
-      if (isDestroyed || window.location.hash !== `#${KEPT_SECTION_ID}`) return;
-      void tick().then(() => document.getElementById(KEPT_SECTION_ID)?.scrollIntoView?.());
-    });
+    void loadData();
     // A card names its project by its mark, and only the read carries a mark.
     unsubscribeEvents = apiClient.subscribeEvents((event, data) => {
       if (changesIdentityMark(event)) {
@@ -369,9 +365,22 @@
     }
   }
 
+  /** Whether the part the address names is still to be shown: it is there only once the page was read. */
+  let isAnchorOwed = true;
+
+  /** Scrolls once to the part the address names. */
+  async function showAnchor(): Promise<void> {
+    if (!isAnchorOwed || loadError !== null || isDestroyed) return;
+    isAnchorOwed = false;
+    if (window.location.hash !== `#${KEPT_SECTION_ID}`) return;
+    await tick();
+    document.getElementById(KEPT_SECTION_ID)?.scrollIntoView?.();
+  }
+
   /** Ends the loading and makes up for what the page owes since it began. */
   function endLoading(): void {
     isLoading = false;
+    if (!readOwed) void showAnchor();
     if (readOwed && !isDestroyed) {
       // The next read carries the marks as well.
       marksOwed = false;
@@ -466,6 +475,12 @@
 
   /** The item that stood open before the last change. */
   let shownKey: string | null = null;
+
+  // The browser's Back and Forward can name an item that went meanwhile.
+  $effect(() => {
+    if (!$runtimeStore.openObject || isLoading || previewItem || previewKept) return;
+    untrack(forgetMissingItem);
+  });
 
   // The column goes by its own act, by the history's Back, or with the job: each gives the focus back.
   $effect(() => {

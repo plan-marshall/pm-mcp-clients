@@ -52,6 +52,7 @@ import {
 } from '../navigation/rememberedPlace';
 import { currentLocale, hasMessage, t, translate } from '../i18n';
 import { reportSubject } from '../utils/reportSubject';
+import { REPORTS_VIEW_EVENTS } from '../views/reportsEvents';
 import { askedAtFirstCall, type FirstCall } from '../firstCall';
 import { leaveIsRepeated, leaveQuestionStands, passesLeaveGuards } from '../forms';
 import {
@@ -2142,7 +2143,7 @@ function handleLifecycleEvent(event: string, data: unknown): void {
   }
 }
 
-const REPORT_EVENTS: ReadonlySet<string> = new Set(['report.sent', 'report.read', 'report.unread']);
+const REPORT_EVENTS: ReadonlySet<string> = new Set(REPORTS_VIEW_EVENTS);
 const DECISION_EVENTS: ReadonlySet<string> = new Set([
   'decision.opened',
   'decision.answered',

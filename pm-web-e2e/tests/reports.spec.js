@@ -267,6 +267,8 @@ test.describe('Reports & Completion Reports Flow (UC-PLN-6)', () => {
     expect(shown).toHaveLength(5);
 
     await page.getByRole('button', { name: /Mark all shown read/i }).click();
+    // The events can empty the lists before the answer opens the toast.
+    await expect(page.getByText('5 reports marked read.')).toBeVisible();
     // The scenario also announces a read of a report outside the page, so the lists are compared and
     // not the heading's count.
     for (const one of [page, second]) {

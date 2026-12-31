@@ -316,13 +316,14 @@ class ReportsScenarioTest {
     }
 
     @Test
-    @DisplayName("refuses a mark-all body that carries no report_ids list")
+    @DisplayName("refuses a mark-all body that carries no list of report ids, or one with a member that is no id")
     void shouldRefuseMarkAllWithoutReportIds() throws Exception {
         try (var runtime = MockRuntime.start(StandardScenarios.REPORTS)) {
             var client = new UnixSocketHttpClient(runtime.socketPath());
             var auth = "Bearer " + runtime.token();
 
-            for (var body : List.of("{\"all\":true}", "", "{\"report_ids\":\"rep-0142\"}")) {
+            for (var body : List.of("{\"all\":true}", "", "{\"report_ids\":\"rep-0142\"}",
+                    "{\"report_ids\":[\"rep-0142\",null]}", "{\"report_ids\":[\"rep-0142\",7]}")) {
                 var res = client.send(HttpRequest.json("POST", "/api/v1/reports/read", body)
                         .withHeader("Authorization", auth));
                 var refusal = JsonTree.asObject(JsonTree.parse(res.bodyText()));

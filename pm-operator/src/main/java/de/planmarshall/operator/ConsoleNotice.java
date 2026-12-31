@@ -624,7 +624,9 @@ public final class ConsoleNotice {
         var safeScope = TerminalSanitizer.sanitizeLine(scope);
         var subject = switch (kind) {
             case CREDENTIAL -> credentialKey(locale, safeScope, "");
-            case CLEANUP_DUE, DISK_SHORT -> "";
+            case CLEANUP_DUE -> "";
+            // The event names no disk, so the notice says what is wrong and the system view says where.
+            case DISK_SHORT -> MessageCatalogue.format(locale, "overview.needs.disk_short", Map.of());
             default -> safeScope;
         };
         var detail = switch (kind) {

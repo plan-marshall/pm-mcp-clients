@@ -14,11 +14,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Duration;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
@@ -43,6 +45,8 @@ import de.planmarshall.api.overview.NeedsOperatorKind;
 import de.planmarshall.api.overview.NeedsOperatorPage;
 import de.planmarshall.api.overview.NeedsOperatorSummary;
 import de.planmarshall.api.system.SystemSnapshot;
+import de.planmarshall.mock.scenario.ScenarioLoader;
+import de.planmarshall.mock.scenario.ScenarioRegistry;
 
 /**
  * The mock runtime's answers for the two views of UC-PLN-7 and UC-PLN-8: the list of everything that
@@ -58,6 +62,35 @@ class NeedsAndFindScenarioTest {
     @Nested
     @DisplayName("The list of what waits")
     class TheList {
+
+        @Test
+        @DisplayName("a scenario whose disks are no list is refused instead of read as one without a disk")
+        void refusesDisksThatAreNoList() {
+            var name = "disks-" + Generators.letterStrings(4, 10).next().toLowerCase(Locale.ROOT);
+            var registry = new ScenarioRegistry();
+            registry.register(ScenarioLoader.load("""
+                    {
+                      "format_version": 1,
+                      "name": "%1$s",
+                      "start": "roles.speech",
+                      "states": {
+                        "roles.speech": {
+                          "representation": {
+                            "scope": { "kind": "machine" },
+                            "state": { "state_id": "roles.speech" },
+                            "facts": { "runtime": { "disks": {} } },
+                            "links": []
+                          }
+                        }
+                      }
+                    }
+                    """.formatted(name), name));
+            var config = MockRuntimeConfig.builder().registry(registry).scenario(name).build();
+
+            var failure = assertThrows(IllegalStateException.class, () -> MockRuntime.start(config).close());
+
+            assertTrue(failure.getMessage().contains("facts.runtime.disks must be an array"), failure.getMessage());
+        }
 
         @Test
         @DisplayName("serves every kind of the machine in the runtime's order, blocking work first")
