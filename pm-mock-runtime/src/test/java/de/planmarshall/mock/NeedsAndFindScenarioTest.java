@@ -87,7 +87,7 @@ class NeedsAndFindScenarioTest {
                     """.formatted(name), name));
             var config = MockRuntimeConfig.builder().registry(registry).scenario(name).build();
 
-            var failure = assertThrows(IllegalStateException.class, () -> MockRuntime.start(config).close());
+            var failure = assertThrows(IllegalStateException.class, () -> MockRuntime.start(config));
 
             assertTrue(failure.getMessage().contains("facts.runtime.disks must be an array"), failure.getMessage());
         }
