@@ -15,7 +15,7 @@ The members the contract has named since documentation #314 reach `pm-api`, the 
 1. **What the contract answered: reviews, decisions and the chat**
    - What: Documentation #314 (`b011b1f`, 2026-12-30) answered the clients' questions, and `06-event-catalogue.adoc` and `decisions.adoc` followed in #1062. Read at `f838cb295`, no code knows any of it. `pm-api`, the mock and both clients together:
      - **A review's item** (R-2, R-3; `02-local-api-resources.adoc#register-review`) carries `disposition_origin` when it was decided in a chat, `draft` (with `item_id`) and `read_back` (with `item_id`). `ReviewResource` holds one `draftedPlan` and one `readBack` for the whole review, `ReviewItemResource` neither: they move to the item. Both clients offer the act on a drafted plan of an earlier run, under its own item only, and the mark `changed in the chat` comes from the wire.
-     - **An item nobody has decided yet** (major, landing of PLAN-UI3-4): the answer names the operator's `disposition` "so far", and the engine's own record has `null` while an item is undecided. Java reads an absent one as open (`ReviewItemResource.java:133`); the web app compares with `'open'` (`FindingsReviewModal.svelte:143,286`, `reviewProposal.ts:49`), so without the member it has no open item, nothing for _Accept the rest_, and shows a raw key. Absent and `null` are open in both clients, decided where `client.ts` reads the answer. Whether the wire carries words (`kept`) or the record's object (`kind: "keep"`) stands nowhere: the words stay, and the landing lists it as an ask.
+     - **An item nobody has decided yet** (major, landing of PLAN-UI3-4): the answer names the operator's `disposition` "so far", and the engine's own record has `null` while an item is undecided. Java reads an absent one as open (`ReviewItemResource.java:133`); the web app compares with `'open'` (`FindingsReviewModal.svelte:143,286`, `reviewProposal.ts:49`), so without the member it has no open item, nothing for _Accept the rest_, and shows a raw key. Absent and `null` are open in both clients, decided where `client.ts` reads the answer. Whether the wire carries words (`kept`) or the record's object (`kind: "keep"`) stands nowhere in the contract. Core knows `keep`, `drop`, `promote`, `edit` and `move_to_watches` only (`state-catalogue/17-epic-decomposition-and-review.adoc`), and our `kept`, `dropped`, `watch` and `promoted` occur nowhere there (read at `a3253eb32`). The words stay until the ask is answered, and are read in one place in each client, so that an answer changes one place.
      - **A changed row of a decomposition's draft** carries `origin`: its mark comes from the wire too (`EpicDecompositionView`).
      - **Who answered a decision** (D-2): the closing `answer` and the event `decision.answered` carry `device`, the label, for the channel `web`. `DecisionAnsweredEvent` has address, revision and channel. The web app then says `decision.chat.closed_elsewhere`, else `…_no_device`, as `decisions.adoc:130` states; the terminal's sentence names neither and stays.
      - **A message for a chat that is gone** (C-4): `ChatTurnRequest` sends `chat_id`; on `409` `conflict` the text stays with its writer, who is told that another chat is open now. It is not sent again by itself.
@@ -60,7 +60,7 @@ The members the contract has named since documentation #314 reach `pm-api`, the 
 
 ## Standing Constraints
 
-- **Runner (the operator, 2026-12-30):** the runbook lane, `/plan-marshall:runbook-lane`; its contract governs setup, builds, gates, reviews, merge and landing. It does not say two things, so they stand here:
+- **Runner (the operator, 2026-12-30):** the runbook lane, `/plan-marshall-runbook-lane`; its contract governs setup, builds, gates, reviews, merge and landing. It does not say two things, so they stand here:
   - **More than one pull request.** Where this spec names several, or the count passes the limit below, each part is a pull request of its own that builds alone and passes every gate before it merges. The next one is a new branch from the `origin/main` that holds the one before, in the same worktree. The landing message is filed once, after the last part, and names every pull request. How to cut: `.claude/skills/land-spec/SKILL.md`, _Setup_, the passage on the limit of files.
   - **The browser suite.** Where `pm-web-app` or `pm-web-e2e` changed, `verify -Pe2e -pl pm-web-e2e -am` is a gate too, with the ports of this spec as goals (`-Dpm.mock.webPort=… -Dpm.web.port=…`): the build server drops environment variables.
 - **At most 90 changed files** in a pull request; the estimate is 80, one pull request. Above 90, deliverable 1 (about 35) is the first and 2 to 6 the second. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
@@ -173,7 +173,7 @@ The unit test beside each named part belongs to it. New files are named in the d
 ## Hand-Off Command
 
 ```text
-/plan-marshall:runbook-lane plan=.plan/orchestrator/ui-improvements-3/plans/PLAN-UI3-29-contract-answers-streams-and-voice.md
+/plan-marshall-runbook-lane plan=.plan/orchestrator/ui-improvements-3/plans/PLAN-UI3-29-contract-answers-streams-and-voice.md
 ```
 
 ## Write-Boundary
