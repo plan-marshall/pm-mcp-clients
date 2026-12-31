@@ -236,6 +236,8 @@ class OperatorD7FindingsTest {
                             () -> assertFalse(PmOperator.noInput(context, "plan", "add", "--no-input=false")),
                             () -> assertTrue(PmOperator.noInput(context, "config", "--no-input", "documents", "--no-input=false"),
                                                 "told never to ask before the sub-verb, the run asks nothing"),
+                            () -> assertTrue(PmOperator.noInput(context, "config", "--no-input", "set", bogus, bogus.substring(2),
+                                                "--no-input=false", "--project"), "an open project changes nothing of it"),
                             () -> assertTrue(PmOperator.noInput(context, "plan", "add", "--no-input")));
     }
 

@@ -146,7 +146,8 @@ class HelpTextsTest {
     @ParameterizedTest(name = "{0} {1}")
     @CsvSource({"status, --watch", "status, --project", "plans, --project", "system, --project", "cleanup, --project",
                         "recipe run, --project", "recipe run, --issue", "recipe run, --copy", "recipe run, --move",
-                        "recipe run, --entry", "lesson check, --project", "lesson release, --project"})
+                        "recipe run, --entry", "lesson check, --project", "lesson release, --project",
+                        "epic decompose, --project", "epic review, --project", "epic instruct, --project"})
     @DisplayName("an option several verbs share is described by what it takes or does, never by its name in other words")
     void sharedOptionsSayWhatTheyTake(String path, String option) {
         var text = description(verbs().stream().filter(verb -> verb.path().equals("pm-operator " + path)).findFirst().orElseThrow()

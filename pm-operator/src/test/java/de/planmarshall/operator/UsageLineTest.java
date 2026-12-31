@@ -243,7 +243,8 @@ class UsageLineTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"plan %s --json --changes", "plan %s --json --watch", "status --json --watch",
                             "system --json --watch", "status --json --watch --project ?", "status --json --watch --project .",
-                            "system --json --watch --project ?", "system --json --watch --project ."})
+                            "system --json --watch --project ?", "system --json --watch --project .",
+                            "reports --json --project ? read R-1", "reports --json --project . read R-1"})
         @DisplayName("what --json does not go with is a wrong line: exit code 2 and the error document (R2-E2)")
         void jsonConflictsAreUsageErrors(String form) {
             int code = execute(form.formatted(Generators.letterStrings(4, 8).next()).split(" "));
@@ -448,6 +449,8 @@ class UsageLineTest {
                             answer Q-1 2 --words %s --plan ?             | Give an option or --words, not both.
                             reports --project . read R-1 --all           | Give the report ids or --all, not both.
                             reports --project ? read                     | Give the report ids, or --all.
+                            config harnesses --project ?                 | harnesses has only the machine level
+                            config credentials --project .               | credentials has only the machine level
                             epic instruct %s --project .                 | What should change? Give it with --instruction.
                             epic instruct %s --project ? --instruction w | --plan is required to edit a staged plan.
                             config roles --plan P-1 --project .          | --plan cannot be combined with the other options of this verb.

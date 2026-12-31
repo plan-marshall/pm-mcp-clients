@@ -346,6 +346,38 @@ class EntryFlowTest {
             );
         }
 
+        @ParameterizedTest(name = "{0}")
+        @ValueSource(strings = {"file:///etc/hosts", "-aCalculator", "ssh://host.example/x"})
+        @DisplayName("an address of the runtime that is no web address opens nothing; the ways in follow")
+        void opensOnlyAWebAddress(String address) throws Exception {
+            var openedUri = new AtomicReference<URI>();
+            fixture.start((request, response) -> {
+                if ("/api/v1/status".equals(request.target())) {
+                    response.json(200, """
+                                        {"status":"ready","onboarded":true,"version":"0.9.0","web":{"enabled":true,"port":7420}}
+                                        """);
+                } else if ("/api/v1/web/devices".equals(request.target())) {
+                    response.json(200, "[]");
+                } else if ("/api/v1/web/pairings".equals(request.target()) && "POST".equals(request.method())) {
+                    response.json(201, "{\"code\":\"KXQB-MRTN\",\"url\":\"" + address + "\"}");
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            var context = new OperatorContext(fixture.environment(), tempDir, true,
+                                ClientEnvironment.capture(fixture.environment()), null, openedUri::set);
+            var writer = new StringWriter();
+
+            new EntryFlow(context).run(new PrintWriter(writer), createReader(""));
+
+            var text = TestText.unwrapped(writer.toString());
+            assertAll(
+                                () -> assertNull(openedUri.get(), text),
+                                () -> assertFalse(text.contains("Browser opened with"), text),
+                                () -> assertTrue(text.contains("No browser opened: the runtime served an address that is no web address"), text),
+                                () -> assertTrue(text.contains("http://127.0.0.1:7420/pair#code=KXQB-MRTN"), text));
+        }
+
         @Test
         @DisplayName("desktop onboarded when browser open fails shows forwarding directions")
         void desktopOnboardedBrowserOpenFails() throws Exception {
