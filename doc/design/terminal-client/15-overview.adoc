@@ -612,7 +612,11 @@ The header's right side says when the connection to the runtime is lost:
   act of the operator asks for, the first reading of the view or of a level it opens included, and
   while the event stream is refused by a runtime that answers otherwise. What the view learns while it reads again is followed by one more
   reading, so an older answer never stays; while the runtime answers, that reading alone does not
-  show `✗ reconnecting`. `Esc` to a level that has to be read shows it at once. The
+  show `✗ reconnecting`. `Esc` to a level that has to be read shows it at once. A request the runtime
+  accepts and never answers is given up after five seconds without a response head, and a time the
+  runtime sends that is no instant is taken as absent: neither ends the reading, which goes on every
+  second until the runtime answers. A reading never starts a runtime the operator stopped, not even
+  one of an epic. The
   client never replays the missed events as notices,
   because a restarted runtime holds no events to replay. The selection stays on its row id, or on
   the nearest row when the id is gone.

@@ -918,7 +918,7 @@ public record WorkActionsClient(OperatorContext context) {
      * @throws IOException when the runtime refuses or cannot be reached
      */
     public EpicResource epic(String epicId) throws IOException {
-        var response = context.runtime(true).send(HttpRequest.get(EPICS + path(epicId)));
+        var response = context.runtime(false).send(HttpRequest.get(EPICS + path(epicId)));
         if (response.status() != 200) {
             throw new OperatorRefusedException("epic", response);
         }

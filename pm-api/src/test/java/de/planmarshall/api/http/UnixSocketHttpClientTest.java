@@ -12,6 +12,7 @@ package de.planmarshall.api.http;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -25,6 +26,7 @@ import java.time.Duration;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -192,6 +194,32 @@ class UnixSocketHttpClientTest {
             var client = serve((request, response) -> response.raw(raw));
 
             assertThrows(IOException.class, () -> client.send(HttpRequest.get("/m")));
+        }
+
+        @Test
+        @DisplayName("gives up a read the runtime never answers")
+        void givesUpASilentRead() throws Exception {
+            var client = serve((request, response) -> {
+                try {
+                    Thread.sleep(Duration.ofSeconds(30));
+                } catch (InterruptedException _) {
+                    Thread.currentThread().interrupt();
+                }
+            });
+            var answered = new CountDownLatch(1);
+            var failure = new AtomicReference<Throwable>();
+            Thread.ofVirtual().start(() -> {
+                try {
+                    client.send(HttpRequest.get("/silent"));
+                } catch (IOException refused) {
+                    failure.set(refused);
+                } finally {
+                    answered.countDown();
+                }
+            });
+
+            assertTrue(answered.await(15, TimeUnit.SECONDS), "a read the runtime never answers is given up");
+            assertInstanceOf(IOException.class, failure.get());
         }
 
         @Test

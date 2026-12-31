@@ -14,13 +14,16 @@ import java.io.ByteArrayOutputStream;
 import java.io.Closeable;
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.SocketTimeoutException;
 import java.net.StandardProtocolFamily;
 import java.net.UnixDomainSocketAddress;
 import java.nio.channels.Channels;
 import java.nio.channels.SocketChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.ArrayList;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -38,6 +41,9 @@ import java.util.Objects;
 public record UnixSocketHttpClient(Path socket) {
 
     private static final int BUFFER_SIZE = 8192;
+
+    /** How long the client waits for a response head; a runtime that never answers is given up. */
+    static final Duration RESPONSE_HEAD_TIMEOUT = Duration.ofSeconds(5);
 
     /**
      * @param socket the path of the runtime's socket
@@ -71,10 +77,52 @@ public record UnixSocketHttpClient(Path socket) {
             out.write(encode(request));
             out.flush();
             var in = new BufferedInputStream(Channels.newInputStream(channel), BUFFER_SIZE);
-            return readResponse(channel, request, in);
+            return readHeadWithin(channel, request, in);
         } catch (IOException e) {
             channel.close();
             throw e;
+        }
+    }
+
+    /**
+     * Reads the response head, closing the connection when the runtime stays silent past
+     * {@link #RESPONSE_HEAD_TIMEOUT}: a read that never answers is given up instead of blocking the caller.
+     *
+     * @param channel the open connection
+     * @param request the request
+     * @param in      the stream of the connection
+     * @return the exchange after its head
+     * @throws IOException on a read failure or when the runtime did not answer in time
+     */
+    private static HttpExchange readHeadWithin(SocketChannel channel, HttpRequest request, InputStream in)
+            throws IOException {
+        var expired = new AtomicBoolean();
+        var headRead = new AtomicBoolean();
+        var watchdog = Thread.ofVirtual().unstarted(() -> {
+            try {
+                Thread.sleep(RESPONSE_HEAD_TIMEOUT);
+                if (headRead.compareAndSet(false, true)) {
+                    expired.set(true);
+                    channel.close();
+                }
+            } catch (InterruptedException _) {
+                // the head arrived in time
+            } catch (IOException _) {
+                // the read reports the closed connection
+            }
+        });
+        watchdog.start();
+        try {
+            return readResponse(channel, request, in);
+        } catch (IOException failure) {
+            if (expired.get()) {
+                throw new SocketTimeoutException(
+                        "The runtime did not answer within " + RESPONSE_HEAD_TIMEOUT.toMillis() + " ms");
+            }
+            throw failure;
+        } finally {
+            headRead.set(true);
+            watchdog.interrupt();
         }
     }
 

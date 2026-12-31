@@ -137,7 +137,7 @@ public record ProjectSummary(
                 || Boolean.TRUE.equals(map.get("setupNeedsOperator"));
 
         var lastActivityStr = JsonTree.string(map, FIELD_LAST_ACTIVITY_AT);
-        Instant lastActivity = lastActivityStr != null ? Instant.parse(lastActivityStr) : null;
+        Instant lastActivity = NeedsOperatorItem.instantOf(lastActivityStr);
 
         return new ProjectSummary(
                 projectId,
