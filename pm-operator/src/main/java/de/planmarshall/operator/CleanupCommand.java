@@ -160,11 +160,11 @@ public final class CleanupCommand implements Callable<Integer>, ChecksItsLine {
     @Option(names = "--kept", description = "List items kept for good")
     boolean kept;
 
-    @Option(names = "--release", arity = "0..*", description = "Give kept items back to cleanup")
+    @Option(names = "--release", arity = "0..*", description = "Let kept items go: the next check offers them again")
     @Nullable
     List<String> release;
 
-    @Option(names = "--all", description = "Used with --release to give all kept items back")
+    @Option(names = "--all", description = "Used with --release to let every kept item go")
     boolean all;
 
     @Option(names = "--no-input", description = HelpTexts.NO_INPUT)

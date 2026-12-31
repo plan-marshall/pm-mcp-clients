@@ -137,7 +137,8 @@ public final class DrainCommand implements Callable<Integer> {
         out.println(text("operator.drain.signalled", pid));
         out.flush();
         var wait = bound != null ? bound : boundOfMachine(spec.commandLine().getErr());
-        out.println(awaitExit(runtime, wait) ? text("operator.drain.ended", Map.of())
+        out.println(awaitExit(runtime, wait)
+                            ? OperatorStyle.done(text("operator.drain.ended", Map.of()), OperatorStyle.of(context))
                             : text("operator.system.still_draining", pid));
         out.flush();
         return 0;

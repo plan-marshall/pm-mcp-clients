@@ -476,7 +476,7 @@ class CleanupCommandTest {
         int code = execute("cleanup", "--ignore");
         assertAll(
                             () -> assertEquals(0, code),
-                            () -> assertTrue(TestText.plain(out.toString()).contains("✓ Nothing was deleted. 4 items are kept for good; cleanup --kept lists them, cleanup --release gives them back."))
+                            () -> assertTrue(TestText.plain(out.toString()).contains("✓ Nothing was deleted. 4 items are kept for good; cleanup --kept lists them, cleanup --release lets them go."))
         );
     }
 
