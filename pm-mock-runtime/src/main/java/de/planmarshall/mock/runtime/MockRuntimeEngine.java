@@ -12603,7 +12603,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      */
     private static boolean hasContractDurations(CleanupDurations durations) {
         return IntStream.of(durations.plansAfterDays(), durations.epicsAfterDays(), durations.logsAfterDays(),
-                        durations.reportsAfterDays(), durations.unenrolledAfterDays())
+                durations.reportsAfterDays(), durations.unenrolledAfterDays())
                 .allMatch(MockRuntimeEngine::hasContractDays)
                 && durations.remindAfterDays() >= CleanupDurations.MINIMUM_REMIND_DAYS;
     }
