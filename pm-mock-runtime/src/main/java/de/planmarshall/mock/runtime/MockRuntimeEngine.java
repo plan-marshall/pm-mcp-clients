@@ -735,6 +735,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      * they are added to the list, which {@code facts.runtime.consents} replaces.
      */
     private static final String FIXTURE_PROJECT_CONSENTS = "project_consents";
+    private static final String PATH_PROJECT_CONSENTS = "facts.runtime.project_consents";
     /** The word for a consent that was remembered, in a summary and in a settings change. */
     private static final String VALUE_REMEMBERED = "remembered";
     private static final String CREDENTIAL_PREFIX = "credential:";
@@ -5190,6 +5191,14 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         }
         for (var consent : fixtureObjects(fixture, FIXTURE_CONSENTS)) {
             readFixture(() -> ConsentRecord.fromMap(consent), "facts.runtime.consents");
+        }
+        for (var consent : fixtureObjects(fixture, FIXTURE_PROJECT_CONSENTS)) {
+            // Read here as it is seeded later, so a kind it cannot seed refuses the scenario before the switch.
+            var declared = readFixture(() -> ConsentRecord.fromMap(consent), PATH_PROJECT_CONSENTS);
+            if (declared.knownKind() == null) {
+                throw new IllegalStateException("Malformed " + PATH_PROJECT_CONSENTS + ": no consent kind "
+                        + declared.kind());
+            }
         }
         for (var report : fixtureObjects(fixture, FIXTURE_COMPLETION_REPORTS)) {
             readFixture(() -> PlanCompletionReport.fromMap(report), PATH_COMPLETION_REPORTS);
@@ -11241,7 +11250,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private Map<String, Object> seededConsent(Map<String, Object> seeded) {
         var kind = ConsentKind.fromWire(JsonTree.string(seeded, KEY_KIND));
         if (kind == null) {
-            throw new IllegalStateException("facts.runtime.project_consents names no consent kind: " + seeded.get(KEY_KIND));
+            throw new IllegalStateException(PATH_PROJECT_CONSENTS + " names no consent kind: " + seeded.get(KEY_KIND));
         }
         var consent = rememberedConsent(kind.wireValue(),
                 Objects.requireNonNullElse(JsonTree.string(seeded, KEY_CHANNEL), KEY_TERMINAL),

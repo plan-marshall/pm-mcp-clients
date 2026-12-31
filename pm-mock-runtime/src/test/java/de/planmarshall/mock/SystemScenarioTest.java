@@ -538,6 +538,25 @@ class SystemScenarioTest {
         }
     }
 
+    @Test
+    @DisplayName("a scenario whose consents of projects name a kind the mock cannot seed is refused before it replaces the running one")
+    void shouldRefuseAScenarioWithAnUnknownProjectConsent() throws Exception {
+        var registry = new ScenarioRegistry();
+        var unknown = "kind_of_" + Generators.letterStrings(4, 12).next().toLowerCase(Locale.ROOT);
+        var broken = consentsScenario(registry, "[]", "\"project_consents\": [{\"kind\":\"" + unknown
+                + "\",\"status\":\"remembered\",\"remember\":true,\"project\":\"core\"}],");
+        try (var runtime = MockRuntime.start(MockRuntimeConfig.builder().registry(registry)
+                .scenario("reports-and-system").timing(MockTiming.ORDERED).build())) {
+            var engine = runtime.engine();
+
+            var failure = assertThrows(IllegalStateException.class, () -> engine.switchScenario(broken));
+
+            assertTrue(failure.getMessage().contains("facts.runtime.project_consents"), failure.getMessage());
+            assertTrue(failure.getMessage().contains(unknown), failure.getMessage());
+            assertEquals("reports-and-system", runtime.currentScenarioName(), "the refused switch keeps the scenario");
+        }
+    }
+
     private static String consentsScenario(ScenarioRegistry registry, String consents, String otherFacts) {
         var name = "consents-" + Generators.letterStrings(4, 10).next().toLowerCase(Locale.ROOT);
         registry.register(ScenarioLoader.load("""

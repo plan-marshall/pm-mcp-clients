@@ -283,6 +283,8 @@ class ConfigSettingsTest {
         assertAll(
                             () -> assertEquals(StartPrompt.EXIT_NOT_FINISHED, left, out + err.toString()),
                             () -> assertEquals(0, chosen, out + err.toString()),
+                            () -> assertFalse(out.toString().contains("Asked again in"),
+                                                "no setup asks the consent to update a project's skills: " + out),
                             () -> assertEquals(List.of("/api/v1/machine/consents/con-second"), withdrawals));
     }
 

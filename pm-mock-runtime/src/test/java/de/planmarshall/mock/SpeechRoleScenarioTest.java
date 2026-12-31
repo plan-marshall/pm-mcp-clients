@@ -235,7 +235,7 @@ class SpeechRoleScenarioTest {
             var settings = MachineSettingsRecord.fromJson(
                     send(HttpRequest.get("/api/v1/machine/settings")).bodyText());
             var consent = settings.consents().stream()
-                    .filter(remembered -> remembered.kind().wireValue().equals(kind)).findFirst().orElseThrow();
+                    .filter(remembered -> remembered.kind().equals(kind)).findFirst().orElseThrow();
             var response = send(HttpRequest.delete(
                     MachineApiPaths.consent(Objects.requireNonNull(consent.consentId()))));
             assertEquals(200, response.status(), response.bodyText());

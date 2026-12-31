@@ -2128,15 +2128,18 @@ public final class ConfigCommand implements Callable<Integer> {
          * @param consent the consent
          * @return where the consent is asked again: the setup of its project for a kind of a project the
          *         record names, otherwise the step its kind belongs to, or {@code null} for a kind no
-         *         step of the terminal asks
+         *         step of the terminal asks, with or without a project
          */
         private static @Nullable String consentStep(String locale, ConsentRecord consent) {
+            // The kind decides whether a step asks it at all: a consent to update a project's skills
+            // names a project, and no setup asks it.
+            var step = consentStep(locale, consent.knownKind());
             var project = consent.project();
-            if (project != null) {
-                return MessageCatalogue.format(locale, "operator.consents.step.project_named",
-                                    Map.of(PROJECT_NAME, TerminalSanitizer.sanitizeLine(project)));
+            if (step == null || project == null) {
+                return step;
             }
-            return consentStep(locale, consent.knownKind());
+            return MessageCatalogue.format(locale, "operator.consents.step.project_named",
+                                Map.of(PROJECT_NAME, TerminalSanitizer.sanitizeLine(project)));
         }
 
         /**
