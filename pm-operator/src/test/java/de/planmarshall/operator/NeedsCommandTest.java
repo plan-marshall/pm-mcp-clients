@@ -109,17 +109,20 @@ class NeedsCommandTest {
                 assertTrue(output.contains(rowLabel(kind)), "should contain the " + kind + " row: " + output);
             }
 
-            // Assert runtime order: blocking first, oldest first
+            // The same group order as the overview numbers its rows in (CR2-064)
+            int idxDecision = output.indexOf(rowLabel(NeedsOperatorKind.DECISION));
             int idxFindings = output.indexOf(rowLabel(NeedsOperatorKind.FINDINGS));
             int idxLanding = output.indexOf(rowLabel(NeedsOperatorKind.LANDING_FAILED));
-            int idxDecision = output.indexOf(rowLabel(NeedsOperatorKind.DECISION));
-            int idxCleanup = output.indexOf(rowLabel(NeedsOperatorKind.CLEANUP_DUE));
+            int idxHeld = output.indexOf(rowLabel(NeedsOperatorKind.HELD));
+            int idxSetup = output.indexOf(rowLabel(NeedsOperatorKind.SETUP));
             int idxCredential = output.indexOf(rowLabel(NeedsOperatorKind.CREDENTIAL));
 
+            assertTrue(idxDecision < idxFindings, "Decide precedes Review");
             assertTrue(idxFindings < idxLanding, "findings should precede landing failed");
-            assertTrue(idxLanding < idxDecision, "landing failed should precede decision");
-            assertTrue(idxDecision < idxCleanup, "blocking items should precede non-blocking machine items");
-            assertTrue(idxCleanup < idxCredential, "cleanup due should precede credential (older timestamp)");
+            assertTrue(idxLanding < idxHeld, "Review precedes Unblock");
+            assertTrue(idxHeld < idxSetup, "Unblock precedes This machine");
+            assertTrue(idxHeld < idxCredential, "Unblock precedes This machine's credential");
+            assertTrue(!output.contains("acts on line"), "a shell run prints no console number hint: " + output);
         }
     }
 

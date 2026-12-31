@@ -108,9 +108,9 @@ public record LoadRefusal(String title, String cause, String fix, String level) 
     public List<TuiRow> rows() {
         var id = ROW_ID + "." + level;
         return List.of(
-                            TuiRow.leaf(id, "  " + title),
-                            TuiRow.leaf(id + ".cause", "  " + cause),
-                            TuiRow.leaf(id + ".fix", "  " + fix));
+                            TuiRow.message(id, "  " + title),
+                            TuiRow.message(id + ".cause", "  " + cause),
+                            TuiRow.message(id + ".fix", "  " + fix));
     }
 
     private static String clean(String text) {

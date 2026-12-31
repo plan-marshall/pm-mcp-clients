@@ -45,6 +45,36 @@ class ProjectWorkLevelTest {
     private final Clock clock = Clock.fixed(baseInstant, ZoneOffset.UTC);
 
     @Test
+    @DisplayName("a landing row names its kind only once at 80 columns (CR2-076)")
+    void landingRowNamesKindOnce() {
+        var detail = new ProjectDetailResponse("proj-a", "Project Alpha", List.of(), List.of(),
+                            List.of(new AlongsideLanding("remediation.ci-failure", "failed", null, "unit",
+                                                "landing_failed")),
+                            null);
+
+        var rows = new ProjectWorkLevel(detail, false).rows("en", clock, false);
+        var landing = rows.stream().filter(row -> row.id().startsWith("landing:")).findFirst().orElseThrow();
+
+        assertAll(
+                            () -> assertFalse(landing.line().toLowerCase().contains("landing landing"), landing.line()),
+                            () -> assertTrue(landing.line().contains("CI failure"), landing.line()));
+    }
+
+    @Test
+    @DisplayName("a project view by plan without plans says so and names the next step (CR2-085)")
+    void projectWithoutPlansSaysSo() {
+        var detail = new ProjectDetailResponse("proj-a", "Project Alpha", List.of(), List.of(), List.of(), null);
+
+        var rows = new ProjectWorkLevel(detail, false).rows("en", clock, false);
+
+        assertAll(
+                            () -> assertEquals(1, rows.size(), rows.toString()),
+                            () -> assertTrue(rows.getFirst().line().contains("No plan runs in Project Alpha"),
+                                                rows.getFirst().line()),
+                            () -> assertTrue(rows.getFirst().line().contains("plan add"), rows.getFirst().line()));
+    }
+
+    @Test
     @DisplayName("a plan's row carries a queued revision in en and de and none without")
     void queuedRevisionDetail() {
         var revision = new QueuedRevision("chat-1", "turn-3",

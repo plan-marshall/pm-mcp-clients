@@ -272,7 +272,7 @@ public final class PlanViewLevel {
             appendTokenRows(rows, locale);
         }
         if (tree.nodes().isEmpty()) {
-            rows.add(TuiRow.leaf("plan:empty",
+            rows.add(TuiRow.message("plan:empty",
                                 MessageCatalogue.format(locale, "plan.view.load_failed", Map.of())));
             return rows;
         }

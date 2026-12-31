@@ -24,6 +24,7 @@ import java.util.stream.Collectors;
 import org.jline.utils.AttributedString;
 
 import de.planmarshall.api.message.MessageCatalogue;
+import de.planmarshall.operator.overview.ProjectsOverviewLevel;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -57,6 +58,68 @@ class TuiLayoutTest {
                                                 || line.toString().startsWith("  "))
                             .findFirst()
                             .orElseThrow();
+    }
+
+    private static List<String> plainLines(List<AttributedString> lines) {
+        return lines.stream().map(AttributedString::toString).toList();
+    }
+
+    @Test
+    @DisplayName("a filter being typed shows a cursor and the apply and clear keys, an applied one does not (CR2-059)")
+    void filterEditingLooksDifferent() {
+        var row = TuiRow.leaf("a", "alpha");
+        var editing = new TuiScreen("Running work", TuiLevel.Kind.OVERVIEW, List.of(row), 0, "fix", false, true,
+                            0, null, null, null, 0, 0, 0, null, true);
+        var applied = new TuiScreen("Running work", TuiLevel.Kind.OVERVIEW, List.of(row), 0, "fix", false, true,
+                            0, null, null, null, 0, 0, 0, null, false);
+        var editingLines = plainLines(layout.render(editing, 80, 10));
+        var appliedLines = plainLines(layout.render(applied, 80, 10));
+
+        assertAll(
+                            () -> assertTrue(editingLines.stream().anyMatch(line -> line.contains("\u258f")),
+                                                editingLines.toString()),
+                            () -> assertTrue(editingLines.stream()
+                                                .anyMatch(line -> line.contains("Enter apply") && line.contains("Esc clear")),
+                                                editingLines.toString()),
+                            () -> assertFalse(appliedLines.stream().anyMatch(line -> line.contains("Enter apply")),
+                                                appliedLines.toString()),
+                            () -> assertFalse(appliedLines.stream().anyMatch(line -> line.contains("\u258f")),
+                                                appliedLines.toString()));
+    }
+
+    @Test
+    @DisplayName("a filter without a match writes what it found and how to get back (CR2-060)")
+    void filterNoMatchNamesIt() {
+        var screen = new TuiScreen("Running work", TuiLevel.Kind.OVERVIEW, List.of(), -1, "zzz", false, true,
+                            0, null, null, null, 0, 0, 0, null, false);
+        var lines = plainLines(layout.render(screen, 80, 10));
+
+        assertAll(
+                            () -> assertTrue(lines.stream().anyMatch(line -> line.contains("Nothing matches zzz.")),
+                                                lines.toString()),
+                            () -> assertTrue(lines.stream().anyMatch(line -> line.contains("Esc clears the filter")),
+                                                lines.toString()));
+    }
+
+    @Test
+    @DisplayName("a view that holds a message alone has no selection and offers no Enter (CR2-352)")
+    void messageOnlyViewHasNoSelection() {
+        var level = new ProjectsOverviewLevel(List.of());
+        var rows = level.rows("en", java.time.Clock.fixed(java.time.Instant.parse("2026-10-20T12:00:00Z"),
+                            java.time.ZoneOffset.UTC));
+        var stack = new TuiViewStack();
+        stack.push(TuiLevel.root(TuiLevel.Kind.OVERVIEW, "Overview"), rows, null);
+        var screen = new TuiScreen("Overview", TuiLevel.Kind.OVERVIEW, stack.visibleRows(), -1, "", false, true, 0);
+        var rendered = layout.render(screen, 80, 12);
+        var footer = plainLines(List.of(rendered.getLast())).getFirst();
+
+        assertAll(
+                            () -> assertEquals(-1, stack.selectedIndex()),
+                            () -> assertTrue(rendered.stream().noneMatch(line -> line.toString().startsWith("\u203a")),
+                                                rendered.toString()),
+                            () -> assertFalse(footer.contains("Enter open"), footer),
+                            () -> assertFalse(footer.contains("move"), footer),
+                            () -> assertTrue(footer.contains("leave"), footer));
     }
 
     @Test

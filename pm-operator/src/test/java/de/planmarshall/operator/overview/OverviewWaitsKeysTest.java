@@ -425,7 +425,8 @@ class OverviewWaitsKeysTest {
 
             assertEquals(TuiLevel.Kind.OVERVIEW, app.stack().level().kind());
             assertEquals(1, app.stack().depth());
-            assertNotNull(app.stack().selected());
+            // The empty overview holds two message rows and no selectable row (CR2-352).
+            assertTrue(app.stack().selected() == null);
         }
 
         @Test

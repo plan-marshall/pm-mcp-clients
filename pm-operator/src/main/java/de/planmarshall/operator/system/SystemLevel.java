@@ -316,7 +316,7 @@ public record SystemLevel(@Nullable SystemSnapshot snapshot, SystemWindow window
      */
     public List<TuiRow> rows(String locale, Section section) {
         if (snapshot == null) {
-            return List.of(TuiRow.leaf("sys:unavailable",
+            return List.of(TuiRow.message("sys:unavailable",
                                 MessageCatalogue.format(locale, "operator.system.load_failed", Map.of())));
         }
         return switch (section) {
@@ -342,7 +342,7 @@ public record SystemLevel(@Nullable SystemSnapshot snapshot, SystemWindow window
     private List<TuiRow> workerRows(String locale) {
         var workers = requiredSnapshot().workers();
         if (workers.isEmpty()) {
-            return List.of(TuiRow.leaf("sys:workers:none",
+            return List.of(TuiRow.message("sys:workers:none",
                                 MessageCatalogue.format(locale, "system.workers.none", Map.of())));
         }
         var rows = new ArrayList<TuiRow>(workers.size());
@@ -381,7 +381,7 @@ public record SystemLevel(@Nullable SystemSnapshot snapshot, SystemWindow window
     private List<TuiRow> modelRows(String locale) {
         var models = requiredSnapshot().models();
         if (models.isEmpty()) {
-            return List.of(TuiRow.leaf("sys:models:none",
+            return List.of(TuiRow.message("sys:models:none",
                                 SUB_ROW_INDENT + MessageCatalogue.format(locale, "system.models.none", Map.of())));
         }
         var lines = SystemView.modelLines(locale, models, groupBy);

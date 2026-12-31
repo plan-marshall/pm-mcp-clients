@@ -724,8 +724,27 @@ public final class TuiScreenDriver {
         } finally {
             suspended.set(true);
             if (!stopping.get()) {
+                waitForKey();
+            }
+            if (!stopping.get()) {
                 resume(display);
             }
+        }
+    }
+
+    /**
+     * Keeps what a suspended act printed on the scrollback until a key is pressed, so the view
+     * does not cover it at once ({@code CR2-004}).
+     */
+    private void waitForKey() {
+        try {
+            int key = terminal.reader().read();
+            if (key == 3) {
+                interruptRequested.set(true);
+                stopping.set(true);
+            }
+        } catch (IOException _) {
+            // The terminal ended: there is nothing left to hold for.
         }
     }
 

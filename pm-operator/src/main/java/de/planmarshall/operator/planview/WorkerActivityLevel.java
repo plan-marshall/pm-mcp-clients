@@ -358,7 +358,7 @@ public final class WorkerActivityLevel {
     private static TuiRow offTrackRow(String banner) {
         var sign = Glyphs.WARN + " ";
         if (!banner.startsWith(sign)) {
-            return TuiRow.leaf(OFF_TRACK_ROW_ID, banner);
+            return TuiRow.message(OFF_TRACK_ROW_ID, banner);
         }
         return new TuiRow(OFF_TRACK_ROW_ID, List.of(TuiSegment.styled(sign, Style.Role.ATTENTION),
                             TuiSegment.plain(banner.substring(sign.length()))), null, false, false);
@@ -371,7 +371,8 @@ public final class WorkerActivityLevel {
      */
     public List<TuiRow> rows(String locale, int columns) {
         var rows = new ArrayList<TuiRow>();
-        rows.add(TuiRow.leaf(SUBHEADER_ROW_ID, head(locale)));
+        rows.add(TuiRow.heading(SUBHEADER_ROW_ID, List.of(de.planmarshall.operator.tui.TuiSegment.plain(head(locale))),
+                            false, true));
         var offTrack = activity.offTrack();
         if (offTrack != null) {
             rows.add(offTrackRow(PlanViewFormatting.offTrack(locale, offTrack.signal(), offTrack.action(),
@@ -379,17 +380,17 @@ public final class WorkerActivityLevel {
         }
         long gap = ActivityPages.gap(activity);
         if (gap > 0) {
-            rows.add(TuiRow.leaf("activity:gap", MessageCatalogue.format(locale, "plan.activity.gap",
+            rows.add(TuiRow.message("activity:gap", MessageCatalogue.format(locale, "plan.activity.gap",
                                 Map.of("count", gap))));
         }
         if (activity.serverOnly()) {
-            rows.add(TuiRow.leaf("activity:server_only",
+            rows.add(TuiRow.message("activity:server_only",
                                 MessageCatalogue.format(locale, "plan.activity.server_only", Map.of())));
         }
         var entries = activity.entries();
         var lines = ActivityLines.of(locale, clock, entries);
         if (lines.isEmpty()) {
-            rows.add(TuiRow.leaf("activity:empty",
+            rows.add(TuiRow.message("activity:empty",
                                 MessageCatalogue.format(locale, "plan.activity.empty", Map.of())));
         }
         for (var line : lines) {

@@ -1513,8 +1513,7 @@ class OverviewFullScreenAppTest {
         assertTrue(handler.handle(TuiKeyAction.OPEN));
 
         assertEquals(TuiLevel.Kind.ENDED, app.stack().level().kind());
-        assertEquals("The runtime refused the request Its code is not_found (status 404); this client does not know it.",
-                            app.buildScreen().status());
+        assertEquals("\u2717 pln-relay-drops cannot be opened.", app.buildScreen().status());
     }
 
     @Test

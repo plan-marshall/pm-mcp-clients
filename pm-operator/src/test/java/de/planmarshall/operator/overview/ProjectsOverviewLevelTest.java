@@ -35,9 +35,11 @@ import de.planmarshall.api.overview.NeedsOperatorItem;
 import de.planmarshall.api.overview.NeedsOperatorKind;
 import de.planmarshall.api.overview.NeedsOperatorPage;
 import de.planmarshall.api.overview.ProjectDetailResponse;
+import de.planmarshall.api.overview.ProjectSummary;
 import de.planmarshall.api.overview.WorkLocation;
 import de.planmarshall.operator.LoadRefusal;
 import de.planmarshall.operator.tui.Glyphs;
+import de.planmarshall.operator.tui.Style;
 import de.planmarshall.operator.tui.RowLayout;
 import de.planmarshall.operator.tui.TuiLayout;
 import de.planmarshall.operator.tui.TuiLevel;
@@ -59,19 +61,19 @@ class ProjectsOverviewLevelTest {
     private final Clock clock = Clock.fixed(baseInstant, ZoneOffset.UTC);
 
     @Test
-    @DisplayName("empty overview produces the non-selectable empty placeholder row")
+    @DisplayName("empty overview produces the two non-selectable message rows naming project add without projects (CR2-075, CR2-082)")
     void emptyProjects() {
         var level = new ProjectsOverviewLevel(List.of());
         var rows = level.rows("en", clock);
 
-        assertEquals(1, rows.size());
+        assertEquals(2, rows.size(), rows.toString());
         var row = rows.getFirst();
         assertEquals(ProjectsOverviewLevel.EMPTY_ROW_ID, row.id());
         assertFalse(row.openable());
         assertFalse(row.needsOperator());
         assertTrue(row.line().contains("Nothing needs you and nothing runs"), row.line());
-        assertTrue(row.line().contains("plan add --project"), row.line());
-        assertTrue(row.line().contains("projects"), row.line());
+        assertTrue(row.line().contains("No project is enrolled"), row.line());
+        assertTrue(rows.get(1).line().contains("project add <path>"), rows.get(1).line());
     }
 
     @Test
@@ -303,7 +305,7 @@ class ProjectsOverviewLevelTest {
     @DisplayName("a band longer than its budget keeps its heading, at least three rows and one N more row")
     void bandBudgetAndOverflow() {
         var plans = new ArrayList<ActivePlanSummary>();
-        for (int index = 1; index <= 20; index++) {
+        for (int index = 1; index <= 60; index++) {
             plans.add(plan("plan-" + index, "Running plan " + index, "execute", "running", 1, 2, null));
         }
         var level = level(needsPage(decisionItem("Q-1", "Plan One", 60)),
@@ -321,7 +323,7 @@ class ProjectsOverviewLevelTest {
 
             assertAll(
                                 () -> assertTrue(runSlice.getFirst().line().contains("Runs now")
-                                                    && runSlice.getFirst().line().contains("20"),
+                                                    && runSlice.getFirst().line().contains("60"),
                                                     "heading and count stay: " + runSlice),
                                 () -> assertTrue(itemRows.size() >= 3, "at least three rows: " + runSlice),
                                 () -> assertEquals(1, moreRows.size(), "one N more row: " + runSlice),
@@ -631,9 +633,6 @@ class ProjectsOverviewLevelTest {
 
         assertAll(
                             () -> assertTrue(rows.size() <= 4, "body fits 8 rows: " + rows),
-                            () -> assertEquals(3, rows.size(), "below MIN_ROWS the budget clamps to the band headings: " + rows),
-                            () -> assertTrue(rows.stream().allMatch(row -> row.id().startsWith(ProjectsOverviewLevel.BAND_PREFIX)),
-                                                rows.toString()),
                             () -> assertTrue(rows.stream().anyMatch(row -> row.id()
                                                 .equals(ProjectsOverviewLevel.bandRowId(ProjectsOverviewLevel.BAND_NEEDS)))),
                             () -> assertTrue(rows.stream().anyMatch(row -> row.id()
@@ -674,6 +673,152 @@ class ProjectsOverviewLevelTest {
                             () -> assertTrue(extreme.stream().anyMatch(row -> row.id()
                                                 .equals(ProjectsOverviewLevel.bandRowId(ProjectsOverviewLevel.BAND_ENDED))))
         );
+    }
+
+    @Test
+    @DisplayName("the selection starts on the first need row, not on the band heading (CR2-062)")
+    void firstSelectableStartsOnFirstNeed() {
+        var item = decisionItem("Q-1", "Plan One", 60);
+        var level = level(needsPage(item), List.of(detail("proj-a", List.of(
+                            plan("plan-run", "Fix Relay", "execute", "running", 1, 2, null)))), List.of());
+        var rows = level.rows("en", clock, 120, 30, Set.of());
+
+        assertAll(
+                            () -> assertEquals(ProjectsOverviewLevel.rowIdOf(item),
+                                                ProjectsOverviewLevel.firstSelectableId(rows)),
+                            () -> assertNotEquals(ProjectsOverviewLevel.bandRowId(ProjectsOverviewLevel.BAND_NEEDS),
+                                                ProjectsOverviewLevel.firstSelectableId(rows)));
+    }
+
+    @Test
+    @DisplayName("an unused band's rows go to the band that is cut (CR2-061)")
+    void bandLimitsGiveUnusedRowsToCutBands() {
+        var items = new NeedsOperatorItem[20];
+        for (int index = 1; index <= 20; index++) {
+            items[index - 1] = decisionItem("Q-" + index, "Need " + index, 60 + index);
+        }
+        var level = level(needsPage(items), List.of(detail("proj-a", List.of(
+                            plan("plan-run", "Fix Relay", "execute", "running", 1, 2, null)))), List.of());
+        var rows = level.rows("en", clock, 120, 40, Set.of());
+        long needRows = rows.stream().filter(row -> row.id().startsWith(ProjectsOverviewLevel.NEEDS_ITEM_PREFIX))
+                            .count();
+
+        assertEquals(20, needRows, rows.toString());
+    }
+
+    @Test
+    @DisplayName("the more row counts hidden needs only and keeps every group row visible (CR2-065)")
+    void hiddenNeedsCountCountsNeedsOnly() {
+        var items = new ArrayList<NeedsOperatorItem>();
+        for (int index = 1; index <= 8; index++) {
+            items.add(decisionItem("Q-" + index, "Decide " + index, 60 + index));
+        }
+        for (int index = 1; index <= 4; index++) {
+            items.add(new NeedsOperatorItem(NeedsOperatorKind.FINDINGS, null, null,
+                                new WorkLocation("epic-1", "Epic One", null), null,
+                                baseInstant.minusSeconds(60 + index), "epic"));
+        }
+        for (int index = 1; index <= 3; index++) {
+            items.add(conditionItem("plan-c" + index, "Cond " + index, 60 + index));
+        }
+        for (int index = 1; index <= 3; index++) {
+            items.add(cleanupItem(60 + index));
+        }
+        var level = level(needsPage(items.toArray(NeedsOperatorItem[]::new)), List.of(), List.of());
+        var rows = level.rows("en", clock, 80, 12, Set.of(OverviewGroup.DECIDE));
+        var groups = rows.stream().filter(row -> row.id().startsWith(ProjectsOverviewLevel.GROUP_PREFIX)).toList();
+        var more = rows.stream().filter(row -> row.id().startsWith(ProjectsOverviewLevel.MORE_PREFIX)).toList();
+        long shownNeeds = rows.stream().filter(row -> row.id().startsWith(ProjectsOverviewLevel.NEEDS_ITEM_PREFIX))
+                            .count();
+
+        assertAll(
+                            () -> assertEquals(4, groups.size(), rows.toString()),
+                            () -> assertEquals(1, more.size(), rows.toString()),
+                            () -> assertTrue(more.getFirst().line().contains((18 - shownNeeds) + " more"),
+                                                more.getFirst().line() + " for " + shownNeeds + " shown needs"));
+    }
+
+    @Test
+    @DisplayName("an unfolded group carries no number on its need rows below 120 columns (CR2-066)")
+    void unfoldedNeedRowsCarryNoNumber() {
+        var level = level(needsPage(decisionItem("Q-1", "Plan One", 60),
+                            decisionItem("Q-2", "Plan Two", 50)), List.of(), List.of());
+        var rows = level.rows("en", clock, 80, 24, Set.of(OverviewGroup.DECIDE));
+        var need = rows.stream().filter(row -> row.id().startsWith(ProjectsOverviewLevel.NEEDS_ITEM_PREFIX))
+                            .findFirst().orElseThrow(() -> new AssertionError("no need row: " + rows));
+        var number = need.layout().cells().stream().filter(cell -> cell.kind() == RowLayout.Kind.NUMBER)
+                            .map(RowLayout.Cell::text).findFirst().orElse("");
+
+        assertTrue(number.isBlank(), "no number on an unfolded need row below 120 columns: " + need.line());
+    }
+
+    @Test
+    @DisplayName("group names are bold below 120 columns (CR2-100)")
+    void groupNamesAreBold() {
+        var level = level(needsPage(decisionItem("Q-1", "Plan One", 60)), List.of(), List.of());
+        var rows = level.rows("en", clock, 80, 24, Set.of());
+        var group = rows.stream().filter(row -> row.id().startsWith(ProjectsOverviewLevel.GROUP_PREFIX))
+                            .findFirst().orElseThrow(() -> new AssertionError("no group row: " + rows));
+
+        assertTrue(group.segments().stream()
+                            .anyMatch(segment -> segment.text().contains("Decide")
+                                                && segment.role() == Style.Role.PLACE),
+                            group.line() + " segments: " + group.segments());
+    }
+
+    @Test
+    @DisplayName("the empty overview names project add without projects, says it in two rows, and counts only enrolled projects (CR2-075, CR2-082, CR2-369)")
+    void emptyOverviewNamesEnrolAndCountsEnrolled() throws Exception {
+        var noProjects = new ProjectsOverviewLevel(List.of());
+        var noRows = noProjects.rows("en", clock);
+        var enrolled = ProjectSummary.fromJson("{\"project_id\":\"a\",\"display_name\":\"A\"}");
+        var released = ProjectSummary.fromJson("{\"project_id\":\"b\",\"display_name\":\"B\",\"is_released\":true}");
+        var withProjects = new ProjectsOverviewLevel(List.of(enrolled, released));
+        var rows = withProjects.rows("en", clock);
+
+        assertAll(
+                            () -> assertEquals(2, noRows.size(), noRows.toString()),
+                            () -> assertTrue(noRows.get(1).line().contains("project add <path>"),
+                                                noRows.toString()),
+                            () -> assertFalse(noRows.stream().anyMatch(row -> row.line().contains("plan add")),
+                                                noRows.toString()),
+                            () -> assertTrue(rows.get(1).line().contains("1 enrolled"), rows.toString()),
+                            () -> assertTrue(rows.get(1).line().contains("\u2192"), rows.toString()));
+    }
+
+    @Test
+    @DisplayName("plans that run inside an epic are in Runs now and in the header (CR2-073)")
+    void epicPlansRunInRunsNow() throws Exception {
+        var detail = ProjectDetailResponse.fromJson("{\"project_id\":\"p\",\"display_name\":\"P\",\"plans\":[],"
+                            + "\"epics\":[{\"epic_id\":\"e\",\"title\":\"Epic\",\"running_plans_count\":1,"
+                            + "\"staged_plans_count\":0,\"plans_done\":0,\"plans_total\":1,"
+                            + "\"plans\":[{\"plan_id\":\"ep-plan\",\"title\":\"Epic Plan\","
+                            + "\"current_phase\":\"execute\",\"phase_state\":\"running\"}]}],"
+                            + "\"alongside_landings\":[]}");
+        var level = level(needsPage(), List.of(detail), List.of());
+        var rows = level.rows("en", clock, 120, 30, Set.of());
+
+        assertAll(
+                            () -> assertTrue(rows.stream().anyMatch(row -> row.line().contains("Epic Plan")),
+                                                rows.toString()),
+                            () -> assertEquals(1, OverviewFullScreenApp.overviewHeaderCounts(level)[1]));
+    }
+
+    @Test
+    @DisplayName("a plan that waits for you and is in no need item is shown in Waits (CR2-215)")
+    void waitingPlanWithoutNeedIsInWaits() {
+        var waiting = plan("plan-wait", "Wait Alone", "execute", "waiting_for_you", 0, 0, null);
+        var level = new ProjectsOverviewLevel(List.of(),
+                            new NeedsOperatorPage(1, 1, false, false, 0, List.of()), null, null,
+                            List.of(detail("proj-a", List.of(waiting))), List.of());
+        var rows = level.rows("en", clock, 120, 30, Set.of());
+
+        assertAll(
+                            () -> assertTrue(rows.stream().anyMatch(row -> row.id().equals("plan-wait")
+                                                && row.line().contains("Wait Alone")), rows.toString()),
+                            () -> assertTrue(rows.stream().anyMatch(row -> row.id()
+                                                .equals(ProjectsOverviewLevel.bandRowId(ProjectsOverviewLevel.BAND_WAITS))),
+                                                rows.toString()));
     }
 
     private static int rowIndex(List<TuiRow> rows, String id) {

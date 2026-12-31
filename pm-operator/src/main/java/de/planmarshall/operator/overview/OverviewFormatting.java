@@ -992,7 +992,7 @@ public final class OverviewFormatting {
             case CLEANUP_DUE -> List.of("cleanup");
             case DISK_SHORT -> List.of("system");
             case KIT_REFUSED -> projId != null ? List.of("kit", "--project", projId) : List.of("kit");
-            case HELD, LANDING_FAILED -> epicOrPlanCommand(planId, epicId);
+            case HELD, LANDING_FAILED -> planOrEpicCommand(planId, epicId);
             case CONDITION, STALLED, OVERDUE, INTEGRITY_HOLD, WAITS_FOR_YOU -> planOrEpicCommand(planId, epicId);
             case OTHER -> List.of(CMD_PLANS);
         };

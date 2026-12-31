@@ -41,12 +41,17 @@ public final class TuiViewStack {
         private Frame(TuiLevel level, List<TuiRow> rows, @Nullable String selectedId) {
             this.level = level;
             this.rows = List.copyOf(rows);
-            this.selectedId = selectedId != null ? selectedId : firstId(rows);
+            this.selectedId = selectedId != null ? selectedId : firstSelectableId(rows);
             applyFilter();
         }
 
-        private static @Nullable String firstId(List<TuiRow> rows) {
-            return rows.isEmpty() ? null : rows.getFirst().id();
+        private static @Nullable String firstSelectableId(List<TuiRow> rows) {
+            for (var row : rows) {
+                if (row.selectable()) {
+                    return row.id();
+                }
+            }
+            return null;
         }
 
         private void applyFilter() {
@@ -62,7 +67,15 @@ public final class TuiViewStack {
                     return index;
                 }
             }
-            return 0;
+            return visible.stream().anyMatch(TuiRow::selectable) ? 0 : -1;
+        }
+
+        private int headingRank(TuiRow row) {
+            return switch (row.kind()) {
+                case HEADING -> 1;
+                case SUBHEADING -> 2;
+                default -> 0;
+            };
         }
 
         private void applyFilter(int fallbackIndex) {
@@ -70,20 +83,59 @@ public final class TuiViewStack {
                 visible = rows;
             } else {
                 var needle = filter.toLowerCase(Locale.ROOT);
+                var keep = new boolean[rows.size()];
+                for (int index = 0; index < rows.size(); index++) {
+                    var row = rows.get(index);
+                    if (row.selectable()
+                                        && row.searchable().toLowerCase(Locale.ROOT).contains(needle)) {
+                        keep[index] = true;
+                    }
+                }
+                // A band or group heading stays when a matching row stands below it (CR2-059).
+                for (int index = 0; index < rows.size(); index++) {
+                    int rank = headingRank(rows.get(index));
+                    if (rank == 0) {
+                        continue;
+                    }
+                    for (int below = index + 1; below < rows.size(); below++) {
+                        int belowRank = headingRank(rows.get(below));
+                        if (belowRank > 0 && belowRank <= rank) {
+                            break;
+                        }
+                        if (keep[below]) {
+                            keep[index] = true;
+                            break;
+                        }
+                    }
+                }
                 var matching = new ArrayList<TuiRow>();
-                for (var row : rows) {
-                    if (row.searchable().toLowerCase(Locale.ROOT).contains(needle)) {
-                        matching.add(row);
+                for (int index = 0; index < rows.size(); index++) {
+                    if (keep[index]) {
+                        matching.add(rows.get(index));
                     }
                 }
                 visible = List.copyOf(matching);
             }
-            if (visible.isEmpty()) {
+            if (visible.isEmpty() || visible.stream().noneMatch(TuiRow::selectable)) {
                 selectedId = null;
             } else if (selectedId == null || visible.stream().noneMatch(row -> row.id().equals(selectedId))) {
                 int nearest = fallbackIndex < 0 ? 0 : Math.min(fallbackIndex, visible.size() - 1);
-                selectedId = visible.get(nearest).id();
+                selectedId = firstSelectableAtOrAfter(nearest);
             }
+        }
+
+        private @Nullable String firstSelectableAtOrAfter(int from) {
+            for (int index = Math.max(0, Math.min(from, visible.size() - 1)); index < visible.size(); index++) {
+                if (visible.get(index).selectable()) {
+                    return visible.get(index).id();
+                }
+            }
+            for (int index = Math.min(from, visible.size() - 1); index >= 0; index--) {
+                if (visible.get(index).selectable()) {
+                    return visible.get(index).id();
+                }
+            }
+            return null;
         }
     }
 
@@ -194,30 +246,13 @@ public final class TuiViewStack {
         if (frames.isEmpty()) {
             return null;
         }
-        var frame = current();
-        if (frame.visible.isEmpty()) {
-            return null;
-        }
-        return frame.visible.get(selectedIndex());
+        var index = selectedIndex();
+        return index < 0 ? null : current().visible.get(index);
     }
 
     /** @return the index of the selection in {@link #visibleRows()}, or {@code -1} */
     public int selectedIndex() {
-        if (frames.isEmpty()) {
-            return -1;
-        }
-        var frame = current();
-        if (frame.visible.isEmpty()) {
-            return -1;
-        }
-        if (frame.selectedId != null) {
-            for (int i = 0; i < frame.visible.size(); i++) {
-                if (frame.visible.get(i).id().equals(frame.selectedId)) {
-                    return i;
-                }
-            }
-        }
-        return 0;
+        return frames.isEmpty() ? -1 : current().selectedIndex();
     }
 
     /**
@@ -233,18 +268,53 @@ public final class TuiViewStack {
         if (frame.visible.isEmpty()) {
             return;
         }
-        int next = Math.clamp((long) selectedIndex() + delta, 0, frame.visible.size() - 1);
-        frame.selectedId = frame.visible.get(next).id();
+        int size = frame.visible.size();
+        int current = selectedIndex();
+        int step = delta < 0 ? -1 : 1;
+        int next;
+        if (current < 0) {
+            next = step > 0 ? 0 : size - 1;
+        } else {
+            next = (int) Math.clamp((long) current + delta, 0, size - 1);
+            if (next == current) {
+                return;
+            }
+        }
+        // Headings and messages are no row the operator selects (CR2-062, CR2-352).
+        while (next >= 0 && next < size && !frame.visible.get(next).selectable()) {
+            next += step;
+        }
+        if (next >= 0 && next < size) {
+            frame.selectedId = frame.visible.get(next).id();
+        }
     }
 
     /** Selects the first visible row. */
     public void first() {
-        move(-Integer.MAX_VALUE);
+        if (frames.isEmpty()) {
+            return;
+        }
+        var frame = current();
+        for (var row : frame.visible) {
+            if (row.selectable()) {
+                frame.selectedId = row.id();
+                return;
+            }
+        }
     }
 
     /** Selects the last visible row. */
     public void last() {
-        move(Integer.MAX_VALUE);
+        if (frames.isEmpty()) {
+            return;
+        }
+        var frame = current();
+        for (int index = frame.visible.size() - 1; index >= 0; index--) {
+            if (frame.visible.get(index).selectable()) {
+                frame.selectedId = frame.visible.get(index).id();
+                return;
+            }
+        }
     }
 
     /**

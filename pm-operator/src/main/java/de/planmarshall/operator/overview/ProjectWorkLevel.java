@@ -123,21 +123,25 @@ public final class ProjectWorkLevel {
      * @return list of TUI rows
      */
     public List<TuiRow> rows(String locale, Clock clock, boolean helpVisible) {
-        if (detail.plans().isEmpty() && detail.epics().isEmpty()
-                            && detail.alongsideLandings().isEmpty() && !setupNeedsOperator) {
-            var emptyText = MessageCatalogue.format(locale, "overview.projects.none_active", Map.of());
-            return List.of(TuiRow.leaf(EMPTY_PROJECT_ROW_ID, emptyText));
-        }
-
         var rows = new ArrayList<TuiRow>();
         if (byEpic) {
             buildByEpicRows(rows, locale, clock, helpVisible);
         } else {
             buildByPlanRows(rows, locale, clock, helpVisible);
         }
-
         buildAlongsideRows(rows, locale);
+        if (rows.isEmpty()) {
+            // A project view with nothing to show says so (CR2-085).
+            rows.add(noPlansRows(locale));
+        }
         return rows;
+    }
+
+    private TuiRow noPlansRows(String locale) {
+        var project = OverviewFormatting.clean(detail.displayName());
+        return TuiRow.message(EMPTY_PROJECT_ROW_ID,
+                            MessageCatalogue.format(locale, "operator.overview.project.no_plans",
+                                                Map.of("project", project)));
     }
 
     private void buildByPlanRows(List<TuiRow> rows, String locale, Clock clock, boolean helpVisible) {
@@ -177,8 +181,8 @@ public final class ProjectWorkLevel {
                             .toList();
         if (!withoutEpic.isEmpty()) {
             var header = MessageCatalogue.format(locale, "overview.group.without_epic", Map.of());
-            rows.add(new TuiRow(GROUP_WITHOUT_EPIC_ID,
-                                List.of(TuiSegment.styled(header, Style.Role.PLACE)), null, false, false));
+            rows.add(TuiRow.heading(GROUP_WITHOUT_EPIC_ID,
+                                List.of(TuiSegment.styled(header, Style.Role.PLACE)), false, true));
             for (var plan : OverviewFormatting.sortPlans(withoutEpic)) {
                 rows.add(formatPlanRow(plan, locale, clock, helpVisible, null, false));
             }
@@ -319,8 +323,8 @@ public final class ProjectWorkLevel {
         }
 
         var header = MessageCatalogue.format(locale, "overview.group.alongside", Map.of());
-        rows.add(new TuiRow(GROUP_ALONGSIDE_ID, List.of(TuiSegment.styled(header, Style.Role.PLACE)), null,
-                            false, false));
+        rows.add(TuiRow.heading(GROUP_ALONGSIDE_ID, List.of(TuiSegment.styled(header, Style.Role.PLACE)),
+                            false, true));
 
         for (var landing : landings) {
             rows.add(formatLandingRow(locale, landing));
@@ -349,8 +353,9 @@ public final class ProjectWorkLevel {
                                 Map.of("count", count, "state", state));
         } else {
             var unitTitle = OverviewFormatting.clean(Display.title(locale, null, landing.unit()));
-            text = MessageCatalogue.format(locale, "overview.landing.unit",
-                                Map.of("unit", unitTitle, "state", state));
+            // The failed row's need cell already names the kind: never repeat it in the title (CR2-076).
+            var key = failed ? "overview.landing.only" : "overview.landing.unit";
+            text = MessageCatalogue.format(locale, key, Map.of("unit", unitTitle, "state", state));
         }
 
         var id = "landing:" + (landing.unit() != null ? landing.unit() : landing.kind());

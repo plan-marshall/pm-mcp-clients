@@ -314,6 +314,7 @@ public class Glyphs {
                         Map.entry((int) '\u2197', "@"),
                         Map.entry((int) '\u00bb', "&"),
                         Map.entry((int) '\u2588', "#"),
+                        Map.entry((int) '\u258f', "_"),
                         Map.entry((int) '\u2591', "."));
 
     private static final Map<Integer, String> TRANSLITERATION = Map.ofEntries(

@@ -14,9 +14,9 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -97,6 +97,7 @@ List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
     private static final String RUNNING = "running";
     private static final String PAUSING = "pausing";
     private static final String PAUSED = "paused";
+    private static final String WAITING_FOR_YOU = "waiting_for_you";
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT);
 
     /** The cells of the age at the end of a row of what waits. */
@@ -305,6 +306,27 @@ List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
      */
     public List<TuiRow> rows(String locale, Clock clock, int columns, int height,
                         Set<OverviewGroup> unfolded) {
+        return rows(locale, clock, columns, height, unfolded, null);
+    }
+
+    /**
+     * Builds the visible rows for a terminal of the given size, the unfolded groups and a filter.
+     * A filter matches every need and plan of the view, also those a band would cut behind
+     * {@code N more} or a folded group ({@code CR2-003}).
+     *
+     * @param locale   the target locale
+     * @param clock    the reference clock
+     * @param columns  the terminal width
+     * @param height   the terminal height
+     * @param unfolded the groups unfolded below 120 columns
+     * @param filter   the filter text, or {@code null} or blank for none
+     * @return the rows
+     */
+    public List<TuiRow> rows(String locale, Clock clock, int columns, int height,
+                        Set<OverviewGroup> unfolded, @Nullable String filter) {
+        if (filter != null && !filter.isBlank()) {
+            return filteredRows(locale, clock, columns, filter);
+        }
         var rows = new ArrayList<TuiRow>();
         if (projectsRefusal != null) {
             rows.addAll(projectsRefusal.rows());
@@ -316,39 +338,136 @@ List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
         if (needsOperator != null && !needsOperator.items().isEmpty()) {
             var needs = NeedsBand.build(this, locale, clock, columns, unfolded);
             bands.add(new Band(BAND_NEEDS, Glyphs.NEEDS, Style.Role.ATTENTION, "operator.overview.band.needs",
-                                needsOperator.total(), needs));
+                                needsOperator.total(), needs, needsOperator.items().size()));
         }
         var running = runningPlans(locale, clock, columns);
         if (!running.isEmpty()) {
             bands.add(new Band(BAND_RUNS, Glyphs.RUNNING, Style.Role.RUNNING, "operator.overview.band.runs",
-                                running.size(), running));
+                                running.size(), running, -1));
         }
-        var paused = pausedPlans(locale);
+        var paused = pausedPlans(locale, clock);
         if (!paused.isEmpty()) {
             bands.add(new Band(BAND_WAITS, Glyphs.PAUSED, Style.Role.ATTENTION,
-                                "operator.overview.band.waits", paused.size(), paused));
+                                "operator.overview.band.waits", paused.size(), paused, -1));
         }
         var ended = endedToday(locale, clock);
         if (!ended.isEmpty()) {
             bands.add(new Band(BAND_ENDED, Glyphs.CHECK, Style.Role.DONE, "operator.overview.band.ended",
-                                ended.size(), ended));
+                                ended.size(), ended, -1));
         }
         if (bands.isEmpty()) {
             if (!rows.isEmpty()) {
                 return rows;
             }
             if (projectsRefusal == null) {
-                var emptyText = MessageCatalogue.format(locale, "operator.overview.empty", Map.of())
-                                    + " " + MessageCatalogue.format(locale, "operator.overview.empty.fix",
-                                    Map.of("command", "plan add --project <name>",
-                                                        PROJECTS_WORD, PROJECTS_WORD,
-                                                        "count", projects.size()));
-                return List.of(TuiRow.leaf(EMPTY_ROW_ID, emptyText));
+                return emptyRows(locale);
             }
             return rows;
         }
         rows.addAll(layoutBands(bands, locale, columns, height - rows.size()));
         return rows;
+    }
+
+    /**
+     * The rows a filter shows: every matching row of every band, under its heading and group name.
+     *
+     * @param locale  the target locale
+     * @param clock   the reference clock
+     * @param columns the terminal width
+     * @param filter  the filter text
+     * @return the matching rows with their headings
+     */
+    private List<TuiRow> filteredRows(String locale, Clock clock, int columns, String filter) {
+        var needle = filter.toLowerCase(Locale.ROOT);
+        var rows = new ArrayList<TuiRow>();
+        if (needsOperator != null && !needsOperator.items().isEmpty()) {
+            var grouped = NeedsBand.groupItems(needsOperator.items());
+            var numbers = NeedsBand.numbers(grouped);
+            var sharedIds = OverviewFormatting.sharedDecisionIds(needsOperator.items());
+            var matching = new ArrayList<TuiRow>();
+            int groupNumber = 0;
+            for (var group : OverviewGroup.ordered()) {
+                var groupItems = grouped.get(group);
+                if (groupItems.isEmpty()) {
+                    continue;
+                }
+                groupNumber++;
+                var groupRows = new ArrayList<TuiRow>();
+                for (var item : groupItems) {
+                    var number = columns >= 120 ? numbers.get(rowIdOf(item)) : null;
+                    var row = NeedsBand.needRow(item, number, sharedIds, locale, clock);
+                    if (row.searchable().toLowerCase(Locale.ROOT).contains(needle)) {
+                        groupRows.add(row);
+                    }
+                }
+                if (!groupRows.isEmpty()) {
+                    if (columns >= 120) {
+                        var label = MessageCatalogue.format(locale, group.labelKey(), Map.of());
+                        matching.add(TuiRow.heading(SUBHEAD_PREFIX + group.id() + "__",
+                                            List.of(TuiSegment.styled(label + Glyphs.SEP + groupRows.size(),
+                                                                Style.Role.PLACE)), false, true));
+                    } else {
+                        matching.add(NeedsBand.groupRow(groupNumber, group, groupItems.size(),
+                                            NeedsBand.oldest(groupItems), locale, clock, columns));
+                    }
+                    matching.addAll(groupRows);
+                }
+            }
+            if (!matching.isEmpty()) {
+                var band = new Band(BAND_NEEDS, Glyphs.NEEDS, Style.Role.ATTENTION,
+                                    "operator.overview.band.needs", needsOperator.total(), List.of(),
+                                    needsOperator.items().size());
+                rows.add(bandHeading(band, locale));
+                rows.addAll(matching);
+            }
+        }
+        var running = filterRows(runningPlans(locale, clock, columns), needle);
+        if (!running.isEmpty()) {
+            rows.add(bandHeading(new Band(BAND_RUNS, Glyphs.RUNNING, Style.Role.RUNNING,
+                                "operator.overview.band.runs", running.size(), List.of(), -1), locale));
+            rows.addAll(running);
+        }
+        var paused = filterRows(pausedPlans(locale, clock), needle);
+        if (!paused.isEmpty()) {
+            rows.add(bandHeading(new Band(BAND_WAITS, Glyphs.PAUSED, Style.Role.ATTENTION,
+                                "operator.overview.band.waits", paused.size(), List.of(), -1), locale));
+            rows.addAll(paused);
+        }
+        var ended = filterRows(endedToday(locale, clock), needle);
+        if (!ended.isEmpty()) {
+            rows.add(bandHeading(new Band(BAND_ENDED, Glyphs.CHECK, Style.Role.DONE,
+                                "operator.overview.band.ended", ended.size(), List.of(), -1), locale));
+            rows.addAll(ended);
+        }
+        return rows;
+    }
+
+    private static List<TuiRow> filterRows(List<TuiRow> rows, String needle) {
+        return rows.stream().filter(row -> row.searchable().toLowerCase(Locale.ROOT).contains(needle)).toList();
+    }
+
+    /**
+     * The empty overview: two message rows, and without an enrolled project the command that enrols
+     * one ({@code CR2-075}, {@code CR2-082}).
+     *
+     * @param locale the target locale
+     * @return the message rows
+     */
+    private List<TuiRow> emptyRows(String locale) {
+        long enrolled = projects.stream().filter(project -> !project.released()).count();
+        if (enrolled == 0) {
+            return List.of(
+                    TuiRow.message(EMPTY_ROW_ID, MessageCatalogue.format(locale,
+                                        "operator.overview.empty.no_projects", Map.of())),
+                    TuiRow.message(EMPTY_ROW_ID + ".fix", MessageCatalogue.format(locale,
+                                        "operator.overview.empty.no_projects.fix", Map.of())));
+        }
+        var emptyText = MessageCatalogue.format(locale, "operator.overview.empty", Map.of());
+        var fixText = MessageCatalogue.format(locale, "operator.overview.empty.fix",
+                            Map.of("command", "plan add --project <name>",
+                                                PROJECTS_WORD, PROJECTS_WORD,
+                                                "count", enrolled));
+        return List.of(TuiRow.message(EMPTY_ROW_ID, emptyText), TuiRow.message(EMPTY_ROW_ID + ".fix", fixText));
     }
 
     /**
@@ -368,7 +487,7 @@ List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
             case BAND_NEEDS -> needsOperator == null ? List.of()
                                 : NeedsBand.buildAll(this, locale, clock);
             case BAND_RUNS -> runningPlans(locale, clock, columns);
-            case BAND_WAITS -> pausedPlans(locale);
+            case BAND_WAITS -> pausedPlans(locale, clock);
             case BAND_ENDED -> endedToday(locale, clock);
             default -> List.of();
         };
@@ -401,7 +520,7 @@ List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
     }
 
     private record Band(String id, String glyph, Style.Role glyphRole, String nameKey, int count,
-    List<TuiRow> rows) {
+    List<TuiRow> rows, int hiddenBase) {
     }
 
     private List<TuiRow> layoutBands(List<Band> bands, String locale, int columns, int height) {
@@ -415,8 +534,8 @@ List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
             if (limit <= 0) {
                 continue;
             }
-            int shown = Math.min(band.rows.size(), limit);
-            result.addAll(band.rows.subList(0, shown));
+            var shown = visibleRows(band, limit);
+            result.addAll(shown);
             int hidden = hiddenCount(band, shown);
             if (hidden > 0) {
                 result.add(moreRow(band, locale, hidden));
@@ -425,11 +544,55 @@ List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
         return result;
     }
 
+    /**
+     * Chooses the rows of one band that fit into its limit. The needs band keeps its headings and
+     * group rows and cuts need rows first, so every group stays named ({@code CR2-061}, {@code CR2-065}).
+     *
+     * @param band  the band
+     * @param limit the rows the band may show
+     * @return the rows shown
+     */
+    private static List<TuiRow> visibleRows(Band band, int limit) {
+        if (limit <= 0) {
+            return List.of();
+        }
+        var rows = band.rows();
+        if (rows.size() <= limit) {
+            return rows;
+        }
+        if (!BAND_NEEDS.equals(band.id())) {
+            return rows.subList(0, limit);
+        }
+        int headings = 0;
+        for (var row : rows) {
+            if (!row.id().startsWith(NEEDS_ITEM_PREFIX)) {
+                headings++;
+            }
+        }
+        if (headings >= limit) {
+            return rows.subList(0, limit);
+        }
+        int keepNeeds = limit - headings;
+        int needIndex = 0;
+        var kept = new ArrayList<TuiRow>(limit);
+        for (var row : rows) {
+            if (row.id().startsWith(NEEDS_ITEM_PREFIX)) {
+                if (needIndex++ < keepNeeds) {
+                    kept.add(row);
+                }
+            } else {
+                kept.add(row);
+            }
+        }
+        return kept;
+    }
+
     private static int[] bandLimits(List<Band> bands, int bodyHeight, int columns) {
         int count = bands.size();
-        int maxItems = Math.max(3, Math.max(0, bodyHeight - count) / count);
         var limits = new int[count];
-        Arrays.fill(limits, maxItems);
+        for (int index = 0; index < count; index++) {
+            limits[index] = Math.min(bands.get(index).rows().size(), 3);
+        }
         int needsIndex = -1;
         for (int index = 0; index < count; index++) {
             if (BAND_NEEDS.equals(bands.get(index).id())) {
@@ -437,20 +600,43 @@ List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
                 break;
             }
         }
-        int budget = maxItems;
-        while (totalLines(bands, limits) > bodyHeight && budget > 3) {
-            budget--;
-            capLimits(limits, budget);
-        }
         if (columns < 120 && needsIndex >= 0 && totalLines(bands, limits) > bodyHeight) {
             limits[needsIndex] = 0;
         }
-        while (totalLines(bands, limits) > bodyHeight && budget > 1) {
+        for (int budget = 3; totalLines(bands, limits) > bodyHeight && budget > 1;) {
             budget--;
             capLimits(limits, budget);
         }
-        if (totalLines(bands, limits) > bodyHeight) {
-            Arrays.fill(limits, 0);
+        while (totalLines(bands, limits) > bodyHeight) {
+            boolean reduced = false;
+            for (int index = count - 1; index >= 0; index--) {
+                if (limits[index] > 0) {
+                    limits[index]--;
+                    reduced = true;
+                    if (totalLines(bands, limits) <= bodyHeight) {
+                        break;
+                    }
+                }
+            }
+            if (!reduced) {
+                break;
+            }
+        }
+        // The rows a band leaves unused go to the bands that are cut (CR2-061).
+        boolean grew = true;
+        while (grew) {
+            grew = false;
+            for (int index = 0; index < count; index++) {
+                if (limits[index] >= bands.get(index).rows().size()) {
+                    continue;
+                }
+                limits[index]++;
+                if (totalLines(bands, limits) <= bodyHeight) {
+                    grew = true;
+                } else {
+                    limits[index]--;
+                }
+            }
         }
         return limits;
     }
@@ -471,8 +657,8 @@ List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
             if (limit <= 0) {
                 continue;
             }
-            int shown = Math.min(bands.get(index).rows().size(), limit);
-            total += shown;
+            var shown = visibleRows(bands.get(index), limit);
+            total += shown.size();
             if (hiddenCount(bands.get(index), shown) > 0) {
                 total++;
             }
@@ -480,23 +666,21 @@ List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
         return total;
     }
 
-    private static int hiddenCount(Band band, int shown) {
-        int hidden = 0;
-        for (int index = shown; index < band.rows().size(); index++) {
-            if (!isHeading(band.rows().get(index).id())) {
-                hidden++;
-            }
+    private static int hiddenCount(Band band, List<TuiRow> shown) {
+        if (BAND_NEEDS.equals(band.id())) {
+            long shownNeeds = shown.stream().filter(row -> row.id().startsWith(NEEDS_ITEM_PREFIX)).count();
+            return (int) Math.max(0, band.hiddenBase() - shownNeeds);
         }
-        return hidden;
+        return band.rows().size() - shown.size();
     }
 
     private TuiRow bandHeading(Band band, String locale) {
         var name = MessageCatalogue.format(locale, band.nameKey(), Map.of());
-        return new TuiRow(bandRowId(band.id()),
+        return TuiRow.heading(bandRowId(band.id()),
                             List.of(TuiSegment.styled(band.glyph() + " ", band.glyphRole()),
                                                 TuiSegment.styled(name, Style.Role.PLACE),
                                                 TuiSegment.plain(" " + band.count())),
-                            null, false, true);
+                            true, false);
     }
 
     private TuiRow moreRow(Band band, String locale, int count) {
@@ -504,13 +688,46 @@ List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
         return new TuiRow(moreRowId(band.id()), List.of(TuiSegment.plain(line)), null, false, true);
     }
 
-    private List<TuiRow> runningPlans(String locale, Clock clock, int columns) {
-        var rows = new ArrayList<TuiRow>();
+    private record PlannedRow(ActivePlanSummary plan, @Nullable IdentityMark mark) {
+    }
+
+    /**
+     * Every plan of the details, the plans inside an epic included ({@code CR2-073}); a plan twice
+     * (flat and inside its epic) is shown once.
+     *
+     * @return the plans, in the runtime's order
+     */
+    private List<PlannedRow> allPlans() {
+        var full = new LinkedHashMap<String, ActivePlanSummary>();
         for (var detail : details) {
             for (var plan : detail.plans()) {
-                if (isRunningPlan(plan)) {
-                    rows.add(runningPlanRow(plan, detail.mark(), locale, clock, columns));
+                full.putIfAbsent(plan.planId(), plan);
+            }
+        }
+        var seen = new LinkedHashSet<String>();
+        var all = new ArrayList<PlannedRow>();
+        for (var detail : details) {
+            for (var plan : detail.plans()) {
+                if (seen.add(plan.planId())) {
+                    all.add(new PlannedRow(plan, detail.mark()));
                 }
+            }
+            for (var epic : detail.epics()) {
+                for (var summary : epic.plans()) {
+                    if (seen.add(summary.planId())) {
+                        all.add(new PlannedRow(full.getOrDefault(summary.planId(), summary), detail.mark()));
+                    }
+                }
+            }
+        }
+        return all;
+    }
+
+    private List<TuiRow> runningPlans(String locale, Clock clock, int columns) {
+        var rows = new ArrayList<TuiRow>();
+        for (var entry : allPlans()) {
+            if (isRunningPlan(entry.plan())) {
+                rows.add(runningPlanRow(entry.plan(), entry.mark(), locale, clock, columns));
             }
         }
         return rows;
@@ -548,20 +765,35 @@ List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
                             null, false, true);
     }
 
-    private List<TuiRow> pausedPlans(String locale) {
+    private List<TuiRow> pausedPlans(String locale, Clock clock) {
         var rows = new ArrayList<TuiRow>();
-        for (var detail : details) {
-            for (var plan : detail.plans()) {
-                if (!PAUSED.equalsIgnoreCase(plan.phaseState())) {
-                    continue;
-                }
+        for (var entry : allPlans()) {
+            var plan = entry.plan();
+            if (PAUSED.equalsIgnoreCase(plan.phaseState())) {
                 var reason = pausedReason(plan, locale);
                 var text = MessageCatalogue.format(locale, "operator.overview.paused_at",
                                     Map.of("phase", OverviewFormatting.clean(plan.currentPhase()),
                                                         "reason", reason));
                 rows.add(TuiRow.laidOut(plan.planId(),
                                     RowLayout.builder()
-                                                        .title(OverviewFormatting.marked(detail.mark(),
+                                                        .title(OverviewFormatting.marked(entry.mark(),
+                                                                            OverviewFormatting.clean(plan.title())))
+                                                        .facts(text)
+                                                        .build(),
+                                    null, false, true));
+            } else if (WAITING_FOR_YOU.equalsIgnoreCase(plan.phaseState())
+                                && !inNeedsList(plan.planId())) {
+                // A plan that waits for the operator and is in no item of the list still has a band (CR2-215).
+                var text = OverviewFormatting.stateGlyph(plan.phaseState()) + " "
+                                    + OverviewFormatting.formatPhaseState(locale, plan.phaseState(),
+                                                        plan.pausingPoint());
+                var duration = Display.duration(locale, plan.runningSince(), clock);
+                if (!duration.isBlank()) {
+                    text += Glyphs.SEP + duration;
+                }
+                rows.add(TuiRow.laidOut(plan.planId(),
+                                    RowLayout.builder()
+                                                        .title(OverviewFormatting.marked(entry.mark(),
                                                                             OverviewFormatting.clean(plan.title())))
                                                         .facts(text)
                                                         .build(),
@@ -569,6 +801,18 @@ List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
             }
         }
         return rows;
+    }
+
+    private boolean inNeedsList(String planId) {
+        if (needsOperator == null) {
+            return false;
+        }
+        for (var item : needsOperator.items()) {
+            if (item.plan() != null && planId.equals(item.plan().id())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static String pausedReason(ActivePlanSummary plan, String locale) {
@@ -683,11 +927,16 @@ List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
      */
     public static @Nullable String firstSelectableId(List<TuiRow> rows) {
         for (var row : rows) {
-            if (row.openable()) {
+            if (!isHeading(row.id()) && row.selectable() && row.openable()) {
                 return row.id();
             }
         }
-        return rows.isEmpty() ? null : rows.getFirst().id();
+        for (var row : rows) {
+            if (!isHeading(row.id()) && row.selectable()) {
+                return row.id();
+            }
+        }
+        return null;
     }
 
     private static final class NeedsBand {
@@ -717,7 +966,8 @@ List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
                 rows.add(groupRow(groupNumber, group, items.size(), oldest, locale, clock, columns));
                 if (unfolded.contains(group)) {
                     for (var item : items) {
-                        rows.add(needRow(item, numbers.get(rowIdOf(item)), sharedIds, locale, clock));
+                        // Below 120 columns digits select the group: a need row carries no number (CR2-066).
+                        rows.add(needRow(item, null, sharedIds, locale, clock));
                     }
                 }
             }
@@ -743,17 +993,17 @@ List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
                     continue;
                 }
                 var label = MessageCatalogue.format(locale, group.labelKey(), Map.of());
-                rows.add(new TuiRow(SUBHEAD_PREFIX + group.id() + "__",
+                rows.add(TuiRow.heading(SUBHEAD_PREFIX + group.id() + "__",
                                     List.of(TuiSegment.styled(label + Glyphs.SEP + items.size(),
                                                         Style.Role.PLACE)),
-                                    null, false, false));
+                                    false, true));
                 for (var item : items) {
                     rows.add(needRow(item, numbers.get(rowIdOf(item)), sharedIds, locale, clock));
                 }
             }
         }
 
-        private static Map<OverviewGroup, List<NeedsOperatorItem>> groupItems(List<NeedsOperatorItem> items) {
+        static Map<OverviewGroup, List<NeedsOperatorItem>> groupItems(List<NeedsOperatorItem> items) {
             var grouped = new EnumMap<OverviewGroup, List<NeedsOperatorItem>>(OverviewGroup.class);
             for (var group : OverviewGroup.ordered()) {
                 grouped.put(group, new ArrayList<>());
@@ -764,7 +1014,7 @@ List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
             return grouped;
         }
 
-        private static Map<String, Integer> numbers(Map<OverviewGroup, List<NeedsOperatorItem>> grouped) {
+        static Map<String, Integer> numbers(Map<OverviewGroup, List<NeedsOperatorItem>> grouped) {
             var numbers = new LinkedHashMap<String, Integer>();
             int number = 1;
             for (var group : OverviewGroup.ordered()) {
@@ -775,7 +1025,7 @@ List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
             return numbers;
         }
 
-        private static NeedsOperatorItem oldest(List<NeedsOperatorItem> items) {
+        static NeedsOperatorItem oldest(List<NeedsOperatorItem> items) {
             var oldest = items.getFirst();
             for (var item : items) {
                 var current = item.since();
@@ -787,7 +1037,7 @@ List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
             return oldest;
         }
 
-        private static TuiRow needRow(NeedsOperatorItem item, @Nullable Integer number, Set<String> sharedIds,
+        static TuiRow needRow(NeedsOperatorItem item, @Nullable Integer number, Set<String> sharedIds,
                             String locale, Clock clock) {
             var act = MessageCatalogue.format(locale, "operator.overview.act." + item.kind().value(), Map.of());
             var id = OverviewFormatting.printedId(item);
@@ -827,7 +1077,7 @@ List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
             return location != null && !location.id().isBlank();
         }
 
-        private static TuiRow groupRow(int number, OverviewGroup group, int count,
+        static TuiRow groupRow(int number, OverviewGroup group, int count,
                             NeedsOperatorItem oldest, String locale, Clock clock, int columns) {
             var label = MessageCatalogue.format(locale, group.labelKey(), Map.of());
             var target = Math.max(20, columns - 3);
@@ -854,8 +1104,8 @@ List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
             // Each column is a cell the layout cuts and pads as it is written: under LANG=C an umlaut
             // and the mark of a cut are wider, and a column padded here would shift the ones behind it.
             var segments = new ArrayList<TuiSegment>();
-            segments.add(TuiSegment.plain(numberPart));
-            segments.add(TuiSegment.cell(label, labelWidth));
+            segments.add(new TuiSegment(numberPart, Style.Role.PLACE));
+            segments.add(new TuiSegment(label, Style.Role.PLACE, labelWidth, false));
             segments.add(TuiSegment.plain(" " + countPart));
             segments.add(TuiSegment.cell(String.join(" ", parts), textWidth));
             if (!age.isBlank()) {

@@ -12,6 +12,7 @@ package de.planmarshall.operator.overview;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -469,7 +470,7 @@ class OverviewFormattingTest {
                             NeedsOperatorKind.CONDITION, null, null, epic, null, null, "nothing")));
         assertEquals(List.of("epic", "epic-1"), OverviewFormatting.needsItemCommand(new NeedsOperatorItem(
                             NeedsOperatorKind.WAITS_FOR_YOU, null, null, epic, null, null, "nothing")));
-        assertEquals(List.of("epic", "epic-1"), OverviewFormatting.needsItemCommand(new NeedsOperatorItem(
+        assertEquals(List.of("plan", "plan-1"), OverviewFormatting.needsItemCommand(new NeedsOperatorItem(
                             NeedsOperatorKind.HELD, null, null, epic, plan, null, "nothing")));
         assertEquals(List.of("plan", "plan-1"), OverviewFormatting.needsItemCommand(new NeedsOperatorItem(
                             NeedsOperatorKind.HELD, null, null, null, plan, null, "nothing")));
@@ -487,6 +488,18 @@ class OverviewFormattingTest {
                             NeedsOperatorKind.CLEANUP_DUE, null, null, null, null, null, "nothing")));
         assertEquals(List.of("plans"), OverviewFormatting.needsItemCommand(new NeedsOperatorItem(
                             NeedsOperatorKind.OTHER, null, null, null, plan, null, "nothing")));
+    }
+
+    @Test
+    @DisplayName("German names aborted and cancelled apart and uses the summary word in both views (CR2-053)")
+    void germanOutcomesAreDistinct() {
+        var aborted = de.planmarshall.api.message.MessageCatalogue.format("de", "overview.ended.short.aborted", Map.of());
+        var cancelled = de.planmarshall.api.message.MessageCatalogue.format("de", "overview.ended.short.cancelled", Map.of());
+        var completed = de.planmarshall.api.message.MessageCatalogue.format("de", "overview.ended.short.completed", Map.of());
+
+        assertAll(
+                            () -> assertNotEquals(aborted, cancelled),
+                            () -> assertEquals("abgeschlossen", completed));
     }
 
     @Test

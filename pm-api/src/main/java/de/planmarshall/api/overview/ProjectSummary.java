@@ -34,6 +34,7 @@ import de.planmarshall.api.json.JsonTree;
  * @param setupNeedsOperator   whether the project's setup is waiting for operator input
  * @param lastActivityAt       timestamp of most recent activity
  * @param mark                 the project's identity mark, or {@code null} when the runtime sends none
+ * @param released             whether the project has been released; a released project is no longer enrolled
  */
 public record ProjectSummary(
         String projectId,
@@ -44,7 +45,8 @@ public record ProjectSummary(
         @Nullable String needsOperatorSummary,
         boolean setupNeedsOperator,
         @Nullable Instant lastActivityAt,
-        @Nullable IdentityMark mark
+        @Nullable IdentityMark mark,
+        boolean released
 ) {
     private static final String FIELD_PROJECT_ID = "project_id";
     private static final String FIELD_DISPLAY_NAME = "display_name";
@@ -54,6 +56,25 @@ public record ProjectSummary(
     private static final String FIELD_NEEDS_OPERATOR_SUMMARY = "needs_operator_summary";
     private static final String FIELD_SETUP_NEEDS_OPERATOR = "setup_needs_operator";
     private static final String FIELD_LAST_ACTIVITY_AT = "last_activity_at";
+    private static final String FIELD_RELEASED = "is_released";
+
+    /**
+     * @param projectId            unique identifier of the project
+     * @param displayName          display name of the project
+     * @param activePlansCount     count of active plans in the project
+     * @param activeEpicsCount     count of active epics in the project
+     * @param needsOperatorCount   count of items waiting for the operator
+     * @param needsOperatorSummary summary description of first waiting item (e.g. "decision")
+     * @param setupNeedsOperator   whether the project's setup is waiting for operator input
+     * @param lastActivityAt       timestamp of most recent activity
+     * @param mark                 the project's identity mark, or {@code null}
+     */
+    public ProjectSummary(String projectId, String displayName, int activePlansCount, int activeEpicsCount,
+                        int needsOperatorCount, @Nullable String needsOperatorSummary, boolean setupNeedsOperator,
+                        @Nullable Instant lastActivityAt, @Nullable IdentityMark mark) {
+        this(projectId, displayName, activePlansCount, activeEpicsCount, needsOperatorCount, needsOperatorSummary,
+                            setupNeedsOperator, lastActivityAt, mark, false);
+    }
 
     public ProjectSummary {
         Objects.requireNonNull(projectId, "projectId");
@@ -78,6 +99,9 @@ public record ProjectSummary(
         map.put(FIELD_SETUP_NEEDS_OPERATOR, setupNeedsOperator);
         if (lastActivityAt != null) {
             map.put(FIELD_LAST_ACTIVITY_AT, lastActivityAt.toString());
+        }
+        if (released) {
+            map.put(FIELD_RELEASED, true);
         }
         IdentityMark.write(map, IdentityMark.MEMBER, mark);
         return map;
@@ -138,6 +162,8 @@ public record ProjectSummary(
 
         var lastActivityStr = JsonTree.string(map, FIELD_LAST_ACTIVITY_AT);
         Instant lastActivity = NeedsOperatorItem.instantOf(lastActivityStr);
+        var released = Boolean.TRUE.equals(map.get(FIELD_RELEASED))
+                            || "released".equalsIgnoreCase(JsonTree.string(map, "readiness"));
 
         return new ProjectSummary(
                 projectId,
@@ -148,7 +174,8 @@ public record ProjectSummary(
                 needsSummary,
                 setupNeeds,
                 lastActivity,
-                IdentityMark.fromValue(map.get(IdentityMark.MEMBER))
+                IdentityMark.fromValue(map.get(IdentityMark.MEMBER)),
+                released
         );
     }
 

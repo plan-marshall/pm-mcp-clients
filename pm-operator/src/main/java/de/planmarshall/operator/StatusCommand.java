@@ -617,7 +617,14 @@ final class StatusCommand implements Callable<Integer>, ChecksItsLine {
                             .toList();
 
         if (filteredProjects.isEmpty()) {
-            out.println(MessageCatalogue.format(locale, "overview.projects.empty", Map.of()));
+            if (project != null && !".".equals(project) && !project.isBlank()) {
+                var known = projects.stream().anyMatch(candidate -> candidate.projectId().equals(project));
+                var key = known ? "operator.overview.project.nothing_runs" : "operator.status.project_unknown";
+                out.println(MessageCatalogue.format(locale, key, Map.of(PROJECT_PARAM,
+                                    OutputSafety.stripControlSequences(project))));
+            } else {
+                out.println(MessageCatalogue.format(locale, "overview.projects.empty", Map.of()));
+            }
             return;
         }
 

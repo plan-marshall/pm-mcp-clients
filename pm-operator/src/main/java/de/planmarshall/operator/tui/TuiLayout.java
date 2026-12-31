@@ -10,7 +10,9 @@
 package de.planmarshall.operator.tui;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.Map;
 import java.util.Objects;
 import java.util.regex.Pattern;
@@ -485,10 +487,22 @@ public final class TuiLayout {
         if (screen.menu() != null) {
             return text(MessageCatalogue.format(locale, "operator.actions.menu.footer", Map.of()));
         }
+        if (screen.filterEditing()) {
+            return text(MessageCatalogue.format(locale, "operator.overview.filter.footer", Map.of()));
+        }
         if (screen.footerText() != null) {
             var cells = List.of(screen.footerText().split(TuiKeyRegistry.SEPARATOR));
             var converted = ascii ? cells.stream().map(Glyphs::ascii).toList() : cells;
             return TuiKeyRegistry.fit(converted, width, locale);
+        }
+        if (screen.rows().stream().noneMatch(TuiRow::selectable)) {
+            var omitted = new LinkedHashSet<TuiKeyAction>();
+            for (var binding : TuiKeyRegistry.bindings(screen.kind())) {
+                if (!MESSAGE_VIEW_KEPT.contains(binding.action())) {
+                    omitted.add(binding.action());
+                }
+            }
+            return TuiKeyRegistry.footer(screen.kind(), locale, screen.reportsCount(), width, ascii, omitted);
         }
         return TuiKeyRegistry.footer(screen.kind(), locale, screen.reportsCount(), width, ascii);
     }
@@ -507,10 +521,27 @@ public final class TuiLayout {
         return lines;
     }
 
+    /** The cursor at the end of the filter field while the operator types (CR2-059). */
+    private static final String FILTER_CURSOR = "\u258f";
+
+    /** The keys that still work on a level that shows a message alone (CR2-352). */
+    private static final Set<TuiKeyAction> MESSAGE_VIEW_KEPT = Set.of(TuiKeyAction.BACK, TuiKeyAction.LEAVE,
+                        TuiKeyAction.HELP, TuiKeyAction.ENDED, TuiKeyAction.SYSTEM, TuiKeyAction.REPORTS,
+                        TuiKeyAction.RELOAD, TuiKeyAction.SWITCH_VIEW, TuiKeyAction.FILTER);
+
     private List<BodyLine> pinnedLines(TuiScreen screen, int width) {
         var lines = new ArrayList<BodyLine>();
         if (screen.filterEditing() || !screen.filter().isEmpty()) {
-            lines.add(new BodyLine(new AttributedString(padLine(text("/ " + screen.filter()), width)), -1));
+            var field = "/ " + sanitizeCell(screen.filter()) + (screen.filterEditing() ? FILTER_CURSOR : "");
+            lines.add(new BodyLine(new AttributedString(padLine(text(field), width)), -1));
+            if (!screen.filter().isEmpty() && screen.rows().isEmpty()) {
+                var filter = sanitizeCell(screen.filter());
+                var noMatch = MessageCatalogue.format(locale, "operator.overview.filter.no_match",
+                                    Map.of("filter", filter));
+                var clearHint = MessageCatalogue.format(locale, "operator.overview.filter.clear_hint", Map.of());
+                lines.add(new BodyLine(new AttributedString(padLine(text(noMatch), width)), -1));
+                lines.add(new BodyLine(new AttributedString(padLine(text(clearHint), width)), -1));
+            }
         }
         var menu = screen.menu();
         if (menu != null && screen.kind() == TuiLevel.Kind.PLAN) {

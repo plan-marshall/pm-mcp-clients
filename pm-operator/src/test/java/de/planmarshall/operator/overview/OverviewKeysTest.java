@@ -413,6 +413,74 @@ class OverviewKeysTest {
     }
 
     @Test
+    @DisplayName("a on a row that carries no plan or epic says what it needs in the status row (CR2-081)")
+    void actionsOnNonPlanRowSaysSo() throws Exception {
+        open(120, 30);
+        app.stack().select(ProjectsOverviewLevel.bandRowId(ProjectsOverviewLevel.BAND_NEEDS));
+
+        keys.handle(TuiKeyAction.ACTIONS);
+
+        assertEquals("a opens the actions of a plan or epic row.", app.buildScreen().status());
+    }
+
+    @Test
+    @DisplayName("the explorer's header carries the counts of the overview's bands (CR2-168)")
+    void explorerHeaderCarriesCounts() throws Exception {
+        open(120, 30);
+        var env = new HashMap<>(fixture.environment());
+        env.put("LANG", "en_US.UTF-8");
+        var context = new OperatorContext(env, tempDir, true, ClientEnvironment.capture(env), virtual::terminal, null);
+        var explorerApp = new OverviewFullScreenApp(context, virtual.terminal(),
+                            OverviewFullScreenApp.InitialSelection.explorerRoot(), CLOCK,
+                            new OverviewStateStore(context.stateDirectory()), new ConsoleNoticeBuffer());
+        explorerApp.loadInitialData(context.runtime(false));
+
+        assertEquals(1, explorerApp.buildScreen().runsCount());
+    }
+
+    @Test
+    @DisplayName("plans --by epic without a project says what the option needs (CR2-049)")
+    void byEpicWithoutProjectSaysSo() throws Exception {
+        open(120, 30);
+        var env = new HashMap<>(fixture.environment());
+        env.put("LANG", "en_US.UTF-8");
+        var context = new OperatorContext(env, tempDir, true, ClientEnvironment.capture(env), virtual::terminal, null);
+        var epicApp = new OverviewFullScreenApp(context, virtual.terminal(),
+                            new OverviewFullScreenApp.InitialSelection(null, "epic", false), CLOCK,
+                            new OverviewStateStore(context.stateDirectory()), new ConsoleNoticeBuffer());
+        epicApp.loadInitialData(context.runtime(false));
+
+        assertTrue(epicApp.buildScreen().status().contains("--by epic needs --project"),
+                            String.valueOf(epicApp.buildScreen().status()));
+    }
+
+    @Test
+    @DisplayName("a filter finds a need behind N more and keeps the band heading (CR2-003, CR2-059)")
+    void filterFindsNeedsBehindMore() throws Exception {
+        var items = new ArrayList<String>();
+        for (int index = 1; index <= 30; index++) {
+            items.add("{\"kind\":\"decision\",\"link\":\"/api/v1/plans/fix-relay/decisions/Q-" + index
+                                + "\",\"project\":{\"id\":\"" + PROJECT + "\",\"title\":\"Project One\"},"
+                                + "\"plan\":{\"id\":\"" + PLAN + "\",\"title\":\"Need " + index + "\"},"
+                                + "\"since\":\"2026-10-20T11:00:00Z\",\"blocks\":\"plan\"}");
+        }
+        bodyOf.put("/api/v1/machine/needs-operator", needs(items.toArray(String[]::new)));
+        open(120, 30);
+        assertFalse(app.stack().visibleRows().stream().anyMatch(row -> row.line().contains("Need 30")),
+                            "the last need stands behind N more: " + app.stack().visibleRows());
+
+        keys.filter("Need 30");
+
+        var visible = app.stack().visibleRows();
+        assertAll(
+                            () -> assertTrue(visible.stream().anyMatch(row -> row.line().contains("Need 30")),
+                                                visible.toString()),
+                            () -> assertTrue(visible.stream().anyMatch(row -> row.id()
+                                                .equals(ProjectsOverviewLevel.bandRowId(ProjectsOverviewLevel.BAND_NEEDS))),
+                                                "the band heading of the matching row stays: " + visible));
+    }
+
+    @Test
     @DisplayName("Enter on a band heading opens the band and reload refreshes its rows preserving filter")
     void bandHeadingOpensAndReloads() throws Exception {
         open(120, 30);
