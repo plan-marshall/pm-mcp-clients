@@ -8,7 +8,13 @@
   import ScreenActs from './ScreenActs.svelte';
   import type { ScreenProps } from './screens';
   import StateHeading from './StateHeading.svelte';
-  import { modelProbeItems, operatorActs, recordedSentence, workingItems } from './working';
+  import {
+    harnessCheckItems,
+    modelProbeItems,
+    operatorActs,
+    recordedSentence,
+    workingItems,
+  } from './working';
 
   /**
    * A state the runtime works in (onboarding.adoc, Frame: Waits).
@@ -39,6 +45,10 @@
   );
   const items = $derived(
     listsModels ? modelProbeItems(served, catalogue) : workingItems(served, catalogue),
+  );
+  /** The harnesses the check of the chosen ones runs for, each with its checks. */
+  const harnessChecks = $derived(
+    served?.state === 'harness.probe' ? harnessCheckItems(served, catalogue) : [],
   );
   const acts = $derived(operatorActs(served, view.links));
 
@@ -95,6 +105,55 @@
     </div>
     {#if items.length > 0 && !listsModels}
       {@render lines()}
+    {/if}
+    {#if harnessChecks.length > 0}
+      <ul class="harness-checks" data-testid="harness-checks" {...listRole}>
+        {#each harnessChecks as harness (harness.id)}
+          <li class="harness-check" data-testid="harness-check" data-mark={harness.mark}>
+            <div class="working-item" data-mark={harness.mark}>
+              <span class="working-item__name">
+                {harness.name}
+                {#if harness.isDefault}
+                  <span class="harness-check__default" data-testid="harness-check-default"
+                    >{$t('onboard.harness.choose.default_label')}</span
+                  >
+                {/if}
+              </span>
+              {#if harness.mark === 'running'}
+                <Spinner size="1rem" label={harness.word} />
+              {:else}
+                <span class="working-item__state" data-testid="harness-check-state">
+                  <Icon name={harness.mark === 'ok' ? 'state.check' : 'state.error'} size={16} />
+                  <span>{harness.word}</span>
+                </span>
+              {/if}
+            </div>
+            {#if harness.lines.length > 0}
+              <ul class="harness-check__lines" {...listRole}>
+                <!-- A check the state names twice has two lines: the place tells them apart. -->
+                {#each harness.lines as line, place (`${line.id} ${place}`)}
+                  <li
+                    class="harness-check__line"
+                    data-testid="harness-check-line"
+                    data-mark={line.mark}
+                  >
+                    {#if line.mark === 'running'}
+                      <Spinner size="1rem" label={$t('onboard.harness.probe.checking')} />
+                    {:else}
+                      <Icon
+                        name={line.mark === 'ok' ? 'state.check' : 'state.error'}
+                        size={16}
+                        label={line.result}
+                      />
+                    {/if}
+                    <span>{line.text}</span>
+                  </li>
+                {/each}
+              </ul>
+            {/if}
+          </li>
+        {/each}
+      </ul>
     {/if}
     <p class="model-working__note" data-testid="working-leave-note">
       {$t('common.model.leave_note')}

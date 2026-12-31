@@ -2051,12 +2051,12 @@ class ConfigCommandTest {
                                   {"id":"done","rel":"next","method":"POST","href":"/api/v1/onboarding/settings/done","preselected":true}]}
                         """;
     private static final String LANGUAGE_RECONFIGURE = """
-                        {"state":{"state_id":"language.reconfigure","kind":"operator_wait","level":"machine"},
+                        {"state":{"state_id":"language.choose","kind":"operator_wait","level":"machine"},
                          "facts":{"summary":"The languages run again","aspect":"language","interface":"en","model":"same"},
                          "links":[{"id":"set","rel":"submit","method":"POST","href":"/api/v1/onboarding/language/set","preselected":true}]}
                         """;
     private static final String MODELS_RECONFIGURE = """
-                        {"state":{"state_id":"catalogue.reconfigure","kind":"operator_wait","level":"machine"},
+                        {"state":{"state_id":"catalogue.select","kind":"operator_wait","level":"machine"},
                          "facts":{"summary":"The models run again","aspect":"catalogue"},
                          "links":[{"id":"set","rel":"submit","method":"POST","href":"/api/v1/onboarding/catalogue/set","preselected":true}]}
                         """;
