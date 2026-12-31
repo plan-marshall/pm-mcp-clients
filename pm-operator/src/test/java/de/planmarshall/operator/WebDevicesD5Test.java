@@ -222,8 +222,11 @@ class WebDevicesD5Test {
                         "revok 3 | revok is no action of web devices; it takes list, rename, revoke or listener-off.",
                         "list --all --yes | --others and --all go with revoke only.",
                         "rename dev-2 phone --others | --others and --all go with revoke only.",
-                        "revoke --others --all --yes | --others and --all are mutually exclusive."})
-    @DisplayName("an action outside the four, and a scope without revoke or twice, is a usage error that sends nothing")
+                        "revoke --others --all --yes | --others and --all are mutually exclusive.",
+                        "revoke dev-2 --all --yes | --others and --all take no device id.",
+                        "revoke 2 --others --yes | --others and --all take no device id."})
+    @DisplayName("an action outside the four, a scope without revoke or twice, and a device beside a scope is a usage"
+                        + " error that sends nothing")
     void theActionIsAClosedSet(String line, String refusal) throws Exception {
         seed();
         var writer = new StringWriter();

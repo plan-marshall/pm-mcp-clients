@@ -26,8 +26,8 @@ import de.planmarshall.operator.tui.Glyphs;
  *
  * <ul>
  * <li>The code is drawn whole or not at all. It is drawn where it fits the terminal: its rows are
- *     no wider than the terminal, and its rows, the lines below it and the line of the prompt are
- *     no more than the terminal's rows, so that its upper edge is still on the screen when the verb
+ *     no wider than the terminal, and its rows, the rows of the lines below it (a line the writer
+ *     breaks counts every row it takes) and the line of the prompt are no more than the terminal's rows, so that its upper edge is still on the screen when the verb
  *     is done. Where it does not fit, one line says which window it needs, and the lines follow:
  *     the address and the code to type remain.</li>
  * <li>Its rows are black on white whatever the theme and go through
@@ -93,7 +93,13 @@ class QrCodePrinter {
         var firstBeside = Math.max(1, (rows.size() - shown.size()) / 2);
         var beside = besideCount(drawing, lines, ascii, columns, firstBeside);
         var neededColumns = INDENT.length() + drawing.columns();
-        var neededRows = rows.size() + shown.size() - beside + following + 1;
+        var below = INDENT + " ".repeat(QrCodeRenderer.QUIET_ZONE * (ascii ? 2 : 1));
+        // A line below the code that is longer than the terminal is wide takes the rows the writer
+        // of printed lines breaks it into: each of them is a row the screen must hold.
+        var wrapAt = AsciiOutput.wrapColumns(out);
+        var rowsBelow = shown.subList(beside, shown.size()).stream()
+                            .mapToInt(line -> PrintedLines.wrap(below + line, wrapAt).size()).sum();
+        var neededRows = rows.size() + rowsBelow + following + 1;
         var screenRows = context.printedRows();
         if ((columns > 0 && neededColumns > columns) || (screenRows > 0 && neededRows > screenRows)) {
             out.println(MessageCatalogue.format(locale, "operator.web.qr_left_out",
@@ -108,7 +114,6 @@ class QrCodePrinter {
             code.println(INDENT + style.blackOnWhite(rows.get(row))
                                 + (side >= 0 && side < beside ? BESIDE + shown.get(side) : ""));
         }
-        var below = INDENT + " ".repeat(QrCodeRenderer.QUIET_ZONE * (ascii ? 2 : 1));
         shown.subList(beside, shown.size()).forEach(line -> out.println(below + line));
     }
 

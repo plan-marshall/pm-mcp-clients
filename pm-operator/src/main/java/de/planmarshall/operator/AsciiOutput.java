@@ -255,6 +255,26 @@ public class AsciiOutput {
     }
 
     /**
+     * @param out a writer, possibly one this class produced
+     * @return the cells at which this writer breaks a line, or {@code 0} where it keeps every line
+     *         whole: no width is known, or the writer does not wrap
+     */
+    public static int wrapColumns(PrintWriter out) {
+        var printed = printedBelow(out);
+        return printed != null && printed.wraps ? Math.max(0, printed.columns.getAsInt()) : 0;
+    }
+
+    /**
+     * @param out a writer, possibly one this class produced
+     * @return the cells a row may take before this writer breaks it, for a column that gives way to
+     *         the others; no limit where the writer keeps every line whole, as in a pipe
+     */
+    public static int room(PrintWriter out) {
+        int columns = wrapColumns(out);
+        return columns > 0 ? columns : Integer.MAX_VALUE;
+    }
+
+    /**
      * Prints a row of two columns, whose further rows stand below the second column: a line of the
      * console's help, a row of a confirmation block. The one writer continues a line behind its
      * indentation; only the caller knows where the second column starts. Where no width is known
@@ -266,8 +286,7 @@ public class AsciiOutput {
      */
     public static void printHanging(PrintWriter out, String line, int hang) {
         Objects.requireNonNull(line, "line");
-        var printed = printedBelow(out);
-        var columns = printed != null && printed.wraps ? printed.columns.getAsInt() : 0;
+        var columns = wrapColumns(out);
         if (columns < 1) {
             out.println(line);
             return;
