@@ -544,7 +544,8 @@ test.describe('The one settings view', () => {
     await openOnboarding(page, request, 'entry-device-lifecycle');
     const moved = await request.post(`${MOCK_RUNTIME_URL}/mock/goto/settings.choose`);
     expect(moved.ok()).toBeTruthy();
-    await page.goto('/settings');
+    // The providers stand with the credentials, and the later run returns to that tab.
+    await page.goto('/settings?tab=credentials');
     await expect(page.locator('[data-aspect="providers"]')).toContainText('GitHub');
 
     await page.getByTestId('change-aspect-providers').click();
@@ -553,7 +554,7 @@ test.describe('The one settings view', () => {
     await page.getByTestId('provider-toggle-github').uncheck();
     await page.getByTestId('providers-record').click();
 
-    await expect(page).toHaveURL(/\/settings/);
+    await expect(page).toHaveURL(/\/settings\?tab=credentials$/);
     const providers = page.locator('[data-aspect="providers"]');
     await expect(providers).toContainText('SonarCloud');
     await expect(providers).not.toContainText('GitHub');
@@ -574,10 +575,11 @@ test.describe('The one settings view', () => {
 
     await expect(core).toContainText('Withdrawn: you will be asked again next time.');
     await expect(clients.getByTestId('withdraw-inspect_checkout')).toBeVisible();
-    const settings = await (
-      await request.get(`${MOCK_RUNTIME_URL}/api/v1/machine/settings`)
-    ).text();
-    expect(settings).toContain('pm-mcp-clients');
+
+    // The mock holds the same: read anew, the one record is gone and the other stands.
+    await page.reload();
+    await expect(clients.getByTestId('withdraw-inspect_checkout')).toBeVisible();
+    await expect(core).toHaveCount(0);
   });
 
   test('follows a device paired elsewhere and the listener turned off elsewhere (PLAN-UI3-27)', async ({
