@@ -31,7 +31,10 @@ import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Pattern;
+import org.jline.terminal.Size;
+import org.jline.terminal.Terminal;
 import org.jline.terminal.impl.DumbTerminal;
 import org.jspecify.annotations.Nullable;
 
@@ -294,6 +297,10 @@ class ConsoleWebVerbsTest {
         private String urlTail = "";
         /** The width {@code COLUMNS} names to the console, or empty where it names none. */
         private String columns = "";
+        /** The size the console's terminal reports, or {@code null} where it reports none. */
+        private @Nullable Size window;
+        /** The port the runtime's loopback listener serves, which {@code PUT /api/v1/web} moves. */
+        private final AtomicInteger listening = new AtomicInteger(7420);
 
         @AfterEach
         void close() throws IOException {
@@ -420,6 +427,37 @@ class ConsoleWebVerbsTest {
             );
         }
 
+        @Test
+        @DisplayName("web shows the address the listener serves now, after web enable moved it to another port")
+        void webShowsTheAddressTheListenerServesNow() throws Exception {
+            var moved = Generators.integers(8_000, 9_999).next();
+
+            var output = console("web enable --port " + moved + "\nweb\nexit\n");
+
+            var plain = TestText.plain(output);
+            var ways = plain.substring(plain.lastIndexOf("Web app: "));
+            assertAll(
+                                () -> assertEquals(moved, listening.get(), "the listener was moved: " + output),
+                                () -> assertTrue(ways.startsWith("Web app: http://127.0.0.1:" + moved + " "), ways)
+            );
+        }
+
+        @Test
+        @DisplayName("web pair and web qr fit the code to the size the console's terminal has now, not to what the"
+                            + " environment named at the start")
+        void theCodeIsFittedToTheTerminalOfTheConsole() throws Exception {
+            columns = "100";
+            window = Size.of(30, 24);
+
+            var output = console("web pair\nweb qr\nexit\n");
+
+            assertAll(
+                                () -> assertTrue(output.lines().noneMatch(OnAPlainTerminal::drawn), "no row of a code: " + output),
+                                () -> assertEquals(2, ConsoleSession.count(TestText.unwrapped(output), "it is left out."),
+                                                    "the line that names the window, once for each verb: " + output)
+            );
+        }
+
         /** @return whether the row carries modules of a code drawn with the half blocks */
         private static boolean drawn(String row) {
             return row.contains("\u2588") || row.contains("\u2580") || row.contains("\u2584");
@@ -444,7 +482,12 @@ class ConsoleWebVerbsTest {
             server = runtime.start((request, response) -> {
                 if ("/api/v1/status".equals(request.target())) {
                     response.json(200, "{\"status\":\"ready\",\"onboarded\":true,\"version\":\"%s\","
-                                        .formatted(version) + "\"web\":{\"enabled\":true,\"port\":7420}}");
+                                        .formatted(version) + "\"web\":{\"enabled\":true,\"port\":%d}}".formatted(listening.get()));
+                } else if ("/api/v1/web".equals(request.target()) && "PUT".equals(request.method())) {
+                    var asked = JsonTree.number(Objects.requireNonNull(JsonTree.asObject(JsonTree.parse(request.bodyText()))),
+                                        "port");
+                    listening.set(Objects.requireNonNull(asked).intValue());
+                    response.json(200, "{\"enabled\":true,\"lan\":false,\"port\":%d,\"open\":true}".formatted(listening.get()));
                 } else if ("/api/v1/web/devices".equals(request.target())) {
                     response.json(200, "[{\"label\":\"%s\",\"paired_by\":\"open\"}]".formatted(device));
                 } else if ("/api/v1/web/pairings".equals(request.target())) {
@@ -462,11 +505,18 @@ class ConsoleWebVerbsTest {
             var written = new ByteArrayOutputStream();
             var input = new ByteArrayInputStream(typed.getBytes(StandardCharsets.UTF_8));
             var context = new OperatorContext(environment, home, true, ClientEnvironment.capture(environment),
-                                () -> new DumbTerminal(input, written), null, CLOCK);
+                                () -> sized(new DumbTerminal(input, written)), null, CLOCK);
 
             new PmConsole(context).run();
 
             return written.toString(StandardCharsets.UTF_8);
+        }
+
+        private Terminal sized(Terminal terminal) {
+            if (window != null) {
+                terminal.setSize(window);
+            }
+            return terminal;
         }
     }
 

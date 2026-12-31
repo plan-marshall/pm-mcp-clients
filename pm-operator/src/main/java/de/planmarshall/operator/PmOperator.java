@@ -284,6 +284,10 @@ public final class PmOperator implements Callable<Integer> {
     private static boolean noInputAmongTokens(String[] args) {
         var withValue = NO_INPUT_OPTION + "=";
         for (var arg : args) {
+            if ("--".equals(arg)) {
+                // Everything after a lone -- is data, never an option.
+                break;
+            }
             if (NO_INPUT_OPTION.equals(arg)
                                 || arg.startsWith(withValue) && !"false".equalsIgnoreCase(arg.substring(withValue.length()))) {
                 return true;
