@@ -4305,6 +4305,43 @@ describe('the shared stream and the counts', () => {
     expect(get(runtimeStore).drainInfo).toEqual({ items: ['build of fix-relay'], count: 1 });
   });
 
+  it.each([['drain_withdrawable'], ['can_withdraw']] as const)(
+    'reads from the status that a drain cannot be withdrawn, under the member %s',
+    async (member) => {
+      // The contract writes `drain_withdrawable`; the mock writes `can_withdraw`.
+      serveRuntime();
+      await initRuntime();
+      vi.spyOn(apiClient, 'getStatus').mockResolvedValue({
+        ...PAIRED_STATUS,
+        lifecycle_state: 'draining',
+        drain_remaining_count: 1,
+        [member]: false,
+      });
+
+      onState?.('reconnecting');
+      onState?.('connected');
+
+      await vi.waitFor(() => expect(get(runtimeStore).drainInfo?.canWithdraw).toBe(false));
+    },
+  );
+
+  it('forgets a withdrawn stop when the stream comes back to a runtime that drains again', async () => {
+    serveRuntime();
+    await initRuntime();
+    runtimeStore.update((s) => ({ ...s, stopWithdrawn: true }));
+    vi.spyOn(apiClient, 'getStatus').mockResolvedValue({
+      ...PAIRED_STATUS,
+      lifecycle_state: 'draining',
+      drain_remaining_count: 1,
+    });
+
+    onState?.('reconnecting');
+    onState?.('connected');
+
+    await vi.waitFor(() => expect(get(runtimeStore).isDraining).toBe(true));
+    expect(get(runtimeStore).stopWithdrawn).toBe(false);
+  });
+
   it('reads the counts and the list again when the stream comes back, and on a reset', async () => {
     // Arrange: a paired start that opened the shared stream
     serveRuntime();

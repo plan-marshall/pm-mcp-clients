@@ -889,14 +889,32 @@ describe('ProcessDesigner: the units, their opener and the input (WR2-247, WR2-2
     expect(pick).toHaveBeenCalledTimes(1);
 
     const file = {
-      name: 'broken.pmwf',
+      name: 'recipe.pmwf',
       size: 12,
-      text: () => Promise.resolve('state lonely\n'),
+      text: () => Promise.resolve(recipeText),
     } as unknown as File;
     Object.defineProperty(input, 'files', { value: [file], configurable: true });
     await fireEvent.change(input);
 
-    expect(await screen.findByTestId('designer-file-name')).toHaveTextContent('broken.pmwf');
+    expect(await screen.findByTestId('designer-file-name')).toHaveTextContent('recipe.pmwf');
+  });
+
+  it('names no file whose text was refused: its error stands, never its name', async () => {
+    render(ProcessDesigner);
+    await opened();
+    await fireEvent.click(screen.getByRole('radio', { name: 'Upload a file' }));
+    const input = screen.getByTestId('designer-file-input');
+    const refused = {
+      name: 'broken.pmwf',
+      size: 12,
+      text: () => Promise.resolve('state lonely\n'),
+    } as unknown as File;
+    Object.defineProperty(input, 'files', { value: [refused], configurable: true });
+    await fireEvent.change(input);
+
+    await screen.findByText(/The text has no header line/);
+    expect(screen.getByTestId('designer-file-name')).toHaveTextContent('No file chosen');
+    expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText);
   });
 
   it('closes the drawer after A new recipe and puts the cursor into the new text', async () => {
@@ -1034,22 +1052,96 @@ describe('ProcessDesigner: what the review of deliverables 5 and 6 found', () =>
     ).toHaveTextContent("Remove this machine's copy of my-recipe?");
   });
 
+  it('moves nothing to the placed target when the text is changed while that target’s units are read', async () => {
+    let placedNow = false;
+    let answerTarget: (value: WorkflowUnit[]) => void = () => {};
+    const list = vi.spyOn(apiClient, 'getWorkflows').mockImplementation((project) =>
+      placedNow && project
+        ? new Promise<WorkflowUnit[]>((resolve) => {
+            answerTarget = resolve;
+          })
+        : Promise.resolve(units),
+    );
+    vi.spyOn(apiClient, 'placeWorkflowUnit').mockImplementation(async () => {
+      placedNow = true;
+      return {
+        unit: 'phase-6-finalize',
+        target: 'api-sheriff',
+        status: 'landed',
+        steps: ['written', 'committed', 'landed'],
+        author: 'Oliver Wolff',
+        digest: 'sha256:placed',
+      };
+    });
+    render(ProcessDesigner);
+    await opened();
+    await editOneLine();
+    await openPlace();
+    await chooseTarget(/API-Sheriff/);
+    await fireEvent.click(screen.getByTestId('place-compare'));
+    const callsBefore = list.mock.calls.length;
+    await fireEvent.click(await screen.findByTestId('place-confirm'));
+    await screen.findByTestId('designer-place-done');
+    await waitFor(() => expect(list.mock.calls.length).toBe(callsBefore + 1));
+
+    // The text stays editable while the target's units are read.
+    const editor = screen.getByTestId('workflow-text') as HTMLTextAreaElement;
+    await fireEvent.input(editor, { target: { value: `${editor.value}\nstate later\n` } });
+    answerTarget([finalize]);
+    // The answer is taken in the microtasks that follow it.
+    for (let turn = 0; turn < 5; turn += 1) await tick();
+
+    // The changed draft is the machine's draft: scope, head and list stay the machine's, all of them.
+    expect(screen.getByTestId('project-select')).toHaveValue('');
+    expect(screen.getByTestId('designer-head-level')).toHaveTextContent("this machine's copy");
+    expect(screen.getByTestId('designer-checked')).toHaveTextContent(
+      "checked against this machine's projects",
+    );
+    expect(screen.getByTestId('unit-row-my-recipe')).toBeInTheDocument();
+  });
+
+  it('names no file that the operator declined to open over a changed draft', async () => {
+    render(ProcessDesigner);
+    await opened();
+    await editOneLine();
+    await fireEvent.click(screen.getByRole('radio', { name: 'Upload a file' }));
+    const input = screen.getByTestId('designer-file-input');
+    const file = {
+      name: 'other.pmwf',
+      size: 12,
+      text: () => Promise.resolve(recipeText),
+    } as unknown as File;
+    Object.defineProperty(input, 'files', { value: [file], configurable: true });
+    await fireEvent.change(input);
+
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('Discard the draft?');
+    // The question is open and the file is not taken yet.
+    expect(screen.getByTestId('designer-file-name')).toHaveTextContent('No file chosen');
+    await fireEvent.click(within(dialog).getByRole('button', { name: 'Stay' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.getByTestId('designer-file-name')).toHaveTextContent('No file chosen');
+    expect(screen.getByTestId('designer-unit')).toHaveTextContent('phase-6-finalize');
+  });
+
   it('forgets the name of the chosen file when another input takes its place', async () => {
     render(ProcessDesigner);
     await opened();
     await fireEvent.click(screen.getByRole('radio', { name: 'Upload a file' }));
     const input = screen.getByTestId('designer-file-input');
     const file = {
-      name: 'broken.pmwf',
+      name: 'recipe.pmwf',
       size: 12,
-      text: () => Promise.resolve('state lonely\n'),
+      text: () => Promise.resolve(recipeText),
     } as unknown as File;
     Object.defineProperty(input, 'files', { value: [file], configurable: true });
     await fireEvent.change(input);
-    expect(await screen.findByTestId('designer-file-name')).toHaveTextContent('broken.pmwf');
+    expect(await screen.findByTestId('designer-file-name')).toHaveTextContent('recipe.pmwf');
 
-    await fireEvent.click(screen.getByTestId('unit-open-my-recipe'));
-    await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(recipeText));
+    await fireEvent.click(screen.getByTestId('unit-open-epic'));
+    // The uploaded text is a draft: opening another unit asks first, and the operator agrees.
+    await fireEvent.click(await screen.findByTestId('confirm-dialog-confirm'));
+    await waitFor(() => expect(screen.getByTestId('designer-unit')).toHaveTextContent('epic'));
     expect(screen.getByTestId('designer-file-name')).toHaveTextContent('No file chosen');
   });
 });

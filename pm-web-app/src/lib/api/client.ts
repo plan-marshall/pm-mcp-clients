@@ -56,6 +56,8 @@ export interface StatusResponse {
   lifecycle_state?: string;
   draining_by?: string;
   /** `false` while a drain cannot be withdrawn: a signal's or the service manager's. */
+  drain_withdrawable?: boolean;
+  /** The same under the name the mock writes; the contract reads both. */
   can_withdraw?: boolean;
   drain_remaining_count?: number;
   drain_remaining_items?: string[];

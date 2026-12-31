@@ -1230,22 +1230,106 @@ describe('CleanupView component', () => {
   });
 
   it('does not call its own decision one taken elsewhere when its event arrives', async () => {
-    vi.spyOn(apiClient, 'getCleanupJob').mockResolvedValueOnce(mockJob).mockResolvedValue(noJob);
+    let endReload: (job: CleanupJob) => void = () => {};
+    vi.spyOn(apiClient, 'getCleanupJob')
+      .mockResolvedValueOnce(mockJob)
+      // The read after the decision stays open, so the event meets a page that still holds the job.
+      .mockImplementationOnce(
+        () =>
+          new Promise<CleanupJob>((resolve) => {
+            endReload = resolve;
+          }),
+      )
+      .mockResolvedValue(noJob);
+    vi.spyOn(apiClient, 'getKeptCleanup').mockResolvedValue({ items: mockKeptItems });
+    vi.spyOn(apiClient, 'ignoreCleanup').mockResolvedValue(undefined);
+
+    render(CleanupView);
+    await fireEvent.click(await screen.findByRole('button', { name: 'Ignore' }));
+    expect(await screen.findByText(/kept for good/)).toBeInTheDocument();
+
+    // The event of the page's own decision arrives after the answer.
+    eventHandler?.('cleanup.decided', { job_id: 'cln-0007', decision: 'ignore' });
+    await tick();
+    expect(screen.getByText(/kept for good/)).toBeInTheDocument();
+    expect(screen.queryByText(/elsewhere/)).toBeNull();
+
+    endReload(noJob);
+    await waitFor(() => expect(screen.getByTestId('cleanup-none')).toBeInTheDocument());
+    expect(screen.getByText(/kept for good/)).toBeInTheDocument();
+    expect(screen.queryByText(/elsewhere/)).toBeNull();
+  });
+
+  it('reads the job again and says the refusal when its own decision came after one taken elsewhere', async () => {
+    const read = vi
+      .spyOn(apiClient, 'getCleanupJob')
+      .mockResolvedValueOnce(mockJob)
+      .mockResolvedValue(noJob);
     vi.spyOn(apiClient, 'getKeptCleanup').mockResolvedValue({ items: mockKeptItems });
     vi.spyOn(apiClient, 'ignoreCleanup').mockImplementation(async () => {
-      // The event of the page's own decision arrives before the answer, and once more after it.
-      eventHandler?.('cleanup.decided', { job_id: 'cln-0007', decision: 'ignore' });
+      // Another client decided while this page's request was on its way: the runtime refuses it.
+      eventHandler?.('cleanup.decided', { job_id: 'cln-0007', decision: 'delete' });
+      throw Object.assign(new Error('cleanup_job_closed'), { status: 409 });
     });
 
     render(CleanupView);
     await fireEvent.click(await screen.findByRole('button', { name: 'Ignore' }));
 
-    const notice = await screen.findByRole('status');
-    expect(notice).toHaveTextContent('kept for good');
-    eventHandler?.('cleanup.decided', { job_id: 'cln-0007', decision: 'ignore' });
+    expect(await screen.findByRole('alert')).toHaveTextContent('Failed to ignore cleanup');
+    await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Ignore' })).toBeNull());
-    expect(screen.getByRole('status')).toHaveTextContent('kept for good');
-    expect(screen.getByRole('status')).not.toHaveTextContent('elsewhere');
+    expect(screen.queryByRole('button', { name: /^Delete 12 plans/ })).toBeNull();
+    expect(screen.getByRole('alert')).toHaveTextContent('Failed to ignore cleanup');
+  });
+
+  it('does not call a decision of its own elsewhere when its answer was lost and its event arrives', async () => {
+    const read = vi
+      .spyOn(apiClient, 'getCleanupJob')
+      .mockResolvedValueOnce(mockJob)
+      .mockResolvedValue(noJob);
+    vi.spyOn(apiClient, 'getKeptCleanup').mockResolvedValue({ items: mockKeptItems });
+    // The runtime took the decision, and the answer never arrived.
+    vi.spyOn(apiClient, 'ignoreCleanup').mockRejectedValue(new ClientError('timeout'));
+
+    render(CleanupView);
+    await fireEvent.click(await screen.findByRole('button', { name: 'Ignore' }));
+    await screen.findByRole('alert');
+    expect(read).toHaveBeenCalledTimes(1);
+
+    eventHandler?.('cleanup.decided', { job_id: 'cln-0007', decision: 'ignore' });
+
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Ignore' })).toBeNull());
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText(/elsewhere/)).toBeNull();
+    // The failure is of a decision that was taken after all.
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('reads once more when a cleanup ends while the page is reading', async () => {
+    let endRead: (job: CleanupJob) => void = () => {};
+    const read = vi
+      .spyOn(apiClient, 'getCleanupJob')
+      .mockResolvedValueOnce(mockJob)
+      .mockImplementationOnce(
+        () =>
+          new Promise<CleanupJob>((resolve) => {
+            endRead = resolve;
+          }),
+      )
+      .mockResolvedValue(noJob);
+    vi.spyOn(apiClient, 'getKeptCleanup').mockResolvedValue({ items: mockKeptItems });
+    render(CleanupView);
+    await waitFor(() => expect(screen.getByText('fix-relay')).toBeInTheDocument());
+
+    // A delete elsewhere: the decision starts a read, and the delete ends while that read runs.
+    eventHandler?.('cleanup.decided', { job_id: 'cln-0007', decision: 'delete' });
+    await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
+    eventHandler?.('cleanup.done', { job_id: 'cln-0007', deleted: 3, failed: 0, kept: 0 });
+    // The read under way answers with the state from before the end of the delete.
+    endRead(mockJob);
+
+    await waitFor(() => expect(read).toHaveBeenCalledTimes(3));
+    await waitFor(() => expect(screen.queryByText('fix-relay')).toBeNull());
   });
 
   it('reads the job and the kept list again when a cleanup is done', async () => {

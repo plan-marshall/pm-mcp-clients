@@ -372,6 +372,32 @@ describe('acting on the runtime from the system view', () => {
     });
   });
 
+  describe('a reset while the request for an upgrade is pending (review)', () => {
+    it('asks where the upgrade is once the request is answered', async () => {
+      let answer: () => void = () => {};
+      vi.spyOn(apiClient, 'upgradeRuntime').mockReturnValue(
+        new Promise((resolve) => {
+          answer = () => resolve({ status: 'started' } as never);
+        }),
+      );
+      // The runtime finished the upgrade meanwhile; its events were lost with the reset.
+      vi.spyOn(apiClient, 'getStatus').mockResolvedValue({ ...STATUS, version: '0.10.0' });
+      render(SystemView);
+      await fireEvent.click(await screen.findByRole('button', { name: 'Upgrade…' }));
+      await fireEvent.click(await screen.findByRole('button', { name: 'Upgrade when done' }));
+      const field = document.createElement('textarea');
+      field.value = 'unsent';
+      document.body.append(field);
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+      eventHandler?.('reset', {});
+
+      answer();
+
+      expect(await screen.findByTestId('upgrade-reload')).toBeInTheDocument();
+      field.remove();
+    });
+  });
+
   describe('a reset of the stream (handed over)', () => {
     it('reads the figures again', async () => {
       const read = vi.spyOn(apiClient, 'getSystemSnapshot').mockResolvedValue(SNAPSHOT);

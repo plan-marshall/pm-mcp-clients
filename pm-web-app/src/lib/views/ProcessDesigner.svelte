@@ -1516,7 +1516,6 @@
     const file = input.files?.[0];
     if (!file) return;
     intakeError = '';
-    chosenFileName = file.name;
     if (file.size > FILE_LIMIT_BYTES) {
       intakeError = $t('designer.input.file_too_large', {
         limit: $t('designer.input.limit'),
@@ -1527,9 +1526,11 @@
     try {
       const content = await file.text();
       if (destroyed) return;
+      // The name stands beside the button only once the file is taken: a declined question about
+      // the draft and a refused text leave the name of no file that was not opened.
       guardDraft(() => {
         openIntakeText(content);
-        chosenFileName = file.name;
+        if (!intakeError) chosenFileName = file.name;
       });
     } catch {
       if (!destroyed) intakeError = $t('designer.input.read_failed');
@@ -2403,8 +2404,9 @@
       // Remove… ask for the wrong scope. Without them the draft stays the old scope's draft.
       const otherScope = (submittedTarget ?? null) !== (projectId ?? null);
       const followed =
-        !otherScope || (text === submittedText && (await followPlacedScope(submittedTarget)));
+        !otherScope || (await followPlacedScope(submittedTarget, submittedText));
       if (destroyed) return;
+      // A follow that applied did so for this text and this session, in the same turn.
       if (followed && text === submittedText && session === editorSession) {
         dirty = false;
         touched = false;
@@ -2581,14 +2583,19 @@
 
   /**
    * Moves the designer to the scope a unit was placed in, once that scope's units are read: the
-   * list, the blocks, the head and the address change together, or not at all.
+   * list, the blocks, the head and the address change together, or not at all. Whether the move
+   * still applies is decided after the read: an edit, another unit, a load or a scope change that
+   * happened meanwhile keeps everything as it is. The read itself retires nothing, so a follow
+   * that does not apply leaves the loads and adoptions of the scope that stays valid.
    *
    * @param target the project the unit was placed in, `null` for this machine
+   * @param placedText the text that was placed
    * @returns whether the designer now stands in that scope
    */
-  async function followPlacedScope(target: string | null): Promise<boolean> {
-    const generation = ++loadGeneration;
-    const adoption = ++projectAdoptionToken;
+  async function followPlacedScope(target: string | null, placedText: string): Promise<boolean> {
+    if (text !== placedText) return false;
+    const generation = loadGeneration;
+    const adoption = projectAdoptionToken;
     const session = editorSession;
     let unitList: WorkflowUnit[];
     let catalogueData: typeof catalogue;
@@ -2606,10 +2613,14 @@
       destroyed ||
       generation !== loadGeneration ||
       adoption !== projectAdoptionToken ||
-      session !== editorSession
+      session !== editorSession ||
+      text !== placedText
     ) {
       return false;
     }
+    // The move applies: only now are the loads and adoptions of the scope that is left retired.
+    loadGeneration += 1;
+    projectAdoptionToken += 1;
     units = Array.isArray(unitList) ? unitList : [];
     catalogue = catalogueData;
     if (projectData) {

@@ -303,6 +303,38 @@ describe('the figures of the system view', () => {
       });
     });
 
+    it('reads the list of projects again with a refresh after it could not be read (review)', async () => {
+      const explorer = vi.mocked(apiClient.getProjectExplorer);
+      const list = await explorer();
+      explorer.mockClear();
+      explorer.mockRejectedValueOnce(new Error('HTTP 503'));
+      explorer.mockResolvedValue(list);
+      await show();
+      expect(screen.queryByRole('radiogroup', { name: 'Projects' })).not.toBeInTheDocument();
+
+      await fireEvent.click(screen.getByRole('button', { name: 'Refresh system view' }));
+
+      expect(await screen.findByRole('radiogroup', { name: 'Projects' })).toBeInTheDocument();
+    });
+
+    it('keeps the choice and the projects it knows when a later read of the list fails (review)', async () => {
+      const explorer = vi.mocked(apiClient.getProjectExplorer);
+      const list = await explorer();
+      explorer.mockClear();
+      explorer.mockResolvedValueOnce(list);
+      explorer.mockRejectedValue(new Error('HTTP 503'));
+      await show();
+      const choice = await screen.findByRole('radiogroup', { name: 'Projects' });
+
+      await fireEvent.click(within(choice).getByRole('radio', { name: 'Per project' }));
+
+      expect(await screen.findByRole('group', { name: 'pm-mcp-clients' })).toBeInTheDocument();
+      expect(within(choice).getByRole('radio', { name: 'Per project' })).toHaveAttribute(
+        'aria-checked',
+        'true',
+      );
+    });
+
     it('reads the list of projects again with the choice, so a project that started work since is shown (review)', async () => {
       const explorer = vi.mocked(apiClient.getProjectExplorer);
       const first = await explorer();

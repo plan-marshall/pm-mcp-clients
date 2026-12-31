@@ -15,7 +15,7 @@
   import Link from '../components/Link.svelte';
   import Tabs from '../components/Tabs.svelte';
   import KeyValueList, { type KeyValueItem } from '../components/KeyValueList.svelte';
-  import { actFailureText, errorCodeOf } from '../api/errors';
+  import { actFailureText, errorCodeOf, runtimeWasMissed } from '../api/errors';
   import {
     apiClient,
     type CleanupJob,
@@ -65,8 +65,16 @@
   /** Whether kept items are being let go, so a second press sends nothing. */
   let isLettingGo = false;
 
-  /** The jobs this page decided itself: their `cleanup.decided` is no decision taken elsewhere. */
-  const ownDecisions = new Set<string>();
+  /**
+   * The jobs this page decided itself, each with how far its request is: their `cleanup.decided`
+   * is no decision taken elsewhere. `pending` has no answer yet, `announced` has none either but
+   * its event arrived, `answered` succeeded and waits for its event, and `unknown` lost its answer
+   * (a timeout, no connection), so the runtime may have taken it. A refused decision is forgotten,
+   * and so is every other once its event was consumed.
+   */
+  const ownDecisions = new Map<string, 'pending' | 'announced' | 'answered' | 'unknown'>();
+  /** Whether a cleanup ended while a load or the own delete ran, which owes one more read. */
+  let readOwed = false;
 
   /** Ends the view's subscription to the runtime's events. */
   let unsubscribeEvents: (() => void) | null = null;
@@ -83,10 +91,12 @@
         void readMarksAgain();
       } else if (event === 'cleanup.decided') {
         followDecision(data);
-      } else if (event === 'cleanup.done' && !isDeleting && !isLoading) {
-        // The end of a delete, here or elsewhere: the job and the kept list are read again. The
-        // page's own delete reads them itself when its answer arrives.
-        void loadData();
+      } else if (event === 'cleanup.done') {
+        // The end of a delete, here or elsewhere: the job and the kept list are read again. A
+        // read under way may have been answered before the end, and the page's own delete reads
+        // when its answer arrives: both owe one read after them.
+        if (isLoading || isDeleting) readOwed = true;
+        else void loadData();
       }
     });
   });
@@ -192,6 +202,8 @@
 
   async function loadData() {
     jobRead += 1;
+    // This read starts after every end of a cleanup that is known by now.
+    readOwed = false;
     isLoading = true;
     loadError = null;
     try {
@@ -226,11 +238,52 @@
       loadError = errorCodeOf(err);
     } finally {
       isLoading = false;
-      if (marksOwed) {
+      if (readOwed && !isDestroyed) {
+        // A cleanup ended while this read ran: the next read carries the marks as well.
+        marksOwed = false;
+        void loadData();
+      } else if (marksOwed) {
         marksOwed = false;
         void readMarksAgain();
       }
     }
+  }
+
+  /**
+   * Notes that an own decision was answered: its event is awaited, or was consumed already.
+   *
+   * @param jobId the job the page decided
+   */
+  function ownDecisionAnswered(jobId: string): void {
+    if (ownDecisions.get(jobId) === 'announced') ownDecisions.delete(jobId);
+    else ownDecisions.set(jobId, 'answered');
+  }
+
+  /**
+   * Follows an own decision that failed. Where the runtime gave no answer the outcome is unknown
+   * and the job stays remembered, so its event is not read as a decision taken elsewhere. A
+   * refusal forgets it and reads the job again: one decided meanwhile is closed on the page, and
+   * the event that said so was held back as the page's own.
+   *
+   * @param jobId the job the page tried to decide
+   * @param err the failure of the request
+   * @param fallback the act's own failure text
+   */
+  function ownDecisionFailed(jobId: string, err: unknown, fallback: string): void {
+    const announced = ownDecisions.get(jobId) === 'announced';
+    if (runtimeWasMissed(err) && !announced) {
+      ownDecisions.set(jobId, 'unknown');
+      actionError = actFailureText(err, fallback);
+      return;
+    }
+    ownDecisions.delete(jobId);
+    // A lost answer whose event arrived is a decision that was taken: there is no failure to say.
+    actionError = runtimeWasMissed(err) ? '' : actFailureText(err, fallback);
+    if (isDestroyed) return;
+    void loadData().then(() => {
+      // The question about a delete is about a job that may be closed by now.
+      if (job?.job_id !== jobId) isDeleteModalOpen = false;
+    });
   }
 
   // Count checked and unchecked
@@ -554,10 +607,11 @@
     isDeleting = true;
     actionError = '';
     const jobId = job.job_id;
-    ownDecisions.add(jobId);
+    ownDecisions.set(jobId, 'pending');
     try {
       const excluded = Object.keys(uncheckedIds);
       const res = await apiClient.executeCleanup(jobId, excluded);
+      ownDecisionAnswered(jobId);
       actionSuccess = $t('system.cleanup.deleted', {
         what,
         size: formatBytes(res.freed_bytes, $currentLocale),
@@ -577,14 +631,19 @@
       }));
       void loadData();
     } catch (err: unknown) {
-      ownDecisions.delete(jobId);
-      actionError = actFailureText(err, $t('system.cleanup.failed'));
+      // Before the flag falls, so a refusal's read is the load the end below sees.
+      ownDecisionFailed(jobId, err, $t('system.cleanup.failed'));
     } finally {
       isDeleting = false;
-      // A delete that failed starts no load, so a mark that changed while it ran is read here.
-      if (marksOwed && !isLoading) {
-        marksOwed = false;
-        void readMarksAgain();
+      // A delete that started no load reads here what changed while it ran.
+      if (!isLoading && !isDestroyed) {
+        if (readOwed) {
+          marksOwed = false;
+          void loadData();
+        } else if (marksOwed) {
+          marksOwed = false;
+          void readMarksAgain();
+        }
       }
     }
   }
@@ -610,9 +669,33 @@
   function followDecision(data: unknown): void {
     const payload = (data ?? {}) as { job_id?: unknown; decision?: unknown };
     const jobId = typeof payload.job_id === 'string' ? payload.job_id : '';
-    if (isDestroyed || !job || !jobId || jobId !== job.job_id) return;
+    if (isDestroyed || !jobId) return;
     // The event of the page's own decision arrives too; its own result is already said.
-    if (ownDecisions.has(jobId)) return;
+    const own = ownDecisions.get(jobId);
+    if (own === 'pending') {
+      // No answer yet: the event is the page's own or another client's, which the answer tells.
+      ownDecisions.set(jobId, 'announced');
+      return;
+    }
+    if (own === 'announced') return;
+    if (own === 'answered') {
+      ownDecisions.delete(jobId);
+      return;
+    }
+    if (!job || jobId !== job.job_id) {
+      ownDecisions.delete(jobId);
+      return;
+    }
+    if (own === 'unknown') {
+      // The answer was lost and the decision was taken: the failure said is none, and the page
+      // cannot tell whose decision it was, so it names none and shows what the runtime holds.
+      ownDecisions.delete(jobId);
+      actionError = '';
+      isDeleteModalOpen = false;
+      clearRememberedSelection();
+      void loadData();
+      return;
+    }
     actionError = '';
     actionSuccess = $t('system.cleanup.decided_elsewhere', {
       decision: typeof payload.decision === 'string' ? payload.decision : '',
@@ -629,9 +712,10 @@
     actionError = '';
     const days = remindDays;
     const jobId = job.job_id;
-    ownDecisions.add(jobId);
+    ownDecisions.set(jobId, 'pending');
     try {
       const answer = await apiClient.remindCleanup(jobId);
+      ownDecisionAnswered(jobId);
       // The runtime names the day; one that does not is asked again after the days in force.
       const comesBack =
         answer.remind_at ??
@@ -642,8 +726,7 @@
         : $t('system.cleanup.reminded_undated');
       closeDecidedJob();
     } catch (err: unknown) {
-      ownDecisions.delete(jobId);
-      actionError = actFailureText(err, $t('system.cleanup.postpone_failed'));
+      ownDecisionFailed(jobId, err, $t('system.cleanup.postpone_failed'));
     } finally {
       isDeciding = false;
     }
@@ -657,17 +740,17 @@
     // has loaded as the job (`cleanup.adoc#summary`).
     const count = partialParts.length === 0 ? allItems.length : null;
     const jobId = job.job_id;
-    ownDecisions.add(jobId);
+    ownDecisions.set(jobId, 'pending');
     try {
       await apiClient.ignoreCleanup(jobId);
+      ownDecisionAnswered(jobId);
       actionSuccess =
         count === null
           ? $t('system.cleanup.ignored_all')
           : $t('system.cleanup.ignored', { count });
       closeDecidedJob();
     } catch (err: unknown) {
-      ownDecisions.delete(jobId);
-      actionError = actFailureText(err, $t('system.cleanup.ignore_failed'));
+      ownDecisionFailed(jobId, err, $t('system.cleanup.ignore_failed'));
     } finally {
       isDeciding = false;
     }

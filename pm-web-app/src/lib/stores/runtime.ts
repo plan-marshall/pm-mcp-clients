@@ -1124,7 +1124,9 @@ export function lifecycleFieldsOf(
     drainInfo: draining
       ? {
           ...drainInfoOf(status.drain_remaining_items, status.drain_remaining_count),
-          ...(status.can_withdraw === false ? { canWithdraw: false } : {}),
+          ...((status.drain_withdrawable ?? status.can_withdraw) === false
+            ? { canWithdraw: false }
+            : {}),
         }
       : null,
     isStopped: stopped,

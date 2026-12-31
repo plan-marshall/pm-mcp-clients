@@ -13844,11 +13844,11 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 "locks_held", 3,
                 // Mock-only: the holders of the locks, which the specification of the runtime does not name yet.
                 "locks", List.of(
-                        Map.of(KEY_KIND, CLEANUP_KIND_PLAN, KEY_TITLE, CONST_FIX_RELAY, KEY_PROJECT, CONST_PM_MCP_CLIENTS,
-                                KEY_LOCK_SINCE, "today 13:58"),
-                        Map.of(KEY_KIND, CLEANUP_KIND_EPIC, KEY_TITLE, CONST_RELAY_HARDENING, KEY_PROJECT, CONST_PM_MCP_CLIENTS,
-                                KEY_LOCK_SINCE, "today 12:10"),
-                        Map.of(KEY_KIND, "workspace", KEY_TITLE, CONST_PM_MCP_CORE, KEY_LOCK_SINCE, "today 13:40"))
+                Map.of(KEY_KIND, CLEANUP_KIND_PLAN, KEY_TITLE, CONST_FIX_RELAY, KEY_PROJECT, CONST_PM_MCP_CLIENTS,
+                        KEY_LOCK_SINCE, "today 13:58"),
+                Map.of(KEY_KIND, CLEANUP_KIND_EPIC, KEY_TITLE, CONST_RELAY_HARDENING, KEY_PROJECT, CONST_PM_MCP_CLIENTS,
+                        KEY_LOCK_SINCE, "today 12:10"),
+                Map.of(KEY_KIND, "workspace", KEY_TITLE, CONST_PM_MCP_CORE, KEY_LOCK_SINCE, "today 13:40"))
         );
 
         List<ModelMetric> models;

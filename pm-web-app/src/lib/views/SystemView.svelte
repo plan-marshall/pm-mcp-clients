@@ -48,10 +48,12 @@
   let projects = $state<EnrolledProject[]>([]);
   let isLoading = $state(true);
   let loadError = $state<string | null>(null);
-  /** Whether a read runs over figures that are shown: the quiet cue of a refresh. */
   /** The reads the operator asked for that still run. */
   let announcedReads = $state(0);
+  /** Whether a read runs over figures that are shown: the quiet cue of a refresh. */
   let isRefreshing = $derived(announcedReads > 0);
+  /** Whether a `reset` came while an act on the upgrade was not answered: its read is owed. */
+  let upgradeReadOwed = false;
   /** When the figures shown were read, so a read that fails can say how old they are. */
   let snapshotAt = $state<Date | null>(null);
   /** Whether the list of locks with their holders is open. */
@@ -76,7 +78,6 @@
    */
   let projectWork = $state<{ id: string; name: string; work: WorkMetrics | null }[]>([]);
   /** Counts the reads per project, so the answers of an older round are dropped. */
-  let projectWorkRead = 0;
   /** Whether a round of reads per project still runs, and whether another is owed after it. */
   let projectWorkRunning = false;
   let projectWorkOwed = false;
@@ -242,6 +243,8 @@
       if (told) announcedReads -= 1;
       if (isMounted) isLoading = false;
     }
+    // The list of projects that could not be read is asked for again with the figures.
+    if (told && isMounted && projectsUnread) void readProjects();
   }
 
   /**
@@ -256,7 +259,9 @@
       projectsUnread = false;
       if (perProject) void loadProjectWork();
     } catch {
-      if (isMounted) projectsUnread = true;
+      // The projects known from an earlier read stay; without any, none can be asked for.
+      if (isMounted && projects.length === 0) projectsUnread = true;
+      else if (isMounted && perProject) void loadProjectWork();
     }
   }
 
@@ -272,8 +277,6 @@
       return;
     }
     projectWorkRunning = true;
-    projectWorkRead += 1;
-    const read = projectWorkRead;
     const active = projects.filter((p) => p.active_plans_count > 0 || p.active_epics_count > 0);
     const answers = await Promise.all(
       active.map(async (project) => {
@@ -288,7 +291,7 @@
     );
     projectWorkRunning = false;
     if (!isMounted) return;
-    if (read === projectWorkRead) projectWork = answers;
+    projectWork = answers;
     if (projectWorkOwed) {
       projectWorkOwed = false;
       if (perProject) void loadProjectWork();
@@ -343,9 +346,12 @@
       // The runtime no longer holds the events this client missed: the figures are read again, and
       // an upgrade whose steps were among them is asked for (`06-event-catalogue.adoc`, `reset`).
       void loadSnapshot(false);
-      // While the request for the upgrade is not answered the runtime has not said that it
-      // upgrades, so nothing it answers now ends the progress.
-      if (upgradePhase === 'progress' && !isExecutingAction) void readUpgradeAgain();
+      // While an act on the upgrade is not answered the runtime has not said what it does, so
+      // nothing it answers now ends the progress: the read follows the answer.
+      if (upgradePhase === 'progress') {
+        if (isExecutingAction) upgradeReadOwed = true;
+        else void readUpgradeAgain();
+      }
       return;
     }
     if (event === 'runtime.upgrading') {
@@ -559,6 +565,7 @@
       };
     } finally {
       isExecutingAction = false;
+      readOwedUpgrade();
     }
   }
 
@@ -596,7 +603,15 @@
       actionError = actFailureText(err, $t('system.action.failed'));
     } finally {
       isExecutingAction = false;
+      readOwedUpgrade();
     }
+  }
+
+  /** Makes up the read a `reset` asked for while an act on the upgrade was not answered. */
+  function readOwedUpgrade(): void {
+    if (!upgradeReadOwed) return;
+    upgradeReadOwed = false;
+    if (upgradePhase === 'progress') void readUpgradeAgain();
   }
 
   /** Dismisses a failed upgrade's notice, keeping the system view as it is. */
