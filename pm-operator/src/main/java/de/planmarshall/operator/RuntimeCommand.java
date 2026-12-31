@@ -72,7 +72,6 @@ public final class RuntimeCommand implements Callable<Integer> {
     private static final String PROGRESS_MARK = Glyphs.PROGRESS + " ";
     private static final String PARAM_INSTALLED = "installed";
     private static final String PARAM_VERSION = "version";
-    private static final String PARAM_PROGRAM = "program";
     private static final String OPTION_WITHDRAW = "--withdraw";
     private static final String CHECK_MARK = Glyphs.CHECK + " ";
 
@@ -106,8 +105,8 @@ public final class RuntimeCommand implements Callable<Integer> {
 
     @Override
     public Integer call() {
-        spec.commandLine().usage(spec.commandLine().getOut());
-        return 0;
+        // A group verb without its sub-verb is a usage error: the usage on stderr, exit code 2.
+        return Usage.missingSubcommand(spec);
     }
 
     /**
@@ -172,8 +171,7 @@ public final class RuntimeCommand implements Callable<Integer> {
      */
     private static CommandLine.ParameterException usage(CommandSpec spec, OperatorContext context, String key,
                         Map<String, Object> params) {
-        return new CommandLine.ParameterException(spec.commandLine(),
-                            MessageCatalogue.format(context.clientEnvironment().locale(), key, params));
+        return Usage.refuse(spec, context.clientEnvironment().locale(), key, params);
     }
 
     /**
@@ -859,8 +857,8 @@ public final class RuntimeCommand implements Callable<Integer> {
      */
     private static void printWay(OperatorContext context, PrintWriter out, String name, Map<String, Object> params) {
         var all = new LinkedHashMap<>(params);
-        all.put(PARAM_PROGRAM, context.program());
-        out.println(MessageCatalogue.format(context.clientEnvironment().locale(), "operator.runtime.way." + name, all));
+        out.println(CommandWords.here(context,
+                            MessageCatalogue.format(context.clientEnvironment().locale(), "operator.runtime.way." + name, all)));
     }
 
     private static @Nullable RuntimeStatus readRuntimeStatus(OperatorContext context) {

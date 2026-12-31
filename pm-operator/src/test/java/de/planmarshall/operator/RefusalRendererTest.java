@@ -264,6 +264,32 @@ class RefusalRendererTest {
     }
 
     @Test
+    @DisplayName("internal_fault prints its three lines alone, whatever the body says beside the code (03-dialogues, Refusals)")
+    void internalFaultPrintsNoDetail() {
+        var detail = Generators.letterStrings(8, 20).next();
+
+        assertEquals(RefusalRenderer.renderLines("en", ApiErrorCode.INTERNAL_FAULT),
+                            RefusalRenderer.linesOf("en", refusalWithDetail(ApiErrorCode.INTERNAL_FAULT, detail)));
+    }
+
+    @Test
+    @DisplayName("another known code keeps the detail the runtime sent, between its cause and its fix")
+    void otherCodesKeepTheirDetail() {
+        var detail = Generators.letterStrings(8, 20).next();
+
+        var lines = RefusalRenderer.linesOf("en", refusalWithDetail(ApiErrorCode.SCOPE_NOT_FOUND, detail));
+
+        assertEquals(4, lines.size(), lines.toString());
+        assertEquals(detail, lines.get(2));
+    }
+
+    private static OperatorRefusedException refusalWithDetail(ApiErrorCode code, String detail) {
+        var json = "{\"error\":\"" + code.wire() + "\",\"message\":\"" + detail + "\"}";
+        return new OperatorRefusedException("plan",
+                            new HttpResponse(500, "application/json", json.getBytes(StandardCharsets.UTF_8)));
+    }
+
+    @Test
     @DisplayName("the arrow before a fix carries no colour, in the three-text form too (CR2-398)")
     void fixLineIsNotPainted() {
         var id = Generators.letterStrings(4, 10).next();
@@ -327,5 +353,32 @@ class RefusalRendererTest {
             assertFalse(line.contains("OperatorRefusedException"), "Should not leak exception class: " + line);
             assertFalse(line.contains("Exception"), "Should not leak exception name: " + line);
         }
+    }
+
+    @Test
+    @DisplayName("a known code prints the detail the runtime sent between the cause and the fix (CC-022)")
+    void knownCodeCarriesTheRuntimesDetail() {
+        var detail = Generators.letterStrings(8, 20).next();
+
+        var lines = RefusalRenderer.renderLines("en", ApiErrorCode.INVALID_ARGUMENTS, detail, Map.of());
+
+        assertEquals(List.of("✗ The request was not accepted",
+                            "A value or a field of the request does not fit what this act accepts.",
+                            detail,
+                            "→ Check the values you entered and start the act again."), lines);
+    }
+
+    @Test
+    @DisplayName("the detail of a refused request reaches stderr through the one handler (CC-022)")
+    void detailOfARefusedRequestIsPrinted() {
+        var detail = Generators.letterStrings(8, 20).next();
+        var err = new StringWriter();
+        var refusal = new OperatorRefusedException("config set", new HttpResponse(400, "application/json",
+                            ("{\"error\":\"invalid_arguments\",\"message\":\"" + detail + "\"}")
+                                                .getBytes(StandardCharsets.UTF_8)));
+
+        RefusalRenderer.render(new PrintWriter(err), "en", refusal);
+
+        assertTrue(err.toString().contains(detail), err.toString());
     }
 }

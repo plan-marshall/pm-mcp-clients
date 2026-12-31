@@ -180,7 +180,7 @@ Settings · fix-relay
 Change a value: config plan-defaults --plan fix-relay
 ----
 
-* `plan settings <plan_id>` without a value opens the settings as a dialogue: a number opens a group, then a value, then takes a choice, and `i) use the inherited value` removes the plan's own. `plan settings <plan_id> --set <aspect>=<value>` sets one value; the line after it names the value, what it was, and where it applies (`✓ Landing of fix-relay: Main branch (was Pull request) · applies where fix-relay next reads it, as version 8`, `operator.actions.settings.applied`). A group the plan has no settings in is refused with the groups it has.
+* `plan settings <plan_id>` without a value opens the settings as a dialogue: a number opens a group, then a value, then takes a choice, and `i) use the inherited value` removes the plan's own. `plan settings <plan_id> --set <aspect>=<value>` sets one value; the line after it names the value, what it was, and where it applies (`✓ Landing of fix-relay: Main branch (was Pull request) · applies where fix-relay next reads it, as version 8`, `operator.actions.settings.applied`). One call changes one value, so `--set` and `--remove` together are refused (exit code `2`). A group the plan has no settings in is refused with the groups it has.
 * A refused value prints its reason and asks the value again; `--no-input` stops there with the reason.
 * *Too late* prints its reason and changes nothing; the plan goes on with what it has.
 * *Changed meanwhile* (`conflict`, another client changed the value first) prints `Changed meanwhile: it is now <value>. Yours was not applied.` and asks `Apply yours again? [Enter]   k) keep the current value   q) leave   ?` (link:../shared/work-actions.adoc#conflict[Changed in Two Clients at Once]).

@@ -866,6 +866,60 @@ class PmConsoleTest {
         );
     }
 
+    /** What a coding agent's console prints for one line, with every request it sent for a list or a change. */
+    private record AgentConsole(String output, List<String> requests) {
+    }
+
+    private AgentConsole agentConsole(String line) throws IOException {
+        var server = fixture.start((_, response) -> response.json(200, "{\"status\":\"ready\",\"onboarded\":true}"));
+        var environment = new HashMap<>(fixture.environment());
+        environment.put("CLAUDECODE", "1");
+        environment.put("LANG", "en_US.UTF-8");
+        var input = new ByteArrayInputStream((line + "\nexit\n").getBytes(StandardCharsets.UTF_8));
+        var outStream = new ByteArrayOutputStream();
+        var context = new OperatorContext(environment, tempDir, true, ClientEnvironment.capture(environment),
+                            () -> new DumbTerminal("dumb", "dumb", input, outStream, StandardCharsets.UTF_8), null);
+
+        new PmConsole(context).run();
+
+        return new AgentConsole(TestText.plain(outStream.toString(StandardCharsets.UTF_8)).replaceAll("\\s+", " "),
+                            server.requests().stream()
+                                                .filter(request -> !"GET".equals(request.method())
+                                                                    || request.target().startsWith("/api/v1/projects"))
+                                                .map(request -> request.method() + " " + request.target()).toList());
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '|', textBlock = """
+                        cleanup --delete --remind           | Give one of --delete, --remind, --ignore, --kept or --release.
+                        plan add --copy --move              | --copy and --move exclude each other
+                        plan add --project ? --copy --move  | --copy and --move exclude each other
+                        answer 1 2 --words mine             | Give an option or --words, not both.
+                        config set k v --machine --plan P-1 | Name one level: --machine, --project or --plan.
+                        plan pause P-1 --frobnicate         | --frobnicate is not an option for plan pause.
+                        """)
+    @DisplayName("a wrong line of an act is a usage error in the console too, before the operator checks refuse the act")
+    void wrongLineOfAnActComesBeforeTheChecks(String line, String expected) throws Exception {
+        var console = agentConsole(line);
+
+        assertAll(
+                            () -> assertTrue(console.output().contains("\u2717 " + expected), console.output()),
+                            () -> assertFalse(console.output().contains("Operator acts are refused here"), console.output()),
+                            () -> assertEquals(List.of(), console.requests()));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"cleanup --delete", "plan add", "plan add --project ?", "web pair", "config set k v"})
+    @DisplayName("a right line of an act still meets the operator checks in the console, and nothing is sent")
+    void rightLineOfAnActMeetsTheChecks(String line) throws Exception {
+        var console = agentConsole(line);
+
+        assertAll(
+                            () -> assertTrue(console.output().contains("\u2717 Operator acts are refused here: "
+                                                + line.split(" ")[0]), console.output()),
+                            () -> assertEquals(List.of(), console.requests()));
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"runtime install --help", "runtime uninstall --help", "lesson release --help",
                         "sweep --apply --help", "web pair --help", "web enable --help", "config set --help",

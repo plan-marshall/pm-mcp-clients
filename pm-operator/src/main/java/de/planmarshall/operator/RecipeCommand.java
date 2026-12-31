@@ -45,13 +45,13 @@ public final class RecipeCommand implements Callable<Integer> {
 
     @Override
     public Integer call() {
-        spec.commandLine().usage(spec.commandLine().getOut());
-        return 0;
+        // A group verb without its sub-verb is a usage error: the usage on stderr, exit code 2.
+        return Usage.missingSubcommand(spec);
     }
 
     @Command(name = "run", description = "Runs a recipe of the project.")
     @OperatorVerb
-    static final class RunCommand implements Callable<Integer> {
+    static final class RunCommand implements Callable<Integer>, ChecksItsLine {
         @Spec
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
@@ -105,7 +105,13 @@ public final class RecipeCommand implements Callable<Integer> {
         }
 
         @Override
+        public void refuseTheLine() {
+            StartDialogue.refuseContradiction(context, spec, copy && move, byOthers, documents, sources);
+        }
+
+        @Override
         public Integer call() throws IOException {
+            refuseTheLine();
             context.gate().verify();
             var answers = new StartAnswers()
                                 .withProject(project)

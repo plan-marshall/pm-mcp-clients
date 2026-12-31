@@ -117,26 +117,22 @@ final class ActionSupport {
 
     /**
      * Rejects two flags given together that contradict each other, such as {@code --close-pr} with
-     * {@code --keep-pr}: the usage error is written to the error stream in the context's locale and the
-     * caller returns {@link #EXIT_USAGE} before any request is sent.
+     * {@code --keep-pr}: a usage error in the context's locale, thrown before the operator is checked
+     * and before any request is sent, which the one handler ends with {@link #EXIT_USAGE}.
      *
      * @param context the operator context, whose locale renders the text
      * @param spec    the picocli command specification
      * @param first   whether the first flag was given
      * @param second  whether the second flag was given
      * @param pair    the names of the two flags, as the operator types them
-     * @return {@code true} when both flags were given and the usage error was written
+     * @throws picocli.CommandLine.ParameterException when both flags were given
      */
-    static boolean contradicts(OperatorContext context, CommandSpec spec, boolean first, boolean second,
+    static void refuseBoth(OperatorContext context, CommandSpec spec, boolean first, boolean second,
                         FlagPair pair) {
-        if (!first || !second) {
-            return false;
+        if (first && second) {
+            throw Usage.refuse(spec, context.clientEnvironment().locale(), "operator.actions.flags.exclusive",
+                                Map.of("first", pair.first(), "second", pair.second()));
         }
-        var err = spec.commandLine().getErr();
-        err.println(MessageCatalogue.format(context.clientEnvironment().locale(), "operator.actions.flags.exclusive",
-                            Map.of("first", pair.first(), "second", pair.second())));
-        err.flush();
-        return true;
     }
 
     /**
@@ -220,10 +216,8 @@ final class ActionSupport {
      */
     static int endPlan(OperatorContext context, CommandSpec spec, TerminationOptions options,
                         PullRequestOptions pullRequest, String action) throws IOException {
+        refuseBoth(context, spec, pullRequest.closePr, pullRequest.keepPr, FlagPair.PULL_REQUEST);
         context.gate().verify();
-        if (contradicts(context, spec, pullRequest.closePr, pullRequest.keepPr, FlagPair.PULL_REQUEST)) {
-            return EXIT_USAGE;
-        }
         return WorkActionDialogue.verb(context, prompt(context, spec, options.noInput), "plan", options.id, action,
                             WorkActionDialogue.Answers.ending(options.reason,
                                                 WorkActionDialogue.Answers.ofFlags(pullRequest.closePr, pullRequest.keepPr), null));

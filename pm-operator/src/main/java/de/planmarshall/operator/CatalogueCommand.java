@@ -14,6 +14,7 @@ import java.io.PrintWriter;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -27,7 +28,6 @@ import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.operator.dialogue.PromptKeys;
 
-import picocli.CommandLine;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Model.CommandSpec;
 import picocli.CommandLine.Option;
@@ -42,7 +42,7 @@ import picocli.CommandLine.Spec;
                     description = "Changes catalogue records at the machine's or a project's operator level.")
 @OperatorVerb
 @SuppressWarnings("java:S1075")
-public final class CatalogueCommand implements Callable<Integer> {
+public final class CatalogueCommand implements Callable<Integer>, ChecksItsLine {
 
     static final String PATH = "/api/v1/catalogues";
     private static final String KEY_RECORDS = "records";
@@ -64,11 +64,34 @@ public final class CatalogueCommand implements Callable<Integer> {
     private static final String KEY_CATALOGUE = "catalogue";
     private static final String KEY_MEMBER = "member";
     private static final String ARGUMENTS_KEY = "operator.catalogue.arguments";
-    private static final String SHOW = "show";
-    private static final String SET = "set";
-    private static final String UNSET = "unset";
-    private static final String ENABLE = "enable";
-    private static final String DISABLE = "disable";
+
+    /**
+     * The actions of the verb: the word that is typed, the candidates of the completion, the list a
+     * refusal names and the dispatch come from here.
+     */
+    enum Action {
+        SHOW(0), SET(3), UNSET(2), ENABLE(1), DISABLE(1);
+
+        /** How many arguments follow the action. */
+        private final int arguments;
+
+        Action(int arguments) {
+            this.arguments = arguments;
+        }
+
+        /** @return the word that is typed for the action */
+        String word() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+
+        /**
+         * @param word a word the parser took from the closed set of the actions
+         * @return its action
+         */
+        static Action of(String word) {
+            return valueOf(word.toUpperCase(Locale.ROOT));
+        }
+    }
 
     private final OperatorContext context;
 
@@ -78,7 +101,9 @@ public final class CatalogueCommand implements Callable<Integer> {
     @Parameters(index = "0", description = "Name of the catalogue, for example models")
     String catalogue = "";
 
-    @Parameters(index = "1", description = "Action: show, set, unset, enable or disable")
+    @Parameters(index = "1", paramLabel = "<action>", converter = ClosedSet.CatalogueActions.class,
+                        completionCandidates = ClosedSet.CatalogueActions.class,
+                        description = "Action: show, set, unset, enable or disable")
     String action = "";
 
     @Parameters(index = "2..*", arity = "0..*", description = "<key> [<member> <value>]")
@@ -100,19 +125,13 @@ public final class CatalogueCommand implements Callable<Integer> {
         var locale = context.clientEnvironment().locale();
         var out = spec.commandLine().getOut();
         var err = spec.commandLine().getErr();
-        return switch (action) {
-            case SHOW -> {
-                requireArgs(locale, 0, SHOW);
-                yield show(locale, out);
-            }
+        refuseTheLine();
+        return switch (Action.of(action)) {
+            case SHOW -> show(locale, out);
             case SET -> set(locale, out, err);
             case UNSET -> unset(locale, out, err);
             case ENABLE -> switchRecord(locale, out, err, true);
             case DISABLE -> switchRecord(locale, out, err, false);
-            // An action the verb does not have is a wrong value on the line: the usage exit code, 2.
-            default -> throw new CommandLine.ParameterException(spec.commandLine(), MessageCatalogue.format(locale,
-                                "operator.catalogue.unknown_action",
-                                Map.of(KEY_ACTION, TerminalSanitizer.sanitizeLine(action))));
         };
     }
 
@@ -233,14 +252,14 @@ public final class CatalogueCommand implements Callable<Integer> {
     }
 
     /** A wrong count of arguments is a usage error, refused before the operator is checked. */
-    private void requireArgs(String locale, int expected, String actionName) {
-        if (args.size() != expected) {
-            throw Usage.refuse(spec, locale, ARGUMENTS_KEY, Map.of(KEY_ACTION, actionName));
+    @Override
+    public void refuseTheLine() {
+        if (args.size() != Action.of(action).arguments) {
+            throw Usage.refuse(spec, context.locale(), ARGUMENTS_KEY, Map.of(KEY_ACTION, action));
         }
     }
 
     private int set(String locale, PrintWriter out, PrintWriter err) throws IOException {
-        requireArgs(locale, 3, SET);
         context.gate().verify();
         var key = args.get(0);
         var member = args.get(1);
@@ -252,15 +271,21 @@ public final class CatalogueCommand implements Callable<Integer> {
                             .orElse(null);
         var parsed = parseValue(value);
         var shown = display(parsed);
-        if (memberView != null && memberView.hostDeciding() && !yes && !confirm(out, locale, key, member, shown)) {
-            out.println(MessageCatalogue.format(locale, "operator.catalogue.not_confirmed", Map.of()));
-            out.flush();
-            return 0;
+        // Confirmed is what the operator confirmed: with --yes, or at the question a host-deciding
+        // member raises. A member the read did not list was never shown, so nothing was confirmed.
+        var confirmed = yes;
+        if (!yes && memberView != null && memberView.hostDeciding()) {
+            if (!confirm(out, locale, key, member, shown)) {
+                out.println(MessageCatalogue.format(locale, "operator.catalogue.not_confirmed", Map.of()));
+                out.flush();
+                return 0;
+            }
+            confirmed = true;
         }
         var body = new LinkedHashMap<String, Object>();
         body.put(KEY_VALUE, parsed);
         body.put(KEY_REVISION, recordView == null ? 0L : recordView.revision());
-        body.put(KEY_CONFIRMED, true);
+        body.put(KEY_CONFIRMED, confirmed);
         var response = context.runtime(true).send(HttpRequest.json("PUT",
                             OperatorUrlUtil.appendScope(actPath(key) + "/members/"
                                                 + OperatorUrlUtil.encodePathSegment(member), project, null),
@@ -275,7 +300,6 @@ public final class CatalogueCommand implements Callable<Integer> {
     }
 
     private int unset(String locale, PrintWriter out, PrintWriter err) throws IOException {
-        requireArgs(locale, 2, UNSET);
         context.gate().verify();
         var key = args.get(0);
         var member = args.get(1);
@@ -295,14 +319,13 @@ public final class CatalogueCommand implements Callable<Integer> {
     }
 
     private int switchRecord(String locale, PrintWriter out, PrintWriter err, boolean enabled) throws IOException {
-        requireArgs(locale, 1, enabled ? ENABLE : DISABLE);
         context.gate().verify();
         var key = args.get(0);
         var current = fetchShow(catalogue, project);
         var revision = current.recordFor(key).map(RecordView::revision).orElse(0L);
         var response = context.runtime(true).send(HttpRequest.json("POST",
                             OperatorUrlUtil.appendScope(actPath(key) + "/actions/"
-                                                + (enabled ? ENABLE : DISABLE), project, null),
+                                                + (enabled ? Action.ENABLE : Action.DISABLE).word(), project, null),
                             JsonTree.write(Map.of(KEY_REVISION, revision))));
         if (response.status() != 200) {
             refuse(enabled ? "catalogue enable" : "catalogue disable", response, err, locale);

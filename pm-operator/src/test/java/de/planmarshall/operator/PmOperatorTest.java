@@ -771,10 +771,11 @@ class PmOperatorTest {
     class Runtime {
 
         @Test
-        @DisplayName("bare runtime prints usage")
+        @DisplayName("bare runtime is a usage error: its usage on stderr, exit code 2")
         void bareRuntime() {
-            assertEquals(0, run("runtime"));
-            assertTrue(out.toString().contains("Usage: pm-operator runtime"));
+            assertEquals(2, run("runtime"));
+            assertTrue(TestText.plain(err.toString()).contains("Usage: pm-operator runtime"), err.toString());
+            assertEquals("", out.toString());
         }
 
         @Test

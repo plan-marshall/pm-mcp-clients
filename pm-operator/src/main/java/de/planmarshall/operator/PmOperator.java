@@ -78,6 +78,7 @@ public final class PmOperator implements Callable<Integer> {
     static final int EXIT_FAILURE = 1;
 
     static final String PROGRAM_NAME = "pm-operator";
+    private static final String OPTION = "option";
     private static final String OPERATOR_NAME_SPACE = PROGRAM_NAME + " ";
 
     private final @Nullable OperatorContext context;
@@ -197,10 +198,46 @@ public final class PmOperator implements Callable<Integer> {
     }
 
     /**
+     * Refuses what the parser and then the verb itself ({@link ChecksItsLine}) refuse in a line whose
+     * project or plan is still open; the value the selector supplies is no gap
+     * ({@link ProjectSelector#asAnswered}).
+     *
+     * @return the usage exit code, with the error printed, or {@code null} for a line the parser takes
+     */
+    private static @Nullable Integer refuseWrongLine(OperatorContext context, PrintWriter err, String[] args) {
+        try {
+            var parsed = rootCommandLine(context, err, err).parseArgs(ProjectSelector.asAnswered(args));
+            if (parsed.asCommandLineList().getLast().getCommandSpec().userObject() instanceof ChecksItsLine verb) {
+                verb.refuseTheLine();
+            }
+            return null;
+        } catch (CommandLine.ParameterException refusal) {
+            return handleParameterException(refusal, context);
+        }
+    }
+
+    /**
+     * Refuses a line for what it shows itself, before the operator is checked and before anything is asked
+     * or sent: what {@link #refuseWrongLine} refuses, and two levels of a setting. The console calls it
+     * before it checks the operator for an act.
+     *
+     * @param context the operator context
+     * @param err     the output of the refusal
+     * @param parsed  the line as {@link #readLine} read it
+     * @param args    the line as typed
+     * @return the usage exit code, with the error printed, or {@code null} for a line that shows no error
+     */
+    static @Nullable Integer refuseUsage(OperatorContext context, PrintWriter err,
+                        CommandLine.ParseResult parsed, String[] args) {
+        var wrongLine = refuseWrongLine(context, err, args);
+        return wrongLine != null ? wrongLine : ConfigCommand.refuseTwoLevels(context, err, parsed, args);
+    }
+
+    /**
      * The verb of an act checks the operator itself, but the selector in front of it already asks the
      * runtime, and may start it, or refuses the line for want of a terminal: a caller whose act is
-     * refused reaches neither (PM-SEC-3). A line that names two levels is refused here as well: no
-     * project and no plan is asked for that the verb would refuse.
+     * refused reaches neither (PM-SEC-3). A line the parser refuses and one that names two levels are
+     * refused here as well: no project and no plan is asked for that the verb would refuse.
      *
      * @return the exit code of the refusal, which is printed, or {@code null} when the selector may run
      */
@@ -208,13 +245,15 @@ public final class PmOperator implements Callable<Integer> {
         if (!ProjectSelector.takesOver(args)) {
             return null;
         }
+        // The line is read first: a wrong one is a usage error whatever the machine is in.
         var parsed = readLine(context, List.of(args));
-        if (!OperatorActs.isAct(parsed)) {
-            return ConfigCommand.refuseTwoLevels(context, err, parsed, args);
+        var refused = refuseUsage(context, err, parsed, args);
+        if (refused != null || !OperatorActs.isAct(parsed)) {
+            return refused;
         }
         try {
             context.gate().verify();
-            return ConfigCommand.refuseTwoLevels(context, err, parsed, args);
+            return null;
         } catch (OperatorSecurityException refusal) {
             return renderOperatorChecks(refusal, commandPath(parsed.asCommandLineList().getLast()), context, err,
                                 machineReadable(args));
@@ -490,12 +529,12 @@ public final class PmOperator implements Callable<Integer> {
                 return MessageCatalogue.format(locale, prefix + "unknown_verb", Map.of("verb", first));
             }
             return MessageCatalogue.format(locale, prefix + "unknown_option",
-                                Map.of("option", first, "verb", PROGRAM_NAME, "hint", PROGRAM_NAME));
+                                Map.of(OPTION, first, "verb", PROGRAM_NAME, "hint", PROGRAM_NAME));
         }
         var verb = commandPath(cmd);
         if (first.startsWith("-")) {
             return MessageCatalogue.format(locale, prefix + "unknown_option",
-                                Map.of("option", first, "verb", verb, "hint", PROGRAM_NAME + " " + verb));
+                                Map.of(OPTION, first, "verb", verb, "hint", PROGRAM_NAME + " " + verb));
         }
         return MessageCatalogue.format(locale, prefix + "unknown_argument",
                             Map.of("argument", first, "verb", verb, "hint", PROGRAM_NAME + " " + verb));
@@ -542,6 +581,15 @@ public final class PmOperator implements Callable<Integer> {
         }
         if (exception instanceof UserInterruptException) {
             return StartPrompt.EXIT_INTERRUPTED;
+        }
+        if (exception instanceof StartPrompt.MissingInputException missing) {
+            // A stop at a choice is no error: the line names what the run needs, as every dialogue
+            // prints it, and the run is not finished (01-commands.adoc, Exit Codes).
+            var out = command.getOut();
+            out.println(MessageCatalogue.format(context.locale(), "operator.common.needs_choice",
+                                Map.of(OPTION, TerminalSanitizer.sanitizeLine(missing.need()))));
+            out.flush();
+            return StartPrompt.EXIT_NOT_FINISHED;
         }
         if (exception instanceof OperatorSecurityException ose) {
             return renderOperatorChecks(ose, commandPath(command), context, err, machineReadable);

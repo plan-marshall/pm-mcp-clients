@@ -9,6 +9,7 @@
  */
 package de.planmarshall.operator;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -27,7 +28,8 @@ import picocli.CommandLine.Model.OptionSpec;
  * right form ({@code doc/design/terminal-client/03-dialogues.adoc#refusals}). Every one of them is a
  * wrong line and exits {@code 2} ({@code 01-commands.adoc#exit-codes}).
  * <p>
- * The parser's own English sentence is kept only for an error this class does not know.
+ * A verb that refuses its own line throws {@link Usage#refuse}; this class is the one place that
+ * words a usage error, the parser's and the verb's.
  */
 final class UsageErrors {
 
@@ -38,6 +40,9 @@ final class UsageErrors {
     private static final String OPTION = "option";
     /** How the parser's own sentence for an option without its value begins. */
     private static final String MISSING_OPTION_VALUE = "Missing required parameter for option";
+    /** How the parser's own sentence for a required option that is absent begins. */
+    private static final String MISSING_OPTION = "Missing required option";
+    private static final List<Class<?>> WHOLE_NUMBERS = List.of(int.class, Integer.class, long.class, Long.class);
     /** How the parser's own sentence for a value of the wrong type begins. */
     private static final String INVALID_VALUE = "Invalid value for";
 
@@ -60,12 +65,16 @@ final class UsageErrors {
     static @Nullable String text(CommandLine.ParameterException error, OperatorContext context) {
         var command = error.getCommandLine();
         if (Usage.isRefusal(error)) {
-            // A verb refused its own line: its sentence, and where the form stands.
-            return format(context, "refused", command,
-                                Map.of("text", TerminalSanitizer.sanitizeLine(error.getMessage())));
+            // A verb refused its own line: its sentence, with its commands as they are typed here, and where
+            // the form stands.
+            return format(context, "refused", command, Map.of("text",
+                                CommandWords.here(context, TerminalSanitizer.sanitizeLine(error.getMessage()))));
         }
         if (error instanceof CommandLine.UnmatchedArgumentException unmatched) {
             return unknownSubcommand(command, unmatched, context);
+        }
+        if (error instanceof CommandLine.OverwrittenOptionException twice) {
+            return format(context, "option_twice", command, Map.of(OPTION, label(twice.getOverwritten())));
         }
         if (error instanceof CommandLine.MissingParameterException missing) {
             return missing(command, missing, context);
@@ -73,12 +82,39 @@ final class UsageErrors {
         var argument = error.getArgSpec();
         var value = error.getValue();
         var message = error.getMessage();
-        if (argument != null && value != null && message != null && message.startsWith(INVALID_VALUE)
-                            && PARSER_WORDED.matcher(message).find()) {
-            return format(context, "invalid_value", command,
-                                Map.of("value", TerminalSanitizer.sanitizeLine(value).strip(), OPTION, label(argument)));
+        if (argument != null && value != null && message != null && message.startsWith(INVALID_VALUE)) {
+            var expected = expected(argument, message, context, command);
+            return expected == null ? null : format(context, "invalid_value", command,
+                                Map.of("value", TerminalSanitizer.sanitizeLine(value).strip(), OPTION, label(argument),
+                                                    "expected", expected));
+        }
+        if (error.getClass() != CommandLine.ParameterException.class) {
+            // A kind of parser error this class has no sentence of its own for: never the parser's English.
+            return format(context, "usage", command, Map.of());
         }
         return null;
+    }
+
+    /**
+     * @return what the value must be: one of a closed set, a whole number, or what the help lists;
+     *         {@code null} for a value a verb's own converter refused in its own words
+     */
+    private static @Nullable String expected(ArgSpec argument, String message, OperatorContext context,
+                        CommandLine command) {
+        var candidates = argument.completionCandidates();
+        if (candidates != null) {
+            var values = new ArrayList<String>();
+            candidates.forEach(values::add);
+            return MessageCatalogue.format(context.locale(), AREA + "one_of",
+                                Map.of("values", String.join(", ", values)));
+        }
+        if (!PARSER_WORDED.matcher(message).find()) {
+            return null;
+        }
+        if (WHOLE_NUMBERS.contains(argument.type())) {
+            return MessageCatalogue.format(context.locale(), AREA + "whole_number", Map.of());
+        }
+        return format(context, "see_help", command, Map.of());
     }
 
     /**
@@ -107,6 +143,9 @@ final class UsageErrors {
         var arguments = missing.getMissing();
         if (message != null && message.startsWith(MISSING_OPTION_VALUE) && !arguments.isEmpty()) {
             return format(context, "missing_value", command, Map.of(OPTION, label(arguments.get(0))));
+        }
+        if (message != null && message.startsWith(MISSING_OPTION) && !arguments.isEmpty()) {
+            return format(context, "missing_option", command, Map.of(OPTION, label(arguments.get(0))));
         }
         return format(context, "missing_parameter", command, Map.of("label", labels(arguments)));
     }

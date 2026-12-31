@@ -52,7 +52,8 @@ import org.junit.jupiter.params.provider.MethodSource;
 /**
  * The local refusals of verbs run as one shell command go to stderr and stdout carries none of them
  * ({@code 03-dialogues.adoc#refusals}): a refusal this client finds itself, before or without a
- * request, exits {@code 1} with its line on stderr.
+ * request, exits {@code 1} with its line on stderr; what the line itself shows (two levels, {@code --plan}
+ * beside the verb's other options) is a usage error with exit code {@code 2}.
  */
 @DisplayName("Local refusals of one-shot verbs")
 @EnableGeneratorController
@@ -95,8 +96,12 @@ class LocalRefusalStreamTest {
     }
 
     private void assertRefusedOnStderr(int code, String line) {
+        assertRefusedOnStderr(1, code, line);
+    }
+
+    private void assertRefusedOnStderr(int expected, int code, String line) {
         assertAll(
-                            () -> assertEquals(1, code, out.toString() + err),
+                            () -> assertEquals(expected, code, out.toString() + err),
                             () -> assertTrue(err.toString().contains(line), err.toString()),
                             () -> assertFalse(out.toString().contains(line), out.toString())
         );
@@ -147,7 +152,7 @@ class LocalRefusalStreamTest {
 
         int code = execute(args);
 
-        assertRefusedOnStderr(code, ONE_LEVEL);
+        assertRefusedOnStderr(2, code, ONE_LEVEL);
         assertTrue(server.requests().isEmpty(), name + " sent " + server.requests());
     }
 
@@ -175,7 +180,7 @@ class LocalRefusalStreamTest {
 
         int code = execute(args);
 
-        assertRefusedOnStderr(code, line);
+        assertRefusedOnStderr(PLAN_EXCLUSIVE.equals(line) ? 2 : 1, code, line);
         assertTrue(server.requests().isEmpty(), name + " sent " + server.requests());
     }
 
