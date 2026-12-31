@@ -33,6 +33,7 @@ import org.junit.jupiter.api.Test;
 
 import de.planmarshall.api.interaction.OperatorStateResource;
 import de.planmarshall.api.json.JsonTree;
+import de.planmarshall.mock.runtime.MockRuntimeEngine;
 import de.planmarshall.mock.scenario.ScenarioRegistry;
 
 @DisplayName("StandardScenarios")
@@ -133,7 +134,7 @@ class StandardScenariosTest {
                 var representation = JsonTree.asObject(entry.getValue().representation());
                 var state = OperatorStateResource.fromMap(representation);
 
-                assertEquals(entry.getKey(), state.stateId(), name + " state");
+                assertEquals(MockRuntimeEngine.servedStateId(entry.getKey()), state.stateId(), name + " state");
             }
         }
     }

@@ -3645,6 +3645,20 @@
                 ]
               }
             ],
+            "project_consents": [
+              {
+                "kind": "inspect_checkout",
+                "project": "pm-mcp-clients",
+                "granted_at": "2026-10-14T09:40:00Z",
+                "channel": "terminal"
+              },
+              {
+                "kind": "inspect_checkout",
+                "project": "pm-mcp-core",
+                "granted_at": "2026-10-15T11:05:00Z",
+                "channel": "Firefox"
+              }
+            ],
             "devices": [
               {
                 "device_id": "dev-primary",
@@ -4096,42 +4110,42 @@
         "reconfigure:language": {
           "method": "POST",
           "href": "/api/v1/onboarding/settings/reconfigure/language",
-          "next": "language.reconfigure"
+          "next": "language.choose@later"
         },
         "reconfigure:harnesses": {
           "method": "POST",
           "href": "/api/v1/onboarding/settings/reconfigure/harnesses",
-          "next": "harness.reconfigure-consent"
+          "next": "harness.consent@later"
         },
         "reconfigure:models": {
           "method": "POST",
           "href": "/api/v1/onboarding/settings/reconfigure/models",
-          "next": "catalogue.reconfigure"
+          "next": "catalogue.select@later"
         },
         "reconfigure:roles": {
           "method": "POST",
           "href": "/api/v1/onboarding/settings/reconfigure/roles",
-          "next": "roles.reconfigure"
+          "next": "roles.review@later"
         },
         "reconfigure:steward": {
           "method": "POST",
           "href": "/api/v1/onboarding/settings/reconfigure/steward",
-          "next": "roles.reconfigure-consent"
+          "next": "roles.consent@later"
         },
         "reconfigure:credentials": {
           "method": "POST",
           "href": "/api/v1/onboarding/settings/reconfigure/credentials",
-          "next": "store.reconfigure"
+          "next": "store.choose@later"
         },
         "reconfigure:providers": {
           "method": "POST",
           "href": "/api/v1/onboarding/settings/reconfigure/providers",
-          "next": "providers.reconfigure"
+          "next": "providers.select@later"
         },
         "reconfigure:plan-defaults": {
           "method": "POST",
           "href": "/api/v1/onboarding/settings/reconfigure/plan-defaults",
-          "next": "defaults.reconfigure"
+          "next": "defaults.review@later"
         },
         "done": {
           "method": "POST",
@@ -4140,13 +4154,13 @@
         }
       }
     },
-    "language.reconfigure": {
+    "language.choose@later": {
       "representation": {
         "scope": {
           "kind": "machine"
         },
         "state": {
-          "state_id": "language.reconfigure",
+          "state_id": "language.choose",
           "kind": "operator_wait",
           "level": "machine"
         },
@@ -4168,7 +4182,11 @@
             "rel": "submit",
             "method": "POST",
             "href": "/api/v1/onboarding/language/set",
-            "preselected": true
+            "preselected": true,
+            "params": {
+              "interface": "enum[de|en]",
+              "model": "enum[same|de|en]"
+            }
           }
         ]
       },
@@ -4185,13 +4203,13 @@
         }
       }
     },
-    "harness.reconfigure-consent": {
+    "harness.consent@later": {
       "representation": {
         "scope": {
           "kind": "machine"
         },
         "state": {
-          "state_id": "harness.reconfigure-consent",
+          "state_id": "harness.consent",
           "kind": "operator_wait",
           "level": "machine"
         },
@@ -4236,17 +4254,17 @@
         "yes": {
           "method": "POST",
           "href": "/api/v1/onboarding/harness/scan",
-          "next": "harness.reconfigure"
+          "next": "harness.choose@later"
         },
         "yes_remember": {
           "method": "POST",
           "href": "/api/v1/onboarding/harness/scan",
-          "next": "harness.reconfigure"
+          "next": "harness.choose@later"
         },
         "no": {
           "method": "POST",
           "href": "/api/v1/onboarding/harness/decline",
-          "next": "harness.reconfigure"
+          "next": "harness.choose@later"
         },
         "settings": {
           "method": "GET",
@@ -4255,13 +4273,13 @@
         }
       }
     },
-    "harness.reconfigure": {
+    "harness.choose@later": {
       "representation": {
         "scope": {
           "kind": "machine"
         },
         "state": {
-          "state_id": "harness.reconfigure",
+          "state_id": "harness.choose",
           "kind": "operator_wait",
           "level": "machine"
         },
@@ -4281,7 +4299,8 @@
               "supported": true,
               "worker_eligible": true,
               "token_usage": "complete",
-              "default": true
+              "default": true,
+              "enrolled": true
             },
             {
               "harness_id": "opencode",
@@ -4291,7 +4310,19 @@
               "found": true,
               "supported": true,
               "worker_eligible": true,
-              "token_usage": "complete"
+              "token_usage": "complete",
+              "enrolled": true
+            },
+            {
+              "harness_id": "codex",
+              "name": "Codex",
+              "path": "/opt/homebrew/bin/codex",
+              "version": "0.40.0",
+              "found": true,
+              "supported": true,
+              "worker_eligible": true,
+              "token_usage": "not_reported",
+              "enrolled": false
             }
           ]
         },
@@ -4324,13 +4355,13 @@
         }
       }
     },
-    "catalogue.reconfigure": {
+    "catalogue.select@later": {
       "representation": {
         "scope": {
           "kind": "machine"
         },
         "state": {
-          "state_id": "catalogue.reconfigure",
+          "state_id": "catalogue.select",
           "kind": "operator_wait",
           "level": "machine"
         },
@@ -4396,13 +4427,13 @@
         }
       }
     },
-    "roles.reconfigure": {
+    "roles.review@later": {
       "representation": {
         "scope": {
           "kind": "machine"
         },
         "state": {
-          "state_id": "roles.reconfigure",
+          "state_id": "roles.review",
           "kind": "operator_wait",
           "level": "machine"
         },
@@ -4496,13 +4527,13 @@
         }
       }
     },
-    "roles.reconfigure-consent": {
+    "roles.consent@later": {
       "representation": {
         "scope": {
           "kind": "machine"
         },
         "state": {
-          "state_id": "roles.reconfigure-consent",
+          "state_id": "roles.consent",
           "kind": "operator_wait",
           "level": "machine"
         },
@@ -4540,27 +4571,27 @@
         "yes": {
           "method": "POST",
           "href": "/api/v1/onboarding/roles/consent",
-          "next": "roles.proposed.reconfigure"
+          "next": "roles.review@later-proposed"
         },
         "yes_remember": {
           "method": "POST",
           "href": "/api/v1/onboarding/roles/consent",
-          "next": "roles.proposed.reconfigure"
+          "next": "roles.review@later-proposed"
         },
         "no": {
           "method": "POST",
           "href": "/api/v1/onboarding/roles/consent-decline",
-          "next": "roles.reconfigure"
+          "next": "roles.review@later"
         }
       }
     },
-    "roles.proposed.reconfigure": {
+    "roles.review@later-proposed": {
       "representation": {
         "scope": {
           "kind": "machine"
         },
         "state": {
-          "state_id": "roles.proposed.reconfigure",
+          "state_id": "roles.review",
           "kind": "operator_wait",
           "level": "machine"
         },
@@ -4736,7 +4767,7 @@
         "back": {
           "method": "POST",
           "href": "/api/v1/onboarding/roles/speech-back",
-          "next": "roles.reconfigure"
+          "next": "roles.review@later"
         }
       }
     },
@@ -4835,16 +4866,16 @@
       "links": {},
       "auto": {
         "after_ms": 300,
-        "next": "roles.reconfigure"
+        "next": "roles.review@later"
       }
     },
-    "store.reconfigure": {
+    "store.choose@later": {
       "representation": {
         "scope": {
           "kind": "machine"
         },
         "state": {
-          "state_id": "store.reconfigure",
+          "state_id": "store.choose",
           "kind": "operator_wait",
           "level": "machine"
         },
@@ -5041,13 +5072,13 @@
         }
       }
     },
-    "providers.reconfigure": {
+    "providers.select@later": {
       "representation": {
         "scope": {
           "kind": "machine"
         },
         "state": {
-          "state_id": "providers.reconfigure",
+          "state_id": "providers.select",
           "kind": "operator_wait",
           "level": "machine"
         },
@@ -5116,13 +5147,13 @@
         }
       }
     },
-    "defaults.reconfigure": {
+    "defaults.review@later": {
       "representation": {
         "scope": {
           "kind": "machine"
         },
         "state": {
-          "state_id": "defaults.reconfigure",
+          "state_id": "defaults.review",
           "kind": "operator_wait",
           "level": "machine"
         },

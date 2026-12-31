@@ -6,12 +6,12 @@
   import { t } from '../../i18n';
   import LaterRunRecorded from './LaterRunRecorded.svelte';
   import LaterRunUnread from './LaterRunUnread.svelte';
-  import { isLaterRunState, recordedList } from './laterRun';
+  import { recordedList } from './laterRun';
   import ScreenBack from './ScreenBack.svelte';
   import { ownActOf, ownActReasonKey, type ScreenProps } from './screens';
   import StateHeading from './StateHeading.svelte';
 
-  /** The models a plan may use (`catalogue.select`, `catalogue.reconfigure`). */
+  /** The models a plan may use (`catalogue.select`, in the first run and in a later one). */
   let { view }: ScreenProps = $props();
 
   // The row names the recommendation ("the recommendation preselected"), and nothing more: the
@@ -23,9 +23,7 @@
   let harnesses = $derived(view.arrayField<ModelHarnessInfo>('harnesses'));
 
   /** A later run that serves neither a model nor a harness to type one for: nothing to choose. */
-  let noChoice = $derived(
-    isLaterRunState(view.state) && models.length === 0 && harnesses.length === 0,
-  );
+  let noChoice = $derived(view.laterRun && models.length === 0 && harnesses.length === 0);
 
   /** The models the machine allows now, as a later run names them (`allow`). */
   let allowed = $derived(recordedList(view.state, 'allow'));

@@ -135,9 +135,16 @@ class OnboardingCatalogueTest {
     }
 
     private static String titleKey(String stateId) {
+        // The scenario keys a second form of a state <state id>@<mark> and serves the state id alone.
+        // A later run (@later) stands in a state of the first under a title of its own.
+        var mark = stateId.indexOf('@');
+        var served = mark < 0 ? stateId : stateId.substring(0, mark);
+        if (stateId.contains("@later")) {
+            return "onboard." + StateDialogue.normalise(served) + ".title_later";
+        }
         // A state whose title the design keeps under another key is read where the dialogue reads it.
-        var own = SpeechDialogue.titleKey(stateId);
-        return own != null ? own : "onboard." + StateDialogue.normalise(stateId) + ".title";
+        var own = SpeechDialogue.titleKey(served);
+        return own != null ? own : "onboard." + StateDialogue.normalise(served) + ".title";
     }
 
     /**

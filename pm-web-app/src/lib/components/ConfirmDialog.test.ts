@@ -143,6 +143,28 @@ describe('ConfirmDialog', () => {
     expect(onConfirm).toHaveBeenCalledOnce();
   });
 
+  it('clears the typed name when what it confirms changes, and keeps it while that stays', async () => {
+    const props = {
+      open: true,
+      title: 'Revoke all others?',
+      consequences: CONSEQUENCES,
+      actionLabel: 'Revoke them',
+      cancelLabel: 'Keep them',
+      typedName: 'Safari on iPad',
+      typedFor: '["dev-2"]',
+    };
+    const { rerender } = render(ConfirmDialog, { props });
+    const input = screen.getByTestId('confirm-dialog-input');
+    await fireEvent.input(input, { target: { value: 'Safari on iPad' } });
+
+    await rerender({ ...props, consequences: [CONSEQUENCES[0]] });
+    expect(input).toHaveValue('Safari on iPad');
+    await rerender({ ...props, typedFor: '["dev-2","dev-3"]' });
+
+    expect(input).toHaveValue('');
+    expect(screen.getByTestId('confirm-dialog-confirm')).toBeDisabled();
+  });
+
   it('carries no typed-name field where the act needs none', () => {
     render(ConfirmDialog, {
       props: {

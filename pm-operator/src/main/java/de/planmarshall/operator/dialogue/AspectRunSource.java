@@ -56,9 +56,12 @@ public final class AspectRunSource implements StateDialogue.Source {
     private static final String NO = "no";
     private static final String YES = "yes";
     private static final String CONFIRM_MARKER = "confirm";
-    /** The suffix of a later run's own state, whose submit link is the displayed change. */
-    private static final String RECONFIGURE_SUFFIX = ".reconfigure";
+    /** The relation of the link that sends a state's values. */
+    private static final String SUBMIT_REL = "submit";
     private static final String YES_FLAG = "yes";
+    private static final String FIELD_USE = "use";
+    private static final String FIELD_WITHOUT = "without";
+    private static final String FIELD_PROVIDERS = "providers";
     private static final String YES_OPTION = "--yes";
     private static final String ANY_CHOICE = "a choice";
     /** The option that gives a consent, and the key under which a verb that takes it says so. */
@@ -85,6 +88,13 @@ public final class AspectRunSource implements StateDialogue.Source {
     private boolean returned;
     private Map<String, Object> lastFacts = Map.of();
     private String lastStateId = "";
+    /**
+     * The run's own state: the first state after the aspect's link that asks for no consent and whose
+     * preselected link sends its values. The engine has no state of a later run's own, so the state's
+     * id does not say it: the run stands in the states of the aspect's family, and the one that
+     * proposes the recorded values is the first that takes them.
+     */
+    private @Nullable String ownStateId;
 
     /**
      * The boolean answers a verb carries.
@@ -215,6 +225,11 @@ public final class AspectRunSource implements StateDialogue.Source {
     }
 
     @Override
+    public boolean laterRun() {
+        return started;
+    }
+
+    @Override
     public StateDialogue.Frame fetch() throws IOException {
         var frame = read();
         if (!started) {
@@ -245,6 +260,7 @@ public final class AspectRunSource implements StateDialogue.Source {
             }
             lastFacts = current.facts();
             lastStateId = current.stateId();
+            noteOwnState(current);
             if (current.isFinal()) {
                 return current;
             }
@@ -278,7 +294,7 @@ public final class AspectRunSource implements StateDialogue.Source {
         if (flags.confirm() || YES.equals(primary.id()) || current.stateId().contains(CONFIRM_MARKER)) {
             return YES_OPTION;
         }
-        if (current.stateId().endsWith(RECONFIGURE_SUFFIX)) {
+        if (isOwnState(current)) {
             return answeringOptions(current);
         }
         return "--" + primary.id();
@@ -323,6 +339,27 @@ public final class AspectRunSource implements StateDialogue.Source {
             named.add(confirmation);
         }
         return named.isEmpty() ? ANY_CHOICE : String.join("|", named);
+    }
+
+    /**
+     * Keeps the first state of the run that takes the aspect's values as the run's own.
+     *
+     * @param frame a state the run stands in
+     */
+    private void noteOwnState(StateDialogue.Frame frame) {
+        var primary = frame.primary();
+        if (ownStateId == null && started && primary != null && SUBMIT_REL.equals(primary.rel())
+                            && !(frame.facts().get(KIND) instanceof String)) {
+            ownStateId = frame.stateId();
+        }
+    }
+
+    /**
+     * @param frame a state the run stands in
+     * @return whether it is the run's own state, whose preselected link is the displayed change
+     */
+    private boolean isOwnState(StateDialogue.Frame frame) {
+        return frame.stateId().equals(ownStateId);
     }
 
     private boolean returnedToSettings(StateDialogue.Frame frame) {
@@ -373,8 +410,7 @@ public final class AspectRunSource implements StateDialogue.Source {
         if (primary == null) {
             return null;
         }
-        if (flags.confirm() && (frame.stateId().contains(CONFIRM_MARKER)
-                            || frame.stateId().endsWith(RECONFIGURE_SUFFIX))) {
+        if (flags.confirm() && (frame.stateId().contains(CONFIRM_MARKER) || isOwnState(frame))) {
             usedAnswers.add("yes");
             markAnsweredFacts(frame);
             return primary.id();
@@ -447,6 +483,48 @@ public final class AspectRunSource implements StateDialogue.Source {
         return send(chosenLinkId, answered, Map.of());
     }
 
+    /**
+     * The choice of the providers is answered in one body by both clients: the list of the providers
+     * that results ({@code providers}). The verb names what to add ({@code use}) and what to leave
+     * out ({@code without}) of the providers the state reports as used, so the two are replaced by
+     * the list they lead to.
+     *
+     * @param body     the body of the step, changed in place
+     * @param answered the state the answer belongs to
+     */
+    private static void answerProvidersAsOneList(Map<String, Object> body, StateDialogue.Frame answered) {
+        if (!answered.facts().containsKey(FIELD_USE)
+                            || (!body.containsKey(FIELD_USE) && !body.containsKey(FIELD_WITHOUT))) {
+            return;
+        }
+        var chosen = new LinkedHashSet<>(providerIds(answered.facts().get(FIELD_USE)));
+        chosen.addAll(providerIds(body.remove(FIELD_USE)));
+        chosen.removeAll(providerIds(body.remove(FIELD_WITHOUT)));
+        body.put(FIELD_PROVIDERS, List.copyOf(chosen));
+    }
+
+    /**
+     * @param value a list of provider ids, or their names separated by commas
+     * @return the ids it names, in their order
+     */
+    private static List<String> providerIds(@Nullable Object value) {
+        var ids = new ArrayList<String>();
+        if (value instanceof List<?> list) {
+            for (var entry : list) {
+                if (entry instanceof String id && !id.isBlank()) {
+                    ids.add(id.strip());
+                }
+            }
+        } else if (value instanceof String text) {
+            for (var id : text.split(",")) {
+                if (!id.isBlank()) {
+                    ids.add(id.strip());
+                }
+            }
+        }
+        return ids;
+    }
+
     private StateDialogue.Frame send(String chosenLinkId, StateDialogue.@Nullable Frame answered,
                         Map<String, Object> values) throws IOException {
         gate.verifyAct();
@@ -459,6 +537,9 @@ public final class AspectRunSource implements StateDialogue.Source {
             }
         }
         body.putAll(values);
+        if (answered != null) {
+            answerProvidersAsOneList(body, answered);
+        }
         // A typed value named link never overwrites the link id the state is answering.
         body.put("link", chosenLinkId);
         var response = runtime.send(HttpRequest.json("POST", stepScopePath, JsonTree.write(body)));
