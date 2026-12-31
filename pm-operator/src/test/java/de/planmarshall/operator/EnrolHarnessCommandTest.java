@@ -107,6 +107,17 @@ class EnrolHarnessCommandTest {
         return PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), args);
     }
 
+    private static String version() {
+        var number = Generators.integers(0, 99);
+        return number.next() + "." + number.next() + "." + number.next();
+    }
+
+    /** The digest of a file that is not the one found on the machine. */
+    private static String digest() throws Exception {
+        return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                            .digest(Generators.letterStrings(4, 8).next().getBytes(StandardCharsets.UTF_8)));
+    }
+
     private static String sha256(Path path) throws Exception {
         return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
                             .digest(Files.readAllBytes(path)));
@@ -154,12 +165,14 @@ class EnrolHarnessCommandTest {
     @Test
     @DisplayName("shows the recorded and the detected values and reports a re-baseline")
     void rebaselinesChangedHarness() throws Exception {
-        var executable = executable("claude", "2.5.0", 0);
+        var recordedVersion = version();
+        var executable = executable("claude", version(), 0);
         var digest = sha256(executable);
-        var recordedSha = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
+        var recordedSha = digest();
+        var recordedPath = "/old/" + Generators.letterStrings(4, 8).next() + "/claude";
         fixture.start((request, response) -> {
             if ("/api/v1/harnesses/claude".equals(request.target())) {
-                response.json(200, new HarnessEnrolmentResource("claude", "/old/claude", "2.4.1",
+                response.json(200, new HarnessEnrolmentResource("claude", recordedPath, recordedVersion,
                                     recordedSha, HarnessEnrolmentResource.Status.ENROLLED).toJson());
             } else {
                 response.json(200, "");
@@ -170,7 +183,7 @@ class EnrolHarnessCommandTest {
 
         var output = out.toString();
         assertTrue(output.contains("Recorded"), output);
-        assertTrue(output.contains("/old/claude"), output);
+        assertTrue(output.contains(recordedPath), output);
         assertTrue(output.contains(recordedSha), output);
         assertTrue(output.contains(digest), output);
         assertTrue(TestText.plain(output).contains("✓ Harness claude re-baselined"), output);
@@ -179,13 +192,14 @@ class EnrolHarnessCommandTest {
     @Test
     @DisplayName("recorded stands above detected for path, version and digest, and no value is cut")
     void recordedAboveDetected() throws Exception {
-        var executable = executable("claude", "2.5.0", 0);
+        var recordedVersion = version();
+        var executable = executable("claude", version(), 0);
         var digest = sha256(executable);
-        var recordedSha = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
+        var recordedSha = digest();
         var recordedPath = "/old/" + Generators.letterStrings(70, 80).next() + "/claude";
         fixture.start((request, response) -> {
             if ("/api/v1/harnesses/claude".equals(request.target())) {
-                response.json(200, new HarnessEnrolmentResource("claude", recordedPath, "2.4.1",
+                response.json(200, new HarnessEnrolmentResource("claude", recordedPath, recordedVersion,
                                     recordedSha, HarnessEnrolmentResource.Status.ENROLLED).toJson());
             } else {
                 response.json(200, "");
@@ -271,7 +285,7 @@ class EnrolHarnessCommandTest {
     @DisplayName("the reason of a failed probe is the catalogue's, in the operator's language (CC-088)")
     void probeReasonIsGerman() throws Exception {
         int exit = Generators.integers(2, 9).next();
-        executable("claude", "broken", exit);
+        executable("claude", Generators.letterStrings(4, 8).next(), exit);
         language = "de_DE.UTF-8";
 
         int code = execute("", "enrol-harness", "claude", "--yes");

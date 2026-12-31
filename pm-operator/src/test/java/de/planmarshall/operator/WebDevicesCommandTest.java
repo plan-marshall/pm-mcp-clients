@@ -312,6 +312,29 @@ class WebDevicesCommandTest {
     }
 
     @Test
+    @DisplayName("where the line below the label does not fit either, pairing and last use stand whole on a line each")
+    void deviceLinesStandAloneWhereTheyDoNotFit() throws Exception {
+        seedRuntimeRoutes(true);
+        var environment = new HashMap<>(fixture.environment());
+        environment.put("COLUMNS", "48");
+        var context = new OperatorContext(environment, tempDir, true,
+                            new ClientEnvironment("en", false, List.of(), Map.of()), null, null);
+        var writer = new StringWriter();
+
+        int code = PmOperator.execute(context, new PrintWriter(writer), new PrintWriter(new StringWriter()),
+                            "web", "devices");
+
+        var lines = writer.toString().lines().toList();
+        int first = lines.indexOf(lines.stream().filter(line -> line.startsWith("    1) ")).findFirst().orElse(""));
+        assertAll(
+                            () -> assertEquals(0, code, writer.toString()),
+                            () -> assertTrue(first >= 0, writer.toString()),
+                            () -> assertEquals("       paired 12 May from loopback", lines.get(first + 1), writer.toString()),
+                            () -> assertTrue(lines.get(first + 2).matches(" {7}last used \\S.* ago"), writer.toString()),
+                            () -> assertTrue(lines.get(first + 3).startsWith("    2) "), writer.toString()));
+    }
+
+    @Test
     @DisplayName("listener-off closes the network listener alone, as its act names it")
     void listenerOffClosesTheNetworkListener() throws Exception {
         seedRuntimeRoutes(true);
