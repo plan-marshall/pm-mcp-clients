@@ -264,6 +264,32 @@ class RefusalRendererTest {
     }
 
     @Test
+    @DisplayName("internal_fault prints its three lines alone, whatever the body says beside the code (03-dialogues, Refusals)")
+    void internalFaultPrintsNoDetail() {
+        var detail = Generators.letterStrings(8, 20).next();
+
+        assertEquals(RefusalRenderer.renderLines("en", ApiErrorCode.INTERNAL_FAULT),
+                            RefusalRenderer.linesOf("en", refusalWithDetail(ApiErrorCode.INTERNAL_FAULT, detail)));
+    }
+
+    @Test
+    @DisplayName("another known code keeps the detail the runtime sent, between its cause and its fix")
+    void otherCodesKeepTheirDetail() {
+        var detail = Generators.letterStrings(8, 20).next();
+
+        var lines = RefusalRenderer.linesOf("en", refusalWithDetail(ApiErrorCode.SCOPE_NOT_FOUND, detail));
+
+        assertEquals(4, lines.size(), lines.toString());
+        assertEquals(detail, lines.get(2));
+    }
+
+    private static OperatorRefusedException refusalWithDetail(ApiErrorCode code, String detail) {
+        var json = "{\"error\":\"" + code.wire() + "\",\"message\":\"" + detail + "\"}";
+        return new OperatorRefusedException("plan",
+                            new HttpResponse(500, "application/json", json.getBytes(StandardCharsets.UTF_8)));
+    }
+
+    @Test
     @DisplayName("the arrow before a fix carries no colour, in the three-text form too (CR2-398)")
     void fixLineIsNotPainted() {
         var id = Generators.letterStrings(4, 10).next();
