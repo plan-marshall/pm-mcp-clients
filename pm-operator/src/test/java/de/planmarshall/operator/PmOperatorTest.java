@@ -26,7 +26,10 @@ import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -110,6 +113,11 @@ class PmOperatorTest {
     }
 
     private int run(String... args) {
+        return run(Clock.systemDefaultZone(), args);
+    }
+
+    /** Runs the command at the moment and in the zone of a clock. */
+    private int run(Clock clock, String... args) {
         var env = new HashMap<>(fixture.environment());
         env.putIfAbsent("TERM", "dumb");
         var context = new OperatorContext(
@@ -123,7 +131,8 @@ class PmOperatorTest {
                                     throw new IOException("simulated browser failure");
                                 }
                                 openedUris.add(uri);
-                            }
+                            },
+                            clock
         );
         return PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), args);
     }
@@ -774,10 +783,8 @@ class PmOperatorTest {
         void start() throws Exception {
             runtime((request, response) -> response.json(200, STATUS));
 
-            assertEquals(0, run("runtime", "start"));
-            // The moment is shown in the zone of this machine: the sentence is read around it.
-            assertTrue(out.toString().strip().matches("\u2713 Runtime pm-mcpd 0\\.1 already running since \\d\\d:00\\."),
-                                out.toString());
+            assertEquals(0, run(Clock.fixed(Instant.parse("2026-10-05T12:00:00Z"), ZoneOffset.UTC), "runtime", "start"));
+            assertEquals("\u2713 Runtime pm-mcpd 0.1 already running since 10:00.", out.toString().strip());
         }
 
         @Test
@@ -807,8 +814,8 @@ class PmOperatorTest {
             var req = server.awaitRequest(Duration.ofSeconds(1));
             assertEquals("/api/v1/operator/runtime/stop", req.target(), "the drain request takes the operator path");
             assertTrue(req.bodyText().contains("\"drain\":true"));
-            assertTrue(out.toString().contains("\u25d0 Stopping when what runs is done."), out.toString());
-            assertTrue(out.toString().contains("  pm-operator runtime stop --withdraw   keeps it running"), out.toString());
+            // This runtime answers no status: nothing says that a way on applies, so none is named.
+            assertEquals("\u25d0 Stopping when what runs is done.", TestText.plain(out.toString()).strip());
         }
 
         private String runtimeEndpoint(RuntimeActDialogue.Act act) {

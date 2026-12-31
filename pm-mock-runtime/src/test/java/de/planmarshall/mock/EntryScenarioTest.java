@@ -696,6 +696,32 @@ class EntryScenarioTest {
         }
     }
 
+    @Test
+    @DisplayName("opening the network listener through its own endpoint opens closed web access again")
+    void shouldOpenWebAccessWithTheLanListener() throws Exception {
+        try (var runtime = MockRuntime.start(StandardScenarios.ENTRY)) {
+            var client = new UnixSocketHttpClient(runtime.socketPath());
+            var auth = "Bearer " + runtime.token();
+            client.send(HttpRequest.json("PUT", "/api/v1/web", "{\"enabled\":false}").withHeader("Authorization", auth));
+
+            var opened = client.send(HttpRequest.json("PUT", "/api/v1/web/listeners/lan", "{\"port\":7421}")
+                    .withHeader("Authorization", auth));
+
+            var status = client.send(HttpRequest.get("/api/v1/status").withHeader("Authorization", auth));
+            var web = JsonTree.object(JsonTree.asObject(JsonTree.parse(status.body())), "web");
+            var entry = RuntimeEntryResource.fromJson(new String(status.body(), StandardCharsets.UTF_8));
+            var loopback = entry.listeners().stream()
+                    .filter(listener -> listener.listener() == ListenerKind.LOOPBACK).findFirst().orElseThrow();
+            assertAll(
+                    () -> assertEquals(200, opened.status()),
+                    () -> assertEquals(true, web.get("enabled"), "web access is open again: " + web),
+                    () -> assertEquals(true, web.get("open"), web.toString()),
+                    () -> assertEquals(true, web.get("lan"), web.toString()),
+                    () -> assertEquals(ListenerState.OPEN, loopback.state(), "the loopback listener opens with it"),
+                    () -> assertEquals(ListenerState.OPEN, lanListener(entry).state()));
+        }
+    }
+
     private static List<String> entryCases() {
         return StandardScenarios.ENTRY_CASES;
     }

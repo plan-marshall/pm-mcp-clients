@@ -4329,6 +4329,9 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         }
         lanListenerPort = requestedPort;
         lanListenerOn = true;
+        // Opening the network listener opens the loopback one too and writes web.enabled: true
+        // (03-web-server.adoc), so web access that was closed is open again.
+        webAccessClosed = false;
         broadcastListenerChanged(ListenerState.OPEN);
         var resp = new LinkedHashMap<String, Object>();
         resp.put(FIELD_ENABLED, true);

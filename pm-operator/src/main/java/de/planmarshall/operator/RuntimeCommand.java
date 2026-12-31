@@ -12,6 +12,7 @@ package de.planmarshall.operator;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
@@ -38,6 +39,7 @@ import de.planmarshall.api.system.RuntimeLifecycleState;
 import de.planmarshall.api.system.RuntimeStatus;
 import de.planmarshall.api.system.SystemSnapshot;
 import de.planmarshall.operator.dialogue.ChoicePrompt;
+import de.planmarshall.operator.overview.OverviewFormatting;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.Style;
 
@@ -76,18 +78,18 @@ public final class RuntimeCommand implements Callable<Integer> {
     /** The clock time a line names a moment of today with, as the validity of a pairing code is named. */
     private static final DateTimeFormatter CLOCK_TIME = DateTimeFormatter.ofPattern("HH:mm");
 
-    /** The steps of an upgrade in their order, as the event {@code runtime.upgrading} names them. */
-    private static final List<String> UPGRADE_STEPS = List.of("fetching", "verifying", "unpacking", "switching",
-                        "draining");
-
     /** The step in which an upgrade waits for what runs: the links are switched, so it cannot be withdrawn. */
     private static final String STEP_DRAINING = "draining";
 
-    /** The places of the check list an upgrade has behind it when it waits, in the words of {@code system.upgrade.step}. */
-    private static final List<String> PLACES_BEFORE_THE_WAIT = List.of("fetch", "verify", "install");
+    /** The steps of an upgrade in their order, as the event {@code runtime.upgrading} names them. */
+    private static final List<String> UPGRADE_STEPS = List.of("fetching", "verifying", "unpacking", "switching",
+                        STEP_DRAINING);
 
     /** The catalogue's word for a value the runtime did not name. */
     private static final String KEY_UNKNOWN = "common.unknown";
+
+    /** The places of the check list an upgrade has behind it when it waits, in the words of {@code system.upgrade.step}. */
+    private static final List<String> PLACES_BEFORE_THE_WAIT = List.of("fetch", "verify", "install");
 
     /** The operator's stop of the runtime (its drain request included), and the withdrawal of its drain. */
     private static final String OPERATOR_STOP = "/api/v1/operator/runtime/stop";
@@ -206,8 +208,8 @@ public final class RuntimeCommand implements Callable<Integer> {
         public Integer call() throws IOException {
             var out = spec.commandLine().getOut();
             var locale = context.clientEnvironment().locale();
-            var record = RuntimeRecord.read(context.paths().runtimeRecord());
-            var ranAlready = record.isPresent() && record.get().processAlive();
+            var recorded = RuntimeRecord.read(context.paths().runtimeRecord());
+            var ranAlready = recorded.isPresent() && recorded.get().processAlive();
             if (!ranAlready) {
                 out.println(MessageCatalogue.format(locale, "operator.system.starting", Map.of()));
                 out.flush();
@@ -223,7 +225,7 @@ public final class RuntimeCommand implements Callable<Integer> {
         /**
          * @return the sentence that says which runtime runs and since when: {@code already running}
          *         where one ran before the verb, and with the plans that run again where the verb
-         *         started it; without the moment where the status names none
+         *         started it and they can be read; without the moment where the status names none
          */
         private String runningLine(String locale, Map<String, Object> status, boolean ranAlready,
                             RuntimeClient runtime) {
@@ -231,7 +233,7 @@ public final class RuntimeCommand implements Callable<Integer> {
                                 MessageCatalogue.format(locale, KEY_UNKNOWN, Map.of()))));
             // The status names the moment as the system view reads it, or as the overview does.
             var startedAt = status.get("started_at");
-            var since = since(startedAt != null ? startedAt : status.get("running_since"));
+            var since = since(locale, startedAt != null ? startedAt : status.get("running_since"));
             if (since == null) {
                 return MessageCatalogue.format(locale, "operator.system.running_untimed",
                                     Map.of(PARAM_VERSION, version));
@@ -239,19 +241,29 @@ public final class RuntimeCommand implements Callable<Integer> {
             var plans = ranAlready ? null : runningPlans(runtime);
             if (plans == null) {
                 return MessageCatalogue.format(locale, ranAlready ? "operator.system.already_running"
-                                    : "operator.system.running_untimed", Map.of(PARAM_VERSION, version, "time", since));
+                                    : "operator.system.running_since", Map.of(PARAM_VERSION, version, "time", since));
             }
             return MessageCatalogue.format(locale, "operator.system.started",
                                 Map.of(PARAM_VERSION, version, "time", since, "plans", plans));
         }
 
-        private @Nullable String since(@Nullable Object startedAt) {
+        /**
+         * @return the moment the runtime runs since: its clock time where that is today, and with its
+         *         day, as the views name a moment, where it is an earlier day; {@code null} where the
+         *         status names none this client can read
+         */
+        private @Nullable String since(String locale, @Nullable Object startedAt) {
             if (startedAt == null) {
                 return null;
             }
             try {
-                return LocalTime.ofInstant(Instant.parse(startedAt.toString()), context.clock().getZone())
-                                    .format(CLOCK_TIME);
+                var clock = context.clock();
+                var moment = Instant.parse(startedAt.toString());
+                var zone = clock.getZone();
+                if (LocalDate.ofInstant(moment, zone).equals(LocalDate.now(clock))) {
+                    return LocalTime.ofInstant(moment, zone).format(CLOCK_TIME);
+                }
+                return OverviewFormatting.formatEndedTime(locale, moment, clock);
             } catch (DateTimeParseException _) {
                 return null;
             }
@@ -336,8 +348,8 @@ public final class RuntimeCommand implements Callable<Integer> {
          * After a stop now there is none: it is the act just done, and a withdrawal is refused once
          * the runtime has begun to stop, so the line says how to start it again. A drain offers the
          * stop now while the runtime drains, and the withdrawal while the runtime says that the
-         * drain can be withdrawn; where the status cannot be read both are offered, because the
-         * operator asked this drain.
+         * drain can be withdrawn; where the status cannot be read neither is offered, because
+         * nothing says that one applies: the runtime may have stopped already.
          */
         private void printProgress(PrintWriter out, boolean stopNow) {
             var locale = context.clientEnvironment().locale();
@@ -352,11 +364,11 @@ public final class RuntimeCommand implements Callable<Integer> {
             var line = stoppingLine(locale, status);
             out.println(style.paint(Style.Role.RUNNING, PROGRESS_MARK
                                 + (line != null ? line : MessageCatalogue.get(locale, "operator.runtime.stopping_when_done"))));
-            var draining = status == null || status.state() == RuntimeLifecycleState.DRAINING;
+            var draining = status != null && status.state() == RuntimeLifecycleState.DRAINING;
             if (draining) {
                 printWay(context, out, "stop_now", Map.of());
             }
-            if (status == null || (draining && status.drainWithdrawable())) {
+            if (draining && status.drainWithdrawable()) {
                 printWay(context, out, "stop_withdraw", Map.of());
             }
             out.flush();
@@ -456,11 +468,13 @@ public final class RuntimeCommand implements Callable<Integer> {
         private void printProgress(PrintWriter out, boolean restartNow) {
             var locale = context.clientEnvironment().locale();
             var style = OperatorStyle.of(context);
-            var line = stoppingLine(locale, readRuntimeStatus(context));
+            var status = readRuntimeStatus(context);
+            var line = stoppingLine(locale, status);
             var shown = line != null ? line : MessageCatalogue.get(locale, "system.restart.running");
             out.println(style.paint(Style.Role.RUNNING, PROGRESS_MARK + shown));
-            // The restart now is offered only to shorten a wait: after a restart now it is the act just done.
-            if (!restartNow) {
+            // The restart now is offered only to shorten a wait: after a restart now it is the act just
+            // done, and where the status cannot be read nothing says that a wait is left to shorten.
+            if (!restartNow && status != null) {
                 printWay(context, out, "restart_now", Map.of());
             }
             out.flush();
@@ -765,6 +779,12 @@ public final class RuntimeCommand implements Callable<Integer> {
                                                     Map.of("step", place, PARAM_INSTALLED, installed, PARAM_VERSION, ""))))
                                 .toList();
             out.println("  " + String.join("   ", done));
+            if (status.drainRemainingCount() < 1) {
+                // The runtime names no count: the line says that the upgrade waits, and counts nothing.
+                out.println("  " + style.paint(Style.Role.RUNNING, PROGRESS_MARK + MessageCatalogue.format(locale,
+                                    "system.upgrade.step", Map.of("step", "wait", PARAM_INSTALLED, installed, PARAM_VERSION, ""))));
+                return;
+            }
             var what = status.drainRemainingItems().isEmpty()
                                 ? MessageCatalogue.format(locale, KEY_UNKNOWN, Map.of())
                                 : String.join(", ", status.drainRemainingItems().stream()
