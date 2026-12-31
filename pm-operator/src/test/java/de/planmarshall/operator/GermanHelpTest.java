@@ -12,6 +12,7 @@ package de.planmarshall.operator;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.PrintWriter;
@@ -25,6 +26,8 @@ import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 /**
  * The German help of {@code pm-operator}: the command's description, the standard help options the
@@ -111,6 +114,25 @@ class GermanHelpTest {
                             () -> assertFalse(help.contains("Show this help"), help),
                             () -> assertFalse(help.contains("Print version information"), help),
                             () -> assertFalse(help.contains("Operator command line"), help));
+    }
+
+    @ParameterizedTest(name = "{0} {1}")
+    @CsvSource({"recipe run, --issue", "recipe run, --copy", "recipe run, --move", "recipe run, --entry",
+                        "recipe run, --project", "status, --watch", "status, --project", "system, --watch",
+                        "system, --project", "plans, --project", "cleanup, --project", "lesson check, --project",
+                        "lesson release, --project"})
+    @DisplayName("an option several verbs share has its German text in every one of them")
+    void sharedOptionsAreGerman(String path, String option) {
+        assertNotEquals(description(context("en_US.UTF-8"), path, option), description(context(), path, option));
+    }
+
+    private static String description(OperatorContext context, String path, String option) {
+        var verb = PmOperator.rootCommandLine(context, new PrintWriter(new StringWriter(), true),
+                            new PrintWriter(new StringWriter(), true));
+        for (var name : path.split(" ")) {
+            verb = verb.getSubcommands().get(name);
+        }
+        return String.join(" ", verb.getCommandSpec().findOption(option).description());
     }
 
     @Test

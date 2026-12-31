@@ -243,6 +243,67 @@ class PrintedAsWrittenTest {
                             () -> assertEquals(offsetOf(phase), offsetOf(otherPhase), out.toString()));
     }
 
+    @Test
+    @DisplayName("questions: a long plan name takes no row but its own past the width")
+    void questionsGiveWayToTheWidth() throws Exception {
+        var plan = Generators.letterStrings(4, 4).next().toLowerCase();
+        var longPlan = Generators.letterStrings(60, 60).next().toLowerCase();
+        serve(Map.of("/api/v1/decisions", """
+                            [{"id":"Q-1","scope":"plan","plan":"%s","title":"%s","asking_phase":"execute"},
+                             {"id":"Q-2","scope":"plan","plan":"%s","title":"%s","asking_phase":"execute"}]
+                            """.formatted(longPlan, word(), plan, word())));
+
+        int code = plainSigns("en", 80, "questions");
+
+        assertAll(
+                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertTrue(lineWith("Q-2").contains("execute"), out.toString()),
+                            () -> assertTrue(lineWith("Q-2").endsWith("reversible"), out.toString()));
+    }
+
+    @Test
+    @DisplayName("epic <id>: a label with an umlaut moves no value beside it")
+    void epicLabels() throws Exception {
+        var epic = "epic-" + word();
+        var source = word();
+        serve(Map.of("/api/v1/epics/" + epic, """
+                            {"epic_id":"%s","project_id":"prj","display_name":"prj","state":"running","auto_start":true,
+                             "overlap_max_files":0,"scope":3,"running":0,"workstreams":[],"sources":["%s"],"landings":7,
+                             "findings":{"new":0,"open":0,"kept":0},"watches":{"new":0,"open":0,"kept":0},"events":[]}
+                            """.formatted(epic, source)));
+
+        int code = plainSigns("de", 0, "epic", epic);
+
+        assertAll(
+                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertEquals(offsetOf(source), offsetBehind("  Abschluesse "), out.toString()),
+                            () -> assertEquals(offsetOf(source), offsetBehind("  Findings "), out.toString()));
+    }
+
+    @Test
+    @DisplayName("projects: a name of wide characters moves no state beside it")
+    void projectNames() throws Exception {
+        var name = word();
+        var wide = "\u65e5\u672c";
+        serve(Map.of("/api/v1/projects", """
+                            {"favourites":[],"recent":[],"all_projects":[
+                              {"project_id":"one","display_name":"%s","readiness":"ready"},
+                              {"project_id":"two","display_name":"%s","readiness":"ready"}]}
+                            """.formatted(name, wide)));
+
+        int code = plainSigns("en", 0, "projects");
+
+        assertAll(
+                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertEquals(stateOffset(name), stateOffset(wide), out.toString()));
+    }
+
+    /** @return the cell at which the state behind the project's name starts */
+    private int stateOffset(String name) {
+        var line = lineWith(name);
+        return TuiLayout.displayWidth(line.substring(0, line.indexOf("ready")));
+    }
+
     private static final String SETTINGS = """
                         {"revision":4,"aspects":[],"language_interface":"de","language_model":"en","documents_mode":"ask",
                          "cleanup_durations":{"plans_after_days":30,"epics_after_days":30,"logs_after_days":30,
