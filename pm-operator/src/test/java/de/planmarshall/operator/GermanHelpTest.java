@@ -29,6 +29,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import picocli.CommandLine;
 
 /**
  * The German help of {@code pm-operator}: the command's description, the standard help options the
@@ -119,7 +120,7 @@ class GermanHelpTest {
 
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"web", "runtime", "epic"})
-    @DisplayName("every option and parameter of the sub-verbs of web, runtime and epic has a German text (R3-m6)")
+    @DisplayName("every option and parameter of web, runtime and epic and of their sub-verbs has a German text (R3-m6)")
     void optionsOfTheSubVerbsAreGerman(String group) {
         var german = PmOperator.rootCommandLine(context(), new PrintWriter(new StringWriter(), true),
                             new PrintWriter(new StringWriter(), true)).getSubcommands().get(group);
@@ -127,19 +128,23 @@ class GermanHelpTest {
                             new PrintWriter(new StringWriter(), true)).getSubcommands().get(group);
 
         var untranslated = new ArrayList<String>();
-        german.getSubcommands().forEach((name, verb) -> {
-            var englishArgs = english.getSubcommands().get(name).getCommandSpec().args();
-            var germanArgs = verb.getCommandSpec().args();
-            for (int index = 0; index < germanArgs.size(); index++) {
-                var arg = germanArgs.get(index);
-                var text = String.join(" ", arg.description());
-                if (!arg.hidden() && text.equals(String.join(" ", englishArgs.get(index).description()))) {
-                    untranslated.add(group + " " + name + " " + arg.paramLabel() + ": " + text);
-                }
-            }
-        });
+        addUntranslated(untranslated, group, german, english);
+        german.getSubcommands().forEach((name, verb) -> addUntranslated(untranslated, group + " " + name, verb,
+                            english.getSubcommands().get(name)));
 
         assertEquals(List.of(), untranslated);
+    }
+
+    private static void addUntranslated(List<String> untranslated, String verb, CommandLine german, CommandLine english) {
+        var englishArgs = english.getCommandSpec().args();
+        var germanArgs = german.getCommandSpec().args();
+        for (int index = 0; index < germanArgs.size(); index++) {
+            var arg = germanArgs.get(index);
+            var text = String.join(" ", arg.description());
+            if (!arg.hidden() && text.equals(String.join(" ", englishArgs.get(index).description()))) {
+                untranslated.add(verb + " " + arg.paramLabel() + ": " + text);
+            }
+        }
     }
 
     @ParameterizedTest(name = "{0} {1}")

@@ -88,7 +88,8 @@ public final class EpicCommand implements Callable<Integer> {
     @Nullable
     String epicId;
 
-    @Option(names = "--tokens", description = "Show the epic's tokens per plan and its own tasks")
+    @Option(names = "--tokens", descriptionKey = "epic.option.tokens",
+                        description = "Show the epic's tokens per plan and its own tasks")
     boolean tokens;
 
     @Option(names = "--json", descriptionKey = "operator.json.option.epic",

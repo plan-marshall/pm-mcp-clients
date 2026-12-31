@@ -74,6 +74,7 @@ import de.planmarshall.operator.tui.TerminalCapability;
 public final class EntryFlow {
 
     static final int DEFAULT_WEB_PORT = 7420;
+    private static final String REASON = "reason";
     /** The two ways in the entry question offers: the web app and here. */
     private static final List<String> WHERE_CHOICES = List.of("w", "h");
     private static final int MAX_PORT = 65_535;
@@ -719,7 +720,7 @@ public final class EntryFlow {
         var address = WebAddress.of(url);
         if (address.isEmpty()) {
             out.println(MessageCatalogue.format(locale, "operator.entry.no_browser",
-                                Map.of("reason", MessageCatalogue.get(locale, "operator.entry.no_web_address"))));
+                                Map.of(REASON, MessageCatalogue.get(locale, "operator.entry.no_web_address"))));
             printWaysIn(out, port, pairing, locale);
             return;
         }
@@ -732,7 +733,7 @@ public final class EntryFlow {
                                 Map.of("code", pairing.code(), "time", pairing.validUntil(context.clock()))));
         } catch (IOException | IllegalArgumentException e) {
             out.println(MessageCatalogue.format(locale, "operator.entry.no_browser",
-                                Map.of("reason", TerminalSanitizer.sanitizeLine(e.getMessage() != null
+                                Map.of(REASON, TerminalSanitizer.sanitizeLine(e.getMessage() != null
                                                     ? e.getMessage() : e.getClass().getSimpleName()))));
             printWaysIn(out, port, pairing, locale);
         }
@@ -896,7 +897,7 @@ public final class EntryFlow {
         } catch (IOException e) {
             var reason = OperatorRefusedException.screenText(e, locale);
             out.println(MessageCatalogue.format(locale, "operator.console.code_failed",
-                                Map.of("reason", TerminalSanitizer.sanitizeLine(reason.isEmpty()
+                                Map.of(REASON, TerminalSanitizer.sanitizeLine(reason.isEmpty()
                                                     ? e.getClass().getSimpleName() : reason))));
             return null;
         }

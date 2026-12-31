@@ -339,8 +339,14 @@ class OperatorGateScopeTest {
         return actVerbs().stream().map(row -> (String[]) row.get()[0])
                             .filter(row -> root.parseArgs(row).asCommandLineList().getLast().getCommandSpec().optionsMap()
                                                 .containsKey("--project"))
+                            .filter(row -> !hasOnlyTheMachineLevel(row))
                             .flatMap(row -> Stream.of(".", "?").map(project -> withProject(row, project)))
                             .map(row -> Arguments.of((Object) row));
+    }
+
+    /** Whether the verb takes {@code --project} only to refuse it: such a line is wrong before any check. */
+    private static boolean hasOnlyTheMachineLevel(String[] row) {
+        return "config".equals(row[0]) && Set.of("harnesses", "credentials").contains(row[1]);
     }
 
     private static String[] withProject(String[] row, String project) {
@@ -491,14 +497,14 @@ class OperatorGateScopeTest {
     @ParameterizedTest
     @ValueSource(strings = {"plan --json add --project .", "epic --json add --project ?",
                         "reports --json --project . read R-1"})
-    @DisplayName("a refusal before the project is resolved is one JSON document beside the --json of the act's parent")
-    void refusalBeforeTheProjectIsJson(String line) {
+    @DisplayName("a --json beside an act is refused as one JSON document before the operator checks and the project")
+    void refusalBeforeTheProjectIsJson(String line) throws Exception {
         var result = run(true, line.split(" "));
 
         assertAll(
-                            () -> assertEquals(OperatorGate.EXIT_OPERATOR_CHECKS, result.code(), result.err()),
-                            () -> assertTrue(JsonTree.parse(result.err()).toString().contains("operator_checks"),
-                                                result.err()),
+                            () -> assertEquals(CommandLine.ExitCode.USAGE, result.code(), result.err()),
+                            () -> assertEquals("refused",
+                                                JsonTree.string(JsonTree.asObject(JsonTree.parse(result.err())), "error")),
                             () -> assertEquals(List.of(), server.requests()));
     }
 
