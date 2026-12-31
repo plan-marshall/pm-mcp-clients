@@ -91,7 +91,7 @@ public final class AcceptEditCommand implements Callable<Integer> {
     /**
      * The verb without its scope form is a usage error.
      *
-     * @return {@link CommandLine.ExitCode#USAGE}
+     * @return {@link picocli.CommandLine.ExitCode#USAGE}
      */
     @Override
     public Integer call() {
