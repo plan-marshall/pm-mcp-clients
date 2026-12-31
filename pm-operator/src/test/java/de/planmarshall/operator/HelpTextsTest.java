@@ -143,6 +143,26 @@ class HelpTextsTest {
         assertEquals(List.of(), bare);
     }
 
+    @ParameterizedTest(name = "{0} {1}")
+    @CsvSource({"status, --watch", "status, --project", "plans, --project", "system, --project", "cleanup, --project",
+                        "recipe run, --project", "recipe run, --issue", "recipe run, --copy", "recipe run, --move",
+                        "recipe run, --entry", "lesson check, --project", "lesson release, --project"})
+    @DisplayName("an option several verbs share is described by what it takes or does, never by its name in other words")
+    void sharedOptionsSayWhatTheyTake(String path, String option) {
+        var text = description(verbs().stream().filter(verb -> verb.path().equals("pm-operator " + path)).findFirst().orElseThrow()
+                            .commandLine().getCommandSpec().findOption(option));
+        var expected = switch (option) {
+            case "--project" -> "as `projects` shows it; . for the one of this folder, ? to choose";
+            case "--watch" -> "until Ctrl+C";
+            case "--issue" -> "as URL or number; repeat the option for several";
+            case "--copy" -> "Excludes --move";
+            case "--move" -> "Excludes --copy";
+            default -> "instead of starting a new one";
+        };
+
+        assertTrue(text.contains(expected), text);
+    }
+
     @ParameterizedTest(name = "config {0}")
     @ValueSource(strings = {"harnesses", "credentials"})
     @DisplayName("an aspect with the machine level only offers no --project in its help, and still reads it to refuse it")
