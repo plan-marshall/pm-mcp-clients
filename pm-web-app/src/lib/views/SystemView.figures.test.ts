@@ -286,6 +286,69 @@ describe('the figures of the system view', () => {
       expect(read).not.toHaveBeenCalledWith(expect.anything(), 'docs');
     });
 
+    it('keeps the remembered choice when the list of projects cannot be read (review)', async () => {
+      window.localStorage.setItem(
+        'pm_system_filters',
+        JSON.stringify({ window: 'hour', groupBy: 'model', perProject: true }),
+      );
+      vi.spyOn(apiClient, 'getProjectExplorer').mockRejectedValue(new Error('HTTP 503'));
+      await show();
+
+      // No project can be asked for, so no choice is offered and no project's lines are drawn.
+      expect(screen.queryByRole('radiogroup', { name: 'Projects' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('group', { name: 'pm-mcp-clients' })).not.toBeInTheDocument();
+      // The work is shown together for now; what the operator chose is not overwritten.
+      expect(JSON.parse(window.localStorage.getItem('pm_system_filters') ?? '{}')).toMatchObject({
+        perProject: true,
+      });
+    });
+
+    it('reads the list of projects again with the choice, so a project that started work since is shown (review)', async () => {
+      const explorer = vi.mocked(apiClient.getProjectExplorer);
+      const first = await explorer();
+      explorer.mockClear();
+      explorer.mockResolvedValueOnce({ ...first, all_projects: first.all_projects.slice(0, 1) });
+      explorer.mockResolvedValue(first);
+      await show();
+      const choice = await screen.findByRole('radiogroup', { name: 'Projects' });
+
+      await fireEvent.click(within(choice).getByRole('radio', { name: 'Per project' }));
+
+      expect(await screen.findByRole('group', { name: 'pm-mcp-core' })).toBeInTheDocument();
+    });
+
+    it('starts no second round of reads per project while one is still running (review)', async () => {
+      const whole = snapshotOf();
+      const pending: Array<(snapshot: SystemSnapshot) => void> = [];
+      const read = vi
+        .spyOn(apiClient, 'getSystemSnapshot')
+        .mockImplementation((_window, project) =>
+          project
+            ? new Promise<SystemSnapshot>((resolve) => {
+                pending.push(resolve);
+              })
+            : Promise.resolve(whole),
+        );
+      render(SystemView);
+      const choice = await screen.findByRole('radiogroup', { name: 'Projects' });
+      await fireEvent.click(within(choice).getByRole('radio', { name: 'Per project' }));
+      await waitFor(() => expect(pending).toHaveLength(2));
+      const perProject = (): number => read.mock.calls.filter((call) => call[1]).length;
+
+      // The runtime sends changed figures up to once a second.
+      eventHandler?.('system.metrics', {});
+      eventHandler?.('system.metrics', {});
+      eventHandler?.('system.metrics', {});
+      await waitFor(() =>
+        expect(read.mock.calls.filter((call) => !call[1]).length).toBeGreaterThan(3),
+      );
+
+      expect(perProject()).toBe(2);
+      // Once the round is answered, one more follows for the events that came meanwhile.
+      pending.splice(0).forEach((resolve) => resolve(whole));
+      await waitFor(() => expect(perProject()).toBe(4));
+    });
+
     it('remembers the choice with the view', async () => {
       await show();
       const choice = await screen.findByRole('radiogroup', { name: 'Projects' });
@@ -348,6 +411,32 @@ describe('the figures of the system view', () => {
       expect(await screen.findByText('Reading the figures…')).toBeInTheDocument();
       // The figures stay where they are while it reads.
       expect(screen.getByRole('heading', { level: 2, name: 'Runtime' })).toBeInTheDocument();
+      answer(snapshotOf());
+      await waitFor(() => {
+        expect(screen.queryByText('Reading the figures…')).not.toBeInTheDocument();
+      });
+    });
+
+    it('keeps saying that it reads when a quiet read ends before the one the operator asked for (review)', async () => {
+      let answer: (snapshot: SystemSnapshot) => void = () => {};
+      const read = vi.spyOn(apiClient, 'getSystemSnapshot').mockResolvedValueOnce(snapshotOf());
+      render(SystemView);
+      await screen.findByRole('heading', { level: 2, name: 'Runtime' });
+      read.mockReturnValueOnce(
+        new Promise<SystemSnapshot>((resolve) => {
+          answer = resolve;
+        }),
+      );
+      await fireEvent.click(screen.getByRole('button', { name: 'Refresh system view' }));
+      await screen.findByText('Reading the figures…');
+      read.mockResolvedValue(snapshotOf());
+      const before = read.mock.calls.length;
+
+      eventHandler?.('system.metrics', {});
+      await waitFor(() => expect(read.mock.calls.length).toBe(before + 1));
+      await Promise.resolve();
+
+      expect(screen.getByText('Reading the figures…')).toBeInTheDocument();
       answer(snapshotOf());
       await waitFor(() => {
         expect(screen.queryByText('Reading the figures…')).not.toBeInTheDocument();
@@ -474,6 +563,43 @@ describe('the figures of the system view', () => {
       const fetch = await screen.findByTestId('upgrade-step-fetch');
       expect(fetch).toHaveTextContent('wird geholt');
       expect(screen.getByTestId('upgrade-step-verify')).toHaveTextContent('wird geprüft');
+    });
+  });
+
+  describe('a worker that waits for a usage limit (Settle first, UC-SYS-2)', () => {
+    it.each([
+      ['en', 'waits for the usage limit of claude, until'],
+      ['de', 'wartet auf das Nutzungslimit von claude, bis'],
+    ] as const)('says so with the time the limit resets (%s)', async (locale, words) => {
+      useCatalogue(locale);
+      const snapshot = snapshotOf();
+      snapshot.workers = [
+        {
+          role: 'implementer',
+          harness: 'claude',
+          model: 'sonnet-4.5',
+          state: 'idle',
+          current_plan_title: null,
+          usage_limit: { harness: 'claude', resets_at: '2026-10-16T18:00:00Z', text: 'resets 6pm' },
+        },
+      ];
+      vi.spyOn(apiClient, 'getSystemSnapshot').mockResolvedValue(snapshot);
+
+      render(SystemView);
+
+      const row = (await screen.findByText('implementer')).closest('tr') as HTMLElement;
+      expect(row).toHaveTextContent(words);
+      // The reset is an instant, written in the form of the language, never the harness's own words.
+      expect(row).toHaveTextContent(/\d{1,2}[:.]\d{2}/);
+      expect(row).not.toHaveTextContent('resets 6pm');
+    });
+  });
+
+  describe('the head of the page (WR2-231)', () => {
+    it('leaves room between the name of the page and the line below it', () => {
+      const titles = ruleOf(stylesheetOf(VIEW), '.system-header__titles');
+      expect(titles).toContain('flex-direction: column');
+      expect(titles).toMatch(/gap:\s*var\(--space-2\)/);
     });
   });
 

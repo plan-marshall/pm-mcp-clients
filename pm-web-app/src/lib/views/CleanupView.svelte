@@ -62,6 +62,12 @@
   /** Whether a decision on the job is on its way, so a second press sends nothing. */
   let isDeciding = false;
 
+  /** Whether kept items are being let go, so a second press sends nothing. */
+  let isLettingGo = false;
+
+  /** The jobs this page decided itself: their `cleanup.decided` is no decision taken elsewhere. */
+  const ownDecisions = new Set<string>();
+
   /** Ends the view's subscription to the runtime's events. */
   let unsubscribeEvents: (() => void) | null = null;
 
@@ -72,8 +78,16 @@
     }
     void loadData();
     // A card names its project by its mark, and only the read carries a mark.
-    unsubscribeEvents = apiClient.subscribeEvents((event) => {
-      if (changesIdentityMark(event)) void readMarksAgain();
+    unsubscribeEvents = apiClient.subscribeEvents((event, data) => {
+      if (changesIdentityMark(event)) {
+        void readMarksAgain();
+      } else if (event === 'cleanup.decided') {
+        followDecision(data);
+      } else if (event === 'cleanup.done' && !isDeleting && !isLoading) {
+        // The end of a delete, here or elsewhere: the job and the kept list are read again. The
+        // page's own delete reads them itself when its answer arrives.
+        void loadData();
+      }
     });
   });
 
@@ -233,7 +247,11 @@
   /** The items of the job that are listed and not checked. */
   let uncheckedItems = $derived(allItems.filter((item) => uncheckedIds[item.id]));
 
-  /** Whether nothing that is listed is checked, which is when _Delete_ refuses. */
+  /**
+   * Whether nothing that is listed is checked, which is when _Delete_ refuses. The route takes the
+   * ids of the unchecked items only, so a row the page has not loaded cannot be unchecked: with
+   * every listed row unchecked the act is refused, also where the job holds more.
+   */
   let isNothingChecked = $derived(allItems.length > 0 && uncheckedItems.length === allItems.length);
 
   let previewItem = $derived.by<CleanupItemEntry | null>(() => {
@@ -535,9 +553,11 @@
     const what = deleteWhat;
     isDeleting = true;
     actionError = '';
+    const jobId = job.job_id;
+    ownDecisions.add(jobId);
     try {
       const excluded = Object.keys(uncheckedIds);
-      const res = await apiClient.executeCleanup(job.job_id, excluded);
+      const res = await apiClient.executeCleanup(jobId, excluded);
       actionSuccess = $t('system.cleanup.deleted', {
         what,
         size: formatBytes(res.freed_bytes, $currentLocale),
@@ -557,6 +577,7 @@
       }));
       void loadData();
     } catch (err: unknown) {
+      ownDecisions.delete(jobId);
       actionError = actFailureText(err, $t('system.cleanup.failed'));
     } finally {
       isDeleting = false;
@@ -579,20 +600,49 @@
     leaveForSystem();
   }
 
+  /**
+   * Follows `cleanup.decided`: a job another client decided while this page shows it is closed
+   * here, and the page says what was decided. The event carries the decision alone, so the line
+   * names nobody (`cleanup.adoc#several`).
+   *
+   * @param data the event's payload: the job's id and the decision
+   */
+  function followDecision(data: unknown): void {
+    const payload = (data ?? {}) as { job_id?: unknown; decision?: unknown };
+    const jobId = typeof payload.job_id === 'string' ? payload.job_id : '';
+    if (isDestroyed || !job || !jobId || jobId !== job.job_id) return;
+    // The event of the page's own decision arrives too; its own result is already said.
+    if (ownDecisions.has(jobId)) return;
+    actionError = '';
+    actionSuccess = $t('system.cleanup.decided_elsewhere', {
+      decision: typeof payload.decision === 'string' ? payload.decision : '',
+    });
+    // The question about a delete is about a job that is closed.
+    isDeleteModalOpen = false;
+    clearRememberedSelection();
+    void loadData();
+  }
+
   async function handleRemind() {
     if (!job || isDeciding) return;
     isDeciding = true;
     actionError = '';
     const days = remindDays;
+    const jobId = job.job_id;
+    ownDecisions.add(jobId);
     try {
-      const answer = await apiClient.remindCleanup(job.job_id);
+      const answer = await apiClient.remindCleanup(jobId);
       // The runtime names the day; one that does not is asked again after the days in force.
       const comesBack =
         answer.remind_at ??
         (days === null ? undefined : new Date(Date.now() + days * 86_400_000).toISOString());
-      actionSuccess = $t('system.cleanup.reminded', { date: dayText(comesBack) });
+      // Without a day and without the days in force the sentence names no day.
+      actionSuccess = comesBack
+        ? $t('system.cleanup.reminded', { date: dayText(comesBack) })
+        : $t('system.cleanup.reminded_undated');
       closeDecidedJob();
     } catch (err: unknown) {
+      ownDecisions.delete(jobId);
       actionError = actFailureText(err, $t('system.cleanup.postpone_failed'));
     } finally {
       isDeciding = false;
@@ -603,12 +653,20 @@
     if (!job || isDeciding) return;
     isDeciding = true;
     actionError = '';
-    const count = allItems.length;
+    // The rows are counted only where they are the whole job: a client never counts the rows it
+    // has loaded as the job (`cleanup.adoc#summary`).
+    const count = partialParts.length === 0 ? allItems.length : null;
+    const jobId = job.job_id;
+    ownDecisions.add(jobId);
     try {
-      await apiClient.ignoreCleanup(job.job_id);
-      actionSuccess = $t('system.cleanup.ignored', { count });
+      await apiClient.ignoreCleanup(jobId);
+      actionSuccess =
+        count === null
+          ? $t('system.cleanup.ignored_all')
+          : $t('system.cleanup.ignored', { count });
       closeDecidedJob();
     } catch (err: unknown) {
+      ownDecisions.delete(jobId);
       actionError = actFailureText(err, $t('system.cleanup.ignore_failed'));
     } finally {
       isDeciding = false;
@@ -627,16 +685,23 @@
    */
   async function letKeptGo(all = false) {
     isLetAllGoOpen = false;
+    if (isLettingGo) return;
+    isLettingGo = true;
     try {
       actionError = '';
       const gone = all ? keptItems.length : selectedKept.length;
-      // The request carries the list as the operator leaves it: what is no longer in it is let go.
-      const stays = keptItems
-        .filter((kept) => !selectedKeptIds[kept.item_id])
-        .map((kept) => kept.item_id);
-      const res = all
-        ? await apiClient.releaseKeptCleanup([], true)
-        : await apiClient.releaseKeptCleanup(stays, false);
+      let res: { released_count?: number } | undefined;
+      if (all) {
+        res = await apiClient.releaseKeptCleanup([], true);
+      } else {
+        // The request carries the list as the operator leaves it: what is no longer in it is let
+        // go. The list is read right before, so an item another client kept meanwhile stays.
+        const fresh = await apiClient.getKeptCleanup();
+        const stays = fresh.items
+          .filter((kept) => !selectedKeptIds[kept.item_id])
+          .map((kept) => kept.item_id);
+        res = await apiClient.releaseKeptCleanup(stays, false);
+      }
       actionSuccess = $t('system.cleanup.kept.released', {
         count: typeof res?.released_count === 'number' ? res.released_count : gone,
       });
@@ -645,6 +710,8 @@
       void loadData();
     } catch (err: unknown) {
       actionError = actFailureText(err, $t('system.cleanup.release_failed'));
+    } finally {
+      isLettingGo = false;
     }
   }
 
@@ -684,7 +751,7 @@
     persistSelection();
   }
 
-  /** Unchecks every item of the job, so _Delete_ refuses until one is checked again. */
+  /** Unchecks every item the page lists, so _Delete_ refuses until one is checked again. */
   function uncheckAllItems(): void {
     const copy: Record<string, boolean> = {};
     for (const item of allItems) {

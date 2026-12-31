@@ -25,6 +25,7 @@ import {
   retryRuntime,
   RECONNECT_INTERVAL_MS,
   stopRuntimeRecovery,
+  lifecycleFieldsOf,
 } from '../lib/stores/runtime';
 import { heldFigure, holdFigure } from '../lib/stores/heldFigure';
 import { attentionStore, resetAttention } from '../lib/stores/attention';
@@ -364,6 +365,40 @@ describe('the app shell', () => {
     const banner = screen.getByTestId('draining-banner');
     expect(within(banner).queryByRole('button', { name: 'Keep it running' })).toBeNull();
     expect(within(banner).getByRole('button', { name: 'Stop now' })).toBeInTheDocument();
+  });
+
+  it('offers no Keep it running where the status says the drain cannot be withdrawn (review)', async () => {
+    // A page loaded during the drain of a signal got no event: only the status says it.
+    await renderDraining({ drain_remaining_count: 1, can_withdraw: false });
+
+    const banner = screen.getByTestId('draining-banner');
+    expect(within(banner).queryByRole('button', { name: 'Keep it running' })).toBeNull();
+    expect(within(banner).getByRole('button', { name: 'Stop now' })).toBeInTheDocument();
+  });
+
+  it('offers no Keep it running where the event says the drain cannot be withdrawn (review)', async () => {
+    await renderDraining({ drain_remaining_count: 1 });
+
+    handleRuntimeEvent('runtime.draining', { asked_by: 'operator', withdrawable: false, then: 'exit' });
+
+    await waitFor(() => expect(screen.getByTestId('draining-asked')).toBeInTheDocument());
+    expect(
+      within(screen.getByTestId('draining-banner')).queryByRole('button', { name: 'Keep it running' }),
+    ).toBeNull();
+  });
+
+  it('no longer says that a stop was withdrawn once a read finds the runtime draining again (review)', async () => {
+    await renderDraining({ drain_remaining_count: 1 });
+    handleRuntimeEvent('runtime.drain_withdrawn', {});
+    await screen.findByTestId('drain-withdrawn');
+
+    // A later drain whose event was lost with the stream, read from the status, and its end.
+    runtimeStore.update((s) => ({ ...s, ...lifecycleFieldsOf({ ...STATUS, lifecycle_state: 'draining' }) }));
+    await waitFor(() => expect(screen.queryByTestId('drain-withdrawn')).toBeNull());
+    runtimeStore.update((s) => ({ ...s, ...lifecycleFieldsOf({ ...STATUS, lifecycle_state: 'running' }) }));
+
+    await waitFor(() => expect(screen.queryByTestId('draining-banner')).toBeNull());
+    expect(screen.queryByTestId('drain-withdrawn')).toBeNull();
   });
 
   it('offers Keep it running, under the name of the design, for a drain asked in a client (WR2-238)', async () => {

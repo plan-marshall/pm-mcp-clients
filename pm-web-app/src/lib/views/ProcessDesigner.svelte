@@ -575,10 +575,10 @@
   /** The composed process as the shared rail: every node planned. */
   /**
    * The composed process the band draws: the result's own where the unit was checked against a
-   * project, else the one of the project chosen in the band.
+   * project or no project can be chosen, else the one of the project chosen in the band.
    */
   let shownComposed = $derived<ProcessTree | null>(
-    resultProject ? (result?.composed ?? null) : previewComposed,
+    resultProject || !previewProject ? (result?.composed ?? null) : previewComposed,
   );
   /** The project the drawn process was composed for, named in its title. */
   let shownComposedProject = $derived(resultProject ?? previewProject);
@@ -1048,6 +1048,7 @@
     retireComparison();
     invalidateValidation();
     editorSession += 1;
+    chosenFileName = '';
     unitName = '';
     unitKind = 'subworkflow';
     text = '';
@@ -1106,6 +1107,7 @@
       unit.levels[0];
     openedLevel = level?.level ?? unit.level_in_force ?? null;
     copiedDraft = false;
+    chosenFileName = '';
     unitName = unit.name;
     unitKind = unit.frontmatter?.type || 'subworkflow';
     text = level?.text ?? '';
@@ -1149,6 +1151,7 @@
     editorSession += 1;
     openedLevel = 'default';
     copiedDraft = true;
+    chosenFileName = '';
     unitName = unit.name;
     unitKind = unit.frontmatter?.type || 'subworkflow';
     text = defaultLevel.text;
@@ -1474,6 +1477,7 @@
     invalidateValidation();
     retireComparison();
     editorSession += 1;
+    chosenFileName = '';
     placeMessage = '';
     placeStage = 'idle';
     unitName = name;
@@ -1523,7 +1527,10 @@
     try {
       const content = await file.text();
       if (destroyed) return;
-      guardDraft(() => openIntakeText(content));
+      guardDraft(() => {
+        openIntakeText(content);
+        chosenFileName = file.name;
+      });
     } catch {
       if (!destroyed) intakeError = $t('designer.input.read_failed');
     } finally {
@@ -2391,29 +2398,28 @@
         digest: placed.digest ?? '',
       });
       placeStage = 'done';
-      if (text === submittedText) {
+      // Where the target is another scope than the open one, the designer follows to it only
+      // with that scope's units: a head naming the project above the machine's list would let
+      // Remove… ask for the wrong scope. Without them the draft stays the old scope's draft.
+      const otherScope = (submittedTarget ?? null) !== (projectId ?? null);
+      const followed =
+        !otherScope || (text === submittedText && (await followPlacedScope(submittedTarget)));
+      if (destroyed) return;
+      if (followed && text === submittedText && session === editorSession) {
         dirty = false;
         touched = false;
         clearDraft();
         digest = placed.digest ?? submittedDigest ?? digest;
-        // The text on screen is now the copy at the target: the head names that level, and where
-        // the target is another scope than the open one, the designer follows to it, so "the
+        // The text on screen is now the copy at the target: the head names that level, so "the
         // project's copy" is said of the project it was placed in.
         openedLevel = submittedTarget ? 'project' : 'machine';
         copiedDraft = false;
         unitName = submittedUnitName;
         appliedRouteUnitId = submittedUnitName;
         appliedRouteLevel = designerLevelOfWireLevel(openedLevel);
-        if ((submittedTarget ?? null) !== (projectId ?? null)) {
-          projectAdoptionToken += 1;
-          projectId = submittedTarget;
-          projectSelectValue = submittedTarget ?? '';
-          loadedProjectId = submittedTarget;
-          appliedRouteProjectId = submittedTarget;
-        }
         replaceDesignerRoute(projectId, appliedRouteUnitId, appliedRouteLevel, 'replace');
       }
-      if (projectId === loadedProjectId) {
+      if (!otherScope && projectId === loadedProjectId) {
         try {
           // Refresh the installed units of the scope still on screen, without superseding a
           // scope adoption that may now be pending.
@@ -2574,6 +2580,54 @@
   }
 
   /**
+   * Moves the designer to the scope a unit was placed in, once that scope's units are read: the
+   * list, the blocks, the head and the address change together, or not at all.
+   *
+   * @param target the project the unit was placed in, `null` for this machine
+   * @returns whether the designer now stands in that scope
+   */
+  async function followPlacedScope(target: string | null): Promise<boolean> {
+    const generation = ++loadGeneration;
+    const adoption = ++projectAdoptionToken;
+    const session = editorSession;
+    let unitList: WorkflowUnit[];
+    let catalogueData: typeof catalogue;
+    let projectData: Awaited<ReturnType<typeof apiClient.getProjectExplorer>> | null;
+    try {
+      [unitList, catalogueData, projectData] = await Promise.all([
+        apiClient.getWorkflows(target),
+        apiClient.getWorkflowCatalogue(target),
+        apiClient.getProjectExplorer().catch(() => null),
+      ]);
+    } catch {
+      return false;
+    }
+    if (
+      destroyed ||
+      generation !== loadGeneration ||
+      adoption !== projectAdoptionToken ||
+      session !== editorSession
+    ) {
+      return false;
+    }
+    units = Array.isArray(unitList) ? unitList : [];
+    catalogue = catalogueData;
+    if (projectData) {
+      projects = projectData.all_projects.map((project) => ({
+        project_id: project.project_id,
+        display_name: project.display_name,
+      }));
+      projectsKnown = true;
+    }
+    selectedBlock = null;
+    projectId = target;
+    projectSelectValue = target ?? '';
+    loadedProjectId = target;
+    appliedRouteProjectId = target;
+    return true;
+  }
+
+  /**
    * Shows the scope as it is after a removal, without opening another unit by itself: the list is
    * read again; the editor changes only where it held the removed copy unchanged, and then shows
    * the same unit at the level that took over, or nothing where no level is left. A changed draft
@@ -2583,32 +2637,45 @@
    */
   async function refreshAfterRemoval(removed: WorkflowUnit): Promise<void> {
     const wasOpen = removed.name === unitName;
-    let refreshed = false;
+    const session = editorSession;
+    const scope = projectId;
+    let outcome: 'read' | 'superseded' | 'failed';
     try {
-      refreshed = await fetchAll();
+      outcome = (await fetchAll()) ? 'read' : 'superseded';
     } catch {
       // The removal happened; a failed refresh leaves the list as it was read before.
+      outcome = 'failed';
     }
     if (destroyed || !wasOpen) return;
+    // A newer load owns the list. Where it also opened another unit or scope, the editor is its
+    // own; where the editor still holds the removed copy, what is left of the unit is known from
+    // the removal itself, as it is after a failed read.
+    if (session !== editorSession || scope !== projectId) return;
+    const removedLevel = scope ? 'project' : 'machine';
+    const remaining = removed.levels.filter((entry) => entry.level !== removedLevel);
+    const left =
+      outcome === 'read'
+        ? (units.find((unit) => unit.name === removed.name) ?? null)
+        : remaining.length > 0
+          ? {
+              ...removed,
+              levels: remaining,
+              level_in_force:
+                LEVEL_ORDER.find((level) => remaining.some((entry) => entry.level === level)) ??
+                removed.level_in_force,
+            }
+          : null;
     if (dirty) {
-      // The draft no longer replaces a copy: its placing creates one.
+      // The draft stays the operator's, but the copy it was opened from is gone: its placing
+      // creates one, and the head names the level in force now, or none where no level is left.
       digest = null;
+      openedLevel = left?.level_in_force ?? null;
+      copiedDraft = left !== null;
+      appliedRouteLevel = null;
+      replaceDesignerRoute(projectId, appliedRouteUnitId, appliedRouteLevel, 'replace');
+      if (!isPhone) saveDraft();
       return;
     }
-    const removedLevel = projectId ? 'project' : 'machine';
-    const left = refreshed
-      ? (units.find((unit) => unit.name === removed.name) ?? null)
-      : removed.levels.some((entry) => entry.level !== removedLevel)
-        ? {
-            ...removed,
-            levels: removed.levels.filter((entry) => entry.level !== removedLevel),
-            level_in_force:
-              LEVEL_ORDER.find(
-                (level) =>
-                  level !== removedLevel && removed.levels.some((entry) => entry.level === level),
-              ) ?? removed.level_in_force,
-          }
-        : null;
     if (left) openUnit(left);
     else clearForEmptyScope();
   }
@@ -4441,7 +4508,10 @@
       grid-template-rows: minmax(0, 1fr);
     }
 
-    :global(.designer__panel-open) {
+    /* The opener is a button of the app, whose own `display` is one class and its scope: the
+       pane's head beside the opener's class outweighs it, so the opener is gone where the panel
+       stands beside the text. */
+    .designer__text-head :global(.designer__panel-open) {
       display: none;
     }
   }

@@ -1241,10 +1241,10 @@ describe('SystemView component', () => {
 
       render(SystemView);
 
-      await waitFor(() =>
-        expect(JSON.parse(localStorage.getItem('pm_system_filters') ?? '{}').perProject).toBe(false),
-      );
+      await screen.findByRole('button', { name: /^3 running/ });
       expect(fetchSpy).toHaveBeenLastCalledWith('hour');
+      // What the operator chose stays remembered for the next read that succeeds.
+      expect(JSON.parse(localStorage.getItem('pm_system_filters') ?? '{}').perProject).toBe(true);
       // Without the list no project can be asked for: the work is shown together.
       expect(screen.getByRole('button', { name: /^3 running/ })).toBeInTheDocument();
     });

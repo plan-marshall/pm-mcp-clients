@@ -83,6 +83,15 @@ const epic: WorkflowUnit = {
 
 const units: WorkflowUnit[] = [finalize, recipe, epic];
 
+/** The compiled default of the finalize unit, which differs from the machine's copy by one line. */
+const defaultText = finalizeText.replace('name: Finalize', 'name: Finalize (default)');
+/** The finalize unit once the machine's copy is removed: the compiled default is in force. */
+const finalizeAtDefault: WorkflowUnit = {
+  ...finalize,
+  level_in_force: 'default',
+  levels: [{ level: 'default', text: defaultText, revision: 1, digest: 'sha256:pf6-d1' }],
+};
+
 /**
  * @param projectId the project the process was composed for
  * @returns a composed process of one planned phase
@@ -583,9 +592,6 @@ describe('ProcessDesigner: placing names its target and its effect (WR2-249, WR2
   it('names the level it compares with in the right German case where the target has no copy', async () => {
     currentLocale.set('de');
     messagesStore.set(loadMessages('de'));
-    vi.spyOn(apiClient, 'getWorkflows').mockImplementation(async (project) =>
-      project === 'api-sheriff' ? units : units,
-    );
     render(ProcessDesigner);
     await opened();
     await editOneLine();
@@ -704,22 +710,123 @@ describe('ProcessDesigner: removing says what follows and that it happened (WR2-
     expect(screen.queryByTestId('unit-row-my-recipe')).toBeNull();
   });
 
-  it('keeps the open unit when another unit is removed', async () => {
+  it('keeps the open unit when another unit is removed, also where it is not the first of the list', async () => {
     const list = vi.spyOn(apiClient, 'getWorkflows').mockResolvedValue(units);
     render(ProcessDesigner);
     await opened();
-    await fireEvent.click(screen.getByTestId('unit-menu-my-recipe'));
-    await fireEvent.click(await screen.findByTestId('action-unit-remove-my-recipe'));
-    list.mockResolvedValue([finalize, epic]);
+    await fireEvent.click(screen.getByTestId('unit-open-my-recipe'));
+    await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(recipeText));
+    await fireEvent.click(screen.getByTestId('unit-menu-phase-6-finalize'));
+    await fireEvent.click(await screen.findByTestId('action-unit-remove-phase-6-finalize'));
+    list.mockResolvedValue([finalizeAtDefault, recipe, epic]);
 
     await screen.findByTestId('confirm-dialog');
     await fireEvent.click(screen.getByTestId('confirm-dialog-confirm'));
 
     expect(await screen.findByTestId('designer-notice')).toHaveTextContent(
-      "Removed: this machine's copy of my-recipe.",
+      "Removed: this machine's copy of phase-6-finalize.",
     );
+    // The first unit of the list is not opened in place of the one the operator reads.
+    expect(screen.getByTestId('workflow-text')).toHaveValue(recipeText);
+    expect(screen.getByTestId('designer-unit')).toHaveTextContent('my-recipe');
+  });
+
+  it('opens the level that takes over when the copy of the open unit is removed', async () => {
+    const list = vi.spyOn(apiClient, 'getWorkflows').mockResolvedValue(units);
+    render(ProcessDesigner);
+    await opened();
+    expect(screen.getByTestId('designer-head-level')).toHaveTextContent("this machine's copy");
+    await fireEvent.click(screen.getByTestId('unit-menu-phase-6-finalize'));
+    await fireEvent.click(await screen.findByTestId('action-unit-remove-phase-6-finalize'));
+    list.mockResolvedValue([finalizeAtDefault, recipe, epic]);
+
+    const dialog = await screen.findByTestId('confirm-dialog');
+    expect(dialog).toHaveTextContent('Then in force: the compiled default.');
+    await fireEvent.click(screen.getByTestId('confirm-dialog-confirm'));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('designer-head-level')).toHaveTextContent('the compiled default'),
+    );
+    expect(screen.getByTestId('workflow-text')).toHaveValue(defaultText);
+    expect(screen.getByTestId('designer-unit')).toHaveTextContent('phase-6-finalize');
+  });
+
+  it('keeps a changed draft across the removal of its copy, and the head names what is in force then', async () => {
+    const list = vi.spyOn(apiClient, 'getWorkflows').mockResolvedValue(units);
+    render(ProcessDesigner);
+    await opened();
+    const draft = `${finalizeText}\nstate kept\n`;
+    await fireEvent.input(screen.getByTestId('workflow-text'), { target: { value: draft } });
+    await fireEvent.click(screen.getByTestId('unit-menu-phase-6-finalize'));
+    await fireEvent.click(await screen.findByTestId('action-unit-remove-phase-6-finalize'));
+    list.mockResolvedValue([finalizeAtDefault, recipe, epic]);
+    await screen.findByTestId('confirm-dialog');
+    await fireEvent.click(screen.getByTestId('confirm-dialog-confirm'));
+
+    await screen.findByTestId('designer-notice');
+    const kept = (screen.getByTestId('workflow-text') as HTMLTextAreaElement).value;
+    expect(kept).toContain('state kept');
+    // The machine's copy is gone: the head does not go on naming it.
+    await waitFor(() =>
+      expect(screen.getByTestId('designer-head-level')).toHaveTextContent('the compiled default'),
+    );
+    expect(screen.getByTestId('workflow-text')).not.toHaveAttribute('readonly');
+  });
+
+  it('names no level in the head of a changed draft whose only copy was removed', async () => {
+    const list = vi.spyOn(apiClient, 'getWorkflows').mockResolvedValue(units);
+    render(ProcessDesigner);
+    await opened();
+    await fireEvent.click(screen.getByTestId('unit-open-my-recipe'));
+    await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(recipeText));
+    await fireEvent.input(screen.getByTestId('workflow-text'), {
+      target: { value: `${recipeText}\nstate kept\n` },
+    });
+    await fireEvent.click(screen.getByTestId('unit-menu-my-recipe'));
+    await fireEvent.click(await screen.findByTestId('action-unit-remove-my-recipe'));
+    list.mockResolvedValue([finalize, epic]);
+    await screen.findByTestId('confirm-dialog');
+    await fireEvent.click(screen.getByTestId('confirm-dialog-confirm'));
+
+    await screen.findByTestId('designer-notice');
+    expect((screen.getByTestId('workflow-text') as HTMLTextAreaElement).value).toContain(
+      'state kept',
+    );
+    await waitFor(() => expect(screen.queryByTestId('designer-head-level')).toBeNull());
+  });
+
+  it('leaves the editor to the scope chosen while the list was read again after a removal', async () => {
+    let answerOld: (value: WorkflowUnit[]) => void = () => {};
+    const list = vi.spyOn(apiClient, 'getWorkflows').mockResolvedValue(units);
+    render(ProcessDesigner);
+    await opened();
+    await fireEvent.click(screen.getByTestId('unit-open-my-recipe'));
+    await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(recipeText));
+    await fireEvent.click(screen.getByTestId('unit-menu-my-recipe'));
+    await fireEvent.click(await screen.findByTestId('action-unit-remove-my-recipe'));
+    await screen.findByTestId('confirm-dialog');
+    // The machine's list is read again after the removal and answers late; the project's answers.
+    list.mockImplementation((project) =>
+      project
+        ? Promise.resolve([finalize, epic])
+        : new Promise<WorkflowUnit[]>((resolve) => {
+            answerOld = resolve;
+          }),
+    );
+    const callsBefore = list.mock.calls.length;
+    await fireEvent.click(screen.getByTestId('confirm-dialog-confirm'));
+    await waitFor(() => expect(list.mock.calls.length).toBe(callsBefore + 1));
+
+    await fireEvent.change(screen.getByTestId('project-select'), {
+      target: { value: 'pm-mcp-clients' },
+    });
+    await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
+
+    answerOld([finalize, epic]);
+    await screen.findByTestId('designer-notice');
+    // The late answer of the scope that was left neither empties nor replaces the editor.
     expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText);
-    await waitFor(() => expect(screen.queryByTestId('unit-row-my-recipe')).toBeNull());
+    expect(screen.getByTestId('designer-unit')).toHaveTextContent('phase-6-finalize');
   });
 });
 
@@ -845,5 +952,104 @@ describe('ProcessDesigner: the drawer of units on the phone (WR2-376, WR2-261)',
   it('takes the whole width, without a band between its head and its list', () => {
     const phone = blockOf(designerSheet, '@media (max-width: 767px)');
     expect(blockOf(phone, '.designer__panel--drawer-open')).toMatch(/inline-size:\s*100%/);
+  });
+});
+
+describe('ProcessDesigner: what the review of deliverables 5 and 6 found', () => {
+  it('hides the opener of the units where the panel stands beside the text, against the button’s own display', () => {
+    const wide = designerSheet.slice(
+      designerSheet.indexOf('@container designer (min-width: 64rem)'),
+    );
+    const hiding = /([^{}]*designer__panel-open\)?[^{}]*)\{\s*display:\s*none;/.exec(wide);
+    expect(hiding).not.toBeNull();
+    // `.btn` of the button is one class and its scope (0,2,0): the hiding rule needs a scoped
+    // class of the designer beside the global one (0,3,0), never `!important`.
+    const selector = (hiding as RegExpExecArray)[1].trim();
+    expect(selector).toMatch(/^\.designer__[a-z-]+ :global\(\.designer__panel-open\)$/);
+    expect(wide).not.toMatch(/designer__panel-open[^}]*!important/);
+    const buttonSheet = stylesheetOf(path.resolve(__dirname, '../components/Button.svelte'));
+    expect(blockOf(buttonSheet, '.btn ')).toMatch(/display:\s*inline-flex/);
+    // Where the panel is a drawer nothing hides its opener.
+    const drawer = designerSheet.slice(
+      designerSheet.indexOf('@container designer (max-width: 63.99rem)'),
+      designerSheet.indexOf('@container designer (min-width: 64rem)'),
+    );
+    expect(drawer).not.toContain('designer__panel-open');
+  });
+
+  it('draws the composed process the validation returned where no project can be chosen', async () => {
+    vi.spyOn(apiClient, 'getProjectExplorer').mockResolvedValue(explorerOf([]));
+    render(ProcessDesigner);
+    await opened();
+    await validated();
+    await fireEvent.click(screen.getByTestId('validation-toggle'));
+    await fireEvent.click(screen.getByTestId('preview-button'));
+
+    const preview = await screen.findByTestId('composed-preview');
+    expect(within(preview).getByTestId('preview-node-phase-1-init-machine')).toBeInTheDocument();
+    expect(preview).toHaveTextContent("If a plan started now in this machine's projects");
+    expect(screen.queryByTestId('preview-project')).toBeNull();
+    expect(screen.queryByTestId('preview-failed')).toBeNull();
+  });
+
+  it('stays in the scope whose units it shows when the units of the placed target cannot be read', async () => {
+    let placedNow = false;
+    vi.spyOn(apiClient, 'getWorkflows').mockImplementation((project) =>
+      placedNow && project ? Promise.reject(new Error('network_offline')) : Promise.resolve(units),
+    );
+    vi.spyOn(apiClient, 'placeWorkflowUnit').mockImplementation(async () => {
+      placedNow = true;
+      return {
+        unit: 'phase-6-finalize',
+        target: 'api-sheriff',
+        status: 'landed',
+        steps: ['written', 'committed', 'landed'],
+        author: 'Oliver Wolff',
+        digest: 'sha256:placed',
+      };
+    });
+    render(ProcessDesigner);
+    await opened();
+    await editOneLine();
+    await openPlace();
+    await chooseTarget(/API-Sheriff/);
+    await fireEvent.click(screen.getByTestId('place-compare'));
+    await fireEvent.click(await screen.findByTestId('place-confirm'));
+
+    expect(await screen.findByTestId('designer-place-done')).toHaveTextContent(
+      'Placed in API-Sheriff: Finalize by Oliver Wolff',
+    );
+    await fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByTestId('place-dialog')).toBeNull());
+    // The list is still the machine's: the head and the scope say so, and Remove… asks for it.
+    expect(screen.getByTestId('designer-head-level')).toHaveTextContent("this machine's copy");
+    expect(screen.getByTestId('designer-checked')).toHaveTextContent(
+      "checked against this machine's projects",
+    );
+    expect(screen.getByTestId('project-select')).toHaveValue('');
+    await fireEvent.click(screen.getByTestId('unit-menu-my-recipe'));
+    await fireEvent.click(await screen.findByTestId('action-unit-remove-my-recipe'));
+    expect(
+      within(await screen.findByTestId('confirm-dialog')).getByRole('heading'),
+    ).toHaveTextContent("Remove this machine's copy of my-recipe?");
+  });
+
+  it('forgets the name of the chosen file when another input takes its place', async () => {
+    render(ProcessDesigner);
+    await opened();
+    await fireEvent.click(screen.getByRole('radio', { name: 'Upload a file' }));
+    const input = screen.getByTestId('designer-file-input');
+    const file = {
+      name: 'broken.pmwf',
+      size: 12,
+      text: () => Promise.resolve('state lonely\n'),
+    } as unknown as File;
+    Object.defineProperty(input, 'files', { value: [file], configurable: true });
+    await fireEvent.change(input);
+    expect(await screen.findByTestId('designer-file-name')).toHaveTextContent('broken.pmwf');
+
+    await fireEvent.click(screen.getByTestId('unit-open-my-recipe'));
+    await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(recipeText));
+    expect(screen.getByTestId('designer-file-name')).toHaveTextContent('No file chosen');
   });
 });

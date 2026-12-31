@@ -145,9 +145,16 @@ describe('CleanupView component', () => {
   });
 
   it('sets the sentence that nothing is due as text, not as a heading (WR2-231)', async () => {
+    // The answer without a job, as the client's normaliser hands it to the view.
     vi.spyOn(apiClient, 'getCleanupJob').mockResolvedValue({
+      job_id: '',
+      summary: { ...mockJob.summary, plans_count: 0, epics_count: 0, logs_count: 0 },
+      projects: [],
+      kept: [],
+      residue: [],
+      durations: null,
       next_check_at: 'tomorrow 03:00',
-    } as never);
+    });
     vi.spyOn(apiClient, 'getKeptCleanup').mockResolvedValue({ items: [] });
 
     render(CleanupView);
@@ -775,7 +782,7 @@ describe('CleanupView component', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Let all go' }));
     expect(releaseSpy).not.toHaveBeenCalled();
     const dialog = screen.getByRole('dialog');
-    expect(dialog).toHaveTextContent('Give all 2 kept items back to the cleanup?');
+    expect(dialog).toHaveTextContent('Let go of all 2 kept items?');
 
     await fireEvent.click(within(dialog).getByRole('button', { name: 'Let all go' }));
     expect(releaseSpy).toHaveBeenCalledWith([], true);
@@ -946,7 +953,9 @@ describe('CleanupView component', () => {
     render(CleanupView);
     await fireEvent.click(await screen.findByRole('button', { name: 'Ignore' }));
 
-    expect(await screen.findByRole('status')).toHaveTextContent('3 items are kept for good');
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Nothing was deleted. Everything of the job is kept for good; under Kept for good you can let it go.',
+    );
     await waitFor(() =>
       expect(screen.queryByRole('button', { name: /^Delete/ })).not.toBeInTheDocument(),
     );
@@ -1185,6 +1194,158 @@ describe('CleanupView component', () => {
     expect(
       await screen.findByRole('button', { name: 'Ask me again in 5 days' }),
     ).toBeInTheDocument();
+  });
+
+  it('closes a job another client decided and says what was decided, naming nobody (WC-149)', async () => {
+    vi.useFakeTimers();
+    const read = vi
+      .spyOn(apiClient, 'getCleanupJob')
+      .mockResolvedValueOnce(mockJob)
+      .mockResolvedValue(noJob);
+    vi.spyOn(apiClient, 'getKeptCleanup').mockResolvedValue({ items: mockKeptItems });
+    render(CleanupView);
+    await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Ignore' })).toBeTruthy());
+    await fireEvent.click(screen.getByRole('button', { name: /^Delete 12 plans/ }));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+
+    // A decision on another job changes nothing here.
+    eventHandler?.('cleanup.decided', { job_id: 'cln-0001', decision: 'ignore' });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(screen.queryByRole('status')).toBeNull();
+
+    eventHandler?.('cleanup.decided', { job_id: 'cln-0007', decision: 'delete' });
+    await vi.waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent(
+        'This cleanup was decided elsewhere: deleted.',
+      ),
+    );
+    await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() => expect(screen.queryByRole('button', { name: 'Ignore' })).toBeNull());
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    // Nobody decided here: the page does not leave by itself.
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(get(runtimeStore).currentRoute).toBe('cleanup');
+    vi.useRealTimers();
+  });
+
+  it('does not call its own decision one taken elsewhere when its event arrives', async () => {
+    vi.spyOn(apiClient, 'getCleanupJob').mockResolvedValueOnce(mockJob).mockResolvedValue(noJob);
+    vi.spyOn(apiClient, 'getKeptCleanup').mockResolvedValue({ items: mockKeptItems });
+    vi.spyOn(apiClient, 'ignoreCleanup').mockImplementation(async () => {
+      // The event of the page's own decision arrives before the answer, and once more after it.
+      eventHandler?.('cleanup.decided', { job_id: 'cln-0007', decision: 'ignore' });
+    });
+
+    render(CleanupView);
+    await fireEvent.click(await screen.findByRole('button', { name: 'Ignore' }));
+
+    const notice = await screen.findByRole('status');
+    expect(notice).toHaveTextContent('kept for good');
+    eventHandler?.('cleanup.decided', { job_id: 'cln-0007', decision: 'ignore' });
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Ignore' })).toBeNull());
+    expect(screen.getByRole('status')).toHaveTextContent('kept for good');
+    expect(screen.getByRole('status')).not.toHaveTextContent('elsewhere');
+  });
+
+  it('reads the job and the kept list again when a cleanup is done', async () => {
+    const job = vi.spyOn(apiClient, 'getCleanupJob').mockResolvedValue(mockJob);
+    const kept = vi.spyOn(apiClient, 'getKeptCleanup').mockResolvedValue({ items: mockKeptItems });
+    render(CleanupView);
+    await waitFor(() => expect(screen.getByText('fix-relay')).toBeInTheDocument());
+
+    job.mockResolvedValue(noJob);
+    eventHandler?.('cleanup.done', { job_id: 'cln-0007', deleted: 3, failed: 0, kept: 2 });
+
+    await waitFor(() => expect(job).toHaveBeenCalledTimes(2));
+    expect(kept).toHaveBeenCalledTimes(2);
+    await waitFor(() => expect(screen.queryByText('fix-relay')).toBeNull());
+  });
+
+  it('says a reminder without a day in a sentence of its own, with no gap', async () => {
+    vi.spyOn(apiClient, 'getCleanupJob')
+      .mockResolvedValueOnce({ ...mockJob, durations: null })
+      .mockResolvedValue(noJob);
+    vi.spyOn(apiClient, 'getKeptCleanup').mockResolvedValue({ items: [] });
+    vi.spyOn(apiClient, 'remindCleanup').mockResolvedValue({});
+
+    render(CleanupView);
+    await fireEvent.click(await screen.findByRole('button', { name: 'Ask me again later' }));
+
+    const notice = await screen.findByRole('status');
+    expect(notice).toHaveTextContent('Nothing was deleted. The same items come back later.');
+    expect(notice.textContent).not.toMatch(/\s\./);
+  });
+
+  it('sends one request when Let go is pressed twice', async () => {
+    vi.spyOn(apiClient, 'getCleanupJob').mockResolvedValue(mockJob);
+    vi.spyOn(apiClient, 'getKeptCleanup').mockResolvedValue({ items: mockKeptItems });
+    const put = vi
+      .spyOn(apiClient, 'releaseKeptCleanup')
+      .mockReturnValue(new Promise<{ released_count: number }>(() => {}));
+
+    render(CleanupView);
+    await fireEvent.click(await screen.findByRole('tab', { name: /Kept for good/ }));
+    const kept = document.getElementById('cleanup-kept') as HTMLElement;
+    await fireEvent.click(within(kept).getAllByRole('checkbox')[0]);
+    const act = screen.getByRole('button', { name: 'Let go of 1 selected' });
+    await fireEvent.click(act);
+    await fireEvent.click(act);
+    await waitFor(() => expect(put).toHaveBeenCalled());
+    await fireEvent.click(act);
+
+    expect(put).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps what another client kept meanwhile when the selected items are let go', async () => {
+    vi.spyOn(apiClient, 'getCleanupJob').mockResolvedValue(mockJob);
+    const list = vi.spyOn(apiClient, 'getKeptCleanup').mockResolvedValue({ items: mockKeptItems });
+    const put = vi.spyOn(apiClient, 'releaseKeptCleanup').mockResolvedValue({ released_count: 1 });
+
+    render(CleanupView);
+    await fireEvent.click(await screen.findByRole('tab', { name: /Kept for good/ }));
+    const kept = document.getElementById('cleanup-kept') as HTMLElement;
+    await fireEvent.click(within(kept).getAllByRole('checkbox')[0]);
+    // Another client keeps one more item before the press.
+    list.mockResolvedValue({
+      items: [
+        ...mockKeptItems,
+        { item_id: 'kept-3', kind: 'plan', title: 'docs-typo', why: 'ignore', kept_at: '', who: '' },
+      ],
+    });
+    await fireEvent.click(screen.getByRole('button', { name: 'Let go of 1 selected' }));
+
+    await waitFor(() => expect(put).toHaveBeenCalledWith(['kept-2', 'kept-3'], false));
+  });
+
+  it('counts what Ignore keeps only where the page lists the whole job', async () => {
+    vi.spyOn(apiClient, 'getCleanupJob')
+      .mockResolvedValueOnce({
+        ...mockJob,
+        summary: { ...mockJob.summary, plans_count: 1, epics_count: 0 },
+      })
+      .mockResolvedValue(noJob);
+    vi.spyOn(apiClient, 'getKeptCleanup').mockResolvedValue({ items: mockKeptItems });
+    vi.spyOn(apiClient, 'ignoreCleanup').mockResolvedValue();
+
+    render(CleanupView);
+    await fireEvent.click(await screen.findByRole('button', { name: 'Ignore' }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent('3 items are kept for good');
+  });
+
+  it('asks before all kept items go in German with the word of letting go', async () => {
+    useCatalogue('de');
+    vi.spyOn(apiClient, 'getCleanupJob').mockResolvedValue(mockJob);
+    vi.spyOn(apiClient, 'getKeptCleanup').mockResolvedValue({ items: mockKeptItems });
+
+    render(CleanupView);
+    await fireEvent.click(await screen.findByRole('tab', { name: /Dauerhaft behalten/ }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Lass alle los' }));
+
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).toHaveTextContent('Alle 2 behaltenen Einträge loslassen?');
+    expect(dialog).not.toHaveTextContent('freigeben');
   });
 
   it('offers the way back to the system view, which the delete flow came from', async () => {

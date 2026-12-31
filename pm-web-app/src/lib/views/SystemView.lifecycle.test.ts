@@ -285,6 +285,93 @@ describe('acting on the runtime from the system view', () => {
     });
   });
 
+  describe('the answer to an own stop that an event overtook (review)', () => {
+    it('leaves the runtime stopped when it stopped before the request was answered', async () => {
+      let answer: () => void = () => {};
+      vi.spyOn(apiClient, 'stopRuntime').mockReturnValue(
+        new Promise((resolve) => {
+          answer = () => resolve({ lifecycle_state: 'stopped' } as never);
+        }),
+      );
+      vi.spyOn(apiClient, 'getStatus').mockResolvedValue({ ...STATUS, lifecycle_state: 'stopped' });
+      vi.spyOn(apiClient, 'getSystemSnapshot').mockResolvedValue({
+        ...SNAPSHOT,
+        work: { plans_by_state: {}, epics_by_state: {}, tasks_running: 0, tasks_queued: 0 },
+        workers: [],
+        jobs: {},
+      });
+      render(SystemView);
+      await openAct('Stop…');
+      await fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
+
+      // Nothing ran, so the runtime stopped at once: its event is here before the answer.
+      handleRuntimeEvent('runtime.stopping', { then: 'exit' });
+      answer();
+
+      await waitFor(() =>
+        expect(screen.queryByTestId('lifecycle-confirm')).not.toBeInTheDocument(),
+      );
+      expect(get(runtimeStore).isStopped).toBe(true);
+      expect(get(runtimeStore).isDraining).toBe(false);
+    });
+
+    it('keeps the count and the items of a restart when runtime.draining arrives before the answer', async () => {
+      let answer: () => void = () => {};
+      vi.spyOn(apiClient, 'stopRuntime').mockReturnValue(
+        new Promise((resolve) => {
+          answer = () => resolve({ lifecycle_state: 'draining' } as never);
+        }),
+      );
+      const draining = {
+        ...STATUS,
+        lifecycle_state: 'draining',
+        drain_remaining_items: ['build of fix-relay'],
+      };
+      let serve: (status: StatusResponse) => void = () => {};
+      vi.spyOn(apiClient, 'getStatus')
+        .mockReturnValueOnce(
+          new Promise<StatusResponse>((resolve) => {
+            serve = resolve;
+          }),
+        )
+        .mockResolvedValue(draining);
+      render(SystemView);
+      await openAct('Restart…');
+      await fireEvent.click(screen.getByRole('button', { name: 'Restart when done' }));
+
+      handleRuntimeEvent('runtime.draining', {
+        asked_by: 'operator',
+        withdrawable: true,
+        then: 'restart',
+      });
+      answer();
+      await waitFor(() =>
+        expect(screen.queryByTestId('lifecycle-confirm')).not.toBeInTheDocument(),
+      );
+      serve(draining);
+
+      await waitFor(() =>
+        expect(get(runtimeStore).drainInfo?.items).toEqual(['build of fix-relay']),
+      );
+    });
+
+    it('keeps the steps of an upgrade whose request is not answered yet when the stream resets', async () => {
+      vi.spyOn(apiClient, 'getStatus').mockResolvedValue(STATUS);
+      vi.spyOn(apiClient, 'upgradeRuntime').mockReturnValue(new Promise(() => {}));
+      render(SystemView);
+      await fireEvent.click(await screen.findByRole('button', { name: 'Upgrade…' }));
+      await fireEvent.click(await screen.findByRole('button', { name: 'Upgrade when done' }));
+      const status = vi.mocked(apiClient.getStatus);
+      const before = status.mock.calls.length;
+
+      eventHandler?.('reset', {});
+
+      // The runtime has not said yet that it upgrades: nothing it answers now ends the progress.
+      await waitFor(() => expect(apiClient.getSystemSnapshot).toHaveBeenCalled());
+      expect(status.mock.calls.length).toBe(before);
+    });
+  });
+
   describe('a reset of the stream (handed over)', () => {
     it('reads the figures again', async () => {
       const read = vi.spyOn(apiClient, 'getSystemSnapshot').mockResolvedValue(SNAPSHOT);

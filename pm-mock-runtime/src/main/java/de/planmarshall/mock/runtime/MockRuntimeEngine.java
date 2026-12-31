@@ -461,6 +461,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private static final String KEY_PROJECT_IDS = "project_ids";
     private static final String KEY_DELETED = "deleted";
     private static final String KEY_TITLE = "title";
+    private static final String KEY_LOCK_SINCE = "since";
     private static final String KEY_PHASE = "phase";
     private static final String KEY_ACTIVITY = "activity";
     private static final String PHASE_EXECUTE = "execute";
@@ -13843,9 +13844,11 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 "locks_held", 3,
                 // Mock-only: the holders of the locks, which the specification of the runtime does not name yet.
                 "locks", List.of(
-                        Map.of("kind", "plan", "title", CONST_FIX_RELAY, "project", CONST_PM_MCP_CLIENTS, "since", "today 13:58"),
-                        Map.of("kind", "epic", "title", "relay-hardening", "project", CONST_PM_MCP_CLIENTS, "since", "today 12:10"),
-                        Map.of("kind", "workspace", "title", "pm-mcp-core", "since", "today 13:40"))
+                        Map.of(KEY_KIND, CLEANUP_KIND_PLAN, KEY_TITLE, CONST_FIX_RELAY, KEY_PROJECT, CONST_PM_MCP_CLIENTS,
+                                KEY_LOCK_SINCE, "today 13:58"),
+                        Map.of(KEY_KIND, CLEANUP_KIND_EPIC, KEY_TITLE, CONST_RELAY_HARDENING, KEY_PROJECT, CONST_PM_MCP_CLIENTS,
+                                KEY_LOCK_SINCE, "today 12:10"),
+                        Map.of(KEY_KIND, "workspace", KEY_TITLE, CONST_PM_MCP_CORE, KEY_LOCK_SINCE, "today 13:40"))
         );
 
         List<ModelMetric> models;

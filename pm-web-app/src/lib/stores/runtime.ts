@@ -164,6 +164,11 @@ export interface RuntimeState {
     askedBy?: DrainAsker;
     /** What still runs, where the runtime names the items; the count is then its length. */
     items?: string[];
+    /**
+     * `false` where the runtime says that the drain cannot be withdrawn (a signal's, the service
+     * manager's): the status says it to a page that got no event, the event to one that did.
+     */
+    canWithdraw?: boolean;
   } | null;
   /**
    * Whether the last drain ended because its stop was withdrawn: the frame says so where the line
@@ -1107,17 +1112,25 @@ export function replaceAddress(address: Address): void {
  */
 export function lifecycleFieldsOf(
   status: StatusResponse,
-): Pick<RuntimeState, 'isDraining' | 'drainInfo' | 'isStopped'> {
+): Pick<RuntimeState, 'isDraining' | 'drainInfo' | 'isStopped'> &
+  Partial<Pick<RuntimeState, 'stopWithdrawn'>> {
   // The daemon's own status resource writes the lifecycle under `state`; the mock and the tests
   // use `lifecycle_state`. Both are read, the daemon's first.
   const lifecycle = status.state ?? status.lifecycle_state;
   const draining = lifecycle === 'draining';
+  const stopped = lifecycle === 'stopped';
   return {
     isDraining: draining,
     drainInfo: draining
-      ? drainInfoOf(status.drain_remaining_items, status.drain_remaining_count)
+      ? {
+          ...drainInfoOf(status.drain_remaining_items, status.drain_remaining_count),
+          ...(status.can_withdraw === false ? { canWithdraw: false } : {}),
+        }
       : null,
-    isStopped: lifecycle === 'stopped',
+    isStopped: stopped,
+    // A runtime that drains or is stopped again has left the withdrawn stop behind; one that runs
+    // says nothing about it, so the sentence stays.
+    ...(draining || stopped ? { stopWithdrawn: false } : {}),
   };
 }
 
@@ -2021,42 +2034,68 @@ async function readLifecycleAgain(): Promise<void> {
 }
 
 /**
- * Follows a stop this client asked for, once the runtime accepted it.
+ * Follows a stop or a restart this client asked for, once the runtime accepted it.
  *
  * The event `runtime.draining` can arrive before the answer; its read of what the drain waits for
  * is then older than the answer and dropped. So the answer reads it itself, and the line never
- * stays without its count and items.
+ * stays without its count and items. An event that arrived while the request was pending is newer
+ * than the answer, as a runtime with nothing to wait for stops at once: the state it set stays.
  *
  * @param when whether the runtime drains first or stops now
+ * @param then whether the runtime exits or has its successor started
+ * @param epochAsked the lifecycle epoch read before the request was sent
  */
-export function followOwnStop(when: 'drain' | 'now'): void {
+export function followOwnStop(
+  when: 'drain' | 'now',
+  then: 'exit' | 'restart',
+  epochAsked: number,
+): void {
+  const superseded = epochAsked !== lifecycleEpoch;
   const epoch = advanceLifecycleEpoch();
   if (when === 'now') {
-    runtimeStore.update((s) => ({ ...s, isDraining: false, drainInfo: null, isStopped: true }));
+    // A restart has its successor started: the runtime is not stopped (as `runtime.stopping`).
+    if (!superseded && then === 'exit') {
+      runtimeStore.update((s) => ({
+        ...s,
+        isDraining: false,
+        drainInfo: null,
+        stopWithdrawn: false,
+        isStopped: true,
+      }));
+    }
     return;
   }
-  runtimeStore.update((s) => ({
-    ...s,
-    isDraining: true,
-    isStopped: false,
-    stopWithdrawn: false,
-    drainInfo: { ...s.drainInfo, askedBy: 'operator' },
-  }));
-  void readWhatTheDrainWaitsFor(epoch);
+  if (!superseded) {
+    runtimeStore.update((s) => ({
+      ...s,
+      isDraining: true,
+      isStopped: false,
+      stopWithdrawn: false,
+      drainInfo: { ...s.drainInfo, askedBy: 'operator' },
+    }));
+  }
+  if (get(runtimeStore).isDraining) void readWhatTheDrainWaitsFor(epoch);
 }
 
 /** The runtime's lifecycle: a drain, a withdrawn drain, a restart, or a stop. */
 function handleLifecycleEvent(event: string, data: unknown): void {
   const epoch = advanceLifecycleEpoch();
   if (event === 'runtime.draining') {
-    const { asked_by } = (data ?? {}) as { asked_by?: string };
+    const { asked_by, withdrawable } = (data ?? {}) as {
+      asked_by?: string;
+      withdrawable?: boolean;
+    };
     const askedBy = DRAIN_ASKERS.find((asker) => asker === asked_by);
     runtimeStore.update((s) => ({
       ...s,
       isDraining: true,
       isStopped: false,
       stopWithdrawn: false,
-      drainInfo: { ...s.drainInfo, askedBy },
+      drainInfo: {
+        ...s.drainInfo,
+        askedBy,
+        canWithdraw: withdrawable === false ? false : undefined,
+      },
     }));
     void readWhatTheDrainWaitsFor(epoch);
   } else if (event === 'runtime.drain_withdrawn') {

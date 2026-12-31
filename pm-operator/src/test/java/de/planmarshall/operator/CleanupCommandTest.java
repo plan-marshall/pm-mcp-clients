@@ -770,7 +770,7 @@ class CleanupCommandTest {
 
         assertAll(
                             () -> assertEquals(0, refused),
-                            () -> assertTrue(refusedOutput.contains("Give all 2 kept items back to the cleanup?"), refusedOutput),
+                            () -> assertTrue(refusedOutput.contains("Let go of all 2 kept items?"), refusedOutput),
                             () -> assertFalse(refusedOutput.contains("go back"), refusedOutput),
                             () -> assertEquals(0, accepted),
                             () -> assertEquals(1, puts.get()),
@@ -1217,7 +1217,7 @@ class CleanupCommandTest {
                             () -> assertEquals(0, byId, err.toString()),
                             () -> assertEquals(List.of(JsonTree.write(Map.of("item_ids", List.of("token-usage"))),
                                                 JsonTree.write(Map.of("item_ids", List.of("old-sandbox")))), List.copyOf(sent)),
-                            () -> assertTrue(TestText.plain(out.toString()).contains("✓ 1 item goes back"), out.toString())
+                            () -> assertTrue(TestText.plain(out.toString()).contains("✓ 1 item is no longer kept"), out.toString())
         );
     }
 

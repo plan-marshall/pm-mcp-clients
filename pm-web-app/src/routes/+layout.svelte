@@ -64,7 +64,9 @@
       .filter(
         (act) =>
           act.id !== 'withdraw_stop' ||
-          (drainAskedBy !== 'signal' && drainAskedBy !== 'service_manager'),
+          (drainAskedBy !== 'signal' &&
+            drainAskedBy !== 'service_manager' &&
+            $runtimeStore.drainInfo?.canWithdraw !== false),
       )
       .map((act) => ({
         id: act.id,
@@ -227,6 +229,7 @@
           ...s,
           isDraining: false,
           drainInfo: null,
+          stopWithdrawn: false,
           isStopped,
         }));
       }

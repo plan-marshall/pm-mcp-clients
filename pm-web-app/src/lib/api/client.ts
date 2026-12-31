@@ -55,6 +55,8 @@ export interface StatusResponse {
   /** The lifecycle, as the mock and the tests write it. */
   lifecycle_state?: string;
   draining_by?: string;
+  /** `false` while a drain cannot be withdrawn: a signal's or the service manager's. */
+  can_withdraw?: boolean;
   drain_remaining_count?: number;
   drain_remaining_items?: string[];
   machine?: {
@@ -1686,6 +1688,11 @@ export interface WorkerMetric {
   model: string;
   state: string;
   current_plan_title?: string | null;
+  /**
+   * The usage limit the worker's harness waits on, with the instant it resets; absent while it
+   * waits on none. The text is the harness's own and is not shown.
+   */
+  usage_limit?: { harness: string; resets_at: string; text?: string } | null;
 }
 
 export interface ModelMetric {

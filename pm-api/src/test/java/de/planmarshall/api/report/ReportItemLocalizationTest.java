@@ -196,24 +196,25 @@ class ReportItemLocalizationTest {
         var project = "project-" + Generators.letterStrings(4, 8).next();
         var plan = "plan-" + Generators.letterStrings(4, 8).next();
         var fallback = "subject-" + Generators.letterStrings(4, 8).next();
+        var question = "Q-" + Generators.integers(1, 999).next();
         var noDevice = item(project, ReportKind.DECISION_CLOSED_ELSEWHERE, fallback,
-                Map.of("id", "Q-1", "item", plan, "how", "answered", "channel", "web"),
+                Map.of("id", question, "item", plan, "how", "answered", "channel", "web"),
                 NOW.minus(Duration.ofDays(3)), null, null, null);
         var blankDevice = item(project, ReportKind.DECISION_CLOSED_ELSEWHERE, fallback,
-                Map.of("id", "Q-1", "item", plan, "how", "answered", "channel", "cli", "device", " "),
+                Map.of("id", question, "item", plan, "how", "answered", "channel", "cli", "device", " "),
                 NOW.minus(Duration.ofDays(3)), null, null, null);
         var withdrawn = item(project, ReportKind.DECISION_CLOSED_ELSEWHERE, fallback,
-                Map.of("id", "Q-1", "item", plan, "how", "withdrawn"),
+                Map.of("id", question, "item", plan, "how", "withdrawn"),
                 NOW.minus(Duration.ofDays(3)), null, null, null);
 
         assertAll(
-                () -> assertEquals("Q-1 of " + plan + " was answered in the web app",
+                () -> assertEquals(question + " of " + plan + " was answered in the web app",
                         noDevice.localizedSubject("en")),
-                () -> assertEquals("Q-1 von " + plan + " wurde \u00fcber die Web-App beantwortet",
+                () -> assertEquals(question + " von " + plan + " wurde \u00fcber die Web-App beantwortet",
                         noDevice.localizedSubject("de")),
-                () -> assertEquals("Q-1 of " + plan + " was answered in the console",
+                () -> assertEquals(question + " of " + plan + " was answered in the console",
                         blankDevice.localizedSubject("en")),
-                () -> assertEquals("Q-1 of " + plan + " was withdrawn by a revision",
+                () -> assertEquals(question + " of " + plan + " was withdrawn by a revision",
                         withdrawn.localizedSubject("en")));
     }
 
@@ -222,22 +223,26 @@ class ReportItemLocalizationTest {
     void localizedSubjectCountsWhatACleanupCanDelete() {
         var project = "project-" + Generators.letterStrings(4, 8).next();
         var fallback = "subject-" + Generators.letterStrings(4, 8).next();
+        // From two on every count takes the plural, which is the form the expectation writes.
+        int plans = Generators.integers(2, 99).next();
+        int epics = Generators.integers(2, 99).next();
+        int logs = Generators.integers(2, 99).next();
         var counted = item(project, ReportKind.SYSTEM_CLEANUP_DUE, fallback,
-                Map.of("plans", 12, "epics", 2, "logs", 40), NOW.minus(Duration.ofDays(3)), null, null, null);
+                Map.of("plans", plans, "epics", epics, "logs", logs), NOW.minus(Duration.ofDays(3)), null, null, null);
         var logsOnly = item(project, ReportKind.SYSTEM_CLEANUP_DUE, fallback,
                 Map.of("plans", 0, "logs", 1), NOW.minus(Duration.ofDays(3)), null, null, null);
         var served = item(project, ReportKind.SYSTEM_CLEANUP_DUE, fallback,
-                Map.of("what", "3 plans"), NOW.minus(Duration.ofDays(3)), null, null, null);
+                Map.of("what", plans + " plans"), NOW.minus(Duration.ofDays(3)), null, null, null);
         var uncounted = item(project, ReportKind.SYSTEM_CLEANUP_DUE, fallback,
                 Map.of(), NOW.minus(Duration.ofDays(3)), null, null, null);
 
         assertAll(
-                () -> assertEquals("12 plans \u00b7 2 epics \u00b7 40 logs can be deleted",
+                () -> assertEquals(plans + " plans \u00b7 " + epics + " epics \u00b7 " + logs + " logs can be deleted",
                         counted.localizedSubject("en")),
-                () -> assertEquals("L\u00f6schbar: 12 Pl\u00e4ne \u00b7 2 Epics \u00b7 40 Protokolle",
+                () -> assertEquals("L\u00f6schbar: " + plans + " Pl\u00e4ne \u00b7 " + epics + " Epics \u00b7 " + logs + " Protokolle",
                         counted.localizedSubject("de")),
                 () -> assertEquals("1 log can be deleted", logsOnly.localizedSubject("en")),
-                () -> assertEquals("3 plans can be deleted", served.localizedSubject("en")),
+                () -> assertEquals(plans + " plans can be deleted", served.localizedSubject("en")),
                 () -> assertEquals(fallback, uncounted.localizedSubject("en")));
     }
 

@@ -3,7 +3,7 @@
  *
  * The runtime serves a report's subject in one language. The client writes it from the report's
  * kind and its values (`subject_params`) with the catalogue text `report.subject.<kind>`, so the
- * list reads in the language the operator chose (reports.adoc, The Subject). The served subject
+ * list reads in the language the operator chose (reports.adoc, What a Report Shows). The served subject
  * stays where the catalogue has no text for the kind or a value is missing, also the value that
  * chooses the wording of a text (`{result, select, …}`, `{plans, plural, …}`): the client never
  * writes a guess the report did not make. `ReportItem.localizedSubject` of the contract does the

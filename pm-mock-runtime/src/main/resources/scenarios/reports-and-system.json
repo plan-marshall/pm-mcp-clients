@@ -629,7 +629,12 @@
             "slots_total": 1,
             "queued": 0
           },
-          "locks_held": 3
+          "locks_held": 3,
+          "locks": [
+            { "kind": "plan", "title": "fix-relay", "project": "pm-mcp-clients", "since": "today 13:58" },
+            { "kind": "epic", "title": "relay-hardening", "project": "pm-mcp-clients", "since": "today 12:10" },
+            { "kind": "workspace", "title": "pm-mcp-core", "since": "today 13:40" }
+          ]
         },
         "models": [
           {
@@ -2636,7 +2641,12 @@
                   "slots_total": 1,
                   "queued": 0
                 },
-                "locks_held": 3
+                "locks_held": 3,
+                "locks": [
+                  { "kind": "plan", "title": "fix-relay", "project": "pm-mcp-clients", "since": "today 13:58" },
+                  { "kind": "epic", "title": "relay-hardening", "project": "pm-mcp-clients", "since": "today 12:10" },
+                  { "kind": "workspace", "title": "pm-mcp-core", "since": "today 13:40" }
+                ]
               },
               "models": [
                 {
@@ -2841,7 +2851,12 @@
                   "slots_total": 1,
                   "queued": 0
                 },
-                "locks_held": 3
+                "locks_held": 3,
+                "locks": [
+                  { "kind": "plan", "title": "fix-relay", "project": "pm-mcp-clients", "since": "today 13:58" },
+                  { "kind": "epic", "title": "relay-hardening", "project": "pm-mcp-clients", "since": "today 12:10" },
+                  { "kind": "workspace", "title": "pm-mcp-core", "since": "today 13:40" }
+                ]
               },
               "models": [
                 {
