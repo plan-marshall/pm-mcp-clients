@@ -275,7 +275,7 @@ class ConfigCommandTest {
         int code = execute("config", "show", "--machine", other, Generators.letterStrings(4, 12).next());
 
         assertAll(
-                            () -> assertEquals(1, code, out.toString()),
+                            () -> assertEquals(2, code, out.toString()),
                             () -> assertTrue(err.toString().contains("Name one level: --machine, --project or --plan."),
                                                 err.toString()),
                             () -> assertTrue(targets.stream().noneMatch(target -> target.startsWith("/api/v1/config")),
@@ -299,7 +299,7 @@ class ConfigCommandTest {
         int code = execute(("config " + line).replace("PORT", port).split(" "));
 
         assertAll(
-                            () -> assertEquals(1, code, out.toString()),
+                            () -> assertEquals(2, code, out.toString()),
                             () -> assertTrue(err.toString().contains("Name one level: --machine, --project or --plan."),
                                                 err.toString()),
                             () -> assertEquals(List.of(), targets));
@@ -1127,8 +1127,9 @@ class ConfigCommandTest {
         int code = execute("config", "cleanup", "--plans", "3", "--yes");
 
         assertAll(
-                            () -> assertEquals(1, code, out.toString()),
-                            () -> assertTrue(err.toString().contains("At least 7 days, or never."), err.toString()),
+                            () -> assertEquals(2, code, out.toString()),
+                            () -> assertTrue(err.toString().contains("--plans needs a number of days of at least 7, or never."),
+                                                err.toString()),
                             () -> assertEquals(0, writes.get(), "no duration is written"));
     }
 
@@ -1203,7 +1204,7 @@ class ConfigCommandTest {
             }
         });
 
-        int code = executeWithTyped("k\n", "config", "cleanup", "--project", "pm-mcp-clients", "--plans", "60", "--yes");
+        int code = executeWithTyped("\nk\n", "config", "cleanup", "--project", "pm-mcp-clients", "--plans", "60");
         var text = out.toString();
         assertAll(
                             () -> assertEquals(0, code, text),
@@ -1231,7 +1232,7 @@ class ConfigCommandTest {
             }
         });
 
-        int code = executeWithTyped("\n", "config", "cleanup", "--plans", "60", "--yes");
+        int code = executeWithTyped("\n\n", "config", "cleanup", "--plans", "60");
         var text = out.toString();
         assertAll(
                             () -> assertEquals(0, code, text),
@@ -1265,7 +1266,7 @@ class ConfigCommandTest {
             }
         });
 
-        int code = executeWithTyped("\n", "config", "cleanup", "--plans", "60", "--yes");
+        int code = executeWithTyped("\n\n", "config", "cleanup", "--plans", "60");
 
         var text = out.toString();
         var retry = bodies.size() > 1 ? bodies.get(1).replace("\\\"", "\"") : "";
@@ -1386,8 +1387,9 @@ class ConfigCommandTest {
         int code = execute("config", "cleanup", "--remind", "never", "--yes");
 
         assertAll(
-                            () -> assertEquals(1, code, out.toString()),
-                            () -> assertTrue(err.toString().contains("At least 1 day."), err.toString()),
+                            () -> assertEquals(2, code, out.toString()),
+                            () -> assertTrue(err.toString().contains("--remind needs a number of days of at least 1."),
+                                                err.toString()),
                             () -> assertFalse(err.toString().contains("1 days"), err.toString()),
                             () -> assertFalse(err.toString().contains("or never"), err.toString()));
     }

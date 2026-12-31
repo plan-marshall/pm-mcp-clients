@@ -213,7 +213,7 @@ class HandlerInterruptExitCodeTest {
 
         var code = interruptedAt("Which project?",
                             () -> PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err),
-                                                "plan", "pause", plan, "--project", "?"));
+                                                "plan", "add", "--project", "?"));
 
         assertEquals(StartPrompt.EXIT_INTERRUPTED, code, out.toString());
         assertNoAct(server);

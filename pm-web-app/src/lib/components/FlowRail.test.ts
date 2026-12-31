@@ -102,6 +102,27 @@ describe('FlowRail', () => {
     expect(screen.getByTestId('flow-rail-exits')).toContainElement(exit);
   });
 
+  it('marks the identifiers of a unit as its own words where the rail is told so', () => {
+    render(FlowRail, {
+      props: { nodes: nodes(), label: 'The flow of Finalize', identifiers: true },
+    });
+
+    const node = screen.getByTestId('rail-node-finalize.review');
+    expect(node.querySelector('.flow-rail__label')).toHaveAttribute('data-dsl-token', 'true');
+    expect(node.querySelector('.flow-rail__call-name')).toHaveAttribute('data-dsl-token', 'true');
+    expect(node.querySelector('.flow-rail__outcome')).toHaveAttribute('data-dsl-token', 'true');
+    expect(node.querySelector('.flow-rail__outcome')).toHaveAttribute('data-model-text', 'true');
+    // The accessible name of a call holds the identifier too.
+    expect(node.querySelector('.flow-rail__call')).toHaveAttribute('data-dsl-token', 'true');
+  });
+
+  it('marks no title of a plan as an identifier', () => {
+    render(FlowRail, { props: { nodes: nodes(), label: 'The flow of Finalize' } });
+
+    const node = screen.getByTestId('rail-node-finalize.review');
+    expect(node.querySelector('.flow-rail__label')).not.toHaveAttribute('data-dsl-token');
+  });
+
   it('marks a node with a finding by ✗ and the rule, never colour alone', () => {
     render(FlowRail, { props: { nodes: nodes(), label: 'The flow of Finalize' } });
 

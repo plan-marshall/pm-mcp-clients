@@ -264,10 +264,10 @@ public final class PlanCommand implements Callable<Integer> {
                                 "operator.json.selector_conflict", Map.of()));
         }
         if (conflictingChangesFlag() != null) {
-            return refuse(err, MessageCatalogue.format(locale, "operator.plan.changes.conflict", Map.of()));
+            throw Usage.refuse(spec, locale, "operator.plan.changes.conflict", Map.of());
         }
         if (changesFile != null && changesFile.isBlank()) {
-            return refuse(err, MessageCatalogue.format(locale, "operator.plan.changes.file_blank", Map.of()));
+            throw Usage.refuse(spec, locale, "operator.plan.changes.file_blank", Map.of());
         }
         if (json) {
             return printJson(out);
@@ -1077,7 +1077,7 @@ public final class PlanCommand implements Callable<Integer> {
 
     @Command(name = "add", description = "Starts a plan from its sources.")
     @OperatorVerb
-    static final class AddCommand implements Callable<Integer> {
+    static final class AddCommand implements Callable<Integer>, ChecksItsLine {
         @Spec
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
@@ -1123,7 +1123,13 @@ public final class PlanCommand implements Callable<Integer> {
         }
 
         @Override
+        public void refuseTheLine() {
+            StartDialogue.refuseContradiction(context, spec, copy && move, byOthers, documents);
+        }
+
+        @Override
         public Integer call() throws IOException {
+            refuseTheLine();
             context.gate().verify();
             var answers = new StartAnswers()
                                 .withProject(common.project)
@@ -1173,11 +1179,9 @@ public final class PlanCommand implements Callable<Integer> {
 
         @Override
         public Integer call() throws IOException {
-            if (ActionSupport.contradicts(context, spec, now, afterTask, ActionSupport.FlagPair.NOW_OR_TASK)
-                                || ActionSupport.contradicts(context, spec, now, afterPhase, ActionSupport.FlagPair.NOW_OR_PHASE)
-                                || ActionSupport.contradicts(context, spec, afterTask, afterPhase, ActionSupport.FlagPair.TASK_OR_PHASE)) {
-                return ActionSupport.EXIT_USAGE;
-            }
+            ActionSupport.refuseBoth(context, spec, now, afterTask, ActionSupport.FlagPair.NOW_OR_TASK);
+            ActionSupport.refuseBoth(context, spec, now, afterPhase, ActionSupport.FlagPair.NOW_OR_PHASE);
+            ActionSupport.refuseBoth(context, spec, afterTask, afterPhase, ActionSupport.FlagPair.TASK_OR_PHASE);
             return WorkActionDialogue.verb(context, ActionSupport.prompt(context, spec, noInput), KIND, planId, "pause",
                                 WorkActionDialogue.Answers.pauseAt(point()));
         }
@@ -1849,11 +1853,9 @@ public final class PlanCommand implements Callable<Integer> {
 
         @Override
         public Integer call() throws IOException {
+            ActionSupport.refuseBoth(context, spec, pullRequest.closePr, pullRequest.keepPr,
+                                ActionSupport.FlagPair.PULL_REQUEST);
             context.gate().verify();
-            if (ActionSupport.contradicts(context, spec, pullRequest.closePr, pullRequest.keepPr,
-                                ActionSupport.FlagPair.PULL_REQUEST)) {
-                return ActionSupport.EXIT_USAGE;
-            }
             return HoldDialogue.verb(context, ActionSupport.prompt(context, spec, noInput), planId, holdId, act,
                                 WorkActionDialogue.Answers.ending(reason,
                                                     WorkActionDialogue.Answers.ofFlags(pullRequest.closePr, pullRequest.keepPr), null));
@@ -1879,7 +1881,7 @@ public final class PlanCommand implements Callable<Integer> {
         @Nullable
         String remove;
 
-        @Option(names = "--yes", description = "Apply again although another client changed the value first")
+        @Option(names = {"-y", "--yes"}, description = "Apply again although another client changed the value first")
         boolean yes;
 
         @Option(names = "--no-input", description = "Stop instead of asking on a conflict")
@@ -1891,6 +1893,15 @@ public final class PlanCommand implements Callable<Integer> {
 
         @Override
         public Integer call() throws IOException {
+            if (set != null && remove != null) {
+                // The runtime takes one aspect per write against one revision: two would be no single change.
+                throw Usage.refuse(spec, context.locale(), "operator.plan.settings.set_or_remove", Map.of());
+            }
+            if (set != null && set.indexOf('=') < 0) {
+                // The line itself shows it: a usage error before the operator is checked or the plan read.
+                throw Usage.refuse(spec, context.clientEnvironment().locale(),
+                                    "operator.plan.settings.value_required", Map.of());
+            }
             if (set != null || remove != null) {
                 context.gate().verify();
             }
@@ -1909,13 +1920,6 @@ public final class PlanCommand implements Callable<Integer> {
                 value = null;
             } else {
                 var eq = set.indexOf('=');
-                if (eq < 0) {
-                    var err = spec.commandLine().getErr();
-                    err.println(MessageCatalogue.format(context.clientEnvironment().locale(),
-                                        "operator.plan.settings.value_required", Map.of()));
-                    err.flush();
-                    return 1;
-                }
                 aspect = set.substring(0, eq).trim();
                 value = set.substring(eq + 1).trim();
             }

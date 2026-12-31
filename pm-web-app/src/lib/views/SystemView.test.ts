@@ -48,7 +48,7 @@ describe('SystemView component', () => {
       build_date: '2026-10-02',
       git_commit: 'a1b2c3d',
       uptime_seconds: 22320,
-      uptime_formatted: '6 h 12 min',
+      started_at: 'today 08:14',
       memory_used_bytes: 432013312,
       memory_max_bytes: 1073741824,
       memory_resident_bytes: 713031680,
@@ -343,7 +343,7 @@ describe('SystemView component', () => {
     const todayBtn = screen.getByRole('radio', { name: 'Today' });
     await fireEvent.click(todayBtn);
 
-    expect(fetchSpy).toHaveBeenCalledWith('today', undefined);
+    expect(fetchSpy).toHaveBeenCalledWith('today');
   });
 
   it('opens lifecycle stop modal and calls stopRuntime with drain', async () => {
@@ -499,7 +499,7 @@ describe('SystemView component', () => {
     await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
   });
 
-  it('remembers the window, the grouping, and the project per browser', async () => {
+  it('remembers the window, the grouping, and all or per project per browser', async () => {
     const fetchSpy = vi.spyOn(apiClient, 'getSystemSnapshot').mockResolvedValue(mockSnapshot);
     render(SystemView);
 
@@ -507,42 +507,32 @@ describe('SystemView component', () => {
 
     await fireEvent.click(screen.getByRole('radio', { name: 'Today' }));
     await fireEvent.click(screen.getByRole('radio', { name: 'Per role' }));
-    await fireEvent.change(screen.getByTestId('system-project-filter'), {
-      target: { value: 'pm-mcp-clients' },
-    });
+    await fireEvent.click(await screen.findByRole('radio', { name: 'Per project' }));
 
     const saved = JSON.parse(localStorage.getItem('pm_system_filters') ?? '{}');
     expect(saved).toEqual({
       window: 'today',
       groupBy: 'role',
-      project: 'pm-mcp-clients',
+      perProject: true,
     });
-    expect(fetchSpy).toHaveBeenLastCalledWith('today', 'pm-mcp-clients');
+    // The runtime answers per project: the one project with running work is asked for.
+    await waitFor(() => expect(fetchSpy).toHaveBeenLastCalledWith('today', 'pm-mcp-clients'));
   });
 
   it('restores the remembered filters on mount', async () => {
     localStorage.setItem(
       'pm_system_filters',
-      JSON.stringify({ window: '7d', groupBy: 'role', project: 'pm-mcp-clients' }),
+      JSON.stringify({ window: '7d', groupBy: 'role', perProject: true }),
     );
     const fetchSpy = vi.spyOn(apiClient, 'getSystemSnapshot').mockResolvedValue(mockSnapshot);
 
     render(SystemView);
 
     await waitFor(() => expect(fetchSpy).toHaveBeenCalledWith('7d', 'pm-mcp-clients'));
-  });
-
-  it('drops a remembered project that is no longer enrolled', async () => {
-    localStorage.setItem(
-      'pm_system_filters',
-      JSON.stringify({ window: 'hour', groupBy: 'model', project: 'gone' }),
+    expect(await screen.findByRole('radio', { name: 'Per project' })).toHaveAttribute(
+      'aria-checked',
+      'true',
     );
-    const fetchSpy = vi.spyOn(apiClient, 'getSystemSnapshot').mockResolvedValue(mockSnapshot);
-
-    render(SystemView);
-
-    await waitFor(() => expect(fetchSpy).toHaveBeenLastCalledWith('hour', undefined));
-    expect(JSON.parse(localStorage.getItem('pm_system_filters') ?? '{}').project).toBe('');
   });
 
   it('makes the work figures links to what they count', async () => {
@@ -1067,7 +1057,8 @@ describe('SystemView component', () => {
       await fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
 
       expect(screen.queryByTestId('upgrade-failed')).toBeNull();
-      expect(screen.getByRole('heading', { name: '0.10.0 is available.' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Upgrade…' })).toBeEnabled();
+      expect(screen.getByText('0.10.0 available')).toBeInTheDocument();
     });
 
     it('reports a consented upgrade the runtime refuses as failed while fetching', async () => {
@@ -1158,7 +1149,10 @@ describe('SystemView component', () => {
           'This installation is not upgraded by the runtime: PM_MCP_HOME is set.',
         ),
       ).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Upgrade…' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Upgrade…' })).toHaveAttribute(
+        'aria-disabled',
+        'true',
+      );
     });
 
     it.each([
@@ -1237,18 +1231,22 @@ describe('SystemView component', () => {
       },
     );
 
-    it('drops the remembered project when the project list cannot be read', async () => {
+    it('shows the work together when the project list cannot be read', async () => {
       localStorage.setItem(
         'pm_system_filters',
-        JSON.stringify({ window: 'hour', groupBy: 'model', project: 'pm-mcp-clients' }),
+        JSON.stringify({ window: 'hour', groupBy: 'model', perProject: true }),
       );
       vi.spyOn(apiClient, 'getProjectExplorer').mockRejectedValue(new ClientError('timeout'));
       const fetchSpy = vi.spyOn(apiClient, 'getSystemSnapshot').mockResolvedValue(mockSnapshot);
 
       render(SystemView);
 
-      await waitFor(() => expect(fetchSpy).toHaveBeenLastCalledWith('hour', undefined));
-      expect(screen.queryByTestId('system-project-filter')).toBeNull();
+      await screen.findByRole('button', { name: /^3 running/ });
+      expect(fetchSpy).toHaveBeenLastCalledWith('hour');
+      // What the operator chose stays remembered for the next read that succeeds.
+      expect(JSON.parse(localStorage.getItem('pm_system_filters') ?? '{}').perProject).toBe(true);
+      // Without the list no project can be asked for: the work is shown together.
+      expect(screen.getByRole('button', { name: /^3 running/ })).toBeInTheDocument();
     });
 
     it('marks the runtime offline when the snapshot cannot reach it, and retries', async () => {
@@ -1307,7 +1305,6 @@ describe('SystemView component', () => {
         JSON.stringify({
           window: wire === 'hour' ? 'today' : 'hour',
           groupBy: 'model',
-          project: '',
         }),
       );
       const fetchSpy = vi.spyOn(apiClient, 'getSystemSnapshot').mockResolvedValue(mockSnapshot);
@@ -1316,7 +1313,7 @@ describe('SystemView component', () => {
 
       await fireEvent.click(within(group).getByRole('radio', { name: label }));
 
-      expect(fetchSpy).toHaveBeenLastCalledWith(wire, undefined);
+      expect(fetchSpy).toHaveBeenLastCalledWith(wire);
       const heading = screen.getByRole('heading', { name: 'Models' }).parentElement;
       expect(heading).toHaveTextContent(label);
       expect(heading).not.toHaveTextContent(/\b7d\b/);
@@ -1351,7 +1348,8 @@ describe('SystemView component', () => {
 
       expect(await screen.findByText('<b>faster relay</b>')).toBeInTheDocument();
       const links = screen.getAllByRole('link', { name: /Release notes/ });
-      expect(links).toHaveLength(2);
+      // The newer version is told once, in the row Update (WR2-364).
+      expect(links).toHaveLength(1);
       for (const link of links) {
         // The runtime serves the notes at a path of the app; the link resolves it against the
         // origin and keeps the new tab the view has always opened it in.
@@ -1363,12 +1361,11 @@ describe('SystemView component', () => {
       }
     });
 
-    it('opens the consent from the act menu of the runtime card too', async () => {
+    it('opens the consent from the act of the runtime card', async () => {
       vi.spyOn(apiClient, 'getSystemSnapshot').mockResolvedValue(mockSnapshot);
       render(SystemView);
-      await screen.findByTestId('action-bar-overflow');
 
-      await fireEvent.click(await openRuntimeAct('Upgrade…'));
+      await fireEvent.click(await screen.findByRole('button', { name: 'Upgrade…' }));
 
       expect(await screen.findByTestId('upgrade-consent')).toHaveTextContent(
         'Upgrade 0.9.1 to 0.10.0?',
@@ -1461,19 +1458,19 @@ describe('SystemView component', () => {
       const sheet = stylesheetOf(path.resolve(__dirname, 'SystemView.svelte'));
       const row = ruleOf(sheet, '.metric-row');
       expect(row).toContain('display: grid');
-      expect(row).toMatch(/grid-template-columns:\s*minmax\(/);
+      expect(row).toMatch(/grid-template-columns:\s*subgrid/);
       expect(ruleOf(sheet, '.models-card :global(.data-table)')).toMatch(
         /max-inline-size:\s*none;/,
       );
     });
 
-    it('draws the cleanup banner and the update boxes without the brand colour', () => {
+    it('draws the cleanup line and the update boxes without the brand colour', () => {
       const sheet = stylesheetOf(path.resolve(__dirname, 'SystemView.svelte'));
       for (const selector of [
-        '.cleanup-banner',
-        '.cleanup-banner__label',
-        '.metric-row--highlight',
-        '.upgrade-panel--available',
+        '.cleanup-line',
+        '.cleanup-line__label',
+        '.update-value',
+        '.upgrade-panel',
       ]) {
         expect(ruleOf(sheet, selector), selector).not.toContain('--color-brand');
       }

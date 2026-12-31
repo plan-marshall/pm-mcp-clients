@@ -182,7 +182,7 @@ class PairingValidityTest {
     void theWaysInNameWebQrForTheConsoleOnly() {
         var english = MessageCatalogue.format("en", "operator.web.ways.qr", Map.of());
         var german = MessageCatalogue.format("de", "operator.web.ways.qr", Map.of());
-        var shell = MessageCatalogue.format("en", "operator.web.ways.pair", Map.of("program", "pm-operator "));
+        var shell = MessageCatalogue.format("en", "operator.web.ways.pair", Map.of());
 
         assertAll(
                             () -> assertEquals("  web qr              the QR code of the open code again", english),

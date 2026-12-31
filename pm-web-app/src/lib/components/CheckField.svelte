@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Snippet } from 'svelte';
   import { uniqueId } from '../utils/uniqueId';
 
   /**
@@ -25,6 +26,8 @@
     testid?: string;
     /** Event handler for check change. */
     onchange?: (checked: boolean) => void;
+    /** A mark of what the row is about, drawn between the box and the label. */
+    mark?: Snippet;
   }
 
   let {
@@ -37,6 +40,7 @@
     name,
     testid,
     onchange,
+    mark,
   }: Props = $props();
 
   const generatedId = uniqueId('chk');
@@ -83,6 +87,7 @@
       class="check-field__input"
       onkeydown={handleKeyDown}
     />
+    {@render mark?.()}
     <span class="check-field__label">{label}</span>
   </div>
 

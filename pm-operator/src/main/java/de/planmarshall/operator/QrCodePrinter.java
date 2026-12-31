@@ -88,8 +88,7 @@ class QrCodePrinter {
         // below the code always, so that it never decides whether the address stands beside it.
         var shown = new ArrayList<>(lines);
         if (loopback(address)) {
-            shown.add(MessageCatalogue.format(locale, "operator.web.loopback_only",
-                                Map.of("program", context.program())));
+            shown.add(CommandWords.here(context, MessageCatalogue.format(locale, "operator.web.loopback_only", Map.of())));
         }
         var ascii = Glyphs.asciiMode(context.clientEnvironment().buildEnvironment());
         var drawing = QrCodeRenderer.draw(address, ascii);

@@ -221,8 +221,7 @@ final class ConsoleWebVerbs {
         var names = new ArrayList<>(List.of("title"));
         names.addAll(ways(registered, context.isConsoleActive()));
         for (var name : names) {
-            out.println(MessageCatalogue.format(locale, "operator.web.ways." + name,
-                                Map.of("program", context.program())));
+            out.println(CommandWords.here(context, MessageCatalogue.format(locale, "operator.web.ways." + name, Map.of())));
         }
     }
 

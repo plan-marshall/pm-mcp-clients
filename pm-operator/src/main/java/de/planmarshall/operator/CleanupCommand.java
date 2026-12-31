@@ -59,7 +59,7 @@ import picocli.CommandLine.Spec;
  */
 @Command(name = "cleanup", description = "Cleanup operations: view open jobs, delete, remind, ignore, or manage kept items.")
 @OperatorVerb
-public final class CleanupCommand implements Callable<Integer> {
+public final class CleanupCommand implements Callable<Integer>, ChecksItsLine {
 
     /** The choice is still open: the caller shows the job and asks again. */
     private static final int ASK_AGAIN = -1;
@@ -167,7 +167,7 @@ public final class CleanupCommand implements Callable<Integer> {
     @Nullable
     List<String> exclude;
 
-    @Option(names = "--yes", description = "Answer the confirmation of --delete and of --release --all with yes")
+    @Option(names = {"-y", "--yes"}, description = "Answer the confirmation of --delete and of --release --all with yes")
     boolean yes;
 
     @Option(names = "--remind", description = "Ask again after the reminder's days")
@@ -216,25 +216,15 @@ public final class CleanupCommand implements Callable<Integer> {
 
     @Override
     public Integer call() throws IOException {
+        refuseTheLine();
         context.gate().verify();
         var out = spec.commandLine().getOut();
-        var err = spec.commandLine().getErr();
-
-        if (exclude != null && !exclude.isEmpty() && !isDeleteVerb()) {
-            // --exclude belongs to --delete alone and is refused with every other form
-            // (26-cleanup.adoc#commands, #t-remind): a usage error, whose text the catalogue owns like
-            // every other refusal of the verb.
-            err.println(MessageCatalogue.format(context.clientEnvironment().locale(),
-                                "operator.cleanup.exclude_delete_only", Map.of()));
-            err.flush();
-            return 2;
-        }
 
         try {
             if (kept) {
                 return showKept(out);
             }
-            if (release != null || all) {
+            if (release != null) {
                 return executeRelease(out);
             }
             if (remind) {
@@ -255,8 +245,30 @@ public final class CleanupCommand implements Callable<Integer> {
     }
 
     /**
-     * @return whether the options name the delete, the one form {@code --exclude} goes with
+     * Refuses what the line itself shows, as a usage error before the operator is checked and before
+     * anything is sent: the forms of the verb are alternatives ({@code 26-cleanup.adoc#commands}).
      */
+    @Override
+    public void refuseTheLine() {
+        var locale = context.clientEnvironment().locale();
+        if (exclude != null && !exclude.isEmpty() && !isDeleteVerb()) {
+            // --exclude belongs to --delete alone and is refused with every other form (#t-remind).
+            throw Usage.refuse(spec, locale, "operator.cleanup.exclude_delete_only", Map.of());
+        }
+        int modes = 0;
+        for (var mode : List.of(delete, remind, ignore, kept, release != null)) {
+            modes += Boolean.TRUE.equals(mode) ? 1 : 0;
+        }
+        if (modes > 1) {
+            throw Usage.refuse(spec, locale, "operator.cleanup.one_mode", Map.of());
+        }
+        // --all gives every kept item back and names none; --release alone names nothing to give back.
+        var named = release != null && !release.isEmpty();
+        if (all ? release == null || named : release != null && !named) {
+            throw Usage.refuse(spec, locale, "operator.cleanup.all_with_release", Map.of());
+        }
+    }
+
     private boolean isDeleteVerb() {
         return delete && !kept && release == null && !all && !remind && !ignore;
     }
@@ -335,6 +347,14 @@ public final class CleanupCommand implements Callable<Integer> {
                         throws IOException {
         // without --all the verb was dispatched for --release, so its list is present
         var named = Objects.requireNonNull(release, "release");
+        for (var token : named) {
+            if (!namesAKeptItem(token, keptItems)) {
+                // What is kept is the runtime's list: a token that names none of it is refused, nothing sent.
+                throw new OperatorRefusedException(MessageCatalogue.format(context.clientEnvironment().locale(),
+                                    "operator.cleanup.release_unknown",
+                                    Map.of("item", TerminalSanitizer.sanitizeLine(token))));
+            }
+        }
         var remainingIds = new ArrayList<String>();
         int countReleased = 0;
         for (int i = 0; i < keptItems.size(); i++) {
@@ -368,6 +388,15 @@ public final class CleanupCommand implements Callable<Integer> {
             var position = positionOf(token);
             var names = position != null ? position == number : token.equals(item.id()) || token.equals(kindAndId);
             if (names) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean namesAKeptItem(String token, List<CleanupKeptItem> keptItems) {
+        for (int i = 0; i < keptItems.size(); i++) {
+            if (isNamedForRelease(List.of(token), i + 1, keptItems.get(i))) {
                 return true;
             }
         }
@@ -1309,7 +1338,7 @@ public final class CleanupCommand implements Callable<Integer> {
         var decided = decidedElsewhere(body);
         if (decided != null) {
             err.println(MessageCatalogue.format(context.clientEnvironment().locale(),
-                                "system.cleanup.decided_elsewhere",
+                                "system.cleanup.already_decided",
                                 Map.of("who", OutputSafety.stripControlSequences(decided.who()),
                                                     "decision", decided.decision())));
             err.flush();

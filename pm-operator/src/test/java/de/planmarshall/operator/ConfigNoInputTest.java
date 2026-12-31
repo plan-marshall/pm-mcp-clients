@@ -11,6 +11,7 @@ package de.planmarshall.operator;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.cuioss.test.generator.Generators;
@@ -39,6 +40,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * {@code --no-input} in {@code config} never asks: a choice the line does not answer ends the run with
@@ -253,7 +255,7 @@ class ConfigNoInputTest {
 
         assertAll(
                             () -> assertEquals(0, code, text() + err),
-                            () -> assertTrue(text().contains("Changed meanwhile: it is now copy"), text()),
+                            () -> assertTrue(text().contains("Changed meanwhile: it is now Copy"), text()),
                             () -> assertEquals("", questions()),
                             () -> assertEquals(2, writes.size(), writes.toString()),
                             () -> assertEquals(List.of(revision, revision + 1), writes.stream()
@@ -276,15 +278,15 @@ class ConfigNoInputTest {
 
     @ParameterizedTest(name = "config {0} --no-input")
     @CsvSource(delimiter = ';', textBlock = """
-                        language      ; language.choose       ; interface,model                                   ; --interface|--model
+                        language      ; language.choose       ; interface,model                                   ; --interface|--model|--yes
                         harnesses     ; harness.choose        ; add,remove,default,harnesses                      ; --add|--remove|--default|--yes
-                        models        ; catalogue.select      ; allow,models,harnesses,default                    ; --allow
-                        roles         ; roles.review          ; set,reset,reset_all,defaults,models,harnesses,roles ; --set|--reset|--reset-all|--defaults
-                        credentials   ; store.choose          ; current,stores                                    ; --store
-                        providers     ; providers.select      ; verify,use,without,providers                      ; --verify|--use|--without
+                        models        ; catalogue.select      ; allow,models,harnesses,default                    ; --allow|--yes
+                        roles         ; roles.review          ; set,reset,reset_all,defaults,models,harnesses,roles ; --set|--reset|--reset-all|--defaults|--yes
+                        credentials   ; store.choose          ; current,stores                                    ; --store|--yes
+                        providers     ; providers.select      ; verify,use,without,providers                      ; --verify|--use|--without|--yes
                         plan-defaults ; defaults.review       ; landing,method,asking,posture                     ; --landing|--method|--asking|--posture|--yes
                         """)
-    @DisplayName("an aspect stops at its own state and names the options of its verb that answer it, --yes only where the verb has it")
+    @DisplayName("an aspect stops at its own state and names the options of its verb that answer it")
     void aspectNamesTheOptionsItsVerbTakes(String aspect, String state, String fields, String options) throws Exception {
         var steps = new ArrayList<String>();
         var facts = Stream.of(fields.split(","))
@@ -345,15 +347,201 @@ class ConfigNoInputTest {
         });
     }
 
+    @ParameterizedTest(name = "config {0} -y --consent <kind>")
+    @ValueSource(strings = {"language", "models", "roles", "credentials", "providers", "plan-defaults"})
+    @DisplayName("every aspect hands -y and --consent on: they answer its consent state and its confirmation, nothing is asked")
+    void aspectHandsTheCommonOptionsOn(String aspect) throws Exception {
+        var kind = Generators.letterStrings(4, 10).next();
+        var summary = Generators.letterStrings(4, 12).next();
+        fixture.start((request, response) -> {
+            if (ONBOARDING_STEP.equals(request.target())) {
+                writes.add(request.bodyText());
+            }
+            if (writes.size() == 1) {
+                response.json(200, """
+                                    {"state":{"state_id":"settings.consent","kind":"operator_wait"},
+                                     "facts":{"summary":"%s","kind":"%s"},
+                                     "links":[{"id":"yes","rel":"next","preselected":true},{"id":"no","rel":"abort"}]}
+                                    """.formatted(summary, kind));
+            } else if (writes.size() == 2) {
+                response.json(200, """
+                                    {"state":{"state_id":"settings.confirm","kind":"operator_wait"},
+                                     "facts":{"summary":"%s"},
+                                     "links":[{"id":"apply","rel":"next","preselected":true},{"id":"back","rel":"abort"}]}
+                                    """.formatted(summary));
+            } else if (request.target().startsWith("/api/v1/onboarding/")) {
+                response.json(200, """
+                                    {"state":{"state_id":"settings.choose","kind":"operator_wait"},
+                                     "links":[{"id":"reconfigure:%s","rel":"alt"},{"id":"done","rel":"next","preselected":true}]}
+                                    """.formatted(aspect));
+            } else {
+                response.json(200, "[]");
+            }
+        });
+
+        var code = run("", "config", aspect, "-y", "--consent", kind, "--no-input");
+
+        assertAll(
+                            () -> assertEquals(0, code, text() + err),
+                            () -> assertEquals(List.of("{\"link\":\"reconfigure:" + aspect + "\"}", "{\"link\":\"yes\"}",
+                                                "{\"link\":\"apply\"}"), writes),
+                            () -> assertEquals("", questions()));
+    }
+
+    /** The machine's durations as a conflict carries them: a JSON text inside the answer. */
+    private static String conflictOverDurations(int revision, int plans, int epics) {
+        return """
+                            {"applied":false,"conflict":true,"revision":%d,"current_value":"{\\"plans_after_days\\":%d,\
+                            \\"epics_after_days\\":%d,\\"logs_after_days\\":30,\\"reports_after_days\\":30,\
+                            \\"unenrolled_after_days\\":30,\\"remind_after_days\\":3}"}
+                            """.formatted(revision, plans, epics);
+    }
+
+    /** Serves the machine settings and answers the first write with the conflict, the later ones as given. */
+    private void cleanupConflict(String first, int laterStatus, String later) throws IOException {
+        fixture.start((request, response) -> {
+            if (!MACHINE_SETTINGS.equals(request.target())) {
+                response.send(404, null, "");
+            } else if ("GET".equals(request.method())) {
+                response.json(200, settings);
+            } else {
+                writes.add(request.bodyText());
+                response.json(writes.size() == 1 ? 409 : laterStatus, writes.size() == 1 ? first : later);
+            }
+        });
+    }
+
+    @ParameterizedTest(name = "config cleanup --plans <days> --yes {0}")
+    @ValueSource(strings = {"--no-input", "--no-input=false"})
+    @DisplayName("durations with --yes are applied again over a change made meanwhile, without a question, and the other change stays")
+    void durationsWithYesAreAppliedAgainOverAConflict(String noInput) throws Exception {
+        var days = Generators.integers(40, 400).next();
+        var others = Generators.integers(40, 400).next();
+        cleanupConflict(conflictOverDurations(revision + 1, 30, others), 200, applied);
+
+        var code = run("k\n", "config", "cleanup", "--plans", String.valueOf(days), "--yes", noInput);
+
+        assertAll(
+                            () -> assertEquals(0, code, text() + err),
+                            () -> assertTrue(text().contains("Changed meanwhile: it is now 30 days, reminder 3 days"), text()),
+                            () -> assertTrue(text().contains("Durations recorded: Archived plans after " + days + " days."), text()),
+                            () -> assertEquals("", questions()),
+                            () -> assertEquals(List.of(revision, revision + 1), writes.stream()
+                                                .map(ConfigNoInputTest::revisionOf).toList(), writes.toString()),
+                            () -> assertTrue(writes.getLast().contains("\\\"plans_after_days\\\":" + days), writes.toString()),
+                            () -> assertTrue(writes.getLast().contains("\\\"epics_after_days\\\":" + others), writes.toString()));
+    }
+
+    @Test
+    @DisplayName("a second conflict over durations with --yes is the runtime's refusal, not a third write")
+    void secondConflictOverDurationsIsTheRefusal() throws Exception {
+        var again = conflictOverDurations(revision + 2, 30, 30);
+        cleanupConflict(conflictOverDurations(revision + 1, 30, 30), 409, again);
+
+        var code = run("", "config", "cleanup", "--plans", "60", "--yes");
+
+        assertAll(
+                            () -> assertEquals(1, code, text() + err),
+                            () -> assertTrue(TestText.plain(err.toString()).contains("\u2717 The runtime refused the request"),
+                                                err.toString()),
+                            () -> assertFalse(text().contains("Durations recorded"), text()),
+                            () -> assertEquals("", questions()),
+                            () -> assertEquals(2, writes.size(), writes.toString()));
+    }
+
+    @ParameterizedTest(name = "a current value of \"{0}\" is shown as {1}")
+    @CsvSource(delimiter = '|', ignoreLeadingAndTrailingWhitespace = false, textBlock = """
+                        \\u001b[31mred|red
+                        ' '|none
+                        """)
+    @DisplayName("a value the client cannot read as durations is shown without its control characters, a blank one as none")
+    void conflictValueIsSanitized(String value, String shown) throws Exception {
+        cleanupConflict("{\"applied\":false,\"conflict\":true,\"revision\":%d,\"current_value\":\"%s\"}"
+                            .formatted(revision + 1, value), 200, applied);
+
+        var code = run("", "config", "cleanup", "--plans", "60", "--yes");
+
+        assertAll(
+                            () -> assertEquals(0, code, text() + err),
+                            () -> assertTrue(out.toString().contains("Changed meanwhile: it is now " + shown + "."),
+                                                out.toString()));
+    }
+
+    private void projectConflict(int laterStatus) throws IOException {
+        projectConflict(laterStatus, "[]");
+    }
+
+    private void projectConflict(int laterStatus, String values) throws IOException {
+        fixture.start((request, response) -> {
+            if (MACHINE_SETTINGS.equals(request.target())) {
+                response.json(200, settings);
+            } else if ("GET".equals(request.method())) {
+                response.json(200, values);
+            } else {
+                writes.add(request.bodyText());
+                response.json(writes.size() == 1 ? 409 : laterStatus,
+                                    "{\"key\":\"cleanup.plans_after_days\",\"value\":30,\"origin\":\"project\",\"revision\":"
+                                                        + (revision + 1) + ",\"error\":\"conflict\"}");
+            }
+        });
+    }
+
+    @Test
+    @DisplayName("a project's duration with --yes is applied again over a change made meanwhile, without a question")
+    void projectDurationWithYesIsAppliedAgainOverAConflict() throws Exception {
+        projectConflict(200);
+
+        var code = run("k\n", "config", "cleanup", "--project", Generators.letterStrings(4, 10).next(), "--plans", "60",
+                            "--yes", "--no-input");
+
+        assertAll(
+                            () -> assertEquals(0, code, text() + err),
+                            () -> assertTrue(text().contains("Durations recorded: Archived plans after 60 days."), text()),
+                            () -> assertEquals("", questions()),
+                            () -> assertEquals(2, writes.size(), writes.toString()),
+                            () -> assertEquals(revision + 1, revisionOf(writes.getLast()), writes.toString()));
+    }
+
+    @Test
+    @DisplayName("a second conflict over a project's duration with --yes is the runtime's refusal")
+    void secondConflictOverAProjectDurationIsTheRefusal() throws Exception {
+        projectConflict(409);
+
+        var code = run("\n\n", "config", "cleanup", "--project", Generators.letterStrings(4, 10).next(), "--plans", "60",
+                            "--yes");
+
+        assertAll(
+                            () -> assertEquals(1, code, text() + err),
+                            () -> assertFalse(text().contains("Durations recorded"), text()),
+                            () -> assertEquals("", questions()),
+                            () -> assertEquals(2, writes.size(), writes.toString()));
+    }
+
+    @Test
+    @DisplayName("the return to the default with --yes is applied again over a change made meanwhile, without a question")
+    void returnToTheDefaultWithYesIsAppliedAgainOverAConflict() throws Exception {
+        projectConflict(200, "[{\"key\":\"cleanup.plans_after_days\",\"value\":60,\"origin\":\"project\",\"revision\":%d}]"
+                            .formatted(revision));
+
+        var code = run("d\nk\n", "config", "cleanup", "--project", Generators.letterStrings(4, 10).next(), "--yes");
+
+        assertAll(
+                            () -> assertEquals(0, code, text() + err),
+                            () -> assertTrue(text().contains("Changed meanwhile: it is now 30."), text()),
+                            () -> assertFalse(questions().contains("Apply yours again?"), questions()),
+                            () -> assertEquals(2, writes.size(), writes.toString()));
+    }
+
     private List<String> needs() {
         return text().lines().filter(line -> line.startsWith("Needs a choice: ")).toList();
     }
 
     @Test
-    @DisplayName("a consent state of a verb without --consent names the verb, which asks for it, and no option the verb refuses")
-    void consentStateOfAVerbWithoutConsentOptionNamesTheVerb() throws Exception {
+    @DisplayName("a consent state of config credentials names --consent with the kind: every aspect verb takes it")
+    void consentStateOfConfigCredentialsNamesConsent() throws Exception {
         var state = "settings." + Generators.letterStrings(4, 10).next();
-        consentStateAfterTheStep("credentials", state, Generators.letterStrings(4, 10).next());
+        var kind = Generators.letterStrings(4, 10).next();
+        consentStateAfterTheStep("credentials", state, kind);
         var verb = PmOperator.rootCommandLine(context(""), new PrintWriter(out), new PrintWriter(err))
                             .getSubcommands().get("config").getSubcommands().get("credentials").getCommandSpec();
 
@@ -363,7 +551,7 @@ class ConfigNoInputTest {
         assertAll(
                             () -> assertEquals(3, code, text() + err),
                             () -> assertTrue(says("Stopped at " + state), text()),
-                            () -> assertEquals(List.of("Needs a choice: pm-operator config credentials"), needs(), text()),
+                            () -> assertEquals(List.of("Needs a choice: --consent " + kind), needs(), text()),
                             () -> assertEquals(List.of(), needs().stream().flatMap(line -> Stream.of(line.split("[ |]")))
                                                 .filter(word -> word.startsWith("--") && verb.findOption(word) == null)
                                                 .toList(), "named, and not an option of config credentials"),

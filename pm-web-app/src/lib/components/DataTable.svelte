@@ -43,6 +43,12 @@
    * that has no act per row keeps the last column for its data.
    */
   export let menuLabel: string | undefined = undefined;
+  /**
+   * Whether the rows turn into small blocks where the table's own place is narrower than its
+   * columns: each cell then stands on a line of its own behind the heading of its column, so no
+   * column is cut off and nothing scrolls sideways (WCAG 1.4.10).
+   */
+  export let stack = false;
   /** Reports the row whose menu was opened. */
   export let onMenu: (rowId: string) => void = () => {};
 
@@ -66,11 +72,18 @@
      scrollable-region-focusable): a person who cannot use a pointer scrolls it with the keys. It
      is a named region so that stop is announced as the table's own scroll area, not as a nameless
      group in the middle of the page. -->
-<div class="data-table__scroll" role="region" aria-label={label} tabindex="0">
+<div
+  class="data-table__scroll"
+  class:data-table__scroll--stack={stack}
+  role="region"
+  aria-label={label}
+  tabindex="0"
+>
   <table
     class="data-table"
     class:data-table--compact={compact}
     data-layout="fixed"
+    data-stack={stack ? '' : undefined}
     data-density={compact ? 'compact' : 'default'}
     data-testid="data-table"
     aria-label={label}
@@ -112,6 +125,7 @@
           <tr class="data-table__row" data-row={row.id}>
             {#each columns as column (column.id)}
               <td
+                data-label={column.header}
                 data-align={column.numeric ? 'end' : 'start'}
                 class:data-table__numeric={column.numeric}
               >
@@ -151,6 +165,53 @@
   .data-table__scroll:focus-visible {
     outline: 2px solid transparent;
     box-shadow: var(--focus-ring);
+  }
+
+  /* A table that may stack answers to its own width, not to the window's: the same table is narrow
+     in a card of two columns and wide in a card of the whole page. */
+  .data-table__scroll--stack {
+    container-type: inline-size;
+  }
+
+  /* Narrower than the columns need: every row is a block, every cell a line behind the heading of
+     its column. The head row is taken out, because each cell carries its heading itself. */
+  @container (width < 44rem) {
+    .data-table[data-stack],
+    .data-table[data-stack] tbody,
+    .data-table[data-stack] tr,
+    .data-table[data-stack] td {
+      display: block;
+    }
+
+    .data-table[data-stack] {
+      max-inline-size: 100%;
+    }
+
+    .data-table[data-stack] colgroup,
+    .data-table[data-stack] thead {
+      display: none;
+    }
+
+    .data-table[data-stack] tbody tr.data-table__row {
+      padding-block: var(--space-2);
+      border-block-end: 1px solid var(--color-border);
+    }
+
+    .data-table[data-stack] tbody tr.data-table__row td {
+      display: grid;
+      grid-template-columns: minmax(6rem, 40%) minmax(0, 1fr);
+      column-gap: var(--space-3);
+      block-size: auto;
+      padding-block: var(--space-1);
+      border-block-end: 0;
+      text-align: start;
+    }
+
+    .data-table[data-stack] tbody tr.data-table__row td[data-label]::before {
+      content: attr(data-label);
+      color: var(--color-text-secondary);
+      font-weight: var(--weight-medium);
+    }
   }
 
   .data-table {

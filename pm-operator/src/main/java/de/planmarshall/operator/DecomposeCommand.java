@@ -191,7 +191,9 @@ final class InstructCommand implements Callable<Integer> {
     @Nullable
     String instruction;
 
-    @Option(names = "--action", description = "edit, add, or rewrite (default: edit)")
+    @Option(names = "--action", converter = ClosedSet.InstructActions.class,
+                        completionCandidates = ClosedSet.InstructActions.class,
+                        description = "edit, add, or rewrite (default: edit)")
     @Nullable
     String action;
 

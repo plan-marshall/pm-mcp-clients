@@ -281,6 +281,6 @@ class GermanCatalogueTest {
             Map.entry("system.confirm.now_explain",
                     "Laufende Aufgaben werden zurückgezogen und Jobs gestoppt. Alles geht beim nächsten Start vom letzten gespeicherten Stand weiter."),
             Map.entry("system.cleanup.residue.step",
-                    "{step, select, temp {temporäre Dateien} workers {Worker-Verzeichnisse beendeter Jobs} locks {veraltete Locks und Leases, abgegrenzte Generationen} tasks {Einträge beendeter Aufgaben} rows {alte Zeilen des Arbeitsbereichs} lessons {Inhalte zurückgezogener Lessons} audit {rotierte Audit-Dateien} caches {Caches} other {{step}}}"),
+                    "{step, select, temp {temporäre Dateien} workers {Worker-Verzeichnisse beendeter Jobs} locks {veraltete Locks und Leases, abgegrenzte Generationen} tasks {Einträge beendeter Aufgaben} rows {alte Zeilen des Arbeitsbereichs} lessons {Inhalte zurückgezogener Lessons} audit {rotierte Audit-Dateien} other {{step}}}"),
             Map.entry("project.adding.step", "Schritt {step} von {total}: {name}"));
 }

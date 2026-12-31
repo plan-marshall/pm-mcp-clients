@@ -153,15 +153,17 @@ class ProjectCommandTest {
                             () -> assertTrue(output.contains("cui-parent is ready"), output));
     }
 
+    private static final String WORKING_SETUP = """
+                        {"project_id":"cui-parent","state":"project.detect","step":2,
+                         "total_steps":10,"summary":"Detecting build setup","links":{}}
+                        """;
+
     /** Serves a setup that works at the first read and is complete at every later one. */
     private void serveOneWorkingRead(AtomicInteger reads) throws IOException {
         fixture.start((request, response) -> {
             if ("/api/v1/projects/cui-parent/setup".equals(request.target())) {
                 if (reads.getAndIncrement() == 0) {
-                    response.json(200, """
-                                        {"project_id":"cui-parent","state":"project.detect","step":2,
-                                         "total_steps":10,"summary":"Detecting build setup","links":{}}
-                                        """);
+                    response.json(200, WORKING_SETUP);
                 } else {
                     response.json(200, """
                                         {"project_id":"cui-parent","state":"project.completed","step":10,
@@ -177,7 +179,8 @@ class ProjectCommandTest {
     @Test
     @DisplayName("a working state ends with the missing-input exit and its stop line when standard input is closed")
     void projectSetupWorkingStateEndsAtClosedInput() throws Exception {
-        serveOneWorkingRead(new AtomicInteger());
+        // The setup works at every read: only the end of the input can end the verb.
+        fixture.start((_, response) -> response.json(200, WORKING_SETUP));
 
         var code = executeWithInput("", "project", "setup", "cui-parent");
 

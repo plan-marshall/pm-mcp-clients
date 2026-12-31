@@ -189,7 +189,7 @@ class HelpTextsTest {
                         "config credentials|--store|os or file",
                         "config show|--project|projects",
                         "roles show|<role>|roles list",
-                        "answer|--action|answer, waive, decline or withdraw",
+                        "answer|--action|answer, later or withdraw; for a waiver: waive, decline or later",
                         "project release|<projectId>|projects",
                         "cleanup|--yes|--delete and of --release --all",
                         "credentials rotate|<key>|as `config` lists it",

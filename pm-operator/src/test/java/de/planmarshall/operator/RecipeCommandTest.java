@@ -57,10 +57,11 @@ class RecipeCommandTest {
 
 
     @Test
-    @DisplayName("recipe without subcommands prints usage")
+    @DisplayName("recipe without subcommands is a usage error: its usage on stderr")
     void recipeUsage() {
-        assertEquals(0, run("recipe"));
-        assertTrue(TestText.plain(out.toString()).contains("Usage: pm-operator recipe"));
+        assertEquals(2, run("recipe"));
+        assertTrue(TestText.plain(err.toString()).contains("Usage: pm-operator recipe"), err.toString());
+        assertEquals("", out.toString());
     }
 
     @Test
