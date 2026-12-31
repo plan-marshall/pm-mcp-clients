@@ -106,6 +106,7 @@ All setup runs through one dialogue that prints what it is served: raw keys, joi
 
 ### Settle first
 
+- A consent is withdrawn by its id since PLAN-UI3-27 (`DELETE /api/v1/machine/consents/{consent_id}`), and `config consents --withdraw <kind>` asks which one where several projects carry the kind. Deliverable 6 changes the words of the list, not the way it withdraws; read `ConfigCommand.java` again, its line numbers are older than #1075 and #1077.
 - Since PLAN-UI3-14 every prompt goes through `ChoicePrompt` and `StartPrompt`, with one end for every dialogue: `q` or the end of the input 3, Ctrl+C 130. Build no second form.
 - The client writes the sentences, never the served summary (CR2-029, CR2-030).
 - Causes per stage of a check, two consents apart and an accept beside a reject are not served by a real runtime: built against the mock, listed in the landing as an ask.

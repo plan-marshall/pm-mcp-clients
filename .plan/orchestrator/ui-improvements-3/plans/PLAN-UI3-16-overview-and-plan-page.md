@@ -108,6 +108,7 @@ Plan D of the design review joined with the findings on the overview: the head o
 - `! aufgehalten, wartet auf dich` needs 30 columns, the design gives 29.
 - The key reads `! what needs you` / `! was dich braucht`.
 - The fold rules of the route stand in one table the web app follows too.
+- CR2-043 (minor), its full-screen half: a pull request number in the overview and in the head of a plan is a link where the terminal takes one. PLAN-UI3-15 built it for the printed verbs (#1076, `PullRequestLinkTest`) and leaves the views to this plan: deliverable 4, with a test.
 - **A fold stays** until the person opens it or the position moves into another node; `.` opens the position again. `16-plan-view.adoc` says so.
 
 ## Standing Constraints

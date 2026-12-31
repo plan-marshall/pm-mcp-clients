@@ -226,7 +226,6 @@ The unit test beside each named part belongs to it. New files are named in the d
 - HYPOTHESIS: `doc/design/terminal-client/13-texts-operator.adoc`
 - HYPOTHESIS: `doc/design/terminal-client/25-system.adoc`
 - HYPOTHESIS: `doc/design/terminal-client/01-commands.adoc`
-- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/Answers.java`
 - HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/ChatStreamFollower.java`
 - HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/ConsoleCompleter.java`
 - HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/ConsoleNotice.java`
