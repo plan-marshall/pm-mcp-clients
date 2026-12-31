@@ -549,8 +549,6 @@ public final class PmOperator implements Callable<Integer> {
      * @param parseResult the parsed command line
      * @return the verb whose {@code --json} a selected subcommand would ignore, or {@code null}
      */
-    private static final String NO_INPUT_OPTION = "--no-input";
-
     private static @Nullable String jsonHandedToSubcommand(CommandLine.ParseResult parseResult) {
         for (var current = parseResult; current != null; current = current.subcommand()) {
             if (current.hasMatchedOption(JSON_OPTION) && current.subcommand() != null) {
