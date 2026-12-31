@@ -320,6 +320,19 @@ describe('PlanView component', () => {
     );
   });
 
+  it('says pausing in the head when the runtime reports a pausing plan (WR2-008)', async () => {
+    vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue({
+      ...mockPlan,
+      phase_state: 'pausing',
+    });
+
+    render(PlanView);
+    await screen.findByTestId('plan-title');
+
+    expect(screen.getByTestId('plan-state')).toHaveTextContent('pausing');
+    expect(screen.getByTestId('plan-state')).not.toHaveTextContent('running');
+  });
+
   it('folds the tokens and the change line behind one disclosure in the phone head', async () => {
     vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue({
       ...mockPlan,

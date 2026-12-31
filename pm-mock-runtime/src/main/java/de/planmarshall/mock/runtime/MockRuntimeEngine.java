@@ -1095,6 +1095,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private final Object activityDeliveryLock = new Object();
     private final Map<String, String> controlPlanStates = new LinkedHashMap<>();
     private final Map<String, String> controlPlanPausePoints = new LinkedHashMap<>();
+    /** The state a control act gave a plan, overlaid onto its process reads. */
+    private final Map<String, String> controlPlanOverrides = new LinkedHashMap<>();
     private final Map<String, String> controlPlanEpics = new LinkedHashMap<>();
     private final Map<String, String> controlEpicStates = new LinkedHashMap<>();
     private final Map<String, Boolean> controlEpicAuto = new LinkedHashMap<>();
@@ -1804,6 +1806,10 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             var activity = planActivities.get(planId);
             if (activity != null) {
                 copy.put(KEY_ACTIVITY, activity);
+            }
+            var override = controlPlanOverrides.get(planId);
+            if (override != null) {
+                copy.put(KEY_PHASE_STATE, override);
             }
             var queued = planQueuedRevisions.get(planId);
             if (queued != null) {
@@ -4786,6 +4792,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         synchronized (controlLock) {
             controlPlanStates.clear();
             controlPlanPausePoints.clear();
+            controlPlanOverrides.clear();
             controlPlanEpics.clear();
             controlEpicStates.clear();
             controlEpicAuto.clear();
@@ -7455,18 +7462,21 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                     var point = actionRequest.point() != null ? actionRequest.point() : "task";
                     controlPlanStates.put(planId, ACTIVITY_PAUSING);
                     controlPlanPausePoints.put(planId, point);
+                    controlPlanOverrides.put(planId, ACTIVITY_PAUSING);
                     published.add(Map.entry(ActivityChangedEvent.EVENT_NAME,
                             new ActivityChangedEvent(planId, ACTIVITY_PAUSING, point).toMap()));
                 }
                 case ACTION_START -> {
                     controlPlanStates.put(planId, ACTIVITY_RUNNING);
                     controlPlanPausePoints.remove(planId);
+                    controlPlanOverrides.put(planId, ACTIVITY_RUNNING);
                     published.add(Map.entry(ActivityChangedEvent.EVENT_NAME,
                             new ActivityChangedEvent(planId, ACTIVITY_RUNNING, null).toMap()));
                 }
                 case ACTION_CANCEL, ACTION_ABANDON -> {
                     controlPlanStates.put(planId, STATE_ENDED);
                     controlPlanPausePoints.remove(planId);
+                    controlPlanOverrides.put(planId, STATE_ENDED);
                     var given = actionRequest.reason();
                     published.add(Map.entry(EventName.SCOPE_ENDED.wire(),
                             planCancelled(planId, given == null ? "Cancelled by operator" : given)));
