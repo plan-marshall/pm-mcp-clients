@@ -75,8 +75,8 @@ function providerName(provider: string, catalogue: WorkingCatalogue): string {
 }
 
 /**
- * The items a working state checks: the providers of its list. A state that names none has no
- * list.
+ * The items a working state checks: the providers of a list, or the one provider of a single
+ * check. A state that names none has no list.
  *
  * @param state the state the runtime reports
  * @param catalogue the catalogue
@@ -86,9 +86,10 @@ export function workingItems(
   state: Record<string, unknown> | null,
   catalogue: WorkingCatalogue,
 ): WorkingItem[] {
-  if (!Array.isArray(state?.providers)) return [];
+  if (!state) return [];
+  const served: unknown[] = Array.isArray(state.providers) ? state.providers : [state];
   const items: WorkingItem[] = [];
-  for (const entry of state.providers) {
+  for (const entry of served) {
     const provider = recordOf(entry)?.provider;
     if (typeof provider !== 'string' || provider === '') continue;
     const mark = markOf(recordOf(entry)?.ready);
@@ -101,102 +102,6 @@ export function workingItems(
   }
   return items;
 }
-
-/** One check of a harness: its line under the harness. */
-export interface HarnessCheckLine {
-  /** The check's key in the list. */
-  id: string;
-  /** How far it is. */
-  mark: WorkingMark;
-  /** The check, or what it found, in words. */
-  text: string;
-}
-
-/** One harness the check runs for, with its checks. */
-export interface HarnessCheck extends WorkingItem {
-  /** Whether it is the default harness. */
-  isDefault: boolean;
-  /** Its checks, in the runtime's order. */
-  lines: HarnessCheckLine[];
-}
-
-/** What a check that has ended found, in words of its own, where the catalogue has them. */
-const CHECK_RESULT_KEYS: Readonly<Record<string, Partial<Record<WorkingMark, string>>>> = {
-  login: {
-    ok: 'onboard.harness.probe.logged_in',
-    failed: 'onboard.harness.probe.not_logged_in',
-  },
-};
-
-/**
- * @param result the result a check reports (`pass`, `fail`), as the event `check.result` names it
- * @returns the check's mark: running until it reports one or the other
- */
-function checkMarkOf(result: unknown): WorkingMark {
-  if (result === 'pass') return 'ok';
-  return result === 'fail' ? 'failed' : 'running';
-}
-
-/**
- * @param checkId the check's id
- * @param mark how far it is
- * @param catalogue the catalogue
- * @returns what the check found where the catalogue says it, else the check's name, else its id
- */
-function checkText(checkId: string, mark: WorkingMark, catalogue: WorkingCatalogue): string {
-  const found = CHECK_RESULT_KEYS[checkId]?.[mark];
-  if (found !== undefined) return catalogue.t(found);
-  const name = `onboard.harness.check.${checkId}`;
-  return catalogue.has(name) ? catalogue.t(name) : checkId;
-}
-
-/**
- * The harnesses the check runs for, each with its checks (`onboarding.adoc`, Check): one block per
- * chosen harness, each check a line that turns from running to passed or failed. The state says
- * them in `harnesses[]` (`harness_id`, `name`, `default`, `ready`) with `checks[]` (`check_id`,
- * `result`, as the event `check.result` names them); a state that names no harness has no block.
- *
- * @param state the state the runtime reports
- * @param catalogue the catalogue
- * @returns one item per harness, in the runtime's order
- */
-export function harnessCheckItems(
-  state: Record<string, unknown> | null,
-  catalogue: WorkingCatalogue,
-): HarnessCheck[] {
-  if (!Array.isArray(state?.harnesses)) return [];
-  const items: HarnessCheck[] = [];
-  for (const entry of state.harnesses) {
-    const harness = recordOf(entry);
-    const id = harness?.harness_id;
-    if (typeof id !== 'string' || id === '') continue;
-    const checks: unknown[] = Array.isArray(harness?.checks) ? harness.checks : [];
-    const lines: HarnessCheckLine[] = [];
-    for (const check of checks) {
-      const checkId = recordOf(check)?.check_id;
-      if (typeof checkId !== 'string' || checkId === '') continue;
-      const mark = checkMarkOf(recordOf(check)?.result);
-      lines.push({ id: checkId, mark, text: checkText(checkId, mark, catalogue) });
-    }
-    const mark = markOf(harness?.ready);
-    items.push({
-      id,
-      name: typeof harness?.name === 'string' && harness.name !== '' ? harness.name : id,
-      mark,
-      word: catalogue.t(HARNESS_MARK_KEYS[mark]),
-      isDefault: harness?.default === true,
-      lines,
-    });
-  }
-  return items;
-}
-
-/** How far the check of one harness is, as a catalogue key. */
-const HARNESS_MARK_KEYS: Readonly<Record<WorkingMark, string>> = {
-  running: 'onboard.harness.probe.checking',
-  ok: 'onboard.harness.probe.ready',
-  failed: 'onboard.harness.probe.not_ready',
-};
 
 /**
  * What the model probe of each enrolled harness found, one line per harness: how many models it

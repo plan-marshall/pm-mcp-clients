@@ -7,8 +7,7 @@
    * The step bar of the onboarding.
    *
    * It shows where the run is and lets a done step be opened read-only: the bar never navigates
-   * ahead, and a done step is shown beside the current one, never re-run from here. A done step
-   * the runtime reported no summary for says so (`onboard.completed.no_summary`). One step is
+   * ahead, and a done step is shown beside the current one, never re-run from here. One step is
    * marked at most, the one the state belongs to; before the first step none is, and after the
    * last one *Done* is.
    */
@@ -80,20 +79,6 @@
   /** Whether every step is taken: the bar then marks *Done*. */
   const allDone = $derived(activeStep > MACHINE_STEP_COUNT);
 
-  /**
-   * What the opened step shows: its recorded summary, or that none was reported for a ticked step,
-   * so that a step that can be opened never opens to nothing. `null` where no step is open.
-   */
-  const opened = $derived.by((): string | null => {
-    if (!selectedStep) return null;
-    const summary = summaries[String(selectedStep)];
-    if (summary) return summary;
-    const step = allSteps[selectedStep - 1];
-    return step?.opens && doneSteps.has(selectedStep) && only === null
-      ? $t('onboard.completed.no_summary')
-      : null;
-  });
-
   function select(step: number): void {
     if (!doneSteps.has(step)) return;
     onSelectStep(selectedStep === step ? 0 : step);
@@ -160,11 +145,11 @@
     {/if}
   </ol>
 
-  {#if opened !== null}
+  {#if selectedStep && summaries[String(selectedStep)]}
     <div class="step-summary" data-testid="step-summary">
       <div class="step-summary__head">
         <h2 class="step-summary__title">
-          {$t(allSteps[(selectedStep ?? 0) - 1]?.key ?? 'onboard.step.done')}
+          {$t(allSteps[selectedStep - 1]?.key ?? 'onboard.step.done')}
         </h2>
         <button
           type="button"
@@ -175,7 +160,7 @@
           <Icon name="act.cancel" size={16} />
         </button>
       </div>
-      <p class="step-summary__value">{opened}</p>
+      <p class="step-summary__value">{summaries[String(selectedStep)]}</p>
       <p class="step-summary__note">{$t('onboard.completed.readonly')}</p>
     </div>
   {/if}

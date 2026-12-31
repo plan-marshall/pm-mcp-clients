@@ -150,7 +150,7 @@ describe('the rail this browser remembers', () => {
 describe('the trail of a later run from the settings (WR2-207)', () => {
   it('names the settings, which it leads back to, and the aspect', () => {
     expect(
-      pathOf('onboarding', { isOnboarded: true, onboarding: { state: 'store.choose' } }),
+      pathOf('onboarding', { isOnboarded: true, onboarding: { state: 'store.reconfigure' } }),
     ).toEqual([
       { key: 'web.settings.page.title', route: 'settings' },
       { key: 'onboard.step.credentials' },

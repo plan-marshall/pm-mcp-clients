@@ -4,7 +4,6 @@ import { get } from 'svelte/store';
 import DecomposeAgainDialog from './DecomposeAgainDialog.svelte';
 import { apiClient, type EpicDecomposition } from '../api/client';
 import { ClientError } from '../api/errors';
-import { leaveQuestionStands } from '../forms';
 import { pushRoute, runtimeStore } from '../stores/runtime';
 import { makeRuntimeState } from '../test/runtimeState';
 import { currentLocale, messagesStore } from '../i18n';
@@ -249,7 +248,7 @@ describe('DecomposeAgainDialog', () => {
 
       await leave();
 
-      const question = await screen.findByTestId('unsaved-changes-dialog');
+      const question = await screen.findByTestId('decompose-again-leave');
       expect(question).toHaveTextContent(
         'Your changes are not saved. If you close the dialogue, they are lost.',
       );
@@ -257,21 +256,9 @@ describe('DecomposeAgainDialog', () => {
 
       await fireEvent.click(within(question).getByRole('button', { name: 'Keep editing' }));
 
-      await vi.waitFor(() => expect(screen.queryByTestId('unsaved-changes-dialog')).toBeNull());
+      await vi.waitFor(() => expect(screen.queryByTestId('decompose-again-leave')).toBeNull());
       expect(onClose).not.toHaveBeenCalled();
       expect(field).toHaveValue('drop the docs plan');
-    });
-
-    it('asks through the guard of the form, so that the page holds one question', async () => {
-      ask();
-      await typeWords();
-      expect(leaveQuestionStands()).toBe(false);
-
-      await fireEvent.click(screen.getByTestId('decompose-again-cancel'));
-
-      // The guard's own question: a route change that comes now finds it and asks no second one.
-      await vi.waitFor(() => expect(leaveQuestionStands()).toBe(true));
-      expect(screen.getAllByRole('button', { name: 'Close without saving' })).toHaveLength(1);
     });
 
     it('leaves the question when the person chooses to lose them', async () => {
@@ -280,7 +267,7 @@ describe('DecomposeAgainDialog', () => {
       await typeWords();
 
       await fireEvent.click(screen.getByTestId('decompose-again-cancel'));
-      const question = await screen.findByTestId('unsaved-changes-dialog');
+      const question = await screen.findByTestId('decompose-again-leave');
       await fireEvent.click(within(question).getByRole('button', { name: 'Close without saving' }));
 
       await vi.waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));

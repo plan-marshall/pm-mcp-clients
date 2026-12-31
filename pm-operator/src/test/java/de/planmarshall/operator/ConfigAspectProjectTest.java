@@ -189,11 +189,11 @@ class ConfigAspectProjectTest {
 
     private static String aspectFrame(String verb) {
         var stateId = switch (verb) {
-            case "language" -> "language.choose";
-            case "models" -> "catalogue.select";
-            case "roles" -> "roles.review";
-            case "providers" -> "providers.select";
-            case "plan-defaults" -> "defaults.review";
+            case "language" -> "language.reconfigure";
+            case "models" -> "catalogue.reconfigure";
+            case "roles" -> "roles.reconfigure";
+            case "providers" -> "providers.reconfigure";
+            case "plan-defaults" -> "defaults.reconfigure";
             default -> throw new IllegalArgumentException("no aspect frame for " + verb);
         };
         return """

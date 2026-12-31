@@ -54,13 +54,14 @@ class ConfigNoInputTest {
     private static final String MACHINE_SETTINGS = "/api/v1/machine/settings";
     private static final String ONBOARDING_STATE = "/api/v1/onboarding/state";
     private static final String ONBOARDING_STEP = "/api/v1/onboarding/step";
+    private static final String CONSENT = "/api/v1/machine/consents/con-scan";
     private static final String SETTINGS = """
                         {"revision":%d,
                          "aspects":[{"aspect":"language","step":1,"summary":"Deutsch, models English"}],
                          "language_interface":"en","language_model":"en","documents_mode":"ask",
                          "cleanup_durations":{"plans_after_days":30,"epics_after_days":30,"logs_after_days":30,"reports_after_days":30,"unenrolled_after_days":30,"remind_after_days":3},
                          "plan_defaults":{"landing":"landing.pull-request","method":"method.test-first","asking":"ask.key-points"},
-                         "consents":[{"kind":"scan_harnesses","status":"remembered","remember":true,"channel":"terminal"}],
+                         "consents":[{"consent_id":"con-scan","kind":"scan_harnesses","status":"remembered","remember":true,"channel":"terminal"}],
                          "credentials":[]}
                         """;
     private static final String APPLIED = "{\"applied\":true,\"conflict\":false,\"revision\":%d}";
@@ -99,7 +100,11 @@ class ConfigNoInputTest {
     /** Serves the machine settings and answers each write with the next of the given bodies, the last one repeated. */
     private void machineSettings(String... answers) throws IOException {
         fixture.start((request, response) -> {
-            if (!MACHINE_SETTINGS.equals(request.target())) {
+            if (CONSENT.equals(request.target()) && "DELETE".equals(request.method())) {
+                // A consent is withdrawn by its id, in a route of its own.
+                writes.add(request.target());
+                response.json(200, answers[answers.length - 1]);
+            } else if (!MACHINE_SETTINGS.equals(request.target())) {
                 response.send(404, null, "");
             } else if ("GET".equals(request.method())) {
                 response.json(200, settings);

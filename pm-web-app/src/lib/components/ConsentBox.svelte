@@ -67,13 +67,6 @@
   export let declineWithoutAdviceLabel: string | undefined = undefined;
   export let onDeclineWithoutAdvice: (() => void) | undefined = undefined;
 
-  /**
-   * The way back the state offers beside its answers (_Back to the settings_ on a later run): the
-   * label and the act, drawn at the start of the row only where the state has the link.
-   */
-  export let backLabel: string | undefined = undefined;
-  export let onBack: (() => void) | undefined = undefined;
-
   /** Whether the last act was this consent's decline and the state stayed: nothing was done. */
   export let nothingDone = false;
   /** The consents of a state that asks several at once; empty for a state that asks one. */
@@ -233,11 +226,6 @@
 
   <WizardFooter class="consent-box__actions">
     {#snippet back()}
-      {#if onBack}
-        <Button variant="secondary" on:click={onBack} disabled={busy} data-testid="consent-back">
-          {backLabel ?? $t('common.action.back')}
-        </Button>
-      {/if}
       <Button variant="ghost" on:click={onDecline} disabled={busy}>
         {declineLabel ?? $t('common.consent.no')}
       </Button>

@@ -17,7 +17,6 @@ import { collectTextGuardViolations, formatViolation } from './helpers/textGuard
 import { auditViewA11y, formatViolation as formatA11yViolation } from './helpers/a11y.js';
 import { openAnyPlan, showPlanCards } from './helpers/plans.js';
 import { makeRuntimeUnreachable } from './helpers/unreachable.js';
-import { BASE_URL } from './helpers/ports.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -595,30 +594,7 @@ async function auditView(page, testInfo, { view, theme, viewport }, options = {}
   return result;
 }
 
-/**
- * How long the dev server may take to serve the app for the first time. It compiles the app at its
- * first request, which on a machine under load takes longer than a test's own limit.
- */
-const COLD_SERVER_TIMEOUT_MS = 120000;
-
 test.describe('Theme Readability and Contrast Audit Matrix', () => {
-  // The audit is the first to ask the dev server of a run of its own (`npm run test:theme`). The
-  // first request pays for the compilation of the app, and that wait is no part of what the first
-  // browser test measures: it is paid here, once, under a limit of its own. The app renders in the
-  // browser only (`ssr = false`), so an element with a test id says that it was compiled and ran.
-  test.beforeAll(async ({ browser }) => {
-    test.setTimeout(COLD_SERVER_TIMEOUT_MS);
-    const page = await browser.newPage();
-    try {
-      await page.goto(BASE_URL, { timeout: COLD_SERVER_TIMEOUT_MS });
-      await expect(page.locator('[data-testid]').first()).toBeAttached({
-        timeout: COLD_SERVER_TIMEOUT_MS,
-      });
-    } finally {
-      await page.close();
-    }
-  });
-
   test.afterAll(async ({ request }) => {
     try {
       await switchScenario(request, 'web-pairing');

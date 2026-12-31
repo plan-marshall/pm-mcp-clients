@@ -151,7 +151,7 @@ describe('the routes of the app', () => {
       ROUTE_TITLES.onboarding({ isOnboarded: false, onboarding: { state: 'store.choose' } }),
     ).toEqual({ key: 'onboard.entry.title' });
     expect(
-      ROUTE_TITLES.onboarding({ isOnboarded: true, onboarding: { state: 'store.choose' } }),
+      ROUTE_TITLES.onboarding({ isOnboarded: true, onboarding: { state: 'store.reconfigure' } }),
     ).toEqual({ key: 'web.settings.page.title' });
     // The done screen of the first run is still the first run's.
     expect(

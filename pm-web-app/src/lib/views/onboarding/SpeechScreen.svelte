@@ -34,6 +34,7 @@
    */
   let { view }: ScreenProps = $props();
 
+  const legendId = uniqueId('speech-methods');
   const statusId = uniqueId('speech-status');
   const fieldId = uniqueId('speech-field');
 
@@ -189,7 +190,7 @@
   </div>
 
   <fieldset class="speech-methods">
-    <legend class="speech-methods__legend">
+    <legend class="speech-methods__legend" id={legendId}>
       {$t('onboard.roles.speech.choose_title')}
     </legend>
     {#each SPEECH_METHODS as method (method)}

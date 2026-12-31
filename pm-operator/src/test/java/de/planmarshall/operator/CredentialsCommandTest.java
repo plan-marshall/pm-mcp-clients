@@ -143,8 +143,8 @@ class CredentialsCommandTest {
 
     private static String nextOf(String state) {
         return switch (state) {
-            case "settings.choose" -> "store.choose";
-            case "store.choose" -> "settings.store-credential";
+            case "settings.choose" -> "store.reconfigure";
+            case "store.reconfigure" -> "settings.store-credential";
             case "settings.store-credential" -> "settings.verify-providers";
             case "settings.verify-providers" -> "providers.verified";
             default -> "settings.choose";
@@ -156,7 +156,7 @@ class CredentialsCommandTest {
 
     private String state(String stateId, boolean failed) {
         return switch (stateId) {
-            case "store.choose" -> "{\"state\":{\"state_id\":\"store.choose\","
+            case "store.reconfigure" -> "{\"state\":{\"state_id\":\"store.reconfigure\","
                                 + "\"kind\":\"operator_wait\"},"
                                 + "\"facts\":{\"summary\":\"Credentials \u00b7 A new token for github\","
                                 + "\"current\":\"os\"},"

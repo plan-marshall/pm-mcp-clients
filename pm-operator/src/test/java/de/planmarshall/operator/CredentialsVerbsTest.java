@@ -412,7 +412,7 @@ class CredentialsVerbsTest {
             } else if ("/api/v1/onboarding/step".equals(request.target())) {
                 steps.add(request.bodyText());
                 if (request.bodyText().contains("reconfigure:credentials")) {
-                    response.json(200, "{\"state\":{\"state_id\":\"store.choose\",\"kind\":\"operator_wait\"},"
+                    response.json(200, "{\"state\":{\"state_id\":\"store.reconfigure\",\"kind\":\"operator_wait\"},"
                                         + "\"facts\":{\"current\":\"os\"},"
                                         + "\"links\":[{\"id\":\"set\",\"preselected\":true}]}");
                 } else {
@@ -481,8 +481,8 @@ class CredentialsVerbsTest {
 
     private static String nextOf(String state) {
         return switch (state) {
-            case "settings.choose" -> "store.choose";
-            case "store.choose" -> "settings.store-credential";
+            case "settings.choose" -> "store.reconfigure";
+            case "store.reconfigure" -> "settings.store-credential";
             case "settings.store-credential" -> "settings.verify-providers";
             case "settings.verify-providers" -> "providers.verified";
             default -> "settings.choose";
@@ -491,7 +491,7 @@ class CredentialsVerbsTest {
 
     private String state(String stateId) {
         return switch (stateId) {
-            case "store.choose" -> "{\"state\":{\"state_id\":\"store.choose\",\"kind\":\"operator_wait\"},"
+            case "store.reconfigure" -> "{\"state\":{\"state_id\":\"store.reconfigure\",\"kind\":\"operator_wait\"},"
                                 + "\"facts\":{\"current\":\"os\"},"
                                 + "\"links\":[{\"id\":\"set\",\"preselected\":true}]}";
             case "settings.store-credential" -> "{\"state\":{\"state_id\":\"settings.store-credential\","

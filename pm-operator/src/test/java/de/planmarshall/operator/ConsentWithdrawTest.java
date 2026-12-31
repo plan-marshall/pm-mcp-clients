@@ -333,16 +333,16 @@ class ConsentWithdrawTest {
     }
 
     @Test
-    @DisplayName("config consents takes no --no-input: the run is refused as a usage error and withdraws nothing")
-    void withdrawByKindTakesNoNoInput() throws Exception {
+    @DisplayName("--withdraw of a kind several projects carry stops under --no-input at the choice: nothing is asked, nothing withdrawn")
+    void withdrawByKindUnderNoInputStopsAtTheChoice() throws Exception {
         fixture(PROJECT_SETTINGS, 200, WITHDRAWN);
 
-        int code = run("1\n", CONFIG, CONSENTS, WITHDRAW, INSPECT_CHECKOUT, "--no-input");
+        int code = run("1\n", CONFIG, CONSENTS, WITHDRAW, INSPECT_CHECKOUT, "--no-input", "--yes");
 
-        var refusal = err.toString();
+        var text = out.toString();
         assertAll(
-                            () -> assertNotEquals(0, code, out + refusal),
-                            () -> assertTrue(refusal.contains("--no-input"), refusal),
+                            () -> assertEquals(StartPrompt.EXIT_NOT_FINISHED, code, text + err),
+                            () -> assertTrue(text.contains("Needs a choice: a choice"), text),
                             () -> assertTrue(acts.isEmpty(), acts.toString()));
     }
 

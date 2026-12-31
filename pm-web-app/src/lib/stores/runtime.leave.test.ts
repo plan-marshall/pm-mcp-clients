@@ -7,6 +7,7 @@ import {
   openEpicDecomposition,
   openEpicView,
   openPlanView,
+  openProjectOnboarding,
   openStartPage,
   openTaskLevel,
   replaceAddress,
@@ -80,10 +81,6 @@ describe("the app's own route changes ask a form with unsaved changes", () => {
 
     expect(get(runtimeStore).currentRoute).toBe('projects');
     expect(bar()).not.toBe('/start');
-    // The leave was for that one change: the next is asked again.
-    navigateTo('start');
-    expect(answer).not.toBeNull();
-    expect(get(runtimeStore).currentRoute).toBe('projects');
   });
 
   it('asks for an address opened by a push (a breadcrumb, Up), and not for a replace', async () => {
@@ -99,6 +96,22 @@ describe("the app's own route changes ask a form with unsaved changes", () => {
 
     expect(answer).toBeNull();
     expect(get(runtimeStore).currentRoute).toBe('projects');
+  });
+
+  it('writes nothing of an opener while the question stands, and all of it on Leave', async () => {
+    const before = get(runtimeStore).selectedOnboardingId;
+
+    openProjectOnboarding('ent-cui');
+
+    expect(get(runtimeStore).selectedOnboardingId).toBe(before);
+    expect(get(runtimeStore).currentRoute).toBe('start');
+    expect(bar()).toBe('/start');
+
+    await settle(true);
+
+    expect(get(runtimeStore).currentRoute).toBe('project-onboarding');
+    expect(get(runtimeStore).selectedOnboardingId).toBe('ent-cui');
+    expect(answer).toBeNull();
   });
 
   /** What an opener writes besides the route, as one comparable value. */

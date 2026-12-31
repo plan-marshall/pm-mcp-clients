@@ -2005,6 +2005,15 @@ public final class ConfigCommand implements Callable<Integer> {
             if (ofTheKind.size() == 1) {
                 return withdraw(out, locale, ofTheKind.getFirst());
             }
+            if (noInput) {
+                // Nothing may be asked, and no option of the verb says which entry is meant: the run
+                // stops at the choice, with the entries it is among (03-dialogues.adoc#no-input).
+                printChoice(out, locale, ofTheKind, kind);
+                out.println(MessageCatalogue.format(locale, "operator.common.needs_choice",
+                                    Map.of("option", ANY_CHOICE)));
+                out.flush();
+                return StartPrompt.EXIT_NOT_FINISHED;
+            }
             return withdraw(out, locale, chooseAmong(out, locale, ofTheKind, kind));
         }
 
@@ -2022,11 +2031,7 @@ public final class ConfigCommand implements Callable<Integer> {
          */
         private ConsentRecord chooseAmong(PrintWriter out, String locale, List<ConsentRecord> ofTheKind,
                             String kind) throws IOException {
-            out.println();
-            out.println(MessageCatalogue.format(locale, "operator.consents.which",
-                                Map.of(COUNT, ofTheKind.size(), "kind", kind)));
-            printRows(out, locale, ofTheKind);
-            out.flush();
+            printChoice(out, locale, ofTheKind, kind);
             try (var lease = context.openTerminal()) {
                 var answer = StartPrompt.on(context, out, lease.terminal(), locale).askOnce(
                                     PromptKeys.of(locale).numbers(ofTheKind.size(),
@@ -2035,6 +2040,14 @@ public final class ConfigCommand implements Callable<Integer> {
                                     MessageCatalogue.format(locale, "operator.consents.explain_withdraw", Map.of()));
                 return ofTheKind.get(Integer.parseInt(answer) - 1);
             }
+        }
+
+        private void printChoice(PrintWriter out, String locale, List<ConsentRecord> ofTheKind, String kind) {
+            out.println();
+            out.println(MessageCatalogue.format(locale, "operator.consents.which",
+                                Map.of(COUNT, ofTheKind.size(), "kind", kind)));
+            printRows(out, locale, ofTheKind);
+            out.flush();
         }
 
         /** Whether a consent was withdrawn in this run: leaving the list then owes nothing. */
@@ -2354,6 +2367,9 @@ public final class ConfigCommand implements Callable<Integer> {
             return applyAgain(context, spec.commandLine().getOut(), locale);
         }
     }
+
+    /** What a run that may ask nothing needs where no option of its verb answers the choice. */
+    private static final String ANY_CHOICE = "a choice";
 
     /**
      * Ends a run that may ask nothing at a confirmation the line did not give.

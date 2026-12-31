@@ -6,32 +6,11 @@
   import StateHeading from './StateHeading.svelte';
 
   /**
-   * A harness that cannot be used as it stands (`harness.blocked`): its name, cause, fix and the
-   * acts. A fix that is a command is served as `command` and stands with its Copy and the words
-   * that it runs in a terminal of this machine; a fix that only repeats the command is not printed
-   * twice.
-   *
-   * The state names the harness by its id (`harness`); the heading and the act that checks it again
-   * name it by the name the scan listed for that id (`view.harnessNames`), as the other screens of
-   * the step do. A state that serves the name itself, and one whose harness no scan of this page
-   * named, keep the heading of every state: the catalogue's title, else its form without a name.
+   * A harness that cannot be used as it stands (`harness.blocked`): cause, fix and the acts. A fix
+   * that is a command is served as `command` and stands with its Copy and the words that it runs in
+   * a terminal of this machine; a fix that only repeats the command is not printed twice.
    */
   let { view }: ScreenProps = $props();
-
-  /** The name of the blocked harness, where the state names none and the scan listed its id. */
-  const name = $derived(
-    view.field('name') === undefined ? view.harnessNames[view.field('harness') ?? ''] : undefined,
-  );
-
-  /**
-   * @param id the id of a link
-   * @returns its words: the check names the harness where its name is known
-   */
-  function label(id: string): string {
-    return id === 'recheck' && name
-      ? $t('onboard.harness.blocked.recheck', { name })
-      : view.linkLabel(id);
-  }
 
   const command = $derived(view.field('command'));
   const fix = $derived(view.field('fix'));
@@ -40,13 +19,7 @@
 
 <div class="state-card">
   <div class="state-card__header">
-    {#if name}
-      <h1 class="state-card__title" tabindex="-1">
-        {$t('onboard.harness.blocked.title', { name })}
-      </h1>
-    {:else}
-      <StateHeading {view} />
-    {/if}
+    <StateHeading {view} />
   </div>
   <dl class="detail-list list-rows">
     {#if view.field('cause')}
@@ -65,7 +38,7 @@
       </div>
     {/if}
   </dl>
-  <ScreenActs {view} {label} />
+  <ScreenActs {view} />
 </div>
 
 <style>

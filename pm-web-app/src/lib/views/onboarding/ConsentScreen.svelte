@@ -2,8 +2,7 @@
   import { fromStore } from 'svelte/store';
   import ConsentBox from '../../components/ConsentBox.svelte';
   import { currentLocale, hasMessage, t } from '../../i18n';
-  import { untrack } from 'svelte';
-  import { headingTextsOf, type OfferedLink, type ScreenProps } from './screens';
+  import { headingTextsOf, ownActOf, ownActReasonKey, type ScreenProps } from './screens';
 
   /**
    * Every consent state (`<step>.consent`, `<step>.<action>-consent`): what the runtime looks for,
@@ -27,58 +26,26 @@
   /** The links that record the consent for later: the remembered answer of a state. */
   const REMEMBER_LINKS = ['remember', 'yes_remember'];
 
-  /** The ways back a state may offer beside its answers: to the settings, on a later run. */
-  const BACK_LINKS = ['settings', 'back'];
-
   /**
-   * The links that decline, the one that goes on without the advice and the ways back: none of
-   * them accepts.
-   */
-  const NOT_ACCEPTING = ['no', 'decline', 'no_advice', ...BACK_LINKS];
-
-  /**
-   * The way back to the settings, on a later run whose state offers one: the consent is then left
-   * without an answer. A consent of the first run has none.
-   */
-  const wayBack = $derived(view.laterRun ? view.linkBy(...BACK_LINKS) : undefined);
-
-  /** The catalogue key of the reason the consent cannot be given: the state offers no link for it. */
-  const ACT_NOT_OFFERED = 'web.onboard.act.not_offered';
-
-  /** The link that records the consent for later, where the state offers one. */
-  const rememberLink = $derived(view.linkBy(...REMEMBER_LINKS));
-
-  /**
-   * The link that accepts for this run: the state's `yes`, else the link the runtime preselects
-   * where the state names its acceptance otherwise. A link that declines, goes on without the
-   * advice or remembers is never taken for it, whichever of them the runtime preselects.
-   */
-  const onceLink = $derived(
-    view.linkBy('yes') ??
-      view.links.find(
-        (link) =>
-          link.isPrimary && !NOT_ACCEPTING.includes(link.id) && !REMEMBER_LINKS.includes(link.id),
-      ),
-  );
-
-  /**
-   * Takes the accept link the act's words name: the remembered answer by the link that remembers,
-   * the answer for this run by the link that accepts once. Neither stands in for the other, and no
-   * other link of the state does: an answer the state has no link for is not sent.
+   * Takes the accept link; "remember" answers with the link that remembers. The answer is a
+   * remembered one only where the link taken is one: a state that offers no remembered answer is
+   * never sent one, whatever the choice stood at.
    */
   function accept(remember: boolean): void {
     if (withoutAdvice && noAdvice) {
       view.onLink(noAdvice.id);
       return;
     }
-    const target: OfferedLink | undefined = remember || rememberedOnly ? rememberLink : onceLink;
+    // A state that names its acceptance otherwise is answered by the link the runtime preselects.
+    const target = remember
+      ? ownActOf(view, ...REMEMBER_LINKS, 'yes')
+      : ownActOf(view, 'yes', ...REMEMBER_LINKS);
     if (!target) return;
-    answers += 1;
-    view.onLink(target.id, { remember: target === rememberLink, ...answered });
+    view.onLink(target.id, { remember: REMEMBER_LINKS.includes(target.id), ...answered });
   }
 
   /** Why the consent cannot be given, as a catalogue key: the state offers no link that accepts. */
-  const acceptNotOffered = $derived(onceLink || rememberLink ? undefined : ACT_NOT_OFFERED);
+  const acceptNotOffered = $derived(ownActReasonKey(view, 'yes', ...REMEMBER_LINKS));
 
   /** The consent kind the runtime reports; it decides the primary label. */
   const consentKind = $derived(view.field('kind') ?? '');
@@ -89,22 +56,23 @@
   );
 
   /** Whether the state offers the remembered answer: it is a link of the state, or not offered. */
-  const canRemember = $derived(rememberLink !== undefined);
+  const canRemember = $derived(view.linkBy(...REMEMBER_LINKS) !== undefined);
 
   /**
    * A consent whose one answer is the remembered one: a method of dictation is allowed for later
    * use, never for one run (shared/consents.adoc, The Speech Consents), and so is a state that
-   * offers a remembered link and none that accepts for one run.
+   * offers the remembered link alone.
    */
-  const rememberedOnly = $derived(canRemember && (sendsSpeech || onceLink === undefined));
+  const rememberedOnly = $derived(
+    canRemember && (sendsSpeech || view.linkBy('yes', 'remember') === undefined),
+  );
 
   /**
    * Takes the decline link.
    *
    * A state that offers no `no`/`decline` link answers with its first link that is neither the
    * primary act nor an acceptance of it (`yes`, `remember`, `yes_remember`) nor the consent's
-   * separate "without advice" act nor a way back: the refusal must never accept what it declines,
-   * and never leaves the run.
+   * separate "without advice" act: the refusal must never accept what it declines.
    */
   function decline(): void {
     const target =
@@ -115,12 +83,9 @@
           link.id !== 'yes' &&
           link.id !== 'remember' &&
           link.id !== 'yes_remember' &&
-          link.id !== 'no_advice' &&
-          !BACK_LINKS.includes(link.id),
+          link.id !== 'no_advice',
       );
-    if (!target) return;
-    answers += 1;
-    view.onDecline(target.id, { remember: false, ...answered });
+    if (target) view.onDecline(target.id, { remember: false, ...answered });
   }
 
   /** The active catalogue's translator, so the texts follow a language switch. */
@@ -167,13 +132,7 @@
 
   /** The catalogue's heading of the consent state, and the runtime's summary under it. */
   const heading = $derived(
-    headingTextsOf(
-      view.state,
-      view.field('summary'),
-      translator.current,
-      hasMessage,
-      view.laterRun,
-    ),
+    headingTextsOf(view.state, view.field('summary'), translator.current, hasMessage),
   );
 
   /**
@@ -199,21 +158,10 @@
       }),
   );
 
-  /**
-   * The names of the enrolled harnesses, as one list in the language of the page: the harnesses
-   * the consent's own state lists. The names the view resolves are no such list: without one of
-   * the state they are those of every harness the scan showed, found or not, enrolled or not, and
-   * a consent names nothing it does not cover.
-   */
+  /** The names of the enrolled harnesses, as one list in the language of the page. */
   const harnessList = $derived(
     new Intl.ListFormat(locale.current, { type: 'conjunction' }).format(
-      view
-        .arrayField<{ harness_id?: string; display_name?: string; name?: string }>('harnesses')
-        .map(
-          (harness) =>
-            harness?.display_name ?? harness?.name ?? view.harnessNames[harness?.harness_id ?? ''],
-        )
-        .filter((name): name is string => typeof name === 'string' && name !== ''),
+      Object.values(view.harnessNames),
     ),
   );
 
@@ -267,23 +215,6 @@
       : view.consentAction(rememberedOnly),
   );
 
-  /** How often this browser answered a consent on this screen. */
-  let answers = $state(0);
-
-  /** The state as the runtime reported it: another object with every report, the same until then. */
-  const reported = $derived(view.state);
-
-  /**
-   * How many answers stood when the state on screen was reported. It changes only with a state
-   * that follows an answer of this browser, so the consent that comes after an answer starts anew
-   * although its id and its kind are those of the one before (a later run stands in the states of
-   * the first), and the same consent read again keeps what is ticked.
-   */
-  const answeredBefore = $derived.by(() => {
-    void reported;
-    return untrack(() => answers);
-  });
-
   /**
    * Whether the last act declined this consent and the state stayed: nothing was done. The speech
    * role's state stays while it asks its next kind, so a decline there says nothing of the kind.
@@ -293,10 +224,9 @@
   );
 </script>
 
-<!-- Each consent starts with its own answer: another state, a later run's in place of the first
-     run's, the state that follows an answer given here, and in the one state that asks the speech
-     role's consents in turn each kind, and a kind asked anew with another address. -->
-{#key `${view.state?.state ?? ''} ${consentKind} ${answered.revision ?? ''} ${view.laterRun} ${answeredBefore}`}
+<!-- Each consent starts with its own answer: another state, and in the one state that asks the
+     speech role's consents in turn each kind, and a kind asked anew with another address. -->
+{#key `${view.state?.state ?? ''} ${consentKind} ${answered.revision ?? ''}`}
   <ConsentBox
     title={heading.title}
     summary={sendsSpeech
@@ -327,8 +257,6 @@
     {primaryLabel}
     declineWithoutAdviceLabel={noAdvice && !adviceIsItem ? view.linkLabel(noAdvice.id) : undefined}
     onDeclineWithoutAdvice={noAdvice && !adviceIsItem ? () => view.onLink(noAdvice.id) : undefined}
-    backLabel={wayBack ? view.linkLabel('back') : undefined}
-    onBack={wayBack ? () => view.onLink(wayBack.id) : undefined}
     onAccept={accept}
     onDecline={decline}
   />

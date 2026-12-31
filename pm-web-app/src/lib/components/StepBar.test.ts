@@ -192,25 +192,4 @@ describe('StepBar', () => {
       expect(rule).toMatch(/min-inline-size:\s*2\.75rem/);
     }
   });
-  it('says that a ticked step is recorded where no summary was reported for it (PLAN-UI3-27)', () => {
-    render(StepBar, {
-      props: {
-        activeStep: 4,
-        completedSteps: [1, 3],
-        selectedStep: 3,
-        summaries: { '1': 'Deutsch' },
-      },
-    });
-
-    const summary = screen.getByTestId('step-summary');
-    expect(summary).toHaveTextContent('Harnesses');
-    expect(summary).toHaveTextContent('This step is recorded; no summary was reported for it.');
-    expect(summary).toHaveTextContent('A later change is made in the machine settings.');
-  });
-
-  it('opens nothing for a step that is not ticked (PLAN-UI3-27)', () => {
-    render(StepBar, { props: { activeStep: 3, completedSteps: [1], selectedStep: 5 } });
-
-    expect(screen.queryByTestId('step-summary')).toBeNull();
-  });
 });

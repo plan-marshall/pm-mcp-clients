@@ -2,6 +2,7 @@
   import { onDestroy } from 'svelte';
   import Button from './Button.svelte';
   import Compose from './Compose.svelte';
+  import ConfirmDialog from './ConfirmDialog.svelte';
   import Dialog from './Dialog.svelte';
   import ErrorState from './ErrorState.svelte';
   import UnsavedChangesGuard from '../forms/UnsavedChangesGuard.svelte';
@@ -45,8 +46,8 @@
    * nothing failed, and empty for a failure that carried no code, which is said all the same.
    */
   let error = $state<string | null>(null);
-  /** The guard of the words that were not sent: it asks before they are lost, on every way out. */
-  let leaveGuard = $state<UnsavedChangesGuard>();
+  /** Whether leaving is asked about, because words that were not sent would be lost. */
+  let leaving = $state(false);
 
   /** Whether the page still asks this question; a late answer reads it. */
   let asked = true;
@@ -56,14 +57,20 @@
 
   /**
    * Leaves the question, unless its instruction is under way. Words that were not sent are asked
-   * about first, with the question of the form's guard, so the page holds one question whichever
-   * way the words would be lost; an empty question is left at once.
+   * about first, as leaving a changed form is; an empty question is left at once.
    */
-  async function close(): Promise<void> {
+  function close(): void {
     if (busy) return;
-    const leave = (await leaveGuard?.canLeave()) ?? true;
-    // An instruction sent while the question stood is under way: its answer closes the dialog.
-    if (!leave || busy) return;
+    if (instruction.trim().length > 0) {
+      leaving = true;
+      return;
+    }
+    onClose();
+  }
+
+  /** The person chose to lose the words. */
+  function leave(): void {
+    leaving = false;
     onClose();
   }
 
@@ -97,15 +104,11 @@
 </script>
 
 <!-- A sent instruction is not unsent text: while it is under way, leaving loses nothing. -->
-<UnsavedChangesGuard
-  bind:this={leaveGuard}
-  dirty={!busy && instruction.trim().length > 0}
-  closes="dialogue"
-/>
+<UnsavedChangesGuard dirty={!busy && instruction.trim().length > 0} />
 <Dialog
   open={true}
   title={$t('control.epic.decompose_again')}
-  onClose={() => void close()}
+  onClose={close}
   testid="decompose-again-dialog"
 >
   {#if error !== null}
@@ -126,13 +129,18 @@
     onsend={send}
   />
   <svelte:fragment slot="footer">
-    <Button
-      variant="ghost"
-      data-testid="decompose-again-cancel"
-      disabled={busy}
-      onclick={() => void close()}
-    >
+    <Button variant="ghost" data-testid="decompose-again-cancel" disabled={busy} onclick={close}>
       {$t('common.action.cancel')}
     </Button>
   </svelte:fragment>
 </Dialog>
+<ConfirmDialog
+  open={leaving}
+  title={$t('web.form.unsaved.title', { left: 'dialogue' })}
+  consequences={[$t('web.form.unsaved.body', { left: 'dialogue' })]}
+  actionLabel={$t('web.form.unsaved.leave', { left: 'dialogue' })}
+  cancelLabel={$t('web.form.unsaved.stay', { left: 'dialogue' })}
+  testid="decompose-again-leave"
+  onConfirm={leave}
+  onClose={() => (leaving = false)}
+/>

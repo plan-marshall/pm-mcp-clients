@@ -518,7 +518,7 @@ class PlanViewCommandTest {
     @ParameterizedTest(name = "{0}")
     @CsvSource(delimiter = '|', textBlock = """
                         en | %d older entries gave way | This harness reports no steps; only what the server saw is shown. | No activity entries yet.
-                        de | %d ältere Einträge sind entfallen | Dieses Harness meldet keine Schritte; gezeigt wird nur, was der Server gesehen hat. | Noch keine Aktivitätseinträge.
+                        de | %d ältere Einträge sind entfallen | Dieser Harness meldet keine Schritte; gezeigt wird nur, was der Server gesehen hat. | Noch keine Aktivitätseinträge.
                         """)
     @DisplayName("prints the notes the full-screen level draws: the gap, the harness without steps, no entries")
     void shouldPrintTheNotesOfTheLevel(String locale, String gap, String serverOnly, String empty) throws Exception {

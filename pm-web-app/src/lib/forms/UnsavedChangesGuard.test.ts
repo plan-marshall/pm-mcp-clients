@@ -320,9 +320,6 @@ describe('UnsavedChangesGuard', () => {
 
       await waitFor(() => expect(repeat).toHaveBeenCalledOnce());
       expect(passed).toEqual([true]);
-      // The app repeats its own change: the question is gone, and no navigation of SvelteKit is made.
-      expect(screen.queryByRole('dialog')).toBeNull();
-      expect(navigation.goto).not.toHaveBeenCalled();
       // The confirmed leave was for that one change: the next is asked again.
       expect(passesLeaveGuards(vi.fn())).toBe(false);
     });
@@ -337,8 +334,6 @@ describe('UnsavedChangesGuard', () => {
       await waitFor(() => expect(screen.queryByTestId('unsaved-changes-dialog')).toBeNull());
       expect(repeat).not.toHaveBeenCalled();
       expect(passesLeaveGuards(vi.fn())).toBe(false);
-      // The next change is not only held: its question is on screen again.
-      expect(await screen.findByRole('dialog')).toBeInTheDocument();
     });
 
     it('keeps the target of the question when a further route change comes while it is asked', async () => {
@@ -348,9 +343,7 @@ describe('UnsavedChangesGuard', () => {
       passesLeaveGuards(first);
 
       expect(passesLeaveGuards(second)).toBe(false);
-      // The further change asks nothing new: one question stands.
-      expect(await screen.findAllByRole('dialog')).toHaveLength(1);
-      await fireEvent.click(screen.getByTestId('confirm-dialog-confirm'));
+      await fireEvent.click(await screen.findByTestId('confirm-dialog-confirm'));
 
       await waitFor(() => expect(first).toHaveBeenCalledOnce());
       expect(second).not.toHaveBeenCalled();
@@ -391,25 +384,6 @@ describe('UnsavedChangesGuard', () => {
       unmount();
 
       expect(passesLeaveGuards(vi.fn())).toBe(true);
-    });
-
-    it('leaves no question behind when it is unmounted while asking: the held change is dropped, the next passes', async () => {
-      const { unmount } = render(UnsavedChangesGuard, { props: { dirty: true } });
-      const held = vi.fn();
-      expect(passesLeaveGuards(held)).toBe(false);
-      await screen.findByTestId('unsaved-changes-dialog');
-      const settled = vi.fn();
-      navigation.goto.mockImplementation(() => Promise.resolve());
-
-      unmount();
-      await Promise.resolve();
-      await Promise.resolve();
-
-      // Nobody chose to leave: the held change does not happen by itself.
-      expect(held).not.toHaveBeenCalled();
-      expect(screen.queryByRole('dialog')).toBeNull();
-      expect(passesLeaveGuards(settled)).toBe(true);
-      expect(settled).not.toHaveBeenCalled();
     });
   });
 
@@ -644,5 +618,68 @@ describe('UnsavedChangesGuard', () => {
     const link = navigationTo('link', TARGET);
     navigate(link);
     expect(link.cancel).toHaveBeenCalledOnce();
+  });
+
+  describe("the app's own route changes, which no navigation of SvelteKit carries", () => {
+    it('holds the change back, asks through the dialog and repeats it once on Leave', async () => {
+      render(UnsavedChangesGuard, { props: { dirty: true } });
+      const change = vi.fn();
+
+      expect(passesLeaveGuards(change)).toBe(false);
+
+      expect(await screen.findByTestId('unsaved-changes-dialog')).toBeInTheDocument();
+      // A further change while the question is on screen is held back and asks nothing new.
+      expect(passesLeaveGuards(vi.fn())).toBe(false);
+      expect(screen.getAllByRole('dialog')).toHaveLength(1);
+
+      await fireEvent.click(screen.getByTestId('confirm-dialog-confirm'));
+
+      await waitFor(() => expect(change).toHaveBeenCalledOnce());
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(navigation.goto).not.toHaveBeenCalled();
+    });
+
+    it('keeps the page on Stay and asks again at the next change', async () => {
+      render(UnsavedChangesGuard, { props: { dirty: true } });
+      const change = vi.fn();
+      passesLeaveGuards(change);
+
+      await fireEvent.click(await screen.findByTestId('confirm-dialog-cancel'));
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(change).not.toHaveBeenCalled();
+      expect(passesLeaveGuards(change)).toBe(false);
+      expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    });
+
+    it('leaves no question behind when it is unmounted while asking: the held change is dropped, the next passes', async () => {
+      const { unmount } = render(UnsavedChangesGuard, { props: { dirty: true } });
+      const held = vi.fn();
+      expect(passesLeaveGuards(held)).toBe(false);
+      await screen.findByTestId('unsaved-changes-dialog');
+      const settled = vi.fn();
+      navigation.goto.mockImplementation(() => Promise.resolve());
+
+      unmount();
+      await Promise.resolve();
+      await Promise.resolve();
+
+      // Nobody chose to leave: the held change does not happen by itself.
+      expect(held).not.toHaveBeenCalled();
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(passesLeaveGuards(settled)).toBe(true);
+      expect(settled).not.toHaveBeenCalled();
+    });
+
+    it('lets the change pass on a clean form and once the guard is gone', () => {
+      const { unmount } = render(UnsavedChangesGuard, { props: { dirty: false } });
+      expect(passesLeaveGuards(vi.fn())).toBe(true);
+      unmount();
+
+      const gone = render(UnsavedChangesGuard, { props: { dirty: true } });
+      gone.unmount();
+
+      expect(passesLeaveGuards(vi.fn())).toBe(true);
+    });
   });
 });

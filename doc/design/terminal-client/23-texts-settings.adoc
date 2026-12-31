@@ -141,12 +141,4 @@ The terminal's lines of `web devices`, `config`, `config consents`, `config docu
 |`operator.consents.explain_withdraw`
 |A withdrawn consent is asked again the next time its step runs. The next question confirms it.
 |Eine zurückgenommene Zustimmung wird wieder erfragt, wenn ihr Schritt läuft. Die nächste Frage bestätigt es.
-
-|`operator.consents.which`
-|{count} consents of the kind {kind} are remembered. Which one?
-|{count} Zustimmungen der Art {kind} sind gemerkt. Welche?
-
-|`operator.consents.step.project_named`
-|the setup of {project}
-|der Einrichtung von {project}
 |===

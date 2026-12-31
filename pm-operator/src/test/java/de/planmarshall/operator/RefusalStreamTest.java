@@ -402,7 +402,7 @@ class RefusalStreamTest {
     @ParameterizedTest(name = "in {0}: {1}")
     @CsvSource(delimiter = '|', value = {
                         "en | The harness was not enrolled",
-                        "de | Das Harness wurde nicht eingetragen"})
+                        "de | Der Harness wurde nicht eingetragen"})
     @DisplayName("enrol-harness declined at its confirmation is an answer: 0, and on stdout, in English and German")
     void enrolHarnessDeclinedIsAnAnswer(String locale, String expected) throws Exception {
         PmOperatorTest.writeLiveRecord(fixture);
