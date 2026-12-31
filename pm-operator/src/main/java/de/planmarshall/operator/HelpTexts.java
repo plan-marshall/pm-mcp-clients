@@ -34,6 +34,12 @@ final class HelpTexts {
     /** The catalogue key of {@link #NO_INPUT_DRAFT}. */
     static final String NO_INPUT_DRAFT_KEY = "operator.option.no_input_draft";
 
+    /** The catalogue key of {@link #PROJECT_OPTION}. */
+    static final String PROJECT_OPTION_KEY = "operator.option.project";
+
+    /** The catalogue key of {@link #WATCH_VIEW}. */
+    static final String WATCH_VIEW_KEY = "operator.option.watch";
+
     /** {@code --no-input} of a verb that stops where it would ask. */
     static final String NO_INPUT = "Never ask; stop at the first choice not given (exit code 3)";
 

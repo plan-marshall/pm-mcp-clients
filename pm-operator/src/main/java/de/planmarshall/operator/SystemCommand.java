@@ -63,7 +63,8 @@ public final class SystemCommand implements Callable<Integer>, ChecksItsLine {
     @Spec
     CommandSpec spec = CommandSpec.create();
 
-    @Option(names = "--project", description = HelpTexts.PROJECT_OPTION)
+    @Option(names = "--project", descriptionKey = HelpTexts.PROJECT_OPTION_KEY,
+                        description = HelpTexts.PROJECT_OPTION)
     @Nullable
     String project;
 
@@ -77,7 +78,7 @@ public final class SystemCommand implements Callable<Integer>, ChecksItsLine {
     @Nullable
     String by;
 
-    @Option(names = "--watch", description = HelpTexts.WATCH_VIEW)
+    @Option(names = "--watch", descriptionKey = HelpTexts.WATCH_VIEW_KEY, description = HelpTexts.WATCH_VIEW)
     boolean watch;
 
     @Option(names = "--json", descriptionKey = "operator.json.option.system",

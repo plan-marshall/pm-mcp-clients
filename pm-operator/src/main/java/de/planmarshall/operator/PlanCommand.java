@@ -995,7 +995,6 @@ public final class PlanCommand implements Callable<Integer> {
     }
 
     /**
-    /**
      * @param out   the writer the row is printed on
      * @param role  the colour role of the state, or {@code null}
      * @param glyph the sign of the state, in the table the writer writes in

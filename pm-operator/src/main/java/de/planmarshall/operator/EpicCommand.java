@@ -76,7 +76,8 @@ public final class EpicCommand implements Callable<Integer> {
     private static final String KEY_PROJECT = "project";
     private static final String KEY_TOKENS = "operator.epic.tokens";
     private static final String DOT_SEPARATOR = Glyphs.SEP;
-    private static final String FMT_LABEL_ROW = "  %-14s %s%n";
+    /** The cells of the label column of the printed epic. */
+    private static final int LABEL_COLUMN = 14;
 
     private final OperatorContext context;
 
@@ -422,10 +423,15 @@ public final class EpicCommand implements Callable<Integer> {
         }
     }
 
+    /** One row of a label and its value, with the end of the line. */
+    private static String labelRow(PrintWriter out, String label, String value) {
+        return "  " + AsciiOutput.pad(out, label, LABEL_COLUMN) + " " + value + System.lineSeparator();
+    }
+
     private void printSources(PrintWriter out, String locale, EpicResource epic, Style style) {
         if (!epic.sources().isEmpty()) {
             var label = MessageCatalogue.format(locale, "operator.epic.sources", Map.of());
-            var row = String.format(FMT_LABEL_ROW, label,
+            var row = labelRow(out, label,
                                 String.join(", ", epic.sources().stream()
                                                     .map(OutputSafety::stripControlSequences).toList()));
             out.print(OperatorStyle.highlight(row, label, Style.Role.PLACE, style, 0));
@@ -437,7 +443,7 @@ public final class EpicCommand implements Callable<Integer> {
             return;
         }
         var label = MessageCatalogue.format(locale, "operator.epic.landings", Map.of());
-        var header = String.format("  %-14s %d%n", label, epic.landings());
+        var header = labelRow(out, label, String.valueOf(epic.landings()));
         out.print(OperatorStyle.highlight(header, label, Style.Role.PLACE, style, 0));
         for (var workstream : epic.workstreams()) {
             for (var row : workstream.rows()) {
@@ -452,7 +458,7 @@ public final class EpicCommand implements Callable<Integer> {
 
     private void printRegisters(PrintWriter out, String locale, EpicResource epic, Style style) {
         var findingsLabel = MessageCatalogue.format(locale, "operator.epic.findings", Map.of());
-        var findingsRow = String.format(FMT_LABEL_ROW, findingsLabel,
+        var findingsRow = labelRow(out, findingsLabel,
                             MessageCatalogue.format(locale, "operator.epic.findings_line", Map.of(
                                                 "counts", EpicViewFormatting.registerCounts(locale, epic.findings(), "findings"),
                                                 "epic", OutputSafety.stripControlSequences(epic.epicId()))));
@@ -464,7 +470,7 @@ public final class EpicCommand implements Callable<Integer> {
         }
         out.print(paintedFindings);
         var watchesLabel = MessageCatalogue.format(locale, "operator.epic.watches", Map.of());
-        var watchesRow = String.format(FMT_LABEL_ROW, watchesLabel,
+        var watchesRow = labelRow(out, watchesLabel,
                             MessageCatalogue.format(locale, "operator.epic.watches_line", Map.of(
                                                 "counts", EpicViewFormatting.registerCounts(locale, epic.watches(), "watches"),
                                                 "epic", OutputSafety.stripControlSequences(epic.epicId()))));
@@ -476,7 +482,7 @@ public final class EpicCommand implements Callable<Integer> {
             return;
         }
         var label = MessageCatalogue.format(locale, "operator.epic.events", Map.of());
-        var header = String.format(FMT_LABEL_ROW, label,
+        var header = labelRow(out, label,
                             MessageCatalogue.format(locale, "operator.actions.epic.events", Map.of()));
         out.print(OperatorStyle.highlight(header, label, Style.Role.PLACE, style, 0));
         int shown = 0;

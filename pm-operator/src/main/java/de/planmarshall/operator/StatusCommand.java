@@ -113,7 +113,8 @@ final class StatusCommand implements Callable<Integer>, ChecksItsLine {
                         description = "Prints the status as JSON.")
     boolean json;
 
-    @Option(names = "--project", description = HelpTexts.PROJECT_OPTION)
+    @Option(names = "--project", descriptionKey = HelpTexts.PROJECT_OPTION_KEY,
+                        description = HelpTexts.PROJECT_OPTION)
     @Nullable
     String project;
 
@@ -128,7 +129,7 @@ final class StatusCommand implements Callable<Integer>, ChecksItsLine {
     @Option(names = "--ended", description = "Show ended work as a tree")
     boolean ended;
 
-    @Option(names = "--watch", description = HelpTexts.WATCH_VIEW)
+    @Option(names = "--watch", descriptionKey = HelpTexts.WATCH_VIEW_KEY, description = HelpTexts.WATCH_VIEW)
     boolean watch;
 
     StatusCommand(OperatorContext context) {
