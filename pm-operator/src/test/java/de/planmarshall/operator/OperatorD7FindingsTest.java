@@ -234,6 +234,8 @@ class OperatorD7FindingsTest {
                                                 "what stands behind -- is data"),
                             () -> assertFalse(PmOperator.noInput(context, "plan", "add", bogus, "--no-input=false")),
                             () -> assertFalse(PmOperator.noInput(context, "plan", "add", "--no-input=false")),
+                            () -> assertTrue(PmOperator.noInput(context, "config", "--no-input", "documents", "--no-input=false"),
+                                                "told never to ask before the sub-verb, the run asks nothing"),
                             () -> assertTrue(PmOperator.noInput(context, "plan", "add", "--no-input")));
     }
 

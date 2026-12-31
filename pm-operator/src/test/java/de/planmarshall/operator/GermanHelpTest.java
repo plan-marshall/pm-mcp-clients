@@ -116,8 +116,8 @@ class GermanHelpTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @ValueSource(strings = {"web", "runtime"})
-    @DisplayName("every option and parameter of the sub-verbs of web and runtime has a German text (R3-m6)")
+    @ValueSource(strings = {"web", "runtime", "epic"})
+    @DisplayName("every option and parameter of the sub-verbs of web, runtime and epic has a German text (R3-m6)")
     void optionsOfTheSubVerbsAreGerman(String group) {
         var german = PmOperator.rootCommandLine(context(), new PrintWriter(new StringWriter(), true),
                             new PrintWriter(new StringWriter(), true)).getSubcommands().get(group);
