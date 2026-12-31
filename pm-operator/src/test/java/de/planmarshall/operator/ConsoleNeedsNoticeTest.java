@@ -105,6 +105,22 @@ class ConsoleNeedsNoticeTest {
     }
 
     @Test
+    @DisplayName("a short disk and a refused kit item are announced with their acts and commands")
+    void announcesTheDiskAndTheKitItem() {
+        var kitItem = Generators.letterStrings(4, 12).next();
+        var console = console();
+        console.applyConsoleEvent("needs_operator.changed", machineEvent(), reader);
+
+        console.applyConsoleEvent("needs_operator.changed", machineEvent(item("disk_short", "/api/v1/system"),
+                            item("kit_refused", "/api/v1/kit/items/" + kitItem)), reader);
+
+        var lines = TestText.plain(output());
+        assertAll(
+                            () -> assertTrue(lines.contains("! Show  \u2192  system"), lines),
+                            () -> assertTrue(lines.contains("! Confirm  " + kitItem + "  \u2192  kit"), lines));
+    }
+
+    @Test
     @DisplayName("a decrease raises no notice and no bell")
     void decreaseRaisesNoNotice() {
         var key = Generators.letterStrings(4, 12).next();

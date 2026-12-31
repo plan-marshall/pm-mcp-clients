@@ -193,8 +193,7 @@ test.describe('Fully onboarded showroom', () => {
 
     await page.getByRole('button', { name: /Review…/i }).click();
     await expect(page.getByTestId('cleanup-view')).toBeVisible();
-    await expect(page.getByRole('tab', { name: 'Cleanup', selected: true })).toBeVisible();
-    await expect(page.getByRole('tab', { name: /Kept for good/ })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Kept for good' })).toBeVisible();
   });
 
   test('verifies the machine settings and the paired devices', async ({ page }) => {

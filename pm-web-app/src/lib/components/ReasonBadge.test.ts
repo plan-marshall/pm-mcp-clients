@@ -28,6 +28,8 @@ const WORDS: Record<'en' | 'de', Record<string, string>> = {
     setup: 'setup',
     credential: 'credential',
     cleanup_due: 'cleanup due',
+    disk_short: 'disk almost full',
+    kit_refused: 'kit item refused',
     completion_review: 'completion review',
   },
   de: {
@@ -44,6 +46,8 @@ const WORDS: Record<'en' | 'de', Record<string, string>> = {
     setup: 'Einrichtung',
     credential: 'Zugangsdaten',
     cleanup_due: 'Aufräumen fällig',
+    disk_short: 'Festplatte fast voll',
+    kit_refused: 'Kit-Eintrag abgelehnt',
     completion_review: 'Abschlussprüfung',
   },
 };
@@ -55,7 +59,7 @@ function useCatalogue(locale: 'en' | 'de'): void {
 }
 
 describe('ReasonBadge', () => {
-  it('carries the fourteen reasons of the closed list', () => {
+  it('carries the sixteen reasons of the closed list', () => {
     expect([...REASONS]).toEqual([
       'decision',
       'waiver',
@@ -70,6 +74,8 @@ describe('ReasonBadge', () => {
       'setup',
       'credential',
       'cleanup_due',
+      'disk_short',
+      'kit_refused',
       'completion_review',
     ]);
   });

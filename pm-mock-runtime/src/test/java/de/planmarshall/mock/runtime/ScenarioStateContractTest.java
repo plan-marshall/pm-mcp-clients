@@ -331,7 +331,8 @@ class ScenarioStateContractTest {
             return switch (stateId) {
                 case "overview.plan-ending" -> "/api/v1/projects/pm-mcp-clients";
                 case "overview.needs-changed" -> "/api/v1/projects";
-                case "overview.needs-resolved" -> "/api/v1/machine/needs-operator";
+                case "overview.needs-resolved", "system.disk-short", "system.disk-recovered" ->
+                    "/api/v1/machine/needs-operator";
                 case "overview.plan-started" -> "/api/v1/projects/pm-mcp-core";
                 case "overview.running" -> null;
                 default -> "/api/v1/decisions";

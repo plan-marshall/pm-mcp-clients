@@ -148,6 +148,8 @@ public final class ConsolePrompt {
             case SETUP -> "operator.console.badge.setup_needs";
             case CREDENTIAL -> "operator.console.badge.credential";
             case CLEANUP_DUE -> "operator.console.badge.cleanup_due";
+            case DISK_SHORT -> "operator.console.badge.disk_short";
+            case KIT_REFUSED -> "operator.console.badge.kit_refused";
             case OTHER -> BADGE_FALLBACK;
         };
     }

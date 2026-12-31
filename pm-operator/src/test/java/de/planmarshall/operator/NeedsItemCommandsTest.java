@@ -111,6 +111,9 @@ class NeedsItemCommandsTest {
                             new Case(NeedsOperatorKind.SETUP, Place.NONE, false, "project setup"),
                             new Case(NeedsOperatorKind.CREDENTIAL, Place.NONE, false, "credentials"),
                             new Case(NeedsOperatorKind.CLEANUP_DUE, Place.NONE, false, "cleanup"),
+                            new Case(NeedsOperatorKind.DISK_SHORT, Place.NONE, false, "system"),
+                            new Case(NeedsOperatorKind.KIT_REFUSED, Place.NONE, false, "kit"),
+                            new Case(NeedsOperatorKind.KIT_REFUSED, Place.PROJECT, false, "kit --project {project}"),
                             new Case(NeedsOperatorKind.OTHER, Place.PLAN, false, "plans"));
     }
 

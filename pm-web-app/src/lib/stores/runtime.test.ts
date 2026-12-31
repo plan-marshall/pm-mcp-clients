@@ -5060,6 +5060,7 @@ describe('the runtime events the store matches', () => {
       'listener.changed',
       'report.sent',
       'report.read',
+      'report.unread',
       'decision.opened',
       'decision.answered',
       'decision.closed',

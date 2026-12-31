@@ -18,6 +18,8 @@
     | 'setup'
     | 'credential'
     | 'cleanup_due'
+    | 'disk_short'
+    | 'kit_refused'
     | 'completion_review';
 
   /** The closed list of reasons, in the order the runtime serves them. */
@@ -35,6 +37,8 @@
     'setup',
     'credential',
     'cleanup_due',
+    'disk_short',
+    'kit_refused',
     'completion_review',
   ]);
 

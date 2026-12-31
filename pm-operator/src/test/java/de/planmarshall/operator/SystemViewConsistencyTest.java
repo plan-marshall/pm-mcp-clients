@@ -128,7 +128,7 @@ class SystemViewConsistencyTest {
                             "today 08:14",
                             "/api/v1/system/release-notes?version=0.10.0",
                             true,
-                            null);
+                            null, List.of());
         var work = new WorkMetrics(
                             Map.of("running", runningPlans, "waiting_for_you", waitingPlans,
                                                 "held", heldPlans, "paused", pausedPlans),

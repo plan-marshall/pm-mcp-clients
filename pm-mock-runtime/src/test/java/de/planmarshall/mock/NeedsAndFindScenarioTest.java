@@ -9,9 +9,11 @@
  */
 package de.planmarshall.mock;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -36,9 +38,11 @@ import de.planmarshall.api.http.SseReader;
 import de.planmarshall.api.http.UnixSocketHttpClient;
 import de.planmarshall.api.json.JsonNumber;
 import de.planmarshall.api.json.JsonTree;
+import de.planmarshall.api.overview.DiskState;
 import de.planmarshall.api.overview.NeedsOperatorKind;
 import de.planmarshall.api.overview.NeedsOperatorPage;
 import de.planmarshall.api.overview.NeedsOperatorSummary;
+import de.planmarshall.api.system.SystemSnapshot;
 
 /**
  * The mock runtime's answers for the two views of UC-PLN-7 and UC-PLN-8: the list of everything that
@@ -147,6 +151,51 @@ class NeedsAndFindScenarioTest {
                     assertEquals(11, JsonTree.integer(JsonTree.object(event, "needs_operator"), "count"));
                 }
             }
+        }
+
+        @Test
+        @DisplayName("a short disk waits as an item of the machine, and leaves by itself when it recovers")
+        void shortDiskRecovers() throws Exception {
+            try (var runtime = MockRuntime.start(StandardScenarios.REPORTS_AND_SYSTEM)) {
+                var client = new UnixSocketHttpClient(runtime.socketPath());
+                var auth = "Bearer " + runtime.token();
+                var projectsBefore = client.send(HttpRequest.get("/api/v1/projects?all=true").withHeader(AUTH_HEADER, auth));
+
+                assertEquals(200, client.send(HttpRequest.json("POST", "/mock/goto/system.disk-short", "{}")).status());
+                var waiting = needsPage(client, auth);
+                var item = waiting.items().stream()
+                        .filter(one -> one.kind() == NeedsOperatorKind.DISK_SHORT).findFirst().orElseThrow();
+                var projects = client.send(HttpRequest.get("/api/v1/projects?all=true").withHeader(AUTH_HEADER, auth));
+                var shortDisks = disks(client, auth);
+                assertEquals(200, client.send(HttpRequest.json("POST", "/mock/goto/system.disk-recovered", "{}")).status());
+                var recovered = needsPage(client, auth);
+
+                assertAll(
+                        () -> assertEquals(NeedsOperatorKind.DISK_SHORT, item.kind()),
+                        () -> assertNull(item.project(), "it belongs to the machine"),
+                        () -> assertEquals(shortDisks.getLast(), item.disk(), "the list and the system name one disk"),
+                        () -> assertEquals(4, shortDisks.getLast().jobsWaiting()),
+                        () -> assertFalse(shortDisks.getFirst().shortOfSpace()),
+                        () -> assertTrue(shortDisks.getFirst().machineStore()),
+                        () -> assertEquals(200, projectsBefore.status()),
+                        () -> assertEquals(projectsBefore.bodyText(), projects.bodyText(), "no count of a project changes"),
+                        () -> assertTrue(recovered.items().stream()
+                                .noneMatch(one -> one.kind() == NeedsOperatorKind.DISK_SHORT), "it closed itself"),
+                        () -> assertTrue(recovered.items().stream()
+                                .anyMatch(one -> one.kind() == NeedsOperatorKind.KIT_REFUSED)),
+                        () -> assertFalse(disks(client, auth).getLast().shortOfSpace()));
+            }
+        }
+
+        private static NeedsOperatorPage needsPage(UnixSocketHttpClient client, String auth) throws Exception {
+            return NeedsOperatorPage.fromJson(client.send(HttpRequest.get(MachineApiPaths.NEEDS_OPERATOR)
+                    .withHeader(AUTH_HEADER, auth)).bodyText());
+        }
+
+        private static List<DiskState> disks(UnixSocketHttpClient client, String auth) throws Exception {
+            var answer = client.send(HttpRequest.get("/api/v1/system?window=hour").withHeader(AUTH_HEADER, auth));
+            assertEquals(200, answer.status(), answer.bodyText());
+            return SystemSnapshot.fromJson(answer.bodyText()).runtime().disks();
         }
 
         @Test

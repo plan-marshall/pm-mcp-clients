@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import path from 'node:path';
-import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/svelte';
+import { tick } from 'svelte';
+import { act, cleanup, render, screen, fireEvent, waitFor, within } from '@testing-library/svelte';
 import SystemView from './SystemView.svelte';
 import { ruleOf, stylesheetOf } from '../test/stylesheet';
 import { runtimeStore, lifecycleEpochOf, lifecycleFieldsOf } from '../stores/runtime';
@@ -753,6 +754,29 @@ describe('SystemView component', () => {
     await fireEvent.click(screen.getByRole('button', { name: /Withdraw the upgrade/i }));
     expect(withdrawSpy).toHaveBeenCalled();
     expect(await screen.findByTestId('upgrade-withdrawn')).toBeInTheDocument();
+    // The runtime runs as it was, so its card offers its acts again beside the notice (WC-028).
+    expect(screen.getByRole('button', { name: 'Upgrade…' })).toBeEnabled();
+    expect(await openRuntimeAct('Stop…')).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Restart…' })).toBeInTheDocument();
+  });
+
+  it('replaces the notice of a withdrawn upgrade with the next consent (WC-028)', async () => {
+    vi.spyOn(apiClient, 'getSystemSnapshot').mockResolvedValue(mockSnapshot);
+    vi.spyOn(apiClient, 'withdrawUpgrade').mockResolvedValue();
+    render(SystemView);
+    await waitFor(() => expect(eventHandler).not.toBeNull());
+    eventHandler?.('runtime.upgrading', {
+      version: '0.10.0',
+      step: 'fetching',
+      withdrawable: true,
+    });
+    await fireEvent.click(await screen.findByRole('button', { name: 'Withdraw the upgrade' }));
+    await screen.findByTestId('upgrade-withdrawn');
+
+    await fireEvent.click(await screen.findByRole('button', { name: 'Upgrade…' }));
+
+    expect(await screen.findByTestId('upgrade-consent')).toBeInTheDocument();
+    expect(screen.queryByTestId('upgrade-withdrawn')).toBeNull();
   });
 
   it('shows the cause of a failed upgrade and offers to try again', async () => {
@@ -813,6 +837,54 @@ describe('SystemView component', () => {
 
     await waitFor(() => expect(get(reloadDeferred)).toBe(false));
     field.remove();
+  });
+
+  describe('text that goes without an event of its field (WC-171)', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    /** Upgrades while a field holds text the operator typed, or text code put there. */
+    async function waitWithText(typed: boolean): Promise<HTMLTextAreaElement> {
+      vi.spyOn(apiClient, 'getSystemSnapshot').mockResolvedValue(mockSnapshot);
+      render(SystemView);
+      await screen.findByRole('heading', { level: 2, name: 'Runtime' });
+      const field = document.createElement('textarea');
+      document.body.appendChild(field);
+      field.value = 'a half-written answer';
+      if (typed) field.dispatchEvent(new Event('input', { bubbles: true }));
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+      eventHandler?.('runtime.upgraded', { from_version: '0.9.1', to_version: '0.10.0' });
+      await tick();
+      expect(get(reloadDeferred)).toBe(true);
+      return field;
+    }
+
+    it.each([
+      ['a send that empties its field', true, (field: HTMLTextAreaElement) => (field.value = '')],
+      ['a field that leaves the page', true, (field: HTMLTextAreaElement) => field.remove()],
+      ['text no event told of', false, (field: HTMLTextAreaElement) => (field.value = '')],
+    ])('ends the wait of the reload after %s', async (_case, typed, clear) => {
+      const field = await waitWithText(typed);
+      vi.advanceTimersByTime(5000);
+      expect(get(reloadDeferred)).toBe(true);
+
+      clear(field);
+      vi.advanceTimersByTime(1000);
+
+      expect(get(reloadDeferred)).toBe(false);
+      field.remove();
+    });
+
+    it('looks no longer once the view is gone', async () => {
+      const field = await waitWithText(true);
+      expect(vi.getTimerCount()).toBe(1);
+
+      cleanup();
+
+      expect(vi.getTimerCount()).toBe(0);
+      field.remove();
+    });
   });
 
   it('releases the held catalogue when the system view goes', async () => {
@@ -1004,17 +1076,20 @@ describe('SystemView component', () => {
     it.each([
       ['draining', false, 'Upgrade now'],
       ['fetching', true, 'Withdraw the upgrade'],
-    ])('offers nothing more at %s once the runtime stops for the upgrade', async (step, withdrawable, act) => {
-      await renderUpgrading(step, withdrawable);
-      expect(screen.getByRole('button', { name: act })).toBeInTheDocument();
+    ])(
+      'offers nothing more at %s once the runtime stops for the upgrade',
+      async (step, withdrawable, act) => {
+        await renderUpgrading(step, withdrawable);
+        expect(screen.getByRole('button', { name: act })).toBeInTheDocument();
 
-      eventHandler?.('runtime.stopping', { then: 'restart' });
+        eventHandler?.('runtime.stopping', { then: 'restart' });
 
-      await waitFor(() =>
-        expect(screen.getByTestId('upgrade-step-stop')).toHaveClass('upgrade-step--running'),
-      );
-      expect(screen.queryByRole('button', { name: act })).toBeNull();
-    });
+        await waitFor(() =>
+          expect(screen.getByTestId('upgrade-step-stop')).toHaveClass('upgrade-step--running'),
+        );
+        expect(screen.queryByRole('button', { name: act })).toBeNull();
+      },
+    );
 
     it('takes no other stop of the runtime for a step of the upgrade', async () => {
       await renderUpgrading('fetching');
@@ -1171,7 +1246,8 @@ describe('SystemView component', () => {
 
       await fireEvent.click(screen.getByRole('button', { name: 'Check now' }));
 
-      expect(await screen.findByRole(failure ? 'alert' : 'status')).toHaveTextContent(line);
+      const role = failure ? 'alert' : 'status';
+      await waitFor(() => expect(screen.getByRole(role)).toHaveTextContent(line));
       expect(snapshotSpy.mock.calls).toHaveLength(failure ? readsBefore : readsBefore + 1);
     });
 
@@ -1212,6 +1288,57 @@ describe('SystemView component', () => {
 
       expect(stopSpy).toHaveBeenCalledWith('now');
       await waitFor(() => expect(get(runtimeStore).isStopped).toBe(true));
+    });
+  });
+
+  describe('what a screen reader is told of an upgrade (WC-167)', () => {
+    /** Renders the view and hands it the events of an upgrade. */
+    async function showUpgrade(...events: Array<[string, object]>): Promise<void> {
+      vi.spyOn(apiClient, 'getSystemSnapshot').mockResolvedValue(mockSnapshot);
+      render(SystemView);
+      await screen.findByRole('heading', { level: 2, name: 'Runtime' });
+      for (const [event, data] of events) eventHandler?.(event, data);
+      await tick();
+    }
+
+    it('says the step that runs in a region that was there before it, without the acts', async () => {
+      await showUpgrade();
+      const region = screen.getByRole('status');
+      expect(region).toHaveTextContent(/^$/);
+
+      eventHandler?.('runtime.upgrading', {
+        version: '0.10.0',
+        step: 'verifying',
+        withdrawable: true,
+      });
+
+      await waitFor(() => expect(region).toHaveTextContent(/^Upgrading to 0\.10\.0 · verifying$/));
+      expect(screen.getByRole('status')).toBe(region);
+      expect(within(region).queryByRole('button')).toBeNull();
+      expect(screen.getByRole('button', { name: 'Withdraw the upgrade' })).toBeInTheDocument();
+    });
+
+    it('says why the upgrade failed, without the acts', async () => {
+      await showUpgrade(['runtime.upgrade_failed', { version: '0.10.0', reason: 'fetch_failed' }]);
+
+      const alert = screen.getByRole('alert');
+      expect(alert).toHaveTextContent('The upgrade to 0.10.0 failed: fetch_failed.');
+      expect(within(alert).queryByRole('button')).toBeNull();
+      expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    });
+
+    it('says that the app loads again and what it waits for, without the act', async () => {
+      const field = document.createElement('textarea');
+      field.value = 'a half-written answer';
+      document.body.appendChild(field);
+      await showUpgrade(['runtime.upgraded', { to_version: '0.10.0' }]);
+
+      const region = screen.getByRole('status');
+      expect(region).toHaveTextContent('The runtime now runs 0.10.0');
+      expect(region).toHaveTextContent('waits until the text');
+      expect(within(region).queryByRole('button')).toBeNull();
+      expect(screen.getByRole('button', { name: 'Load again' })).toBeInTheDocument();
+      field.remove();
     });
   });
 
@@ -1307,7 +1434,9 @@ describe('SystemView component', () => {
           groupBy: 'model',
         }),
       );
-      const fetchSpy = vi.spyOn(apiClient, 'getSystemSnapshot').mockResolvedValue(mockSnapshot);
+      const fetchSpy = vi
+        .spyOn(apiClient, 'getSystemSnapshot')
+        .mockImplementation(async (window = 'hour') => ({ ...mockSnapshot, window }));
       render(SystemView);
       const group = await screen.findByRole('radiogroup', { name: /window/i });
 
@@ -1315,7 +1444,7 @@ describe('SystemView component', () => {
 
       expect(fetchSpy).toHaveBeenLastCalledWith(wire);
       const heading = screen.getByRole('heading', { name: 'Models' }).parentElement;
-      expect(heading).toHaveTextContent(label);
+      await waitFor(() => expect(heading).toHaveTextContent(label));
       expect(heading).not.toHaveTextContent(/\b7d\b/);
     });
 

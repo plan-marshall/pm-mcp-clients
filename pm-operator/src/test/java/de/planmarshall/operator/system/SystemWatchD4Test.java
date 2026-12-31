@@ -19,6 +19,7 @@ import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import de.planmarshall.api.json.JsonTree;
@@ -74,7 +75,7 @@ class SystemWatchD4Test {
                             rt.loopbackListener(), rt.networkListener(), rt.pairedDevicesCount(),
                             rt.relaysBehindCount(), rt.relaysBehindVersion(), rt.newerVersion(),
                             rt.newerVersionDate(), rt.newerVersionCheckedAt(), rt.releaseNotesLink(),
-                            rt.upgradeSupported(), rt.upgradeUnsupportedReason());
+                            rt.upgradeSupported(), rt.upgradeUnsupportedReason(), List.of());
         return JsonTree.write(new SystemSnapshot(changed, base.work(), base.workers(), base.jobs(), base.models(),
                             base.cleanup(), base.window(), base.project()).toMap());
     }

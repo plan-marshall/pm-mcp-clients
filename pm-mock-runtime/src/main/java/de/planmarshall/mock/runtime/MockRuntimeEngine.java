@@ -152,6 +152,7 @@ import de.planmarshall.api.overview.FindKind;
 import de.planmarshall.api.overview.FindMatch;
 import de.planmarshall.api.overview.FindPage;
 import de.planmarshall.api.overview.NeedsOperatorItem;
+import de.planmarshall.api.overview.DiskState;
 import de.planmarshall.api.overview.NeedsOperatorKind;
 import de.planmarshall.api.overview.NeedsOperatorPage;
 import de.planmarshall.api.overview.PlanWaitChangedEvent;
@@ -173,11 +174,14 @@ import de.planmarshall.api.report.DeliverableSummary;
 import de.planmarshall.api.report.OwnCallRecord;
 import de.planmarshall.api.report.PlanCompletionReport;
 import de.planmarshall.api.report.ReadReportsRequest;
+import de.planmarshall.api.report.ReadReportsResponse;
 import de.planmarshall.api.report.ReplanningRecord;
 import de.planmarshall.api.report.ReportFrom;
 import de.planmarshall.api.report.ReportItem;
 import de.planmarshall.api.report.ReportKind;
 import de.planmarshall.api.report.ReportReadEvent;
+import de.planmarshall.api.report.ReportUnreadEvent;
+import de.planmarshall.api.report.UnreadReportsResponse;
 import de.planmarshall.api.report.ReportSentEvent;
 import de.planmarshall.api.report.ReportsPage;
 import de.planmarshall.api.report.TokenBreakdownItem;
@@ -607,6 +611,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private static final String FIXTURE_LAN_CONFLICT = "lan_conflict";
     /** The runtime snapshot representation a system state shows. */
     private static final String FIXTURE_SNAPSHOT = "snapshot";
+    /** The disks a system view of the state shows. */
+    private static final String FIXTURE_DISKS = "disks";
     /** The state-specific route overrides a state's runtime fixture may carry ("METHOD /path"). */
     private static final String FIXTURE_ROUTES = "routes";
     /**
@@ -1007,6 +1013,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private final AtomicLong drainGeneration = new AtomicLong();
     /** The snapshot representation the seeding state shows, or {@code null} for the engine default. */
     private @Nullable Map<String, Object> systemSnapshotFixture;
+    /** The disks the seeding state declares, empty when it declares none; guarded by {@link #systemLock}. */
+    private List<DiskState> systemDisks = List.of();
     private @Nullable CleanupJob activeCleanupJob;
     private final List<CleanupKeptItem> keptItems = new ArrayList<>();
     /**
@@ -2675,6 +2683,10 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 : null;
         if (facts == null) {
             return;
+        }
+        var runtime = JsonTree.object(facts, FIXTURE_RUNTIME);
+        if (runtime != null) {
+            declaredDisks(runtime);
         }
         var job = fixtureObject(facts, FIXTURE_JOB, PATH_FACTS + FIXTURE_JOB);
         if (job != null) {
@@ -8740,6 +8752,10 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             handleMarkReportsRead(request, response, isWeb);
             return true;
         }
+        if (METHOD_POST.equals(method) && "/api/v1/reports/unread".equals(path)) {
+            handleTakeReadingBack(request, response);
+            return true;
+        }
         if (path.startsWith(PATH_REPORTS_PREFIX)) {
             var sub = path.substring(PATH_REPORTS_PREFIX.length());
             if (sub.endsWith("/read") && METHOD_POST.equals(method)) {
@@ -8862,6 +8878,13 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         );
     }
 
+    private static ReportItem withoutReading(ReportItem rep) {
+        return new ReportItem(
+                rep.id(), rep.from(), rep.kind(), rep.subject(), rep.subjectParams(),
+                rep.body(), rep.createdAt(), rep.sentAt(), null, null, null, rep.detail()
+        );
+    }
+
     /** Announces the reports one marking read, all of them in one {@code report.read}. */
     private void broadcastReportsRead(List<String> reportIds) {
         broadcastEvent(ReportReadEvent.EVENT_NAME, new ReportReadEvent(reportIds).toMap());
@@ -8886,30 +8909,16 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             return;
         }
         if (target.isRead()) {
-            response.json(200, Map.of(KEY_COUNT, 0, KEY_MARKED_COUNT, 0, KEY_STATUS, "already_read"));
+            response.json(200, new ReadReportsResponse(0, List.of(), "already_read").toMap());
             return;
         }
         broadcastReportsRead(List.of(target.id()));
-        response.json(200, Map.of(KEY_COUNT, 1, KEY_MARKED_COUNT, 1, KEY_STATUS, "ok"));
+        response.json(200, new ReadReportsResponse(1, List.of(target.id()), "ok").toMap());
     }
 
     private void handleMarkReportsRead(MockHttpRequest request, MockHttpResponse response, boolean isWeb) throws IOException {
-        List<String> ids = List.of();
-        if (request.body().length > 0) {
-            try {
-                var req = ReadReportsRequest.fromJson(request.bodyText());
-                ids = req.reportIds();
-            } catch (IOException _) {
-                // A malformed body carries no ids either; it is refused below with them.
-                ids = List.of();
-            }
-        }
+        var ids = namedReports(request, response);
         if (ids.isEmpty()) {
-            // The contract carries the ids alone. A body without them, the removed all form among
-            // them, marks nothing and is refused so a caller cannot believe it read a report.
-            response.json(400, Map.of(
-                    KEY_ERROR, ERR_INVALID_ARGUMENTS,
-                    KEY_MESSAGE, "POST /api/v1/reports/read needs a non-empty report_ids list"));
             return;
         }
         var marked = new ArrayList<ReportItem>();
@@ -8926,7 +8935,60 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         if (!marked.isEmpty()) {
             broadcastReportsRead(marked.stream().map(ReportItem::id).toList());
         }
-        response.json(200, Map.of(KEY_COUNT, marked.size(), KEY_MARKED_COUNT, marked.size(), KEY_STATUS, "ok"));
+        response.json(200, new ReadReportsResponse(marked.size(), marked.stream().map(ReportItem::id).toList(), "ok")
+                .toMap());
+    }
+
+    /** Makes exactly the named reports unread again; one that is gone is left out of the answer. */
+    private void handleTakeReadingBack(MockHttpRequest request, MockHttpResponse response) throws IOException {
+        var ids = namedReports(request, response);
+        if (ids.isEmpty()) {
+            return;
+        }
+        var unread = new ArrayList<String>();
+        var changed = new ArrayList<String>();
+        synchronized (reportsLock) {
+            for (int i = 0; i < mockReports.size(); i++) {
+                var rep = mockReports.get(i);
+                if (!ids.contains(rep.id())) {
+                    continue;
+                }
+                unread.add(rep.id());
+                if (rep.isRead()) {
+                    mockReports.set(i, withoutReading(rep));
+                    changed.add(rep.id());
+                }
+            }
+        }
+        if (!changed.isEmpty()) {
+            broadcastEvent(ReportUnreadEvent.EVENT_NAME, new ReportUnreadEvent(changed).toMap());
+        }
+        response.json(200, new UnreadReportsResponse(unread).toMap());
+    }
+
+    /**
+     * Reads the reports a request names. The contract carries the ids alone: a body without them, the
+     * removed {@code all} form and a malformed one among them, changes nothing and is refused here, so
+     * a caller cannot believe that it did.
+     *
+     * @return the named ids, empty when the request was refused
+     */
+    private static List<String> namedReports(MockHttpRequest request, MockHttpResponse response) throws IOException {
+        List<String> ids = List.of();
+        if (request.body().length > 0) {
+            try {
+                ids = ReadReportsRequest.fromJson(request.bodyText()).reportIds();
+            } catch (IOException _) {
+                // A malformed body carries no ids either; it is refused below with them.
+                ids = List.of();
+            }
+        }
+        if (ids.isEmpty()) {
+            response.json(400, Map.of(
+                    KEY_ERROR, ERR_INVALID_ARGUMENTS,
+                    KEY_MESSAGE, "POST " + request.path() + " needs a non-empty report_ids list"));
+        }
+        return ids;
     }
 
     private void handleGetPlanCompletion(MockHttpResponse response, String planId) throws IOException {
@@ -12802,6 +12864,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      */
     private void applySystemStateFacts() {
         systemSnapshotFixture = null;
+        systemDisks = List.of();
         var facts = stateFacts(fixtureStateId.get());
         if (facts == null) {
             return;
@@ -12817,6 +12880,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         drainRemainingItems.set(drainItemNames(facts));
         var runtime = JsonTree.object(facts, FIXTURE_RUNTIME);
         systemSnapshotFixture = runtime != null ? JsonTree.asObject(runtime.get(FIXTURE_SNAPSHOT)) : null;
+        systemDisks = runtime != null ? declaredDisks(runtime) : List.of();
         applyCleanupFacts(facts);
     }
 
@@ -12945,6 +13009,12 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             cleanupResidues.clear();
             cleanupResidues.addAll(residues);
         }
+    }
+
+    /** The disks a state declares below {@code facts.runtime}. */
+    private static List<DiskState> declaredDisks(Map<String, Object> runtime) {
+        return readFixture(() -> DiskState.listOf(runtime.get(FIXTURE_DISKS)),
+                PATH_FACTS + FIXTURE_RUNTIME + "." + FIXTURE_DISKS);
     }
 
     /**
@@ -14149,9 +14219,11 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private void handleGetSystem(MockHttpRequest request, MockHttpResponse response) throws IOException {
         var query = Objects.requireNonNullElse(request.query(), "");
         Map<String, Object> snapshotFixture;
+        List<DiskState> disks;
         CleanupSummary cleanupSummary;
         synchronized (systemLock) {
             snapshotFixture = systemSnapshotFixture;
+            disks = systemDisks;
             var hasOpenJob = activeCleanupJob != null && activeCleanupJob.isOpen();
             cleanupSummary = hasOpenJob
                     ? activeCleanupJob.summary()
@@ -14199,7 +14271,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 "today 08:14",
                 "/api/v1/system/release-notes?version=0.10.0",
                 true,
-                null
+                null,
+                disks
         );
 
         Map<String, Integer> plansByState;

@@ -331,6 +331,9 @@ public final class ConsoleNotice {
                                 Map.of("key", credentialKey(locale, safeScope, safeDetail)));
             case "cleanup_due" -> MessageCatalogue.format(locale, "operator.console.notice.cleanup_due",
                                 Map.of());
+            case "disk_short" -> MessageCatalogue.format(locale, "operator.console.notice.disk_short", Map.of());
+            case "kit_refused" -> MessageCatalogue.format(locale, "operator.console.notice.kit_refused",
+                                Map.of("item", safeScope));
             default -> MessageCatalogue.format(locale, "operator.console.notice.generic",
                                 Map.of("kind", otherKindLabel(locale), SCOPE, safeScope, DETAIL, safeDetail));
         };
@@ -525,7 +528,8 @@ public final class ConsoleNotice {
                 eventHoldLine(locale, NeedsOperatorKind.fromWireOrOther(kind.notice()), event, style);
             case REPORT -> formatReportNotice(locale, event, style);
             // No event of the catalogue becomes one of these.
-            case HOLD, PAIRED, FRESH_CODE, OPERATOR_WAIT, FINDINGS, SETUP, CREDENTIAL, CLEANUP_DUE -> null;
+            case HOLD, PAIRED, FRESH_CODE, OPERATOR_WAIT, FINDINGS, SETUP, CREDENTIAL, CLEANUP_DUE, DISK_SHORT,
+                 KIT_REFUSED -> null;
         };
     }
 
@@ -620,7 +624,7 @@ public final class ConsoleNotice {
         var safeScope = TerminalSanitizer.sanitizeLine(scope);
         var subject = switch (kind) {
             case CREDENTIAL -> credentialKey(locale, safeScope, "");
-            case CLEANUP_DUE -> "";
+            case CLEANUP_DUE, DISK_SHORT -> "";
             default -> safeScope;
         };
         var detail = switch (kind) {

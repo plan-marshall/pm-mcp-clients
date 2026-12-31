@@ -40,6 +40,7 @@ import de.planmarshall.api.report.ReadReportsResponse;
 import de.planmarshall.api.report.ReportItem;
 import de.planmarshall.api.report.ReportKind;
 import de.planmarshall.api.report.ReportsPage;
+import de.planmarshall.api.report.UnreadReportsResponse;
 
 @DisplayName("ReportsScenario")
 @EnabledOnOs({OS.MAC, OS.LINUX})
@@ -183,6 +184,69 @@ class ReportsScenarioTest {
                                 "one event carried every report of the first marking"));
             }
         }
+    }
+
+    @Test
+    @DisplayName("takes the reading back for exactly the named reports and announces them")
+    void shouldTakeBackTheReadingOfTheNamedReports() throws Exception {
+        try (var runtime = MockRuntime.start(StandardScenarios.REPORTS)) {
+            var client = new UnixSocketHttpClient(runtime.socketPath());
+            var auth = "Bearer " + runtime.token();
+            var shown = unreadPage(client, auth).items().stream().map(ReportItem::id).toList();
+            var before = unreadPage(client, auth).unreadCount();
+            // Another client has read the first one: it is no part of this marking.
+            assertEquals(200, client.send(HttpRequest.json("POST", "/api/v1/reports/" + shown.get(0) + "/read", "{}")
+                    .withHeader("Authorization", auth)).status());
+            var marked = ReadReportsResponse.fromJson(client.send(HttpRequest.json("POST", "/api/v1/reports/read",
+                    ReadReportsRequest.of(shown.subList(0, 4)).toJson()).withHeader("Authorization", auth)).bodyText());
+            var gone = "rep-" + Generators.integers(9000, 9999).next();
+
+            try (var exchange = client.open(HttpRequest.get("/api/v1/events").withHeader("Authorization", auth))) {
+                var sse = exchange.events();
+                var named = List.of(shown.get(1), shown.get(3), gone);
+                var answer = client.send(HttpRequest.json("POST", "/api/v1/reports/unread",
+                        ReadReportsRequest.of(named).toJson()).withHeader("Authorization", auth));
+                assertEquals(200, answer.status(), answer.bodyText());
+                var event = sse.next();
+                var page = unreadPage(client, auth);
+                var unread = page.items().stream().map(ReportItem::id).toList();
+
+                assertNotNull(event);
+                assertAll(
+                        () -> assertEquals(Set.copyOf(shown.subList(1, 4)), Set.copyOf(marked.reportIds()),
+                                "the report another client had read is no part of the marking"),
+                        () -> assertEquals(Set.of(shown.get(1), shown.get(3)),
+                                Set.copyOf(UnreadReportsResponse.fromJson(answer.bodyText()).reportIds()),
+                                "a report that is gone is left out, never an error"),
+                        () -> assertEquals("report.unread", event.event()),
+                        () -> assertEquals(Set.of(shown.get(1), shown.get(3)), idsOf(event.data())),
+                        () -> assertEquals(before - 2, page.unreadCount()),
+                        () -> assertTrue(unread.containsAll(List.of(shown.get(1), shown.get(3))), unread.toString()),
+                        () -> assertFalse(unread.contains(shown.get(0)), "read by another client, not named"),
+                        () -> assertFalse(unread.contains(shown.get(2)), "marked with them, not named"));
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("refuses to take a reading back without naming a report")
+    void shouldRefuseUnreadWithoutReportIds() throws Exception {
+        try (var runtime = MockRuntime.start(StandardScenarios.REPORTS)) {
+            var client = new UnixSocketHttpClient(runtime.socketPath());
+
+            var res = client.send(HttpRequest.json("POST", "/api/v1/reports/unread", "{}")
+                    .withHeader("Authorization", "Bearer " + runtime.token()));
+
+            assertEquals(400, res.status());
+            assertEquals("invalid_arguments",
+                    JsonTree.string(JsonTree.asObject(JsonTree.parse(res.body())), "error"));
+        }
+    }
+
+    private static ReportsPage unreadPage(UnixSocketHttpClient client, String auth)
+            throws IOException, InterruptedException {
+        return ReportsPage.fromJson(client.send(HttpRequest.get("/api/v1/reports")
+                .withHeader("Authorization", auth)).bodyText());
     }
 
     private static Set<Object> idsOf(String data) throws IOException {

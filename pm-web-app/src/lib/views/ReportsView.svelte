@@ -13,6 +13,7 @@
   import EmptyState from '../components/EmptyState.svelte';
   import ErrorState from '../components/ErrorState.svelte';
   import Skeleton from '../components/Skeleton.svelte';
+  import Toast from '../components/Toast.svelte';
   import TriagePage, { type Level } from '../templates/TriagePage.svelte';
   import {
     apiClient,
@@ -38,7 +39,7 @@
    */
   const MACHINE_GROUP_KEY = '\u0000machine';
 
-  let items = $state<ReportItem[]>([]);
+  let items = $state.raw<ReportItem[]>([]);
   let unreadCount = $state(0);
   let hasOlder = $state(false);
   let olderCount = $state(0);
@@ -154,6 +155,116 @@
     } else {
       pendingReadIds.delete(id);
     }
+    if (isReadOwed && pendingReadIds.size === 0) {
+      isReadOwed = false;
+      void loadReports();
+    }
+  }
+
+  /**
+   * Whether a report became unread again while a read of it was in flight: which of the two the
+   * runtime did last is not known here, so the list is read again once that read has settled.
+   */
+  let isReadOwed = false;
+
+  /** A marking of the operator that can be taken back (`reports.adoc#undo-read`). */
+  interface Marking {
+    /** The place of the marking among those the operator made. */
+    order: number;
+    /** The reports this marking itself read, and none that was read before it. */
+    ids: string[];
+  }
+  /** The marking the list's head offers to take back: the last one, until the list is left. */
+  let undoable = $state.raw<Marking | null>(null);
+  let isUndoing = $state(false);
+  /** How many markings the operator made, and which of them was answered last. */
+  let markings = 0;
+  let answeredMarking = 0;
+
+  let isToastOpen = $state(false);
+  let toastText = $state('');
+  /** Whether the toast says that reports were read, and not that they are unread again. */
+  let isToastOfMarking = $state(false);
+
+  /**
+   * Shows a toast. One that is still shown is closed first, so its region and its four seconds
+   * begin anew.
+   *
+   * @param text the sentence
+   * @param ofMarking whether the toast offers to take the marking back
+   */
+  async function showToast(text: string, ofMarking: boolean): Promise<void> {
+    isToastOpen = false;
+    await tick();
+    toastText = text;
+    isToastOfMarking = ofMarking;
+    isToastOpen = true;
+  }
+
+  /**
+   * Offers to take a marking back, in the toast and in the list's head. The marking made last is
+   * the one that is offered, also where an earlier one is answered after it.
+   *
+   * @param order the place of the marking
+   * @param ids the reports it read; none where the runtime does not say which they were
+   * @param count how many reports it read
+   */
+  function offerUndo(order: number, ids: string[], count: number): void {
+    if (order < answeredMarking) return;
+    answeredMarking = order;
+    undoable = ids.length > 0 ? { order, ids } : null;
+    if (count > 0) void showToast($t('report.read.done', { count }), true);
+    else isToastOpen = false;
+  }
+
+  /** Puts the focus on the list's heading where the control that had it is gone. */
+  async function keepFocus(): Promise<void> {
+    await tick();
+    const focused = document.activeElement;
+    if (focused === null || focused === document.body) listHeading?.focus();
+  }
+
+  /** Makes the reports of the last marking unread again. A failure says so and keeps the act. */
+  async function undoRead(): Promise<void> {
+    const marking = undoable;
+    if (marking === null || isUndoing) return;
+    isUndoing = true;
+    isToastOpen = false;
+    void keepFocus();
+    try {
+      const back = await apiClient.markReportsUnread(marking.ids);
+      if (undoable?.order === marking.order) undoable = null;
+      putUnread(back);
+      void showToast($t('report.unread.done', { count: back.length }), false);
+      void keepFocus();
+    } catch (err: unknown) {
+      retryAction = undoRead;
+      actionError = actFailureText(err, $t('report.list.undo_read_failed'));
+    } finally {
+      isUndoing = false;
+    }
+  }
+
+  /**
+   * Takes over that reports are unread again, by this client's act or by another's: they count
+   * again, nothing is left to take back for them, and the list is read for their rows.
+   *
+   * @param ids the reports that are unread now
+   */
+  function putUnread(ids: string[]): void {
+    const again = new Set(ids);
+    for (const id of again) countedReadIds.delete(id);
+    if (ids.some((id) => pendingReadIds.has(id))) isReadOwed = true;
+    retainedReadIds = Object.fromEntries(
+      Object.entries(retainedReadIds).filter(([id]) => !again.has(id)),
+    );
+    items = items.map((item) => (again.has(item.id) ? { ...item, read_at: undefined } : item));
+    if (undoable !== null) {
+      const left = undoable.ids.filter((id) => !again.has(id));
+      undoable = left.length > 0 ? { ...undoable, ids: left } : null;
+    }
+    listEpoch++;
+    void loadReports();
   }
 
   let unsubscribeEvents: (() => void) | null = null;
@@ -262,7 +373,7 @@
   }
 
   let measured = $state(0);
-  let viewportWidth = $state(typeof window !== 'undefined' ? window.innerWidth : 0);
+  const viewportWidth = typeof window !== 'undefined' ? window.innerWidth : 0;
   onMount(() =>
     registerShortcut({
       id: 'reports.page_next',
@@ -642,6 +753,8 @@
       } else {
         void loadReports();
       }
+    } else {
+      putUnread((data as { report_ids?: string[] } | null)?.report_ids ?? []);
     }
   }
 
@@ -771,9 +884,14 @@
       // the runtime has marked it read, and the detail still shows it. Only closing the detail (or
       // opening another one) drops it ({@link flushRetainedReads}). Each retained row keeps its
       // place among the rows the reload still serves, so the newest-first order stands.
+      // The same holds for a row that became unread again beside its open detail and lies behind the
+      // first page.
+      const openUnreadId =
+        activeReport && !countedReadIds.has(activeReport.id) ? activeReport.id : null;
       const merged = [...served];
       for (const row of items) {
-        if (!retainedReadIds[row.id] || servedIds.has(row.id)) continue;
+        const isKept = Boolean(retainedReadIds[row.id]) || row.id === openUnreadId;
+        if (!isKept || servedIds.has(row.id)) continue;
         const successor = items
           .slice(items.indexOf(row) + 1)
           .find((later) => servedIds.has(later.id));
@@ -949,14 +1067,19 @@
    *
    * @param item the report to read
    * @param retain whether the row stays in the list until the detail closes
+   * @param marking the place among the operator's markings, where the reading is one; opening a
+   *                detail is none and cannot be taken back
    */
-  async function markRead(item: ReportItem, retain = false) {
+  async function markRead(item: ReportItem, retain = false, marking = 0) {
     // A report the runtime served as read (one opened by its address again) moves no count either.
     const alreadyRead = Boolean(retainedReadIds[item.id]) || Boolean(item.read_at);
+    // The event of this very read can come before its answer: only what was known before counts.
+    const readNow = alreadyRead || countedReadIds.has(item.id) ? [] : [item.id];
     holdPendingRead(item.id);
     if (retain) retainedReadIds[item.id] = true;
     try {
       await apiClient.markReportRead(item.id);
+      if (marking > 0) offerUndo(marking, readNow, readNow.length);
       listEpoch++;
       // The read event and this response report the same read. Whichever arrives first counts it,
       // and the other finds the marker and leaves the unread count alone. A row already read beside
@@ -984,7 +1107,7 @@
         delete retainedReadIds[item.id];
         retainedReadIds = { ...retainedReadIds };
       }
-      retryAction = () => markRead(item, retain);
+      retryAction = () => markRead(item, retain, marking > 0 ? ++markings : 0);
       actionError = actFailureText(err, $t('report.list.mark_read_failed'));
       settleRetainedReads();
     }
@@ -1006,8 +1129,12 @@
   async function markAllShownRead() {
     if (isMarkingAll || matchingItems.length === 0) return;
     isMarkingAll = true;
+    const marking = ++markings;
     const shownIds = matchingItems.map((i) => i.id);
     const shownIdSet = new Set(shownIds);
+    const unreadIds = matchingItems
+      .filter((i) => !i.read_at && !countedReadIds.has(i.id))
+      .map((i) => i.id);
     for (const id of shownIds) holdPendingRead(id);
 
     // Pre-mark retention for the open report among shown items before the network request
@@ -1027,7 +1154,13 @@
 
     let failed = false;
     try {
-      await apiClient.markAllReportsRead(shownIds);
+      const answer = await apiClient.markAllReportsRead(shownIds);
+      // Another client may have read some of them before. Where the runtime does not name those this
+      // act read, they are known only if it read every one that was unread here; a guess could make
+      // another client's reading undone, so otherwise nothing is offered.
+      const marked =
+        answer.report_ids ?? (answer.marked_count === unreadIds.length ? unreadIds : []);
+      offerUndo(marking, marked, answer.report_ids?.length ?? answer.marked_count);
       // Count every shown read the view has not counted yet, the retained open row included. The
       // `report.read` event and this response report the same read; the marker the event set keeps
       // whichever arrives first from counting it twice.
@@ -1158,7 +1291,7 @@
     if (report.subject_kind) return report.subject_kind;
     if (report.kind?.startsWith('system.cleanup')) return 'cleanup';
     if (report.kind?.startsWith('source.')) return 'start';
-    return (report.kind ?? '').split('.')[0] ?? 'plan';
+    return report.kind?.split('.')[0] || 'plan';
   }
 
   /**
@@ -1258,7 +1391,6 @@
         runtimeStore.update((s) => ({
           ...s,
           cleanupHighlightItemId: cleanupItemOf(item),
-          cleanupPreviewItemId: null,
         }));
         navigateTo('cleanup');
         break;
@@ -1299,9 +1431,10 @@
       cards[index + 1]?.querySelector<HTMLElement>('[data-testid="report-row-menu"]') ??
       cards[index - 1]?.querySelector<HTMLElement>('[data-testid="report-row-menu"]');
 
-    // A row already read beside its detail keeps its place and its count when its menu repeats the
-    // read.
-    await markRead(item, Boolean(retainedReadIds[item.id]));
+    // A row beside its open detail keeps its place, whether its menu repeats the read or reads it
+    // again after it became unread.
+    const staysBesideDetail = Boolean(retainedReadIds[item.id]) || activeReport?.id === item.id;
+    await markRead(item, staysBesideDetail, ++markings);
 
     const remaining = Array.from(document.querySelectorAll<HTMLElement>('.report-card'));
     const row = remaining.find((card) => card.dataset.reportId === item.id);
@@ -1423,6 +1556,19 @@
           {/if}
         </div>
         <div class="reports-header__actions">
+          {#if undoable !== null}
+            <Button
+              variant="ghost"
+              size="sm"
+              data-testid="reports-undo"
+              onclick={undoRead}
+              title={$t('report.action.undo_read.title')}
+              aria-disabled={isUndoing ? 'true' : undefined}
+              aria-busy={isUndoing ? 'true' : undefined}
+            >
+              {$t('report.action.undo_read')}
+            </Button>
+          {/if}
           {#if hasUnreadShown}
             <Button
               variant="secondary"
@@ -1777,6 +1923,14 @@
   {/if}
 </div>
 
+<Toast
+  open={isToastOpen}
+  message={toastText}
+  actionLabel={isToastOfMarking && undoable !== null ? $t('report.action.undo_read') : undefined}
+  onAction={undoRead}
+  onDismiss={() => (isToastOpen = false)}
+/>
+
 <style>
   /* The triage template owns the page's width and its split; the view owns its items. */
   .reports-view {
@@ -2079,7 +2233,7 @@
 
   .report-card__body {
     font-size: var(--text-xs);
-    line-height: 1.4;
+    line-height: var(--line-height-xs);
     padding-left: var(--space-4);
   }
 
