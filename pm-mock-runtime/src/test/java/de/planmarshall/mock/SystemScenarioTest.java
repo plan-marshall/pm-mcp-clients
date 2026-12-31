@@ -500,7 +500,7 @@ class SystemScenarioTest {
         var name = consentsScenario(registry, "[{\"kind\":\"transcribe_browser\",\"status\":\"remembered\","
                 + "\"remember\":true,\"channel\":\"" + channel + "\"}]", "\"speech\": {\"allowed\": [\"browser\"]},");
         try (var runtime = MockRuntime.start(MockRuntimeConfig.builder().registry(registry).scenario(name)
-                .timing(MockTiming.ORDERED).build())) {
+                     .timing(MockTiming.ORDERED).build())) {
             var client = new UnixSocketHttpClient(runtime.socketPath());
 
             var res = client.send(HttpRequest.get(SETTINGS).withHeader("Authorization", "Bearer " + runtime.token()));
@@ -521,7 +521,7 @@ class SystemScenarioTest {
         var registry = new ScenarioRegistry();
         var broken = consentsScenario(registry, consents, "");
         try (var runtime = MockRuntime.start(MockRuntimeConfig.builder().registry(registry)
-                .scenario("reports-and-system").timing(MockTiming.ORDERED).build())) {
+                     .scenario("reports-and-system").timing(MockTiming.ORDERED).build())) {
             var client = new UnixSocketHttpClient(runtime.socketPath());
             var auth = "Bearer " + runtime.token();
             var before = consentKinds(client, auth);
