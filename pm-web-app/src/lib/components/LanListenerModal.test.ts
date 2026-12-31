@@ -3,6 +3,8 @@ import { render, screen, fireEvent, waitFor, within } from '@testing-library/sve
 import LanListenerModal from './LanListenerModal.svelte';
 import { apiClient, type ConnectionStatus } from '../api/client';
 import { ClientError } from '../api/errors';
+import { currentLocale, messagesStore } from '../i18n';
+import { loadMessages } from '../../test/catalogue-fixture';
 
 const openStatus: ConnectionStatus = {
   loopback_open: true,
@@ -138,6 +140,35 @@ describe('LanListenerModal', () => {
       });
     }
   });
+
+  it.each([
+    ['en', 'Keep it on'],
+    ['de', 'Lass ihn an'],
+  ] as const)(
+    'offers to keep the listener on in the words of its own question (%s)',
+    async (language, words) => {
+      vi.spyOn(apiClient, 'getConnectionStatus').mockResolvedValue(openStatus);
+      const originalLocation = window.location;
+      Object.defineProperty(window, 'location', {
+        writable: true,
+        value: { ...originalLocation, hostname: 'mbp-oliver.local' },
+      });
+      currentLocale.set(language);
+      messagesStore.set(loadMessages(language));
+      try {
+        render(LanListenerModal, { props: { onClose: () => {}, onChanged: () => {} } });
+        await fireEvent.click(await screen.findByTestId('lan-turn-off-button'));
+
+        const question = await screen.findByTestId('confirm-dialog');
+
+        expect(within(question).getByTestId('confirm-dialog-cancel')).toHaveTextContent(words);
+      } finally {
+        Object.defineProperty(window, 'location', { writable: true, value: originalLocation });
+        currentLocale.set('en');
+        messagesStore.set(loadMessages('en'));
+      }
+    },
+  );
 
   describe('a state that is not read (WC-022)', () => {
     it('says unknown, never off, while the state is being read', async () => {

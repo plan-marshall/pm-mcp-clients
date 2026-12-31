@@ -25,6 +25,10 @@
     }
   });
 
+  /**
+   * What is typed, held only until it is stored, refused or left: it is no value of a form to keep.
+   * The entry leaves without a question, and a secret is never put back into the field.
+   */
   let secret = '';
   let isSaving = false;
   let notice = '';
@@ -33,17 +37,37 @@
   $: isLoopback = isLoopbackSession();
   $: command = `pm-operator credentials set ${credentialKey}`;
 
+  // A secret belongs to the key that was on screen when it was typed: another key starts empty,
+  // and says nothing of what the one before stored or was refused.
+  $: forget(credentialKey);
+
+  /**
+   * Forgets what was typed and said for the key before.
+   *
+   * @param _key the key the entry stores under from now on
+   */
+  function forget(_key: string): void {
+    secret = '';
+    notice = '';
+    error = '';
+  }
+
   async function save(): Promise<void> {
     if (!secret || isSaving) return;
+    // The key and the secret of this act: neither is read again after the wait.
+    const key = credentialKey;
+    const typed = secret;
+    // The field is empty from here on, whatever the answer is.
+    secret = '';
     isSaving = true;
     notice = '';
     error = '';
     try {
-      await apiClient.setCredential(credentialKey, secret);
-      secret = '';
-      notice = $t('entry.credentials.stored');
-      dispatch('saved', { key: credentialKey });
+      await apiClient.setCredential(key, typed);
+      if (key === credentialKey) notice = $t('entry.credentials.stored');
+      dispatch('saved', { key });
     } catch (err) {
+      if (key !== credentialKey) return;
       // Only the loopback refusal has a sentence of its own; every other failure reads its code's.
       const refusal = err instanceof Error ? err.message : '';
       if (refusal === 'loopback_only') {
@@ -92,7 +116,13 @@
         bind:value={secret}
         data-testid="credential-secret-input"
       />
-      <Button type="submit" variant="primary" loading={isSaving} disabled={!secret}>
+      <Button
+        type="submit"
+        variant="primary"
+        loading={isSaving}
+        disabled={!secret}
+        disabledReason={isSaving ? undefined : $t('entry.credentials.empty')}
+      >
         {$t('entry.credentials.save')}
       </Button>
     </form>

@@ -2423,14 +2423,14 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      * @param status the status representation to complete
      */
     private void applyStateRuntimeToStatus(Map<String, Object> status) {
-        if (!StandardScenarios.ONBOARDING.equals(currentScenario.get().name())) {
-            // The legacy scenarios declare their status in the route; only the consolidated
-            // onboarding scenario derives it from the state it is in.
-            return;
-        }
-        // The state and where its run came from are one fact: a step writes both under the engine's
-        // monitor, so they are read under it, and one answer never mixes the two sides of a step.
+        // The scenario, the state and where its run came from are one fact: a step and a switch write
+        // them under the engine's monitor, so they are read under it, and one answer never mixes two.
         synchronized (this) {
+            if (!StandardScenarios.ONBOARDING.equals(currentScenario.get().name())) {
+                // The legacy scenarios declare their status in the route; only the consolidated
+                // onboarding scenario derives it from the state it is in.
+                return;
+            }
             var stateId = currentStateId.get();
             var runtime = stateRuntimeFixture(stateId);
             applyRuntimeMembers(status, runtime);

@@ -37,10 +37,11 @@
   const NOT_ACCEPTING = ['no', 'decline', 'no_advice', ...BACK_LINKS];
 
   /**
-   * The way back to the settings, on a later run whose state offers one: the consent is then left
-   * without an answer. A consent of the first run has none.
+   * The way back to the settings, where the state offers one: the consent is then left without an
+   * answer. Only a consent of a later run offers it, and the state says so by the link: a page
+   * loaded again inside a change of the automatic run's result has nothing else to know it by.
    */
-  const wayBack = $derived(view.laterRun ? view.linkBy(...BACK_LINKS) : undefined);
+  const wayBack = $derived(view.linkBy(...BACK_LINKS));
 
   /** The catalogue key of the reason the consent cannot be given: the state offers no link for it. */
   const ACT_NOT_OFFERED = 'web.onboard.act.not_offered';

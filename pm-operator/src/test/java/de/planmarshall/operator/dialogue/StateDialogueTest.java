@@ -1123,6 +1123,31 @@ class StateDialogueTest {
         }
     }
 
+    @ParameterizedTest(name = "facts {0}: a later run {1}")
+    @CsvSource(delimiter = ';', value = {
+                        "{\"aspect\":\"language\"};true;Change the languages again",
+                        "{\"aspect\":\" \"};false;Choose your languages",
+                        "{};false;Choose your languages"})
+    @DisplayName("a setup started again inside a change knows the later run by the aspect the state serves")
+    void aSetupStartedAgainInsideAChangeDrawsTheLaterTitle(String facts, boolean later, String title,
+                        @TempDir Path home) throws Exception {
+        try (var fixture = RuntimeFixture.create()) {
+            answerLinksFrom(fixture, LANGUAGE, facts, Map.of("set", "auto.result"));
+            var context = new OperatorContext(fixture.environment(), home, true);
+            var source = new OnboardingSource(context.runtime(true), context.gate());
+
+            var fetched = source.fetch();
+            var inTheAspect = source.laterRun();
+            var shown = dialogue(source, "", new StringWriter()).title(fetched);
+            source.choose("set");
+
+            assertAll(
+                                () -> assertEquals(later, inTheAspect),
+                                () -> assertEquals(title, shown),
+                                () -> assertFalse(source.laterRun(), "the result is of the first run"));
+        }
+    }
+
     /**
      * Lets the fixture's runtime stand in {@code auto.result} and answer each link with the state the
      * map names for it.
@@ -1132,15 +1157,27 @@ class StateDialogueTest {
      */
     private static void answerLinksFromTheResult(RuntimeFixture fixture, Map<String, String> states)
                         throws IOException {
+        answerLinksFrom(fixture, "auto.result", "{}", states);
+    }
+
+    /**
+     * @param fixture    the runtime fixture
+     * @param start      the state the runtime stands in
+     * @param startFacts the facts that state serves, as a JSON object
+     * @param states     the state each link leads to
+     */
+    private static void answerLinksFrom(RuntimeFixture fixture, String start, String startFacts,
+                        Map<String, String> states) throws IOException {
         var self = ProcessHandle.current();
         Files.createDirectories(fixture.paths().stateDir());
         Files.writeString(fixture.paths().runtimeRecord(), "{\"pid\":" + self.pid()
                             + ",\"start_instant\":\"" + self.info().startInstant().orElseThrow() + "\"}");
         fixture.start((request, response) -> {
             var body = request.bodyText().isBlank() ? null : JsonTree.asObject(JsonTree.parse(request.bodyText()));
-            var state = body == null ? "auto.result" : states.get(JsonTree.string(body, "link"));
+            var state = body == null ? start : states.get(JsonTree.string(body, "link"));
             response.json(200, ("{\"state\":\"%1$s\",\"operator\":{\"state\":{\"state_id\":\"%1$s\","
-                                + "\"kind\":\"operator_wait\"},\"facts\":{},\"links\":[]}}").formatted(state));
+                                + "\"kind\":\"operator_wait\"},\"facts\":%2$s,\"links\":[]}}")
+                                .formatted(state, body == null ? startFacts : "{}"));
         });
     }
 

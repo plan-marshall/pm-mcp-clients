@@ -7,6 +7,7 @@ import OnboardingView from './OnboardingView.svelte';
 import { apiClient, type OnboardingState } from '../api/client';
 import { arrange, scenarioState, speak } from '../test/onboardingScenario';
 import { ruleOf, stylesheetOf, withoutComments } from '../test/stylesheet';
+import { loadMessages } from '../../test/catalogue-fixture';
 import {
   dropAskedHarnessAddField,
   dropHarnessAddDraft,
@@ -397,6 +398,265 @@ describe('a harness that is not listed (harness.add, harness.unknown)', () => {
       'plan-marshall kennt Aider nicht',
     );
     expect(screen.getByRole('button', { name: 'Füge Aider hinzu' })).toBeInTheDocument();
+  });
+});
+
+describe('the form after a verification that failed (harness.add, PLAN-UI3-27)', () => {
+  /** The form as the state catalogue returns it after `stage_failed`: the stage, its finding, the field. */
+  function failedForm(findings: Array<Record<string, string>>): OnboardingState {
+    return scenarioState('harness.add', { verification: { findings } });
+  }
+
+  it('shows the finding of the failed stage at the field it concerns', () => {
+    arrange(
+      failedForm([
+        { stage: 'isolation', finding: 'the MCP configuration was not used', field: 'arguments' },
+      ]),
+    );
+
+    render(OnboardingView);
+
+    const field = screen.getByLabelText(/^Arguments/);
+    expect(field).toHaveAttribute('aria-invalid', 'true');
+    expect(field).toHaveAccessibleDescription('isolation: the MCP configuration was not used');
+    expect(screen.getByLabelText(/^Usage/)).not.toHaveAttribute('aria-invalid');
+  });
+
+  it('names the stage in German and keeps the finding the runtime wrote', () => {
+    speak('de');
+    arrange(failedForm([{ stage: 'usage', finding: 'no cache figures', field: 'usage' }]));
+
+    render(OnboardingView);
+
+    expect(screen.getByLabelText(/^Verbrauch/)).toHaveAccessibleDescription(
+      'Verbrauch: no cache figures',
+    );
+  });
+
+  it('shows a finding that names no field of the form above the fields', () => {
+    arrange(
+      failedForm([
+        { stage: 'launch', finding: 'no answer in 30 s' },
+        { stage: 'usage', finding: 'no cache figures', field: 'output' },
+      ]),
+    );
+
+    render(OnboardingView);
+
+    const findings = within(screen.getByTestId('harness-add-findings')).getAllByRole('listitem');
+    expect(findings.map((finding) => finding.textContent?.trim())).toEqual([
+      'launch: no answer in 30 s',
+      'usage: no cache figures',
+    ]);
+  });
+
+  it('takes the finding from a field once the field is changed', async () => {
+    arrange(failedForm([{ stage: 'launch', finding: 'no answer in 30 s', field: 'arguments' }]));
+    render(OnboardingView);
+    const field = screen.getByLabelText(/^Arguments/);
+
+    await fireEvent.input(field, { target: { value: '--message {prompt}' } });
+
+    expect(field).not.toHaveAttribute('aria-invalid');
+  });
+
+  it('draws no finding where the state serves none', () => {
+    arrange(scenarioState('harness.add'));
+
+    render(OnboardingView);
+
+    expect(screen.queryByTestId('harness-add-findings')).toBeNull();
+    expect(screen.getByLabelText(/^Arguments/)).not.toHaveAttribute('aria-invalid');
+  });
+});
+
+describe('a known harness pointed at by its path (harness.add, PLAN-UI3-27)', () => {
+  it('sends the typed path with Use its shipped settings', async () => {
+    arrange(scenarioState('harness.add'));
+    const step = stepSpy();
+    render(OnboardingView);
+    await fireEvent.input(screen.getByLabelText('Executable'), {
+      target: { value: '/opt/tools/codex' },
+    });
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Use its shipped settings' }));
+
+    await waitFor(() =>
+      expect(step).toHaveBeenCalledWith('known', { executable: '/opt/tools/codex' }),
+    );
+  });
+
+  it('sends the path the state serves where none was typed, and none where the field is empty', async () => {
+    arrange(scenarioState('harness.add'));
+    const step = stepSpy();
+    const first = render(OnboardingView);
+    await fireEvent.click(screen.getByRole('button', { name: 'Use its shipped settings' }));
+    await waitFor(() =>
+      expect(step).toHaveBeenCalledWith('known', { executable: '/usr/local/bin/aider' }),
+    );
+    first.unmount();
+
+    arrange(scenarioState('harness.add', { executable: '' }));
+    render(OnboardingView);
+    await fireEvent.click(screen.getByRole('button', { name: 'Use its shipped settings' }));
+    await waitFor(() => expect(step).toHaveBeenLastCalledWith('known', {}));
+  });
+});
+
+describe('a harness that holds the step (harness.blocked, PLAN-UI3-27)', () => {
+  /** Takes a step of the choice that the runtime answers with the blocked harness. */
+  async function stepToBlocked(act: string): Promise<void> {
+    vi.spyOn(apiClient, 'stepOnboarding').mockResolvedValue(scenarioState('harness.blocked'));
+    await fireEvent.click(screen.getByRole('button', { name: act }));
+    await waitFor(() => expect(screen.getByTestId('harness-command')).toBeInTheDocument());
+  }
+
+  it('names the harness by the name the scan listed, with the state as the mock serves it', async () => {
+    arrange(scenarioState('harness.choose'));
+    render(OnboardingView);
+
+    await stepToBlocked('Look again');
+
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^OpenCode is not ready$/);
+    expect(screen.getByRole('button', { name: 'Check OpenCode again' })).toHaveClass(
+      'btn--primary',
+    );
+  });
+
+  it('names it in German', async () => {
+    speak('de');
+    arrange(scenarioState('harness.choose'));
+    render(OnboardingView);
+
+    await stepToBlocked('Suche erneut');
+
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
+      /^OpenCode ist nicht bereit$/,
+    );
+  });
+
+  it('keeps the plain title where no scan named the harness', () => {
+    arrange(scenarioState('harness.blocked'));
+
+    render(OnboardingView);
+
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('A harness is not ready');
+    expect(screen.getByRole('button', { name: 'Check again' })).toBeInTheDocument();
+  });
+});
+
+describe('one gender and one word for a harness in German (PLAN-UI3-27)', () => {
+  it('adds and verifies "das Harness", as the titles beside the acts say it', () => {
+    speak('de');
+    arrange(scenarioState('harness.choose'));
+    const choice = render(OnboardingView);
+    const advanced = screen.getByTestId('harness-advanced');
+    expect(advanced).toHaveTextContent('Erweitert: ein Harness hinzufügen, das nicht gelistet ist');
+    expect(
+      within(advanced).getByRole('button', {
+        name: 'Ein Harness hinzufügen, das nicht gelistet ist',
+      }),
+    ).toBeInTheDocument();
+    choice.unmount();
+
+    arrange(scenarioState('harness.add'));
+    render(OnboardingView);
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Ein Harness hinzufügen');
+    expect(screen.getByRole('button', { name: 'Dieses Harness prüfen' })).toBeInTheDocument();
+  });
+
+  it('enrols a harness with the one verb "eintragen"', () => {
+    const german = loadMessages('de');
+
+    expect(german['onboard.harness.confirm.title']).toBe('{count} Harnesses eintragen');
+    expect(german['onboard.link.confirm']).toBe('Sie eintragen');
+    expect(german['onboard.harness.choose.not_enrolled']).toBe('nicht eingetragen');
+    expect(german['onboard.consent.action.verify_harness_profile']).toBe('Prüfe dieses Harness');
+  });
+
+  it('says no harness in the masculine anywhere in the German catalogue', () => {
+    const german = loadMessages('de');
+    // The singular alone: "der Harnesses" and "den Harnesses" are the plural, "der
+    // Harness-Eintragung" is another noun.
+    const masculine =
+      /(^|[^\p{L}])(der|den|einen|diesen|dieser|jeder|jeden|keinen|keiner|unbekannter|welcher|welchen)\s+(\p{L}+\s+)?Harness(?![\p{L}-])/iu;
+
+    const found = Object.entries(german)
+      .filter(([, text]) => masculine.test(text))
+      .map(([key]) => key);
+
+    expect(found).toEqual([]);
+    expect(german['common.consent.kind.verify_harness_profile']).toBe(
+      'ein unbekanntes Harness ausführen, um sein Profil zu prüfen',
+    );
+    expect(german['onboard.auto.consent.detail.verify_harness_profile']).toBe(
+      'Führt das unbekannte Harness aus, um sein Profil zu prüfen',
+    );
+    expect(german['onboard.auto.consent.detail.probe_harness_login']).toBe(
+      'Prüft, ob jedes gewählte Harness angemeldet ist',
+    );
+    expect(german['enrolment.harness.declined']).toBe(
+      'Das Harness wurde nicht eingetragen; es wurde nichts gesendet.',
+    );
+    expect(german['error.harness_version_unsupported.fix']).toBe(
+      'Aktualisiere das Harness oder trage eine unterstützte Version ein.',
+    );
+    expect(german['plan.activity.server_only']).toBe(
+      'Dieses Harness meldet keine Schritte; gezeigt wird nur, was der Server gesehen hat.',
+    );
+  });
+});
+
+describe('a later run of the harnesses whose recorded values did not arrive (PLAN-UI3-27)', () => {
+  /** The rows of the later run as the scenario serves them. */
+  const served = scenarioState('harness.choose@later').harnesses as Array<Record<string, unknown>>;
+
+  it('proposes no removal where no row says what is enrolled: it says so and offers the way back alone', () => {
+    const unread = served.map(({ enrolled: _enrolled, ...row }) => row);
+    arrange(scenarioState('harness.choose@later', { harnesses: unread }));
+    const step = stepSpy();
+
+    render(OnboardingView);
+
+    expect(screen.getByTestId('later-run-unread')).toHaveTextContent(
+      'The recorded values could not be read.',
+    );
+    expect(screen.queryByTestId('harness-check')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Back to the settings' })).toBeInTheDocument();
+    expect(step).not.toHaveBeenCalled();
+  });
+
+  it('keeps the choice where the rows say what is enrolled', () => {
+    arrange(scenarioState('harness.choose@later'));
+
+    render(OnboardingView);
+
+    expect(screen.queryByTestId('later-run-unread')).toBeNull();
+    expect(screen.getByTestId('harness-check')).toBeInTheDocument();
+  });
+});
+
+describe('the lines of a harness check that names one check twice (PLAN-UI3-27)', () => {
+  it('draws both lines', () => {
+    arrange(
+      scenarioState('harness.probe', {
+        harnesses: [
+          {
+            harness_id: 'claude',
+            name: 'Claude Code',
+            checks: [
+              { check_id: 'version', result: 'pass' },
+              { check_id: 'version', result: 'fail' },
+            ],
+          },
+        ],
+      }),
+    );
+
+    render(OnboardingView);
+
+    const lines = within(screen.getByTestId('harness-check')).getAllByTestId('harness-check-line');
+    expect(lines.map((line) => line.getAttribute('data-mark'))).toEqual(['ok', 'failed']);
   });
 });
 
@@ -958,31 +1218,96 @@ describe('the lists of the harness screens (deliverable 10)', () => {
   });
 });
 
-describe('a later run of the harnesses whose recorded values did not arrive (PLAN-UI3-27)', () => {
-  /** The rows of the later run as the scenario serves them. */
-  const served = scenarioState('harness.choose@later').harnesses as Array<Record<string, unknown>>;
+describe('the check of the chosen harnesses, a block per harness (harness.probe, PLAN-UI3-27)', () => {
+  const probing = {
+    harnesses: [
+      {
+        harness_id: 'claude',
+        name: 'Claude Code',
+        default: true,
+        ready: true,
+        checks: [
+          { check_id: 'version', result: 'pass' },
+          { check_id: 'login', result: 'pass' },
+        ],
+      },
+      {
+        harness_id: 'opencode',
+        name: 'OpenCode',
+        checks: [{ check_id: 'version', result: 'pass' }, { check_id: 'login' }],
+      },
+    ],
+  };
 
-  it('proposes no removal where no row says what is enrolled: it says so and offers the way back alone', () => {
-    const unread = served.map(({ enrolled: _enrolled, ...row }) => row);
-    arrange(scenarioState('harness.choose@later', { harnesses: unread }));
-    const step = stepSpy();
+  it('draws one block per harness with its default mark and whether it is ready', () => {
+    arrange(scenarioState('harness.probe', probing));
 
     render(OnboardingView);
 
-    expect(screen.getByTestId('later-run-unread')).toHaveTextContent(
-      'The recorded values could not be read.',
-    );
-    expect(screen.queryByTestId('harness-check')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Back to the settings' })).toBeInTheDocument();
-    expect(step).not.toHaveBeenCalled();
+    const blocks = screen.getAllByTestId('harness-check');
+    expect(blocks).toHaveLength(2);
+    expect(blocks[0]).toHaveTextContent('Claude Code');
+    expect(within(blocks[0]).getByTestId('harness-check-default')).toHaveTextContent('Default');
+    expect(within(blocks[0]).getByTestId('harness-check-state')).toHaveTextContent('ready');
+    expect(blocks[1]).toHaveTextContent('OpenCode');
+    expect(within(blocks[1]).queryByTestId('harness-check-default')).toBeNull();
+    expect(blocks[1]).toHaveAttribute('data-mark', 'running');
   });
 
-  it('keeps the choice where the rows say what is enrolled', () => {
-    arrange(scenarioState('harness.choose@later'));
+  it('draws one line per check, passed in words and the one still running as running', () => {
+    arrange(scenarioState('harness.probe', probing));
 
     render(OnboardingView);
 
-    expect(screen.queryByTestId('later-run-unread')).toBeNull();
-    expect(screen.getByTestId('harness-check')).toBeInTheDocument();
+    const [claude, opencode] = screen.getAllByTestId('harness-check');
+    const done = within(claude).getAllByTestId('harness-check-line');
+    expect(done.map((line) => line.getAttribute('data-mark'))).toEqual(['ok', 'ok']);
+    expect(done[0]).toHaveTextContent('the version check');
+    expect(done[1]).toHaveTextContent('logged in');
+    const open = within(opencode).getAllByTestId('harness-check-line');
+    expect(open.map((line) => line.getAttribute('data-mark'))).toEqual(['ok', 'running']);
+    expect(open[1]).toHaveTextContent('the login check');
+  });
+
+  it('says a failed login in words, and the harness is not ready', () => {
+    arrange(
+      scenarioState('harness.probe', {
+        harnesses: [
+          {
+            harness_id: 'opencode',
+            name: 'OpenCode',
+            ready: false,
+            checks: [{ check_id: 'login', result: 'fail' }],
+          },
+        ],
+      }),
+    );
+
+    render(OnboardingView);
+
+    const block = screen.getByTestId('harness-check');
+    expect(within(block).getByTestId('harness-check-state')).toHaveTextContent('not ready');
+    expect(within(block).getByTestId('harness-check-line')).toHaveTextContent('not logged in');
+    expect(within(block).getByTestId('harness-check-line')).toHaveAttribute('data-mark', 'failed');
+  });
+
+  it('draws no block where the state names no harness', () => {
+    arrange(scenarioState('harness.probe', { harnesses: undefined }));
+
+    render(OnboardingView);
+
+    expect(screen.queryByTestId('harness-check')).toBeNull();
+  });
+});
+
+describe('the scenario brings the form back with its finding (harness.add, PLAN-UI3-27)', () => {
+  it('shows at the field what the failed stage found, as the mock serves it', () => {
+    arrange(scenarioState('harness.add@failed'));
+
+    render(OnboardingView);
+
+    const findings = document.querySelectorAll('[aria-invalid="true"]');
+    expect(findings).toHaveLength(1);
+    expect(document.body).toHaveTextContent('no cache figures were reported');
   });
 });
