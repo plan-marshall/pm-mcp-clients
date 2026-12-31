@@ -183,6 +183,33 @@ describe('frontmatter', () => {
     expect(touched.slice(caretAfterStamp(described, touched, before))).toMatch(/^2026-10-21\n/);
   });
 
+  it('takes no indented line for an entry or an exit (WC-047)', () => {
+    const described = unit.replace('exit merged', 'exit merged\n  exit early');
+
+    expect(parseUnit(described).fields.exits).toEqual([
+      { id: 'merged', description: 'exit early' },
+    ]);
+    const edited = editFrontmatter(described, (fields) => {
+      fields.entries[0].description = 'It starts here.';
+    });
+    expect(edited).toBe(described.replace('The execute phase ended.', 'It starts here.'));
+  });
+
+  it('drops a signature with its second line, which would become an exit’s description', () => {
+    const wrapped = unit
+      .replace('exit merged\n', '')
+      .replace('signature: sha256:abc', 'exit merged\nsignature: sha256:abc\n  def');
+
+    const touched = touchFrontmatter(wrapped, '2026-10-21', '0.10.0');
+
+    expect(touched).not.toContain('def');
+    expect(parseUnit(touched).fields.exits).toEqual([{ id: 'merged' }]);
+    const behind = (mark: string): string =>
+      touched.slice(caretAfterStamp(wrapped, touched, wrapped.indexOf(mark))).split('\n', 1)[0];
+    expect(behind('custom: kept')).toBe('custom: kept');
+    expect(behind('ef\n')).toBe('custom: kept');
+  });
+
   describe('where the caret stands after the stamp (WC-038)', () => {
     const stamped = touchFrontmatter(unit, '2026-10-21', '0.10.0');
     /** Maps the caret before a mark of the text and returns what follows it after the stamp. */

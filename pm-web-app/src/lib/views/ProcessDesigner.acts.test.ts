@@ -1438,25 +1438,42 @@ describe('ProcessDesigner: the first change of a text (WC-038, WC-196)', () => {
     expect(editor.value).toContain('release: 0.7.0');
   });
 
-  it('lists the units and projects of a first read that ended after a text was pasted', async () => {
-    let answer: (value: WorkflowUnit[]) => void = () => {};
-    vi.spyOn(apiClient, 'getWorkflows').mockReturnValue(
-      new Promise<WorkflowUnit[]>((resolve) => {
-        answer = resolve;
-      }),
-    );
-    render(ProcessDesigner);
-    await tick();
-    const pasted = finalizeText.replace('phase-6-finalize', 'pasted-unit');
-    await openPasted(pasted);
+  it.each([
+    ['is pasted', []],
+    ['is kept against a second one', ['Stay']],
+    ['is discarded for a second one', ['Discard the draft']],
+  ])(
+    'lists the units and the projects of a first read that ended after a text %s',
+    async (_what, answers) => {
+      let answer: (value: WorkflowUnit[]) => void = () => {};
+      vi.spyOn(apiClient, 'getWorkflows').mockReturnValue(
+        new Promise<WorkflowUnit[]>((resolve) => {
+          answer = resolve;
+        }),
+      );
+      render(ProcessDesigner, { props: { projectId: 'api-sheriff' } });
+      await tick();
+      const first = finalizeText.replace('phase-6-finalize', 'pasted-unit');
+      const second = finalizeText.replace('phase-6-finalize', 'second-unit');
+      await openPasted(first);
+      for (const name of answers) {
+        await openPasted(second);
+        await fireEvent.click(await screen.findByRole('button', { name }));
+      }
 
-    answer(units);
+      answer(units);
 
-    const list = screen.getByTestId('units-list');
-    await waitFor(() => expect(list).toHaveTextContent('phase-6-finalize'));
-    expect(screen.getAllByRole('option', { name: 'API-Sheriff' }).length).toBeGreaterThan(0);
-    expect(screen.getByTestId('workflow-text')).toHaveValue(pasted);
-  });
+      const list = screen.getByTestId('units-list');
+      await waitFor(() => expect(list).toHaveTextContent('phase-6-finalize'));
+      expect(screen.getByTestId('project-select')).toHaveValue('api-sheriff');
+      expect(screen.getAllByRole('option', { name: 'API-Sheriff' }).length).toBeGreaterThan(0);
+      const kept = answers.includes('Discard the draft') ? second : first;
+      expect(screen.getByTestId('workflow-text')).toHaveValue(kept);
+      // A reload finds the draft in the project it was opened in.
+      const draft = JSON.parse(localStorage.getItem('pm_designer_draft') ?? '{}');
+      expect(draft).toMatchObject({ projectId: 'api-sheriff', text: kept });
+    },
+  );
 
   it('keeps the caret behind the first typed character when the stamp changes the lines above it', async () => {
     render(ProcessDesigner);

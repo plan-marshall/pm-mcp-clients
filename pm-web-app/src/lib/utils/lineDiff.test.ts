@@ -83,7 +83,11 @@ describe('lineDiff', () => {
         leftNo: 1001,
         rightNo: 1001,
       });
-      expect(positional.rows.at(-1)).toMatchObject({ kind: 'add', right: 'line 2000', rightNo: 2002 });
+      expect(positional.rows.at(-1)).toMatchObject({
+        kind: 'add',
+        right: 'line 2000',
+        rightNo: 2002,
+      });
       expect(positional.added).toBe(1002);
       expect(positional.removed).toBe(1001);
     });
@@ -109,5 +113,11 @@ describe('lineDiff', () => {
       expect(diff.removed).toBe(1);
       expect(diff.rows.at(-1)).toMatchObject({ kind: 'remove', left: 'line 2001', leftNo: 2002 });
     });
+  });
+
+  it('shows no line as changed for its line end alone', () => {
+    const diff = diffLines('one\r\ntwo\r\n', 'one\nthree\n');
+
+    expect([diff.added, diff.removed]).toEqual([1, 1]);
   });
 });

@@ -96,9 +96,12 @@ function scalarKey(line: string): string | null {
   return match?.[1] ?? null;
 }
 
+/** An entry's or an exit's line; an indented one is text of the line above it. */
+const INTERFACE_LINE = /^(entry|exit)\s+(\S+)\s*$/;
+
 /** @param line a line of the block @returns whether it starts an entry or an exit */
 function isInterfaceLine(line: string): boolean {
-  return /^(entry|exit)\s+\S+\s*$/.test(line.trim());
+  return INTERFACE_LINE.test(line);
 }
 
 /** @param line a line of the block @returns whether it continues the line above it */
@@ -123,7 +126,7 @@ function readFields(lines: string[], fields: FrontmatterFields): void {
   let currentInterface: InterfaceItem | null = null;
   for (const raw of lines) {
     const line = raw.trimEnd();
-    const interfaceMatch = /^(entry|exit)\s+(\S+)\s*$/.exec(line.trim());
+    const interfaceMatch = INTERFACE_LINE.exec(line);
     if (interfaceMatch) {
       const item: InterfaceItem = { id: interfaceMatch[2] };
       (interfaceMatch[1] === 'entry' ? fields.entries : fields.exits).push(item);
@@ -275,8 +278,20 @@ function scalarLine(block: string[], key: string): number {
 }
 
 /**
+ * @param block lines of the frontmatter
+ * @param index the index of a field's line
+ * @returns how many lines it takes with the indented ones below it
+ */
+function linesOf(block: string[], index: number): number {
+  let end = index + 1;
+  while (end < block.length && isContinuation(block[end])) end++;
+  return end - index;
+}
+
+/**
  * Replaces a scalar field's line. An indented line below it is not part of the value the panel
- * read, so it stays in the text: whether it may stand there is a finding of the validation.
+ * read, so it stays in the text: whether it may stand there is a finding of the validation. A
+ * signature is dropped with such lines, which would else belong to the line above it.
  *
  * @param block the frontmatter body, without delimiters
  * @param key the field's wire key
@@ -289,7 +304,7 @@ function writeScalar(block: string[], key: string, value: string): void {
     return;
   }
   if (value.length === 0 && key === 'signature') {
-    block.splice(index, 1);
+    block.splice(index, linesOf(block, index));
     return;
   }
   block[index] = value.length > 0 ? `${key}: ${value}` : `${key}:`;
@@ -419,8 +434,8 @@ export function touchFrontmatter(text: string, modified: string, release: string
 
 /**
  * Finds the caret's place again after the frontmatter was stamped. Below the frontmatter the caret
- * keeps its distance to the end of the text; inside it, its line and its column, one line further
- * up where the signature's line above it was dropped.
+ * keeps its distance to the end of the text; inside it, its line and its column, further up by the
+ * signature's lines where those above it were dropped.
  *
  * @param before the text before the stamp
  * @param after the text after the stamp
@@ -436,9 +451,15 @@ export function caretAfterStamp(before: string, after: string, offset: number): 
   let line = above.length - 1;
   let column = above[line].length;
   if (unit.fields.signature && !parseUnit(after).fields.signature) {
-    const signatureLine = 1 + unit.preface.length + scalarLine(unit.rawBlock ?? [], 'signature');
-    if (line === signatureLine) column = 0;
-    else if (line > signatureLine) line -= 1;
+    const block = unit.rawBlock ?? [];
+    const index = scalarLine(block, 'signature');
+    const signatureLine = 1 + unit.preface.length + index;
+    const dropped = linesOf(block, index);
+    if (line >= signatureLine + dropped) line -= dropped;
+    else if (line >= signatureLine) {
+      line = signatureLine;
+      column = 0;
+    }
   }
   const lines = after.split('\n');
   const start = lines.slice(0, line).reduce((length, text) => length + text.length + 1, 0);

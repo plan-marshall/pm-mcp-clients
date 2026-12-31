@@ -1012,6 +1012,7 @@
           loadedProjectId = requestedProject;
           appliedRouteProjectId = requestedProject;
           scopeCommitted = true;
+          if (dirty) saveDraft();
           return true;
         }
         // An edit arrived while another scope was loading: keep the edited draft and the scope it
@@ -1229,10 +1230,12 @@
 
   /**
    * Retires a pending project adoption so its late answer neither commits a scope nor rolls the
-   * route back over a newer request or prompt.
+   * route back over a newer request or prompt. The first read is no adoption: until it commits
+   * there is no scope to go back to, so it goes on.
    */
   function retirePendingAdoption(): void {
     projectAdoptionToken += 1;
+    if (!scopeCommitted) return;
     loadGeneration += 1;
     if ((projectId ?? null) !== loadedProjectId) {
       projectId = loadedProjectId;
@@ -1277,11 +1280,12 @@
     pendingAction = null;
     pendingRouteKey = null;
     projectAdoptionToken += 1;
-    projectId = loadedProjectId;
+    // Until the first read commits its scope, the text stands in the project that is being read.
+    if (scopeCommitted) projectId = loadedProjectId;
     // The declined choice stands in the select while the project never changed.
-    projectSelectValue = loadedProjectId ?? '';
-    appliedRouteProjectId = loadedProjectId;
-    replaceDesignerRoute(loadedProjectId, appliedRouteUnitId, appliedRouteLevel, 'replace');
+    projectSelectValue = projectId ?? '';
+    appliedRouteProjectId = projectId;
+    replaceDesignerRoute(projectId, appliedRouteUnitId, appliedRouteLevel, 'replace');
   }
 
   /** Discards the draft and runs the change that was waiting for the answer. */
