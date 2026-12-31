@@ -67,11 +67,13 @@ public final class SystemCommand implements Callable<Integer> {
     @Nullable
     String project;
 
-    @Option(names = "--window", description = "Time window for metrics: hour, today, 7d")
+    @Option(names = "--window", converter = ClosedSet.Window.class, completionCandidates = ClosedSet.Window.class,
+                        description = "Time window for metrics: hour, today, 7d")
     @Nullable
     String window;
 
-    @Option(names = "--by", description = "Group metrics by model or role")
+    @Option(names = "--by", converter = ClosedSet.Breakdown.class, completionCandidates = ClosedSet.Breakdown.class,
+                        description = "Group metrics by model or role")
     @Nullable
     String by;
 

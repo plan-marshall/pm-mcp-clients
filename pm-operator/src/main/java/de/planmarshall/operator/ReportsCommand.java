@@ -293,7 +293,7 @@ public final class ReportsCommand implements Callable<Integer> {
 
     @Command(name = "read", description = "Marks reports read.")
     @OperatorVerb
-    static final class ReadCommand implements Callable<Integer> {
+    static final class ReadCommand implements Callable<Integer>, ChecksItsLine {
         @Spec
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
@@ -309,18 +309,23 @@ public final class ReportsCommand implements Callable<Integer> {
         }
 
         @Override
+        public void refuseTheLine() {
+            if (!all && reportIds.isEmpty()) {
+                // The line names nothing to mark.
+                throw Usage.refuse(spec, context.locale(), "operator.reports.ids_required", Map.of());
+            }
+            if (all && !reportIds.isEmpty()) {
+                // The ids would be passed over: every unread report is more than the line names.
+                throw Usage.refuse(spec, context.locale(), "operator.reports.ids_or_all", Map.of());
+            }
+        }
+
+        @Override
         public Integer call() throws IOException {
+            refuseTheLine();
             context.gate().verify();
             var out = spec.commandLine().getOut();
-            if (all) {
-                return readAll(out);
-            }
-            if (reportIds.isEmpty()) {
-                // A local refusal: no request was sent, and the one handler renders it on stderr.
-                throw new OperatorRefusedException(MessageCatalogue.format(context.clientEnvironment().locale(),
-                                    "operator.reports.ids_required", Map.of()));
-            }
-            return readByIds(out);
+            return all ? readAll(out) : readByIds(out);
         }
 
         private Integer readAll(PrintWriter out) throws IOException {

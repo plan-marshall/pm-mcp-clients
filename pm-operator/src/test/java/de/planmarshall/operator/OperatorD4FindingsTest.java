@@ -270,11 +270,12 @@ class OperatorD4FindingsTest {
         });
 
         int code = execute("sweep");
-        var text = TestText.plain(out.toString());
+        var text = TestText.plain(err.toString());
 
         assertAll(
-                            () -> assertEquals(1, code, text + err.toString()),
-                            () -> assertTrue(text.contains("did not report the sweep's candidates"), text));
+                            () -> assertEquals(1, code, text + out.toString()),
+                            () -> assertTrue(text.contains("did not report the sweep's candidates"), text),
+                            () -> assertEquals("", out.toString()));
     }
 
     @Test

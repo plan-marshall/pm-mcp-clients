@@ -102,8 +102,8 @@ public final class RolesCommand implements Callable<Integer> {
 
     @Override
     public Integer call() {
-        spec.commandLine().usage(spec.commandLine().getOut());
-        return 0;
+        // A group verb without its sub-verb is a usage error: the usage on stderr, exit code 2.
+        return Usage.missingSubcommand(spec);
     }
 
     @Command(name = "list", description = "Lists every role of the effective set.")

@@ -730,24 +730,24 @@ class AsciiOutputPromptsTest {
     }
 
     @Test
-    @DisplayName("a --json run whose option value is -h keeps the machine-readable document")
-    void jsonRunWithAnOptionValueOfHelpKeepsTheDocument() throws Exception {
-        fixture.start((request, response) -> {
-            if (request.target().startsWith("/api/v1/system")) {
-                response.json(200, "{\"status\":\"ready\",\"machine\":\"" + NON_ASCII_TEXT + "\"}");
-            } else {
-                response.send(404, null, "");
-            }
-        });
+    @DisplayName("a --json run whose option value is -h is refused for that value, never answered with the help")
+    void jsonRunWithAnOptionValueOfHelpIsRefusedForTheValue() {
         var env = langCEnv();
+        var standardOut = new StringWriter();
+        var standardErr = new StringWriter();
+        var context = new OperatorContext(env, tempDir, false, ClientEnvironment.capture(env), null, null);
 
-        var document = oneShot(env, "system", "--json", "--by", "-h");
+        var code = PmOperator.execute(context, new PrintWriter(standardOut, true),
+                            new PrintWriter(standardErr, true), "system", "--json", "--by", "-h");
 
         assertAll(
-                            () -> assertTrue(document.contains(NON_ASCII_TEXT),
-                                                "an option value of -h is data, not a help request: " + document),
-                            () -> assertTrue(document.strip().startsWith("{"),
-                                                "the machine-readable document is printed: " + document));
+                            () -> assertEquals(2, code, "a value outside the closed set is a usage error: " + standardErr),
+                            () -> assertAllAscii(standardErr.toString().getBytes(StandardCharsets.UTF_8),
+                                                "system --json --by -h stderr"),
+                            () -> assertTrue(standardErr.toString()
+                                                                    .contains("x -h is no value for --by. -> Use one of: model, role."),
+                                                "an option value of -h is data, not a help request: " + standardErr),
+                            () -> assertFalse(standardOut.toString().contains("Usage:"), standardOut.toString()));
     }
 
     @Test

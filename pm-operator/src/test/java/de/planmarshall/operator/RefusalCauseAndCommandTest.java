@@ -218,8 +218,7 @@ class RefusalCauseAndCommandTest {
 
             assertAll(
                                 () -> assertEquals(2, code, errText()),
-                                () -> assertEquals("\u2717 " + shell + " is no shell with a completion script."
-                                                    + " \u2192 pm-operator completion bash or pm-operator completion zsh prints one.",
+                                () -> assertEquals("\u2717 " + shell + " is no value for <shell>. \u2192 Use one of: bash, zsh.",
                                                     errLine())
             );
         }
@@ -234,8 +233,8 @@ class RefusalCauseAndCommandTest {
 
             assertAll(
                                 () -> assertEquals(2, code, errText()),
-                                () -> assertEquals("\u2717 " + action + " is no action of catalogue."
-                                                    + " \u2192 show, set, unset, enable or disable.", errLine())
+                                () -> assertEquals("\u2717 " + action + " is no value for <action>."
+                                                    + " \u2192 Use one of: show, set, unset, enable, disable.", errLine())
             );
         }
 
@@ -279,7 +278,7 @@ class RefusalCauseAndCommandTest {
             assertAll(
                                 () -> assertEquals(2, code, errText()),
                                 () -> assertEquals("\u2717 " + value + " is no value for --page."
-                                                    + " \u2192 pm-operator needs --help lists the values.", errLine())
+                                                    + " \u2192 Give a whole number.", errLine())
             );
         }
     }
@@ -291,13 +290,15 @@ class RefusalCauseAndCommandTest {
         @Test
         @DisplayName("a local refusal prints its own line and no general lines below it (CR2-216)")
         void localRefusalIsOneLine() throws Exception {
-            serve((_, response) -> response.send(500, null, ""));
+            // An answer without candidates is a state this client finds itself: reports read without
+            // ids, the case this test had, is a usage error since the merge (CC-076).
+            serve((_, response) -> response.json(200, "{}"));
 
-            var code = execute("reports", "read");
+            var code = execute("sweep");
 
             assertAll(
                                 () -> assertEquals(1, code, errText()),
-                                () -> assertEquals("\u2717 Give the report ids, or --all.", errLine())
+                                () -> assertEquals("\u2717 The runtime did not report the sweep's candidates.", errLine())
             );
         }
 

@@ -132,7 +132,7 @@ class WebDevicesD5Test {
                             () -> assertTrue(writer.toString().contains("dev-1"), writer.toString()),
                             () -> assertTrue(writer.toString().contains("dev-2"), writer.toString()),
                             () -> assertTrue(writer.toString().contains("dev-3"), writer.toString()),
-                            () -> assertEquals("act on one: web devices revoke <n>", lines.getLast(),
+                            () -> assertEquals("act on one: pm-operator web devices revoke <n>", lines.getLast(),
                                                 writer.toString()),
                             () -> assertFalse(writer.toString().contains("turn the network listener off"),
                                                 writer.toString()));

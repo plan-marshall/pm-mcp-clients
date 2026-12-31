@@ -111,7 +111,8 @@ final class StatusCommand implements Callable<Integer> {
     @Nullable
     String project;
 
-    @Option(names = {"--by"}, description = "Group by ('plan' or 'epic')")
+    @Option(names = {"--by"}, converter = ClosedSet.Grouping.class, completionCandidates = ClosedSet.Grouping.class,
+                        description = "Group by ('plan' or 'epic')")
     @Nullable
     String by;
 

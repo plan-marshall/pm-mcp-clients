@@ -427,10 +427,10 @@ class ReportsCommandTest {
     }
 
     @Test
-    @DisplayName("reports read without IDs or --all prints its local refusal on stderr and returns 1")
+    @DisplayName("reports read without IDs or --all is a usage error on stderr and returns 2")
     void reportsReadNoIds() {
         int code = execute("reports", "read");
-        assertEquals(1, code);
+        assertEquals(2, code);
         assertTrue(TestText.plain(err.toString()).contains("✗ Give the report ids, or --all."), err.toString());
         assertFalse(out.toString().contains("Give the report ids"), out.toString());
     }
