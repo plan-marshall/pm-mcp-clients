@@ -116,13 +116,15 @@ public final class RuntimeCommand implements Callable<Integer> {
      */
     static final class Timing {
 
-        @Option(names = "--drain", description = "When what runs is done: the alias of --when-done.")
+        @Option(names = "--drain", descriptionKey = "operator.runtime.option.drain",
+                            description = "When what runs is done: the alias of --when-done.")
         boolean drain;
 
-        @Option(names = "--when-done", description = "When what runs is done; answers the confirmation.")
+        @Option(names = "--when-done", descriptionKey = "operator.runtime.option.when_done",
+                            description = "When what runs is done; answers the confirmation.")
         boolean whenDone;
 
-        @Option(names = "--now", description = "Now; answers the confirmation.")
+        @Option(names = "--now", descriptionKey = "operator.runtime.option.now", description = "Now; answers the confirmation.")
         boolean now;
 
         /** @return whether the line names a time at all */
@@ -291,10 +293,11 @@ public final class RuntimeCommand implements Callable<Integer> {
         @Mixin
         Timing timing = new Timing();
 
-        @Option(names = "--no-input", description = HelpTexts.NO_INPUT)
+        @Option(names = "--no-input", descriptionKey = HelpTexts.NO_INPUT_KEY, description = HelpTexts.NO_INPUT)
         boolean noInput;
 
-        @Option(names = OPTION_WITHDRAW, description = "Withdraw a requested drain")
+        @Option(names = OPTION_WITHDRAW, descriptionKey = "operator.runtime.option.withdraw_stop",
+                            description = "Withdraw a requested drain")
         boolean withdraw;
 
         StopCommand(OperatorContext context) {
@@ -431,7 +434,7 @@ public final class RuntimeCommand implements Callable<Integer> {
         @Mixin
         Timing timing = new Timing();
 
-        @Option(names = "--no-input", description = HelpTexts.NO_INPUT)
+        @Option(names = "--no-input", descriptionKey = HelpTexts.NO_INPUT_KEY, description = HelpTexts.NO_INPUT)
         boolean noInput;
 
         RestartCommand(OperatorContext context) {
@@ -486,26 +489,29 @@ public final class RuntimeCommand implements Callable<Integer> {
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
 
-        @Parameters(index = "0", arity = "0..1", description = "Version to upgrade to")
+        @Parameters(index = "0", arity = "0..1", descriptionKey = "operator.runtime.option.version",
+                            description = "Version to upgrade to")
         @Nullable
         String version;
 
-        @Option(names = "--check", description = "Check for newer version")
+        @Option(names = "--check", descriptionKey = "operator.runtime.option.check", description = "Check for newer version")
         boolean check;
 
-        @Option(names = "--notes", description = "Display release notes for newer version")
+        @Option(names = "--notes", descriptionKey = "operator.runtime.option.notes",
+                            description = "Display release notes for newer version")
         boolean notes;
 
-        @Option(names = OPTION_WITHDRAW, description = "Withdraw upgrade request")
+        @Option(names = OPTION_WITHDRAW, descriptionKey = "operator.runtime.option.withdraw_upgrade",
+                            description = "Withdraw upgrade request")
         boolean withdraw;
 
         @Mixin
         Timing timing = new Timing();
 
-        @Option(names = "--no-input", description = HelpTexts.NO_INPUT)
+        @Option(names = "--no-input", descriptionKey = HelpTexts.NO_INPUT_KEY, description = HelpTexts.NO_INPUT)
         boolean noInput;
 
-        @Option(names = "--consent",
+        @Option(names = "--consent", descriptionKey = "operator.runtime.option.consent",
                             description = "Consent for this run only: the kind the stopped run names, such as check_updates")
         @Nullable
         List<String> consent;

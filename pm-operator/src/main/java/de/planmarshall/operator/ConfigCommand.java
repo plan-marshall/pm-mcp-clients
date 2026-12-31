@@ -761,13 +761,18 @@ public final class ConfigCommand implements Callable<Integer> {
      * @param locale the interface locale
      * @param aspect the aspect that owns the key, or {@code null}
      * @param key    a configuration key
-     * @return the setting's label as the aspect's dialogue names it; the key itself where no aspect
-     *         owns it or the catalogue has no label for it
+     * @return the setting's label: the one the catalogue holds for the key, else the one the
+     *         aspect's dialogue names its field by; the key itself where no aspect owns it or the
+     *         catalogue has no label for it
      */
     private static String label(String locale, @Nullable String aspect, String key) {
         var safe = TerminalSanitizer.sanitizeLine(key);
         if (aspect == null) {
             return safe;
+        }
+        var own = "operator.config.show.label." + key;
+        if (MessageCatalogue.hasKey(locale, own)) {
+            return MessageCatalogue.format(locale, own, Map.of());
         }
         var field = "onboard.field." + key.substring(key.lastIndexOf('.') + 1);
         return MessageCatalogue.hasKey(locale, field) ? MessageCatalogue.format(locale, field, Map.of()) : safe;
@@ -1042,7 +1047,7 @@ public final class ConfigCommand implements Callable<Integer> {
         try {
             revision = revisionOf(change.locale(), context, change.readPath(), change.key());
         } catch (OperatorRefusedException refusal) {
-            RefusalRenderer.render(change.err(), change.locale(), refusal);
+            RefusalRenderer.render(change.err(), context, refusal);
             return WriteOutcome.FAILED;
         }
         var response = sendChange(context, deletion, change.writePath(), value, revision);
@@ -1600,7 +1605,7 @@ public final class ConfigCommand implements Callable<Integer> {
 
     @Command(name = "harnesses", description = "Configures coding agent harnesses.")
     @OperatorVerb
-    static final class HarnessesCommand implements Callable<Integer> {
+    static final class HarnessesCommand implements Callable<Integer>, ChecksItsLine {
         @Spec
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
@@ -1640,11 +1645,16 @@ public final class ConfigCommand implements Callable<Integer> {
         }
 
         @Override
-        public Integer call() throws IOException {
-            context.gate().verify();
+        public void refuseTheLine() {
             if (project != null) {
-                return noProjectLevel(context, spec.commandLine().getErr(), HARNESSES);
+                throw noProjectLevel(context, spec, HARNESSES);
             }
+        }
+
+        @Override
+        public Integer call() throws IOException {
+            refuseTheLine();
+            context.gate().verify();
             var facts = new LinkedHashMap<String, String>();
             if (add != null && !add.isEmpty()) {
                 facts.put("add", String.join(",", add));
@@ -1769,7 +1779,7 @@ public final class ConfigCommand implements Callable<Integer> {
 
     @Command(name = "credentials", description = "Configures credential storage.")
     @OperatorVerb
-    static final class CredentialsCommand implements Callable<Integer> {
+    static final class CredentialsCommand implements Callable<Integer>, ChecksItsLine {
         @Spec
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
@@ -1795,11 +1805,16 @@ public final class ConfigCommand implements Callable<Integer> {
         }
 
         @Override
-        public Integer call() throws IOException {
-            context.gate().verify();
+        public void refuseTheLine() {
             if (project != null) {
-                return noProjectLevel(context, spec.commandLine().getErr(), CREDENTIALS);
+                throw noProjectLevel(context, spec, CREDENTIALS);
             }
+        }
+
+        @Override
+        public Integer call() throws IOException {
+            refuseTheLine();
+            context.gate().verify();
             var facts = new LinkedHashMap<String, String>();
             if (store != null) facts.put("current", store);
             return ConfigAspectRun.run(context, spec.commandLine().getOut(), spec.commandLine().getErr(), CREDENTIALS,
@@ -1942,15 +1957,14 @@ public final class ConfigCommand implements Callable<Integer> {
      * Refuses {@code --project} on an aspect whose only level is the machine, with the usage exit code.
      *
      * @param context the operator context
-     * @param err     the error output
+     * @param spec    the refusing verb
      * @param aspect  the aspect's verb name
-     * @return the usage exit code
+     * @return the usage error to throw
      */
-    private static int noProjectLevel(OperatorContext context, PrintWriter err, String aspect) {
-        err.println(OperatorStyle.refused(MessageCatalogue.format(context.clientEnvironment().locale(),
-                            "operator.config.aspect_no_project_level", Map.of(ASPECT, aspect))));
-        err.flush();
-        return ActionSupport.EXIT_USAGE;
+    private static CommandLine.ParameterException noProjectLevel(OperatorContext context, CommandSpec spec,
+                        String aspect) {
+        return Usage.refuse(spec, context.clientEnvironment().locale(), "operator.config.aspect_no_project_level",
+                            Map.of(ASPECT, aspect));
     }
 
     @Command(name = "consents", description = "Lists the remembered consents to withdraw one.")

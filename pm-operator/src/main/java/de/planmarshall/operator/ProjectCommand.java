@@ -88,6 +88,7 @@ public final class ProjectCommand implements Callable<Integer> {
     /** The exit code of a run that stopped before its done state (01-commands.adoc#exit-codes). */
     static final int EXIT_NEEDS_INPUT = 3;
     private static final String PILOT_OPTION = "--pilot";
+    private static final String YES_OPTION = "--yes";
 
     private final OperatorContext context;
 
@@ -105,8 +106,7 @@ public final class ProjectCommand implements Callable<Integer> {
     @Override
     public Integer call() throws IOException {
         if (projectId == null || projectId.isBlank()) {
-            spec.commandLine().usage(spec.commandLine().getOut());
-            return 0;
+            return Usage.missingSubcommand(spec);
         }
 
         var safeId = OperatorUrlUtil.encodePathSegment(projectId);
@@ -136,6 +136,18 @@ public final class ProjectCommand implements Callable<Integer> {
      */
     private static String text(String locale, String key) {
         return MessageCatalogue.format(locale, key, Map.of());
+    }
+
+    /**
+     * A run that may ask nothing stops at the first choice its line does not answer: one line names
+     * the option that answers it, on stdout as every verb prints it ({@code 03-dialogues.adoc#no-input}).
+     *
+     * @return the exit code of a run that is not finished
+     */
+    private static int needsChoice(PrintWriter out, String locale, String option) {
+        out.println(MessageCatalogue.format(locale, "operator.common.needs_choice", Map.of("option", option)));
+        out.flush();
+        return EXIT_NEEDS_INPUT;
     }
 
     /**
@@ -171,7 +183,7 @@ public final class ProjectCommand implements Callable<Integer> {
         var refusal = new OperatorRefusedException(verb, response);
         var notFound = refusal.code() == ApiErrorCode.SCOPE_NOT_FOUND;
         if (!notFound && (refusal.rawCode() != null || refusal.serverMessage() != null)) {
-            return PlanCommand.refuseRead(err, context.locale(), verb, response);
+            return PlanCommand.refuseRead(err, context, verb, response);
         }
         // The project is named, with the verb that lists the projects (03-dialogues.adoc#refusals).
         RefusalRenderer.renderParts(err, context, KEY_PROJECT_NOT_FOUND, Map.of(PARAM_PROJECT, project));
@@ -256,10 +268,7 @@ public final class ProjectCommand implements Callable<Integer> {
             var locale = context.clientEnvironment().locale();
 
             if (noInput && !pilot) {
-                err.println(MessageCatalogue.format(locale, "operator.common.needs_choice",
-                                    Map.of("option", PILOT_OPTION)));
-                err.flush();
-                return EXIT_NEEDS_INPUT;
+                return needsChoice(out, locale, PILOT_OPTION);
             }
 
             var startPayload = startBody();
@@ -590,15 +599,11 @@ public final class ProjectCommand implements Callable<Integer> {
             var locale = context.clientEnvironment().locale();
 
             if ((reason == null || reason.isBlank()) && noInput) {
-                err.println(text(locale, "operator.project.release.reason_required"));
-                err.flush();
-                return EXIT_NEEDS_INPUT;
+                return needsChoice(out, locale, "--reason");
             }
 
             if (!yes && noInput) {
-                err.println(text(locale, "operator.project.release.confirm_required"));
-                err.flush();
-                return EXIT_NEEDS_INPUT;
+                return needsChoice(out, locale, YES_OPTION);
             }
 
             if (!yes) {
@@ -770,9 +775,7 @@ public final class ProjectCommand implements Callable<Integer> {
             var locale = context.clientEnvironment().locale();
 
             if (!yes && noInput) {
-                err.println(text(locale, "enrolment.unenrol.confirm_required"));
-                err.flush();
-                return EXIT_NEEDS_INPUT;
+                return needsChoice(out, locale, YES_OPTION);
             }
 
             if (!yes) {

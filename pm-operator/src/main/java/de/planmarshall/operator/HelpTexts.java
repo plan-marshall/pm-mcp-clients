@@ -28,6 +28,12 @@ final class HelpTexts {
     /** The catalogue key of {@link #PLAN_ID}. */
     static final String PLAN_ID_KEY = "plan.parameter.plan_id";
 
+    /** The catalogue key of {@link #EPIC_ID}. */
+    static final String EPIC_ID_KEY = "epic.parameter.epic_id";
+
+    /** The catalogue key of {@link #NO_INPUT_DRAFT}. */
+    static final String NO_INPUT_DRAFT_KEY = "operator.option.no_input_draft";
+
     /** The catalogue key of {@link #PROJECT_OPTION}. */
     static final String PROJECT_OPTION_KEY = "operator.option.project";
 
@@ -78,6 +84,9 @@ final class HelpTexts {
 
     /** {@code --project} of a verb the selector serves ({@link ProjectSelector}). */
     static final String PROJECT_OPTION = PROJECT_ID + "; . for the one of this folder, ? to choose";
+
+    /** {@code --project} of a verb that knows the epic's own project. */
+    static final String EPIC_PROJECT = PROJECT_OPTION + "; without it the epic's own";
 
     /** {@code --watch} of a printed view. */
     static final String WATCH_VIEW = "Follow the view: print it again when it changes, until Ctrl+C";

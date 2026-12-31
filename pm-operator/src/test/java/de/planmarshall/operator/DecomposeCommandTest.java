@@ -604,11 +604,11 @@ class DecomposeCommandTest {
         var noPlanErr = err.toString();
 
         assertAll(
-                            () -> assertEquals(1, noWords),
+                            () -> assertEquals(2, noWords),
                             () -> assertTrue(noWordsErr.contains("What should change?"), noWordsErr),
                             () -> assertFalse(noWordsOut.contains("What should change?"), noWordsOut),
                             () -> assertFalse(noWordsErr.contains("--plan is required"), noWordsErr),
-                            () -> assertEquals(1, noPlan),
+                            () -> assertEquals(2, noPlan),
                             () -> assertTrue(noPlanErr.contains("--plan is required"), noPlanErr),
                             () -> assertFalse(noPlanOut.contains("--plan is required"), noPlanOut),
                             () -> assertFalse(noPlanErr.contains("What should change?"), noPlanErr)

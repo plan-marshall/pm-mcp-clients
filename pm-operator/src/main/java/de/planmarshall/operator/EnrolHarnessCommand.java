@@ -76,18 +76,17 @@ public final class EnrolHarnessCommand implements Callable<Integer> {
 
     @Override
     public Integer call() throws IOException {
+        var locale = context.clientEnvironment().locale();
+        var safeClient = OutputSafety.stripControlSequences(client);
+        // The harnesses are the machine's profiles, a set no parser knows: a word outside it is still
+        // a usage error, refused before the operator is checked (01-commands.adoc#exit-codes).
+        if (!HarnessDiscovery.isSupported(client, context.environment())) {
+            throw Usage.refuse(spec, locale, "enrolment.harness.unsupported_client",
+                                Map.of(HarnessEnrolmentResource.FIELD_CLIENT, safeClient));
+        }
         context.gate().verify();
         var out = spec.commandLine().getOut();
         var err = spec.commandLine().getErr();
-        var locale = context.clientEnvironment().locale();
-        var safeClient = OutputSafety.stripControlSequences(client);
-
-        if (!HarnessDiscovery.isSupported(client, context.environment())) {
-            err.println(MessageCatalogue.format(locale, "enrolment.harness.unsupported_client",
-                                Map.of(HarnessEnrolmentResource.FIELD_CLIENT, safeClient)));
-            err.flush();
-            return ActionSupport.EXIT_USAGE;
-        }
 
         HarnessDiscovery.Harness harness;
         try {
@@ -111,7 +110,7 @@ public final class EnrolHarnessCommand implements Callable<Integer> {
         if (!yes) {
             if (noInput) {
                 out.println(MessageCatalogue.get(locale, "enrolment.harness.confirm"));
-                out.println("  " + MessageCatalogue.get(locale, "enrolment.harness.confirm_required"));
+                out.println(MessageCatalogue.format(locale, "operator.common.needs_choice", Map.of("option", "--yes")));
                 out.flush();
                 return StartPrompt.EXIT_NOT_FINISHED;
             }

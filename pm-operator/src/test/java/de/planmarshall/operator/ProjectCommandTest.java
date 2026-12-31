@@ -486,7 +486,7 @@ class ProjectCommandTest {
         int code = execute("project", "add", "/git/cui-parent", "--no-input");
         assertAll(
                             () -> assertEquals(ProjectCommand.EXIT_NEEDS_INPUT, code, out.toString()),
-                            () -> assertTrue(err.toString().contains("--pilot"), err.toString())
+                            () -> assertTrue(out.toString().contains("Needs a choice: --pilot"), out + err.toString())
         );
     }
 
@@ -1046,7 +1046,7 @@ class ProjectCommandTest {
         int code = execute("project", "release", "old-app", "--no-input");
         assertAll(
                             () -> assertEquals(3, code),
-                            () -> assertTrue(err.toString().contains("Release reason required (--reason)"))
+                            () -> assertTrue(out.toString().contains("Needs a choice: --reason"), out.toString())
         );
     }
 
@@ -1122,7 +1122,7 @@ class ProjectCommandTest {
         int code = execute("project", "release", "old-app", "--reason", "my-reason", "--no-input");
         assertAll(
                             () -> assertEquals(3, code),
-                            () -> assertTrue(err.toString().contains("Release confirmation required (--yes)"), err.toString()),
+                            () -> assertTrue(out.toString().contains("Needs a choice: --yes"), out.toString()),
                             () -> assertTrue(server.requests().isEmpty(), "no request may be sent")
         );
     }
@@ -1185,8 +1185,7 @@ class ProjectCommandTest {
 
         assertAll(
                             () -> assertEquals(3, code),
-                            () -> assertTrue(err.toString().contains("Unenrol confirmation required (--yes)"),
-                                                err.toString()),
+                            () -> assertTrue(out.toString().contains("Needs a choice: --yes"), out.toString()),
                             () -> assertTrue(server.requests().isEmpty(), "no request may be sent"));
     }
 

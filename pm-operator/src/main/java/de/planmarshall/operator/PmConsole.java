@@ -206,7 +206,17 @@ public final class PmConsole {
      * @throws IOException on fatal console or terminal error
      */
     public int run() throws IOException {
+        // The console is open from here to its end, whatever ends it: a terminal that cannot be
+        // created or a reader that cannot be built leaves no context that still says "console".
         context.setConsoleActive(true);
+        try {
+            return runConsole();
+        } finally {
+            context.setConsoleActive(false);
+        }
+    }
+
+    private int runConsole() throws IOException {
         var terminal = context.createTerminal();
         var out = AsciiOutput.of(new PrintWriter(terminal.writer(), true),
                             context.clientEnvironment().buildEnvironment(),
@@ -292,7 +302,6 @@ public final class PmConsole {
         try {
             runRepl(out, reader, terminal);
         } finally {
-            context.setConsoleActive(false);
             stopAndJoin(sseThread, THREAD_JOIN_MILLIS);
             out.flush();
         }
@@ -542,7 +551,7 @@ public final class PmConsole {
             // leaving the dialogue sends nothing; the runtime keeps the state it reports, and the
             // badge still follows whatever the dialogue left behind
         } catch (OperatorRefusedException e) {
-            RefusalRenderer.render(out, locale, e, OperatorStyle.of(context, terminal));
+            RefusalRenderer.render(out, context, e, OperatorStyle.of(context, terminal));
             out.flush();
         } catch (IOException _) {
             out.println(MessageCatalogue.format(locale, "onboard.error.no_state", Map.of()));

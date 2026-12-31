@@ -232,12 +232,15 @@ public final class StartPrompt {
     }
 
     /**
-     * Prints an already rendered line of a refusal that ends the dialogue, on the error writer.
+     * Prints an already rendered line of a refusal that ends the dialogue, on the error writer: the
+     * {@code ✗} line with its mark, in the danger role; a {@code →} line below it carries its fix and
+     * no colour ({@code 03-dialogues.adoc#refusals}).
      *
      * @param text the line
      */
     void refusalRaw(String text) {
-        err.println(style.paint(Style.Role.DANGER, text));
+        var fix = text.stripLeading().startsWith(Glyphs.ARROW_RIGHT);
+        err.println(fix ? text : style.paint(Style.Role.DANGER, OperatorStyle.refused(text)));
         err.flush();
     }
 

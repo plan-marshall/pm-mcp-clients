@@ -73,8 +73,8 @@ class RuntimeVerbsResultTest {
     private StringWriter err;
     private String version;
     private String status;
-    private boolean statusUnread;
     private String item;
+    private boolean statusUnread;
 
     @BeforeEach
     void setUp() throws IOException {
@@ -338,9 +338,38 @@ class RuntimeVerbsResultTest {
                                                 + ", links switched"), lines.toString()),
                             () -> assertTrue(lines.contains("  \u25d0 waiting for what runs \u00b7 1 left: " + item),
                                                 lines.toString()),
-                            () -> assertTrue(lines.contains("  pm-operator runtime upgrade --now     shortens the wait"), lines.toString()),
+                            () -> assertTrue(lines.contains("  pm-operator runtime upgrade --now        shortens the wait"), lines.toString()),
                             () -> assertFalse(printed().contains("--withdraw"), printed())
         );
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"en", "de"})
+    @DisplayName("the two ways on of an upgrade that names no step say what they do in one column (R3-m9)")
+    void theWaysOnOfAnUpgradeStandInOneColumn(String language) throws Exception {
+        var target = "1.%d.0".formatted(Generators.integers(0, 99).next());
+        status = "{\"version\":\"" + version + "\",\"state\":\"upgrading\"}";
+        serve();
+
+        run(language, "runtime", "upgrade", target, "--when-done");
+
+        var now = wayColumn("runtime upgrade --now");
+        var withdraw = wayColumn("runtime upgrade --withdraw");
+        assertAll(
+                            () -> assertTrue(now > 0, printed()),
+                            () -> assertEquals(withdraw, now, printed())
+        );
+    }
+
+    /** @return the column at which the row of a way on says what the way does, or -1 without the row */
+    private int wayColumn(String command) {
+        var row = printed().lines().filter(line -> line.contains(command + " ")).findFirst().orElse("");
+        var start = row.indexOf(command);
+        if (start < 0) {
+            return -1;
+        }
+        var behind = row.substring(start + command.length());
+        return start + command.length() + behind.length() - behind.stripLeading().length();
     }
 
     @Test

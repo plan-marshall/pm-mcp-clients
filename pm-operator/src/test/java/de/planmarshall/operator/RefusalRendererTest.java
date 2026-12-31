@@ -21,6 +21,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.stream.Stream;
 
 import de.planmarshall.api.http.HttpResponse;
 import de.planmarshall.api.resource.ApiErrorCode;
@@ -380,5 +381,21 @@ class RefusalRendererTest {
         RefusalRenderer.render(new PrintWriter(err), "en", refusal);
 
         assertTrue(err.toString().contains(detail), err.toString());
+    }
+
+    @Test
+    @DisplayName("an error document is one line on the console's writer, which breaks printed lines at its width")
+    void errorDocumentsAreNeverBroken() {
+        var message = String.join(" ", Stream.generate(Generators.letterStrings(4, 9)::next).limit(12).toList());
+        var err = new StringWriter();
+        var console = AsciiOutput.of(new PrintWriter(err), Map.of("LANG", "en_US.UTF-8"), () -> 30);
+
+        RefusalRenderer.renderJson(console, "en", new OperatorRefusedException(message));
+        RefusalRenderer.renderJsonFault(console, message);
+        RefusalRenderer.renderJsonOperatorChecks(console, message);
+
+        var documents = err.toString().lines().toList();
+        assertEquals(3, documents.size(), err.toString());
+        documents.forEach(document -> assertTrue(document.endsWith("\"message\":\"" + message + "\"}"), document));
     }
 }

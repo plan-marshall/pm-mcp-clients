@@ -24,6 +24,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Pattern;
 
+import de.planmarshall.api.message.MessageCatalogue;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -154,6 +156,7 @@ class HelpTextsTest {
     @ParameterizedTest(name = "{0}")
     @CsvSource(delimiter = '|', value = {
                         "operator.option.project|as `projects` shows it; . for the one of this folder, ? to choose",
+                        "epic.option.project|as `projects` shows it; . for the one of this folder, ? to choose",
                         "operator.option.watch|until Ctrl+C",
                         "operator.add.option.issue|as URL or number; repeat the option for several",
                         "operator.add.option.copy|Excludes --move",
@@ -167,6 +170,41 @@ class HelpTextsTest {
         assertAll(
                             () -> assertTrue(texts.size() > 1, "several verbs share the option: " + texts),
                             () -> assertEquals(List.of(), texts.stream().filter(text -> !text.contains(expected)).toList()));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"en", "de"})
+    @DisplayName("a catalogue text that names every value of a closed set takes them from the set")
+    void closedSetsAreNotCopied(String language) {
+        var bundle = MessageCatalogue.resourceBundle(language);
+        var copied = new ArrayList<String>();
+        for (var verb : verbs()) {
+            for (var arg : verb.commandLine().getCommandSpec().args()) {
+                var key = arg.descriptionKey();
+                if (key != null && !key.isBlank() && arg.completionCandidates() != null) {
+                    var text = bundle.getString(key);
+                    var values = new ArrayList<String>();
+                    arg.completionCandidates().forEach(values::add);
+                    if (values.stream().allMatch(text::contains)) {
+                        copied.add(verb.path() + ": " + text);
+                    }
+                }
+            }
+        }
+
+        assertEquals(List.of(), copied);
+    }
+
+    @ParameterizedTest(name = "{0} {1}")
+    @CsvSource({"web devices, list, listener-off", "epic instruct, edit, rewrite"})
+    @DisplayName("the help shows the values of a set it takes from the code")
+    void closedSetsAreShown(String verb, String first, String last) {
+        var help = usage(verb.split(" "));
+
+        assertAll(
+                            () -> assertTrue(help.contains(first + ", "), help),
+                            () -> assertTrue(help.contains(last), help),
+                            () -> assertFalse(help.contains("COMPLETION-CANDIDATES"), help));
     }
 
     @ParameterizedTest(name = "config {0}")

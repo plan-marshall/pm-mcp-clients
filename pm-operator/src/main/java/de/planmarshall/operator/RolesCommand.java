@@ -73,6 +73,19 @@ public final class RolesCommand implements Callable<Integer> {
     /** The verb label a refusal of {@code roles qualify} names. */
     private static final String VERB_QUALIFY = "roles qualify";
 
+    private static final Map<String, String> MEASUREMENT_LABELS = measurementLabels();
+    private static final int LABEL_WIDTH = 16;
+    private static final int[] LIST_WIDTHS = {18, 8, 10, 6, 16, 22, 14, 20, 6};
+
+    private final OperatorContext context;
+
+    @Spec
+    CommandSpec spec = CommandSpec.create();
+
+    RolesCommand(OperatorContext context) {
+        this.context = Objects.requireNonNull(context, "context");
+    }
+
     /**
      * The refusal of a role's read that answered 404. Only a body that names a not-found code is a
      * role missing from the roles that were read, and is named with the command that lists them; a
@@ -86,18 +99,6 @@ public final class RolesCommand implements Callable<Integer> {
      */
     private static OperatorRefusedException roleNotFound(String verb, String role, HttpResponse response) {
         return new OperatorRefusedException(verb, response).about("operator.roles.not_found", Map.of("role", role));
-    }
-    private static final Map<String, String> MEASUREMENT_LABELS = measurementLabels();
-    private static final int LABEL_WIDTH = 16;
-    private static final int[] LIST_WIDTHS = {18, 8, 10, 6, 16, 22, 14, 20, 6};
-
-    private final OperatorContext context;
-
-    @Spec
-    CommandSpec spec = CommandSpec.create();
-
-    RolesCommand(OperatorContext context) {
-        this.context = Objects.requireNonNull(context, "context");
     }
 
     @Override
@@ -354,7 +355,7 @@ public final class RolesCommand implements Callable<Integer> {
             if (!yes) {
                 if (noInput) {
                     out.println(text(locale, "operator.roles.qualify.confirm"));
-                    out.println("  " + text(locale, "operator.roles.qualify.confirm_required"));
+                    out.println(MessageCatalogue.format(locale, "operator.common.needs_choice", Map.of("option", "--yes")));
                     out.flush();
                     return 3;
                 }

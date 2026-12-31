@@ -240,6 +240,23 @@ class UsageLineTest {
                                 () -> assertEquals(List.of(), List.copyOf(requests)));
         }
 
+        @ParameterizedTest(name = "{0}")
+        @ValueSource(strings = {"plan %s --json --changes", "plan %s --json --watch", "status --json --watch",
+                            "system --json --watch", "status --json --watch --project ?", "status --json --watch --project .",
+                            "system --json --watch --project ?", "system --json --watch --project .",
+                            "reports --json --project ? read R-1", "reports --json --project . read R-1"})
+        @DisplayName("what --json does not go with is a wrong line: exit code 2 and the error document (R2-E2)")
+        void jsonConflictsAreUsageErrors(String form) {
+            int code = execute(form.formatted(Generators.letterStrings(4, 8).next()).split(" "));
+
+            var text = error();
+            assertAll(
+                                () -> assertEquals(2, code, text + out),
+                                () -> assertTrue(text.startsWith("{\"error\":\"refused\",\"message\":\""), text),
+                                () -> assertEquals("", out.toString()),
+                                () -> assertEquals(List.of(), List.copyOf(requests)));
+        }
+
         @ParameterizedTest(name = "{0} --copy --move")
         @ValueSource(strings = {"plan add", "epic add", "recipe run audit"})
         @DisplayName("copy and move together are refused with exit code 2 and nothing is sent, also without a terminal")
@@ -432,6 +449,10 @@ class UsageLineTest {
                             answer Q-1 2 --words %s --plan ?             | Give an option or --words, not both.
                             reports --project . read R-1 --all           | Give the report ids or --all, not both.
                             reports --project ? read                     | Give the report ids, or --all.
+                            config harnesses --project ?                 | harnesses has only the machine level
+                            config credentials --project .               | credentials has only the machine level
+                            epic instruct %s --project .                 | What should change? Give it with --instruction.
+                            epic instruct %s --project ? --instruction w | --plan is required to edit a staged plan.
                             config roles --plan P-1 --project .          | --plan cannot be combined with the other options of this verb.
                             config providers --plan P-1 --project ?      | --plan cannot be combined with the other options of this verb.
                             config plan-defaults --plan ? --project %s   | --plan cannot be combined with the other options of this verb.
@@ -482,7 +503,7 @@ class UsageLineTest {
     class Missing {
 
         @ParameterizedTest(name = "{0}")
-        @ValueSource(strings = {"lesson", "recipe", "client", "roles", "credentials", "accept-edit"})
+        @ValueSource(strings = {"lesson", "recipe", "client", "roles", "credentials", "accept-edit", "project"})
         @DisplayName("a group verb alone prints its usage on stderr and exits 2")
         void groupVerbAlone(String verb) {
             int code = execute(verb);
@@ -500,6 +521,7 @@ class UsageLineTest {
                             enrol-harness | enrol-harness needs <harness_id>.
                             reports read  | Give the report ids, or --all.
                             plan pause    | plan pause needs <planId>.
+                            status --by --json | --by needs a value.
                             """)
         @DisplayName("a missing argument is refused with exit code 2 in the catalogue's words")
         void missingArgument(String line, String expected) {
@@ -518,6 +540,7 @@ class UsageLineTest {
                             plan pause                  | plan pause braucht <planId>. \u2192 pm-operator plan pause --help zeigt die Form.
                             needs --page %s             | %s ist kein Wert f\u00fcr --page. \u2192 Gib eine ganze Zahl an.
                             status --by                 | --by braucht einen Wert. \u2192 pm-operator status --help zeigt die Form.
+                            status --by --json          | --by braucht einen Wert. \u2192 pm-operator status --help zeigt die Form.
                             lesson release              | lesson release braucht --lesson. \u2192 pm-operator lesson release --help zeigt die Form.
                             status --by %s              | %s ist kein Wert f\u00fcr --by. \u2192 Verwende eines von: plan, epic.
                             status --watch --watch      | --watch ist zweimal angegeben. \u2192 pm-operator status --help zeigt, was es nimmt.

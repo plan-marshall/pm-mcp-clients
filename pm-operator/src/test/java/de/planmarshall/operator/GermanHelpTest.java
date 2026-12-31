@@ -26,6 +26,8 @@ import java.util.TreeMap;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import picocli.CommandLine;
 
@@ -114,6 +116,35 @@ class GermanHelpTest {
                             () -> assertFalse(help.contains("Show this help"), help),
                             () -> assertFalse(help.contains("Print version information"), help),
                             () -> assertFalse(help.contains("Operator command line"), help));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"web", "runtime", "epic"})
+    @DisplayName("every option and parameter of web, runtime and epic and of their sub-verbs has a German text (R3-m6)")
+    void optionsOfTheSubVerbsAreGerman(String group) {
+        var german = PmOperator.rootCommandLine(context(), new PrintWriter(new StringWriter(), true),
+                            new PrintWriter(new StringWriter(), true)).getSubcommands().get(group);
+        var english = PmOperator.rootCommandLine(context("en_US.UTF-8"), new PrintWriter(new StringWriter(), true),
+                            new PrintWriter(new StringWriter(), true)).getSubcommands().get(group);
+
+        var untranslated = new ArrayList<String>();
+        addUntranslated(untranslated, group, german, english);
+        german.getSubcommands().forEach((name, verb) -> addUntranslated(untranslated, group + " " + name, verb,
+                            english.getSubcommands().get(name)));
+
+        assertEquals(List.of(), untranslated);
+    }
+
+    private static void addUntranslated(List<String> untranslated, String verb, CommandLine german, CommandLine english) {
+        var englishArgs = english.getCommandSpec().args();
+        var germanArgs = german.getCommandSpec().args();
+        for (int index = 0; index < germanArgs.size(); index++) {
+            var arg = germanArgs.get(index);
+            var text = String.join(" ", arg.description());
+            if (!arg.hidden() && text.equals(String.join(" ", englishArgs.get(index).description()))) {
+                untranslated.add(verb + " " + arg.paramLabel() + ": " + text);
+            }
+        }
     }
 
     @Test

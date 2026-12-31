@@ -332,7 +332,7 @@ final class ConfigCleanupCommand implements Callable<Integer>, ChecksItsLine {
         var response = context.runtime(true).send(HttpRequest.get(
                             OperatorUrlUtil.appendScope(ConfigCommand.CONFIG_PATH, project, null)));
         if (response.status() != 200) {
-            RefusalRenderer.render(spec.commandLine().getErr(), locale,
+            RefusalRenderer.render(spec.commandLine().getErr(), context,
                                 new OperatorRefusedException("config cleanup " + project, response));
             return PmOperator.EXIT_FAILURE;
         }
@@ -424,7 +424,7 @@ final class ConfigCleanupCommand implements Callable<Integer>, ChecksItsLine {
                 return 0;
             }
             if (response.status() != 409) {
-                RefusalRenderer.render(spec.commandLine().getErr(), locale,
+                RefusalRenderer.render(spec.commandLine().getErr(), context,
                                     new OperatorRefusedException("config cleanup", response));
                 return PmOperator.EXIT_FAILURE;
             }

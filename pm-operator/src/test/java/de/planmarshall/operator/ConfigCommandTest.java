@@ -63,6 +63,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import picocli.CommandLine.Command;
@@ -231,6 +232,35 @@ class ConfigCommandTest {
                             () -> assertTrue(text.contains("machine"), text),
                             () -> assertTrue(text.contains("team"), text),
                             () -> assertTrue(text.contains("overrides machine"), text)
+        );
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '|', textBlock = """
+                        models.allowed            | Allowed models
+                        providers.enabled         | Enabled providers
+                        roles.assigned            | Assigned roles
+                        cleanup.plans_after_days  | Archived plans (days)
+                        cleanup.remind_after_days | Ask me again (days)
+                        """)
+    @DisplayName("config show names a setting of an aspect by its label, not by its key (CR2-212)")
+    void configShowNamesASettingByItsLabel(String key, String label) throws Exception {
+        var value = Generators.letterStrings(4, 9).next();
+        fixture.start((request, response) -> {
+            if ("/api/v1/config".equals(request.target())) {
+                response.json(200, "[{\"key\":\"" + key + "\",\"value\":\"" + value
+                                    + "\",\"origin\":\"machine\",\"revision\":1}]");
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        int code = execute("config", "show");
+        var text = out.toString();
+        assertAll(
+                            () -> assertEquals(0, code, text + err),
+                            () -> assertTrue(text.lines().anyMatch(line -> line.startsWith("  " + label + "   " + value)), text),
+                            () -> assertFalse(text.contains(key), text)
         );
     }
 

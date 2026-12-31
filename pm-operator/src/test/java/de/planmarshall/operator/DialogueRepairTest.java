@@ -192,7 +192,7 @@ class DialogueRepairTest {
         }
 
         @Test
-        @DisplayName("CC-108: a group the plan has no settings in is refused on the error stream")
+        @DisplayName("CC-108, CR2-303: a group the plan has no settings in is refused on the error stream, with the mark")
         void emptyGroupOnTheErrorStream() throws Exception {
             serve();
 
@@ -200,7 +200,8 @@ class DialogueRepairTest {
 
             assertAll(
                                 () -> assertEquals(1, code, err.toString()),
-                                () -> assertTrue(err.toString().contains(plan + " has no settings in "), err.toString()),
+                                () -> assertTrue(TestText.plain(err.toString()).contains("\u2717 " + plan + " has no settings in "),
+                                                    err.toString()),
                                 () -> assertFalse(out.toString().contains("has no settings in"), out.toString()));
         }
     }

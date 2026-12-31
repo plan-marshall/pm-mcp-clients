@@ -117,7 +117,7 @@ class ConfigSettingsTest {
         var second = lines.stream().filter(line -> line.endsWith("scan_harnesses")).findFirst().orElse("");
         assertAll(
                             () -> assertEquals(0, code, out + err.toString()),
-                            () -> assertTrue(first.indexOf("check_updates") > 0, out.toString()),
+                            () -> assertTrue(first.contains("check_updates"), out.toString()),
                             () -> assertEquals(first.indexOf("check_updates"), second.indexOf("scan_harnesses"),
                                                 out.toString()));
     }

@@ -70,7 +70,6 @@ class OperatorRolesCatalogueTest {
                 "operator.roles.qualify.items",
                 "operator.roles.qualify.expected",
                 "operator.roles.qualify.confirm",
-                "operator.roles.qualify.confirm_required",
                 "operator.roles.qualify.declined",
                 "operator.roles.qualify.pending",
                 "operator.roles.qualify.incomplete",

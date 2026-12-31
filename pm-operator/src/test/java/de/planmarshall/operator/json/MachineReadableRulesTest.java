@@ -238,7 +238,7 @@ class MachineReadableRulesTest {
 
     private static void assertRefusedWithErrorDocument(Run run, String verb) {
         assertAll(
-                            () -> assertEquals(1, run.exitCode(), verb + " is refused with exit 1: " + run.out()),
+                            () -> assertEquals(2, run.exitCode(), verb + " is a wrong line, exit 2: " + run.out()),
                             () -> assertTrue(run.out().isEmpty(), verb + " prints no document: " + run.out()),
                             () -> assertEquals("refused", errorCode(run.err()),
                                                 verb + " names the local refusal: " + run.err()),

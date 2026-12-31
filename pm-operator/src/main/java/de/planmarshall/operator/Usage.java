@@ -38,8 +38,11 @@ class Usage {
         @Serial
         private static final long serialVersionUID = 1L;
 
-        Raised(String text) {
+        private final boolean document;
+
+        Raised(String text, boolean document) {
             super(text);
+            this.document = document;
         }
     }
 
@@ -51,8 +54,17 @@ class Usage {
         return error.getCause() instanceof Raised;
     }
 
-    private static CommandLine.ParameterException refusal(CommandLine commandLine, String text) {
-        return new CommandLine.ParameterException(commandLine, text, new Raised(text));
+    /**
+     * @param error a usage error
+     * @return whether a verb raised it for a line that asked for a document, so that its refusal is the
+     *         error document
+     */
+    static boolean isDocument(Throwable error) {
+        return error.getCause() instanceof Raised raised && raised.document;
+    }
+
+    private static CommandLine.ParameterException refusal(CommandLine commandLine, String text, boolean document) {
+        return new CommandLine.ParameterException(commandLine, text, new Raised(text, document));
     }
 
     /**
@@ -63,7 +75,20 @@ class Usage {
      * @return the usage error to throw before the verb checks the operator or asks the runtime
      */
     static CommandLine.ParameterException refuse(CommandSpec spec, String locale, String key, Map<String, ?> params) {
-        return refusal(spec.commandLine(), MessageCatalogue.format(locale, key, params));
+        return refusal(spec.commandLine(), MessageCatalogue.format(locale, key, params), false);
+    }
+
+    /**
+     * @param spec   the refusing verb
+     * @param locale the interface locale
+     * @param key    the catalogue key of the sentence that says what {@code --json} does not go with
+     * @param params the sentence's values
+     * @return the usage error of a line that asks for a document: its refusal is the error document
+     *         ({@code 01-commands.adoc#machine-readable}), with the exit code of a wrong line
+     */
+    static CommandLine.ParameterException refuseDocument(CommandSpec spec, String locale, String key,
+                        Map<String, ?> params) {
+        return refusal(spec.commandLine(), MessageCatalogue.format(locale, key, params), true);
     }
 
     /**
@@ -76,7 +101,9 @@ class Usage {
      * @return the usage exit code
      */
     static int print(PrintWriter err, OperatorContext context, CommandLine commandLine, String sentence) {
-        err.println(Objects.requireNonNull(UsageErrors.text(refusal(commandLine, sentence), context)));
+        err.println(OperatorStyle.paintByLeadingGlyph(
+                            Objects.requireNonNull(UsageErrors.text(refusal(commandLine, sentence, false), context)),
+                            OperatorStyle.of(context)));
         err.flush();
         return CommandLine.ExitCode.USAGE;
     }

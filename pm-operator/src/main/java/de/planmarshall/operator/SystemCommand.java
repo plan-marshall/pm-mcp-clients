@@ -54,7 +54,7 @@ import picocli.CommandLine.Spec;
  * {@link SystemView} ({@code doc/design/terminal-client/25-system.adoc#print}).
  */
 @Command(name = "system", description = "Shows the system view; never starts the runtime.")
-public final class SystemCommand implements Callable<Integer> {
+public final class SystemCommand implements Callable<Integer>, ChecksItsLine {
 
     private static final String KEY_COUNT = "count";
 
@@ -92,7 +92,7 @@ public final class SystemCommand implements Callable<Integer> {
     @Override
     public Integer call() throws IOException {
         var out = spec.commandLine().getOut();
-        refuseWatchWithJson();
+        refuseTheLine();
         var runtimeRecord = RuntimeRecord.read(context.paths().runtimeRecord());
         if (runtimeRecord.isEmpty() || !runtimeRecord.get().processAlive()) {
             return printNotRunning(out);
@@ -126,20 +126,19 @@ public final class SystemCommand implements Callable<Integer> {
      * @throws OperatorRefusedException when the stream cannot be opened
      */
     private int followSystem(PrintWriter out) throws IOException {
-        return PrintedWatch.follow(context, out, "system --watch", PrintedWatch::changesSystem,
+        return PrintedWatch.follow(context, new PrintedWatch.Streams(out, spec.commandLine().getErr()), "system --watch", PrintedWatch::changesSystem,
                             () -> printSystem(out));
     }
 
     /**
      * Refuses {@code --watch} beside {@code --json}: a watch is a stream of frames, never one
-     * document, so the two cannot both be asked for.
-     *
-     * @throws OperatorRefusedException when both are asked for
+     * document, so the two cannot both be asked for: a usage error, printed as the error document.
      */
-    private void refuseWatchWithJson() throws OperatorRefusedException {
+    @Override
+    public void refuseTheLine() {
         if (json && watch) {
-            throw new OperatorRefusedException(MessageCatalogue.format(context.clientEnvironment().locale(),
-                                "operator.json.watch_conflict", Map.of()));
+            throw Usage.refuseDocument(spec, context.clientEnvironment().locale(), "operator.json.watch_conflict",
+                                Map.of());
         }
     }
 

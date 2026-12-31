@@ -264,7 +264,7 @@ class RolesCommandTest {
 
         assertEquals(3, execute("", "roles", "qualify", "implementer", "--no-input"));
 
-        assertTrue(out.toString().contains("Qualification confirmation required (--yes)"), out.toString());
+        assertTrue(out.toString().contains("Needs a choice: --yes"), out.toString());
         assertEquals(1, server.requests().size(), "no qualification request may be sent");
     }
 

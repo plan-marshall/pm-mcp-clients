@@ -180,19 +180,20 @@ final class StartDialogue {
     /**
      * Runs one starting verb, whose line has passed {@link #refuseContradiction}. The refusals that end it
      * with exit code {@code 1} — an act the runtime refused, a refused start, and the project selector's
-     * own — go to {@code err} ({@code 03-dialogues.adoc#refusals}); the dialogue itself goes to {@code out}.
-     * A caller that shows one stream, a console or a view, passes the same writer twice.
+     * own — go to the verb's error output ({@code 03-dialogues.adoc#refusals}); the dialogue itself goes to
+     * its output.
      *
      * @param context the operator context
-     * @param out     the verb's output
-     * @param err     the verb's error output
+     * @param spec    the starting verb, whose output and error output the dialogue writes to
      * @param kind    the kind of work
      * @param answers the answers the verb carries
      * @return the exit code
      * @throws IOException on transport failure
      */
-    static int run(OperatorContext context, PrintWriter out, PrintWriter err, EntryKind kind,
-                        StartAnswers answers) throws IOException {
+    static int run(OperatorContext context, CommandSpec spec, EntryKind kind, StartAnswers answers)
+                        throws IOException {
+        var out = spec.commandLine().getOut();
+        var err = spec.commandLine().getErr();
         var dialogue = new StartDialogue(context, out, err, kind, answers);
         try {
             return dialogue.execute();

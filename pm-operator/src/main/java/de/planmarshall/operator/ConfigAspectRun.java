@@ -319,7 +319,7 @@ final class ConfigAspectRun {
             out.flush();
             return outcome(source, left.exitCode(), true);
         } catch (OperatorRefusedException e) {
-            RefusalRenderer.render(err, locale, e);
+            RefusalRenderer.render(err, context, e);
             err.flush();
             return outcome(source, PmOperator.EXIT_FAILURE);
         } catch (IOException _) {

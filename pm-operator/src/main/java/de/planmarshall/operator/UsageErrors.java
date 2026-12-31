@@ -38,8 +38,6 @@ final class UsageErrors {
     private static final String VERB = "verb";
     private static final String HINT = "hint";
     private static final String OPTION = "option";
-    /** How the parser's own sentence for an option without its value begins. */
-    private static final String MISSING_OPTION_VALUE = "Missing required parameter for option";
     /** How the parser's own sentence for a required option that is absent begins. */
     private static final String MISSING_OPTION = "Missing required option";
     private static final List<Class<?>> WHOLE_NUMBERS = List.of(int.class, Integer.class, long.class, Long.class);
@@ -119,7 +117,9 @@ final class UsageErrors {
 
     /**
      * A verb that has sub-verbs and an id of its own reads a mistyped sub-verb as the id, and the
-     * parser then reports the word behind it. The word in the sub-verb's place is the one to name.
+     * parser then reports the word behind it. Which of the two words is the id the line does not
+     * say ({@code plan timeline P-7}, {@code plan P-7 timeline}), so the sentence names both as they
+     * were typed and calls neither alone a command: a right id is never the word to correct.
      */
     private static @Nullable String unknownSubcommand(CommandLine command,
                         CommandLine.UnmatchedArgumentException unmatched, OperatorContext context) {
@@ -133,19 +133,24 @@ final class UsageErrors {
         if (typed.isEmpty() || spec.subcommands().containsKey(typed.get(0))) {
             return null;
         }
+        var words = new ArrayList<String>();
+        words.add(typed.get(0));
+        words.addAll(unmatched.getUnmatched());
         return format(context, "unknown_subcommand", command,
-                            Map.of("word", TerminalSanitizer.sanitizeLine(typed.get(0)).strip()));
+                            Map.of("words", TerminalSanitizer.sanitizeLine(String.join(" ", words)).strip()));
     }
 
     private static String missing(CommandLine command, CommandLine.MissingParameterException missing,
                         OperatorContext context) {
         var message = missing.getMessage();
         var arguments = missing.getMissing();
-        if (message != null && message.startsWith(MISSING_OPTION_VALUE) && !arguments.isEmpty()) {
-            return format(context, "missing_value", command, Map.of(OPTION, label(arguments.get(0))));
-        }
         if (message != null && message.startsWith(MISSING_OPTION) && !arguments.isEmpty()) {
             return format(context, "missing_option", command, Map.of(OPTION, label(arguments.get(0))));
+        }
+        if (!arguments.isEmpty() && arguments.get(0) instanceof OptionSpec option) {
+            // The option is on the line and its value is not: the next word is an option, or the
+            // line ends. The parser words the two cases differently; both are a missing value.
+            return format(context, "missing_value", command, Map.of(OPTION, label(option)));
         }
         return format(context, "missing_parameter", command, Map.of("label", labels(arguments)));
     }

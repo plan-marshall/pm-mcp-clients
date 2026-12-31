@@ -11,7 +11,6 @@ package de.planmarshall.operator;
 
 import java.io.IOException;
 import java.io.PrintWriter;
-import java.net.URI;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.format.DateTimeFormatter;
@@ -136,14 +135,15 @@ public final class WebCommand implements Callable<Integer> {
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
 
-        @Option(names = "--lan", description = "HTTPS on all interfaces.")
+        @Option(names = "--lan", descriptionKey = "operator.web.option.lan", description = "HTTPS on all interfaces.")
         boolean lan;
 
         @Option(names = "--port", paramLabel = "N", defaultValue = "" + DEFAULT_PORT,
-                            description = "TCP port, default ${DEFAULT-VALUE}.")
+                            descriptionKey = "operator.web.option.port", description = "TCP port, default ${DEFAULT-VALUE}.")
         int port;
 
-        @Option(names = {"-y", "--yes"}, description = "With --lan: opens the network listener without asking.")
+        @Option(names = {"-y", "--yes"}, descriptionKey = "operator.web.option.yes_lan",
+                            description = "With --lan: opens the network listener without asking.")
         boolean yes;
 
         EnableCommand(OperatorContext context) {
@@ -174,7 +174,7 @@ public final class WebCommand implements Callable<Integer> {
         private final OperatorContext context;
 
         @Option(names = "--port", paramLabel = "N", defaultValue = "" + DEFAULT_PORT,
-                            description = "TCP port, default ${DEFAULT-VALUE}.")
+                            descriptionKey = "operator.web.option.port", description = "TCP port, default ${DEFAULT-VALUE}.")
         int port;
 
         DisableCommand(OperatorContext context) {
@@ -201,7 +201,7 @@ public final class WebCommand implements Callable<Integer> {
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
 
-        @Option(names = "--label", description = "Device label to record with pairing")
+        @Option(names = "--label", descriptionKey = "operator.web.option.label", description = "Device label to record with pairing")
         @Nullable
         String label;
 
@@ -235,12 +235,13 @@ public final class WebCommand implements Callable<Integer> {
                 var validUntil = pairing.validUntil(context.clock());
                 var named = label != null && !label.isBlank()
                                     ? MessageCatalogue.format(locale, "operator.web.pair_code_for",
-                                    Map.of(LABEL, TerminalSanitizer.sanitizeLine(label), "code", issued,
+                                    Map.of(LABEL, TerminalSanitizer.sanitizeLine(label), "code", pairing.code(),
                                                         "time", validUntil))
                                     : MessageCatalogue.format(locale, "operator.web.pair_code",
-                                    Map.of("code", issued, "time", validUntil));
+                                    Map.of("code", pairing.code(), "time", validUntil));
                 out.println(OperatorStyle.paintByLeadingGlyph(named, OperatorStyle.of(context)));
-                out.println(MessageCatalogue.format(locale, "operator.web.pair_url", Map.of("url", url)));
+                // the code and the address as the record holds them: without the answer's control sequences
+                out.println(MessageCatalogue.format(locale, "operator.web.pair_url", Map.of("url", pairing.url())));
                 out.println();
                 QrCodePrinter.print(context, out, pairing, List.of());
                 out.flush();
@@ -257,14 +258,16 @@ public final class WebCommand implements Callable<Integer> {
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
 
-        @Option(names = "--pair", description = "Force new pairing code even if browser already paired")
+        @Option(names = "--pair", descriptionKey = "operator.web.option.pair",
+                            description = "Force new pairing code even if browser already paired")
         boolean pair;
 
-        @Option(names = {"-y", "--yes"},
+        @Option(names = {"-y", "--yes"}, descriptionKey = "operator.web.option.yes_open",
                             description = "Opens a closed listener and issues a pairing code without asking.")
         boolean yes;
 
-        @Option(names = "--no-input", description = "Never ask; without --yes nothing is opened")
+        @Option(names = "--no-input", descriptionKey = "operator.web.option.no_input_open",
+                            description = "Never ask; without --yes nothing is opened")
         boolean noInput;
 
         OpenCommand(OperatorContext context) {
@@ -305,9 +308,18 @@ public final class WebCommand implements Callable<Integer> {
             }
             var url = needsCode ? flow.issuePairingCode(runtime, port, PairingVerb.OPEN).url() : LOOPBACK_URL_PREFIX + port;
 
+            // The address is the runtime's text and goes to the program that opens the browser: only
+            // a web address is handed over, a file or an option of that program never.
+            var address = WebAddress.of(url);
+            if (address.isEmpty()) {
+                RefusalRenderer.local(spec.commandLine().getErr(), context, "operator.web.open_refused",
+                                    Map.of("url", url));
+                return PmOperator.EXIT_FAILURE;
+            }
             try {
-                context.openBrowser(URI.create(url));
-                out.println(MessageCatalogue.format(localeFor(context), "operator.web.browser_opened", Map.of("url", url)));
+                context.openBrowser(address.get());
+                out.println(OperatorStyle.done(MessageCatalogue.format(localeFor(context),
+                                    "operator.web.browser_opened", Map.of("url", url)), OperatorStyle.of(context)));
             } catch (IOException e) {
                 var locale = localeFor(context);
                 out.println(MessageCatalogue.format(locale, "operator.web.no_browser",
@@ -431,26 +443,28 @@ public final class WebCommand implements Callable<Integer> {
         private final OperatorContext context;
 
         @Parameters(index = "0", arity = "0..1", defaultValue = LIST, completionCandidates = Actions.class,
-                            description = "Action: ${COMPLETION-CANDIDATES}")
+                            descriptionKey = "operator.web.option.device_action", description = "Action: ${COMPLETION-CANDIDATES}")
         @Nullable
         String action;
 
-        @Parameters(index = "1", arity = "0..1", description = "Device ID for rename or revoke")
+        @Parameters(index = "1", arity = "0..1", descriptionKey = "operator.web.option.device_id",
+                            description = "Device ID for rename or revoke")
         @Nullable
         String deviceId;
 
-        @Parameters(index = "2", arity = "0..1",
+        @Parameters(index = "2", arity = "0..1", descriptionKey = "operator.web.option.device_label",
                             description = "New label for rename; for revoke <n>, the id the list showed at that position")
         @Nullable
         String newLabel;
 
-        @Option(names = OPTION_OTHERS, description = "With revoke: all other paired devices")
+        @Option(names = OPTION_OTHERS, descriptionKey = "operator.web.option.others", description = "With revoke: all other paired devices")
         boolean others;
 
-        @Option(names = OPTION_ALL, description = "With revoke: all paired devices")
+        @Option(names = OPTION_ALL, descriptionKey = "operator.web.option.all", description = "With revoke: all paired devices")
         boolean all;
 
-        @Option(names = {"-y", "--yes"}, description = "Confirm without prompting")
+        @Option(names = {"-y", "--yes"}, descriptionKey = "operator.web.option.yes_devices",
+                            description = "Confirm without prompting")
         boolean yes;
 
         DevicesCommand(OperatorContext context) {
@@ -481,9 +495,10 @@ public final class WebCommand implements Callable<Integer> {
         }
 
         /**
-         * Refuses what the line itself shows to be wrong, before anything is sent: an action outside
-         * the four, the two scopes together, a scope beside another action than {@code revoke}, and
-         * a device beside a scope, which would be read as the wider revoke.
+         * Refuses what the line itself shows to be wrong, before the operator is checked and before
+         * anything is sent: an action outside the four, the two scopes together, a scope beside
+         * another action than {@code revoke}, a device beside a scope, which would be read as the
+         * wider revoke, and a rename or a revocation that names no device.
          *
          * @return the action the line names
          */
@@ -507,6 +522,12 @@ public final class WebCommand implements Callable<Integer> {
             if ((others || all) && deviceId != null) {
                 throw usage(locale, "operator.devices.scope_no_device", Map.of());
             }
+            if (chosen == Action.RENAME && (deviceId == null || newLabel == null)) {
+                throw usage(locale, "operator.devices.rename_usage", Map.of());
+            }
+            if (chosen == Action.REVOKE && !others && !all && (deviceId == null || deviceId.isEmpty())) {
+                throw usage(locale, "operator.devices.revoke_usage", Map.of());
+            }
             return chosen;
         }
 
@@ -516,28 +537,22 @@ public final class WebCommand implements Callable<Integer> {
 
         private int handleRename(RuntimeClient runtime, PrintWriter out, PrintWriter failures) throws IOException {
             var locale = context.clientEnvironment().locale();
-            if (deviceId == null || newLabel == null) {
-                throw Usage.refuse(spec, locale, "operator.devices.rename_usage", Map.of());
-            }
-            var cleanLabel = TerminalSanitizer.sanitizeLine(newLabel);
+            var cleanLabel = TerminalSanitizer.sanitizeLine(Objects.requireNonNull(newLabel));
             var body = JsonTree.write(Map.of(LABEL, cleanLabel));
-            var response = runtime.send(HttpRequest.json("PUT",
-                                "/api/v1/web/devices/" + OperatorUrlUtil.encodePathSegment(deviceId), body));
+            var response = runtime.send(HttpRequest.json("PUT", "/api/v1/web/devices/"
+                                + OperatorUrlUtil.encodePathSegment(Objects.requireNonNull(deviceId)), body));
             if (response.status() == 200 || response.status() == 204) {
                 out.println(OperatorStyle.done(
                                     MessageCatalogue.format(locale, "operator.devices.renamed", Map.of(LABEL, cleanLabel)),
                                     OperatorStyle.of(context)));
                 return 0;
             }
-            return refused(failures, locale, response);
+            return refused(failures, response);
         }
 
         private int handleRevoke(RuntimeClient runtime, PrintWriter out, PrintWriter failures) throws IOException {
             var locale = context.clientEnvironment().locale();
             boolean byId = !others && !all;
-            if (byId && deviceId == null) {
-                throw usageFailure(locale);
-            }
             RevokeTarget target = null;
             int listedCount = 0;
             if (byId) {
@@ -549,7 +564,7 @@ public final class WebCommand implements Callable<Integer> {
             } else if (!yes) {
                 var listResponse = runtime.send(HttpRequest.get(ConfigCommand.webDevicesPath()));
                 if (listResponse.status() != 200) {
-                    return refused(failures, locale, listResponse);
+                    return refused(failures, listResponse);
                 }
                 listedCount = parseDevices(listResponse.body()).size();
             }
@@ -568,20 +583,17 @@ public final class WebCommand implements Callable<Integer> {
                 printRevocation(out, locale, response.body(), target);
                 return 0;
             }
-            return refused(failures, locale, response);
+            return refused(failures, response);
         }
 
         private TargetOutcome resolveTarget(RuntimeClient runtime, PrintWriter failures, String locale)
                             throws IOException {
             var listResponse = runtime.send(HttpRequest.get(ConfigCommand.webDevicesPath()));
             if (listResponse.status() != 200) {
-                return new TargetOutcome(null, refused(failures, locale, listResponse));
+                return new TargetOutcome(null, refused(failures, listResponse));
             }
             var listed = parseDevices(listResponse.body());
             var requested = Objects.requireNonNull(deviceId);
-            if (requested.isEmpty()) {
-                throw usageFailure(locale);
-            }
             if (requested.chars().allMatch(Character::isDigit)) {
                 var position = revokePosition(requested, listed.size());
                 if (position == 0) {
@@ -632,10 +644,6 @@ public final class WebCommand implements Callable<Integer> {
                 // Digits that overflow name no position of any list.
                 return 0;
             }
-        }
-
-        private CommandLine.ParameterException usageFailure(String locale) {
-            return Usage.refuse(spec, locale, "operator.devices.revoke_usage", Map.of());
         }
 
         /** A device to revoke: its wire id and the label the confirmation names. */
@@ -696,20 +704,19 @@ public final class WebCommand implements Callable<Integer> {
                                     OperatorStyle.of(context)));
                 return 0;
             }
-            return refused(failures, locale, response);
+            return refused(failures, response);
         }
 
         /**
          * Renders the refusal of a device act with its cause.
          *
          * @param failures the writer the verb's failures go to
-         * @param locale   the operator's locale
          * @param response the refused answer
          * @return the exit code of a refusal
          */
-        private static int refused(PrintWriter failures, String locale, HttpResponse response) {
+        private int refused(PrintWriter failures, HttpResponse response) {
             var refusal = new OperatorRefusedException("web devices", response);
-            RefusalRenderer.render(failures, locale, refusal);
+            RefusalRenderer.render(failures, context, refusal);
             return refusal.exitCode();
         }
 
@@ -717,7 +724,7 @@ public final class WebCommand implements Callable<Integer> {
             var locale = context.clientEnvironment().locale();
             var response = runtime.send(HttpRequest.get(ConfigCommand.webDevicesPath()));
             if (response.status() != 200) {
-                return refused(failures, locale, response);
+                return refused(failures, response);
             }
 
             renderDevices(response.body(), out, locale, networkListenerState(runtime), context.clock());
@@ -942,9 +949,10 @@ public final class WebCommand implements Callable<Integer> {
     }
 
     /**
-     * Reads whether the runtime's answer names web access open, as the entry reads it: {@code open}
-     * where the answer names it, else {@code enabled}.
+     * Reads whether an answer of {@code PUT /api/v1/web} names web access open, as the entry reads
+     * the status: by {@code open} or by {@code enabled}, whichever the runtime sends.
      *
+     * @param web the answer
      * @return whether web access is open, or {@code null} where the answer names neither member:
      *         an answer that says nothing contradicts nothing
      */

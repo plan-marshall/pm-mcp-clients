@@ -86,7 +86,8 @@ class StatusWatchTest {
     }
 
     @Test
-    @DisplayName("an event that changes the work prints the tree again, and the watch says how it ends")
+    @DisplayName("an event that changes the work prints the tree again, the watch says how it ends, and a stream"
+                        + " the runtime ends is said on stderr with exit 1 (R3-m8)")
     void printsAgainOnAChange() throws Exception {
         var projectId = "prj-" + Generators.letterStrings(4, 8).next();
         var before = "Before " + Generators.letterStrings(5, 9).next();
@@ -113,7 +114,11 @@ class StatusWatchTest {
         var text = out.toString();
 
         assertAll(
-                            () -> assertEquals(0, code, text + err),
+                            () -> assertEquals(1, code, text + err),
+                            () -> assertEquals(List.of(
+                                                                    "\u2717 The runtime ended the stream of events, so status --watch ends.",
+                                                                    "\u2192 pm-operator status shows whether the runtime runs."),
+                                                TestText.plain(err.toString()).lines().toList()),
                             () -> assertTrue(text.contains(before), text),
                             () -> assertTrue(text.contains(after), text),
                             () -> assertTrue(text.contains("Watching: printed again when it changes. Ctrl+C ends it."),
@@ -121,7 +126,7 @@ class StatusWatchTest {
     }
 
     @Test
-    @DisplayName("in the console, Ctrl+C ends the watch and nothing else: the verb returns to the prompt")
+    @DisplayName("in the console, Ctrl+C ends the watch and nothing else: the verb returns, and says no lost stream")
     void ctrlCInTheConsoleEndsTheWatchOnly() throws Exception {
         var projectId = "prj-" + Generators.letterStrings(4, 8).next();
         var name = "Project " + Generators.letterStrings(5, 9).next();

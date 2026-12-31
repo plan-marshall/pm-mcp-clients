@@ -12,7 +12,6 @@ package de.planmarshall.operator;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.net.InetAddress;
-import java.net.URI;
 import java.net.URLDecoder;
 import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
@@ -75,6 +74,7 @@ import de.planmarshall.operator.tui.TerminalCapability;
 public final class EntryFlow {
 
     static final int DEFAULT_WEB_PORT = 7420;
+    private static final String REASON = "reason";
     /** The two ways in the entry question offers: the web app and here. */
     private static final List<String> WHERE_CHOICES = List.of("w", "h");
     private static final int MAX_PORT = 65_535;
@@ -607,7 +607,7 @@ public final class EntryFlow {
             // leaving the dialogue sends nothing; the runtime keeps the state it reports
             dialogueStopped = true;
         } catch (OperatorRefusedException e) {
-            RefusalRenderer.render(out, locale, e);
+            RefusalRenderer.render(out, context, e);
             out.flush();
         } catch (IOException _) {
             out.println(MessageCatalogue.format(locale, "onboard.error.no_state", Map.of()));
@@ -715,8 +715,17 @@ public final class EntryFlow {
 
     private void tryOpenBrowser(PrintWriter out, PairingCode pairing, int port, String locale) {
         var url = pairing.url();
+        // The address is the runtime's text and goes to the program that opens the browser: only a web
+        // address is handed over, as `web open` does it.
+        var address = WebAddress.of(url);
+        if (address.isEmpty()) {
+            out.println(MessageCatalogue.format(locale, "operator.entry.no_browser",
+                                Map.of(REASON, MessageCatalogue.get(locale, "operator.entry.no_web_address"))));
+            printWaysIn(out, port, pairing, locale);
+            return;
+        }
         try {
-            context.openBrowser(URI.create(url));
+            context.openBrowser(address.get());
             out.println(OperatorStyle.done(MessageCatalogue.format(locale, "operator.entry.browser_opened",
                                 Map.of("minutes", pairing.validMinutes(context.clock()))), OperatorStyle.of(context)));
             out.println(MessageCatalogue.format(locale, "operator.entry.browser_url", Map.of("url", url)));
@@ -724,7 +733,7 @@ public final class EntryFlow {
                                 Map.of("code", pairing.code(), "time", pairing.validUntil(context.clock()))));
         } catch (IOException | IllegalArgumentException e) {
             out.println(MessageCatalogue.format(locale, "operator.entry.no_browser",
-                                Map.of("reason", TerminalSanitizer.sanitizeLine(e.getMessage() != null
+                                Map.of(REASON, TerminalSanitizer.sanitizeLine(e.getMessage() != null
                                                     ? e.getMessage() : e.getClass().getSimpleName()))));
             printWaysIn(out, port, pairing, locale);
         }
@@ -888,7 +897,7 @@ public final class EntryFlow {
         } catch (IOException e) {
             var reason = OperatorRefusedException.screenText(e, locale);
             out.println(MessageCatalogue.format(locale, "operator.console.code_failed",
-                                Map.of("reason", TerminalSanitizer.sanitizeLine(reason.isEmpty()
+                                Map.of(REASON, TerminalSanitizer.sanitizeLine(reason.isEmpty()
                                                     ? e.getClass().getSimpleName() : reason))));
             return null;
         }

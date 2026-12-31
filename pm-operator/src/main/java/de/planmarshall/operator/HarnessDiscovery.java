@@ -231,6 +231,11 @@ final class HarnessDiscovery {
         }
     }
 
+    /** @return the words every reason of a failed probe begins with */
+    private static String probeOf(Object executable) {
+        return "version probe of " + executable;
+    }
+
     private static String sha256(Path executable) throws IOException {
         MessageDigest digest;
         try {
@@ -287,15 +292,15 @@ final class HarnessDiscovery {
         if (!joined) {
             process.destroyForcibly();
             throw new HarnessProbeException(HarnessProbeException.Reason.OUTPUT_OPEN,
-                                "version probe of " + executable + " left its output open");
+                                probeOf(executable) + " left its output open");
         }
         if (readFailure.get() != null) {
-            throw new HarnessProbeException(HarnessProbeException.Reason.UNREADABLE, "version probe of " + executable
+            throw new HarnessProbeException(HarnessProbeException.Reason.UNREADABLE, probeOf(executable)
                                 + " could not be read: " + readFailure.get().getMessage());
         }
         if (process.exitValue() != 0) {
             throw new HarnessProbeException(HarnessProbeException.Reason.EXITED,
-                                "version probe of " + executable + " exited " + process.exitValue(), process.exitValue());
+                                probeOf(executable) + " exited " + process.exitValue(), process.exitValue());
         }
         return versionOf(executable, output.toString(StandardCharsets.UTF_8));
     }
@@ -307,7 +312,7 @@ final class HarnessDiscovery {
                 process.destroyForcibly();
                 process.waitFor(Duration.ofSeconds(1));
                 throw new HarnessProbeException(HarnessProbeException.Reason.TIMED_OUT,
-                                    "version probe of " + executable + " timed out");
+                                    probeOf(executable) + " timed out");
             }
             reader.join(READER_TIMEOUT.toMillis());
             return !reader.isAlive();
@@ -315,7 +320,7 @@ final class HarnessDiscovery {
             Thread.currentThread().interrupt();
             process.destroyForcibly();
             throw new HarnessProbeException(HarnessProbeException.Reason.INTERRUPTED,
-                                "version probe of " + executable + " was interrupted");
+                                probeOf(executable) + " was interrupted");
         } finally {
             if (process.isAlive()) {
                 process.destroyForcibly();
@@ -327,13 +332,13 @@ final class HarnessDiscovery {
         var safe = OutputSafety.stripControlSequences(output).strip();
         if (safe.isEmpty()) {
             throw new HarnessProbeException(HarnessProbeException.Reason.NO_OUTPUT,
-                                "version probe of " + executable + " reported no output");
+                                probeOf(executable) + " reported no output");
         }
         var matcher = dottedVersion(safe);
         var version = matcher != null ? matcher : safe.lines().findFirst().orElse("").strip();
         if (version.isEmpty()) {
             throw new HarnessProbeException(HarnessProbeException.Reason.NO_VERSION,
-                                "version probe of " + executable + " reported no version");
+                                probeOf(executable) + " reported no version");
         }
         return version.length() > MAX_VERSION_LENGTH ? version.substring(0, MAX_VERSION_LENGTH) : version;
     }

@@ -66,9 +66,6 @@ import picocli.CommandLine.Spec;
 @SuppressWarnings("java:S1075")
 public final class AcceptEditCommand implements Callable<Integer> {
 
-    /** Exit code of a verb without its scope form. */
-    static final int EXIT_USAGE = 2;
-
     /** Exit code of a confirmation {@code --no-input} cannot give. */
     static final int EXIT_NEEDS_INPUT = 3;
 
@@ -94,7 +91,7 @@ public final class AcceptEditCommand implements Callable<Integer> {
     /**
      * The verb without its scope form is a usage error.
      *
-     * @return {@link #EXIT_USAGE}
+     * @return {@link picocli.CommandLine.ExitCode#USAGE}
      */
     @Override
     public Integer call() {

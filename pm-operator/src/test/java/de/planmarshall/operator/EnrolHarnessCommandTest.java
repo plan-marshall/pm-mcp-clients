@@ -268,7 +268,7 @@ class EnrolHarnessCommandTest {
 
         assertEquals(3, execute("", "enrol-harness", "claude", "--no-input"));
 
-        assertTrue(out.toString().contains("Harness enrolment confirmation required (--yes)"), out.toString());
+        assertTrue(out.toString().contains("Needs a choice: --yes"), out.toString());
         assertEquals(1, server.requests().size(), "no enrolment request may be sent");
     }
 

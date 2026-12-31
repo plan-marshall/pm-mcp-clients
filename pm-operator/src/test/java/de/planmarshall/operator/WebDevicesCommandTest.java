@@ -720,7 +720,7 @@ class WebDevicesCommandTest {
         var output = writer.toString();
         assertAll(
                             () -> assertEquals(1, code),
-                            () -> assertTrue(failures.toString().contains(expectedOutput), failures.toString()),
+                            () -> assertTrue(TestText.plain(failures.toString()).contains(expectedOutput), failures.toString()),
                             () -> assertFalse(output.contains(expectedOutput), output),
                             () -> assertFalse(output.contains("\u2713"), output)
         );
@@ -755,7 +755,7 @@ class WebDevicesCommandTest {
         assertAll(
                             () -> assertTrue(context.isInteractiveTerminal(), "the case runs in a terminal"),
                             () -> assertEquals(1, code),
-                            () -> assertTrue(failures.toString().contains(REFUSED_LINE), failures.toString()),
+                            () -> assertTrue(TestText.plain(failures.toString()).contains(REFUSED_LINE), failures.toString()),
                             () -> assertFalse(output.contains(REFUSED_LINE), output),
                             () -> assertTrue(server.requests().stream().anyMatch(request ->
                                                                     "GET".equals(request.method())

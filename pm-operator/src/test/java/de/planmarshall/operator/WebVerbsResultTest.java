@@ -21,6 +21,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
@@ -30,6 +31,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.CopyOnWriteArrayList;
 import org.jline.terminal.impl.DumbTerminal;
 import org.jspecify.annotations.Nullable;
 
@@ -75,6 +77,8 @@ class WebVerbsResultTest {
     private String code;
     private int port;
     private final Map<String, String> extra = new HashMap<>();
+    private final List<URI> opened = new CopyOnWriteArrayList<>();
+    private @Nullable String servedUrl;
 
     @BeforeEach
     void setUp() throws IOException {
@@ -99,8 +103,7 @@ class WebVerbsResultTest {
         var input = new ByteArrayInputStream(typed.getBytes(StandardCharsets.UTF_8));
         var context = new OperatorContext(environment, fixture.base().getParent(), true,
                             ClientEnvironment.capture(environment),
-                            () -> new DumbTerminal(input, new ByteArrayOutputStream()), _ -> {
-                            }, CLOCK);
+                            () -> new DumbTerminal(input, new ByteArrayOutputStream()), opened::add, CLOCK);
         return PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), args);
     }
 
@@ -119,7 +122,7 @@ class WebVerbsResultTest {
         server = fixture.start((request, response) -> {
             if ("/api/v1/web/pairings".equals(request.target()) && "POST".equals(request.method())) {
                 response.json(201, "{\"code\":\"%s\",\"url\":\"%s\",\"expires_in_seconds\":120}"
-                                    .formatted(code, pairingUrl()));
+                                    .formatted(code, servedUrl != null ? servedUrl : pairingUrl()));
             } else {
                 response.send(404, null, "");
             }
@@ -244,6 +247,23 @@ class WebVerbsResultTest {
 
             var text = TestText.plain(out.toString());
             assertEquals(fits, text.lines().anyMatch(WebVerbsResultTest::drawn), text);
+        }
+
+        @Test
+        @DisplayName("the code and the address are printed without the control sequences the answer carries (R3-m1)")
+        void theServedCodeAndAddressArePrintedClean() throws Exception {
+            servedUrl = pairingUrl() + "\\u001b]52;c;AAAA\\u0007";
+            servePairing();
+            extra.put("COLUMNS", "200");
+
+            var exit = run("", "web", "pair");
+
+            assertAll(
+                                () -> assertEquals(0, exit, err.toString()),
+                                () -> assertFalse(out.toString().contains("\u001b]52"), out.toString()),
+                                () -> assertFalse(out.toString().contains("\u0007"), out.toString()),
+                                () -> assertTrue(TestText.plain(out.toString()).contains("URL: " + pairingUrl()), out.toString())
+            );
         }
 
         @Test
@@ -421,7 +441,7 @@ class WebVerbsResultTest {
         }
 
         private void serveWeb(String answer) throws IOException {
-            server = fixture.start((request, response) -> response.json(200, answer));
+            server = fixture.start((_, response) -> response.json(200, answer));
         }
     }
 
@@ -585,6 +605,42 @@ class WebVerbsResultTest {
         }
 
         @Test
+        @DisplayName("the line that the browser was opened carries the mark of success in its colour (R3-m4)")
+        void theOpenedLineIsPainted() throws Exception {
+            serveOpen();
+
+            var exit = run("", "web", "open", "--yes");
+
+            assertAll(
+                                () -> assertEquals(0, exit, err.toString()),
+                                () -> assertEquals(List.of(URI.create(pairingUrl())), List.copyOf(opened)),
+                                () -> assertTrue(out.toString().contains("\u001b[32m\u2713\u001b[0m Browser opened: " + pairingUrl()),
+                                                    out.toString())
+            );
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @ValueSource(strings = {"file:///%s", "http://%s.example/a b", "-a%s", "ssh://%s.example/x", "https:///%s"})
+        @DisplayName("an address the runtime serves that is no http or https address is refused, and nothing is"
+                            + " opened (R3-M3)")
+        void anAddressThatIsNoWebAddressIsRefused(String shape) throws Exception {
+            var address = shape.formatted(Generators.letterStrings(4, 9).next().toLowerCase(Locale.ROOT));
+            servedUrl = address;
+            serveOpen();
+
+            var exit = run("", "web", "open", "--yes");
+
+            var refusal = TestText.unwrapped(TestText.plain(err.toString())).strip();
+            assertAll(
+                                () -> assertEquals(1, exit, out + err.toString()),
+                                () -> assertEquals(List.of(), List.copyOf(opened)),
+                                () -> assertEquals("\u2717 The runtime served an address that is no web address: " + address
+                                                    + ". No browser was opened.", refusal),
+                                () -> assertFalse(out.toString().contains("Browser opened"), out.toString())
+            );
+        }
+
+        @Test
         @DisplayName("--no-input without --yes sends nothing and exits 3")
         void noInputWithoutYesExitsThree() throws Exception {
             serveOpen();
@@ -608,7 +664,7 @@ class WebVerbsResultTest {
                     response.json(200, paired);
                 } else if ("/api/v1/web/pairings".equals(request.target())) {
                     response.json(201, "{\"code\":\"%s\",\"url\":\"%s\",\"expires_in_seconds\":120}"
-                                        .formatted(code, pairingUrl()));
+                                        .formatted(code, servedUrl != null ? servedUrl : pairingUrl()));
                 } else if (openStatus != 200) {
                     response.json(openStatus, "{\"error\":\"web_listener_conflict\"}");
                 } else {
