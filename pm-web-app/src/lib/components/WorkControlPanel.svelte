@@ -1191,7 +1191,7 @@
       {$t('control.epic.overlap_means', { count: overlapCount })}
     </p>
     <label class="control-body__field">
-      {$t('control.epic.overlap_change')}
+      {$t('control.epic.overlap')}
       <input type="number" min="0" data-testid="overlap-count" bind:value={overlapCount} />
     </label>
     <svelte:fragment slot="footer">

@@ -40,6 +40,16 @@ describe('PlanSettingsModal component', () => {
     expect(screen.getByTestId('settings-group-providers')).toBeInTheDocument();
   });
 
+  it('stands the name and the value of a free setting on two lines (WR2-128)', () => {
+    const stylesheet = stylesheetOf(path.resolve(__dirname, 'PlanSettingsModal.svelte'));
+    expect(stylesheet).toMatch(
+      /\.settings-modal__aspect,\s*\.settings-modal__value\s*\{[^}]*display:\s*block;/,
+    );
+    expect(ruleOf(stylesheet, '.settings-modal__aspect')).toMatch(
+      /color:\s*var\(--color-text-muted\);/,
+    );
+  });
+
   it('takes the focus on open and closes on Escape', async () => {
     const onClose = vi.fn();
     render(PlanSettingsModal, {

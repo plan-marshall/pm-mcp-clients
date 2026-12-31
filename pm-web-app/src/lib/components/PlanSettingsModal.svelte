@@ -432,6 +432,17 @@
     min-inline-size: 0;
   }
 
+  /* A value without choices stands on its own line below its name, never run together with it. */
+  .settings-modal__aspect,
+  .settings-modal__value {
+    display: block;
+  }
+
+  .settings-modal__aspect {
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
+  }
+
   .settings-modal__origin {
     grid-column: 2;
   }
