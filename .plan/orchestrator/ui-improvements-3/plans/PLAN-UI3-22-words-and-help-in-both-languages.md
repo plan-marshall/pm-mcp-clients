@@ -3,7 +3,7 @@
 epic: ui-improvements-3
 workstream: WS-06
 
-> Staged plan spec for `/land-spec`, cut on 2026-12-27 on the operator's word ("yes" to cutting and staging the web and terminal plans).
+> Staged plan spec for the runbook lane, cut on 2026-12-27 on the operator's word ("yes" to cutting and staging the web and terminal plans).
 > Sources: the two reviews in `.plan/archived-orchestrators/ui-improvements-2/reviews/`, the agreed design in `doc/design/`, the decisions in `.plan/orchestrator/ui-improvements-3/epic.md`. Where each finding sits in the code: `.plan/orchestrator/ui-improvements-3/located/`.
 
 ## Objective
@@ -138,7 +138,9 @@ About 400 descriptions of commands and options are English on a German screen, a
 
 ## Standing Constraints
 
-- **Runner:** `/land-spec`; `.claude/skills/land-spec/SKILL.md` governs setup, builds, gates, reviews, merge and landing.
+- **Runner (the operator, 2026-12-30):** the runbook lane, `/plan-marshall:runbook-lane`; its contract governs setup, builds, gates, reviews, merge and landing. It does not say two things, so they stand here:
+  - **More than one pull request.** Where this spec names several, or the count passes the limit below, each part is a pull request of its own that builds alone and passes every gate before it merges. The next one is a new branch from the `origin/main` that holds the one before, in the same worktree. The landing message is filed once, after the last part, and names every pull request. How to cut: `.claude/skills/land-spec/SKILL.md`, _Setup_, the passage on the limit of files.
+  - **The browser suite.** Where `pm-web-app` or `pm-web-e2e` changed, `verify -Pe2e -pl pm-web-e2e -am` is a gate too, with the ports of this spec as goals (`-Dpm.mock.webPort=… -Dpm.web.port=…`): the build server drops environment variables.
 - **At most 90 changed files** in a pull request; the estimate is 85, and about 160 with deliverable 6: then deliverable 6 is a pull request of its own. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
 - **The located lines are leads.** They were read at `a279b859f`, before other plans of this epic landed: read each place again, and look at the screen in both languages before repairing what was only read. A finding that is already repaired is named in the landing with the line that proves it.
 - **A decision wins over a finding's proposal:** _The collected questions, answered_ and _From the landing of PLAN-43_ in `epic.md`. What the design does not say is a question to the operator, not a choice of the run.
@@ -277,13 +279,13 @@ The unit test beside each named part belongs to it. New files are named in the d
 
 ## Dependencies and Sequencing
 
-- Depends on: PLAN-UI3-13, PLAN-UI3-14, PLAN-UI3-15, PLAN-UI3-16, PLAN-UI3-17, PLAN-UI3-18, PLAN-UI3-19, PLAN-UI3-20, PLAN-UI3-21
+- Depends on: PLAN-UI3-13, PLAN-UI3-14, PLAN-UI3-15, PLAN-UI3-16, PLAN-UI3-17, PLAN-UI3-18, PLAN-UI3-19, PLAN-UI3-20, PLAN-UI3-21, PLAN-UI3-32, PLAN-UI3-33, PLAN-UI3-34, PLAN-UI3-35
 - It runs last and alone: the catalogues belong to both clients, and the help touches every command class. Above 90 files the help (deliverable 1) is the first part and the words the second.
 
 ## Hand-Off Command
 
 ```text
-/land-spec .plan/orchestrator/ui-improvements-3/plans/PLAN-UI3-22-words-and-help-in-both-languages.md
+/plan-marshall:runbook-lane plan=.plan/orchestrator/ui-improvements-3/plans/PLAN-UI3-22-words-and-help-in-both-languages.md
 ```
 
 ## Write-Boundary

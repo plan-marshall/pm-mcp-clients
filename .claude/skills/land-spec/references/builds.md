@@ -96,3 +96,14 @@ Part of the `land-spec` runbook (`../SKILL.md`); _Gates_ and the gate numbers na
 - Indent a wrapped line of Java as the gate does, 8 columns from the start of its statement and no deeper. The two lines
   it moved in one run stood deeper: the `:` of a wrapped conditional, and a chained call inside an argument. Each cost a
   commit of its own and a gate run whose result belonged to the commit before.
+- A gate run that reindents a whole module is no rewrite to commit. The formatter takes its style from the sources it
+  finds, and one new declaration can turn it: a second constructor of a record whose parameter list was wrapped made
+  `verify -Ppre-commit` move the components of every record of `pm-api` to column 0, about 250 files, in every run.
+  Write a wrapped parameter list with one parameter on each line and `) {` on a line of its own. When it happens, drop
+  the rewrite and find the declaration by halving your change, with the short command
+  `"process-test-classes -Ppre-commit -pl <module>" --timeout 900`, which runs the formatter without the tests in two
+  to six minutes. Found late, it cost three hours and five builds.
+- While you try a state of the sources, as in such a search, restore with `git reset --hard <commit>` and never with
+  `git checkout -- .`, which restores from the index: after `git checkout origin/main -- <paths>` the index holds the
+  files of `main`, and a `git commit -a` then committed them. Keep a copy of every edit you are not ready to lose in
+  the progress directory first.
