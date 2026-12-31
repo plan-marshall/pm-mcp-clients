@@ -281,7 +281,8 @@ class PrintedAsWrittenTest {
         assertAll(
                             () -> assertEquals(0, code, err.toString()),
                             () -> assertEquals(offsetOf(source), offsetBehind("  Abschluesse "), out.toString()),
-                            () -> assertEquals(offsetOf(source), offsetBehind("  Findings "), out.toString()));
+                            () -> assertEquals(offsetOf(source), offsetBehind("  Findings "), out.toString()),
+                            () -> assertEquals(offsetOf(source), offsetBehind("  Tokens "), out.toString()));
     }
 
     @Test
