@@ -405,8 +405,13 @@ describe('ProcessDesigner view', () => {
     editor.setSelectionRange(offset, offset);
     await fireEvent.click(screen.getByTestId('block-insert-git.commit_and_push'));
 
+    // It is the first change of the text, so it stamps the frontmatter above it as typing does.
+    const today = new Date().toISOString().slice(0, 10);
+    const stamped = finalizeText
+      .slice(0, offset)
+      .replace('exit merged\n', `exit merged\nmodified: ${today}\nrelease: 0.9.0\n`);
     expect(editor.value).toBe(
-      `${finalizeText.slice(0, offset)}call git.commit_and_push entry commit${finalizeText.slice(offset)}`,
+      `${stamped}call git.commit_and_push entry commit${finalizeText.slice(offset)}`,
     );
   });
 
@@ -528,7 +533,7 @@ describe('ProcessDesigner intake, draft, frontmatter, and placing', () => {
     const notice = screen.getByTestId('designer-notice');
     expect(notice).toHaveTextContent('Your draft from');
     expect(notice).toHaveClass('designer__note--neutral');
-    expect(notice).toHaveAttribute('role', 'status');
+    expect(notice.closest('[role="status"]')).not.toBeNull();
     expect(notice).not.toHaveClass('designer__notice');
     const sheet = stylesheetOf(path.resolve(__dirname, 'ProcessDesigner.svelte'));
     expect(ruleOf(sheet, '.designer__note--neutral')).toContain('--color-bg-subtle');
@@ -2528,15 +2533,16 @@ describe('ProcessDesigner: the dialogs, the removal and the intake (PLAN-178 D2)
     render(ProcessDesigner);
     await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
 
-    workflows.mockImplementationOnce(
+    await openPlacement();
+    const dialog = screen.getByTestId('place-dialog');
+    await fireEvent.click(within(dialog).getAllByRole('radio')[1]);
+    // The comparison's own read stays open; the line of what is in force was read before it.
+    workflows.mockImplementation(
       () =>
         new Promise<WorkflowUnit[]>((resolve) => {
           resolveUnits = resolve;
         }),
     );
-    await openPlacement();
-    const dialog = screen.getByTestId('place-dialog');
-    await fireEvent.click(within(dialog).getAllByRole('radio')[1]);
     await fireEvent.click(screen.getByTestId('place-compare'));
 
     // The comparison is still in flight when the person dismisses the dialog.
@@ -2876,18 +2882,19 @@ describe('ProcessDesigner: the dialogs, the removal and the intake (PLAN-178 D2)
     render(ProcessDesigner);
     await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
 
-    workflows.mockImplementationOnce(
-      () =>
-        new Promise<WorkflowUnit[]>((resolve) => {
-          resolveUnits = resolve;
-        }),
-    );
     await fireEvent.input(screen.getByTestId('workflow-text'), {
       target: { value: `${finalizeText}state placed\n` },
     });
     await openPlacement();
     const dialog = screen.getByTestId('place-dialog');
     await fireEvent.click(within(dialog).getAllByRole('radio')[1]);
+    // The comparison's own read stays open; the line of what is in force was read before it.
+    workflows.mockImplementation(
+      () =>
+        new Promise<WorkflowUnit[]>((resolve) => {
+          resolveUnits = resolve;
+        }),
+    );
     await fireEvent.click(screen.getByTestId('place-compare'));
 
     // The radios hold while the comparison runs: the choice cannot drift under the answer.
@@ -2981,15 +2988,16 @@ describe('ProcessDesigner: the dialogs, the removal and the intake (PLAN-178 D2)
     render(ProcessDesigner);
     await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
 
-    workflows.mockImplementationOnce(
+    await openPlacement();
+    const dialog = screen.getByTestId('place-dialog');
+    await fireEvent.click(within(dialog).getAllByRole('radio')[1]);
+    // The comparison's own read stays open; the line of what is in force was read before it.
+    workflows.mockImplementation(
       () =>
         new Promise<WorkflowUnit[]>((resolve) => {
           resolveUnits = resolve;
         }),
     );
-    await openPlacement();
-    const dialog = screen.getByTestId('place-dialog');
-    await fireEvent.click(within(dialog).getAllByRole('radio')[1]);
     await fireEvent.click(screen.getByTestId('place-compare'));
 
     // Another unit opens while the comparison runs: the answer belongs to the closed dialogue.
@@ -3737,6 +3745,38 @@ describe('ProcessDesigner: the about tab (PLAN-14 D5)', () => {
 
     expect(microphoneOf(await screen.findByTestId(testid))).toBeNull();
     expect(screen.queryAllByTestId('voice-start')).toEqual([]);
+  });
+
+  it('marks the field a finding names, not an indented line that begins like it', async () => {
+    const text = describedText.replace(
+      '  The plan starts.',
+      '  The plan starts.\n  author: is told here',
+    );
+    const line = text.split('\n').indexOf('author: Oliver Wolff') + 1;
+    vi.spyOn(apiClient, 'getWorkflows').mockResolvedValue([
+      { ...units[0], levels: [{ ...units[0].levels[0], text }] },
+    ]);
+    vi.spyOn(apiClient, 'validateWorkflow').mockResolvedValue({
+      ...validResult,
+      valid: false,
+      findings: [
+        {
+          stage: 'rules',
+          severity: 'error',
+          rule: 'INV-AUTHOR-1',
+          message: 'no author',
+          line,
+          column: 1,
+        },
+      ],
+    });
+    render(ProcessDesigner);
+    await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(text));
+    await fireEvent.click(screen.getByTestId('validate-button'));
+    await screen.findByTestId('validation-summary');
+
+    await fireEvent.click(screen.getByRole('tab', { name: 'About' }));
+    expect(screen.getByTestId('frontmatter-finding-author')).toHaveTextContent('INV-AUTHOR-1');
   });
 
   it('puts the frontmatter in the About tab, marks a field with a finding and lists entries and exits with their descriptions', async () => {

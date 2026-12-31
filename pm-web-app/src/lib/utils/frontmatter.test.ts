@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import {
+  caretAfterStamp,
   editFrontmatter,
+  hasSignature,
   parseUnit,
   serialiseUnit,
   touchFrontmatter,
@@ -146,5 +148,127 @@ describe('frontmatter', () => {
 
     expect(parseUnit(edited).fields.icon).toBe('workflow.default');
     expect(edited).toContain('icon: workflow.default');
+  });
+
+  it('keeps an indented line below a field, changed or not (WC-047)', () => {
+    const wrapped = unit
+      .replace(
+        'description: Settles the plan.',
+        'description: Settles the plan.\n  and lands its change',
+      )
+      .replace('modified: 2026-10-14', 'modified: 2026-10-14\n  # set by hand');
+
+    const touched = touchFrontmatter(wrapped, '2026-10-21', '0.10.0');
+
+    expect(touched).toContain('description: Settles the plan.\n  and lands its change\n');
+    expect(touched).toContain('modified: 2026-10-21\n  # set by hand\n');
+  });
+
+  it('takes no indented line for a field, also where it begins like one (WC-047)', () => {
+    const described = unit
+      .replace(
+        'description: Settles the plan.',
+        'description: Settles the plan.\n  release: see the wiki',
+      )
+      .replace('  The execute phase ended.', '  signature: is checked here');
+
+    const touched = touchFrontmatter(described, '2026-10-21', '0.10.0');
+
+    expect(touched).toBe(
+      described
+        .replace('modified: 2026-10-14', 'modified: 2026-10-21')
+        .replace('release: 0.9.0', 'release: 0.10.0')
+        .replace('signature: sha256:abc\n', ''),
+    );
+    const before = described.indexOf('2026-10-14');
+    expect(touched.slice(caretAfterStamp(described, touched, before))).toMatch(/^2026-10-21\n/);
+  });
+
+  it('takes no indented line for an entry or an exit (WC-047)', () => {
+    const described = unit.replace('exit merged', 'exit merged\n  exit early');
+
+    expect(parseUnit(described).fields.exits).toEqual([
+      { id: 'merged', description: 'exit early' },
+    ]);
+    const edited = editFrontmatter(described, (fields) => {
+      fields.entries[0].description = 'It starts here.';
+    });
+    expect(edited).toBe(described.replace('The execute phase ended.', 'It starts here.'));
+  });
+
+  it('replaces a description with the lines behind a blank one', () => {
+    const text =
+      'workflow u version 1 format 1\n---\nname: U\nexit merged\n  A\n\n  B\nrelease: 1\n---\n';
+
+    const edited = editFrontmatter(text, (fields) => {
+      fields.exits[0]!.description = `${fields.exits[0]!.description}!`;
+    });
+
+    expect(edited.match(/^ {2}B/gm)).toHaveLength(1);
+    expect(edited).toContain('  B!');
+  });
+
+  it('drops a signature whose value stands on the indented line below, and moves the caret with it', () => {
+    const folded = unit.replace('signature: sha256:abc', 'signature:\n  sha256:abc');
+
+    const touched = touchFrontmatter(folded, '2026-10-21', '0.9.0');
+
+    expect(hasSignature(folded)).toBe(true);
+    expect(touched).not.toContain('signature:');
+    expect(touched).not.toContain('sha256:abc');
+    const caret = caretAfterStamp(folded, touched, folded.indexOf('custom: kept'));
+    expect(touched.slice(caret).split('\n', 1)[0]).toBe('custom: kept');
+  });
+
+  it('takes a signature line without a value for no signature', () => {
+    const empty = unit.replace('signature: sha256:abc', 'signature:');
+
+    expect(hasSignature(empty)).toBe(false);
+    expect(hasSignature(unit)).toBe(true);
+    expect(touchFrontmatter(empty, '2026-10-21', '0.9.0')).toContain('\nsignature:\n');
+  });
+
+  it('drops a signature with its second line, which would become an exit’s description', () => {
+    const wrapped = unit
+      .replace('exit merged\n', '')
+      .replace('signature: sha256:abc', 'exit merged\nsignature: sha256:abc\n  def\n\n  ghi');
+
+    const touched = touchFrontmatter(wrapped, '2026-10-21', '0.10.0');
+
+    expect(touched).not.toMatch(/def|ghi/);
+    expect(parseUnit(touched).fields.exits).toEqual([{ id: 'merged' }]);
+    const behind = (mark: string): string =>
+      touched.slice(caretAfterStamp(wrapped, touched, wrapped.indexOf(mark))).split('\n', 1)[0];
+    expect(behind('custom: kept')).toBe('custom: kept');
+    expect(behind('ef\n')).toBe('custom: kept');
+  });
+
+  describe('where the caret stands after the stamp (WC-038)', () => {
+    const stamped = touchFrontmatter(unit, '2026-10-21', '0.10.0');
+    /** Maps the caret before a mark of the text and returns what follows it after the stamp. */
+    function behindCaret(mark: string, offset = 0): string {
+      const caret = caretAfterStamp(unit, stamped, unit.indexOf(mark) + offset);
+      return stamped.slice(caret).split('\n', 1)[0];
+    }
+
+    it.each([
+      { place: 'in the body', mark: 'finalize.review', behind: 'finalize.review' },
+      { place: 'above the changed lines', mark: 'Finalize\n', behind: 'Finalize' },
+      { place: 'on a changed line', mark: '2026-10-14', behind: '2026-10-21' },
+      { place: 'below the dropped signature', mark: 'custom: kept', behind: 'custom: kept' },
+      { place: 'on the dropped signature', mark: 'sha256:abc', behind: 'custom: kept' },
+    ])('$place', ({ mark, behind }) => {
+      expect(behindCaret(mark)).toBe(behind);
+    });
+
+    it('keeps the end of the text at the end', () => {
+      expect(caretAfterStamp(unit, stamped, unit.length)).toBe(stamped.length);
+    });
+
+    it('stays inside a line that became shorter', () => {
+      const shorter = touchFrontmatter(unit, '2026', '1');
+      const caret = caretAfterStamp(unit, shorter, unit.indexOf('2026-10-14') + 10);
+      expect(shorter.slice(0, caret).endsWith('modified: 2026')).toBe(true);
+    });
   });
 });

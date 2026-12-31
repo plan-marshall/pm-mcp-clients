@@ -46,6 +46,28 @@ describe('RecipeReadyView', () => {
     );
   });
 
+  it('says once that a value is proposed, as the hint of its choice (WC-275)', () => {
+    render(RecipeReadyView, {
+      props: {
+        mode: 'parameters',
+        recipe: RECIPE,
+        parameters: [
+          { name: 'depth', options: ['deep'], value: 'deep', proposed: true, available: true },
+        ],
+      },
+    });
+
+    expect(screen.getAllByText('proposed')).toHaveLength(1);
+    expect(screen.getByTestId('parameter-depth')).toHaveAccessibleDescription('proposed');
+  });
+
+  it('takes its weights and distances from the tokens alone (WC-164)', () => {
+    const sheet = stylesheetOf(path.resolve(__dirname, 'RecipeReadyView.svelte'));
+
+    expect(sheet).not.toMatch(/font-weight:\s*\d/);
+    expect(sheet).not.toMatch(/var\(--[a-z0-9-]+,/);
+  });
+
   it('draws no act of its own: the step has one primary, and it is the wizard footer’s', () => {
     render(RecipeReadyView, {
       props: {

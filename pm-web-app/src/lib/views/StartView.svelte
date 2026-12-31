@@ -2580,7 +2580,7 @@
   .start-view {
     display: flex;
     flex-direction: column;
-    gap: var(--space-4, 1rem);
+    gap: var(--space-4);
     inline-size: 100%;
     min-inline-size: 0;
   }
@@ -2636,6 +2636,7 @@
   }
 
   .start-view__choices {
+    container: start-choices / inline-size;
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
     gap: 0;
@@ -2653,8 +2654,8 @@
     border-inline-start: 1px solid var(--color-border);
   }
 
-  /* One column: the divider between the choices becomes the line above the second one. */
-  @media (max-width: 640px) {
+  /* One column, once two of 16rem no longer fit: the divider between the choices becomes the line above the second one. */
+  @container start-choices (width < 32rem) {
     .start-view__choice + .start-view__choice {
       border-inline-start: none;
       border-block-start: 1px solid var(--color-border);
@@ -2807,7 +2808,7 @@
 
   .start-view__started {
     margin: 0;
-    font-weight: 700;
+    font-weight: var(--weight-semibold);
   }
 
   .start-view__subtitle {
