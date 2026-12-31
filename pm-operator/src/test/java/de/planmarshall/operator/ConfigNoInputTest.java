@@ -366,17 +366,19 @@ class ConfigNoInputTest {
     }
 
     @Test
-    @DisplayName("credentials migrate stopped at a consent state names itself: it takes no --consent either")
+    @DisplayName("credentials migrate stopped at a consent state names itself with its store: it takes no --consent either")
     void consentStateOfCredentialsMigrateNamesTheVerb() throws Exception {
         var state = "settings." + Generators.letterStrings(4, 10).next();
         consentStateAfterTheStep("credentials", state, Generators.letterStrings(4, 10).next());
 
-        var code = run("\n", "credentials", "migrate", Generators.fixedValues("os", "file").next(), "--no-input");
+        var store = Generators.fixedValues("os", "file").next();
+
+        var code = run("\n", "credentials", "migrate", store, "--no-input");
 
         assertAll(
                             () -> assertEquals(3, code, text() + err),
                             () -> assertTrue(says("Stopped at " + state), text()),
-                            () -> assertEquals(List.of("Needs a choice: pm-operator credentials migrate"), needs(), text()),
+                            () -> assertEquals(List.of("Needs a choice: pm-operator credentials migrate " + store), needs(), text()),
                             () -> assertEquals("", questions()));
     }
 

@@ -176,6 +176,10 @@ public final class ProjectSelector {
      */
     private static boolean noInputGiven(String[] args) {
         for (var arg : args) {
+            if ("--".equals(arg)) {
+                // Everything after a lone -- is data, never an option.
+                break;
+            }
             if (NO_INPUT.equals(arg)
                                 || arg.startsWith(NO_INPUT_PREFIX) && !"false".equalsIgnoreCase(arg.substring(NO_INPUT_PREFIX.length()))) {
                 return true;

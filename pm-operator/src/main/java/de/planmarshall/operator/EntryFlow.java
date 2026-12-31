@@ -775,15 +775,35 @@ public final class EntryFlow {
      * @throws IOException on transport failure
      */
     public void ensureLoopbackListener(RuntimeClient runtime, int port) throws IOException {
+        try {
+            runtime.send(loopbackListenerRequest(port));
+        } catch (IOException _) {
+            // best-effort enable
+        }
+    }
+
+    /**
+     * Opens the loopback web listener for a verb that asked for it and cannot go on without it:
+     * unlike {@link #ensureLoopbackListener}, an answer that is no success ends the verb.
+     *
+     * @param runtime the runtime client
+     * @param port    the web port
+     * @throws IOException on transport failure, and the runtime's refusal as an
+     *                     {@link OperatorRefusedException}
+     */
+    public void openLoopbackListener(RuntimeClient runtime, int port) throws IOException {
+        var response = runtime.send(loopbackListenerRequest(port));
+        if (response.status() != 200) {
+            throw new OperatorRefusedException("web open", response);
+        }
+    }
+
+    private static HttpRequest loopbackListenerRequest(int port) {
         var body = new LinkedHashMap<String, Object>();
         body.put("enabled", true);
         body.put("lan", false);
         body.put("port", port);
-        try {
-            runtime.send(HttpRequest.json("PUT", "/api/v1/web", JsonTree.write(body)));
-        } catch (IOException _) {
-            // best-effort enable
-        }
+        return HttpRequest.json("PUT", "/api/v1/web", JsonTree.write(body));
     }
 
     /**

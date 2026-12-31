@@ -30,9 +30,11 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.TreeSet;
 import org.jline.terminal.impl.DumbTerminal;
 import org.jspecify.annotations.Nullable;
 
+import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.testsupport.FakeRuntimeServer;
 import de.planmarshall.api.testsupport.RuntimeFixture;
 
@@ -197,6 +199,22 @@ class WebVerbsResultTest {
             );
         }
 
+        @ParameterizedTest(name = "{0} rows")
+        @CsvSource({"41, false", "42, true"})
+        @DisplayName("a line below the code counts the rows it takes as it is written: in ASCII the German note is"
+                            + " two cells longer and takes two rows at 102 columns")
+        void aLineBelowCountsItsRowsAsWritten(int rows, boolean fits) throws Exception {
+            servePairing();
+            extra.put("LANG", "de_DE.ISO-8859-1");
+            extra.put("COLUMNS", "102");
+            extra.put("LINES", String.valueOf(rows));
+
+            run("", "web", "pair");
+
+            var text = TestText.plain(out.toString());
+            assertEquals(fits, text.contains("##"), text);
+        }
+
         @Test
         @DisplayName("an ASCII code that fits the screen is drawn")
         void anAsciiCodeThatFitsIsDrawn() throws Exception {
@@ -315,10 +333,53 @@ class WebVerbsResultTest {
             );
         }
 
+        @ParameterizedTest(name = "{0}")
+        @ValueSource(strings = {"{\"enabled\":true,\"lan\":false,\"port\":%d}", "{\"open\":true,\"port\":%d}",
+                            "{\"lan\":false,\"port\":%d}"})
+        @DisplayName("web enable reads the answer as the entry does: enabled or open, and an answer that names"
+                            + " neither contradicts nothing (R3-M1)")
+        void enableReadsTheAnswerAsTheEntryDoes(String answer) throws Exception {
+            serveWeb(answer.formatted(port));
+
+            var exit = run("", "web", "enable", "--port", String.valueOf(port));
+
+            var lines = TestText.plain(out.toString()).lines().toList();
+            assertAll(
+                                () -> assertEquals(0, exit, err.toString()),
+                                () -> assertEquals("\u2713 Web access on http://127.0.0.1:" + port, lines.getLast())
+            );
+        }
+
+        @Test
+        @DisplayName("web disable says it when the answer names web access open by either member (R3-M1)")
+        void disableReadsOpenToo() throws Exception {
+            serveWeb("{\"open\":true,\"port\":%d}".formatted(port));
+
+            var exit = run("", "web", "disable");
+
+            assertEquals(1, exit, out.toString());
+        }
+
+        @Test
+        @DisplayName("web disable says it when the answer names web access closed but still open, and exits 1")
+        void disableSaysWhenTheAnswerStillNamesItOpen() throws Exception {
+            serveWeb("{\"enabled\":false,\"open\":true,\"port\":%d}".formatted(port));
+
+            var exit = run("", "web", "disable");
+
+            assertAll(
+                                () -> assertEquals(1, exit, out.toString()),
+                                () -> assertTrue(TestText.plain(err.toString()).contains(
+                                                    "\u2717 The runtime still reports web access open on port " + port + "."),
+                                                    err.toString()),
+                                () -> assertFalse(out.toString().contains("Web access closed"), out.toString())
+            );
+        }
+
         @Test
         @DisplayName("web enable says it when the runtime reports web access as not open, and exits 1")
         void enableSaysWhenNothingIsOpen() throws Exception {
-            serveWeb("{\"enabled\":true,\"lan\":false,\"port\":7420,\"open\":false}");
+            serveWeb("{\"enabled\":false,\"lan\":false,\"port\":7420,\"open\":false}");
 
             var exit = run("", "web", "enable");
 
@@ -390,12 +451,44 @@ class WebVerbsResultTest {
     }
 
     @Nested
+    @DisplayName("the list of web and the verbs that are registered")
+    class TheListAndTheVerbs {
+
+        @Test
+        @DisplayName("the list names every registered verb of web: in the shell all but qr, which is the console's,"
+                            + " and in the console qr and copy beside them")
+        void theListNamesEveryRegisteredVerb() {
+            var context = new OperatorContext(fixture.environment(), fixture.base().getParent());
+            var registered = PmOperator.rootCommandLine(context, new PrintWriter(out), new PrintWriter(err))
+                                .getSubcommands().get("web").getSubcommands().keySet();
+
+            var shell = new TreeSet<>(registered);
+            shell.remove("qr");
+            var console = new TreeSet<>(registered);
+            console.add("copy");
+            var listedInTheConsole = new TreeSet<>(ConsoleWebVerbs.SHELL_WAYS);
+            listedInTheConsole.addAll(ConsoleWebVerbs.CONSOLE_WAYS);
+            assertAll(
+                                () -> assertEquals(shell, new TreeSet<>(ConsoleWebVerbs.SHELL_WAYS),
+                                                    "a verb registered for web has a line in the list of the shell"),
+                                () -> assertEquals(console, listedInTheConsole,
+                                                    "the console lists the registered verbs and its own copy"),
+                                () -> assertEquals(List.of(), listedInTheConsole.stream()
+                                                    .filter(name -> !MessageCatalogue.hasKey("en", "operator.web.ways." + name)
+                                                                        || !MessageCatalogue.hasKey("de", "operator.web.ways." + name))
+                                                    .toList(), "every line has its text in both languages")
+            );
+        }
+    }
+
+    @Nested
     @DisplayName("web open as one shell command")
     class Open {
 
         private String paired = "[]";
         private boolean enabled;
         private boolean notOpen;
+        private int openStatus = 200;
 
         @Test
         @DisplayName("asks before it opens a closed listener, and Enter opens nothing")
@@ -464,6 +557,24 @@ class WebVerbsResultTest {
         }
 
         @Test
+        @DisplayName("a listener the runtime refuses to open stops the verb with that refusal: no code, no browser")
+        void aListenerThatIsRefusedStopsTheVerb() throws Exception {
+            paired = "[{\"label\":\"%s\",\"paired_by\":\"open\"}]".formatted(Generators.letterStrings(4, 9).next());
+            openStatus = 409;
+            serveOpen();
+
+            var exit = run("", "web", "open", "--yes");
+
+            assertAll(
+                                () -> assertEquals(1, exit, out + err.toString()),
+                                () -> assertTrue(requests().contains(PUT_WEB), requests().toString()),
+                                () -> assertFalse(requests().contains(ISSUE), "no code for a listener that is closed: " + requests()),
+                                () -> assertFalse(out.toString().contains(pairingUrl()), out.toString()),
+                                () -> assertFalse(err.toString().isBlank(), "the refusal is said")
+            );
+        }
+
+        @Test
         @DisplayName("--yes answers the question")
         void yesAnswersTheQuestion() throws Exception {
             serveOpen();
@@ -503,6 +614,8 @@ class WebVerbsResultTest {
                 } else if ("/api/v1/web/pairings".equals(request.target())) {
                     response.json(201, "{\"code\":\"%s\",\"url\":\"%s\",\"expires_in_seconds\":120}"
                                         .formatted(code, pairingUrl()));
+                } else if (openStatus != 200) {
+                    response.json(openStatus, "{\"error\":\"web_listener_conflict\"}");
                 } else {
                     response.json(200, "{\"enabled\":true,\"lan\":false,\"port\":%d,\"open\":true}".formatted(port));
                 }

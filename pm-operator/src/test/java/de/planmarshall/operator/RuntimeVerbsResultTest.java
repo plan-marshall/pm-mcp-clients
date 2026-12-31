@@ -26,6 +26,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
@@ -73,6 +74,7 @@ class RuntimeVerbsResultTest {
     private String version;
     private String status;
     private boolean statusUnread;
+    private String item;
 
     @BeforeEach
     void setUp() throws IOException {
@@ -82,6 +84,7 @@ class RuntimeVerbsResultTest {
         err = new StringWriter();
         version = "0.%d.%d".formatted(Generators.integers(1, 99).next(), Generators.integers(0, 99).next());
         status = "{\"version\":\"" + version + "\"}";
+        item = Generators.letterStrings(4, 9).next() + " of " + Generators.letterStrings(4, 9).next();
     }
 
     @AfterEach
@@ -227,11 +230,31 @@ class RuntimeVerbsResultTest {
         );
     }
 
+    @ParameterizedTest(name = "state {0}")
+    @CsvSource({"running, false", "stopping, false", "draining, true"})
+    @DisplayName("a restart when done names the restart now only while the runtime drains: once it runs again,"
+                        + " the same command would start another restart")
+    void aRestartNamesTheRestartNowOnlyWhileItDrains(String state, boolean offered) throws Exception {
+        status = "{\"version\":\"" + version + "\",\"state\":\"" + state + "\"}";
+        serve();
+
+        var exit = run("en", "runtime", "restart", "--when-done");
+
+        var lines = printed().lines().toList();
+        assertAll(
+                            () -> assertEquals(0, exit, err.toString()),
+                            () -> assertEquals("\u25d0 Restarting \u2026 the clients connect again by themselves.",
+                                                lines.getFirst()),
+                            () -> assertEquals(offered, lines.contains("  pm-operator runtime restart --now     restarts now"),
+                                                lines.toString())
+        );
+    }
+
     @Test
     @DisplayName("a drain a signal started offers the stop now and not the withdrawal")
     void aDrainOfASignalOffersNoWithdrawal() throws Exception {
         status = "{\"version\":\"" + version + "\",\"state\":\"draining\",\"drain_withdrawable\":false,"
-                            + "\"drain_remaining_count\":1,\"drain_remaining_items\":[\"build of fix-relay\"]}";
+                            + "\"drain_remaining_count\":1,\"drain_remaining_items\":[\"" + item + "\"]}";
         serve();
 
         run("en", "runtime", "stop", "--when-done");
@@ -302,7 +325,7 @@ class RuntimeVerbsResultTest {
         var target = "1.%d.0".formatted(Generators.integers(0, 99).next());
         status = "{\"version\":\"" + version + "\",\"state\":\"upgrading\",\"upgrade_step\":\"draining\","
                             + "\"upgrade_withdrawable\":false,\"drain_remaining_count\":1,"
-                            + "\"drain_remaining_items\":[\"build of fix-relay\"]}";
+                            + "\"drain_remaining_items\":[\"" + item + "\"]}";
         serve();
 
         var exit = run("en", "runtime", "upgrade", target, "--when-done");
@@ -313,7 +336,7 @@ class RuntimeVerbsResultTest {
                             () -> assertEquals("\u25d0 Upgrading to " + target, lines.getFirst()),
                             () -> assertTrue(lines.contains("  \u2713 fetched   \u2713 verified   \u2713 installed beside " + version
                                                 + ", links switched"), lines.toString()),
-                            () -> assertTrue(lines.contains("  \u25d0 waiting for what runs \u00b7 1 left: build of fix-relay"),
+                            () -> assertTrue(lines.contains("  \u25d0 waiting for what runs \u00b7 1 left: " + item),
                                                 lines.toString()),
                             () -> assertTrue(lines.contains("  pm-operator runtime upgrade --now     shortens the wait"), lines.toString()),
                             () -> assertFalse(printed().contains("--withdraw"), printed())
@@ -350,6 +373,26 @@ class RuntimeVerbsResultTest {
         assertAll(
                             () -> assertTrue(lines.contains("  pm-operator runtime upgrade --withdraw   keeps " + version + " running"),
                                                 lines.toString()),
+                            () -> assertFalse(printed().contains("runtime upgrade --now"), printed())
+        );
+    }
+
+    @ParameterizedTest(name = "withdrawable {0}")
+    @ValueSource(booleans = {true, false})
+    @DisplayName("the withdrawal of an upgrade follows what the runtime says, also in a step this client has no word for")
+    void theWithdrawalFollowsTheRuntimeInAnyStep(boolean withdrawable) throws Exception {
+        var target = "1.%d.0".formatted(Generators.integers(0, 99).next());
+        var step = Generators.letterStrings(6, 12).next().toLowerCase(Locale.ROOT);
+        status = "{\"version\":\"" + version + "\",\"state\":\"upgrading\",\"upgrade_step\":\"" + step + "\","
+                            + "\"upgrade_withdrawable\":" + withdrawable + "}";
+        serve();
+
+        run("en", "runtime", "upgrade", target, "--when-done");
+
+        var lines = printed().lines().toList();
+        assertAll(
+                            () -> assertEquals(withdrawable, lines.contains("  pm-operator runtime upgrade --withdraw   keeps "
+                                                + version + " running"), lines.toString()),
                             () -> assertFalse(printed().contains("runtime upgrade --now"), printed())
         );
     }

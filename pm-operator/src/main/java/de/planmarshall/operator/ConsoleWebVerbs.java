@@ -39,6 +39,16 @@ final class ConsoleWebVerbs {
     private static final String WEB = "web";
     private static final String VERB_PAIR = "pair";
     private static final String VERB_COPY = "copy";
+
+    /**
+     * The verbs of {@code web} the list names where the operator types them in the shell, in the
+     * order of the list: every verb registered for {@code web} but {@code qr}, which is the
+     * console's. {@code WebVerbsResultTest} holds the list against the registered verbs.
+     */
+    static final List<String> SHELL_WAYS = List.of("open", VERB_PAIR, "enable", "disable", "devices");
+
+    /** The console's own commands, which the list names there beside the verbs. */
+    static final List<String> CONSOLE_WAYS = List.of("qr", VERB_COPY);
     private static final String LABEL_OPTION = "--label";
     private static final String LABEL_ASSIGNED = LABEL_OPTION + "=";
     private static final String PARAM_CODE = "code";
@@ -120,6 +130,7 @@ final class ConsoleWebVerbs {
      */
     void showWaysIn(PrintWriter out) {
         var locale = locale();
+        readWebPort();
         var paired = pairedBrowser();
         var line = paired != null
                             ? MessageCatalogue.format(locale, "operator.entry.web_app_paired",
@@ -144,13 +155,26 @@ final class ConsoleWebVerbs {
      */
     static void printCommands(OperatorContext context, PrintWriter out) {
         var locale = context.clientEnvironment().locale();
-        var names = new ArrayList<>(List.of("title", "open", "pair", "enable", "disable", "devices"));
+        var names = new ArrayList<>(List.of("title"));
+        names.addAll(SHELL_WAYS);
         if (context.isConsoleActive()) {
-            names.addAll(List.of("qr", VERB_COPY));
+            names.addAll(CONSOLE_WAYS);
         }
         for (var name : names) {
             out.println(MessageCatalogue.format(locale, "operator.web.ways." + name,
                                 Map.of("program", context.program())));
+        }
+    }
+
+    /**
+     * Reads the port the loopback listener serves now: {@code web enable --port} may have moved it
+     * since the entry. A status that cannot be read leaves the port of the entry.
+     */
+    private void readWebPort() {
+        try {
+            webPort = EntryFlow.getWebPort(StatusCommand.fetch(context.runtime(true)));
+        } catch (IOException _) {
+            // The address the entry showed stands.
         }
     }
 
@@ -168,9 +192,9 @@ final class ConsoleWebVerbs {
         var pairing = open.get();
         if (pairing == null) {
             var url = appUrl();
-            QrCodePrinter.print(context, out, url, List.of(url), 0);
+            QrCodePrinter.print(context, out, url, List.of(url), List.of());
         } else if (!saidExpired(pairing, out)) {
-            QrCodePrinter.print(context, out, pairing, 0);
+            QrCodePrinter.print(context, out, pairing, List.of());
         }
         return true;
     }
@@ -223,7 +247,7 @@ final class ConsoleWebVerbs {
             var pairing = issue(label);
             out.println(MessageCatalogue.format(locale, "operator.console.new_code",
                                 Map.of(PARAM_CODE, pairing.code(), PARAM_TIME, pairing.validUntil(context.clock()))));
-            QrCodePrinter.print(context, out, pairing, 0);
+            QrCodePrinter.print(context, out, pairing, List.of());
         } catch (IOException e) {
             out.println(MessageCatalogue.format(locale, "operator.console.code_failed",
                                 Map.of("reason",

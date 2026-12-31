@@ -80,6 +80,8 @@ class WebEnableLanTest {
     private String fingerprint;
     private String language = "en_US.UTF-8";
     private int columns = 120;
+    /** What the environment names beside the language: the size of the window, where a test sets one. */
+    private final Map<String, String> window = new HashMap<>();
 
     @BeforeEach
     void setUp() throws IOException {
@@ -287,6 +289,31 @@ class WebEnableLanTest {
                                 () -> assertTrue(result.out().contains("  Fingerprint SHA-256\n    " + fingerprint),
                                                     result.out()),
                                 () -> assertFalse(result.out().contains(NOTHING_OPENED), result.out())
+            );
+        }
+
+        @ParameterizedTest(name = "{0} rows")
+        @CsvSource({"29, false", "30, true"})
+        @DisplayName("the code is drawn where the window holds every row below it: an address and the lines of the"
+                            + " fingerprint that are wider than the window take two rows each")
+        void theRowsOfTheAddressAndTheFingerprintCount(int rows, boolean fits) throws Exception {
+            lanUrl = "https://" + Generators.letterStrings(10, 10).next().toLowerCase(Locale.ROOT) + ".local:7421";
+            fingerprint = Stream.generate(() -> "%02X".formatted(Generators.integers(0, 255).next())).limit(32)
+                                .collect(Collectors.joining(":"));
+            window.put("COLUMNS", "50");
+            window.put("LINES", String.valueOf(rows));
+            serve(200, 201);
+
+            var result = run("", "web", "enable", "--lan", "--yes");
+
+            // 21 rows of the code; below them the address of 54 cells (two rows of 50), the code to
+            // type, the title of the fingerprint and its two lines of 51 cells (two rows each), and
+            // the line of the prompt: 21 + 2 + 1 + 1 + 4 + 1 = 30.
+            assertAll(
+                                () -> assertEquals(0, result.code(), result.err()),
+                                () -> assertEquals(fits, result.out().contains("\u2588"), result.out()),
+                                () -> assertEquals(!fits, result.out().contains("it is left out."), result.out()),
+                                () -> assertTrue(result.out().contains(lanUrl + "/pair#code=" + code), result.out())
             );
         }
 
@@ -539,6 +566,7 @@ class WebEnableLanTest {
         }
         var environment = new HashMap<>(fixture.environment());
         environment.put("LANG", language);
+        environment.putAll(window);
         var context = new OperatorContext(environment, fixture.base().getParent(), true,
                             ClientEnvironment.capture(environment), terminal::terminal, null, CLOCK);
         var out = new StringWriter();

@@ -99,8 +99,24 @@ final class ConfigAspectRun {
                 offered.put(AspectRunSource.CONSENT_OPTION, AspectRunSource.CONSENT_OPTION);
             }
             // The verb itself, for a state none of its options answers: it asks when it may.
-            offered.put(AspectRunSource.VERB_COMMAND, verb.qualifiedName());
+            offered.put(AspectRunSource.VERB_COMMAND, commandOf(verb));
             return new Answers(facts, consents, noIcons, noAdvice, yes, noInput, offered);
+        }
+
+        /**
+         * @param verb the verb's command
+         * @return the verb as it is typed again: its name with the arguments it cannot run without,
+         *         as the line gave them ({@code credentials migrate os})
+         */
+        private static String commandOf(CommandSpec verb) {
+            var command = new StringBuilder(verb.qualifiedName());
+            for (var parameter : verb.positionalParameters()) {
+                if (parameter.required()) {
+                    parameter.originalStringValues()
+                                        .forEach(typed -> command.append(' ').append(TerminalSanitizer.sanitizeLine(typed)));
+                }
+            }
+            return command.toString();
         }
 
         /**
