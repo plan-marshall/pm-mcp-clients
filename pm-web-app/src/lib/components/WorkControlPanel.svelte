@@ -50,6 +50,8 @@
     resourceFailed?: boolean;
     /** How many of the epic's plans run; `null` when the view does not know, and then the question says the count is unknown. */
     running?: number | null;
+    /** The plans an epic's end affects, named in its confirmation. */
+    affectedPlans?: string[];
     nextPlan?: string;
     pullRequestNumber?: number | null;
     /** Whether an epic starts its plans by itself, as the epic resource reports it. */
@@ -87,6 +89,7 @@
     scopeKnown = true,
     resourceFailed = false,
     running = null,
+    affectedPlans = [],
     nextPlan = '',
     pullRequestNumber = null,
     autoStart = null,
@@ -1312,7 +1315,13 @@
   onConfirm={confirmEpicCancel}
   onClose={() => (epicCancelOpen = false)}
 >
-  {#if running !== null}
+  {#if affectedPlans.length > 0}
+    <ul class="control-body__plans" data-testid="epic-cancel-plan-names">
+      {#each affectedPlans as plan (plan)}
+        <li>{plan}</li>
+      {/each}
+    </ul>
+  {:else if running !== null}
     <p class="control-body__line" data-testid="epic-cancel-plans">
       {$t('control.cancel_epic.plans_line', { count: running })}
     </p>

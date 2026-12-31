@@ -264,15 +264,22 @@ describe('WorkControlPanel component', () => {
     });
     const apply = vi.spyOn(apiClient, 'applyEpicAction').mockResolvedValue(running);
     render(WorkControlPanel, {
-      props: { subjectId: 'relay-hardening', subjectKind: 'epic', running: 2 },
+      props: {
+        subjectId: 'relay-hardening',
+        subjectKind: 'epic',
+        running: 2,
+        affectedPlans: ['Fix Relay Transport', 'Relay Metrics'],
+      },
     });
 
     await openOverflow();
     await fireEvent.click(screen.getByTestId('action-cancel'));
     expect(await screen.findByTestId('confirm-dialog')).toHaveTextContent(
-      'Cancel relay-hardening?',
+      'End relay-hardening?',
     );
-    expect(screen.getByTestId('epic-cancel-plans')).toHaveTextContent('2 plans run');
+    const names = screen.getByTestId('epic-cancel-plan-names');
+    expect(names).toHaveTextContent('Fix Relay Transport');
+    expect(names).toHaveTextContent('Relay Metrics');
     expect(apply).not.toHaveBeenCalled();
 
     await fireEvent.input(screen.getByTestId('epic-cancel-reason'), {

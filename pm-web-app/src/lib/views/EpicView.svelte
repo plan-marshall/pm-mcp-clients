@@ -708,6 +708,23 @@
     return '';
   }
 
+  /**
+   * @returns the titles of the epic's plans that are not yet ended, so an epic's end names them
+   */
+  function affectedPlans(): string[] {
+    if (!resource) return [];
+    const endedStates = new Set(['shipped', 'cancelled', 'abandoned', 'returned', 'merged', 'completed', 'done']);
+    const plans: string[] = [];
+    for (const workstream of resource.workstreams) {
+      for (const row of workstream.rows) {
+        if (!endedStates.has(rowStatusKey(row.status))) {
+          plans.push(row.title || row.plan_id);
+        }
+      }
+    }
+    return plans;
+  }
+
   /** Whether a workstream shows its rows: the operator's fold wins over the resource's default. */
   function isWorkstreamOpen(workstream: { id: string; open: boolean }): boolean {
     return workstreamToggles[workstream.id] ?? workstream.open;
@@ -1127,6 +1144,7 @@
           scopeKnown={resource !== null && resourceErrorCode === null}
           resourceFailed={resourceErrorCode !== null}
           running={resource?.running ?? null}
+          affectedPlans={resourceErrorCode === null ? affectedPlans() : []}
           nextPlan={resourceErrorCode === null ? nextPlanId() : ''}
           autoStart={resource?.auto_start ?? null}
           epicTitle={epic.title}
