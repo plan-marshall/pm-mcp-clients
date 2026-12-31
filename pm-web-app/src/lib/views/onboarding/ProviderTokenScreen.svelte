@@ -91,6 +91,8 @@
    * Whether the field takes nothing: the state named another provider while a token was being
    * typed, so the keys still on their way belong to the provider before. The field takes input
    * again once it is focused anew, which is the operator's own start for this provider.
+   * The field itself is made anew with the provider (the key block below), which is the first guard:
+   * keys on their way reach no field. This one holds where the field is given input all the same.
    */
   let held = $derived.by(() => {
     // The provider asked for is read first: it alone says when this is worked out again.

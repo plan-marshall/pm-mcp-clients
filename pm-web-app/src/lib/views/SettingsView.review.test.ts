@@ -427,6 +427,37 @@ describe('the findings of the reviews in the settings page (PLAN-UI3-27)', () =>
       ).toHaveLength(1);
     });
 
+    it('shows one withdrawn row when the consent granted again is withdrawn again', async () => {
+      await withdrawCore();
+      runtimeStore.update((state) => ({
+        ...state,
+        machineSettings: {
+          ...settings,
+          revision: 6,
+          consents: [
+            ...settings.consents.slice(0, 2),
+            {
+              ...settings.consents[2],
+              consent_id: 'con-core-2',
+              granted_at: '2026-12-30T08:00:00Z',
+            },
+          ],
+        },
+      }));
+      const selector = '[data-consent-row="inspect_checkout|pm-mcp-core"]';
+      await waitFor(() =>
+        expect(document.querySelector(selector)).not.toHaveTextContent('Withdrawn'),
+      );
+      const again = document.querySelector<HTMLElement>(selector)!;
+
+      await fireEvent.click(within(again).getByRole('button', { name: 'Withdraw' }));
+      await fireEvent.click(within(again).getByRole('button', { name: 'Withdraw' }));
+
+      await waitFor(() => expect(document.querySelector(selector)).toHaveTextContent('Withdrawn'));
+      expect(apiClient.withdrawConsent).toHaveBeenLastCalledWith('con-core-2');
+      expect(document.querySelectorAll(selector)).toHaveLength(1);
+    });
+
     it('keeps the withdrawn row beside another record of its kind and project that stood there before', async () => {
       const twice = {
         ...settings,

@@ -57,12 +57,13 @@ class LaterRunRecordsScenarioTest {
             // Neither value is the one recorded: a name the engine read would change it.
             var other = "de".equals(before.languageInterface()) ? "en" : "de";
 
-            client.send(HttpRequest.json("POST", STEP, JsonTree.write(Map.of(
+            var status = client.send(HttpRequest.json("POST", STEP, JsonTree.write(Map.of(
                     "link", "set", "language_interface", other, "language_model", other)))
-                    .withHeader(AUTHORIZATION, auth));
+                    .withHeader(AUTHORIZATION, auth)).status();
 
             var after = settings(client, auth);
             assertAll(
+                    () -> assertEquals(200, status, "the step is taken, and records nothing"),
                     () -> assertEquals(before.languageInterface(), after.languageInterface()),
                     () -> assertEquals(before.languageModel(), after.languageModel()),
                     () -> assertEquals(before.revision(), after.revision()));

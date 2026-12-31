@@ -553,7 +553,8 @@
     // The edits are forgotten only with a record the runtime took: a refused one recorded none of
     // them, so the list is not left by it, however the screen is left afterwards.
     void Promise.resolve(sent).then((taken) => {
-      if (taken === false && leftBy === 'record') leftBy = null;
+      // No step was sent either where another one is under way: this act recorded nothing.
+      if (taken !== true && leftBy === 'record') leftBy = null;
     });
   }
 

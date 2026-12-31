@@ -725,7 +725,7 @@
   $: otherDevices = devices.filter((d) => !isThisBrowser(d, thisDeviceLabel));
   $: otherDevicesCount = otherDevices.length;
   /** The devices _Revoke all others_ ends, by id: the list a typed name confirms. */
-  $: otherDeviceIds = JSON.stringify(otherDevices.map((d) => d.device_id));
+  $: otherDeviceIds = JSON.stringify(otherDevices.map((d) => d.device_id).sort());
   $: thisLabel = devices.find((d) => isThisBrowser(d, thisDeviceLabel))?.label ?? thisDeviceLabel;
 
   // The statements below name `$t` themselves: a legacy reactive statement follows only what it
@@ -1868,7 +1868,17 @@
       void giveFocusBack(held);
       return;
     }
-    withdrawnRows = [...withdrawnRows, withdrawal];
+    // A row withdrawn before that did not stand beside this record is the same consent, granted
+    // again meanwhile: this withdrawal takes its place, so the consent keeps one row.
+    const name = consentRowName(consent);
+    withdrawnRows = [
+      ...withdrawnRows.filter(
+        (earlier) =>
+          consentRowName(earlier.consent) !== name ||
+          withdrawal.beside.includes(consentKey(earlier.consent)),
+      ),
+      withdrawal,
+    ];
     withdrawAsking = null;
     // The withdrawal moved the record's revision: the next write aims at the one the runtime now
     // holds, unless another client moved a record this page has not read (then it stays a conflict).
@@ -1930,8 +1940,13 @@
     tokenError = '';
     // A rotation keeps the recorded kind; a replacement records the chosen one.
     const kind = rotatingMode === 'replace' ? rotatingKind : null;
-    const result = await storeCredential(target.key, typed, kind);
-    isSavingToken = false;
+    let result: Awaited<ReturnType<typeof storeCredential>>;
+    try {
+      result = await storeCredential(target.key, typed, kind);
+    } finally {
+      // Whatever the store answers, the dialogue can be closed again.
+      isSavingToken = false;
+    }
     if (result.ok) {
       tokenNotice = $t('web.settings.credentials.rotated', { key: target.key });
       rotating = null;

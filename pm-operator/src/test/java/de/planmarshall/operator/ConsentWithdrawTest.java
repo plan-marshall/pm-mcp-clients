@@ -197,7 +197,7 @@ class ConsentWithdrawTest {
 
         var text = out.toString();
         assertAll(
-                            () -> assertEquals(3, code, text + err),
+                            () -> assertEquals(StartPrompt.EXIT_NOT_FINISHED, code, text + err),
                             () -> assertEquals(3, text.split("Die Zustimmungen, die du dir gemerkt hast", -1).length, text),
                             () -> assertFalse(text.contains("wird hier nicht angeboten"), text),
                             () -> assertTrue(acts.isEmpty(), acts.toString()));
@@ -212,7 +212,7 @@ class ConsentWithdrawTest {
 
         var text = out.toString();
         assertAll(
-                            () -> assertEquals(3, code, text + err),
+                            () -> assertEquals(StartPrompt.EXIT_NOT_FINISHED, code, text + err),
                             () -> assertTrue(text.contains("The next question confirms it."), text),
                             () -> assertTrue(text.contains("is not offered here"), text),
                             () -> assertTrue(text.contains("Enter withdraws the consent"), text),
@@ -237,7 +237,7 @@ class ConsentWithdrawTest {
 
         var beforePrompts = screen.toString(StandardCharsets.UTF_8).split("1\\) withdraw", -1);
         assertAll(
-                            () -> assertEquals(3, code, err.toString()),
+                            () -> assertEquals(StartPrompt.EXIT_NOT_FINISHED, code, err.toString()),
                             () -> assertEquals(3, beforePrompts.length, String.join("|", beforePrompts)),
                             () -> assertTrue(beforePrompts[0].contains("1) look for harnesses"), beforePrompts[0]),
                             () -> assertTrue(beforePrompts[1].contains("1) look for harnesses"), beforePrompts[1]));
@@ -370,7 +370,7 @@ class ConsentWithdrawTest {
 
         var text = out.toString();
         assertAll(
-                            () -> assertEquals(3, code, text + err),
+                            () -> assertEquals(StartPrompt.EXIT_NOT_FINISHED, code, text + err),
                             () -> assertTrue(text.contains("cannot be withdrawn from here"), text),
                             () -> assertFalse(text.contains("Withdraw \"look for harnesses\"?"), text),
                             () -> assertTrue(acts.isEmpty(), acts.toString()));
@@ -399,7 +399,7 @@ class ConsentWithdrawTest {
 
         var text = out.toString();
         assertAll(
-                            () -> assertEquals(3, code, text + err),
+                            () -> assertEquals(StartPrompt.EXIT_NOT_FINISHED, code, text + err),
                             () -> assertTrue(text.contains("cannot be withdrawn from here"), text),
                             () -> assertFalse(text.contains("Withdraw \"look for harnesses\"?"), text),
                             () -> assertTrue(acts.isEmpty(), acts.toString()));
