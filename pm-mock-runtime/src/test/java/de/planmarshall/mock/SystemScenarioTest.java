@@ -47,6 +47,7 @@ import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.onboarding.ConsentKind;
 import de.planmarshall.api.onboarding.ConsentRecord;
 import de.planmarshall.api.onboarding.MachineSettingsRecord;
+import de.planmarshall.api.onboarding.MachineSettingsUpdateRequest;
 import de.planmarshall.api.report.ReportsPage;
 import de.planmarshall.api.system.CleanupDurations;
 import de.planmarshall.api.system.CleanupJob;
