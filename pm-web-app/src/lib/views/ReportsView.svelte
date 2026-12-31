@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, onDestroy, tick } from 'svelte';
+  import { onMount, onDestroy, tick, untrack } from 'svelte';
   import { registerShortcut } from '../components/shortcuts';
   import { t, currentLocale, hasMessage } from '../i18n';
   import { formatDay, formatTime as formatInstant } from '../display/format';
@@ -23,7 +23,8 @@
   import { actFailureText, errorCodeOf } from '../api/errors';
   import { pathForRoute } from '../routes';
   import { runtimeStore, openProjectInExplorer, refreshReportsCount, navigateTo, announceNavigation } from '../stores/runtime';
-  import { writeAddress } from '../navigation/history';
+  import { writeAddress, type WriteIntent } from '../navigation/history';
+  import { passesLeaveGuards } from '../forms';
   import { buildHaystack, matchesHaystack, tokenize } from '../utils/filterText';
   import { viewOfDetail } from '../utils/reportDetail';
   import { reportSubject } from '../utils/reportSubject';
@@ -92,10 +93,11 @@
     return items.find((item) => planIdOf(item) === activeDetailPlanId) ?? null;
   });
 
-  // The trail names the open report by its title or subject.
+  // The trail names the open report by its title, or by its subject with the plan or the epic it
+  // is about where the subject says only how that one ended.
   $effect(() => {
     const title = activeReport
-      ? activeReport.title || subjectOf(activeReport) || subjectLabelOf(activeReport)
+      ? activeReport.title || lineOf(activeReport) || subjectLabelOf(activeReport)
       : null;
     if ($runtimeStore.currentReportTitle !== title) {
       runtimeStore.update((s) => ({ ...s, currentReportTitle: title }));
@@ -189,6 +191,9 @@
     return haystacks;
   });
 
+  /** Whether a loaded report is unread: only then is there something to mark read. */
+  const hasUnreadShown = $derived(items.some((item) => !retainedReadIds[item.id]));
+
   /** The loaded reports that match the filter, in the served order. */
   const matchingItems = $derived.by(() => {
     if (!isFiltered) return items;
@@ -280,6 +285,11 @@
    */
   const width = $derived(measured > 0 ? measured : viewportWidth);
   const isNarrow = $derived(width < 1100);
+  /**
+   * Whether the filter's field holds the hint that lists what it searches. Beside an opened report
+   * and on a phone the column cuts it, and a hint that does not fit says less than the short one.
+   */
+  const hasRoomForLongHint = $derived(activeDetailPlanId === null && width >= 640);
 
   /**
    * The chain the column engine draws: the lens list, and — once a report is open — the report
@@ -458,7 +468,16 @@
     const route = $runtimeStore.currentRoute;
     if (route !== 'reports' && route !== 'report') return;
     const routePlan = $runtimeStore.selectedReportDetailPlanId ?? null;
-    activeDetailReportId = $runtimeStore.selectedReportId ?? null;
+    const routeReport = $runtimeStore.selectedReportId ?? null;
+    activeDetailReportId = routeReport;
+    if (routeReport === null) {
+      openedReportId = null;
+    } else if (hasResolvedFirstAddress && routeReport !== openedReportId) {
+      // The address names a report this view has not opened: the history's Forward, after Back
+      // closed it. It opens as an address does, read once and without a step of its own.
+      openedReportId = routeReport;
+      untrack(() => void openRequestedReport(routeReport));
+    }
     if (routePlan === syncedRouteReportPlan) return;
     syncedRouteReportPlan = routePlan;
     activeDetailPlanId = routePlan;
@@ -487,11 +506,40 @@
     // list still opens it.
     if (!isMounted) return;
     const requestedReportId = $runtimeStore.selectedReportId;
-    let requestedReport = requestedReportId
-      ? items.find((item) => item.id === requestedReportId)
-      : undefined;
+    try {
+      if (requestedReportId) {
+        openedReportId = requestedReportId;
+        await openRequestedReport(requestedReportId);
+      } else {
+        const plan = $runtimeStore.selectedReportDetailPlanId;
+        if (plan) {
+          showDetail(plan);
+        }
+      }
+    } finally {
+      hasResolvedFirstAddress = true;
+    }
+  });
 
-    if (requestedReportId && !requestedReport && hasOlder) {
+  /** The report whose address this view has opened or is opening; `null` at the list. */
+  let openedReportId: string | null = null;
+  /**
+   * Whether the address the view was mounted with is resolved: later ones are the history's. It is
+   * reactive, so a report selected while the first one was still read opens once that has ended.
+   */
+  let hasResolvedFirstAddress = $state(false);
+
+  /**
+   * Opens the report an address names: from the list, from the older reports, or read by its id.
+   * One that does not exist, was deleted with its subject or has no detail leaves the list with
+   * the reason.
+   *
+   * @param requestedReportId the report the address names
+   */
+  async function openRequestedReport(requestedReportId: string): Promise<void> {
+    let requestedReport = items.find((item) => item.id === requestedReportId);
+
+    if (!requestedReport && hasOlder) {
       while (!requestedReport && hasOlder && isMounted) {
         if ($runtimeStore.selectedReportId !== requestedReportId) return;
         const prevCount = items.length;
@@ -501,7 +549,7 @@
       }
     }
 
-    if (requestedReportId && !requestedReport && isMounted) {
+    if (!requestedReport && isMounted) {
       if ($runtimeStore.selectedReportId !== requestedReportId) return;
       // The report read by its id brings a row too: a mark that changes meanwhile is read once
       // the row is there.
@@ -523,34 +571,28 @@
       }
     }
 
-    if (!isMounted || (requestedReportId && $runtimeStore.selectedReportId !== requestedReportId)) return;
+    if (!isMounted || $runtimeStore.selectedReportId !== requestedReportId) return;
 
-    if (requestedReportId && !requestedReport) {
+    if (!requestedReport) {
       stayAtTheList($t('report.detail.not_found', { id: requestedReportId }));
-    } else if (requestedReport) {
-      if (requestedReport.subject_deleted) {
-        stayAtTheList(
-          $t('report.detail.deleted_by_cleanup', {
-            item: subjectLabelOf(requestedReport),
-            date: reportDay(requestedReport),
-          }),
-        );
-      } else if (!viewOfDetail(requestedReport.detail)) {
-        stayAtTheList(
-          $t(requestedReport.detail ? 'operator.reports.detail_unreadable' : 'operator.reports.no_detail', {
-            id: requestedReport.id,
-          }),
-        );
-      } else {
-        void openDetail(requestedReport);
-      }
+    } else if (requestedReport.subject_deleted) {
+      stayAtTheList(
+        $t('report.detail.deleted_by_cleanup', {
+          item: subjectLabelOf(requestedReport),
+          date: reportDay(requestedReport),
+        }),
+      );
+    } else if (!viewOfDetail(requestedReport.detail)) {
+      stayAtTheList(
+        $t(requestedReport.detail ? 'operator.reports.detail_unreadable' : 'operator.reports.no_detail', {
+          id: requestedReport.id,
+        }),
+      );
     } else {
-      const plan = $runtimeStore.selectedReportDetailPlanId;
-      if (plan) {
-        showDetail(plan);
-      }
+      // The address already names the report: opening it writes no step of its own.
+      void openDetail(requestedReport, 'replace');
     }
-  });
+  }
 
   /** Shows the list with the reason why the report of the address does not open. */
   function stayAtTheList(reason: string): void {
@@ -909,7 +951,8 @@
    * @param retain whether the row stays in the list until the detail closes
    */
   async function markRead(item: ReportItem, retain = false) {
-    const alreadyRead = Boolean(retainedReadIds[item.id]);
+    // A report the runtime served as read (one opened by its address again) moves no count either.
+    const alreadyRead = Boolean(retainedReadIds[item.id]) || Boolean(item.read_at);
     holdPendingRead(item.id);
     if (retain) retainedReadIds[item.id] = true;
     try {
@@ -1039,8 +1082,11 @@
    * closes it the same way it closes a detail reached by its query.
    *
    * @param planId the plan whose completion report to show
+   * @param reportId the report that is opened, where the caller knows it
+   * @param intent whether the address is a step of the history: the operator's opening of a report
+   *               from the list is one (`navigation.adoc#url`), every other writing replaces
    */
-  function showDetail(planId: string, reportId?: string): void {
+  function showDetail(planId: string, reportId?: string, intent: WriteIntent = 'replace'): void {
     activeDetailPlanId = planId;
     // A row the previous detail read has no detail of its own any more; it goes unless its own read
     // request is still in flight, whose outcome decides whether it goes or comes back as unread.
@@ -1058,6 +1104,7 @@
       : items.find((item) => planIdOf(item) === planId);
     const effectiveReportId = reportId ?? report?.id ?? null;
     activeDetailReportId = effectiveReportId;
+    openedReportId = effectiveReportId;
     runtimeStore.update((s) => ({
       ...s,
       selectedReportDetailPlanId: planId,
@@ -1065,7 +1112,7 @@
       currentRoute: 'report',
     }));
     if (effectiveReportId) {
-      writeAddress({ route: 'report', reportId: effectiveReportId }, 'replace');
+      writeAddress({ route: 'report', reportId: effectiveReportId }, intent);
     }
   }
 
@@ -1076,6 +1123,31 @@
    */
   function subjectOf(report: ReportItem): string {
     return reportSubject(report, { t: $t, has: hasMessage });
+  }
+
+  /**
+   * The name a row leads its subject with. The subject of a plan or an epic that ended says only
+   * how it ended (`ended: merged (#214)`), so the row's own cell names it (reports.adoc, What
+   * Reports There Are); every other subject names what it is about itself.
+   *
+   * @param report a report
+   * @returns the plan or the epic that ended, or `null` where the subject names its own
+   */
+  function ownNameOf(report: ReportItem): string | null {
+    const named = report.kind === 'plan.ended' ? 'plan' : report.kind === 'epic.ended' ? 'epic' : null;
+    if (named === null) return null;
+    const fromParams = report.subject_params?.[named];
+    return report.from?.[named] || (typeof fromParams === 'string' && fromParams ? fromParams : null);
+  }
+
+  /**
+   * @param report a report
+   * @returns its subject as one line that stands alone, led by the name its row leads with
+   */
+  function lineOf(report: ReportItem): string {
+    const name = ownNameOf(report);
+    const subject = subjectOf(report);
+    return name && subject ? `${name} ${subject}` : subject;
   }
 
   /**
@@ -1144,13 +1216,23 @@
   /**
    * Opens a report's detail and reads the report in the same act.
    *
-   * @param report the report to open
+   * A detail that is another view leaves this page: a form with unsaved changes asks first, and
+   * until the operator has chosen to leave nothing of the opening happens. The report stays unread
+   * and no item of the cleanup is marked.
+   *
+   * @param item the report to open
+   * @param intent how the address of a report opened beside the list is written; left out, the
+   *               operator opened it from the list: the first one is a step of the history, so
+   *               Back returns to the list, and another one beside it replaces its sibling
    */
-  async function openDetail(item: ReportItem) {
+  async function openDetail(item: ReportItem, intent?: WriteIntent) {
     if (item.subject_deleted) return;
     const detail = viewOfDetail(item.detail);
     // Nothing opens, so nothing is read: _Mark read_ is the act of such a report.
     if (!detail) return;
+    if (detail.view !== 'completion' && !passesLeaveGuards(() => void openDetail(item, intent))) {
+      return;
+    }
 
     // Opening the details reads the report, in the same act. The list beside the detail keeps the
     // row it read in place, so it does not lose its selection.
@@ -1158,7 +1240,7 @@
 
     switch (detail.view) {
       case 'completion':
-        showDetail(detail.id, item.id);
+        showDetail(detail.id, item.id, intent ?? (activeDetailPlanId === null ? 'push' : 'replace'));
         break;
       case 'plan':
         navigateTo('plan', { planId: detail.id });
@@ -1322,22 +1404,26 @@
     <!-- Header -->
     <header class="reports-header">
       <div class="reports-header__title-row">
-        {#if !isNarrow || activeDetailPlanId === null}
-          <h1 class="reports-heading" tabindex="-1" bind:this={listHeading}>
-            {$t('report.list.title')}
-          </h1>
-        {:else}
-          <h2 class="reports-heading" tabindex="-1" bind:this={listHeading}>
-            {$t('report.list.title')}
-          </h2>
-        {/if}
-        {#if unreadCount > 0}
-          <span class="unread-count" data-testid="unread-count">
-            {$t('report.list.unread', { count: unreadCount })}
-          </span>
-        {/if}
+        <!-- One head line: the count belongs to the title and never stands apart from it. -->
+        <div class="reports-header__title">
+          {#if !isNarrow || activeDetailPlanId === null}
+            <h1 class="reports-heading" tabindex="-1" bind:this={listHeading}>
+              {$t('report.list.title')}
+            </h1>
+          {:else}
+            <h2 class="reports-heading" tabindex="-1" bind:this={listHeading}>
+              {$t('report.list.title')}
+            </h2>
+          {/if}
+          {#if unreadCount > 0}
+            <span class="unread-count__sep" aria-hidden="true">·</span>
+            <span class="unread-count" data-testid="unread-count">
+              {$t('report.list.unread', { count: unreadCount })}
+            </span>
+          {/if}
+        </div>
         <div class="reports-header__actions">
-          {#if items.length > 0}
+          {#if hasUnreadShown}
             <Button
               variant="secondary"
               size="sm"
@@ -1359,7 +1445,7 @@
           <FilterInput
             value={query}
             label={$t('common.filter.label', { what: $t('report.list.title') })}
-            placeholder={$t('report.filter.placeholder')}
+            placeholder={$t(hasRoomForLongHint ? 'report.filter.placeholder' : 'common.filter.placeholder')}
             resultCount={isFiltered ? matchingItems.length : undefined}
             onchange={(value) => (query = value)}
           />
@@ -1559,6 +1645,13 @@
         {:else}
           <KindMark kind={kindMarkOf(item)} wordHidden />
         {/if}
+        {#if ownNameOf(item)}
+          <span
+            class="report-card__own-name"
+            class:report-card__subject--unread={unread}
+            data-testid="report-own-name">{ownNameOf(item)}</span
+          >
+        {/if}
         <span class="report-card__subject" class:report-card__subject--unread={unread}>
           {subjectOf(item)}
         </span>
@@ -1594,7 +1687,8 @@
       </div>
     </div>
 
-    <div class="report-from mono">
+    <!-- A paragraph: its links are links in running text, which take the height of their line. -->
+    <p class="report-from mono">
       {#if item.from?.project}
         <Link
           href={pathForRoute('project', { projectId: item.from.project }) ?? ''}
@@ -1617,7 +1711,7 @@
           label={item.from.plan}
         />
       {/if}
-    </div>
+    </p>
 
     {#if item.body || item.summary}
       {@const bodyOpen = Boolean(shownBodies[item.id])}
@@ -1629,15 +1723,17 @@
         {item.body || item.summary}
       </div>
       {#if overflowingBodies.has(item.id)}
-        <Button
-          variant="ghost"
-          size="sm"
-          aria-expanded={bodyOpen}
-          aria-label={bodyToggleLabel(item, bodyOpen)}
-          onclick={() => (shownBodies[item.id] = !bodyOpen)}
-        >
-          {bodyOpen ? $t('report.body.less') : $t('report.body.more')}
-        </Button>
+        <div class="report-card__body-toggle">
+          <Button
+            variant="secondary"
+            size="sm"
+            aria-expanded={bodyOpen}
+            aria-label={bodyToggleLabel(item, bodyOpen)}
+            onclick={() => (shownBodies[item.id] = !bodyOpen)}
+          >
+            {bodyOpen ? $t('report.body.less') : $t('report.body.more')}
+          </Button>
+        </div>
       {/if}
     {/if}
 
@@ -1766,6 +1862,18 @@
     align-items: center;
     flex-wrap: wrap;
     gap: var(--space-3);
+  }
+
+  .reports-header__title {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    column-gap: var(--space-2);
+    min-inline-size: 0;
+  }
+
+  .unread-count__sep {
+    color: var(--color-text-muted);
   }
 
   .reports-heading {
@@ -1900,12 +2008,15 @@
     font-size: var(--text-sm);
   }
 
+  /* State, time and the menu are one unit: it moves below the subject whole and never breaks. */
   .report-card__tail {
     display: inline-flex;
     align-items: center;
     gap: var(--space-3);
     margin-left: auto;
-    flex-wrap: wrap;
+    flex: none;
+    flex-wrap: nowrap;
+    white-space: nowrap;
   }
 
   .report-card__read-state {
@@ -1915,6 +2026,7 @@
 
   .report-from {
     display: block;
+    margin: 0;
     white-space: normal;
     overflow-wrap: anywhere;
     color: var(--color-text-secondary);
@@ -1952,6 +2064,11 @@
     min-inline-size: 0;
   }
 
+  .report-card__own-name {
+    color: var(--color-text-primary);
+    overflow-wrap: anywhere;
+  }
+
   .report-card__subject--unread {
     font-weight: var(--weight-semibold);
   }
@@ -1973,6 +2090,13 @@
     line-clamp: 1;
     -webkit-box-orient: vertical;
     overflow: hidden;
+  }
+
+  /* The act that opens the text starts where the text starts, in the look of the row's other act. */
+  .report-card__body-toggle {
+    display: flex;
+    justify-content: flex-start;
+    padding-left: var(--space-4);
   }
 
   .report-card__actions {
