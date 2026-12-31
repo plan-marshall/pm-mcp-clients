@@ -28,15 +28,15 @@ All four deliverables are shipped, and the seven majors the plan was cut for are
 
 | Finding | File:line | Goes to |
 |---|---|---|
-| **Major, new:** a reference being added on one entry holds _Continue_ and _Start_ of the next, without a reason (CHECKED) | `StartView.svelte:434`, `:1220`, `:1460` | PLAN-UI3-13, 7 |
-| **Major, older:** _Back_ at ② drops a typed title, id or mark (CHECKED) | `StartView.svelte:1229`, `:1040-1053` | PLAN-UI3-13, 7 |
-| **Major, on the new path:** a check that fails after _Accept_ leaves the old findings and no way to ask again (CHECKED; that the answer of an instruction carries the old findings was seen in the mock only) | `StartView.svelte`, `acceptReadBack` | PLAN-UI3-13, 7 |
-| **Major, older:** _Instruct again_ of the wizard sends the plan's objective as an instruction (CHECKED) | `StartView.svelte:2120-2125` | PLAN-UI3-13, 7 |
-| **Major, older:** the wizard's forms drop typed words unasked, in four ways, not two as the message says (CHECKED) | `DecompositionReviewView.svelte` | PLAN-UI3-13, 7 |
-| **Major, gap in the new question:** _Letters_ / _Glyph_ of a mark counts as no change (CHECKED) | `IdentityMarkField.svelte:203` | PLAN-UI3-13, 7 |
-| **Major, older:** _Apply yours again_ sends the older text and drops what was typed meanwhile (CHECKED) | `ProjectExplorerView.svelte:984-1005` | PLAN-UI3-13, 7 |
+| **Major, new:** a reference being added on one entry holds _Continue_ and _Start_ of the next, without a reason (CHECKED) | `StartView.svelte:434`, `:1220`, `:1460` | PLAN-UI3-31, 2 |
+| **Major, older:** _Back_ at ② drops a typed title, id or mark (CHECKED) | `StartView.svelte:1229`, `:1040-1053` | PLAN-UI3-31, 2 |
+| **Major, on the new path:** a check that fails after _Accept_ leaves the old findings and no way to ask again (CHECKED; that the answer of an instruction carries the old findings was seen in the mock only) | `StartView.svelte`, `acceptReadBack` | PLAN-UI3-31, 2 |
+| **Major, older:** _Instruct again_ of the wizard sends the plan's objective as an instruction (CHECKED) | `StartView.svelte:2120-2125` | PLAN-UI3-31, 2 |
+| **Major, older:** the wizard's forms drop typed words unasked, in four ways, not two as the message says (CHECKED) | `DecompositionReviewView.svelte` | PLAN-UI3-31, 2 |
+| **Major, gap in the new question:** _Letters_ / _Glyph_ of a mark counts as no change (CHECKED) | `IdentityMarkField.svelte:203` | PLAN-UI3-31, 2 |
+| **Major, older:** _Apply yours again_ sends the older text and drops what was typed meanwhile (CHECKED) | `ProjectExplorerView.svelte:984-1005` | PLAN-UI3-31, 2 |
 | **Major, older, terminal:** after a changed title the old id is printed "← from the title" (CHECKED) | `StartRenderer.java:166-175` | PLAN-UI3-19 |
-| Some 12 minors in the same files | listed in the spec | PLAN-UI3-13, 7 |
+| Some 12 minors in the same files | listed in the spec | PLAN-UI3-31, 2 |
 | Minor: the line after `committed` leaves out a plan whose dependency has shipped, because the cut calls shipped, running and paused alike `locked` | `decompositionThen.ts` | ask to core |
 
 The message names two keys without a reader that are none: `project.release.title` is read by both clients (CHECKED), `project.setup.title` does not exist.

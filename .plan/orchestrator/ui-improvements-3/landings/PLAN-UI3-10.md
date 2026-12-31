@@ -51,7 +51,7 @@ All ten deliverables are shipped, D1 to D9 with gaps the message does not name. 
 
 ## The failing test on `main`
 
-`ActVerbsTest.reasonArrivesAsTyped` found a defect of the product: `\E` loses its backslash at every prompt of the terminal, because the line editor takes it for the start of a mouse key of the common terminals. The binding was concluded from the terminal's description, the symptom and the comment of the repair, not read in the library. The open third part of PLAN-UI3-15 (#1058, `LineReaders.asTyped`) repairs it with tests; until it lands, `main` fails now and then. Three other tests that can fail by chance: PLAN-UI3-20, deliverable 8. The first test of the theme audit: PLAN-UI3-27.
+`ActVerbsTest.reasonArrivesAsTyped` found a defect of the product: `\E` loses its backslash at every prompt of the terminal, because the line editor takes it for the start of a mouse key of the common terminals. The binding was concluded from the terminal's description, the symptom and the comment of the repair, not read in the library. The open third part of PLAN-UI3-15 (#1058, `LineReaders.asTyped`) repairs it with tests; until it lands, `main` fails now and then. Three other tests that can fail by chance: PLAN-UI3-32, deliverable 4. The first test of the theme audit: PLAN-UI3-27.
 
 ## What the message leaves to others
 
