@@ -1096,6 +1096,26 @@ class OnboardingScenarioTest {
         }
 
         @ParameterizedTest
+        @ValueSource(strings = {StandardScenarios.ONBOARDING, StandardScenarios.FULLY_ONBOARDED})
+        @DisplayName("names the aspect on every state a later run has of its own, and on no state of the first run")
+        void shouldNameTheAspectOnTheStatesOfALaterRunOnly(String name) {
+            var states = ScenarioLoader.load(name).states();
+
+            var wrong = states.entrySet().stream()
+                    .filter(entry -> {
+                        var facts = JsonTree.asObject(
+                                JsonTree.asObject(entry.getValue().representation()).get("facts"));
+                        var own = entry.getKey().contains("@later")
+                                ? entry.getKey().substring(0, entry.getKey().indexOf('.')) : null;
+                        return !Objects.equals(own, facts == null ? null : facts.get("aspect"));
+                    })
+                    .map(Map.Entry::getKey)
+                    .toList();
+
+            assertEquals(List.of(), wrong);
+        }
+
+        @ParameterizedTest
         @ValueSource(strings = {"providers.credentials", "providers.verify-consent"})
         @DisplayName("counts the steps before the providers as done while a provider is checked")
         void shouldCountTheStepsBeforeAProviderCheck(String stateId) throws Exception {

@@ -81,17 +81,17 @@ class ConfigAspectValuesTest {
 
     private static String[] expectedFor(OnboardingAspect aspect) {
         return switch (aspect) {
-            case LANGUAGE -> new String[]{"language", "language.reconfigure", "language.interface", "fr", "machine"};
-            case HARNESSES -> new String[]{"harnesses", "harness.reconfigure", "harness.enrolled",
+            case LANGUAGE -> new String[]{"language", "language.choose", "language.interface", "fr", "machine"};
+            case HARNESSES -> new String[]{"harnesses", "harness.choose", "harness.enrolled",
                                 "claude", "machine"};
-            case MODELS -> new String[]{"models", "catalogue.reconfigure", "models.allowed",
+            case MODELS -> new String[]{"models", "catalogue.select", "models.allowed",
                                 "anthropic:claude", "project"};
-            case ROLES -> new String[]{"roles", "roles.reconfigure", "roles", "default", "machine"};
-            case CREDENTIALS -> new String[]{"credentials", "store.reconfigure",
+            case ROLES -> new String[]{"roles", "roles.review", "roles", "default", "machine"};
+            case CREDENTIALS -> new String[]{"credentials", "store.choose",
                                 "credentials.store", "os", "machine"};
-            case PROVIDERS -> new String[]{"providers", "providers.reconfigure",
+            case PROVIDERS -> new String[]{"providers", "providers.select",
                                 "providers.verified", "github", "team"};
-            case PLANS -> new String[]{"plan-defaults", "defaults.reconfigure",
+            case PLANS -> new String[]{"plan-defaults", "defaults.review",
                                 "plan_defaults.landing", "pull-request", "machine"};
         };
     }
@@ -138,7 +138,7 @@ class ConfigAspectValuesTest {
             } else if ("/api/v1/onboarding/step".equals(request.target())) {
                 var body = request.bodyText();
                 if (body.contains("reconfigure:plan-defaults")) {
-                    response.json(200, frame("defaults.reconfigure",
+                    response.json(200, frame("defaults.review",
                                         "{\"landing\":\"main\",\"method\":\"test-first\","
                                                             + "\"asking\":\"key-points\",\"posture\":\"standard\"}"));
                 } else {
@@ -209,7 +209,7 @@ class ConfigAspectValuesTest {
             } else if ("/api/v1/onboarding/step".equals(request.target())) {
                 var body = request.bodyText();
                 if (body.contains("reconfigure:plan-defaults")) {
-                    response.json(200, frame("defaults.reconfigure", "{\"method\":\"test-first\"}"));
+                    response.json(200, frame("defaults.review", "{\"method\":\"test-first\"}"));
                 } else {
                     response.json(200, SETTINGS_CHOOSE);
                 }
@@ -239,7 +239,7 @@ class ConfigAspectValuesTest {
             } else if ("/api/v1/onboarding/step".equals(request.target())) {
                 var body = request.bodyText();
                 if (body.contains("reconfigure:plan-defaults")) {
-                    response.json(200, frame("defaults.reconfigure",
+                    response.json(200, frame("defaults.review",
                                         "{\"landing\":\"main\",\"method\":\"test-first\",\"asking\":\"key-points\"}"));
                 } else {
                     response.json(200, SETTINGS_CHOOSE);
