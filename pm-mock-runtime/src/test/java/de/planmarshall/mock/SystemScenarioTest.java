@@ -22,9 +22,12 @@ import java.io.IOException;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 
 import org.junit.jupiter.api.DisplayName;
@@ -36,6 +39,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
+import de.planmarshall.api.MachineApiPaths;
 import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.http.SseEvent;
 import de.planmarshall.api.http.UnixSocketHttpClient;
@@ -43,7 +47,6 @@ import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.onboarding.ConsentKind;
 import de.planmarshall.api.onboarding.ConsentRecord;
 import de.planmarshall.api.onboarding.MachineSettingsRecord;
-import de.planmarshall.api.onboarding.MachineSettingsUpdateRequest;
 import de.planmarshall.api.report.ReportsPage;
 import de.planmarshall.api.system.CleanupJob;
 import de.planmarshall.api.system.CleanupJobState;
@@ -495,12 +498,14 @@ class SystemScenarioTest {
             assertEquals(200, upgrade.status());
             assertTrue(consentKinds(client, auth).contains("install_release"),
                     "the consent is remembered with the upgrade");
-            var revision = MachineSettingsRecord.fromJson(
-                    client.send(HttpRequest.get(SETTINGS).withHeader("Authorization", auth)).bodyText()).revision();
+            var remembered = MachineSettingsRecord.fromJson(
+                    client.send(HttpRequest.get(SETTINGS).withHeader("Authorization", auth)).bodyText()).consents()
+                    .stream().filter(consent -> consent.knownKind() == ConsentKind.INSTALL_RELEASE).findFirst()
+                    .orElseThrow();
 
-            var withdrawn = client.send(HttpRequest.json("PUT", SETTINGS,
-                    MachineSettingsUpdateRequest.withdrawConsent(ConsentKind.INSTALL_RELEASE, revision).toJson())
-                    .withHeader("Authorization", auth));
+            // A consent is withdrawn by the id the runtime names it by, never by its kind.
+            var withdrawn = client.send(HttpRequest.delete(MachineApiPaths.consent(
+                    Objects.requireNonNull(remembered.consentId()))).withHeader("Authorization", auth));
 
             assertEquals(200, withdrawn.status());
             assertFalse(consentKinds(client, auth).contains("install_release"),
@@ -525,7 +530,7 @@ class SystemScenarioTest {
     }
 
     @Test
-    @DisplayName("the state of unattended updates lists a consent of an unknown kind beside the consents to updates, and withdraws it by its wire name")
+    @DisplayName("the state of unattended updates lists a consent of an unknown kind beside the consents to updates, and withdraws it by its id")
     void shouldServeAndWithdrawAConsentOfAnUnknownKind() throws Exception {
         try (var runtime = MockRuntime.start(UPDATES_STATE)) {
             var client = new UnixSocketHttpClient(runtime.socketPath());
@@ -537,9 +542,9 @@ class SystemScenarioTest {
             assertEquals("api-sheriff", settings.consents().get(2).project());
             assertFalse(settings.aspects().isEmpty(), "the record's other values are read with it");
 
-            var withdrawn = client.send(HttpRequest.json("PUT", SETTINGS,
-                    MachineSettingsUpdateRequest.withdrawConsent("sync_calendar", settings.revision()).toJson())
-                    .withHeader("Authorization", auth));
+            var unknown = settings.consents().get(3);
+            var withdrawn = client.send(HttpRequest.delete(MachineApiPaths.consent(
+                    Objects.requireNonNull(unknown.consentId()))).withHeader("Authorization", auth));
 
             assertEquals(200, withdrawn.status());
             assertEquals(List.of("check_updates", "update_kit_skill", "update_project_skill"),
@@ -587,6 +592,74 @@ class SystemScenarioTest {
             assertTrue(failure.getMessage().contains("facts.runtime.consents"), failure.getMessage());
             assertEquals("reports-and-system", runtime.currentScenarioName(), "the refused switch keeps the scenario");
             assertEquals(before, consentKinds(client, auth), "and its remembered consents");
+        }
+    }
+
+    @Test
+    @DisplayName("a scenario whose consents of projects name a kind the mock cannot seed is refused before it replaces the running one")
+    void shouldRefuseAScenarioWithAnUnknownProjectConsent() throws Exception {
+        var registry = new ScenarioRegistry();
+        var unknown = "kind_of_" + Generators.letterStrings(4, 12).next().toLowerCase(Locale.ROOT);
+        var broken = consentsScenario(registry, "[]", "\"project_consents\": [{\"kind\":\"" + unknown
+                + "\",\"status\":\"remembered\",\"remember\":true,\"project\":\"core\"}],");
+        try (var runtime = MockRuntime.start(MockRuntimeConfig.builder().registry(registry)
+                     .scenario("reports-and-system").timing(MockTiming.ORDERED).build())) {
+            var engine = runtime.engine();
+
+            var failure = assertThrows(IllegalStateException.class, () -> engine.switchScenario(broken));
+
+            assertTrue(failure.getMessage().contains("facts.runtime.project_consents"), failure.getMessage());
+            assertTrue(failure.getMessage().contains(unknown), failure.getMessage());
+            assertEquals("reports-and-system", runtime.currentScenarioName(), "the refused switch keeps the scenario");
+        }
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @DisplayName("a scenario whose remembered consents name one id twice is refused before it replaces the running one")
+    @CsvSource(delimiter = '|', value = {
+            "facts.runtime.consents | [{\"kind\":\"scan_harnesses\",\"status\":\"remembered\",\"consent_id\":\"%1$s\"},"
+                    + "{\"kind\":\"fetch_icons\",\"status\":\"remembered\",\"consent_id\":\"%1$s\"}] | ''",
+            "facts.runtime.project_consents | [{\"kind\":\"scan_harnesses\",\"status\":\"remembered\",\"consent_id\":\"%1$s\"}]"
+                    + " | \"project_consents\": [{\"kind\":\"inspect_checkout\",\"status\":\"remembered\",\"remember\":true,"
+                    + "\"project\":\"core\",\"consent_id\":\"%1$s\"}],"})
+    void shouldRefuseAScenarioWhoseConsentsShareAnId(String path, String consents, String otherFacts) throws Exception {
+        var registry = new ScenarioRegistry();
+        var id = "con-" + Generators.letterStrings(4, 10).next().toLowerCase(Locale.ROOT);
+        var broken = consentsScenario(registry, consents.formatted(id), otherFacts.formatted(id));
+        try (var runtime = MockRuntime.start(MockRuntimeConfig.builder().registry(registry)
+                     .scenario("reports-and-system").timing(MockTiming.ORDERED).build())) {
+            var engine = runtime.engine();
+
+            var failure = assertThrows(IllegalStateException.class, () -> engine.switchScenario(broken));
+
+            assertTrue(failure.getMessage().contains(path), failure.getMessage());
+            assertTrue(failure.getMessage().contains(id), failure.getMessage());
+            assertEquals("reports-and-system", runtime.currentScenarioName(), "the refused switch keeps the scenario");
+        }
+    }
+
+    @Test
+    @DisplayName("a consent without an id is seeded with one no other record declares, however often the scenario was seeded")
+    void shouldGenerateNoIdAScenarioDeclares() throws Exception {
+        var registry = new ScenarioRegistry();
+        // The ids the mock would generate first, whatever number of seedings came before this one.
+        var declared = IntStream.rangeClosed(1, 60).mapToObj("con-%06d"::formatted).toList();
+        var records = declared.stream().map(id -> "{\"kind\":\"kind_of_" + id.substring(4)
+                + "\",\"status\":\"remembered\",\"consent_id\":\"" + id + "\"}").collect(Collectors.joining(","));
+        var seeded = consentsScenario(registry,
+                "[{\"kind\":\"fetch_icons\",\"status\":\"remembered\"}," + records + "]", "");
+
+        try (var runtime = MockRuntime.start(MockRuntimeConfig.builder().registry(registry)
+                     .scenario(seeded).timing(MockTiming.ORDERED).build())) {
+            var client = new UnixSocketHttpClient(runtime.socketPath());
+            var res = client.send(HttpRequest.get(SETTINGS).withHeader("Authorization", "Bearer " + runtime.token()));
+
+            var ids = MachineSettingsRecord.fromJson(res.bodyText()).consents().stream()
+                    .map(ConsentRecord::consentId).toList();
+            assertEquals(declared.size() + 1, ids.size(), ids.toString());
+            assertEquals(declared, ids.subList(1, ids.size()));
+            assertNotNull(ids.getFirst());
+            assertFalse(declared.contains(ids.getFirst()), "the generated id repeats a declared one: " + ids.getFirst());
         }
     }
 

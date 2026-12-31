@@ -43,6 +43,7 @@ const settings: MachineSettingsRecord = {
   },
   consents: [
     {
+      consent_id: 'con-scan_harnesses',
       kind: 'scan_harnesses',
       status: 'remembered',
       remember: true,
@@ -50,6 +51,7 @@ const settings: MachineSettingsRecord = {
       channel: 'terminal',
     },
     {
+      consent_id: 'con-probe_harness_login',
       kind: 'probe_harness_login',
       status: 'remembered',
       remember: true,
@@ -143,6 +145,7 @@ describe('the settings page around its acts', () => {
       return () => {};
     });
     vi.spyOn(apiClient, 'getMachineSettings').mockResolvedValue(settings);
+    vi.spyOn(apiClient, 'withdrawConsent').mockResolvedValue(undefined);
     vi.spyOn(apiClient, 'getDevices').mockResolvedValue(devices);
     vi.spyOn(apiClient, 'getDeviceId').mockReturnValue('dev-1');
     vi.spyOn(apiClient, 'getWorkflows').mockResolvedValue([]);
@@ -208,7 +211,7 @@ describe('the settings page around its acts', () => {
 
   describe('a message and its part (WC-158)', () => {
     it('drops the error of an act when another tab is chosen', async () => {
-      vi.spyOn(apiClient, 'updateMachineSetting').mockRejectedValue(new ClientError('timeout'));
+      vi.spyOn(apiClient, 'withdrawConsent').mockRejectedValue(new ClientError('timeout'));
       render(SettingsView);
       await openTab('Consents');
       await fireEvent.click(await screen.findByTestId('withdraw-scan_harnesses'));

@@ -26,14 +26,17 @@ import de.planmarshall.api.json.JsonTree;
  * out would hide a permission that was given, and the clients list it with that name and can
  * withdraw it.
  *
- * @param kind        the wire name of the consent kind as it was served, e.g. {@code scan_harnesses}; a
- *                    withdrawal sends this name back, and {@link #knownKind()} resolves it
+ * @param kind        the wire name of the consent kind as it was served, e.g. {@code scan_harnesses};
+ *                    {@link #knownKind()} resolves it, and a withdrawal names the record by its id
  * @param status      the outcome of the consent state
  * @param remember    {@code true} when {@code yes, and don't ask again} was chosen
  * @param grantedAt   when the consent was given, ISO-8601, or {@code null} where unknown
  * @param channel     the channel that gave it, {@code terminal} or the label of a paired device
  * @param project     the project of a kind that belongs to a project, or {@code null}
  * @param scriptCount the number of scripts a {@code run_checkout_scripts} covers, or {@code null}
+ * @param consentId   the id the runtime names this one record by, which its withdrawal is addressed to
+ *                    ({@code DELETE /api/v1/machine/consents/{consent_id}}), or {@code null} where the
+ *                    runtime names none: such a record cannot be withdrawn by a client
  */
 public record ConsentRecord(
         String kind,
@@ -42,7 +45,8 @@ public record ConsentRecord(
         @Nullable String grantedAt,
         @Nullable String channel,
         @Nullable String project,
-        @Nullable Integer scriptCount
+        @Nullable Integer scriptCount,
+        @Nullable String consentId
 ) {
     public ConsentRecord {
         Objects.requireNonNull(kind, "kind");
@@ -62,7 +66,25 @@ public record ConsentRecord(
      */
     public ConsentRecord(ConsentKind kind, ConsentStatus status, boolean remember, @Nullable String grantedAt,
                          @Nullable String channel, @Nullable String project, @Nullable Integer scriptCount) {
-        this(kind.wireValue(), status, remember, grantedAt, channel, project, scriptCount);
+        this(kind.wireValue(), status, remember, grantedAt, channel, project, scriptCount, null);
+    }
+
+    /**
+     * A consent of a kind of the contract, as the runtime names it.
+     *
+     * @param kind        the consent kind
+     * @param status      the outcome of the consent state
+     * @param remember    {@code true} when {@code yes, and don't ask again} was chosen
+     * @param grantedAt   when the consent was given, ISO-8601, or {@code null} where unknown
+     * @param channel     the channel that gave it
+     * @param project     the project of a kind that belongs to a project, or {@code null}
+     * @param scriptCount the number of scripts a {@code run_checkout_scripts} covers, or {@code null}
+     * @param consentId   the id the runtime names the record by, or {@code null}
+     */
+    public ConsentRecord(ConsentKind kind, ConsentStatus status, boolean remember, @Nullable String grantedAt,
+                         @Nullable String channel, @Nullable String project, @Nullable Integer scriptCount,
+                         @Nullable String consentId) {
+        this(kind.wireValue(), status, remember, grantedAt, channel, project, scriptCount, consentId);
     }
 
     /**
@@ -104,6 +126,9 @@ public record ConsentRecord(
         if (scriptCount != null) {
             map.put("script_count", scriptCount);
         }
+        if (consentId != null) {
+            map.put("consent_id", consentId);
+        }
         return map;
     }
 
@@ -138,7 +163,8 @@ public record ConsentRecord(
                 JsonTree.string(map, "granted_at"),
                 JsonTree.string(map, "channel"),
                 JsonTree.string(map, "project"),
-                JsonTree.integer(map, "script_count"));
+                JsonTree.integer(map, "script_count"),
+                JsonTree.string(map, "consent_id"));
     }
 
     /**

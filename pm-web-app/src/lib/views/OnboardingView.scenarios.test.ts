@@ -33,12 +33,37 @@ function onboardingState(partial: Partial<OnboardingState>): OnboardingState {
   };
 }
 
+/**
+ * The states of a machine that is set up: those read from a later run's key of the scenario
+ * (`<state id>@later…`), where the mock reports the machine as set up, and those a case marks with
+ * {@link onSetUpMachine}.
+ */
+const SET_UP_STATES = new WeakSet<OnboardingState>();
+
+/**
+ * @param state a state a case writes itself
+ * @returns the same state, which {@link arrange} lets a machine that is set up stand in: a state
+ *   of one of the steps is then a later run of its aspect
+ */
+function onSetUpMachine(state: OnboardingState): OnboardingState {
+  SET_UP_STATES.add(state);
+  return state;
+}
+
+/**
+ * @param key a state as the scenario keys it
+ * @returns the id the mock serves it under: the key without the mark of a later run (`@…`)
+ */
+function servedStateId(key: string): string {
+  return key.split('@')[0];
+}
+
 function arrange(state: OnboardingState, completedSteps = 0): void {
   runtimeStore.set(
     makeRuntimeState({
       isInitialized: true,
       isPaired: true,
-      isOnboarded: state.state === 'onboard.completed',
+      isOnboarded: state.state === 'onboard.completed' || SET_UP_STATES.has(state),
       deviceLabel: 'Firefox on mbp-oliver',
       machineName: 'mbp-oliver',
       currentRoute: 'onboarding',
@@ -65,8 +90,8 @@ function arrange(state: OnboardingState, completedSteps = 0): void {
  * one `onboarding.json` declares. A change to that `next` is a change to the expectation, exactly
  * as the engine would follow it.
  *
- * @param stateId the state id of the scenario
- * @returns the state as the view receives it
+ * @param stateId the state as the scenario keys it; a later run's is `<state id>@later…`
+ * @returns the state as the view receives it, under the id the mock serves
  */
 function scenarioState(stateId: string): OnboardingState {
   const state = scenario('onboarding').states[stateId];
@@ -78,11 +103,11 @@ function scenarioState(stateId: string): OnboardingState {
   };
   const links: Record<string, { href: string; next: string }> = {};
   for (const [id, link] of Object.entries(state.links ?? {})) {
-    links[id] = { href: link.href ?? '', next: link.next };
+    links[id] = { href: link.href ?? '', next: servedStateId(link.next) };
   }
-  return onboardingState({
+  const served = onboardingState({
     scope: representation.scope?.kind ?? 'machine',
-    state: representation.state?.state_id ?? stateId,
+    state: representation.state?.state_id ?? servedStateId(stateId),
     ...(representation.facts ?? {}),
     links,
     // The runtime serves the whole operator envelope beside the flat members: its links carry the
@@ -90,12 +115,14 @@ function scenarioState(stateId: string): OnboardingState {
     operator: state.representation,
     completed_steps: 0,
   } as Partial<OnboardingState>);
+  return stateId.includes('@later') ? onSetUpMachine(served) : served;
 }
 
 /**
- * @param stateId the state the step leaves
+ * @param stateId the state the step leaves, as the scenario keys it
  * @param link the link the step takes
- * @returns the state id the scenario declares as the link's `next`
+ * @returns the key of the state the scenario declares as the link's `next`: {@link scenarioState}
+ *   reads it by that key and serves it under the id the mock serves
  */
 function scenarioNext(stateId: string, link: string): string {
   const next = scenario('onboarding').states[stateId]?.links?.[link]?.next;
@@ -723,14 +750,18 @@ describe('OnboardingView against the mock runtime states', () => {
 
   it('offers the posture on a later run only, preselected at Not set while it is unset', async () => {
     arrange(
-      onboardingState({
-        state: 'defaults.reconfigure',
-        summary: 'How should plans run on this machine?',
-        landing: 'landing.pull-request',
-        method: 'method.test-first',
-        asking: 'ask.key-points',
-        links: { accept: { href: '/api/v1/onboarding/defaults/accept', next: 'settings.record' } },
-      }),
+      onSetUpMachine(
+        onboardingState({
+          state: 'defaults.review',
+          summary: 'How should plans run on this machine?',
+          landing: 'landing.pull-request',
+          method: 'method.test-first',
+          asking: 'ask.key-points',
+          links: {
+            accept: { href: '/api/v1/onboarding/defaults/accept', next: 'settings.record' },
+          },
+        }),
+      ),
     );
     const stepSpy = vi
       .spyOn(apiClient, 'stepOnboarding')
@@ -778,15 +809,19 @@ describe('OnboardingView against the mock runtime states', () => {
 
   it('preselects the posture the state records on a later run', () => {
     arrange(
-      onboardingState({
-        state: 'defaults.reconfigure',
-        summary: 'How should plans run on this machine?',
-        landing: 'landing.pull-request',
-        method: 'method.test-first',
-        asking: 'ask.key-points',
-        posture: 'standard',
-        links: { accept: { href: '/api/v1/onboarding/defaults/accept', next: 'settings.record' } },
-      }),
+      onSetUpMachine(
+        onboardingState({
+          state: 'defaults.review',
+          summary: 'How should plans run on this machine?',
+          landing: 'landing.pull-request',
+          method: 'method.test-first',
+          asking: 'ask.key-points',
+          posture: 'standard',
+          links: {
+            accept: { href: '/api/v1/onboarding/defaults/accept', next: 'settings.record' },
+          },
+        }),
+      ),
     );
 
     render(OnboardingView);
@@ -1326,7 +1361,7 @@ describe('OnboardingView against the mock runtime states', () => {
       );
       expect(screen.getByRole('button', { name: 'Erneut prüfen' })).toBeInTheDocument();
       expect(
-        screen.getByRole('button', { name: 'Einen Harness hinzufügen, der nicht gelistet ist' }),
+        screen.getByRole('button', { name: 'Ein Harness hinzufügen, das nicht gelistet ist' }),
       ).toBeInTheDocument();
     } finally {
       messagesStore.set(loadMessages('en'));
@@ -1364,11 +1399,11 @@ describe('OnboardingView against the mock runtime states', () => {
         links: {
           'change:language': {
             href: '/api/v1/onboarding/settings/reconfigure/language',
-            next: 'language.reconfigure',
+            next: 'language.choose',
           },
           'change:roles': {
             href: '/api/v1/onboarding/settings/reconfigure/roles',
-            next: 'roles.reconfigure',
+            next: 'roles.review',
           },
           done: { href: '/api/v1/onboarding/auto/result/done', next: 'onboard.completed' },
         },
@@ -1447,11 +1482,11 @@ describe('OnboardingView against the mock runtime states', () => {
         links: {
           'change:language': {
             href: '/api/v1/onboarding/settings/reconfigure/language',
-            next: 'language.reconfigure',
+            next: 'language.choose',
           },
           'change:harness': {
             href: '/api/v1/onboarding/settings/reconfigure/harnesses',
-            next: 'harness.reconfigure-consent',
+            next: 'harness.consent',
           },
           done: { href: '/api/v1/onboarding/auto/result/done', next: 'onboard.completed' },
         },
@@ -1485,7 +1520,7 @@ describe('OnboardingView against the mock runtime states', () => {
       links: {
         'change:language': {
           href: '/api/v1/onboarding/settings/reconfigure/language',
-          next: 'language.reconfigure',
+          next: 'language.choose',
         },
         done: { href: '/api/v1/onboarding/auto/result/done', next: 'onboard.completed' },
       },
@@ -1495,7 +1530,7 @@ describe('OnboardingView against the mock runtime states', () => {
       .spyOn(apiClient, 'stepOnboarding')
       .mockResolvedValueOnce(
         onboardingState({
-          state: 'language.reconfigure',
+          state: 'language.choose',
           summary: 'The interface and model languages run again',
           aspect: 'language',
           interface: 'en',
@@ -1523,10 +1558,7 @@ describe('OnboardingView against the mock runtime states', () => {
     await fireEvent.click(screen.getByTestId('language-record'));
 
     await waitFor(() =>
-      expect(stepSpy).toHaveBeenNthCalledWith(2, 'set', {
-        language_interface: 'en',
-        language_model: 'same',
-      }),
+      expect(stepSpy).toHaveBeenNthCalledWith(2, 'set', { interface: 'en', model: 'same' }),
     );
     // Its answer is the automatic run's result again.
     await waitFor(() => expect(screen.getByTestId('auto-result')).toBeInTheDocument());
@@ -1549,7 +1581,7 @@ describe('OnboardingView against the mock runtime states', () => {
       const stepSpy = vi
         .spyOn(apiClient, 'stepOnboarding')
         .mockResolvedValueOnce(scenarioState(scenarioNext('auto.result', 'change:harness')))
-        .mockResolvedValueOnce(scenarioState(scenarioNext('harness.reconfigure-consent', 'yes')))
+        .mockResolvedValueOnce(scenarioState(scenarioNext('harness.consent@later', 'yes')))
         .mockResolvedValueOnce(result);
 
       render(OnboardingView);
@@ -1564,7 +1596,7 @@ describe('OnboardingView against the mock runtime states', () => {
       await waitFor(() => expect(stepSpy).toHaveBeenNthCalledWith(2, 'yes', { remember: false }));
 
       await fireEvent.click(await screen.findByTestId('harness-check'));
-      // The set carries the choice: the scenario's harness.reconfigure lists claude (its default)
+      // The set carries the choice: the scenario's later run of the harnesses lists claude (its default)
       // and opencode as the two a worker may run on.
       await waitFor(() =>
         expect(stepSpy).toHaveBeenNthCalledWith(3, 'set', {
@@ -1577,13 +1609,13 @@ describe('OnboardingView against the mock runtime states', () => {
       await waitFor(() => expect(screen.getByTestId('auto-result')).toBeInTheDocument());
     });
 
-    it('returns from a declined harness Change to its reconfigure state', async () => {
+    it('returns from a declined harness Change to the choice of its later run', async () => {
       const result = scenarioState('auto.result');
       arrange(result);
       const stepSpy = vi
         .spyOn(apiClient, 'stepOnboarding')
         .mockResolvedValueOnce(scenarioState(scenarioNext('auto.result', 'change:harness')))
-        .mockResolvedValueOnce(scenarioState(scenarioNext('harness.reconfigure-consent', 'no')));
+        .mockResolvedValueOnce(scenarioState(scenarioNext('harness.consent@later', 'no')));
 
       render(OnboardingView);
       await waitFor(() => expect(apiClient.getOnboardingState).toHaveBeenCalled());
@@ -1605,8 +1637,8 @@ describe('OnboardingView against the mock runtime states', () => {
       const stepSpy = vi
         .spyOn(apiClient, 'stepOnboarding')
         .mockResolvedValueOnce(scenarioState(scenarioNext('auto.result', 'change:harness')))
-        .mockResolvedValueOnce(scenarioState(scenarioNext('harness.reconfigure-consent', 'yes')))
-        .mockResolvedValueOnce(scenarioState(scenarioNext('harness.reconfigure', 'back')));
+        .mockResolvedValueOnce(scenarioState(scenarioNext('harness.consent@later', 'yes')))
+        .mockResolvedValueOnce(scenarioState(scenarioNext('harness.choose@later', 'back')));
 
       render(OnboardingView);
       await waitFor(() => expect(apiClient.getOnboardingState).toHaveBeenCalled());
@@ -1660,7 +1692,7 @@ describe('OnboardingView against the mock runtime states', () => {
       const stepSpy = vi
         .spyOn(apiClient, 'stepOnboarding')
         .mockResolvedValueOnce(scenarioState(scenarioNext('auto.result', 'change:store')))
-        .mockResolvedValueOnce(scenarioState(scenarioNext('store.reconfigure', 'back')));
+        .mockResolvedValueOnce(scenarioState(scenarioNext('store.choose@later', 'back')));
 
       render(OnboardingView);
       await waitFor(() => expect(apiClient.getOnboardingState).toHaveBeenCalled());
@@ -1682,7 +1714,7 @@ describe('OnboardingView against the mock runtime states', () => {
       const stepSpy = vi
         .spyOn(apiClient, 'stepOnboarding')
         .mockResolvedValueOnce(scenarioState(scenarioNext('auto.result', 'change:language')))
-        .mockResolvedValueOnce(scenarioState(scenarioNext('language.reconfigure', 'back')));
+        .mockResolvedValueOnce(scenarioState(scenarioNext('language.choose@later', 'back')));
 
       render(OnboardingView);
       await waitFor(() => expect(apiClient.getOnboardingState).toHaveBeenCalled());
@@ -1700,11 +1732,13 @@ describe('OnboardingView against the mock runtime states', () => {
 
     it('opens the later run the runtime stands in even with a stale settings state', async () => {
       arrange(
-        onboardingState({ state: 'settings.choose', summary: 'Machine settings', links: {} }),
+        onSetUpMachine(
+          onboardingState({ state: 'settings.choose', summary: 'Machine settings', links: {} }),
+        ),
       );
       // The store still holds the settings frame's state while the later run is read.
       vi.spyOn(apiClient, 'getOnboardingState').mockResolvedValue(
-        scenarioState('harness.reconfigure'),
+        scenarioState('harness.choose@later'),
       );
 
       render(OnboardingView);
@@ -1716,19 +1750,21 @@ describe('OnboardingView against the mock runtime states', () => {
 
     it('records no unusable OS store on a later run', async () => {
       arrange(
-        onboardingState({
-          state: 'store.reconfigure',
-          summary: 'The credential store runs again',
-          stores: [{ kind: 'os', name: 'macOS Keychain', available: false }],
-          links: {
-            back: { href: '/api/v1/onboarding/settings', next: 'settings.choose' },
-            set: { href: '/api/v1/onboarding/store/set', next: 'settings.store-credential' },
-          },
-        }),
+        onSetUpMachine(
+          onboardingState({
+            state: 'store.choose',
+            summary: 'The credential store runs again',
+            stores: [{ kind: 'os', name: 'macOS Keychain', available: false }],
+            links: {
+              back: { href: '/api/v1/onboarding/settings', next: 'settings.choose' },
+              set: { href: '/api/v1/onboarding/store/set', next: 'settings.store-credential' },
+            },
+          }),
+        ),
       );
       const stepSpy = vi
         .spyOn(apiClient, 'stepOnboarding')
-        .mockResolvedValue(onboardingState({ state: 'store.reconfigure' }));
+        .mockResolvedValue(onboardingState({ state: 'store.choose' }));
 
       render(OnboardingView);
       await fireEvent.click(await screen.findByTestId('store-os'));
@@ -1740,13 +1776,13 @@ describe('OnboardingView against the mock runtime states', () => {
     });
 
     it.each([
-      'language.reconfigure',
-      'harness.reconfigure',
-      'catalogue.reconfigure',
-      'roles.reconfigure',
-      'store.reconfigure',
-      'providers.reconfigure',
-      'defaults.reconfigure',
+      'language.choose@later',
+      'harness.choose@later',
+      'catalogue.select@later',
+      'roles.review@later',
+      'store.choose@later',
+      'providers.select@later',
+      'defaults.review@later',
     ])('sets the way back and the act of %s on one row (WR2-350)', async (stateId) => {
       arrange(scenarioState(stateId));
 
@@ -1766,7 +1802,7 @@ describe('OnboardingView against the mock runtime states', () => {
     });
 
     it('draws the Back of a catalogue Change, and it returns to the settings', async () => {
-      arrange(scenarioState('catalogue.reconfigure'));
+      arrange(scenarioState('catalogue.select@later'));
       const stepSpy = vi
         .spyOn(apiClient, 'stepOnboarding')
         .mockResolvedValueOnce(scenarioState('settings.choose'));
@@ -1779,8 +1815,21 @@ describe('OnboardingView against the mock runtime states', () => {
       expect(screen.queryByTestId('missing-screen')).toBeNull();
     });
 
+    it('returns a store Change to the tab of the settings it started on', async () => {
+      arrange(scenarioState('store.choose@later'));
+      runtimeStore.update((s) => ({ ...s, onboardingReturnTab: 'credentials' }));
+      vi.spyOn(apiClient, 'stepOnboarding').mockResolvedValueOnce(scenarioState('settings.choose'));
+
+      render(OnboardingView);
+      await fireEvent.click(await screen.findByRole('button', { name: 'Back to the settings' }));
+
+      await waitFor(() => expect(get(runtimeStore).currentRoute).toBe('settings'));
+      expect(get(runtimeStore).objectTab).toBe('credentials');
+      expect(get(runtimeStore).onboardingReturnTab ?? null).toBeNull();
+    });
+
     it('draws the Back of a providers Change, and it returns to the settings', async () => {
-      arrange(scenarioState('providers.reconfigure'));
+      arrange(scenarioState('providers.select@later'));
       const stepSpy = vi
         .spyOn(apiClient, 'stepOnboarding')
         .mockResolvedValueOnce(scenarioState('settings.choose'));
@@ -1795,14 +1844,16 @@ describe('OnboardingView against the mock runtime states', () => {
 
     it('sets the way back of a store Change into the row of its act (WR2-350)', async () => {
       arrange(
-        onboardingState({
-          state: 'store.reconfigure',
-          stores: [{ kind: 'file', name: 'File store', available: true, recommended: true }],
-          links: {
-            set: { href: '/api/v1/onboarding/store/set', next: 'settings.choose' },
-            back: { href: '/api/v1/onboarding/store/back', next: 'settings.choose' },
-          },
-        } as Partial<OnboardingState>),
+        onSetUpMachine(
+          onboardingState({
+            state: 'store.choose',
+            stores: [{ kind: 'file', name: 'File store', available: true, recommended: true }],
+            links: {
+              set: { href: '/api/v1/onboarding/store/set', next: 'settings.choose' },
+              back: { href: '/api/v1/onboarding/store/back', next: 'settings.choose' },
+            },
+          } as Partial<OnboardingState>),
+        ),
       );
 
       render(OnboardingView);
@@ -1815,20 +1866,22 @@ describe('OnboardingView against the mock runtime states', () => {
 
     it('records the store a Change picks through its set, and draws its Back', async () => {
       arrange(
-        onboardingState({
-          state: 'store.reconfigure',
-          summary: 'The credential store runs again with the recorded values',
-          aspect: 'store',
-          current: 'os',
-          stores: [
-            { kind: 'os', name: 'macOS Keychain', available: true, recommended: true },
-            { kind: 'file', name: 'Files in ~/.plan-marshall-mcp/credentials/', available: true },
-          ],
-          links: {
-            back: { href: '/api/v1/onboarding/settings', next: 'settings.choose' },
-            set: { href: '/api/v1/onboarding/store/set', next: 'settings.store-credential' },
-          },
-        }),
+        onSetUpMachine(
+          onboardingState({
+            state: 'store.choose',
+            summary: 'The credential store runs again with the recorded values',
+            aspect: 'store',
+            current: 'os',
+            stores: [
+              { kind: 'os', name: 'macOS Keychain', available: true, recommended: true },
+              { kind: 'file', name: 'Files in ~/.plan-marshall-mcp/credentials/', available: true },
+            ],
+            links: {
+              back: { href: '/api/v1/onboarding/settings', next: 'settings.choose' },
+              set: { href: '/api/v1/onboarding/store/set', next: 'settings.store-credential' },
+            },
+          }),
+        ),
       );
       const stepSpy = vi
         .spyOn(apiClient, 'stepOnboarding')
@@ -1846,20 +1899,22 @@ describe('OnboardingView against the mock runtime states', () => {
 
     it('draws the Back of a store Change that still carries the store rows', async () => {
       arrange(
-        onboardingState({
-          state: 'store.reconfigure',
-          summary: 'The credential store runs again with the recorded values',
-          aspect: 'store',
-          current: 'os',
-          stores: [
-            { kind: 'os', name: 'macOS Keychain', available: true, recommended: true },
-            { kind: 'file', name: 'Files in ~/.plan-marshall-mcp/credentials/', available: true },
-          ],
-          links: {
-            back: { href: '/api/v1/onboarding/settings', next: 'settings.choose' },
-            set: { href: '/api/v1/onboarding/store/set', next: 'settings.store-credential' },
-          },
-        }),
+        onSetUpMachine(
+          onboardingState({
+            state: 'store.choose',
+            summary: 'The credential store runs again with the recorded values',
+            aspect: 'store',
+            current: 'os',
+            stores: [
+              { kind: 'os', name: 'macOS Keychain', available: true, recommended: true },
+              { kind: 'file', name: 'Files in ~/.plan-marshall-mcp/credentials/', available: true },
+            ],
+            links: {
+              back: { href: '/api/v1/onboarding/settings', next: 'settings.choose' },
+              set: { href: '/api/v1/onboarding/store/set', next: 'settings.store-credential' },
+            },
+          }),
+        ),
       );
       const stepSpy = vi
         .spyOn(apiClient, 'stepOnboarding')
@@ -1885,7 +1940,7 @@ describe('OnboardingView against the mock runtime states', () => {
           change: { href: '/api/v1/onboarding/auto/result/change', next: 'auto.result' },
           'change:language': {
             href: '/api/v1/onboarding/settings/reconfigure/language',
-            next: 'language.reconfigure',
+            next: 'language.choose',
           },
           done: { href: '/api/v1/onboarding/auto/result/done', next: 'onboard.completed' },
         },
@@ -1911,7 +1966,7 @@ describe('OnboardingView against the mock runtime states', () => {
         links: {
           'change:language': {
             href: '/api/v1/onboarding/settings/reconfigure/language',
-            next: 'language.reconfigure',
+            next: 'language.choose',
           },
           'change:foo': { href: '/api/v1/onboarding/auto/result/change', next: 'auto.result' },
           done: { href: '/api/v1/onboarding/auto/result/done', next: 'onboard.completed' },
@@ -2758,15 +2813,17 @@ describe('store.choose protection lines per option (D9)', () => {
     expect(stepSpy).not.toHaveBeenCalled();
   });
 
-  it('shows the recorded store, and no act on a choice that is not there, when store.reconfigure carries no stores array (WR2-019)', async () => {
+  it('shows the recorded store, and no act on a choice that is not there, when a later run of the store carries no stores array (WR2-019)', async () => {
     arrange(
-      onboardingState({
-        state: 'store.reconfigure',
-        summary: 'Where should this machine keep its tokens?',
-        current: 'keychain',
-        links: { os: { href: '/api/v1/onboarding/store/record', next: 'auto.result' } },
-        operator: { links: [{ id: 'os', preselected: true }] },
-      } as Partial<OnboardingState>),
+      onSetUpMachine(
+        onboardingState({
+          state: 'store.choose',
+          summary: 'Where should this machine keep its tokens?',
+          current: 'keychain',
+          links: { os: { href: '/api/v1/onboarding/store/record', next: 'auto.result' } },
+          operator: { links: [{ id: 'os', preselected: true }] },
+        } as Partial<OnboardingState>),
+      ),
     );
     const stepSpy = vi
       .spyOn(apiClient, 'stepOnboarding')
@@ -3237,7 +3294,7 @@ describe('one heading order for both clients (D2)', () => {
       summary: 'English summary',
       title: 'Die Prüfung der Provider ist fertig',
     },
-    { state: 'catalogue.advise', summary: 'English summary', title: 'Der steward berät' },
+    { state: 'catalogue.advise', summary: 'English summary', title: 'Der Steward berät' },
   ];
 
   beforeEach(() => {

@@ -7,7 +7,7 @@
   import StateHeading from './StateHeading.svelte';
 
   /**
-   * How plans run on this machine (`defaults.review`, `defaults.reconfigure`).
+   * How plans run on this machine (`defaults.review`, in the first run and in a later one).
    *
    * Per axis the screen shows the axis' name, one sentence of what it means, and its variants with
    * plain names and a few words each; a variant the machine cannot run is greyed with its reason.
@@ -144,11 +144,9 @@
     variants: POSTURE,
   };
 
-  /** The states of the later run from the machine settings, which alone carry the posture. */
-  const LATER_RUN_STATES = new Set(['defaults.reconfigure']);
-
   const stateId = $derived(view.state?.state ?? '');
-  const laterRun = $derived(LATER_RUN_STATES.has(stateId));
+  /** A later run from the machine settings, which alone carries the posture. */
+  const laterRun = $derived(view.laterRun);
   const axes = $derived(laterRun ? [...FIRST_RUN_AXES, POSTURE_AXIS] : FIRST_RUN_AXES);
   const unavailable = $derived(view.arrayField<Unavailable>('unavailable'));
 

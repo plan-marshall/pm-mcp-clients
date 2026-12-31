@@ -1,16 +1,16 @@
 <script lang="ts">
   import HarnessChoice from '../../components/HarnessChoice.svelte';
   import { t } from '../../i18n';
+  import { openMachineAspect } from '../../stores/runtime';
   import { dropHarnessAddDraft } from './harnessAdd';
   import LaterRunUnread from './LaterRunUnread.svelte';
-  import { isLaterRunState } from './laterRun';
   import ScreenBack from './ScreenBack.svelte';
   import { ownActOf, ownActReasonKey, type ScreenProps } from './screens';
   import StateHeading from './StateHeading.svelte';
 
   /**
    * The harness choice screen (`harness.choose`, its not-logged-in and all-failed variants, and
-   * `harness.reconfigure`): every found harness with what it reports of its tokens.
+   * a later run's `harness.choose`): every found harness with what it reports of its tokens.
    *
    * A later run offers `back` beside its `set`, so the screen draws that one link the choice itself
    * does not take: leaving the later run returns to the settings, as the design states. Where the
@@ -23,9 +23,16 @@
   // forgotten, so the form opens the next time with what the state proposes.
   dropHarnessAddDraft();
 
-  /** A later run that serves no harness: the recorded ones did not arrive, so nothing is chosen. */
+  /**
+   * A later run whose recorded harnesses did not arrive: it serves no harness, or no row that says
+   * it is enrolled. Nothing is chosen then: a choice drawn from such rows would propose none of
+   * the enrolled harnesses, and recording it would remove them all.
+   */
   const noChoice = $derived(
-    isLaterRunState(view.state) && view.arrayField('harnesses').length === 0,
+    view.laterRun &&
+      !view
+        .arrayField('harnesses')
+        .some((row) => (row as { enrolled?: unknown } | null)?.enrolled === true),
   );
 
   const lookAgain = $derived(view.linkBy('recheck'));
@@ -45,6 +52,8 @@
     <HarnessChoice
       harnesses={view.arrayField('harnesses')}
       busy={view.busy}
+      laterRun={view.laterRun}
+      onReassign={() => void openMachineAspect('roles')}
       notOffered={notOffered ? $t(notOffered) : undefined}
       onLookAgain={lookAgain ? () => view.onLink(lookAgain.id) : undefined}
       onAdd={add ? () => view.onLink(add.id) : undefined}

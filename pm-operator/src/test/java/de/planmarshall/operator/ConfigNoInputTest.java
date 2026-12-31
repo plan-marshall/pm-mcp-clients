@@ -56,13 +56,14 @@ class ConfigNoInputTest {
     private static final String MACHINE_SETTINGS = "/api/v1/machine/settings";
     private static final String ONBOARDING_STATE = "/api/v1/onboarding/state";
     private static final String ONBOARDING_STEP = "/api/v1/onboarding/step";
+    private static final String CONSENT = "/api/v1/machine/consents/con-scan";
     private static final String SETTINGS = """
                         {"revision":%d,
                          "aspects":[{"aspect":"language","step":1,"summary":"Deutsch, models English"}],
                          "language_interface":"en","language_model":"en","documents_mode":"ask",
                          "cleanup_durations":{"plans_after_days":30,"epics_after_days":30,"logs_after_days":30,"reports_after_days":30,"unenrolled_after_days":30,"remind_after_days":3},
                          "plan_defaults":{"landing":"landing.pull-request","method":"method.test-first","asking":"ask.key-points"},
-                         "consents":[{"kind":"scan_harnesses","status":"remembered","remember":true,"channel":"terminal"}],
+                         "consents":[{"consent_id":"con-scan","kind":"scan_harnesses","status":"remembered","remember":true,"channel":"terminal"}],
                          "credentials":[]}
                         """;
     private static final String APPLIED = "{\"applied\":true,\"conflict\":false,\"revision\":%d}";
@@ -101,7 +102,11 @@ class ConfigNoInputTest {
     /** Serves the machine settings and answers each write with the next of the given bodies, the last one repeated. */
     private void machineSettings(String... answers) throws IOException {
         fixture.start((request, response) -> {
-            if (!MACHINE_SETTINGS.equals(request.target())) {
+            if (CONSENT.equals(request.target()) && "DELETE".equals(request.method())) {
+                // A consent is withdrawn by its id, in a route of its own.
+                writes.add(request.target());
+                response.json(200, answers[answers.length - 1]);
+            } else if (!MACHINE_SETTINGS.equals(request.target())) {
                 response.send(404, null, "");
             } else if ("GET".equals(request.method())) {
                 response.json(200, settings);
@@ -273,13 +278,13 @@ class ConfigNoInputTest {
 
     @ParameterizedTest(name = "config {0} --no-input")
     @CsvSource(delimiter = ';', textBlock = """
-                        language      ; language.reconfigure  ; interface,model                                   ; --interface|--model|--yes
-                        harnesses     ; harness.reconfigure   ; add,remove,default,harnesses                      ; --add|--remove|--default|--yes
-                        models        ; catalogue.reconfigure ; allow,models,harnesses,default                    ; --allow|--yes
-                        roles         ; roles.reconfigure     ; set,reset,reset_all,defaults,models,harnesses,roles ; --set|--reset|--reset-all|--defaults|--yes
-                        credentials   ; store.reconfigure     ; current,stores                                    ; --store|--yes
-                        providers     ; providers.reconfigure ; verify,use,without,providers                      ; --verify|--use|--without|--yes
-                        plan-defaults ; defaults.reconfigure  ; landing,method,asking,posture                     ; --landing|--method|--asking|--posture|--yes
+                        language      ; language.choose       ; interface,model                                   ; --interface|--model|--yes
+                        harnesses     ; harness.choose        ; add,remove,default,harnesses                      ; --add|--remove|--default|--yes
+                        models        ; catalogue.select      ; allow,models,harnesses,default                    ; --allow|--yes
+                        roles         ; roles.review          ; set,reset,reset_all,defaults,models,harnesses,roles ; --set|--reset|--reset-all|--defaults|--yes
+                        credentials   ; store.choose          ; current,stores                                    ; --store|--yes
+                        providers     ; providers.select      ; verify,use,without,providers                      ; --verify|--use|--without|--yes
+                        plan-defaults ; defaults.review       ; landing,method,asking,posture                     ; --landing|--method|--asking|--posture|--yes
                         """)
     @DisplayName("an aspect stops at its own state and names the options of its verb that answer it, --yes only where the verb has it")
     void aspectNamesTheOptionsItsVerbTakes(String aspect, String state, String fields, String options) throws Exception {

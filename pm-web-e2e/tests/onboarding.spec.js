@@ -69,7 +69,9 @@ test.describe('Onboarding route (UC-ONB-1..10)', () => {
   test('walks from the mode choice into the language step', async ({ page }) => {
     await page.getByRole('button', { name: /Begin with step 1/i }).click();
 
-    await expect(page.getByRole('heading', { name: 'Choose the language of the models' })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Choose the language of the models' }),
+    ).toBeVisible();
     await expect(page.getByTestId('language-screen')).toBeVisible();
   });
 
@@ -261,6 +263,45 @@ test.describe('The cut-back onboarding states (D1, D2)', () => {
     // Its answer is the automatic run's result again.
     await expect(page.getByTestId('auto-result')).toBeVisible();
   });
+
+  test('records the language of a Change of the result on a page that was loaded again', async ({
+    page,
+    request,
+  }) => {
+    await openOnboarding(page, request);
+    // The result is reached by the client's own steps: a jump of the mock would seed it anew.
+    await page.getByRole('button', { name: /Decide everything for me/i }).click();
+    await page.getByTestId('consent-accept').click();
+    // The mock announces no end of the run: the page reads the result once the mock stands in it.
+    await expect
+      .poll(async () => (await (await request.get(`${MOCK_RUNTIME_URL}/mock/state`)).json()).state)
+      .toBe('auto.result');
+    await page.reload();
+    await expect(page.getByTestId('auto-result')).toBeVisible();
+    await page.getByTestId('auto-result-change-language').click();
+    await expect(page.getByTestId('language-screen')).toBeVisible();
+
+    // The machine is not set up before the result is accepted, and the page forgets that it
+    // opened the Change: the state alone says that the aspect runs again.
+    await page.reload();
+    await expect(page.getByTestId('language-screen')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Back to the settings' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Change the languages again' })).toBeVisible();
+    await page.getByTestId('language-terminal-other').click();
+    const german = page.locator('input[name="interface-language"][value="de"]');
+    await expect(german).not.toBeChecked();
+    await german.check();
+    await page.getByTestId('language-record').click();
+
+    // The Change returns to the result, and the settings name the language it recorded.
+    await expect(page.getByTestId('auto-result')).toBeVisible();
+    await page.getByRole('button', { name: 'Finish' }).click();
+    await expect(page.getByTestId('nav-rail')).toBeVisible();
+    await page.goto('/settings');
+    await expect(
+      page.getByTestId('aspect-list').locator('[data-aspect="language"] .aspect-row__summary'),
+    ).toContainText('Deutsch');
+  });
 });
 
 test.describe('Project onboarding step line and page edges (VA-29)', () => {
@@ -352,7 +393,7 @@ test.describe('The Change round trips of the harness and the store (D2)', () => 
     await openResult(page, request);
 
     await page.getByTestId('auto-result-change-harness').click();
-    // The reconfigure consent's catalogue title needs no fact and is usable, so it is the heading;
+    // The title of the later run's consent needs no fact and is usable, so it is the heading;
     // the summary equals it and is suppressed.
     await expect(
       page.getByRole('heading', { name: 'Look for harnesses on this machine again?' }),
@@ -364,7 +405,7 @@ test.describe('The Change round trips of the harness and the store (D2)', () => 
     await expect(page.getByTestId('auto-result')).toBeVisible();
   });
 
-  test('returns from a declined harness Change to its reconfigure state', async ({
+  test('returns from a declined harness Change to the choice of its later run', async ({
     page,
     request,
   }) => {
@@ -374,7 +415,8 @@ test.describe('The Change round trips of the harness and the store (D2)', () => 
     await page.getByRole('button', { name: 'Not now' }).click();
 
     await expect(page.getByTestId('harness-choose-screen')).toBeVisible();
-    await expect.poll(() => mockState(request)).toBe('harness.reconfigure');
+    // The mock keys the later run's form of the state with a mark and serves it as `harness.choose`.
+    await expect.poll(() => mockState(request)).toBe('harness.choose@later');
   });
 
   test('leaves a harness Change by Back to the settings state the scenario names', async ({
@@ -493,6 +535,119 @@ test.describe('The one settings view', () => {
     // The screen is the aspect's own, with the way back to the settings beside its act.
     await expect(page.getByTestId('language-screen')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Back to the settings' })).toBeVisible();
+  });
+
+  test('walks a later run of the harnesses in the states of the first run (PLAN-UI3-27)', async ({
+    page,
+    request,
+  }) => {
+    await openOnboarding(page, request, 'entry-device-lifecycle');
+    const moved = await request.post(`${MOCK_RUNTIME_URL}/mock/goto/settings.choose`);
+    expect(moved.ok()).toBeTruthy();
+    await page.goto('/settings');
+    await expect(page.getByTestId('aspect-list')).toBeVisible();
+
+    await page.getByTestId('change-aspect-harness').click();
+
+    // The consent of the scan is the state of the first run, under the title of a later one.
+    await expect(
+      page.getByRole('heading', { name: 'Look for harnesses on this machine again?' }),
+    ).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Back to the settings' })).toBeVisible();
+    await page.getByRole('button', { name: 'Look for harnesses' }).click();
+
+    // The choice starts from what is enrolled: a harness found since is offered, not taken.
+    await expect(page.getByTestId('harness-choose-screen')).toBeVisible();
+    await expect(page.getByTestId('harness-toggle-claude')).toBeChecked();
+    await expect(page.getByTestId('harness-toggle-opencode')).toBeChecked();
+    await expect(page.getByTestId('harness-toggle-codex')).not.toBeChecked();
+    await expect(page.getByTestId('harness-new-codex')).toHaveText('new since the last run');
+    await expect(page.getByTestId('harness-locked-claude')).toHaveText(
+      'the default; choose another default first',
+    );
+
+    await page.getByTestId('harness-check').click();
+
+    // Its act returns to the settings, and the runtime stands in their own state.
+    await expect(page).toHaveURL(/\/settings/);
+    await expect(page.getByTestId('settings-view')).toBeVisible();
+    await expect
+      .poll(async () => (await (await request.get(`${MOCK_RUNTIME_URL}/mock/state`)).json()).state)
+      .toBe('settings.choose');
+  });
+
+  test('takes a provider out in a later run, and the settings no longer name it (PLAN-UI3-27)', async ({
+    page,
+    request,
+  }) => {
+    await openOnboarding(page, request, 'entry-device-lifecycle');
+    const moved = await request.post(`${MOCK_RUNTIME_URL}/mock/goto/settings.choose`);
+    expect(moved.ok()).toBeTruthy();
+    // The providers stand with the credentials, and the later run returns to that tab.
+    await page.goto('/settings?tab=credentials');
+    await expect(page.locator('[data-aspect="providers"]')).toContainText('GitHub');
+
+    await page.getByTestId('change-aspect-providers').click();
+    await expect(page.getByTestId('provider-toggle-github')).toBeChecked();
+    await page.getByTestId('provider-toggle-sonar').check();
+    await page.getByTestId('provider-toggle-github').uncheck();
+    await page.getByTestId('providers-record').click();
+
+    await expect(page).toHaveURL(/\/settings\?tab=credentials$/);
+    const providers = page.locator('[data-aspect="providers"]');
+    await expect(providers).toContainText('SonarCloud');
+    await expect(providers).not.toContainText('GitHub');
+  });
+
+  test('withdraws the consent of one project and keeps the other project’s (PLAN-UI3-27)', async ({
+    page,
+    request,
+  }) => {
+    await openOnboarding(page, request, 'fully-onboarded');
+    await page.goto('/settings');
+    await page.getByRole('tab', { name: 'Consents' }).click();
+
+    const core = page.locator('li[data-consent-row="inspect_checkout|pm-mcp-core"]');
+    const clients = page.locator('li[data-consent-row="inspect_checkout|pm-mcp-clients"]');
+    await core.getByTestId('withdraw-inspect_checkout').click();
+    await core.getByTestId('withdraw-confirm-inspect_checkout').click();
+
+    await expect(core).toContainText('Withdrawn: you will be asked again next time.');
+    await expect(clients.getByTestId('withdraw-inspect_checkout')).toBeVisible();
+
+    // The mock holds the same: read anew, the one record is gone and the other stands.
+    await page.reload();
+    await expect(clients.getByTestId('withdraw-inspect_checkout')).toBeVisible();
+    await expect(core).toHaveCount(0);
+  });
+
+  test('follows a device paired elsewhere and the listener turned off elsewhere (PLAN-UI3-27)', async ({
+    page,
+    request,
+  }) => {
+    await openOnboarding(page, request, 'fully-onboarded');
+    await page.goto('/settings');
+    await page.getByRole('tab', { name: 'Access' }).click();
+    await expect(page.getByTestId('listener-status')).toBeVisible();
+
+    const paired = await request.post(`${MOCK_RUNTIME_URL}/mock/broadcast`, {
+      data: {
+        event: 'device.paired',
+        data: { device_id: 'dev-e2e-27', label: 'Firefox on Tablet', paired_from: '192.0.2.27' },
+      },
+    });
+    expect(paired.ok()).toBeTruthy();
+    await expect(page.getByTestId('device-row-dev-e2e-27')).toContainText('Firefox on Tablet');
+
+    const closed = await request.post(`${MOCK_RUNTIME_URL}/mock/broadcast`, {
+      data: {
+        event: 'listener.changed',
+        data: { listener: 'lan', state: 'closed', port: Number(new URL(MOCK_RUNTIME_URL).port) },
+      },
+    });
+    expect(closed.ok()).toBeTruthy();
+    await expect(page.getByTestId('listener-status')).toHaveText('Network listener: off.');
+    await expect(page.getByTestId('listener-off-button')).toHaveCount(0);
   });
 
   test('returns from the settings to the route it was opened from', async ({ page, request }) => {
