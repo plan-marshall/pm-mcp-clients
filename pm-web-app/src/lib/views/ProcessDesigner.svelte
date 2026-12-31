@@ -67,6 +67,7 @@
   import { displayPruneReason } from '../display';
   import {
     caretAfterStamp,
+    hasSignature,
     editFrontmatter,
     parseUnit,
     touchFrontmatter,
@@ -188,12 +189,12 @@
   let projectsKnown = $state(false);
   /** Whether the latest read of the projects failed, so the choice of the scope may be incomplete. */
   let projectsUnread = $state(false);
-  /** How many loads of a scope run. */
-  let loadsRunning = $state(0);
+  /** The generation of the load that was started last, while it runs; an older one counts no more. */
+  let runningLoad = $state<number | null>(null);
   /** Whether the units of a scope were read once. */
   let unitsRead = $state(false);
   /** Whether the first read still runs: nothing is known yet, so a skeleton stands in its place. */
-  let isFirstRead = $derived(!unitsRead && loadsRunning > 0);
+  let isFirstRead = $derived(!unitsRead && runningLoad !== null);
   /** The project whose composed process the band shows while the unit is checked at machine scope. */
   let previewProject = $state<string | null>(null);
   /** The composed process of the chosen project, as the runtime composed it for that project. */
@@ -983,7 +984,7 @@
   /** Refreshes the open scope's data without touching the editor's draft or selection. */
   async function fetchAll(): Promise<boolean> {
     const generation = ++loadGeneration;
-    loadsRunning += 1;
+    runningLoad = generation;
     try {
       return await fetchAllData(projectId, generation);
     } catch (err: unknown) {
@@ -991,7 +992,7 @@
       if (generation !== loadGeneration) return false;
       throw err;
     } finally {
-      loadsRunning -= 1;
+      if (runningLoad === generation) runningLoad = null;
     }
   }
 
@@ -1019,7 +1020,7 @@
     const previousUnits = units;
     const previousCatalogue = catalogue;
     const previousSelectedBlock = selectedBlock;
-    loadsRunning += 1;
+    runningLoad = generation;
     try {
       const current = await fetchAllData(requestedProject, generation);
       if (!current) return false;
@@ -1102,7 +1103,7 @@
       noticeNeutral = false;
       return false;
     } finally {
-      loadsRunning -= 1;
+      if (runningLoad === generation) runningLoad = null;
     }
   }
 
@@ -1358,6 +1359,7 @@
     touched = true;
     const parsed = parseUnit(text);
     if (!parsed.hasFrontmatter) return;
+    const signed = hasSignature(text);
     text = touchFrontmatter(
       text,
       new Date().toISOString().slice(0, 10),
@@ -1370,7 +1372,7 @@
         }
       });
     }
-    if (parsed.fields.signature) signatureDropped = true;
+    if (signed) signatureDropped = true;
   }
 
   /**

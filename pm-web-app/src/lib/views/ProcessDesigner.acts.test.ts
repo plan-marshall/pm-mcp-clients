@@ -1668,6 +1668,33 @@ describe('ProcessDesigner: the first change of a text (WC-038, WC-196)', () => {
     expect(screen.queryByText(unreadUnits)).toBeNull();
   });
 
+  it('ends the skeleton when the read asked for last fails, while an older one still runs', async () => {
+    holdTheFirstRead();
+    const { rerender } = render(ProcessDesigner, { props: { projectId: 'api-sheriff' } });
+    await tick();
+    const fail = failTheNextReadLater();
+    await rerender({ projectId: 'pm-mcp-clients' });
+    const list = screen.getByTestId('units-list');
+    expect(within(list).getByTestId('skeleton')).toBeInTheDocument();
+
+    fail();
+
+    await screen.findByText(unreadUnits);
+    await waitFor(() => expect(within(list).queryByTestId('skeleton')).toBeNull());
+    expect(within(list).getByTestId('unit-group-recipe')).toBeInTheDocument();
+  });
+
+  it('says that a signature on an indented line was removed', async () => {
+    render(ProcessDesigner);
+    await opened();
+    await openPasted(finalizeText.replace('---\nstate', 'signature:\n  sha256:abc\n---\nstate'));
+
+    const editor = await typeBefore('X', 'finalize.archive-plan');
+
+    expect(editor.value).not.toContain('sha256:abc');
+    expect(screen.getByText(/signature was removed/i)).toBeInTheDocument();
+  });
+
   it('stands on the second project where the first read was left for it and it failed', async () => {
     holdTheFirstRead();
     const { rerender } = render(ProcessDesigner, { props: { projectId: 'api-sheriff' } });

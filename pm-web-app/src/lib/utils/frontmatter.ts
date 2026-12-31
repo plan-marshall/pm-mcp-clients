@@ -292,9 +292,30 @@ function linesOf(block: string[], index: number): number {
 }
 
 /**
+ * @param unit a parsed unit
+ * @returns where in the unit's frontmatter block its signature stands and how many lines it takes,
+ *   the indented ones below it included, or null where there is none; a value may stand on such a
+ *   line alone, and a line without any value is no signature
+ */
+function signatureLines(unit: ParsedUnit): { index: number; count: number } | null {
+  const block = unit.rawBlock ?? [];
+  const index = scalarLine(block, 'signature');
+  if (index < 0) return null;
+  const count = linesOf(block, index);
+  return unit.fields.signature || count > 1 ? { index, count } : null;
+}
+
+/**
+ * @param text a unit's text
+ * @returns whether the text carries a signature
+ */
+export function hasSignature(text: string): boolean {
+  return signatureLines(parseUnit(text)) !== null;
+}
+
+/**
  * Replaces a scalar field's line. An indented line below it is not part of the value the panel
- * read, so it stays in the text: whether it may stand there is a finding of the validation. A
- * signature is dropped with such lines, which would else belong to the line above it.
+ * read, so it stays in the text: whether it may stand there is a finding of the validation.
  *
  * @param block the frontmatter body, without delimiters
  * @param key the field's wire key
@@ -304,10 +325,6 @@ function writeScalar(block: string[], key: string, value: string): void {
   const index = scalarLine(block, key);
   if (index === -1) {
     if (value.length > 0) block.push(`${key}: ${value}`);
-    return;
-  }
-  if (value.length === 0 && key === 'signature') {
-    block.splice(index, linesOf(block, index));
     return;
   }
   block[index] = value.length > 0 ? `${key}: ${value}` : `${key}:`;
@@ -426,10 +443,18 @@ export function editFrontmatter(
  * @returns the unit's text with the fields set
  */
 export function touchFrontmatter(text: string, modified: string, release: string): string {
-  return editFrontmatter(text, (fields) => {
+  const unit = parseUnit(text);
+  const signature = signatureLines(unit);
+  const unsigned =
+    signature && unit.rawBlock
+      ? serialiseUnit({
+          ...unit,
+          rawBlock: unit.rawBlock.toSpliced(signature.index, signature.count),
+        })
+      : text;
+  return editFrontmatter(unsigned, (fields) => {
     fields.modified = modified;
     fields.release = release;
-    fields.signature = '';
   });
 }
 
@@ -451,12 +476,10 @@ export function caretAfterStamp(before: string, after: string, offset: number): 
   const above = before.slice(0, offset).split('\n');
   let line = above.length - 1;
   let column = above[line].length;
-  if (unit.fields.signature && !parseUnit(after).fields.signature) {
-    const block = unit.rawBlock ?? [];
-    const index = scalarLine(block, 'signature');
-    const signatureLine = 1 + unit.preface.length + index;
-    const dropped = linesOf(block, index);
-    if (line >= signatureLine + dropped) line -= dropped;
+  const signature = signatureLines(unit);
+  if (signature && !hasSignature(after)) {
+    const signatureLine = 1 + unit.preface.length + signature.index;
+    if (line >= signatureLine + signature.count) line -= signature.count;
     else if (line >= signatureLine) {
       line = signatureLine;
       column = 0;

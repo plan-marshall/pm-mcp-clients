@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   caretAfterStamp,
   editFrontmatter,
+  hasSignature,
   parseUnit,
   serialiseUnit,
   touchFrontmatter,
@@ -196,7 +197,8 @@ describe('frontmatter', () => {
   });
 
   it('replaces a description with the lines behind a blank one', () => {
-    const text = 'workflow u version 1 format 1\n---\nname: U\nexit merged\n  A\n\n  B\nrelease: 1\n---\n';
+    const text =
+      'workflow u version 1 format 1\n---\nname: U\nexit merged\n  A\n\n  B\nrelease: 1\n---\n';
 
     const edited = editFrontmatter(text, (fields) => {
       fields.exits[0]!.description = `${fields.exits[0]!.description}!`;
@@ -204,6 +206,26 @@ describe('frontmatter', () => {
 
     expect(edited.match(/^ {2}B/gm)).toHaveLength(1);
     expect(edited).toContain('  B!');
+  });
+
+  it('drops a signature whose value stands on the indented line below, and moves the caret with it', () => {
+    const folded = unit.replace('signature: sha256:abc', 'signature:\n  sha256:abc');
+
+    const touched = touchFrontmatter(folded, '2026-10-21', '0.9.0');
+
+    expect(hasSignature(folded)).toBe(true);
+    expect(touched).not.toContain('signature:');
+    expect(touched).not.toContain('sha256:abc');
+    const caret = caretAfterStamp(folded, touched, folded.indexOf('custom: kept'));
+    expect(touched.slice(caret).split('\n', 1)[0]).toBe('custom: kept');
+  });
+
+  it('takes a signature line without a value for no signature', () => {
+    const empty = unit.replace('signature: sha256:abc', 'signature:');
+
+    expect(hasSignature(empty)).toBe(false);
+    expect(hasSignature(unit)).toBe(true);
+    expect(touchFrontmatter(empty, '2026-10-21', '0.9.0')).toContain('\nsignature:\n');
   });
 
   it('drops a signature with its second line, which would become an exit’s description', () => {
