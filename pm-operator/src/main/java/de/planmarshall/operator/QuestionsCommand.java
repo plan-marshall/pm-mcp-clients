@@ -132,13 +132,18 @@ public final class QuestionsCommand implements Callable<Integer> {
                         String locale) {
         int id = 0;
         int scope = 0;
+        int rest = 0;
         for (var item : list) {
             if (item instanceof Map<?, ?> q) {
                 id = Math.max(id, AsciiOutput.cells(out, addressOf(q, addresses)));
                 scope = Math.max(scope, AsciiOutput.cells(out, scopeOf(q, locale)));
+                rest = Math.max(rest, AsciiOutput.cells(out, restOf(q, locale)));
             }
         }
-        return new Columns(out, id, scope);
+        // The scope gives way to what stands behind it: a longer name takes its own row past the
+        // width, never the rows of the others.
+        int given = Math.max(0, AsciiOutput.room(out) - 2 - id - 2 - 2 - rest);
+        return new Columns(out, id, Math.min(scope, given));
     }
 
     private static void printQuestionItem(PrintWriter out, Object item, @Nullable List<DecisionAddress> addresses,
@@ -152,7 +157,11 @@ public final class QuestionsCommand implements Callable<Integer> {
         var title = titleOf(q);
         var waitingStr = waitingSince(q, locale, clock);
         if (isWaiver(q, text(q.get("id")))) {
-            printWaiver(out, q, locale, columns.row(id, scope, ""), columns.below(quoted(title, waitingStr)));
+            out.println(columns.row(id, scope, gateOf(q, locale)));
+            var below = columns.below(quoted(title, waitingStr));
+            if (!below.isBlank()) {
+                out.println(below);
+            }
         } else {
             printDecision(out, q, locale, new Shown(id, scope, title, waitingStr), columns);
         }
@@ -166,23 +175,23 @@ public final class QuestionsCommand implements Callable<Integer> {
         return title.isEmpty() ? "" : "\"" + title + "\"" + waiting;
     }
 
-    private static void printWaiver(PrintWriter out, Map<?, ?> q, String locale, String rowStart, String below) {
+    /** What stands behind the scope: a waiver's gate, or a decision's phase, what it blocks and its reversibility. */
+    private static String restOf(Map<?, ?> q, String locale) {
+        return isWaiver(q, text(q.get("id"))) ? gateOf(q, locale) : metaOf(q, locale);
+    }
+
+    private static String gateOf(Map<?, ?> q, String locale) {
         var gate = q.get("waiver_gate");
         if (gate == null) {
             gate = q.get("gate");
         }
-        var gateFallback = MessageCatalogue.format(locale, "operator.questions.gate_fallback", Map.of());
         var gateStr = gate != null
                             ? Display.gate(locale, OutputSafety.stripControlSequences(gate.toString()))
-                            : gateFallback;
-        var waiverPrefix = MessageCatalogue.format(locale, "operator.questions.waiver_prefix", Map.of());
-        out.println(rowStart + waiverPrefix + " " + gateStr);
-        if (!below.isBlank()) {
-            out.println(below);
-        }
+                            : MessageCatalogue.format(locale, "operator.questions.gate_fallback", Map.of());
+        return MessageCatalogue.format(locale, "operator.questions.waiver_prefix", Map.of()) + " " + gateStr;
     }
 
-    private static void printDecision(PrintWriter out, Map<?, ?> q, String locale, Shown shown, Columns columns) {
+    private static String metaOf(Map<?, ?> q, String locale) {
         var phase = q.get("asking_phase");
         if (phase == null) {
             phase = q.get("phase");
@@ -202,7 +211,11 @@ public final class QuestionsCommand implements Callable<Integer> {
 
         var metaParts = List.of(phaseStr, blocksWord, revWord).stream()
                             .filter(s -> s != null && !s.isBlank()).toList();
-        out.println(columns.row(shown.id(), shown.scope(), String.join(Glyphs.SEP, metaParts)).stripTrailing());
+        return String.join(Glyphs.SEP, metaParts);
+    }
+
+    private static void printDecision(PrintWriter out, Map<?, ?> q, String locale, Shown shown, Columns columns) {
+        out.println(columns.row(shown.id(), shown.scope(), metaOf(q, locale)).stripTrailing());
         var recommendation = ConsoleNotice.reversibleRecommendation(JsonTree.asObject(q));
         if (recommendation == null) {
             out.println(columns.below("\"" + shown.title() + "\"" + shown.waiting()));

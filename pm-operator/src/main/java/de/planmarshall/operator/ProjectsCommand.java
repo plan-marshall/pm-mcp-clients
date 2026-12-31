@@ -52,6 +52,9 @@ public final class ProjectsCommand implements Callable<Integer> {
 
     private static final String KEY_COUNT = "count";
 
+    /** The cells of the name column of the printed list. */
+    private static final int NAME_COLUMN = 18;
+
     private final OperatorContext context;
 
     @Spec
@@ -345,7 +348,7 @@ public final class ProjectsCommand implements Callable<Integer> {
         };
 
         var sb = new StringBuilder();
-        sb.append("  ").append(identity).append(favourite).append(String.format("%-18s", name)).append("   ")
+        sb.append("  ").append(identity).append(favourite).append(AsciiOutput.pad(out, name, NAME_COLUMN)).append("   ")
                             .append(readiness);
 
         if (project.needsOperatorCount() > 0) {
