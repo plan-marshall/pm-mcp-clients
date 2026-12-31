@@ -87,8 +87,7 @@ class SystemScenarioTest {
 
             assertNotNull(snapshot.jobs());
             assertEquals(3, JsonTree.integer(snapshot.jobs(), "locks_held"));
-            // The locks with what holds each: a member only this mock serves, so the web app can
-            // show the list the design asks for (system.adoc, Jobs and Locks).
+            // Each lock names what holds it. Only this mock serves the list, for the web app.
             var locks = (List<?>) snapshot.jobs().get("locks");
             assertEquals(3, locks.size());
             assertEquals(Map.of("kind", "plan", "title", "fix-relay", "project", "pm-mcp-clients", "since", "today 13:58"),
@@ -358,7 +357,29 @@ class SystemScenarioTest {
     }
 
     @Test
-    @DisplayName("manages cleanup job: get open job, postpone, ignore, delete, and kept items")
+    @DisplayName("lists the kept items with their project and lets go of those a request leaves out")
+    void shouldManageTheKeptItems() throws Exception {
+        try (var runtime = MockRuntime.start(StandardScenarios.SYSTEM)) {
+            var client = new UnixSocketHttpClient(runtime.socketPath());
+            var auth = "Bearer " + runtime.token();
+
+            var resKept = client.send(HttpRequest.get("/api/v1/system/cleanup/kept").withHeader("Authorization", auth));
+            assertEquals(200, resKept.status());
+            var keptList = JsonTree.asArray(JsonTree.parse(resKept.bodyText()));
+            assertEquals(4, keptList.size());
+            // A kept item of a project names it (a member of the mock only).
+            assertEquals("pm-mcp-core", JsonTree.asObject(keptList.get(0)).get("project_id"));
+
+            var putKeptBody = JsonTree.write(Map.of("item_ids", List.of("token-usage", "relay-auth")));
+            var resPutKept = client.send(HttpRequest.put("/api/v1/system/cleanup/kept").withHeader("Authorization", auth).withBody(putKeptBody));
+            assertEquals(200, resPutKept.status());
+            var putKeptList = JsonTree.asArray(JsonTree.parse(resPutKept.bodyText()));
+            assertEquals(2, putKeptList.size());
+        }
+    }
+
+    @Test
+    @DisplayName("manages cleanup job: get open job, postpone, ignore and delete")
     void shouldManageCleanupJob() throws Exception {
         try (var runtime = MockRuntime.start(StandardScenarios.SYSTEM)) {
             var client = new UnixSocketHttpClient(runtime.socketPath());
@@ -376,28 +397,14 @@ class SystemScenarioTest {
             assertNotNull(jobMap.get("durations"));
             assertNotNull(jobMap.get("residue"));
 
-            // 2. Kept items list and update
-            var resKept = client.send(HttpRequest.get("/api/v1/system/cleanup/kept").withHeader("Authorization", auth));
-            assertEquals(200, resKept.status());
-            var keptList = JsonTree.asArray(JsonTree.parse(resKept.bodyText()));
-            assertEquals(4, keptList.size());
-            // A kept item of a project names it (a member of the mock only).
-            assertEquals("pm-mcp-core", JsonTree.asObject(keptList.get(0)).get("project_id"));
-
-            var putKeptBody = JsonTree.write(Map.of("item_ids", List.of("token-usage", "relay-auth")));
-            var resPutKept = client.send(HttpRequest.put("/api/v1/system/cleanup/kept").withHeader("Authorization", auth).withBody(putKeptBody));
-            assertEquals(200, resPutKept.status());
-            var putKeptList = JsonTree.asArray(JsonTree.parse(resPutKept.bodyText()));
-            assertEquals(2, putKeptList.size());
-
-            // 3. Remind cleanup job
+            // 2. Remind cleanup job
             var resRemind = client.send(HttpRequest.post("/api/v1/system/cleanup/cln-0012/remind").withHeader("Authorization", auth));
             assertEquals(200, resRemind.status());
             var remindMap = JsonTree.asObject(JsonTree.parse(resRemind.bodyText()));
             assertEquals("postponed", remindMap.get("status"));
             assertEquals(3, JsonTree.integer(remindMap, "remind_after_days"));
 
-            // 4. Ignore cleanup job after reset
+            // 3. Ignore cleanup job after reset
             runtime.engine().reset();
             var resIgnore = client.send(HttpRequest.post("/api/v1/system/cleanup/cln-0012/ignore").withHeader("Authorization", auth));
             assertEquals(200, resIgnore.status());
@@ -405,7 +412,7 @@ class SystemScenarioTest {
             assertEquals("done", ignoreMap.get("status"));
             assertEquals("ignore", ignoreMap.get("decision"));
 
-            // 5. Delete cleanup job after reset
+            // 4. Delete cleanup job after reset
             runtime.engine().reset();
             var deleteBody = JsonTree.write(Map.of("unchecked_ids", List.of("token-usage")));
             var resDelete = client.send(HttpRequest.post("/api/v1/system/cleanup/cln-0012/delete").withHeader("Authorization", auth).withBody(deleteBody));

@@ -465,7 +465,7 @@ describe('the figures of the system view', () => {
       const before = read.mock.calls.length;
 
       eventHandler?.('system.metrics', {});
-      await waitFor(() => expect(read.mock.calls.length).toBe(before + 1));
+      await waitFor(() => expect(read.mock.calls).toHaveLength(before + 1));
       await Promise.resolve();
 
       expect(screen.getByText('Reading the figures…')).toBeInTheDocument();

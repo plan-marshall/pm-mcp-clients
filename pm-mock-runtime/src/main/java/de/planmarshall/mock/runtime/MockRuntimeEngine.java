@@ -497,6 +497,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private static final String ACTOR_IPAD_WEB_APP = "the web app (iPad)";
     private static final String KEPT_AT_2_OCT = "2 Oct";
     private static final String ITEM_TOKEN_USAGE = "token-usage";
+    private static final String ITEM_RELAY_AUTH = "relay-auth";
     private static final String KIND_READ_REPORTS = "read_reports";
     private static final String KEY_ANSWER = "answer";
     private static final Set<String> DECISION_ACTS = Set.of(KEY_ANSWER, "interpret", "withdraw");
@@ -12387,11 +12388,11 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             keptItems.clear();
             keptProjects.clear();
             keptProjects.put(ITEM_TOKEN_USAGE, CONST_PM_MCP_CORE);
-            keptProjects.put("relay-auth", CONST_PM_MCP_CLIENTS);
+            keptProjects.put(ITEM_RELAY_AUTH, CONST_PM_MCP_CLIENTS);
             keptProjects.put("reports-pm-mcp-clients", CONST_PM_MCP_CLIENTS);
             // how is the wire value the catalogue selects on: ignore or exclude
             keptItems.add(new CleanupKeptItem(ITEM_TOKEN_USAGE, "plan", ITEM_TOKEN_USAGE, KEPT_EXCLUDE, "13 Oct", ACTOR_CONSOLE));
-            keptItems.add(new CleanupKeptItem("relay-auth", "epic", "relay-auth", KEPT_IGNORE, KEPT_AT_2_OCT, ACTOR_IPAD_WEB_APP));
+            keptItems.add(new CleanupKeptItem(ITEM_RELAY_AUTH, "epic", ITEM_RELAY_AUTH, KEPT_IGNORE, KEPT_AT_2_OCT, ACTOR_IPAD_WEB_APP));
             keptItems.add(new CleanupKeptItem("reports-pm-mcp-clients", KIND_READ_REPORTS, "3 read reports", KEPT_IGNORE, KEPT_AT_2_OCT, ACTOR_IPAD_WEB_APP));
             keptItems.add(new CleanupKeptItem("old-sandbox", "unenrolled_project", "old-sandbox", KEPT_IGNORE, KEPT_AT_2_OCT, ACTOR_IPAD_WEB_APP));
 
@@ -12401,7 +12402,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             cleanupResidues.add(new CleanupResidue("workers", 18, 1288490188L, SWEEP_TODAY));
             cleanupResidues.add(new CleanupResidue("locks", 3, 0L, SWEEP_TODAY));
             cleanupResidues.add(new CleanupResidue("rows", 612, 0L, SWEEP_TODAY));
-            cleanupResidues.add(new CleanupResidue("lessons", 4, 0L, SWEEP_TODAY));
+            cleanupResidues.add(new CleanupResidue(KEY_LESSONS, 4, 0L, SWEEP_TODAY));
 
             var clientsEntries = List.of(
                     new CleanupItemEntry(CONST_FIX_RELAY, CLEANUP_KIND_PLAN, CONST_FIX_RELAY, "merged (#214)", "12 Sep", 88080384L, 6, 0, null),
@@ -12605,20 +12606,30 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             cleanupDurations = parsedDurations;
         }
         if (kept != null) {
-            keptItems.clear();
-            keptProjects.clear();
-            keptItems.addAll(kept);
-            for (var entry : fixtureObjects(facts, FIXTURE_KEPT, PATH_FACTS + FIXTURE_KEPT)) {
-                var keptId = JsonTree.string(entry, "item_id");
-                var project = JsonTree.string(entry, KEY_PROJECT_ID);
-                if (keptId != null && project != null) {
-                    keptProjects.put(keptId, project);
-                }
-            }
+            seedKeptItems(kept, fixtureObjects(facts, FIXTURE_KEPT, PATH_FACTS + FIXTURE_KEPT));
         }
         if (residues != null) {
             cleanupResidues.clear();
             cleanupResidues.addAll(residues);
+        }
+    }
+
+    /**
+     * Replaces the kept items with those a state declares, and the project of each that names one.
+     *
+     * @param kept the kept items the state declares
+     * @param entries the same items as the fixture writes them, which also name the project
+     */
+    private void seedKeptItems(List<CleanupKeptItem> kept, List<Map<String, Object>> entries) {
+        keptItems.clear();
+        keptProjects.clear();
+        keptItems.addAll(kept);
+        for (var entry : entries) {
+            var keptId = JsonTree.string(entry, "item_id");
+            var project = JsonTree.string(entry, KEY_PROJECT_ID);
+            if (keptId != null && project != null) {
+                keptProjects.put(keptId, project);
+            }
         }
     }
 

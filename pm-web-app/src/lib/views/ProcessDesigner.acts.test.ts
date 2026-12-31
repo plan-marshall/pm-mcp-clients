@@ -815,7 +815,7 @@ describe('ProcessDesigner: removing says what follows and that it happened (WR2-
     );
     const callsBefore = list.mock.calls.length;
     await fireEvent.click(screen.getByTestId('confirm-dialog-confirm'));
-    await waitFor(() => expect(list.mock.calls.length).toBe(callsBefore + 1));
+    await waitFor(() => expect(list.mock.calls).toHaveLength(callsBefore + 1));
 
     await fireEvent.change(screen.getByTestId('project-select'), {
       target: { value: 'pm-mcp-clients' },
@@ -1082,7 +1082,7 @@ describe('ProcessDesigner: what the review of deliverables 5 and 6 found', () =>
     const callsBefore = list.mock.calls.length;
     await fireEvent.click(await screen.findByTestId('place-confirm'));
     await screen.findByTestId('designer-place-done');
-    await waitFor(() => expect(list.mock.calls.length).toBe(callsBefore + 1));
+    await waitFor(() => expect(list.mock.calls).toHaveLength(callsBefore + 1));
 
     // The text stays editable while the target's units are read.
     const editor = screen.getByTestId('workflow-text') as HTMLTextAreaElement;

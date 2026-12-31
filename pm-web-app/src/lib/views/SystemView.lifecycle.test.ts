@@ -368,7 +368,7 @@ describe('acting on the runtime from the system view', () => {
 
       // The runtime has not said yet that it upgrades: nothing it answers now ends the progress.
       await waitFor(() => expect(apiClient.getSystemSnapshot).toHaveBeenCalled());
-      expect(status.mock.calls.length).toBe(before);
+      expect(status.mock.calls).toHaveLength(before);
     });
   });
 
@@ -407,7 +407,7 @@ describe('acting on the runtime from the system view', () => {
 
       eventHandler?.('reset', {});
 
-      await waitFor(() => expect(read.mock.calls.length).toBe(before + 1));
+      await waitFor(() => expect(read.mock.calls).toHaveLength(before + 1));
     });
 
     it('ends the progress of an upgrade the runtime finished meanwhile, and asks to load the new app', async () => {
@@ -456,7 +456,7 @@ describe('acting on the runtime from the system view', () => {
 
       eventHandler?.('reset', {});
 
-      await waitFor(() => expect(read.mock.calls.length).toBe(before + 1));
+      await waitFor(() => expect(read.mock.calls).toHaveLength(before + 1));
       expect(screen.getByTestId('upgrade-steps')).toBeInTheDocument();
     });
   });
