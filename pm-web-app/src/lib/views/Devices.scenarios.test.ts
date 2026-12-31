@@ -203,6 +203,11 @@ describe('Paired devices against the mock runtime scenarios', () => {
 
     render(SettingsView);
     await waitFor(() => expect(screen.getByTestId('devices-section-acts')).toBeInTheDocument());
+    // The list is read again after the revocation: the runtime then holds this device alone.
+    const listed = await apiClient.getDevices();
+    vi.spyOn(apiClient, 'getDevices').mockResolvedValue(
+      listed.filter((device) => device.label === 'Firefox on mbp-oliver'),
+    );
 
     await fireEvent.click(
       within(screen.getByTestId('devices-section-acts')).getByTestId('action-bar-overflow'),
@@ -275,9 +280,7 @@ describe('Paired devices against the mock runtime scenarios', () => {
 
     // The second confirm succeeds while the read is still in flight.
     await fireEvent.click(screen.getByTestId('confirm-dialog-confirm'));
-    await waitFor(() =>
-      expect(screen.queryByText('Chrome on build-box')).not.toBeInTheDocument(),
-    );
+    await waitFor(() => expect(screen.queryByText('Chrome on build-box')).not.toBeInTheDocument());
 
     // Act: the read that started before the revoke answers with the row it ended.
     pending[0](devices);
@@ -326,7 +329,9 @@ describe('Paired devices against the mock runtime scenarios', () => {
     // reverted.
     const source = fs.readFileSync(path.resolve(__dirname, 'SettingsView.svelte'), 'utf8');
     expect(source).toContain('if (!isMounted) return;');
-    expect(source.match(/if \(!isMounted \|\| sequence !== loadSequence\) return;/g)).toHaveLength(2);
+    expect(source.match(/if \(!isMounted \|\| sequence !== loadSequence\) return;/g)).toHaveLength(
+      2,
+    );
   });
 
   it('aborts the status read when the devices read fails', async () => {

@@ -12,7 +12,6 @@ package de.planmarshall.operator;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.cuioss.test.generator.Generators;
@@ -48,6 +47,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * The machine settings of the terminal (UC-ONB-10): the settings screen, the withdrawal of a
@@ -64,9 +65,15 @@ class ConfigSettingsTest {
                          "language_interface":"de","language_model":"en","documents_mode":"ask",
                          "cleanup_durations":{"plans_after_days":30,"epics_after_days":30,"logs_after_days":30,"reports_after_days":30,"unenrolled_after_days":30,"remind_after_days":3},
                          "plan_defaults":{"landing":"landing.pull-request","method":"method.test-first","asking":"ask.key-points"},
-                         "consents":[{"kind":"scan_harnesses","status":"remembered","remember":true,"channel":"terminal"}],
+                         "consents":[{"consent_id":"con-harnesses","kind":"scan_harnesses","status":"remembered","remember":true,"channel":"terminal"}],
                          "credentials":[{"key":"github","provider":"GitHub","kind":"fine-grained","expires_in_days":9,"expired":false}]}
                         """;
+    private static final String APPLIED = "{\"applied\":true,\"conflict\":false,\"revision\":%d}";
+    private static final String CONFLICT = "{\"applied\":false,\"conflict\":true,\"revision\":%d,\"current_value\":\"%s\"}";
+
+    /** The revision the settings are read at; a change made meanwhile is the next one, a write the one after. */
+    private final int revision = Generators.integers(1, 9_000).next();
+    private final String settings = SETTINGS.replace("\"revision\":4,", "\"revision\":" + revision + ",");
 
     @TempDir
     Path tempDir;
@@ -130,13 +137,16 @@ class ConfigSettingsTest {
     private void settings(int updateStatus) throws Exception {
         fixture.start((request, response) -> {
             if ("/api/v1/machine/settings".equals(request.target()) && "GET".equals(request.method())) {
-                response.json(200, SETTINGS);
+                response.json(200, settings);
             } else if ("/api/v1/machine/settings".equals(request.target()) && "PUT".equals(request.method())) {
                 if (updateStatus == 409) {
-                    response.json(409, "{\"applied\":false,\"conflict\":true,\"revision\":5,\"current_value\":\"copy\"}");
+                    response.json(409, CONFLICT.formatted(revision + 1, "copy"));
                 } else {
-                    response.json(200, "{\"applied\":true,\"conflict\":false,\"revision\":5}");
+                    response.json(200, APPLIED.formatted(revision + 1));
                 }
+            } else if ("/api/v1/machine/consents/con-harnesses".equals(request.target())
+                                && "DELETE".equals(request.method())) {
+                response.json(200, "{\"status\":\"withdrawn\",\"consent_id\":\"con-harnesses\"}");
             } else {
                 response.send(404, null, "");
             }
@@ -201,7 +211,7 @@ class ConfigSettingsTest {
         var steps = new ArrayList<String>();
         fixture.start((request, response) -> {
             if ("/api/v1/machine/settings".equals(request.target())) {
-                response.json(200, SETTINGS);
+                response.json(200, settings);
             } else if ("/api/v1/onboarding/state".equals(request.target())) {
                 response.json(200, ONBOARD_COMPLETED);
             } else if ("/api/v1/onboarding/step".equals(request.target())) {
@@ -240,7 +250,7 @@ class ConfigSettingsTest {
                                   {"id":"done","rel":"next","method":"POST","href":"/api/v1/onboarding/settings/done","preselected":true}]}
                         """;
     private static final String LANGUAGE_RECONFIGURE = """
-                        {"state":{"state_id":"language.reconfigure","kind":"operator_wait","level":"machine"},
+                        {"state":{"state_id":"language.choose","kind":"operator_wait","level":"machine"},
                          "facts":{"summary":"The languages run again","aspect":"language","interface":"en","model":"same"},
                          "links":[{"id":"set","rel":"submit","method":"POST","href":"/api/v1/onboarding/language/set","preselected":true}]}
                         """;
@@ -267,33 +277,49 @@ class ConfigSettingsTest {
     }
 
     @Test
-    @DisplayName("a kind remembered for two projects is withdrawn by its name, as the runtime withdraws by kind")
-    void withdrawsAKindRememberedForTwoProjects() throws Exception {
+    @DisplayName("an unknown consent kind is named on stderr as not remembered, and nothing of it on stdout")
+    void unknownConsent() throws Exception {
+        var kind = "unknown_" + Generators.letterStrings(4, 12).next();
+        settings(200);
+        var code = run(context(""), "config", "consents", "--withdraw", kind);
+        assertAll(
+                            () -> assertEquals(PmOperator.EXIT_FAILURE, code),
+                            () -> assertTrue(TestText.plain(err.toString()).replaceAll("\\s+", " ")
+                                                .contains("No consent of the kind " + kind + " is remembered."), err.toString()),
+                            () -> assertFalse(out.toString().contains("is remembered"), out.toString()));
+    }
+
+    @Test
+    @DisplayName("a kind remembered for two projects is two entries: its name alone withdraws neither, the question which one is asked")
+    void asksWhichOfAKindRememberedForTwoProjects() throws Exception {
         var first = Generators.letterStrings(4, 12).next();
         var second = first + Generators.letterStrings(1, 4).next();
-        var withConsents = SETTINGS.replace("\"consents\":[", "\"consents\":[{\"kind\":\"update_project_skill\","
+        var withConsents = SETTINGS.replace("\"consents\":[", "\"consents\":[{\"consent_id\":\"con-first\",\"kind\":\"update_project_skill\","
                             + "\"status\":\"remembered\",\"remember\":true,\"project\":\"" + first + "\"},"
-                            + "{\"kind\":\"update_project_skill\",\"status\":\"remembered\",\"remember\":true,"
+                            + "{\"consent_id\":\"con-second\",\"kind\":\"update_project_skill\",\"status\":\"remembered\",\"remember\":true,"
                             + "\"project\":\"" + second + "\"},");
-        var puts = new ArrayList<String>();
+        var withdrawals = new ArrayList<String>();
         fixture.start((request, response) -> {
-            if (!"/api/v1/machine/settings".equals(request.target())) {
-                response.send(404, null, "");
-            } else if ("GET".equals(request.method())) {
+            if ("DELETE".equals(request.method()) && request.target().startsWith("/api/v1/machine/consents/")) {
+                // A consent is withdrawn by the id of its record, in a route of its own.
+                withdrawals.add(request.target());
+                response.json(200, "{\"applied\":true,\"conflict\":false,\"revision\":5}");
+            } else if ("/api/v1/machine/settings".equals(request.target()) && "GET".equals(request.method())) {
                 response.json(200, withConsents);
             } else {
-                puts.add(request.bodyText());
-                response.json(200, "{\"applied\":true,\"conflict\":false,\"revision\":5}");
+                response.send(404, null, "");
             }
         });
 
-        var code = run(context(""), "config", "consents", "--withdraw", "update_project_skill", "--yes");
+        var left = run(context("q\n"), "config", "consents", "--withdraw", "update_project_skill", "--yes");
+        var chosen = run(context("2\n"), "config", "consents", "--withdraw", "update_project_skill", "--yes");
 
         assertAll(
-                            () -> assertEquals(0, code, err.toString()),
-                            () -> assertEquals(1, puts.size(), puts.toString()),
-                            () -> assertTrue(puts.getFirst().contains("\"consent:update_project_skill\""),
-                                                puts.toString()));
+                            () -> assertEquals(StartPrompt.EXIT_NOT_FINISHED, left, out + err.toString()),
+                            () -> assertEquals(0, chosen, out + err.toString()),
+                            () -> assertFalse(out.toString().contains("Asked again in"),
+                                                "no setup asks the consent to update a project's skills: " + out),
+                            () -> assertEquals(List.of("/api/v1/machine/consents/con-second"), withdrawals));
     }
 
     @Test
@@ -302,18 +328,19 @@ class ConfigSettingsTest {
         var lower = "kind_of_" + Generators.letterStrings(4, 12).next().toLowerCase(Locale.ROOT);
         var upper = lower.toUpperCase(Locale.ROOT);
         var mixed = lower.substring(0, 1).toUpperCase(Locale.ROOT) + lower.substring(1);
-        var withConsents = SETTINGS.replace("\"consents\":[", "\"consents\":[{\"kind\":\"" + lower
-                            + "\",\"status\":\"remembered\",\"remember\":true},{\"kind\":\"" + upper
+        var withConsents = SETTINGS.replace("\"consents\":[", "\"consents\":[{\"consent_id\":\"con-lower\",\"kind\":\"" + lower
+                            + "\",\"status\":\"remembered\",\"remember\":true},{\"consent_id\":\"con-upper\",\"kind\":\"" + upper
                             + "\",\"status\":\"remembered\",\"remember\":true},");
-        var puts = new ArrayList<String>();
+        var withdrawals = new ArrayList<String>();
         fixture.start((request, response) -> {
-            if (!"/api/v1/machine/settings".equals(request.target())) {
-                response.send(404, null, "");
-            } else if ("GET".equals(request.method())) {
+            if ("DELETE".equals(request.method()) && request.target().startsWith("/api/v1/machine/consents/")) {
+                // A consent is withdrawn by the id of its record, in a route of its own.
+                withdrawals.add(request.target());
+                response.json(200, "{\"applied\":true,\"conflict\":false,\"revision\":5}");
+            } else if ("/api/v1/machine/settings".equals(request.target()) && "GET".equals(request.method())) {
                 response.json(200, withConsents);
             } else {
-                puts.add(request.bodyText());
-                response.json(200, "{\"applied\":true,\"conflict\":false,\"revision\":5}");
+                response.send(404, null, "");
             }
         });
 
@@ -322,9 +349,13 @@ class ConfigSettingsTest {
 
         assertAll(
                             () -> assertEquals(0, exact, err.toString()),
-                            () -> assertNotEquals(0, ambiguous, "a name that fits two consents withdraws neither"),
-                            () -> assertEquals(1, puts.size(), puts.toString()),
-                            () -> assertTrue(puts.getFirst().contains("\"consent:" + upper + "\""), puts.toString()));
+                            () -> assertEquals(PmOperator.EXIT_FAILURE, ambiguous,
+                                                "a name that fits two consents withdraws neither"),
+                            () -> assertTrue(TestText.plain(err.toString()).replaceAll("\\s+", " ").contains(mixed
+                                                                    + " fits more than one remembered consent: " + lower + ", " + upper + "."),
+                                                err.toString()),
+                            () -> assertFalse(err.toString().contains("is remembered."), err.toString()),
+                            () -> assertEquals(List.of("/api/v1/machine/consents/con-upper"), withdrawals));
     }
 
     @Test
@@ -332,36 +363,39 @@ class ConfigSettingsTest {
     void listsAndWithdrawsAConsentOfAnUnknownKind() throws Exception {
         var wireName = "kind_of_" + Generators.letterStrings(4, 12).next().toLowerCase(Locale.ROOT);
         var project = Generators.letterStrings(4, 12).next();
-        var withConsents = SETTINGS.replace("\"consents\":[", "\"consents\":[{\"kind\":\"" + wireName
+        var withConsents = SETTINGS.replace("\"consents\":[", "\"consents\":[{\"consent_id\":\"con-unknown\",\"kind\":\"" + wireName
                             + "\",\"status\":\"remembered\",\"remember\":true,\"channel\":\"terminal\"},"
                             + "{\"kind\":\"update_project_skill\",\"status\":\"remembered\",\"remember\":true,"
                             + "\"project\":\"" + project + "\"},");
-        var puts = new ArrayList<String>();
+        var withdrawals = new ArrayList<String>();
         fixture.start((request, response) -> {
-            if (!"/api/v1/machine/settings".equals(request.target())) {
-                response.send(404, null, "");
-            } else if ("GET".equals(request.method())) {
+            if ("DELETE".equals(request.method()) && request.target().startsWith("/api/v1/machine/consents/")) {
+                // A consent is withdrawn by the id of its record, in a route of its own.
+                withdrawals.add(request.target());
+                response.json(200, "{\"applied\":true,\"conflict\":false,\"revision\":5}");
+            } else if ("/api/v1/machine/settings".equals(request.target()) && "GET".equals(request.method())) {
                 response.json(200, withConsents);
             } else {
-                puts.add(request.bodyText());
-                response.json(200, "{\"applied\":true,\"conflict\":false,\"revision\":5}");
+                response.send(404, null, "");
             }
         });
 
         var code = run(context(""), "config", "consents", "--withdraw", wireName, "--yes");
 
         var text = out.toString();
+        // The titles are a column: the wire name is padded to the longest title, so the kinds stand below each other.
+        var longest = "update the skills of " + project + " without asking";
+        var padded = wireName + " ".repeat(longest.length() - wireName.length());
         assertAll(
                             () -> assertEquals(0, code, err.toString()),
-                            () -> assertTrue(text.contains("1) " + wireName + "    " + wireName), text),
-                            () -> assertTrue(text.contains("2) update the skills of " + project + " without asking"), text),
+                            () -> assertTrue(text.contains("1) " + padded + "    " + wireName), text),
+                            () -> assertTrue(text.contains("2) " + longest + "    update_project_skill"), text),
                             () -> assertTrue(text.contains("3) look for harnesses"), text),
                             () -> assertTrue(text.contains("Withdraw \"" + wireName + "\"?"), text),
                             () -> assertFalse(text.contains("Asked again in"),
                                                 "no step of the terminal asks a kind it does not know: " + text),
                             () -> assertTrue(text.contains("1 consent withdrawn"), text),
-                            () -> assertEquals(1, puts.size()),
-                            () -> assertTrue(puts.getFirst().contains("\"consent:" + wireName + "\""), puts.toString()));
+                            () -> assertEquals(List.of("/api/v1/machine/consents/con-unknown"), withdrawals));
     }
 
     @Test
@@ -402,11 +436,11 @@ class ConfigSettingsTest {
         var updates = new AtomicInteger();
         fixture.start((request, response) -> {
             if ("GET".equals(request.method())) {
-                response.json(200, SETTINGS);
+                response.json(200, settings);
             } else if (updates.getAndIncrement() == 0) {
-                response.json(409, "{\"applied\":false,\"conflict\":true,\"revision\":5,\"current_value\":\"copy\"}");
+                response.json(409, CONFLICT.formatted(revision + 1, "copy"));
             } else {
-                response.json(200, "{\"applied\":true,\"conflict\":false,\"revision\":6}");
+                response.json(200, APPLIED.formatted(revision + 2));
             }
         });
         var code = run(context(""), "config", "documents", "--mode", "copy", "--yes");
@@ -421,9 +455,9 @@ class ConfigSettingsTest {
     void documentsConflictKept() throws Exception {
         fixture.start((request, response) -> {
             if ("GET".equals(request.method())) {
-                response.json(200, SETTINGS);
+                response.json(200, settings);
             } else {
-                response.json(409, "{\"applied\":false,\"conflict\":true,\"revision\":5,\"current_value\":\"copy\"}");
+                response.json(409, CONFLICT.formatted(revision + 1, "copy"));
             }
         });
         var code = run(context("\nk\n"), "config", "documents", "--mode", "move");
@@ -439,10 +473,10 @@ class ConfigSettingsTest {
         var puts = new AtomicInteger();
         fixture.start((request, response) -> {
             if ("GET".equals(request.method())) {
-                response.json(200, SETTINGS);
+                response.json(200, settings);
             } else {
                 puts.incrementAndGet();
-                response.json(409, "{\"applied\":false,\"conflict\":true,\"revision\":5,\"current_value\":\"copy\"}");
+                response.json(409, CONFLICT.formatted(revision + 1, "copy"));
             }
         });
         var code = run(context("\n"), "config", "documents", "--mode", "move");
@@ -475,17 +509,16 @@ class ConfigSettingsTest {
     @Test
     @DisplayName("round-trips the machine settings contract through its own record")
     void contractRoundTrip() throws Exception {
-        var revision = Generators.integers(2, 90).next();
         var summary = Generators.letterStrings(6, 12).next();
-        var settings = new MachineSettingsRecord(revision,
+        var written = new MachineSettingsRecord(revision,
                             List.of(new MachineSettingsAspectSummary(OnboardingAspect.PLANS, summary,
                                                 "landing.pull-request")),
                             "en", "same", DocumentsMode.ASK, CleanupDurations.defaults(), PlanDefaults.shipped(),
                             List.of(new ConsentRecord(ConsentKind.SCAN_HARNESSES, ConsentStatus.REMEMBERED, true,
-                                                null, "terminal", null, null)),
+                                                null, "terminal", null, null, null)),
                             List.of());
 
-        var parsed = MachineSettingsRecord.fromJson(settings.toJson());
+        var parsed = MachineSettingsRecord.fromJson(written.toJson());
 
         assertAll(
                             () -> assertEquals(revision, parsed.revision()),
@@ -493,39 +526,67 @@ class ConfigSettingsTest {
                             () -> assertEquals(summary, parsed.aspects().getFirst().summary()));
     }
 
-    @Test
-    @DisplayName("a consent changed meanwhile is withdrawn again with --yes (CC-068)")
-    void consentConflictAppliedAgain() throws Exception {
-        var updates = new AtomicInteger();
+    @ParameterizedTest(name = "HTTP {0}")
+    @ValueSource(ints = {404, 409, 500})
+    @DisplayName("a withdrawal the runtime refuses is its refusal also with --yes, sent once and not reported as done (CC-068)")
+    void refusedWithdrawalIsNotReportedAsDone(int status) throws Exception {
+        var withdrawals = new AtomicInteger();
         fixture.start((request, response) -> {
             if ("GET".equals(request.method())) {
-                response.json(200, SETTINGS);
-            } else if (updates.getAndIncrement() == 0) {
-                response.json(409, "{\"applied\":false,\"conflict\":true,\"revision\":5,\"current_value\":\"kept\"}");
+                response.json(200, settings);
             } else {
-                response.json(200, "{\"applied\":true,\"conflict\":false,\"revision\":6}");
+                withdrawals.incrementAndGet();
+                response.json(status, "{\"error\":\"target_not_found\",\"message\":\"Consent not found\"}");
             }
         });
 
         var code = run(context(""), "config", "consents", "--withdraw", "scan_harnesses", "--yes");
 
         assertAll(
-                            () -> assertEquals(0, code, err.toString()),
-                            () -> assertEquals(2, updates.get()),
-                            () -> assertTrue(out.toString().contains("1 consent withdrawn"), out.toString()));
+                            () -> assertEquals(PmOperator.EXIT_FAILURE, code, out.toString()),
+                            () -> assertEquals(1, withdrawals.get()),
+                            () -> assertFalse(out.toString().contains("consent withdrawn"), out.toString()));
     }
 
     @Test
-    @DisplayName("a consent changed meanwhile and not applied again is not reported as done (CC-068)")
-    void consentConflictWithoutAnAnswerStops() throws Exception {
-        settings(409);
+    @DisplayName("a withdrawal where no consent is remembered names the kind and ends as the state it is, exit 1")
+    void withdrawalWithoutAnyConsentNamesTheKind() throws Exception {
+        var none = SETTINGS.replaceFirst("\"consents\":\\[.*\\],", "\"consents\":[],");
+        fixture.start((request, response) -> response.json(200, none));
+        var kind = Generators.letterStrings(5, 9).next();
 
-        var context = new OperatorContext(fixture.environment(), tempDir, true);
-        var code = run(context, "config", "consents", "--withdraw", "scan_harnesses", "--yes");
+        var code = run(context(""), "config", "consents", "--withdraw", kind, "--yes");
 
         assertAll(
                             () -> assertEquals(PmOperator.EXIT_FAILURE, code, out.toString()),
-                            () -> assertFalse(out.toString().contains("consent withdrawn"), out.toString()));
+                            () -> assertTrue(err.toString().contains("No consent of the kind " + kind + " is remembered."),
+                                                err.toString()));
+    }
+
+    @Test
+    @DisplayName("the kind of a refused withdrawal is printed without its control characters")
+    void refusedKindIsSanitized() throws Exception {
+        settings(200);
+        var kind = Generators.letterStrings(5, 9).next();
+
+        run(context(""), "config", "consents", "--withdraw", "\u001b[2J" + kind);
+
+        assertAll(
+                            () -> assertTrue(err.toString().contains("No consent of the kind " + kind + " is remembered."),
+                                                err.toString()),
+                            () -> assertFalse(err.toString().contains("\u001b[2J"), err.toString()));
+    }
+
+    @Test
+    @DisplayName("blanks around the kind of a consent are not part of it")
+    void kindIsReadWithoutItsBlanks() throws Exception {
+        settings(200);
+
+        var code = run(context(""), "config", "consents", "--withdraw", " scan_harnesses ", "--yes");
+
+        assertAll(
+                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertTrue(out.toString().contains("1 consent withdrawn"), out.toString()));
     }
 
     @Test
@@ -562,11 +623,11 @@ class ConfigSettingsTest {
         var updates = new AtomicInteger();
         fixture.start((request, response) -> {
             if ("GET".equals(request.method())) {
-                response.json(200, SETTINGS);
+                response.json(200, settings);
             } else if (updates.getAndIncrement() == 0) {
-                response.json(409, "{\"applied\":false,\"conflict\":true,\"revision\":5,\"current_value\":\"copy\"}");
+                response.json(409, CONFLICT.formatted(revision + 1, "copy"));
             } else {
-                response.json(200, "{\"applied\":true,\"conflict\":false,\"revision\":6}");
+                response.json(200, APPLIED.formatted(revision + 2));
             }
         });
 
@@ -582,7 +643,7 @@ class ConfigSettingsTest {
     void documentsConflictWithABrokenBody() throws Exception {
         fixture.start((request, response) -> {
             if ("GET".equals(request.method())) {
-                response.json(200, SETTINGS);
+                response.json(200, settings);
             } else {
                 response.send(409, "application/json", "not json");
             }

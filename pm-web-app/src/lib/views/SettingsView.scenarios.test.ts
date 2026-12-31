@@ -41,6 +41,7 @@ function settingsRecord(partial: Partial<MachineSettingsRecord> = {}): MachineSe
     },
     consents: [
       {
+        consent_id: 'con-scan_harnesses',
         kind: 'scan_harnesses',
         status: 'remembered',
         remember: true,
@@ -48,6 +49,7 @@ function settingsRecord(partial: Partial<MachineSettingsRecord> = {}): MachineSe
         channel: 'terminal',
       },
       {
+        consent_id: 'con-probe_harness_login',
         kind: 'probe_harness_login',
         status: 'remembered',
         remember: true,
@@ -132,11 +134,7 @@ describe('the settings panels against the mock runtime states', () => {
   });
 
   it('withdraws a remembered consent', async () => {
-    const updateSpy = vi.spyOn(apiClient, 'updateMachineSetting').mockResolvedValue({
-      applied: true,
-      conflict: false,
-      revision: 5,
-    });
+    const withdrawSpy = vi.spyOn(apiClient, 'withdrawConsent').mockResolvedValue(undefined);
     vi.spyOn(apiClient, 'getMachineSettings')
       .mockResolvedValueOnce(settingsRecord())
       .mockResolvedValueOnce(settingsRecord({ revision: 5, consents: [] }));
@@ -150,7 +148,7 @@ describe('the settings panels against the mock runtime states', () => {
     await fireEvent.click(screen.getByTestId('withdraw-confirm-scan_harnesses'));
 
     await waitFor(() => {
-      expect(updateSpy).toHaveBeenCalledWith('consent:scan_harnesses', null, 4);
+      expect(withdrawSpy).toHaveBeenCalledWith('con-scan_harnesses');
     });
     await waitFor(() => {
       expect(screen.getByText('Withdrawn: you will be asked again next time.')).toBeInTheDocument();
@@ -274,60 +272,6 @@ describe('the settings panels against the mock runtime states', () => {
     // follows it, so the next save does not overwrite it with the old one.
     expect(sent.remind_after_days).toBe(5);
     await waitFor(() => expect(screen.getByTestId('cleanup-remind-days')).toHaveValue(5));
-  });
-
-  it('shows a consent conflict in the catalogue’s words and withdraws on apply', async () => {
-    const updateSpy = vi
-      .spyOn(apiClient, 'updateMachineSetting')
-      .mockResolvedValueOnce({
-        applied: false,
-        conflict: true,
-        revision: 9,
-        current_value: 'withdrawn',
-      })
-      .mockResolvedValue({ applied: true, conflict: false, revision: 10 });
-
-    render(SettingsView);
-    await openTab('Consents');
-
-    // The other client withdrew the consent meanwhile: the page says so in words, not in the wire
-    // value, and its own resend is the withdrawal.
-    await waitFor(() => expect(screen.getByTestId('withdraw-scan_harnesses')).toBeInTheDocument());
-    await fireEvent.click(screen.getByTestId('withdraw-scan_harnesses'));
-    // The question in place: withdrawing is its second act.
-    await fireEvent.click(screen.getByTestId('withdraw-confirm-scan_harnesses'));
-
-    const current = await screen.findByTestId('conflict-current');
-    const yours = await screen.findByTestId('conflict-yours');
-    expect(current).toHaveTextContent('Withdrawn in the other client');
-    expect(yours).toHaveTextContent('Withdraw the consent');
-
-    await fireEvent.click(screen.getByTestId('conflict-apply'));
-    await waitFor(() =>
-      expect(updateSpy).toHaveBeenLastCalledWith('consent:scan_harnesses', null, 9),
-    );
-  });
-
-  it('says a refused withdrawal in its row also when the resend met a second conflict', async () => {
-    vi.spyOn(apiClient, 'updateMachineSetting')
-      .mockResolvedValueOnce({ applied: false, conflict: true, revision: 9, current_value: '' })
-      .mockResolvedValueOnce({ applied: false, conflict: true, revision: 10, current_value: '' })
-      .mockResolvedValue({ applied: false, conflict: false, revision: 10 });
-    render(SettingsView);
-    await openTab('Consents');
-    await fireEvent.click(await screen.findByTestId('withdraw-scan_harnesses'));
-    await fireEvent.click(screen.getByTestId('withdraw-confirm-scan_harnesses'));
-    // The first resend meets a conflict again; the second one is refused.
-    await fireEvent.click(await screen.findByTestId('conflict-apply'));
-    await waitFor(() => expect(apiClient.updateMachineSetting).toHaveBeenCalledTimes(2));
-    await fireEvent.click(await screen.findByTestId('conflict-apply'));
-    await waitFor(() => expect(apiClient.updateMachineSetting).toHaveBeenCalledTimes(3));
-
-    await waitFor(() =>
-      expect(screen.getByTestId('consent-row-scan_harnesses')).toHaveTextContent(
-        'The change was not saved.',
-      ),
-    );
   });
 
   it('clears the changed mark after the documents mode is saved', async () => {

@@ -28,6 +28,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import de.planmarshall.api.http.HttpResponse;
 import de.planmarshall.api.resource.ApiErrorCode;
 import de.planmarshall.api.testsupport.RuntimeFixture;
+import de.planmarshall.operator.tui.TuiRow;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -141,7 +142,8 @@ class OperatorD7FindingsTest {
 
         assertAll(
                             () -> assertEquals(1, code, error() + out),
-                            () -> assertTrue(error().contains(unknown + " is not in the list of kept items."), error()),
+                            () -> assertTrue(error().contains(unknown + " is not in the list of kept items."
+                                                + " pm-operator cleanup --kept shows it."), error()),
                             () -> assertTrue(requests.stream().noneMatch(request -> request.startsWith("PUT")),
                                                 requests.toString()));
     }
@@ -296,7 +298,7 @@ class OperatorD7FindingsTest {
                                 () -> assertEquals("The runtime's answer cannot be read", refusal.title()),
                                 () -> assertEquals(List.of("__refusal__.plan", "__refusal__.plan.cause",
                                                                         "__refusal__.plan.fix"),
-                                                    refusal.rows().stream().map(row -> row.id()).toList()));
+                                                    refusal.rows().stream().map(TuiRow::id).toList()));
         }
     }
 }

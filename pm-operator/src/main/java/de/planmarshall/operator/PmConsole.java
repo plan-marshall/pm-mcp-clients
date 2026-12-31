@@ -643,7 +643,7 @@ public final class PmConsole {
             out.flush();
             return;
         }
-        if (OperatorActs.isAct(PmOperator.readLine(context, parseArgs(line))) && !checkAct(out, verb, terminal)) {
+        if (refusesAct(line, verb, out, terminal)) {
             return;
         }
         var resolved = resolveNumberedArgument(command, out, terminal);
@@ -945,6 +945,29 @@ public final class PmConsole {
         // `--` ends the options: the typed text is a name, so one that starts with `-` is never read
         // as an option or as the project selector.
         runOperatorVerb(List.of("find", "--", query), out, reader, terminal);
+    }
+
+    /**
+     * Reads a line before anything of it runs. A wrong line of an act is a usage error, as it is for a verb
+     * run in the shell; a right one has to pass the operator checks.
+     *
+     * @param line     the typed line
+     * @param verb     the verb the operator typed
+     * @param out      the console's writer
+     * @param terminal the active console terminal
+     * @return whether the line is an act that was refused; the refusal is printed
+     */
+    private boolean refusesAct(String line, String verb, PrintWriter out, Terminal terminal) {
+        var args = parseArgs(line);
+        var parsed = PmOperator.readLine(context, args);
+        if (!OperatorActs.isAct(parsed)) {
+            return false;
+        }
+        if (PmOperator.refuseUsage(context, out, parsed, args.toArray(String[]::new)) != null) {
+            out.flush();
+            return true;
+        }
+        return !checkAct(out, verb, terminal);
     }
 
     /**

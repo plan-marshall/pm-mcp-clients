@@ -112,7 +112,6 @@ class OnboardingKeySetTest {
                             // One act and the way back: no relation of its own beside them.
                             Map.entry("providers.credentials", List.<String>of()),
                             Map.entry("roles.review", List.of("edit", "ask_steward", "reset_default", "speech")),
-                            Map.entry("roles.reconfigure", List.of("speech")),
                             Map.entry("harness.add", List.of("edit")),
                             Map.entry("harness.verify-profile", List.of("edit")),
                             Map.entry("catalogue.advise", List.of("no_advice")),

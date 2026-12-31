@@ -101,17 +101,6 @@ describe('a working state says what runs (WR2-178)', () => {
     expect(items[2].querySelector('.spinner')).toBeNull();
   });
 
-  it('draws the one provider of a single check as a line of its own', () => {
-    arrange(scenarioState('github.check'));
-
-    render(OnboardingView);
-
-    const items = within(screen.getByTestId('working-items')).getAllByRole('listitem');
-    expect(items).toHaveLength(1);
-    expect(items[0]).toHaveTextContent('GitHub');
-    expect(items[0].dataset.mark).toBe('ok');
-  });
-
   it('draws no list where the state names nothing it checks', () => {
     arrange(scenarioState('auto.scan'));
 
@@ -293,7 +282,6 @@ describe('no sentence of the runtime stands under a heading of the catalogue (WR
 
   it.each([
     ['harness.probe-consent', 'Prüfen, ob die gewählten Harnesses angemeldet sind?'],
-    ['harness.probe', 'Prüfe die Harnesses'],
     ['harness.blocked', 'Ein Harness ist nicht bereit'],
     ['harness.add-consent', 'Das Harness ausführen, um diese Einstellungen zu prüfen?'],
     ['harness.verify-profile', 'Prüfe das Harness'],
@@ -313,6 +301,17 @@ describe('no sentence of the runtime stands under a heading of the catalogue (WR
       expect(document.body).not.toHaveTextContent(String(served.summary));
     },
   );
+
+  it('fills the number of the harnesses that are checked from the list the state serves, in German', () => {
+    speak('de');
+    const served = scenarioState('harness.probe');
+    arrange(served);
+
+    render(OnboardingView);
+
+    expect(document.querySelector('h1, h2')).toHaveTextContent('Prüfe 2 Harnesses');
+    expect(document.body).not.toHaveTextContent(String(served.summary));
+  });
 
   it('fills the number of the harnesses to enrol from the list the state serves, in German', () => {
     speak('de');
@@ -369,13 +368,13 @@ describe('no sentence of the runtime stands under a heading of the catalogue (WR
 
 describe('a later run says what to do, in the client’s words (WR2-351)', () => {
   const LATER = [
-    'language.reconfigure',
-    'harness.reconfigure',
-    'catalogue.reconfigure',
-    'roles.reconfigure',
-    'store.reconfigure',
-    'providers.reconfigure',
-    'defaults.reconfigure',
+    'language.choose@later',
+    'harness.choose@later',
+    'catalogue.select@later',
+    'roles.review@later',
+    'store.choose@later',
+    'providers.select@later',
+    'defaults.review@later',
   ];
 
   it.each(LATER)('says in %s that the present values are filled in', (state) => {
@@ -391,9 +390,9 @@ describe('a later run says what to do, in the client’s words (WR2-351)', () =>
   });
 
   it.each([
-    ['language.reconfigure', { interface: undefined, model: undefined }],
-    ['harness.reconfigure', { default: undefined }],
-    ['defaults.reconfigure', { landing: '', method: '', asking: '', posture: '' }],
+    ['language.choose@later', { interface: undefined, model: undefined }],
+    ['harness.choose@later', { default: undefined }],
+    ['defaults.review@later', { landing: '', method: '', asking: '', posture: '' }],
   ] as const)('does not say so in %s where no present value is served', (state, missing) => {
     arrange(scenarioState(state, missing));
 
@@ -404,7 +403,7 @@ describe('a later run says what to do, in the client’s words (WR2-351)', () =>
 
   it('says the same in German', () => {
     speak('de');
-    arrange(scenarioState('store.reconfigure'));
+    arrange(scenarioState('store.choose@later'));
 
     render(OnboardingView);
 

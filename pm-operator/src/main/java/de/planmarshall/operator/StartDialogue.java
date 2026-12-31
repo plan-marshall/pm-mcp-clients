@@ -25,6 +25,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.OptionalInt;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.display.Display;
@@ -154,12 +155,33 @@ final class StartDialogue {
     }
 
     /**
-     * Runs one starting verb. Copy and move together, and documents of others without a document, are
-     * what the line itself shows: usage errors with exit code {@code 2}, before anything is sent. The
-     * refusals that end it with exit code {@code 1} — an act the runtime refused, a refused start, and
-     * the project selector's own — go to
-     * the verb's error output ({@code 03-dialogues.adoc#refusals}); the dialogue itself goes to its
-     * output.
+     * Refuses what the options of a starting verb contradict each other in: copy and move together, and
+     * documents of others without a document. The verb calls it before it checks the operator, because
+     * the line itself shows it ({@code 01-commands.adoc#exit-codes}).
+     *
+     * @param context     the operator context
+     * @param spec        the starting verb
+     * @param copyAndMove whether the line carries both ways to take the documents
+     * @param byOthers    whether the documents are said to be written by others
+     * @param documents   every list of documents the verb takes
+     * @throws picocli.CommandLine.ParameterException the usage error of the contradiction
+     */
+    @SafeVarargs
+    static void refuseContradiction(OperatorContext context, CommandSpec spec, boolean copyAndMove, boolean byOthers,
+                        List<String>... documents) {
+        if (copyAndMove) {
+            throw Usage.refuse(spec, context.locale(), "start.documents.mode.conflict", Map.of());
+        }
+        if (byOthers && Stream.of(documents).flatMap(List::stream).allMatch(String::isBlank)) {
+            throw Usage.refuse(spec, context.locale(), "start.documents.by_others_requires_documents", Map.of());
+        }
+    }
+
+    /**
+     * Runs one starting verb, whose line has passed {@link #refuseContradiction}. The refusals that end it
+     * with exit code {@code 1} — an act the runtime refused, a refused start, and the project selector's
+     * own — go to the verb's error output ({@code 03-dialogues.adoc#refusals}); the dialogue itself goes to
+     * its output.
      *
      * @param context the operator context
      * @param spec    the starting verb, whose output and error output the dialogue writes to
@@ -172,12 +194,6 @@ final class StartDialogue {
                         throws IOException {
         var out = spec.commandLine().getOut();
         var err = spec.commandLine().getErr();
-        if (answers.copy && answers.move) {
-            throw Usage.refuse(spec, context.locale(), "start.documents.mode.conflict", Map.of());
-        }
-        if (answers.byOthers && answers.documents.stream().allMatch(String::isBlank)) {
-            throw Usage.refuse(spec, context.locale(), "start.documents.by_others_requires_documents", Map.of());
-        }
         var dialogue = new StartDialogue(context, out, err, kind, answers);
         try {
             return dialogue.execute();

@@ -64,9 +64,10 @@ final class UsageErrors {
     static @Nullable String text(CommandLine.ParameterException error, OperatorContext context) {
         var command = error.getCommandLine();
         if (Usage.isRefusal(error)) {
-            // A verb refused its own line: its sentence, and where the form stands.
-            return format(context, "refused", command,
-                                Map.of("text", TerminalSanitizer.sanitizeLine(error.getMessage())));
+            // A verb refused its own line: its sentence, with its commands as they are typed here, and where
+            // the form stands.
+            return format(context, "refused", command, Map.of("text",
+                                CommandWords.here(context, TerminalSanitizer.sanitizeLine(error.getMessage()))));
         }
         if (error instanceof CommandLine.UnmatchedArgumentException unmatched) {
             return unknownSubcommand(command, unmatched, context);

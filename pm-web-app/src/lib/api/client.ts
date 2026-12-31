@@ -1893,6 +1893,12 @@ export interface MachineSettingsAspectSummary {
 }
 
 export interface ConsentRecord {
+  /**
+   * The id the runtime names this one record by, which its withdrawal is addressed to. A kind is
+   * remembered once per project, so the kind is no address; a record without an id cannot be
+   * withdrawn from this client.
+   */
+  consent_id?: string;
   kind: string;
   status: string;
   remember: boolean;
@@ -3558,7 +3564,8 @@ export class ApiClient {
     link: string,
     body: Record<string, unknown> = {},
   ): Promise<OnboardingState> {
-    return this.request<OnboardingState>('POST', '/api/v1/onboarding/step', { link, ...body });
+    // The link is the act: a member of the body that is named `link` never replaces it.
+    return this.request<OnboardingState>('POST', '/api/v1/onboarding/step', { ...body, link });
   }
 
   public async startOnboardingAuto(): Promise<OnboardingState> {
@@ -3576,7 +3583,10 @@ export class ApiClient {
    * @returns the speech role
    */
   public async getMachineSpeech(): Promise<SpeechRole> {
-    const machine = await this.request<{ speech?: { methods?: unknown } }>('GET', '/api/v1/machine');
+    const machine = await this.request<{ speech?: { methods?: unknown } }>(
+      'GET',
+      '/api/v1/machine',
+    );
     const methods = machine?.speech?.methods;
     return { methods: Array.isArray(methods) ? (methods as SpeechMethodState[]) : [] };
   }
@@ -3647,11 +3657,18 @@ export class ApiClient {
     );
   }
 
-  public async withdrawConsent(
-    kind: string,
-    revision: number,
-  ): Promise<MachineSettingsUpdateResult> {
-    return this.updateMachineSetting(`consent:${kind}`, null, revision);
+  /**
+   * Withdraws one remembered consent: the record of that id and no other of its kind. A refusal
+   * reaches the caller with its code (`target_not_found` for an id the runtime does not hold, and
+   * for an id that addresses no single record, which is refused here before any request).
+   *
+   * @param consentId the id of the record, as the machine's settings name it
+   */
+  public async withdrawConsent(consentId: string): Promise<void> {
+    // An id that is empty, `.` or `..` is no segment of its own: the address would name the
+    // collection or its parent. No request is sent for it.
+    if (!addressesOneConsent(consentId)) throw new Error('target_not_found');
+    await this.send('DELETE', `/api/v1/machine/consents/${encodeURIComponent(consentId)}`);
   }
 
   /**
@@ -4326,9 +4343,13 @@ export class ApiClient {
     decision: AddressedDecision,
     words: string,
   ): Promise<DecisionInterpretation> {
-    return this.request<DecisionInterpretation>('POST', `${this.decisionPath(decision)}/interpret`, {
-      words,
-    });
+    return this.request<DecisionInterpretation>(
+      'POST',
+      `${this.decisionPath(decision)}/interpret`,
+      {
+        words,
+      },
+    );
   }
 
   /**
@@ -4735,9 +4756,16 @@ export class ApiClient {
    * @param cursor the position the page before ended on (`next_cursor`); the first page names none
    * @returns the page, with the position it ends on and whether entries follow it
    */
-  public async getTaskActivity(planId: string, taskId: string, cursor?: number): Promise<TaskActivity> {
+  public async getTaskActivity(
+    planId: string,
+    taskId: string,
+    cursor?: number,
+  ): Promise<TaskActivity> {
     const path = `/api/v1/plans/${encodeURIComponent(planId)}/tasks/${encodeURIComponent(taskId)}/activity`;
-    return this.request<TaskActivity>('GET', cursor === undefined ? path : `${path}?cursor=${cursor}`);
+    return this.request<TaskActivity>(
+      'GET',
+      cursor === undefined ? path : `${path}?cursor=${cursor}`,
+    );
   }
 
   public async getEpicProcess(epicId: string): Promise<EpicProcess> {
@@ -5576,7 +5604,8 @@ function splitSseFrames(buffer: string): { frames: string[]; rest: string } {
     const next = buffer[afterFirst];
     if (next === '\n' || next === '\r') {
       // A second ending follows at once: this is the blank line that ends a message.
-      const end = next === '\r' && buffer[afterFirst + 1] === '\n' ? afterFirst + 2 : afterFirst + 1;
+      const end =
+        next === '\r' && buffer[afterFirst + 1] === '\n' ? afterFirst + 2 : afterFirst + 1;
       frames.push(buffer.slice(start, index));
       start = end;
       index = end;
@@ -5670,3 +5699,17 @@ function handleSseMessage(
 }
 
 export const apiClient = new ApiClient();
+
+/**
+ * Whether an id addresses one remembered consent: a text that fills a path segment of its own. The
+ * empty text, `.` and `..` do not: the first names the collection, the others are resolved away by
+ * the address, so the request would reach another resource.
+ *
+ * @param consentId the id a record of the machine's settings names
+ * @returns whether a withdrawal can be addressed to it
+ */
+export function addressesOneConsent(consentId: unknown): consentId is string {
+  return (
+    typeof consentId === 'string' && consentId !== '' && consentId !== '.' && consentId !== '..'
+  );
+}

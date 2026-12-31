@@ -1,24 +1,44 @@
 <script lang="ts">
   import AspectChoice, { type StoreRow } from '../../components/AspectChoice.svelte';
-  import { t } from '../../i18n';
+  import { hasMessage, t } from '../../i18n';
   import LaterRunRecorded from './LaterRunRecorded.svelte';
   import LaterRunUnread from './LaterRunUnread.svelte';
-  import { isLaterRunState } from './laterRun';
   import ScreenActs from './ScreenActs.svelte';
   import ScreenBack from './ScreenBack.svelte';
   import type { ScreenProps } from './screens';
   import StateHeading from './StateHeading.svelte';
 
-  /** Where the machine keeps its tokens (`store.choose`, `store.reconfigure`). */
+  /** Where the machine keeps its tokens (`store.choose`, in the first run and in a later one). */
   let { view }: ScreenProps = $props();
 
   let stores = $derived(view.arrayField<StoreRow>('stores'));
 
   /** A later run that serves no store to choose from. */
-  let noChoice = $derived(isLaterRunState(view.state) && stores.length === 0);
+  let noChoice = $derived(view.laterRun && stores.length === 0);
 
   /** The store the machine uses now, as a later run names it. */
   let current = $derived(view.field('current'));
+
+  /**
+   * @param words the catalogue's group of words (`kind` for the store's name, `keep` for its act)
+   * @returns the words the catalogue has for the recorded store where the state names it by its
+   *   kind (`os`, `file`), or `undefined` for a store the state names in its own words
+   */
+  function wordsOfKind(words: 'kind' | 'keep'): string | undefined {
+    const key = `web.onboard.store.${words}.${current}`;
+    return current && hasMessage(key) ? $t(key) : undefined;
+  }
+
+  /**
+   * The recorded store in words, where a later run serves it without the stores to choose from:
+   * no row is there to name it, so a kind is written out and any other value stands as served.
+   */
+  let currentName = $derived(wordsOfKind('kind') ?? current ?? '');
+
+  /** The act that keeps the recorded store, in the words of its kind where it is one. */
+  let keepLabel = $derived(
+    wordsOfKind('keep') ?? $t('onboard.store.choose.action', { store: current ?? '' }),
+  );
 
   /**
    * Records the link of the kind the operator chose: `os` for an available OS store, `file` for the
@@ -50,12 +70,7 @@
 
 {#if noChoice && current}
   <!-- The recorded store arrived without the stores to choose from: it is shown, and kept. -->
-  <LaterRunRecorded
-    {view}
-    values={[current]}
-    keepLabel={$t('onboard.store.choose.action', { store: current })}
-    keepBody={{ current }}
-  />
+  <LaterRunRecorded {view} values={[currentName]} {keepLabel} keepBody={{ current }} />
 {:else if noChoice}
   <LaterRunUnread {view} />
 {:else}
@@ -65,7 +80,15 @@
     </div>
     {#if stores.length > 0}
       <!-- A later run proposes the store the machine keeps its tokens in now (`current`). -->
-      <AspectChoice kind="store" {stores} {current} busy={view.busy} onRecord={record}>
+      <!-- Its `set` is no way to an OS store that is not available: such a store is not offered. -->
+      <AspectChoice
+        kind="store"
+        {stores}
+        {current}
+        unavailableOffered={view.linkBy('set') === undefined}
+        busy={view.busy}
+        onRecord={record}
+      >
         {#snippet wayBack()}<ScreenBack {view} />{/snippet}
       </AspectChoice>
     {:else if view.links.length === 0}

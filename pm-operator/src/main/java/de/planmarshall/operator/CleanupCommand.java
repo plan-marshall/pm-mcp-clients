@@ -59,7 +59,7 @@ import picocli.CommandLine.Spec;
  */
 @Command(name = "cleanup", description = "Cleanup operations: view open jobs, delete, remind, ignore, or manage kept items.")
 @OperatorVerb
-public final class CleanupCommand implements Callable<Integer> {
+public final class CleanupCommand implements Callable<Integer>, ChecksItsLine {
 
     /** The choice is still open: the caller shows the job and asks again. */
     private static final int ASK_AGAIN = -1;
@@ -229,7 +229,8 @@ public final class CleanupCommand implements Callable<Integer> {
      * Refuses what the line itself shows, as a usage error before the operator is checked and before
      * anything is sent: the forms of the verb are alternatives ({@code 26-cleanup.adoc#commands}).
      */
-    private void refuseTheLine() {
+    @Override
+    public void refuseTheLine() {
         var locale = context.clientEnvironment().locale();
         if (exclude != null && !exclude.isEmpty() && !isDeleteVerb()) {
             // --exclude belongs to --delete alone and is refused with every other form (#t-remind).

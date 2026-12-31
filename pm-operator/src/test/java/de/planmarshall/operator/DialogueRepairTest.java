@@ -549,7 +549,7 @@ class DialogueRepairTest {
             var code = run("", ("answer Q-1 " + answer + " --action later").split(" "));
 
             assertAll(
-                                () -> assertEquals(1, code, text() + err),
+                                () -> assertEquals(2, code, text() + err),
                                 () -> assertTrue(err.toString().contains("Give an answer or --action later, not both. Nothing was sent."), err.toString()),
                                 () -> assertEquals(List.of(), bodies(server, "POST", "/answer")));
         }
