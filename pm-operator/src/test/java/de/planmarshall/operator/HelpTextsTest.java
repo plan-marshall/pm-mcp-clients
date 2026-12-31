@@ -154,6 +154,7 @@ class HelpTextsTest {
     @ParameterizedTest(name = "{0}")
     @CsvSource(delimiter = '|', value = {
                         "operator.option.project|as `projects` shows it; . for the one of this folder, ? to choose",
+                        "epic.option.project|as `projects` shows it; . for the one of this folder, ? to choose",
                         "operator.option.watch|until Ctrl+C",
                         "operator.add.option.issue|as URL or number; repeat the option for several",
                         "operator.add.option.copy|Excludes --move",
