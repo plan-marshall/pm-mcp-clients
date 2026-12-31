@@ -2605,6 +2605,20 @@ describe('ApiClient routes', () => {
       { when: 'now', version: '0.10.0' },
     ],
     [
+      'upgradeRuntime with the choice to upgrade by itself from now on',
+      (c) => c.upgradeRuntime('0.10.0', 'drain', true),
+      'POST',
+      '/api/v1/operator/runtime/upgrade',
+      { when: 'drain', version: '0.10.0', remember: true },
+    ],
+    [
+      'upgradeRuntime without the choice, which names no remember',
+      (c) => c.upgradeRuntime('0.10.0', 'drain', false),
+      'POST',
+      '/api/v1/operator/runtime/upgrade',
+      { when: 'drain', version: '0.10.0' },
+    ],
+    [
       'executeCleanup of every item',
       (c) => c.executeCleanup('cln-1'),
       'POST',

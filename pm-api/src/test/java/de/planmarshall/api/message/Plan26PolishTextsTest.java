@@ -14,7 +14,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.EnumSet;
 import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -57,12 +59,26 @@ class Plan26PolishTextsTest {
         );
     }
 
+    /** The automatic run never asks the consents to updates (Consents, The Kinds), so it lists no detail of them. */
+    private static final Set<ConsentKind> UPDATE_CONSENTS = EnumSet.of(ConsentKind.UPDATE_KIT_SKILL,
+            ConsentKind.UPDATE_KIT_SERVER, ConsentKind.UPDATE_PROJECT_SKILL, ConsentKind.CHECK_KIT_UPDATES,
+            ConsentKind.INSTALL_RELEASE);
+
+    @Test
+    @DisplayName("the automatic run lists no detail of a consent to updates, which it never asks")
+    void automaticRunListsNoConsentToUpdates() {
+        for (var kind : UPDATE_CONSENTS) {
+            assertFalse(MessageCatalogue.hasKey("en", "onboard.auto.consent.detail." + kind.wireValue()),
+                    kind.wireValue());
+        }
+    }
+
     @Test
     @DisplayName("the keys the design names exist in English and German")
     void designNamedKeysExist() {
         for (var locale : new String[]{"en", "de"}) {
             for (var kind : ConsentKind.values()) {
-                if (kind == ConsentKind.AUTO_RUN) {
+                if (kind == ConsentKind.AUTO_RUN || UPDATE_CONSENTS.contains(kind)) {
                     continue;
                 }
                 var key = "onboard.auto.consent.detail." + kind.wireValue();

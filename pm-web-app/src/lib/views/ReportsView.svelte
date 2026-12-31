@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, onDestroy, tick } from 'svelte';
   import { registerShortcut } from '../components/shortcuts';
-  import { t, currentLocale } from '../i18n';
+  import { t, currentLocale, hasMessage } from '../i18n';
   import { formatDay, formatTime as formatInstant } from '../display/format';
   import Button from '../components/Button.svelte';
   import KindMark, { type Kind } from '../components/KindMark.svelte';
@@ -26,6 +26,7 @@
   import { writeAddress } from '../navigation/history';
   import { buildHaystack, matchesHaystack, tokenize } from '../utils/filterText';
   import { viewOfDetail } from '../utils/reportDetail';
+  import { reportSubject } from '../utils/reportSubject';
   import CompletionReportView from './CompletionReportView.svelte';
   import { REPORTS_EVENTS, handlesReportsViewEvent } from './reportsEvents';
   import { changesIdentityMark } from '../stores/refreshEvents';
@@ -94,7 +95,7 @@
   // The trail names the open report by its title or subject.
   $effect(() => {
     const title = activeReport
-      ? activeReport.title || activeReport.subject || subjectLabelOf(activeReport)
+      ? activeReport.title || subjectOf(activeReport) || subjectLabelOf(activeReport)
       : null;
     if ($runtimeStore.currentReportTitle !== title) {
       runtimeStore.update((s) => ({ ...s, currentReportTitle: title }));
@@ -384,6 +385,7 @@
       item.from?.model,
       item.title,
       item.subject,
+      subjectOf(item),
       item.kind,
       item.body,
       item.summary,
@@ -680,7 +682,7 @@
   function showArrivalNotice(report: ReportItem): void {
     noticeCount++;
     noticeFrom = fromLabel(report);
-    noticeSubject = report.subject ?? '';
+    noticeSubject = subjectOf(report);
     if (noticeTimer) clearTimeout(noticeTimer);
     noticeTimer = setTimeout(() => {
       noticeCount = 0;
@@ -1069,6 +1071,15 @@
 
   /**
    * @param report a report
+   * @returns its subject in the chosen language, written from its kind and its values; the served
+   *          subject where the catalogue has no text for the kind or a value is missing
+   */
+  function subjectOf(report: ReportItem): string {
+    return reportSubject(report, { t: $t, has: hasMessage });
+  }
+
+  /**
+   * @param report a report
    * @returns the kind of the report's subject
    */
   function subjectKindOf(report: ReportItem): string {
@@ -1172,6 +1183,9 @@
       case 'decisions':
         navigateTo('decisions');
         break;
+      case 'system':
+        navigateTo('system');
+        break;
     }
   }
 
@@ -1181,7 +1195,7 @@
    *          reports with the same subject text still differ
    */
   function rowMenuLabel(report: ReportItem): string {
-    const subject = (report.subject ?? '').trim();
+    const subject = subjectOf(report).trim();
     const origin = fromLabel(report);
     return subject
       ? `${$t('report.list.row_menu')}: ${origin}: ${subject}`
@@ -1227,7 +1241,7 @@
    * @returns the name the deleted-subject explanation uses
    */
   function subjectLabelOf(report: ReportItem): string {
-    return report.from?.plan ?? report.from?.epic ?? report.subject;
+    return report.from?.plan ?? report.from?.epic ?? subjectOf(report);
   }
 
   function formatReportTime(item: ReportItem): string {
@@ -1278,7 +1292,7 @@
    */
   function bodyToggleLabel(report: ReportItem, open: boolean): string {
     const action = $t(open ? 'report.body.less' : 'report.body.more');
-    const subject = (report.subject ?? '').trim();
+    const subject = subjectOf(report).trim();
     const origin = fromLabel(report);
     return subject ? `${action}: ${origin}: ${subject}` : `${action}: ${origin}`;
   }
@@ -1546,7 +1560,7 @@
           <KindMark kind={kindMarkOf(item)} wordHidden />
         {/if}
         <span class="report-card__subject" class:report-card__subject--unread={unread}>
-          {item.subject}
+          {subjectOf(item)}
         </span>
       </span>
       <div class="report-card__tail">
