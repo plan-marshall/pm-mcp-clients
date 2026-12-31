@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { MOCK_RUNTIME_URL } from './helpers/ports.js';
-import { startAsAskedBrowser } from './helpers/pairing.js';
+import { openPairingCode, startAsAskedBrowser } from './helpers/pairing.js';
 
 /**
  * The number the heading names as unread. The scenario also announces a read of a report outside
@@ -243,6 +243,55 @@ test.describe('Reports & Completion Reports Flow (UC-PLN-6)', () => {
 
     // The 2 remaining reports fit on one page, so the older control is not offered.
     await expect(page.getByRole('button', { name: /Show .* older/i })).toHaveCount(0);
+  });
+
+  test('takes a marking back, after its toast too, and a second browser sees both (undo-read)', async ({
+    page,
+    browser,
+    request,
+  }) => {
+    const code = await openPairingCode(request);
+    const secondContext = await browser.newContext();
+    const second = await secondContext.newPage();
+    await second.goto('/');
+    await startAsAskedBrowser(second);
+    await second.goto(`/#code=${code}`);
+    await expect(second.locator('.app-header__machine')).toContainText('Machine:');
+    for (const one of [page, second]) {
+      await one.goto('/reports');
+      await expect(one.locator('.report-card')).toHaveCount(5);
+    }
+    const shown = await page
+      .locator('.report-card')
+      .evaluateAll((cards) => cards.map((card) => card.getAttribute('data-report-id')));
+    expect(shown).toHaveLength(5);
+
+    await page.getByRole('button', { name: /Mark all shown read/i }).click();
+    // The events can empty the lists before the answer opens the toast.
+    await expect(page.getByText('5 reports marked read.')).toBeVisible();
+    // Older reports take the place of those that were marked, and the scenario also announces a read
+    // of a report outside the page: the marked ones are looked for, not a count.
+    for (const one of [page, second]) {
+      for (const id of shown) {
+        await expect(one.locator(`.report-card[data-report-id="${id}"]`)).toHaveCount(0);
+      }
+    }
+
+    // The act outlives its toast: it stands in the head of the list until the next marking.
+    await expect(page.getByText('5 reports marked read.')).toHaveCount(0, { timeout: 15000 });
+    await page.getByTestId('reports-undo').click();
+
+    for (const one of [page, second]) {
+      await expect(one.locator('.report-card')).toHaveCount(shown.length);
+      for (const id of shown) {
+        await expect(one.locator(`.report-card[data-report-id="${id}"]`)).toHaveAttribute(
+          'data-unread',
+          'true',
+        );
+      }
+    }
+    await expect(page.getByTestId('reports-undo')).toHaveCount(0);
+    await secondContext.close();
   });
 });
 

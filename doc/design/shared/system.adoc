@@ -62,7 +62,7 @@ The view has six parts, always in this order; the web app draws the line of the 
 |Figure |Shown as
 
 |Version
-|the release of `pm-mcpd` and its build (date and commit); where a newer release is known, the row _Update_ names it with its date and its release notes (`0.10.0 available · 2026-10-11 · release notes`), and _Upgrade…_ is the first act of the runtime, so the upgrade is offered once and in one place, with no banner above the figures (<<upgrade>>); where it is not known, `newer version not checked` with _Check now_ (<<version-check>>)
+|the release of `pm-mcpd` and its build (date and commit); where a newer release is known, the row _Update_ names it with its date and its release notes (`0.10.0 available · 2026-10-11 · release notes`), and _Upgrade…_ is the first act of the runtime, so the upgrade is offered once and in one place, with no banner above the figures (<<upgrade>>); where none is known, the row says when it last checked, or `newer version not checked` where it never did, with _Check now_ (<<version-check>>)
 
 |Running since
 |the start, as the overview shows times in the chosen language, and the uptime (`6 h 12 min`, `3 d 4 h`); a start the runtime serves as words and not as an instant is shown as served; after a restart the uptime starts again, the work and the models' windows do not
@@ -71,10 +71,10 @@ The view has six parts, always in this order; the web app draws the line of the 
 |the runtime's heap in use and its maximum, and the resident memory of its process; the workers and jobs are processes of their own and are not in it
 
 |CPU
-|the runtime's share of the machine's processors over the last minute
+|the runtime's share of the machine's processors over the last minute, in per cent with at most one decimal and the decimal sign of the language (`9.5 %`, `9,5 %`)
 
 |Machine store
-|the size of `<PM_MCP_BASE>` and the free space of the disk it lies on, with when they were measured: the periodic sweep measures them, not the request; below it one line for each other disk that holds an enrolled project, and on a short disk how many jobs wait for space, with _Clean up_ beside it (link:cleanup.adoc[Cleanup])
+|the size of `<PM_MCP_BASE>` and the free space of the disk it lies on, with when they were measured: the periodic sweep measures them, not the request; below it one line for each other disk that holds an enrolled project, and on a short disk how many jobs wait for space, with _Clean up_ beside it (link:cleanup.adoc[Cleanup]); the act of a short disk in link:needs-and-find.adoc#reasons[What Needs You] leads here, and the figures are read again when what waits for the operator changes
 
 |Listeners
 |the runtime's socket, always; then the two web listeners side by side, each open or closed on its own (link:../../../../plan-marshall-documentation/doc/specification/cli-and-security/03-web-server.adoc#two-listeners[Loopback and LAN Listeners Side by Side]): the loopback listener with its address, or `loopback off`; the network listener with its address and the number of paired devices, or `network off` (link:paired-devices.adoc#listener-off[Paired Devices, Turning the Network Listener Off])
@@ -106,8 +106,8 @@ The workers of the machine, one line each: the role, the harness, and the model,
 [#models]
 === The Models
 
-* *Per model* (`<harness>:<model>`) by default, _Per role_ instead: calls, the tokens with their split (`2.02 M (1.90 M in · 0.12 M out)`, `common.tokens.split`; the terminal's system view names them `tokens 2.02 M (…)`, `common.tokens.total`), and the calls that failed (`1 error`) or were repeated (`1 retry`), from the runtime's records of model use (link:../../../../pm-mcp-core/doc/specification/model-work/09-completion-usage-and-spend.adoc[Completion, Usage & Spend]); the raw components a harness reported (input, cache read, cache write, output, reasoning) are in the line's detail.
-* *Window*: _Last hour_, _Today_ (since local midnight), _7 days_; _Last hour_ by default. The window is the client's choice and remembered with the view (<<persistence>>).
+* *Per model* (`<harness>:<model>`) by default, _Per role_ instead: calls, the tokens with their split (`2.02 M (1.90 M in · 0.12 M out)`, `common.tokens.split`; the terminal's system view names them `tokens 2.02 M (…)`, `common.tokens.total`), and the calls that failed (`1 error`) or were repeated (`1 retry`), from the runtime's records of model use (link:../../../../pm-mcp-core/doc/specification/model-work/09-completion-usage-and-spend.adoc[Completion, Usage & Spend]); the raw components a harness reported (input, cache read, cache write, output, reasoning) are in the line's detail. A model the runtime names no role for stands under its own name _per role_ too, in both clients.
+* *Window*: _Last hour_, _Today_ (since local midnight), _7 days_; _Last hour_ by default. The window is the client's choice and remembered with the view (<<persistence>>). The web app names beside the title the window its figures are of: after a read that failed, that is not the one just chosen.
 * *Tokens*, never money: one figure for every harness, `tokens = in + out`, unweighted; _in_ counts the input, cache-read, and cache-write tokens, _out_ the output and reasoning tokens (link:../../../../pm-mcp-core/doc/specification/harness-profiles/01-profile-schema.adoc#token-usage[Tokens, Not Money]). The runtime derives them; the client shows them in the number format of link:texts-and-languages.adoc#numbers[Texts and Languages, Numbers]. No cost, no price, and no limit is shown.
 * *Coverage*: calls whose usage was not measured are counted and named (`3 calls not measured`), never added as `0`; a total over them is a floor, shown with `≥` (`common.tokens.at_least`) and rounded down at the precision shown (link:texts-and-languages.adoc#numbers[Texts and Languages, Numbers]), never as exact; with no call of the line measured it is `not measured`, never `0`. A figure the harness's profile declares not applicable (no cache write for its harness) counts as `0` and leaves the call measured.
 * A line with no call in the window is left out; no call at all says `No model calls in this window.`
@@ -127,7 +127,7 @@ A figure the runtime cannot measure on this machine (the CPU share where the OS 
 
 * The view follows the runtime's stream of changed figures and redraws only what changed; the runtime sends the changed figures at most once a second, and the client shows them as they come. Nothing is polled while the stream is open.
 * The selection and the window stay as they are when figures change.
-* *Reading again* on the operator's word says so in a quiet cue in place (`system.view.reading`) and keeps the figures. A read that fails keeps them too and says, beside them, that it failed and from when they are (`system.figure.as_of`), in the quiet form every page uses for a load that failed, never in a panel of its own colour.
+* *Reading again* on the operator's word says so in a quiet cue in place (`system.view.reading`) and keeps the figures. A read that fails keeps them too and says, beside them, that it failed and from when they are (`system.figure.as_of`), in the quiet form every page uses for a load that failed, never in a panel of its own colour. Reads that overlap keep their order: an answer changes nothing once a later read was answered or another window was chosen, and a later read that failed takes nothing from an earlier answer.
 * A client that lost the connection says so on the view, keeps the last figures greyed with the time they are from, and reads the whole snapshot again when it is back.
 * *Under load* the view costs the runtime nothing that grows with the work: it reads kept figures, never the stores.
 
@@ -275,7 +275,7 @@ While the runtime drains, every client shows one line at the top of every view, 
 ==== Is There a Newer Version?
 
 * The version installed is a local read and needs no consent. Whether a newer one exists is a question to the organisation's registry, the only place a release is delivered, over the network: the consent kind `check_updates` (link:consents.adoc#kinds[Consents, The Kinds]), asked in `runtime.update-consent` on _Check now_, rememberable for the machine. The consent's fields say what is asked (the newest release for this machine's platform), of whom (the registry, by its address), and what it never sends (nothing about the machine beyond the request itself). The answer is `runtime.check-update`.
-* With the consent remembered, the runtime checks at most once a day and whenever the operator asks; the clients show a newer version when they open, and the view says when it last checked (`checked today 09:00`).
+* With the consent remembered, the runtime checks at most once a day and whenever the operator asks; the clients show a newer version when they open, and, where nothing newer is known, the view says when it last checked (`checked today 09:00`, `system.runtime.checked_at`).
 * *Not now*: the view shows `newer version not checked`; nothing was asked, no upgrade is offered, and _Check now_ asks again.
 * *An installation the runtime cannot upgrade* (not laid out in versioned directories with the two `PATH` links, or reached through `PM_MCP_HOME`): the newer version is shown, _Upgrade…_ is disabled with its reason (`This installation is not upgraded by the runtime: PM_MCP_HOME is set.`), and the steps by hand of the specification are one step away (link:../../specification/cli-and-security/01-cli-and-installer.adoc#installation-layout[Installation Layout]).
 * *The source cannot be reached*: `Could not check for a newer version: <reason>.` with _Check again_; the installed version stays shown, never `up to date`.
@@ -322,9 +322,10 @@ The steps are a check list, as every check of the clients reports back (link:../
 
 * The steps are the states `runtime.fetch`, `runtime.install`, `runtime.draining`, `runtime.stopped`, and `runtime.start` of the use case. A step that is done is named as done (`fetched`, `system.upgrade.step`); the one that runs and those to come are named as what happens (`verifying`, `stopping`, `starting 0.10.0`; `system.upgrade.step_open`), in both languages.
 * *A client that missed events* (`reset`) reads the figures again and asks the runtime where the upgrade is: one that still runs keeps its steps, one that ended on the new release asks for the new app, and one that ended on the installed release takes the steps away, since a report tells why it failed.
-* *Withdraw the upgrade* is offered while it fetches and verifies, before the links are switched; it leaves 0.9.1 running as it was (`The upgrade was withdrawn; 0.9.1 keeps running.`). Once the links are switched the upgrade can no longer be withdrawn; a withdraw that arrives then is answered as too late (`not_withdrawable`, `system.upgrade.too_late`).
+* *Withdraw the upgrade* is offered while it fetches and verifies, before the links are switched; it leaves 0.9.1 running as it was (`The upgrade was withdrawn; 0.9.1 keeps running.`), and the runtime's acts are offered again beside that notice. Once the links are switched the upgrade can no longer be withdrawn; a withdraw that arrives then is answered as too late (`not_withdrawable`, `system.upgrade.too_late`).
 * *Upgrade now*, once the links are switched, turns the wait into the stop now, with its confirmation; the runtime then starts on 0.10.0.
 * Once stopping has begun, nothing more is offered; the clients then reconnect as after a restart (<<restart>>) and say `✓ The runtime runs 0.10.0.`
+* *A screen reader* is told, in the web app, the release and the step that runs, why the upgrade failed, and that the app loads again, each as a sentence of its own: the list of the steps and the acts stand outside what is announced.
 
 [#upgrade-failed]
 ==== When It Fails
@@ -353,7 +354,7 @@ _Try again_ is offered where the cause can pass (a download, a check of the sour
 [#mismatch]
 === A Client of Another Release
 
-* *The web app* is served by the runtime, so after an upgrade it is of the old release until it loads again. When it connects to a runtime of another release, it says `The runtime now runs 0.10.0; the web app loads again.` and loads again by itself, unless a field holds text not sent yet; then the line offers _Load again_ and waits for the operator.
+* *The web app* is served by the runtime, so after an upgrade it is of the old release until it loads again. When it connects to a runtime of another release, it says `The runtime now runs 0.10.0; the web app loads again.` and loads again by itself, unless a field holds text not sent yet; then the line offers _Load again_ and waits until the text is sent or cleared, or its field is gone; the app then loads again by itself.
 * *The console* of the terminal client is a process of the old release: it compares its version with the runtime's on its first request after the reconnect, prints `The runtime runs 0.10.0, this console 0.9.1. Leave it and open pm-operator again.`, and goes on working where the runtime accepts its requests; a verb run as one shell command starts the new binary through the switched link and is of the new release.
 * *A relay* of another release forwards normally (link:../../../../pm-mcp-core/doc/specification/runtime-lifecycle/01-startup-recovery-drain.adoc#_drain_stop_upgrade[Drain, Stop & Upgrade]); the system view counts the workers' relays on it (<<identity>>) and names the restart of the runtime (`pm-operator runtime restart`), after which the workers' relays are those of the running release. A client bundle of another release is the machine's own item `bundle_drift` of what waits (link:needs-and-find.adoc#waits[The List of What Waits]).
 

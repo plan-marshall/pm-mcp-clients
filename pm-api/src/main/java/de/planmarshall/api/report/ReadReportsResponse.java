@@ -11,9 +11,11 @@ package de.planmarshall.api.report;
 
 import java.io.IOException;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
+import de.planmarshall.api.event.EventPayloads;
 import de.planmarshall.api.json.JsonFormatException;
 import de.planmarshall.api.json.JsonNumber;
 import de.planmarshall.api.json.JsonTree;
@@ -22,16 +24,20 @@ import de.planmarshall.api.json.JsonTree;
  * Response payload for {@code POST /api/v1/reports/read} and {@code POST /api/v1/reports/{id}/read}.
  *
  * @param markedCount number of reports marked read
+ * @param reportIds   the reports this act marked read, without those that were read before; empty
+ *                    when it marked none or the runtime does not name them
  * @param status      status string (e.g. {@code "ok"})
  */
-public record ReadReportsResponse(int markedCount, String status) {
+public record ReadReportsResponse(int markedCount, List<String> reportIds, String status) {
 
     private static final String FIELD_COUNT = "count";
     private static final String FIELD_MARKED_COUNT = "marked_count";
+    private static final String FIELD_REPORT_IDS = "report_ids";
     private static final String FIELD_STATUS = "status";
 
     public ReadReportsResponse {
         Objects.requireNonNull(status, FIELD_STATUS);
+        reportIds = List.copyOf(Objects.requireNonNull(reportIds, FIELD_REPORT_IDS));
     }
 
     /**
@@ -43,6 +49,7 @@ public record ReadReportsResponse(int markedCount, String status) {
         var map = new LinkedHashMap<String, Object>();
         map.put(FIELD_COUNT, markedCount);
         map.put(FIELD_MARKED_COUNT, markedCount);
+        map.put(FIELD_REPORT_IDS, reportIds);
         map.put(FIELD_STATUS, status);
         return map;
     }
@@ -61,8 +68,9 @@ public record ReadReportsResponse(int markedCount, String status) {
      *
      * @param map tree map
      * @return parsed response
+     * @throws IOException if {@code report_ids} is present and no list of strings
      */
-    public static ReadReportsResponse fromMap(Map<String, Object> map) {
+    public static ReadReportsResponse fromMap(Map<String, Object> map) throws IOException {
         Objects.requireNonNull(map, "map");
         int count = 0;
         var countObj = map.get(FIELD_MARKED_COUNT);
@@ -79,7 +87,9 @@ public record ReadReportsResponse(int markedCount, String status) {
         if (status == null) {
             status = "ok";
         }
-        return new ReadReportsResponse(count, status);
+        var ids = map.containsKey(FIELD_REPORT_IDS)
+                ? EventPayloads.strings(map, FIELD_REPORT_IDS, "ReadReportsResponse") : List.<String>of();
+        return new ReadReportsResponse(count, ids, status);
     }
 
     /**

@@ -65,6 +65,8 @@ public final class NeedsOperatorNotices {
     static final Set<NeedsOperatorKind> UNANNOUNCED = Set.of(
                         NeedsOperatorKind.CREDENTIAL,
                         NeedsOperatorKind.CLEANUP_DUE,
+                        NeedsOperatorKind.DISK_SHORT,
+                        NeedsOperatorKind.KIT_REFUSED,
                         NeedsOperatorKind.SETUP,
                         NeedsOperatorKind.FINDINGS,
                         // A kind this version does not know: the operator still has to see it wait.
@@ -246,7 +248,10 @@ public final class NeedsOperatorNotices {
      *         of new findings, and nothing for an item that belongs to no place
      */
     private static String placeOfItem(NeedsOperatorItemRef item) {
-        return item.kind() == NeedsOperatorKind.CLEANUP_DUE ? "" : tailOf(item.link());
+        return switch (item.kind()) {
+            case CLEANUP_DUE, DISK_SHORT -> "";
+            default -> tailOf(item.link());
+        };
     }
 
     /**

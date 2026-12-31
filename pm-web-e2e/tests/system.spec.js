@@ -557,3 +557,60 @@ test.describe('Consents to updates (consents.adoc, The Kinds; system.adoc, Don鈥
     await expect(page.getByTestId('system-view')).toBeVisible();
   });
 });
+
+test.describe('A disk short of space (needs-and-find.adoc, The Kinds; system.adoc, The Figures)', () => {
+  /**
+   * Moves the mock to a state of the scenario, as the runtime's own sweep would.
+   *
+   * @param {import('@playwright/test').APIRequestContext} request the request fixture
+   * @param {string} state the state
+   */
+  async function moveTo(request, state) {
+    const moved = await request.post(`${MOCK_RUNTIME_URL}/mock/goto/${state}`);
+    expect(moved.ok()).toBeTruthy();
+  }
+
+  test('stands in the list with the machine, leads to the disk and goes when it recovers', async ({
+    page,
+    request,
+  }) => {
+    await pairInScenario(page, request, 'reports-and-system#system.running');
+    await page.goto('/');
+    await moveTo(request, 'system.disk-short');
+
+    const row = page.locator('[data-testid="inbox-row"][data-kind="disk_short"]');
+    await expect(row).toContainText('disk of pm-mcp-core');
+    await expect(row).toContainText('3.1 GB free 路 4 jobs wait');
+    await expect(row.locator('.kind-mark')).toHaveAttribute('data-kind', 'machine');
+    // The app has no page of the kit yet: that row says the command and opens nothing.
+    const kit = page.locator('[data-testid="inbox-row"][data-kind="kit_refused"]');
+    await expect(kit).toContainText('in the terminal: kit');
+    await expect(kit.getByRole('button')).toHaveCount(0);
+
+    await row.getByRole('button', { name: /^Show the disk/ }).click();
+    await expect(page).toHaveURL(/\/system#disks$/);
+    const disk = page.getByTestId('system-disk');
+    await expect(disk).toContainText(
+      'disk of pm-mcp-core 路 3.1 GB free 路 disk almost full 路 4 jobs wait',
+    );
+    await expect(disk).toBeInViewport();
+    await expect(disk.getByRole('button', { name: 'Clean up' })).toBeVisible();
+
+    await moveTo(request, 'system.disk-recovered');
+    await expect(disk).toContainText('disk of pm-mcp-core 路 52 GB free');
+    await expect(disk).not.toContainText('almost full');
+    await page.goto('/');
+    await expect(page.locator('[data-testid="inbox-row"][data-kind="kit_refused"]')).toBeVisible();
+    await expect(row).toHaveCount(0);
+  });
+
+  test('opens the disk from the title of its row too', async ({ page, request }) => {
+    await pairInScenario(page, request, 'reports-and-system#system.disk-short');
+    await page.goto('/');
+
+    await page.getByRole('link', { name: 'disk of pm-mcp-core' }).click();
+
+    await expect(page).toHaveURL(/\/system#disks$/);
+    await expect(page.getByTestId('system-disk')).toBeInViewport();
+  });
+});

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, onDestroy } from 'svelte';
+  import { onMount, onDestroy, tick } from 'svelte';
   import { t, currentLocale } from '../i18n';
   import Button from '../components/Button.svelte';
   import Icon from '../components/Icon.svelte';
@@ -14,6 +14,7 @@
     type WorkMetrics,
     type SystemLock,
     type EnrolledProject,
+    type DiskState,
   } from '../api/client';
   import {
     runtimeStore,
@@ -23,13 +24,20 @@
     followOwnStop,
   } from '../stores/runtime';
   import { setReloadDeferred } from '../stores/reloadDeferred';
+  import { SYSTEM_DISKS_ID } from '../stores/attention';
   import { displayState, stateTone } from '../display';
   import {
     hasUnsentInput,
     hasUnsentInputStore,
     startUnsentInputTracking,
   } from '../stores/unsentInput';
-  import { formatSplit, formatBytes, formatDuration, formatTime } from '../display/format';
+  import {
+    formatSplit,
+    formatBytes,
+    formatDuration,
+    formatPercent,
+    formatTime,
+  } from '../display/format';
   import DashboardPage from '../templates/DashboardPage.svelte';
   import ActionBar from '../components/ActionBar.svelte';
   import SegmentedControl from '../components/SegmentedControl.svelte';
@@ -70,6 +78,9 @@
   let upgradeAnswered = 0;
   /** When the figures shown were read, so a read that fails can say how old they are. */
   let snapshotAt = $state<Date | null>(null);
+  /** Counts the reads of the figures, and the latest whose answer was taken up. */
+  let snapshotReads = 0;
+  let snapshotAnswered = 0;
   /** Whether the list of locks with their holders is open. */
   let locksOpen = $state(false);
   let actionError = $state('');
@@ -99,6 +110,9 @@
   let projectsStale = true;
   let countedWork = '';
   let selectedGroupBy = $state<'model' | 'role'>('model');
+
+  /** How often the page is looked at for unsent text while the reload after an upgrade waits. */
+  const UNSENT_LOOK_MS = 1000;
 
   /** The places of the check list an upgrade walks through. */
   const UPGRADE_STEPS = ['fetch', 'verify', 'install', 'wait', 'stop', 'start'] as const;
@@ -233,6 +247,8 @@
   /**
    * Reads the figures. The first read draws the skeleton; a later one keeps the figures where they
    * are and says quietly that it reads. A read that fails keeps them too, marked with their time.
+   * Reads overlap: one that ends after a later one was answered, or that asked for a window that is
+   * no longer chosen, changes nothing. A later read that failed answered nothing.
    *
    * @param announce whether the operator asked for the read, so it is told while it runs
    */
@@ -245,33 +261,67 @@
       announcedReads += 1;
       projectsStale = true;
     }
+    snapshotReads += 1;
+    const read = snapshotReads;
+    const asked = selectedWindow;
+    /** @returns whether the end of this read still says something about what is shown */
+    const counts = () => isMounted && read > snapshotAnswered && asked === selectedWindow;
     try {
-      const snap = await apiClient.getSystemSnapshot(selectedWindow);
-      if (!isMounted) return;
-      snapshot = snap;
-      snapshotAt = new Date();
-      loadError = null;
-      // Other counts of work can mean another project with work; the same counts read no list again,
-      // so work that ends in one project as it starts in another shows with the next change.
-      const { plans_by_state, epics_by_state, active_projects_count } = snap.work;
-      const counted = JSON.stringify([plans_by_state, epics_by_state, active_projects_count]);
-      if (counted !== countedWork) projectsStale = true;
-      countedWork = counted;
-      if (perProject) void loadProjectWork();
-    } catch (err: unknown) {
-      if (!isMounted) return;
-      // The failure is a state, not a text: the code is read where it renders, so the words follow
-      // a language switch and never show a key.
-      loadError = errorCodeOf(err);
-      if (loadError === 'network_offline') {
-        runtimeStore.update((s) => ({ ...s, isOffline: true }));
+      const snap = await apiClient.getSystemSnapshot(asked);
+      if (counts()) {
+        snapshotAnswered = read;
+        showSnapshot(snap);
       }
+    } catch (err: unknown) {
+      if (counts()) showLoadError(err);
     } finally {
       if (told) announcedReads -= 1;
-      if (isMounted) isLoading = false;
     }
     // The list of projects that could not be read is asked for again with the figures.
     if (told && isMounted && projectsUnread && !perProject) void readProjects();
+  }
+
+  /** The disk of the machine store, whose free space the store's own line says. */
+  const storeDisk = $derived(snapshot?.runtime.disks?.find((disk) => disk.machine_store));
+  /** The other disks that hold an enrolled project, each with a line of its own. */
+  const otherDisks = $derived(
+    (snapshot?.runtime.disks ?? []).filter(
+      (disk) => !disk.machine_store && disk.projects.length > 0,
+    ),
+  );
+
+  /** Scrolls to the disks where the address names them, which are there only with the figures. */
+  async function showDisksOfAddress(): Promise<void> {
+    if (window.location.hash !== `#${SYSTEM_DISKS_ID}`) return;
+    await tick();
+    document.getElementById(SYSTEM_DISKS_ID)?.scrollIntoView?.();
+  }
+
+  /** @param snap the figures the runtime answered, shown from now on */
+  function showSnapshot(snap: SystemSnapshot): void {
+    if (snapshot === null) void showDisksOfAddress();
+    snapshot = snap;
+    snapshotAt = new Date();
+    loadError = null;
+    isLoading = false;
+    // Other counts of work can mean another project with work; the same counts read no list again,
+    // so work that ends in one project as it starts in another shows with the next change.
+    const { plans_by_state, epics_by_state, active_projects_count } = snap.work;
+    const counted = JSON.stringify([plans_by_state, epics_by_state, active_projects_count]);
+    if (counted !== countedWork) projectsStale = true;
+    countedWork = counted;
+    if (perProject) void loadProjectWork();
+  }
+
+  /** @param err why the figures could not be read; the ones shown stay */
+  function showLoadError(err: unknown): void {
+    // The failure is a state, not a text: the code is read where it renders, so the words follow
+    // a language switch and never show a key.
+    loadError = errorCodeOf(err);
+    isLoading = false;
+    if (loadError === 'network_offline') {
+      runtimeStore.update((s) => ({ ...s, isOffline: true }));
+    }
   }
 
   /**
@@ -394,6 +444,8 @@
   function handleSystemEvent(event: string, data: unknown): void {
     if (
       event === 'system.metrics' ||
+      // A disk that runs short or has space again is announced as an item of what waits.
+      event === 'needs_operator.changed' ||
       event === 'runtime.draining' ||
       event === 'runtime.drain_withdrawn'
     ) {
@@ -516,8 +568,8 @@
     try {
       window.location.reload();
     } catch {
-      // A browser that refuses the reload keeps the notice with its own Load again button.
-      reloadWaitsForInput = true;
+      // A browser that refuses the reload keeps the notice with its own Load again button. Nothing
+      // waits for a text then, so nothing tries again by itself.
       setReloadDeferred(true);
       return;
     }
@@ -532,6 +584,16 @@
     if (upgradePhase === 'reload' && reloadWaitsForInput && !$hasUnsentInputStore) {
       maybeReloadAfterUpgrade();
     }
+  });
+
+  // A send empties its field without an event, and a field can leave the page with its text: while
+  // the reload waits, the page is looked at again.
+  $effect(() => {
+    if (upgradePhase !== 'reload' || !reloadWaitsForInput) return;
+    const look = setInterval(() => {
+      if (!hasUnsentInput()) maybeReloadAfterUpgrade();
+    }, UNSENT_LOOK_MS);
+    return () => clearInterval(look);
   });
 
   function openModal(action: 'stop' | 'restart') {
@@ -700,11 +762,14 @@
     actionError = '';
   }
 
-  /** The runtime's lifecycle state, which selects its acts (UC-P-02). */
+  /**
+   * The runtime's lifecycle state, which selects its acts (UC-P-02). A withdrawn upgrade leaves the
+   * runtime running as it was, so only its notice stays.
+   */
   let runtimeState = $derived(
     $runtimeStore.isDraining
       ? 'draining'
-      : upgradePhase !== 'idle'
+      : upgradePhase !== 'idle' && upgradePhase !== 'withdrawn'
         ? 'upgrading'
         : snapshot?.runtime.upgrade_available_version
           ? 'update_available'
@@ -806,6 +871,25 @@
     });
   }
 
+  /** The version the upgrade leads to, as its panels and its spoken line name it. */
+  let upgradeVersion = $derived(
+    upgradeInfo.version ?? snapshot?.runtime.upgrade_available_version ?? '',
+  );
+
+  /** What a screen reader is told of the upgrade as it goes on: the step alone, never the acts. */
+  let upgradeSpoken = $derived.by(() => {
+    if (upgradePhase === 'progress') {
+      const step = UPGRADE_STEPS[upgradeStepIndex];
+      const title = $t('system.upgrade.title', { version: upgradeVersion });
+      return `${title} · ${stepText(step, 'running')}`;
+    }
+    if (upgradePhase === 'reload') {
+      const loads = $t('system.mismatch.web', { version: upgradeVersion });
+      return reloadWaitsForInput ? `${loads} ${$t('system.upgrade.reload.unsent')}` : loads;
+    }
+    return '';
+  });
+
   async function handleCheckUpgrade() {
     try {
       actionError = '';
@@ -843,6 +927,17 @@
   function momentText(value: string | null | undefined): string {
     return formatTime(value, 'short', $currentLocale) || (value ?? '').trim();
   }
+
+  /** The release that runs with its build, as far as the runtime names one. */
+  let versionText = $derived.by(() => {
+    if (!snapshot) return '';
+    const { version, build_date: date, git_commit: commit } = snapshot.runtime;
+    const build = [date, commit ? `(${commit})` : ''].filter(Boolean).join(' ');
+    return build ? $t('system.runtime.version_build', { version, build }) : `pm-mcpd ${version}`;
+  });
+
+  /** When the runtime last looked for a newer version; empty where it names no check. */
+  let checkedAt = $derived(momentText(snapshot?.runtime.upgrade_checked_at));
 
   /** The jobs that run and those that wait for a slot, over every kind the runtime names. */
   let jobCounts = $derived.by(() => {
@@ -907,11 +1002,13 @@
   let displayModels = $derived.by(() => {
     if (!snapshot?.models) return [];
     if (selectedGroupBy === 'role') {
-      const byRole: Record<string, ModelMetric> = {};
+      const byRole = new Map<string, ModelMetric>();
       for (const m of snapshot.models) {
-        const key = m.role || 'unknown';
-        if (!byRole[key]) {
-          byRole[key] = {
+        // A model the runtime names no role for stands under its own name, as in the terminal.
+        const key = m.role || m.id;
+        let sum = byRole.get(key);
+        if (!sum) {
+          sum = {
             id: key,
             role: key,
             calls_count: 0,
@@ -923,20 +1020,21 @@
             unmeasured_calls: 0,
             tokens_unmeasured: false,
           };
+          byRole.set(key, sum);
         }
-        byRole[key].calls_count += m.calls_count;
-        byRole[key].tokens_total += m.tokens_total;
-        byRole[key].tokens_in += m.tokens_in;
-        byRole[key].tokens_out += m.tokens_out;
-        byRole[key].errors_count += m.errors_count;
-        byRole[key].retries_count += m.retries_count;
+        sum.calls_count += m.calls_count;
+        sum.tokens_total += m.tokens_total;
+        sum.tokens_in += m.tokens_in;
+        sum.tokens_out += m.tokens_out;
+        sum.errors_count += m.errors_count;
+        sum.retries_count += m.retries_count;
         if (m.tokens_unmeasured) {
-          byRole[key].tokens_unmeasured = true;
-          byRole[key].unmeasured_calls =
-            (byRole[key].unmeasured_calls || 0) + (m.unmeasured_calls || m.calls_count);
+          sum.tokens_unmeasured = true;
+          sum.unmeasured_calls =
+            (sum.unmeasured_calls || 0) + (m.unmeasured_calls || m.calls_count);
         }
       }
-      return Object.values(byRole);
+      return [...byRole.values()];
     }
     return snapshot.models;
   });
@@ -1080,6 +1178,18 @@
   );
 </script>
 
+{#snippet shortOfSpace(disk: DiskState)}
+  {[
+    $t('overview.needs.disk_short'),
+    ...(disk.jobs_waiting > 0
+      ? [$t('overview.needs.disk.waiting', { count: disk.jobs_waiting })]
+      : []),
+  ].join(' · ')}
+  <Button variant="ghost" onclick={() => navigateTo('cleanup')}>
+    {$t('overview.needs.act.cleanup_due')}
+  </Button>
+{/snippet}
+
 <!-- The lines of the work: once for all of it, or once per project with running work. -->
 {#snippet workLines(work: WorkMetrics, project: WorkProject | null)}
   <div class="metrics-list list-rows">
@@ -1207,11 +1317,22 @@
   </div>
 
   <div class="system-container" data-testid="system-view">
-    {#if actionSuccess}
-      <div class="notice-alert notice-alert--success" role="status">
-        {actionSuccess}
-      </div>
-    {/if}
+    <!-- The region of the notices and of the upgrade: it stands before its text, and holds no act. -->
+    <div role="status">
+      {#if actionSuccess}
+        <div class="notice-alert notice-alert--success">{actionSuccess}</div>
+      {/if}
+      {#if upgradePhase === 'withdrawn'}
+        <div class="notice-alert notice-alert--success" data-testid="upgrade-withdrawn">
+          {$t('system.upgrade.withdrawn', {
+            installed: upgradeInfo.installed ?? snapshot?.runtime.version ?? '',
+          })}
+        </div>
+      {/if}
+      {#if upgradeSpoken}
+        <p class="sr-only">{upgradeSpoken}</p>
+      {/if}
+    </div>
 
     {#if actionError}
       <div class="notice-alert notice-alert--danger" role="alert">
@@ -1220,11 +1341,9 @@
     {/if}
 
     {#if upgradePhase === 'progress'}
-      <section class="upgrade-panel" aria-labelledby="upgrade-progress" role="status">
+      <section class="upgrade-panel" aria-labelledby="upgrade-progress">
         <h2 id="upgrade-progress" class="upgrade-panel__title">
-          {$t('system.upgrade.title', {
-            version: upgradeInfo.version ?? snapshot?.runtime.upgrade_available_version ?? '',
-          })}
+          {$t('system.upgrade.title', { version: upgradeVersion })}
         </h2>
         <ul class="upgrade-steps list-rows" data-testid="upgrade-steps">
           {#each UPGRADE_STEPS as step (step)}
@@ -1259,19 +1378,9 @@
           {/if}
         </div>
       </section>
-    {:else if upgradePhase === 'withdrawn'}
-      <div class="notice-alert notice-alert--success" role="status" data-testid="upgrade-withdrawn">
-        {$t('system.upgrade.withdrawn', {
-          installed: upgradeInfo.installed ?? snapshot?.runtime.version ?? '',
-        })}
-      </div>
     {:else if upgradePhase === 'failed'}
-      <section
-        class="upgrade-panel upgrade-panel--failed"
-        role="alert"
-        data-testid="upgrade-failed"
-      >
-        <p>
+      <section class="upgrade-panel upgrade-panel--failed" data-testid="upgrade-failed">
+        <p role="alert">
           {upgradeFailure}
         </p>
         <div class="upgrade-panel__actions">
@@ -1284,12 +1393,8 @@
         </div>
       </section>
     {:else if upgradePhase === 'reload'}
-      <section class="upgrade-panel" role="status" data-testid="upgrade-reload">
-        <p>
-          {$t('system.mismatch.web', {
-            version: upgradeInfo.version ?? snapshot?.runtime.upgrade_available_version ?? '',
-          })}
-        </p>
+      <section class="upgrade-panel" data-testid="upgrade-reload">
+        <p>{$t('system.mismatch.web', { version: upgradeVersion })}</p>
         {#if reloadWaitsForInput}
           <p class="text-muted text-sm">{$t('system.upgrade.reload.unsent')}</p>
         {/if}
@@ -1394,15 +1499,7 @@
           <div class="metrics-list list-rows">
             <div class="metric-row list-row">
               <span class="metric-label">{$t('system.runtime.field.version')}</span>
-              <span class="metric-value mono">
-                pm-mcpd {snapshot.runtime.version}
-                {#if snapshot.runtime.build_date}
-                  · build {snapshot.runtime.build_date}
-                {/if}
-                {#if snapshot.runtime.git_commit}
-                  ({snapshot.runtime.git_commit})
-                {/if}
-              </span>
+              <span class="metric-value mono">{versionText}</span>
             </div>
 
             <div class="metric-row list-row">
@@ -1430,7 +1527,11 @@
                   {/if}
                 </span>
               {:else}
-                <span class="metric-value text-muted">{$t('system.runtime.not_checked')}</span>
+                <span class="metric-value text-muted">
+                  {checkedAt
+                    ? $t('system.runtime.checked_at', { time: checkedAt })
+                    : $t('system.runtime.not_checked')}
+                </span>
               {/if}
             </div>
 
@@ -1458,8 +1559,8 @@
             <div class="metric-row list-row">
               <span class="metric-label">{$t('system.runtime.field.cpu')}</span>
               <span class="metric-value">
-                {#if snapshot.runtime.cpu_measured && snapshot.runtime.cpu_percent !== null}
-                  {snapshot.runtime.cpu_percent} %
+                {#if snapshot.runtime.cpu_measured && typeof snapshot.runtime.cpu_percent === 'number'}
+                  {formatPercent(snapshot.runtime.cpu_percent, $currentLocale)}
                 {:else}
                   <span class="text-muted">{$t('system.figure.unavailable_reason')}</span>
                 {/if}
@@ -1468,7 +1569,7 @@
 
             <div class="metric-row list-row">
               <span class="metric-label">{$t('system.runtime.field.store')}</span>
-              <span class="metric-value">
+              <span class="metric-value" id={SYSTEM_DISKS_ID}>
                 {$t('system.runtime.store', {
                   size: bytesFigure(snapshot.runtime.machine_store_bytes),
                   free: bytesFigure(snapshot.runtime.disk_free_bytes),
@@ -1476,6 +1577,23 @@
                     momentText(snapshot.runtime.disk_measured_at) ||
                     $t('system.figure.unavailable'),
                 })}
+                {#if storeDisk?.short}
+                  <span class="disk-line" data-testid="system-store-short">
+                    {@render shortOfSpace(storeDisk)}
+                  </span>
+                {/if}
+                {#each otherDisks as disk (disk.projects.map((project) => project.id).join(' '))}
+                  <span class="disk-line" data-testid="system-disk">
+                    {$t('overview.needs.subject.disk_projects', {
+                      projects: disk.projects
+                        .map((project) => project.title || project.id)
+                        .join(', '),
+                    })} · {$t('overview.needs.disk.free', { free: bytesFigure(disk.free_bytes) })}
+                    {#if disk.short}
+                      · {@render shortOfSpace(disk)}
+                    {/if}
+                  </span>
+                {/each}
               </span>
             </div>
 
@@ -1623,12 +1741,13 @@
 
         <!-- 5. Models Usage Card -->
         <section class="card card--full models-card" aria-labelledby="heading-models">
-          <div class="card-header card-header--flex">
+          <div class="card-header">
             <div class="models-title-row">
               <h2 id="heading-models" class="card-title">{$t('system.models.title')}</h2>
               <span class="text-muted text-sm">
+                <!-- The window the figures are of, which a read that fails leaves behind the choice. -->
                 {$t('system.models.window', {
-                  window: selectedWindow === '7d' ? 'week' : selectedWindow,
+                  window: snapshot.window === '7d' ? 'week' : snapshot.window,
                 })}
               </span>
             </div>
@@ -1802,12 +1921,12 @@
   .system-container {
     min-inline-size: 0;
     max-inline-size: 100%;
-    width: 100%;
+    inline-size: 100%;
   }
 
   .system-title {
     font-size: var(--text-2xl);
-    font-weight: 700;
+    font-weight: var(--weight-semibold);
     margin: 0;
     color: var(--color-text-primary);
   }
@@ -1861,7 +1980,7 @@
     background-color: var(--color-bg-subtle);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-lg);
-    margin-bottom: var(--space-6);
+    margin-block-end: var(--space-6);
     min-inline-size: 0;
   }
 
@@ -1874,13 +1993,13 @@
   }
 
   .cleanup-line__label {
-    font-weight: 700;
+    font-weight: var(--weight-semibold);
     color: var(--color-text-primary);
   }
 
   .cleanup-line__text {
     font-size: var(--text-sm);
-    font-weight: 500;
+    font-weight: var(--weight-medium);
   }
 
   .cleanup-line__kept {
@@ -1916,19 +2035,14 @@
     justify-content: space-between;
     align-items: center;
     gap: var(--space-3);
-    border-bottom: 1px solid var(--color-border);
-    padding-bottom: var(--space-3);
+    border-block-end: 1px solid var(--color-border);
+    padding-block-end: var(--space-3);
     min-inline-size: 0;
-  }
-
-  .card-header--flex {
-    flex-wrap: wrap;
-    gap: var(--space-3);
   }
 
   .card-title {
     font-size: var(--text-lg);
-    font-weight: 600;
+    font-weight: var(--weight-semibold);
     margin: 0;
     color: var(--color-text-primary);
   }
@@ -1960,14 +2074,19 @@
 
   .metric-label {
     color: var(--color-text-secondary);
-    font-weight: 500;
-    min-width: 80px;
+    font-weight: var(--weight-medium);
+    min-inline-size: 5rem;
   }
 
   .metric-value {
     color: var(--color-text-primary);
     text-align: start;
     min-inline-size: 0;
+  }
+
+  .disk-line {
+    display: block;
+    margin-block-start: var(--space-1);
   }
 
   .tags-row {
@@ -2014,7 +2133,7 @@
   .project-work__name {
     margin: 0;
     font-size: var(--text-sm);
-    font-weight: 600;
+    font-weight: var(--weight-semibold);
     color: var(--color-text-primary);
   }
 
@@ -2028,7 +2147,7 @@
     border: 1px solid var(--color-border);
     border-radius: var(--radius-lg);
     padding: var(--space-4) var(--space-5);
-    margin-bottom: var(--space-5);
+    margin-block-end: var(--space-5);
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
@@ -2040,23 +2159,10 @@
     color: var(--color-danger);
   }
 
-  .upgrade-panel__head {
-    display: flex;
-    align-items: baseline;
-    gap: var(--space-3);
-    flex-wrap: wrap;
-  }
-
   .upgrade-panel__title {
     font-size: var(--text-lg);
-    font-weight: 700;
+    font-weight: var(--weight-semibold);
     margin: 0;
-  }
-
-  .upgrade-panel__notes {
-    margin: 0;
-    font-size: var(--text-sm);
-    color: var(--color-text-secondary);
   }
 
   .upgrade-panel__actions {
@@ -2092,13 +2198,13 @@
   }
 
   .upgrade-step--running {
-    font-weight: 600;
+    font-weight: var(--weight-semibold);
   }
 
   .upgrade-step__glyph {
-    width: 1rem;
+    inline-size: 1rem;
     text-align: center;
-    font-weight: 700;
+    font-weight: var(--weight-semibold);
   }
 
   .upgrade-summary {
@@ -2111,16 +2217,16 @@
 
   .dialog-section-title {
     font-size: var(--text-sm);
-    font-weight: 700;
+    font-weight: var(--weight-semibold);
     margin: var(--space-4) 0 var(--space-2) 0;
   }
 
   .notice-alert {
     padding: var(--space-3) var(--space-4);
     border-radius: var(--radius-md);
-    margin-bottom: var(--space-4);
+    margin-block-end: var(--space-4);
     font-size: var(--text-sm);
-    font-weight: 500;
+    font-weight: var(--weight-medium);
   }
 
   .notice-alert--success {

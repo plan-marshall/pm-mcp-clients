@@ -327,6 +327,9 @@ class ScenarioStateContractTest {
         if (control != null) {
             return control;
         }
+        if (stateId.startsWith("system.disk-")) {
+            return "/api/v1/machine/needs-operator";
+        }
         if (stateId.startsWith("overview.")) {
             return switch (stateId) {
                 case "overview.plan-ending" -> "/api/v1/projects/pm-mcp-clients";

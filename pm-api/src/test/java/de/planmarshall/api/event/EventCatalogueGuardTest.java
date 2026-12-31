@@ -84,6 +84,7 @@ import de.planmarshall.api.project.ProjectChangedEvent;
 import de.planmarshall.api.report.ReportFrom;
 import de.planmarshall.api.report.ReportReadEvent;
 import de.planmarshall.api.report.ReportSentEvent;
+import de.planmarshall.api.report.ReportUnreadEvent;
 import de.planmarshall.api.system.CleanupDecidedEvent;
 import de.planmarshall.api.system.CleanupJobOpenedEvent;
 import de.planmarshall.api.system.RuntimeDrainingEvent;
@@ -210,6 +211,7 @@ class EventCatalogueGuardTest {
         row("chat.ended", "P E W N", "chat_id", "ended_by", "channel", "device");
         row("report.sent", "Rep", "report_id", "kind", "from");
         row("report.read", "Rep", "report_ids");
+        row("report.unread", "Rep", "report_ids");
         openRow("activity", "A");
     }
 
@@ -301,6 +303,8 @@ class EventCatalogueGuardTest {
                     () -> new ReportSentEvent("report-1", "plan.ended", new ReportFrom("project-1", null, "plan-1")).toMap()),
             exact(ReportReadEvent.class, EventName.REPORT_READ,
                     () -> new ReportReadEvent(List.of("report-1", "report-2")).toMap()),
+            exact(ReportUnreadEvent.class, EventName.REPORT_UNREAD,
+                    () -> new ReportUnreadEvent(List.of("report-1", "report-2")).toMap()),
             subset(ActivityEvent.class, EventName.ACTIVITY, Map::of));
 
     /** A constant of a main source that names an event: {@code EVENT_NAME}, {@code EVENT_OPENED}, ... */
@@ -330,7 +334,7 @@ class EventCatalogueGuardTest {
         assertAll(
                 () -> assertEquals(List.of(), missingInApi, "names of the catalogue that pm-api lacks"),
                 () -> assertEquals(List.of(), missingInCatalogue, "names of pm-api that the catalogue lacks"),
-                () -> assertEquals(80, catalogue.size(), "the catalogue has eighty events"),
+                () -> assertEquals(81, catalogue.size(), "the catalogue has eighty-one events"),
                 () -> assertEquals(catalogue, api, "the names stand in the catalogue's order"));
     }
 

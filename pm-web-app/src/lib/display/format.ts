@@ -368,6 +368,18 @@ export function formatSplit(
 }
 
 /**
+ * Renders a share the runtime measured in per cent, with at most one decimal.
+ *
+ * @param percent the share, `4` for four per cent
+ * @param locale the interface locale, whose decimal sign the figure takes
+ * @returns `4 %`, `9.5 %` (`9,5 %` in German)
+ */
+export function formatPercent(percent: number, locale: Locale = 'en'): string {
+  const rounded = Math.round(percent * 10) / 10;
+  return `${decimalText(rounded, Number.isInteger(rounded) ? 0 : 1, locale)} %`;
+}
+
+/**
  * Renders a byte count in the form of the interface language, as the tokens beside it are.
  *
  * @param bytes the exact count

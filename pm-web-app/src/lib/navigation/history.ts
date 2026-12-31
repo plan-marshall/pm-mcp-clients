@@ -228,6 +228,19 @@ function shows(path: string): boolean {
 }
 
 /**
+ * Whether the bar shows this address with a place inside its view (`/system#disks`). The view reads
+ * the place once its content is there, so writing the same address again keeps it. The fragment of
+ * a pairing is no place: it carries the code, which never stays in the bar.
+ *
+ * @param path the address to test
+ * @returns `true` when path and query match and the fragment names a place
+ */
+function showsPlaceWithin(path: string): boolean {
+  const { pathname, search, hash } = window.location;
+  return hash.length > 1 && !hash.includes('code=') && `${pathname}${search}` === path;
+}
+
+/**
  * Writes an address to the address bar, marked as the app's own.
  *
  * @param address the address to show
@@ -237,7 +250,7 @@ function shows(path: string): boolean {
 export function writeAddress(address: Address, intent: WriteIntent): boolean {
   const path = formatAddress(address);
   if (!path) return false;
-  if (shows(path)) return false;
+  if (shows(path) || (intent === 'replace' && showsPlaceWithin(path))) return false;
   const state: MarkedState = { path, [APP_MARK]: true };
   if (intent === 'push') {
     window.history.pushState(state, '', path);

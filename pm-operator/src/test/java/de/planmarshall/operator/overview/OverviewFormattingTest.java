@@ -61,6 +61,8 @@ class OverviewFormattingTest {
                         Map.entry(NeedsOperatorKind.SETUP, "setup"),
                         Map.entry(NeedsOperatorKind.CREDENTIAL, "credential"),
                         Map.entry(NeedsOperatorKind.CLEANUP_DUE, "cleanup due"),
+                        Map.entry(NeedsOperatorKind.DISK_SHORT, "disk almost full"),
+                        Map.entry(NeedsOperatorKind.KIT_REFUSED, "kit item refused"),
                         Map.entry(NeedsOperatorKind.OTHER, "another reason"));
 
     private final Instant baseInstant = Instant.parse("2026-10-20T12:00:00Z");

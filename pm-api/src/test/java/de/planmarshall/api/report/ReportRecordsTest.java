@@ -205,10 +205,22 @@ class ReportRecordsTest {
         var parsed2 = ReadReportsRequest.fromJson(req2.toJson());
         assertEquals(List.of(reportId1, reportId2), parsed2.reportIds());
 
-        var resp = new ReadReportsResponse(markedCount, "ok");
+        var resp = new ReadReportsResponse(markedCount, List.of(reportId1), "ok");
         var parsedResp = ReadReportsResponse.fromJson(resp.toJson());
         assertEquals(markedCount, parsedResp.markedCount());
         assertEquals("ok", parsedResp.status());
+        assertEquals(List.of(reportId1), parsedResp.reportIds());
+        assertEquals(List.of(), ReadReportsResponse.fromJson("{\"marked_count\":2}").reportIds(),
+                "a runtime that does not name them");
+    }
+
+    @Test
+    @DisplayName("the answer of a reading taken back names the reports that are unread now")
+    void shouldRoundTripUnreadReportsResponse() throws Exception {
+        var ids = List.of(Generators.nonBlankStrings().next(), Generators.nonBlankStrings().next());
+
+        assertEquals(ids, UnreadReportsResponse.fromJson(new UnreadReportsResponse(ids).toJson()).reportIds());
+        assertThrows(JsonFormatException.class, () -> UnreadReportsResponse.fromJson("{}"));
     }
 
     private PlanCompletionReport createFullPlanCompletionReport() {

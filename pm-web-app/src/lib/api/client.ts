@@ -154,6 +154,47 @@ export interface NeedsOperatorItem {
    * never rendered. Absent for every other kind.
    */
   title?: string | null;
+  /** Of a `disk_short` the disk that is short, where the runtime names it. */
+  disk?: DiskState | null;
+}
+
+/**
+ * One disk the runtime works on (`DiskState`), named by what lies on it: the machine store, enrolled
+ * projects, or both.
+ */
+export interface DiskState {
+  /** Whether the machine store lies on it. */
+  machine_store: boolean;
+  /** The enrolled projects on it. */
+  projects: NeedsOperatorLocation[];
+  /** Its free space in bytes. */
+  free_bytes: number;
+  /** Whether it is short of space, so that jobs wait for it. */
+  short: boolean;
+  /** How many jobs wait for space on it. */
+  jobs_waiting: number;
+}
+
+/**
+ * Reads one disk as the runtime sent it.
+ *
+ * @param raw the disk
+ * @returns the disk, or `null` for a value that names no free space
+ */
+export function normaliseDisk(raw: unknown): DiskState | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const disk = raw as Record<string, unknown>;
+  if (typeof disk['free_bytes'] !== 'number') return null;
+  const projects = Array.isArray(disk['projects']) ? disk['projects'] : [];
+  return {
+    machine_store: disk['machine_store'] === true,
+    projects: projects.filter(
+      (one): one is NeedsOperatorLocation => typeof one?.id === 'string' && one.id !== '',
+    ),
+    free_bytes: disk['free_bytes'],
+    short: disk['short'] === true,
+    jobs_waiting: typeof disk['jobs_waiting'] === 'number' ? disk['jobs_waiting'] : 0,
+  };
 }
 
 /** One page of the list of what waits (`GET /api/v1/machine/needs-operator`). */
@@ -1656,6 +1697,8 @@ export interface RuntimeMetrics {
   cpu_measured?: boolean;
   machine_store_bytes?: number;
   disk_free_bytes?: number;
+  /** The disks the runtime works on, that of the machine store among them; empty where it names none. */
+  disks?: DiskState[];
   disk_measured_at?: string;
   socket_listener?: boolean;
   loopback_address?: string | null;
@@ -2461,6 +2504,9 @@ function normaliseRuntimeMetrics(raw: unknown): RuntimeMetrics {
     cpu_measured: runtime['cpu_measured'] === true || cpu !== undefined,
     machine_store_bytes: num('machine_store_bytes'),
     disk_free_bytes: num('disk_free_bytes'),
+    disks: (Array.isArray(runtime['disks']) ? runtime['disks'] : [])
+      .map(normaliseDisk)
+      .filter((disk) => disk !== null),
     disk_measured_at: str('measured_at'),
     socket_listener: runtime['socket_listener'] === true,
     loopback_address: returned('loopback_listener'),
@@ -4279,8 +4325,21 @@ export class ApiClient {
     };
   }
 
-  public async markReportRead(reportId: string): Promise<void> {
-    await this.send('POST', `/api/v1/reports/${encodeURIComponent(reportId)}/read`, {});
+  /**
+   * Marks one report read.
+   *
+   * @param reportId the report
+   * @returns how many this act marked read, none where another device had read it before, and, where
+   *   the runtime names them, which
+   */
+  public async markReportRead(
+    reportId: string,
+  ): Promise<{ marked_count: number; report_ids?: string[] }> {
+    return this.request<{ marked_count: number; report_ids?: string[] }>(
+      'POST',
+      `/api/v1/reports/${encodeURIComponent(reportId)}/read`,
+      {},
+    );
   }
 
   public async getReport(reportId: string): Promise<ReportItem> {
@@ -4291,9 +4350,37 @@ export class ApiClient {
     return normaliseReportItem(data);
   }
 
-  public async markAllReportsRead(ids: string[]): Promise<{ marked_count: number }> {
+  /**
+   * Marks exactly the named reports read.
+   *
+   * @param ids the reports the list shows
+   * @returns how many this act marked read and, where the runtime names them, which: a report another
+   *   device had read before is not among them
+   */
+  public async markAllReportsRead(
+    ids: string[],
+  ): Promise<{ marked_count: number; report_ids?: string[] }> {
     const body = { report_ids: ids };
-    return this.request<{ marked_count: number }>('POST', '/api/v1/reports/read', body);
+    return this.request<{ marked_count: number; report_ids?: string[] }>(
+      'POST',
+      '/api/v1/reports/read',
+      body,
+    );
+  }
+
+  /**
+   * Takes the reading of exactly the named reports back, on every device.
+   *
+   * @param ids the reports to make unread again
+   * @returns the ids that are unread now; a report the cleanup deleted meanwhile is left out
+   */
+  public async markReportsUnread(ids: string[]): Promise<string[]> {
+    const answer = await this.request<{ report_ids?: unknown }>('POST', '/api/v1/reports/unread', {
+      report_ids: ids,
+    });
+    return Array.isArray(answer.report_ids)
+      ? answer.report_ids.filter((id): id is string => typeof id === 'string')
+      : [];
   }
 
   public async getPlanCompletion(planId: string): Promise<PlanCompletionReport> {

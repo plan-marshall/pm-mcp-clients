@@ -9,14 +9,18 @@
  */
 package de.planmarshall.mock;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Duration;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
@@ -36,9 +40,13 @@ import de.planmarshall.api.http.SseReader;
 import de.planmarshall.api.http.UnixSocketHttpClient;
 import de.planmarshall.api.json.JsonNumber;
 import de.planmarshall.api.json.JsonTree;
+import de.planmarshall.api.overview.DiskState;
 import de.planmarshall.api.overview.NeedsOperatorKind;
 import de.planmarshall.api.overview.NeedsOperatorPage;
 import de.planmarshall.api.overview.NeedsOperatorSummary;
+import de.planmarshall.api.system.SystemSnapshot;
+import de.planmarshall.mock.scenario.ScenarioLoader;
+import de.planmarshall.mock.scenario.ScenarioRegistry;
 
 /**
  * The mock runtime's answers for the two views of UC-PLN-7 and UC-PLN-8: the list of everything that
@@ -54,6 +62,35 @@ class NeedsAndFindScenarioTest {
     @Nested
     @DisplayName("The list of what waits")
     class TheList {
+
+        @Test
+        @DisplayName("a scenario whose disks are no list is refused instead of read as one without a disk")
+        void refusesDisksThatAreNoList() {
+            var name = "disks-" + Generators.letterStrings(4, 10).next().toLowerCase(Locale.ROOT);
+            var registry = new ScenarioRegistry();
+            registry.register(ScenarioLoader.load("""
+                    {
+                      "format_version": 1,
+                      "name": "%1$s",
+                      "start": "roles.speech",
+                      "states": {
+                        "roles.speech": {
+                          "representation": {
+                            "scope": { "kind": "machine" },
+                            "state": { "state_id": "roles.speech" },
+                            "facts": { "runtime": { "disks": {} } },
+                            "links": []
+                          }
+                        }
+                      }
+                    }
+                    """.formatted(name), name));
+            var config = MockRuntimeConfig.builder().registry(registry).scenario(name).build();
+
+            var failure = assertThrows(IllegalStateException.class, () -> MockRuntime.start(config));
+
+            assertTrue(failure.getMessage().contains("facts.runtime.disks must be an array"), failure.getMessage());
+        }
 
         @Test
         @DisplayName("serves every kind of the machine in the runtime's order, blocking work first")
@@ -147,6 +184,49 @@ class NeedsAndFindScenarioTest {
                     assertEquals(11, JsonTree.integer(JsonTree.object(event, "needs_operator"), "count"));
                 }
             }
+        }
+
+        @Test
+        @DisplayName("a short disk waits as an item of the machine, and leaves by itself when it recovers")
+        void shortDiskRecovers() throws Exception {
+            try (var runtime = MockRuntime.start(StandardScenarios.REPORTS_AND_SYSTEM)) {
+                var client = new UnixSocketHttpClient(runtime.socketPath());
+                var auth = "Bearer " + runtime.token();
+
+                assertEquals(200, client.send(HttpRequest.json("POST", "/mock/goto/system.disk-short", "{}")).status());
+                var waiting = needsPage(client, auth);
+                var item = waiting.items().stream()
+                        .filter(one -> one.kind() == NeedsOperatorKind.DISK_SHORT).findFirst().orElseThrow();
+                var shortDisks = disks(client, auth);
+                assertEquals(200, client.send(HttpRequest.json("POST", "/mock/goto/system.disk-recovered", "{}")).status());
+                var recovered = needsPage(client, auth);
+
+                assertAll(
+                        () -> assertEquals(NeedsOperatorKind.DISK_SHORT, item.kind()),
+                        () -> assertNull(item.project(), "it belongs to the machine, so it counts for no project"),
+                        () -> assertNull(item.epic(), "it counts for no epic"),
+                        () -> assertNull(item.plan(), "it counts for no plan"),
+                        () -> assertEquals(shortDisks.getLast(), item.disk(), "the list and the system name one disk"),
+                        () -> assertEquals(4, shortDisks.getLast().jobsWaiting()),
+                        () -> assertFalse(shortDisks.getFirst().shortOfSpace()),
+                        () -> assertTrue(shortDisks.getFirst().machineStore()),
+                        () -> assertTrue(recovered.items().stream()
+                                .noneMatch(one -> one.kind() == NeedsOperatorKind.DISK_SHORT), "it closed itself"),
+                        () -> assertTrue(recovered.items().stream()
+                                .anyMatch(one -> one.kind() == NeedsOperatorKind.KIT_REFUSED)),
+                        () -> assertFalse(disks(client, auth).getLast().shortOfSpace()));
+            }
+        }
+
+        private static NeedsOperatorPage needsPage(UnixSocketHttpClient client, String auth) throws Exception {
+            return NeedsOperatorPage.fromJson(client.send(HttpRequest.get(MachineApiPaths.NEEDS_OPERATOR)
+                    .withHeader(AUTH_HEADER, auth)).bodyText());
+        }
+
+        private static List<DiskState> disks(UnixSocketHttpClient client, String auth) throws Exception {
+            var answer = client.send(HttpRequest.get("/api/v1/system?window=hour").withHeader(AUTH_HEADER, auth));
+            assertEquals(200, answer.status(), answer.bodyText());
+            return SystemSnapshot.fromJson(answer.bodyText()).runtime().disks();
         }
 
         @Test

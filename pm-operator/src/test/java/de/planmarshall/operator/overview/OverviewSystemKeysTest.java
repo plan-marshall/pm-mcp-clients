@@ -110,7 +110,7 @@ class OverviewSystemKeysTest {
         var runtime = new RuntimeMetrics("0.9.1", "2026-10-02 (a1b2c3d)", "today 08:14", 22320L, 432013312L,
                             1073741824L, 713031680L, 4.0, 2469606195L, 40802189312L, "13:40", true, "127.0.0.1:7420",
                             "192.168.1.20:7421", 2, 0, null, newerVersion, null, "today 08:14", null, upgradeSupported,
-                            null);
+                            null, List.of());
         var work = new WorkMetrics(Map.of("running", 3), Map.of("running", 1), 4, 6, 3, List.of());
         var workers = List.of(new WorkerMetric("planner", "claude", "opus-4.5", WorkerState.BUSY, "fix-relay"));
         var jobs = Map.<String, Object>of("build", Map.of("slots_used", 1, "slots_total", 2, "queued", 1),

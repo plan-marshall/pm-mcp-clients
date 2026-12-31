@@ -624,6 +624,29 @@ describe('ApiClient', () => {
     expect(result.marked_count).toBe(2);
   });
 
+  it('takes the reading of exactly the named reports back and names those that are unread', async () => {
+    const calls: { url: string; method: string; body: unknown }[] = [];
+    globalThis.fetch = vi.fn().mockImplementation((url: string, init?: RequestInit) => {
+      calls.push({
+        url,
+        method: init?.method ?? '',
+        body: init?.body ? JSON.parse(init.body as string) : undefined,
+      });
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        json: async () => ({ report_ids: ['rep-0142'] }),
+      });
+    });
+
+    const unread = await client.markReportsUnread(['rep-0142', 'rep-0139']);
+
+    const call = calls.find((one) => one.url.includes('/reports/unread'));
+    expect(call?.method).toBe('POST');
+    expect(call?.body).toEqual({ report_ids: ['rep-0142', 'rep-0139'] });
+    expect(unread).toEqual(['rep-0142']);
+  });
+
   it('fetches and normalises a single report item via getReport', async () => {
     let requestUrl = '';
     let requestMethod = '';

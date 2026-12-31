@@ -24,6 +24,7 @@ import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
@@ -99,12 +100,13 @@ class NeedsCommandTest {
                                 () -> assertTrue(output.contains("credentials"), "should contain command credentials"),
                                 () -> assertTrue(output.contains("project setup"), "should contain command project setup")
             );
-            // Every kind the scenario serves is named by the catalogue's own label of its row. The overdue hold is
-            // a state of its own (control.overdue), so that the counts of this list stay.
-            for (var kind : NeedsOperatorKind.values()) {
-                if (kind != NeedsOperatorKind.OTHER && kind != NeedsOperatorKind.OVERDUE) {
-                    assertTrue(output.contains(rowLabel(kind)), "should contain the " + kind + " row: " + output);
-                }
+            // Every kind the scenario serves is named by the catalogue's own label of its row. The overdue hold
+            // (control.overdue) and the short disk with the refused kit item (system.disk-short of
+            // reports-and-system) are states of their own, so that the counts of this list stay.
+            var elsewhere = EnumSet.of(NeedsOperatorKind.OTHER, NeedsOperatorKind.OVERDUE,
+                                NeedsOperatorKind.DISK_SHORT, NeedsOperatorKind.KIT_REFUSED);
+            for (var kind : EnumSet.complementOf(elsewhere)) {
+                assertTrue(output.contains(rowLabel(kind)), "should contain the " + kind + " row: " + output);
             }
 
             // Assert runtime order: blocking first, oldest first

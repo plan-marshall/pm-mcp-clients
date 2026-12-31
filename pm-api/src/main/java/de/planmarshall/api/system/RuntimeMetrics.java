@@ -11,6 +11,7 @@ package de.planmarshall.api.system;
 
 import java.io.IOException;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
@@ -18,9 +19,13 @@ import org.jspecify.annotations.Nullable;
 import de.planmarshall.api.json.JsonFormatException;
 import de.planmarshall.api.json.JsonNumber;
 import de.planmarshall.api.json.JsonTree;
+import de.planmarshall.api.overview.DiskState;
 
 /**
  * Immutable metrics representation of the runtime daemon process and its environment.
+ *
+ * @param disks the disks the runtime works on, that of the machine store among them; empty where the
+ *              runtime names none, and {@code diskFreeBytes} is then the one figure
  */
 public record RuntimeMetrics(
         String version,
@@ -45,9 +50,11 @@ public record RuntimeMetrics(
         @Nullable String newerVersionCheckedAt,
         @Nullable String releaseNotesLink,
         boolean upgradeSupported,
-        @Nullable String upgradeUnsupportedReason
+        @Nullable String upgradeUnsupportedReason,
+        List<DiskState> disks
 ) {
     public RuntimeMetrics {
+        disks = List.copyOf(Objects.requireNonNull(disks, KEY_DISKS));
         Objects.requireNonNull(version, KEY_VERSION);
         build = build != null ? build : "";
         startedAt = startedAt != null ? startedAt : "";
@@ -57,6 +64,7 @@ public record RuntimeMetrics(
     }
 
     private static final String KEY_VERSION = "version";
+    private static final String KEY_DISKS = "disks";
     private static final String KEY_UPTIME_SECONDS = "uptime_seconds";
     private static final String KEY_HEAP_USED_BYTES = "heap_used_bytes";
     private static final String KEY_HEAP_MAX_BYTES = "heap_max_bytes";
@@ -109,6 +117,9 @@ public record RuntimeMetrics(
         map.put("upgrade_supported", upgradeSupported);
         if (upgradeUnsupportedReason != null) {
             map.put("upgrade_unsupported_reason", upgradeUnsupportedReason);
+        }
+        if (!disks.isEmpty()) {
+            map.put(KEY_DISKS, disks.stream().map(DiskState::toMap).toList());
         }
         return map;
     }
@@ -200,8 +211,8 @@ public record RuntimeMetrics(
                 newerVersionCheckedAt,
                 releaseNotesLink,
                 upgradeSupported,
-                upgradeUnsupportedReason
-        );
+                upgradeUnsupportedReason,
+                DiskState.listOf(map.get(KEY_DISKS)));
     }
 
     /**

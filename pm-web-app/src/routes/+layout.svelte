@@ -561,9 +561,12 @@
         : '\u200B'}
     {/if}
     {#if $attentionStore.leftNotice}
-      {$t('overview.needs.left', {
-        kind: $t(`overview.needs.${$attentionStore.leftNotice}`),
-      })}{$attentionStore.leftSeq % 2 === 0 ? '' : '\u200B'}
+      <!-- A disk has space again by itself: nobody resolved it in another client. -->
+      {$attentionStore.leftNotice === 'disk_short'
+        ? $t('overview.needs.left.disk_short')
+        : $t('overview.needs.left', {
+            kind: $t(`overview.needs.${$attentionStore.leftNotice}`),
+          })}{$attentionStore.leftSeq % 2 === 0 ? '' : '\u200B'}
     {/if}
   </div>
 

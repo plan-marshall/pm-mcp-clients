@@ -101,6 +101,12 @@ public enum EventKind {
     /** Machine cleanup is due. */
     CLEANUP_DUE(NeedsOperatorKind.CLEANUP_DUE.value(), List.of("cleanup_due"), List.of()),
 
+    /** A working disk is short of space. */
+    DISK_SHORT(NeedsOperatorKind.DISK_SHORT.value(), List.of("disk_short"), List.of()),
+
+    /** An item of the kit registry was refused. */
+    KIT_REFUSED(NeedsOperatorKind.KIT_REFUSED.value(), List.of("kit_refused"), List.of()),
+
     /** A report was written: one quiet line, never the bell. */
     REPORT("report", List.of("report", "report.sent"), List.of(ReportSentEvent.EVENT_NAME)),
 

@@ -52,6 +52,7 @@ import {
 } from '../navigation/rememberedPlace';
 import { currentLocale, hasMessage, t, translate } from '../i18n';
 import { reportSubject } from '../utils/reportSubject';
+import { REPORTS_VIEW_EVENTS } from '../views/reportsEvents';
 import { askedAtFirstCall, type FirstCall } from '../firstCall';
 import { leaveIsRepeated, leaveQuestionStands, passesLeaveGuards } from '../forms';
 import {
@@ -283,8 +284,6 @@ export interface RuntimeState {
   cleanupUncheckedIds?: Record<string, boolean>;
   /** The job those unchecked items belong to; a reminder opens a new job with no checks kept. */
   cleanupSelectionJobId?: string | null;
-  /** The cleanup item whose read-only preview is open, if any. */
-  cleanupPreviewItemId?: string | null;
   /** The cleanup item a report's detail opened the job at, highlighted once. */
   cleanupHighlightItemId?: string | null;
   /** The decision the decisions route focuses, as a match of the command palette named it. */
@@ -397,7 +396,6 @@ const initialState: RuntimeState = {
   selectedPlanEnded: null,
   cleanupUncheckedIds: {},
   cleanupSelectionJobId: null,
-  cleanupPreviewItemId: null,
   cleanupHighlightItemId: null,
   overviewFocus: null,
   selectedReportId: null,
@@ -1336,7 +1334,7 @@ export async function initRuntime(keepLive = false): Promise<void> {
     }
 
     // If there is a current state reported in status, store it
-    const currentState: StateRepresentation = (status as unknown as StateRepresentation) || null;
+    const currentState: StateRepresentation = status as unknown as StateRepresentation;
 
     // A person who moved while the reads were in flight stays where they went.
     const facts = factsOf(summary, place, objectEnded);
@@ -1357,7 +1355,7 @@ export async function initRuntime(keepLive = false): Promise<void> {
     const route = navigated
       ? {}
       : {
-          currentRoute: start.route ?? (facts.workRunning ? 'overview' : 'projects'),
+          currentRoute: start.route ?? 'inbox',
           ...fieldsOfAddress(start),
           selectedPlanId: start.planId ?? null,
           selectedEpicId: start.epicId ?? null,
@@ -2145,7 +2143,7 @@ function handleLifecycleEvent(event: string, data: unknown): void {
   }
 }
 
-const REPORT_EVENTS: ReadonlySet<string> = new Set(['report.sent', 'report.read']);
+const REPORT_EVENTS: ReadonlySet<string> = new Set(REPORTS_VIEW_EVENTS);
 const DECISION_EVENTS: ReadonlySet<string> = new Set([
   'decision.opened',
   'decision.answered',
@@ -2478,12 +2476,8 @@ export async function pairBrowser(code: string): Promise<void> {
   // stands until it was, and it goes on trying.
   const statusOwed = read === null;
   const status = read ?? ({ status: 'ready' } as StatusResponse);
-  const onboarded =
-    status.onboarded ??
-    (typeof status.machine === 'object' && status.machine ? status.machine.onboarded : false) ??
-    false;
-  const machineName =
-    typeof status.machine === 'string' ? status.machine : status.machine?.name || 'local-machine';
+  const onboarded = onboardedOf(status);
+  const machineName = machineNameOf(status);
   // Pairing is the main path into the app, so it applies the same landing rule as a reload. A
   // deep link opened with the code keeps its route and its identifiers.
   const requested = matchPath(window.location.pathname);

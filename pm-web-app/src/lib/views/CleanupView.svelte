@@ -1,7 +1,9 @@
 <script lang="ts">
-  import { onMount, onDestroy } from 'svelte';
+  import { onMount, onDestroy, tick, untrack } from 'svelte';
   import { get } from 'svelte/store';
   import { focusOpenedHeading } from '../navigation/openedHeading';
+  import { writeAddress } from '../navigation/history';
+  import type { Address } from '../routes';
   import { currentLocale, t } from '../i18n';
   import Button from '../components/Button.svelte';
   import ErrorState from '../components/ErrorState.svelte';
@@ -13,7 +15,6 @@
   import KindMark, { type Kind } from '../components/KindMark.svelte';
   import SubjectMark from '../components/SubjectMark.svelte';
   import Link from '../components/Link.svelte';
-  import Tabs from '../components/Tabs.svelte';
   import KeyValueList, { type KeyValueItem } from '../components/KeyValueList.svelte';
   import { actFailureText, errorCodeOf, runtimeWasMissed } from '../api/errors';
   import {
@@ -33,6 +34,11 @@
   let isLoading = $state(true);
   /** The code of a failed read, `null` while none failed and empty when no code could be read. */
   let loadError = $state<string | null>(null);
+  /**
+   * The code of a failed read of the kept list, told in that list's own place: a failure there never
+   * hides the job the person came for, and it is never shown as an empty list.
+   */
+  let keptError = $state<string | null>(null);
   /** Whether a cleanup read has been served at least once, so a later failure is an arrival. */
   let hasShownCleanup = $state(false);
   let actionError = $state('');
@@ -41,11 +47,8 @@
   // Unchecked items (checked items are the ones to be deleted; unchecking excludes them and keeps them for good)
   let uncheckedIds = $state<Record<string, boolean>>({});
 
-  // The item whose read-only preview is open, kept on the route so going back keeps the checks.
-  let previewItemId = $state<string | null>(null);
-
-  // Active view tab: 'job' or 'kept'
-  let activeTab = $state<'job' | 'kept'>('job');
+  /** How far the delete under way is, as the runtime reports it; `null` while none runs. */
+  let deleting = $state.raw<{ done: number; total: number } | null>(null);
 
   // Confirmation modal state
   let isDeleteModalOpen = $state(false);
@@ -57,11 +60,8 @@
   /** Whether the question before every kept item is let go is open. */
   let isLetAllGoOpen = $state(false);
 
-  /** The kept item whose read-only preview is open. */
-  let previewKeptId = $state<string | null>(null);
-
-  /** Whether a decision on the job is on its way, so a second press sends nothing. */
-  let isDeciding = false;
+  /** Whether a decision on the job is on its way: no act of the job is offered meanwhile. */
+  let isDeciding = $state(false);
 
   /** Whether kept items are being let go, so a second press sends nothing. */
   let isLettingGo = false;
@@ -81,10 +81,6 @@
   let unsubscribeEvents: (() => void) | null = null;
 
   onMount(() => {
-    // The system view links to the kept list, which is a tab of this page.
-    if (typeof window !== 'undefined' && window.location.hash === `#${KEPT_SECTION_ID}`) {
-      activeTab = 'kept';
-    }
     void loadData();
     // A card names its project by its mark, and only the read carries a mark.
     unsubscribeEvents = apiClient.subscribeEvents((event, data) => {
@@ -92,15 +88,40 @@
         void readMarksAgain();
       } else if (event === 'cleanup.decided') {
         followDecision(data);
-      } else if (event === 'cleanup.done') {
-        // The end of a delete, here or elsewhere: the job and the kept list are read again. A
-        // read under way may have been answered before the end, and the page's own delete reads
-        // when its answer arrives: both owe one read after them.
-        if (isLoading || isDeleting) readOwed = true;
-        else void loadData();
+      } else if (event === 'cleanup.job_opened') {
+        // A job this page does not show yet: "Nothing is due" is no longer true.
+        const opened = (data as { job_id?: unknown } | null)?.job_id;
+        if (allItems.length === 0 || opened !== job?.job_id) readAgain();
+      } else if (event === 'cleanup.progress') {
+        followProgress(data);
+      } else if (event === 'cleanup.done' || event === 'reset') {
+        // The end of a delete, here or elsewhere, or a stream that lost events, the end among them:
+        // the job and the kept list are read again.
+        deleting = null;
+        readAgain();
       }
     });
   });
+
+  /**
+   * Reads the page again after an event. A read under way may have been answered before the event,
+   * and the page's own delete reads when its answer arrives: both owe one read after them.
+   */
+  function readAgain(): void {
+    if (isLoading || isDeleting) readOwed = true;
+    else void loadData();
+  }
+
+  /**
+   * Follows `cleanup.progress`. The machine has one cleanup job at a time, so the line stands also
+   * where the page no longer shows the job that is deleted, or was opened while it ran.
+   *
+   * @param data the event's payload: how many items are deleted, of how many
+   */
+  function followProgress(data: unknown): void {
+    const { done, total } = (data ?? {}) as { done?: unknown; total?: unknown };
+    if (typeof done === 'number' && typeof total === 'number') deleting = { done, total };
+  }
 
   /** The ids of the parts another view links to. */
   const KEPT_SECTION_ID = 'cleanup-kept';
@@ -118,6 +139,14 @@
   let isDestroyed = false;
   /** Counts the reads of the job: the one asked for last is the one that is shown. */
   let jobRead = 0;
+  /**
+   * The newest read of the job that answered. An older answer is dropped once a newer one is shown,
+   * and still counts where the newer read failed.
+   */
+  let jobAnswered = 0;
+  /** The same two counts for the reads of the kept list. */
+  let keptRead = 0;
+  let keptAnswered = 0;
   /** Whether a mark changed while a load or a delete ran, which reads the marks when it ends. */
   let marksOwed = false;
 
@@ -152,32 +181,74 @@
     }));
   }
 
-  /** Clears the checks and the preview a job held, so a later job starts clean. */
+  /** Clears the checks a job held, so a later job starts clean. */
   function clearRememberedSelection(): void {
     uncheckedIds = {};
-    previewItemId = null;
     runtimeStore.update((s) => ({
       ...s,
       cleanupSelectionJobId: null,
       cleanupUncheckedIds: {},
-      cleanupPreviewItemId: null,
     }));
   }
 
+  /** Whether this document pushed the address of the open item, so the history's Back closes it. */
+  let openPushed = false;
+  /** Set while a close runs, so two presses never move the history twice. */
+  let isClosing = false;
+
   /**
-   * Opens an item's read-only preview without deciding anything about it.
+   * Opens an item read-only beside its list, without deciding anything about it. The first one is
+   * a step of the history; another one beside it replaces its sibling (`navigation.adoc#url`).
    *
-   * @param item the item to inspect
+   * @param kind the kind of the item, a plan or an epic
+   * @param id its id
    */
-  function openPreview(item: CleanupItemEntry): void {
-    previewItemId = item.id;
-    runtimeStore.update((s) => ({ ...s, cleanupPreviewItemId: item.id }));
+  function openPreview(kind: string, id: string): void {
+    const open = { kind, id } as NonNullable<Address['open']>;
+    const intent = previewItem || previewKept ? 'replace' : 'push';
+    runtimeStore.update((s) => ({ ...s, openObject: open }));
+    if (writeAddress({ route: 'cleanup', open }, intent) && intent === 'push') openPushed = true;
+    void tick().then(() => document.getElementById('heading-preview')?.focus());
   }
 
-  /** Closes the preview and returns to the job with its checks as they were. */
+  /**
+   * Closes the open item and returns to the job with its checks as they were: the history's back
+   * where this document pushed the address, a replacing write where the address was loaded.
+   */
   function closePreview(): void {
-    previewItemId = null;
-    runtimeStore.update((s) => ({ ...s, cleanupPreviewItemId: null }));
+    if (isClosing) return;
+    if (openPushed) {
+      isClosing = true;
+      window.history.back();
+      return;
+    }
+    dropOpened();
+  }
+
+  /** Takes the open item out of the store and the address without moving the history. */
+  function dropOpened(): void {
+    runtimeStore.update((s) => ({ ...s, openObject: null }));
+    writeAddress({ route: 'cleanup' }, 'replace');
+  }
+
+  /** Takes an open item of the job away: what the job held is decided. */
+  function dropOpenedOfJob(): void {
+    if (previewItem && !isDestroyed) dropOpened();
+  }
+
+  /**
+   * Puts the focus back where an opened item was opened once its column is gone: on the _Open_ of
+   * its row, else on the page's heading. A control that has the focus keeps it.
+   *
+   * @param key the item as {@link openKey} names it
+   */
+  function returnFocus(key: string): void {
+    if (isDestroyed || document.activeElement !== document.body) return;
+    const opener = [...document.querySelectorAll<HTMLElement>('[data-open-key]')].find(
+      (control) => control.dataset.openKey === key,
+    );
+    if (opener) opener.focus();
+    else void focusOpenedHeading({ onlyIfLost: true });
   }
 
   /**
@@ -198,55 +269,125 @@
     const fresh = await apiClient.getCleanupJob().catch(() => null);
     // The read asked for last wins: an answer a later read or a load overtook is dropped.
     if (isDestroyed || read !== jobRead || !fresh) return;
-    if (job?.job_id === shown.job_id && fresh.job_id === shown.job_id) job = fresh;
+    if (job?.job_id === shown.job_id && fresh.job_id === shown.job_id) {
+      jobAnswered = read;
+      job = fresh;
+    }
   }
 
-  async function loadData() {
-    jobRead += 1;
+  /**
+   * Reads the kept list. A failure leaves the rows that were shown and says so in their place; the
+   * job beside it is not concerned.
+   */
+  async function readKept(): Promise<void> {
+    const read = ++keptRead;
+    try {
+      const answer = await apiClient.getKeptCleanup();
+      if (read < keptAnswered) return;
+      keptAnswered = read;
+      keptItems = answer?.items ?? [];
+      keptError = null;
+    } catch (err: unknown) {
+      if (read === keptRead) keptError = errorCodeOf(err);
+    }
+  }
+
+  /** Reads the kept list again after a failure; the focus goes to its heading with the button. */
+  async function retryKept(): Promise<void> {
+    await readKept();
+    forgetMissingItem();
+    await tick();
+    if (!isDestroyed && keptError === null && document.activeElement === document.body) {
+      document.getElementById('heading-kept')?.focus();
+    }
+  }
+
+  /**
+   * Takes an item out of the address that neither list holds. A list that could not be read says
+   * nothing about it.
+   */
+  function forgetMissingItem(): void {
+    if (isDestroyed || loadError !== null || keptError !== null) return;
+    if (get(runtimeStore).openObject && !previewItem && !previewKept) dropOpened();
+  }
+
+  /**
+   * Shows the job a read answered and brings back the checks that belong to it.
+   *
+   * @param read the number of the read
+   * @param answer the job, or `null` where the runtime has none
+   */
+  function showJob(read: number, answer: CleanupJob | null): void {
+    // An answer a later one overtook is dropped; one whose later read failed is still the newest.
+    if (read < jobAnswered) return;
+    jobAnswered = read;
+    // The question about a delete is about a job that is no longer the one shown.
+    if (answer?.job_id !== job?.job_id) isDeleteModalOpen = false;
+    job = answer;
+    loadError = null;
+    hasShownCleanup = true;
+    const remembered = get(runtimeStore);
+    if (answer && remembered.cleanupSelectionJobId === answer.job_id) {
+      uncheckedIds = { ...(remembered.cleanupUncheckedIds ?? {}) };
+      return;
+    }
+    clearRememberedSelection();
+    if (answer) {
+      runtimeStore.update((s) => ({ ...s, cleanupSelectionJobId: answer.job_id }));
+    }
+  }
+
+  async function loadData(): Promise<void> {
+    const read = ++jobRead;
     // This read starts after every end of a cleanup that is known by now.
     readOwed = false;
     isLoading = true;
     loadError = null;
+    // The skeleton takes the place of the control that had the focus (`navigation.adoc#keys`).
+    if (hasShownCleanup && !isDestroyed) void focusOpenedHeading({ onlyIfLost: true });
     try {
-      const [cleanupJob, keptRes] = await Promise.all([
+      const [answer] = await Promise.all([
         // A job the runtime has none of is an answer, not a failure; every other refusal is the
         // load's own and reaches the error pattern below.
         apiClient.getCleanupJob().catch((err: unknown) => {
           if ((err as Error & { status?: number })?.status === 404) return null;
           throw err;
         }),
-        // The kept list is a soft read on purpose: a failure here must not hide the delete list
-        // that the person came for, so the kept tab shows none rather than an error.
-        apiClient.getKeptCleanup().catch(() => ({ items: [] })),
+        readKept(),
       ]);
-      job = cleanupJob;
-      keptItems = keptRes?.items ?? [];
-      if (previewKeptId && !keptItems.some((kept) => kept.item_id === previewKeptId)) {
-        previewKeptId = null;
-      }
-      hasShownCleanup = true;
-      const remembered = get(runtimeStore);
-      if (job && remembered.cleanupSelectionJobId === job.job_id) {
-        uncheckedIds = { ...(remembered.cleanupUncheckedIds ?? {}) };
-        previewItemId = remembered.cleanupPreviewItemId ?? null;
-      } else {
-        clearRememberedSelection();
-        if (job) {
-          runtimeStore.update((s) => ({ ...s, cleanupSelectionJobId: cleanupJob?.job_id ?? null }));
-        }
-      }
+      showJob(read, answer);
+      forgetMissingItem();
     } catch (err: unknown) {
-      loadError = errorCodeOf(err);
+      if (read === jobRead) loadError = errorCodeOf(err);
     } finally {
-      isLoading = false;
-      if (readOwed && !isDestroyed) {
-        // A cleanup ended while this read ran: the next read carries the marks as well.
-        marksOwed = false;
-        void loadData();
-      } else if (marksOwed) {
-        marksOwed = false;
-        void readMarksAgain();
-      }
+      // The newest read ends the loading; the marks are read only while none runs.
+      if (read === jobRead) endLoading();
+    }
+  }
+
+  /** Whether the part the address names is still to be shown: it is there only once the page was read. */
+  let isAnchorOwed = true;
+
+  /** Scrolls once to the part the address names. */
+  async function showAnchor(): Promise<void> {
+    if (!isAnchorOwed || loadError !== null || isDestroyed) return;
+    isAnchorOwed = false;
+    if (window.location.hash !== `#${KEPT_SECTION_ID}`) return;
+    await tick();
+    document.getElementById(KEPT_SECTION_ID)?.scrollIntoView?.();
+  }
+
+  /** Ends the loading and makes up for what the page owes since it began. */
+  function endLoading(): void {
+    isLoading = false;
+    if (!readOwed) void showAnchor();
+    if (readOwed && !isDestroyed) {
+      // The next read carries the marks as well.
+      marksOwed = false;
+      void loadData();
+    } else if (marksOwed) {
+      marksOwed = false;
+      void readMarksAgain();
     }
   }
 
@@ -275,16 +416,20 @@
     if (runtimeWasMissed(err) && !announced) {
       ownDecisions.set(jobId, 'unknown');
       actionError = actFailureText(err, fallback);
+      // The pressed act was disabled while it ran, which may have taken the focus from it.
+      if (!isDestroyed) void focusOpenedHeading({ onlyIfLost: true });
       return;
     }
     ownDecisions.delete(jobId);
     // A lost answer whose event arrived is a decision that was taken: there is no failure to say.
     actionError = runtimeWasMissed(err) ? '' : actFailureText(err, fallback);
-    if (isDestroyed) return;
-    void loadData().then(() => {
-      // The question about a delete is about a job that may be closed by now.
-      if (job?.job_id !== jobId) isDeleteModalOpen = false;
-    });
+    if (!isDestroyed) void loadData();
+  }
+
+  /** Clears the line of the act before, so one line stands at a time: that of the last act. */
+  function beginAct(): void {
+    actionError = '';
+    actionSuccess = '';
   }
 
   // Count checked and unchecked
@@ -308,14 +453,43 @@
    */
   let isNothingChecked = $derived(allItems.length > 0 && uncheckedItems.length === allItems.length);
 
+  /** The item the address opens beside the job (`?open={kind}:{id}`), where the job holds it. */
   let previewItem = $derived.by<CleanupItemEntry | null>(() => {
-    if (!previewItemId) return null;
-    return allItems.find((item) => item.id === previewItemId) ?? null;
+    const open = $runtimeStore.openObject;
+    if (!open) return null;
+    return allItems.find((item) => item.kind === open.kind && item.id === open.id) ?? null;
   });
 
+  /** The kept item the address opens; an item of the job comes first. */
   let previewKept = $derived.by<CleanupKeptItem | null>(() => {
-    if (!previewKeptId) return null;
-    return keptItems.find((kept) => kept.item_id === previewKeptId) ?? null;
+    const open = $runtimeStore.openObject;
+    if (!open || previewItem) return null;
+    return keptItems.find((kept) => kept.kind === open.kind && kept.item_id === open.id) ?? null;
+  });
+
+  /** The item that stands open, as `kind:id`, or `null`. */
+  let openKey = $derived.by<string | null>(() => {
+    if (previewItem) return `${previewItem.kind}:${previewItem.id}`;
+    return previewKept ? `${previewKept.kind}:${previewKept.item_id}` : null;
+  });
+
+  /** The item that stood open before the last change. */
+  let shownKey: string | null = null;
+
+  // The browser's Back and Forward can name an item that went meanwhile.
+  $effect(() => {
+    if (!$runtimeStore.openObject || isLoading || previewItem || previewKept) return;
+    untrack(forgetMissingItem);
+  });
+
+  // The column goes by its own act, by the history's Back, or with the job: each gives the focus back.
+  $effect(() => {
+    const before = shownKey;
+    shownKey = openKey;
+    if (openKey !== null) return;
+    openPushed = false;
+    isClosing = false;
+    if (before !== null) void tick().then(() => returnFocus(before));
   });
 
   /**
@@ -600,11 +774,11 @@
   }
 
   async function confirmDelete() {
-    if (!job) return;
+    if (!job || isDeciding) return;
     // The sentence names what was removed, read before the call that empties the list underneath it.
     const what = deleteWhat;
     isDeleting = true;
-    actionError = '';
+    beginAct();
     const jobId = job.job_id;
     ownDecisions.set(jobId, 'pending');
     try {
@@ -620,12 +794,11 @@
       // heading instead of falling to the page (`navigation.adoc#keys`).
       // A page the operator left meanwhile is not there to take it.
       if (!isDestroyed) void focusOpenedHeading({ always: true });
+      dropOpenedOfJob();
       uncheckedIds = {};
-      previewItemId = null;
       runtimeStore.update((s) => ({
         ...s,
         cleanupUncheckedIds: {},
-        cleanupPreviewItemId: null,
         cleanupHighlightItemId: null,
       }));
       void loadData();
@@ -634,6 +807,7 @@
       ownDecisionFailed(jobId, err, $t('system.cleanup.failed'));
     } finally {
       isDeleting = false;
+      deleting = null;
       // A delete that started no load reads here what changed while it ran.
       if (!isLoading && !isDestroyed) {
         if (readOwed) {
@@ -652,6 +826,7 @@
    * is read again, so it shows what the runtime holds now and offers no act of the closed job.
    */
   function closeDecidedJob(): void {
+    dropOpenedOfJob();
     clearRememberedSelection();
     if (isDestroyed) return;
     void loadData();
@@ -690,25 +865,28 @@
       // cannot tell whose decision it was, so it names none and shows what the runtime holds.
       ownDecisions.delete(jobId);
       actionError = '';
-      isDeleteModalOpen = false;
-      clearRememberedSelection();
-      void loadData();
+      closeJobDecidedElsewhere();
       return;
     }
     actionError = '';
     actionSuccess = $t('system.cleanup.decided_elsewhere', {
       decision: typeof payload.decision === 'string' ? payload.decision : '',
     });
-    // The question about a delete is about a job that is closed.
+    closeJobDecidedElsewhere();
+  }
+
+  /** Closes a job this page did not decide; the question about a delete goes with it. */
+  function closeJobDecidedElsewhere(): void {
     isDeleteModalOpen = false;
+    dropOpenedOfJob();
     clearRememberedSelection();
     void loadData();
   }
 
   async function handleRemind() {
-    if (!job || isDeciding) return;
+    if (!job || isDeciding || isDeleting) return;
     isDeciding = true;
-    actionError = '';
+    beginAct();
     const days = remindDays;
     const jobId = job.job_id;
     ownDecisions.set(jobId, 'pending');
@@ -732,9 +910,9 @@
   }
 
   async function handleIgnore() {
-    if (!job || isDeciding) return;
+    if (!job || isDeciding || isDeleting) return;
     isDeciding = true;
-    actionError = '';
+    beginAct();
     // The rows are counted only where they are the whole job: a client never counts the rows it
     // has loaded as the job (`cleanup.adoc#summary`).
     const count = isWholeJob ? allItems.length : null;
@@ -771,8 +949,8 @@
     isLettingGo = true;
     // What was selected at the press: the checks stay usable while the requests run.
     const pressed = new Set(all ? keptItems.map((kept) => kept.item_id) : selectedKept);
+    beginAct();
     try {
-      actionError = '';
       let res: { released_count?: number } | undefined;
       if (all) {
         res = await apiClient.releaseKeptCleanup([], true);
@@ -956,12 +1134,6 @@
       project.items.length > 0 && project.items.every((item) => item.kind === 'unenrolled_project')
     );
   }
-
-  /** The tabs of the view, the kept list carrying its count. */
-  let tabs = $derived([
-    { id: 'job', label: $t('system.cleanup.title') },
-    { id: 'kept', label: $t('system.cleanup.kept.title'), count: keptItems.length },
-  ]);
 </script>
 
 {#snippet kindMark(kind: string)}
@@ -976,13 +1148,12 @@
   kind: string,
   facts: KeyValueItem[],
   loses: string,
-  close: () => void,
 )}
   <aside class="card preview-card" aria-labelledby="heading-preview" data-testid="cleanup-preview">
     <div class="preview-head">
       {@render kindMark(kind)}
-      <h2 id="heading-preview" class="preview-title">{title}</h2>
-      <Button variant="ghost" size="sm" onclick={close}>
+      <h2 id="heading-preview" class="preview-title" tabindex="-1">{title}</h2>
+      <Button variant="ghost" size="sm" onclick={closePreview}>
         {$t('system.cleanup.preview.back')}
       </Button>
     </div>
@@ -1005,24 +1176,19 @@
     {/if}
   </div>
 
-  <div slot="controls">
-    <Tabs
-      label={$t('system.cleanup.title')}
-      active={activeTab}
-      {tabs}
-      onSelect={(id) => {
-        activeTab = id as 'job' | 'kept';
-      }}
-    />
-  </div>
-
   <div class="cleanup-container" data-testid="cleanup-view">
 
-  {#if actionSuccess}
-    <div class="notice-alert notice-alert--success" role="status">
-      {actionSuccess}
-    </div>
-  {/if}
+  <!-- Both regions stand before their text: a region that arrives with it is often not announced. -->
+  <div
+    class={{ 'notice-alert notice-alert--success': actionSuccess !== '' }}
+    role="status"
+    data-testid="cleanup-status"
+  >{actionSuccess}</div>
+  <div
+    class={{ 'cleanup-progress': deleting !== null }}
+    role="status"
+    data-testid="cleanup-progress"
+  >{deleting ? $t('system.cleanup.deleting', deleting) : ''}</div>
 
   {#if actionError}
     <div class="notice-alert notice-alert--danger" role="alert">
@@ -1044,7 +1210,7 @@
         announce={hasShownCleanup}
       />
     </div>
-  {:else if activeTab === 'job'}
+  {:else}
     {#if !job || allItems.length === 0}
       <div class="empty-state card">
         <p class="empty-state__text" data-testid="cleanup-none">
@@ -1153,7 +1319,8 @@
                           variant="ghost"
                           size="sm"
                           aria-label={$t('system.cleanup.preview.open', { item: item.title })}
-                          onclick={() => openPreview(item)}
+                          data-open-key={`${item.kind}:${item.id}`}
+                          onclick={() => openPreview(item.kind, item.id)}
                         >
                           {$t('system.cleanup.details.open')}
                         </Button>
@@ -1173,7 +1340,7 @@
           <div class="cleanup-actions-bar">
             <Button
               variant="secondary"
-              disabled={isNothingChecked}
+              disabled={isNothingChecked || isDeciding}
               disabledReason={isNothingChecked
                 ? $t('system.cleanup.action.nothing_checked')
                 : undefined}
@@ -1181,14 +1348,14 @@
             >
               {$t('system.cleanup.action.delete', { what: deleteWhat })}
             </Button>
-            <Button variant="secondary" onclick={handleRemind}>
+            <Button variant="secondary" disabled={isDeciding} onclick={handleRemind}>
               {#if remindDays === null}
                 {$t('system.cleanup.action.remind_later')}
               {:else}
                 {$t('system.cleanup.action.remind', { days: remindDays })}
               {/if}
             </Button>
-            <Button variant="secondary" onclick={handleIgnore}>
+            <Button variant="secondary" disabled={isDeciding} onclick={handleIgnore}>
               {$t('system.cleanup.action.ignore')}
             </Button>
           </div>
@@ -1200,11 +1367,99 @@
             previewItem.kind,
             previewFacts,
             $t('system.cleanup.preview.loses', { kind: previewItem.kind }),
-            closePreview,
           )}
         {/if}
       </div>
     {/if}
+
+    <!-- What is kept for good, and beside it the kept item that is open -->
+    <div class="cleanup-job" class:cleanup-job--open={previewKept !== null}>
+      <section id={KEPT_SECTION_ID} class="card cleanup-job__list" aria-labelledby="heading-kept">
+        <div class="card-header">
+          <div class="kept-title">
+            <h2 id="heading-kept" class="card-title" tabindex="-1">
+              {$t('system.cleanup.kept.title')}
+            </h2>
+            {#if keptError === null && keptItems.length > 0}
+              <span class="text-muted text-sm" data-testid="cleanup-kept-count">
+                {keptItems.length}
+              </span>
+            {/if}
+          </div>
+          {#if keptItems.length > 0}
+            <div class="card-actions">
+              {#if selectedKept.length > 0}
+                <Button variant="secondary" onclick={() => letKeptGo(false)}>
+                  {$t('system.cleanup.kept.release', { count: selectedKept.length })}
+                </Button>
+              {/if}
+              <Button
+                variant="secondary"
+                onclick={() => {
+                  isLetAllGoOpen = true;
+                }}
+              >
+                {$t('system.cleanup.kept.release_all')}
+              </Button>
+            </div>
+          {/if}
+        </div>
+
+        {#if keptError !== null}
+          <ErrorState
+            code={keptError}
+            actionLabel={$t('common.action.retry')}
+            onAct={retryKept}
+            titleLevel={3}
+            announce={hasShownCleanup}
+          />
+        {/if}
+        {#if keptItems.length > 0}
+          <ul class="items-list list-rows">
+            {#each keptItems as k (k.item_id)}
+              <li class="item-row list-row">
+                <div class="item-check">
+                  <CheckField
+                    checked={Boolean(selectedKeptIds[k.item_id])}
+                    label={keptName(k)}
+                    description={keptWhy(k)}
+                    onchange={() => toggleKeptItem(k.item_id)}
+                  >
+                    {#snippet mark()}
+                      {@render kindMark(k.kind)}
+                    {/snippet}
+                  </CheckField>
+                </div>
+                {#if opens(k.kind)}
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    aria-label={$t('system.cleanup.preview.open', { item: k.title })}
+                    data-open-key={`${k.kind}:${k.item_id}`}
+                    onclick={() => openPreview(k.kind, k.item_id)}
+                  >
+                    {$t('system.cleanup.details.open')}
+                  </Button>
+                {/if}
+              </li>
+            {/each}
+          </ul>
+        {:else if keptError === null}
+          <p class="text-muted cleanup-kept-empty">
+            {$t('system.cleanup.kept.none')}
+          </p>
+        {/if}
+      </section>
+
+      {#if previewKept}
+        {@render preview(
+          previewKept.title,
+          previewKept.kind,
+          [{ label: keptWhy(previewKept), value: '' }],
+          '',
+        )}
+      {/if}
+    </div>
 
     {#if durationRows.length > 0}
       <section id={DURATIONS_SECTION_ID} class="card" aria-labelledby="heading-durations">
@@ -1252,81 +1507,6 @@
         <p class="text-muted text-sm">{$t('system.cleanup.residue.explain')}</p>
       </section>
     {/if}
-  {:else if activeTab === 'kept'}
-    <!-- Kept for good tab -->
-    <div class="cleanup-job" class:cleanup-job--open={previewKept !== null}>
-      <section id={KEPT_SECTION_ID} class="card cleanup-job__list" aria-labelledby="heading-kept">
-        <div class="card-header">
-          <h2 id="heading-kept" class="card-title">{$t('system.cleanup.kept.title')}</h2>
-          {#if keptItems.length > 0}
-            <div class="card-actions">
-              {#if selectedKept.length > 0}
-                <Button variant="secondary" onclick={() => letKeptGo(false)}>
-                  {$t('system.cleanup.kept.release', { count: selectedKept.length })}
-                </Button>
-              {/if}
-              <Button
-                variant="secondary"
-                onclick={() => {
-                  isLetAllGoOpen = true;
-                }}
-              >
-                {$t('system.cleanup.kept.release_all')}
-              </Button>
-            </div>
-          {/if}
-        </div>
-
-        {#if keptItems.length === 0}
-          <p class="text-muted text-center cleanup-kept-empty">
-            {$t('system.cleanup.kept.none')}
-          </p>
-        {:else}
-          <ul class="items-list list-rows">
-            {#each keptItems as k (k.item_id)}
-              <li class="item-row list-row">
-                <div class="item-check">
-                  <CheckField
-                    checked={Boolean(selectedKeptIds[k.item_id])}
-                    label={keptName(k)}
-                    description={keptWhy(k)}
-                    onchange={() => toggleKeptItem(k.item_id)}
-                  >
-                    {#snippet mark()}
-                      {@render kindMark(k.kind)}
-                    {/snippet}
-                  </CheckField>
-                </div>
-                {#if opens(k.kind)}
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    aria-label={$t('system.cleanup.preview.open', { item: k.title })}
-                    onclick={() => {
-                      previewKeptId = k.item_id;
-                    }}
-                  >
-                    {$t('system.cleanup.details.open')}
-                  </Button>
-                {/if}
-              </li>
-            {/each}
-          </ul>
-        {/if}
-      </section>
-
-      {#if previewKept}
-        {@render preview(
-          previewKept.title,
-          previewKept.kind,
-          [{ label: keptWhy(previewKept), value: '' }],
-          '',
-          () => {
-            previewKeptId = null;
-          },
-        )}
-      {/if}
-    </div>
   {/if}
   </div>
 </DashboardPage>
@@ -1604,9 +1784,22 @@
     align-items: center;
     flex-wrap: wrap;
     gap: var(--space-3);
-    margin-block-start: var(--space-6);
+    margin-block: var(--space-6);
     padding-block-start: var(--space-4);
     border-block-start: 1px solid var(--color-border);
+  }
+
+  .kept-title {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+  }
+
+  .cleanup-progress {
+    margin-block-end: var(--space-4);
+    color: var(--color-text-secondary);
+    font-size: var(--text-sm);
+    font-variant-numeric: tabular-nums;
   }
 
   .unchecked-note {
