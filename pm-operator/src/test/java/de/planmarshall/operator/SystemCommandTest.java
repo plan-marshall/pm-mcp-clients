@@ -242,7 +242,16 @@ class SystemCommandTest {
     @DisplayName("the last line is introduced, and the calls of the models stand right-aligned in one column (CR2-047)")
     void footerIsIntroducedAndModelRowsAlign() throws Exception {
         PmOperatorTest.writeLiveRecord(fixture);
-        var jsonText = JsonTree.write(sampleSnapshot().toMap());
+        var base = sampleSnapshot();
+        var models = List.of(
+                            // From two calls on: one call is worded "1 call", and the rows are found by "calls".
+                            new ModelMetric("claude:" + Generators.letterStrings(4, 8).next(), "planner",
+                                                Generators.integers(2, 9).next(), 2020000L, 1900000L, 120000L, 0, 1, false, 0),
+                            new ModelMetric("codex:" + Generators.letterStrings(9, 14).next(), "implementer",
+                                                Generators.integers(100, 999).next(), 3610000L, 3200000L, 410000L, 0, 0,
+                                                false, 0));
+        var jsonText = JsonTree.write(new SystemSnapshot(base.runtime(), base.work(), base.workers(), base.jobs(),
+                            models, base.cleanup(), base.window(), base.project()).toMap());
         fixture.start((request, response) -> {
             if (request.target().startsWith("/api/v1/system")) {
                 response.json(200, jsonText);
@@ -261,6 +270,50 @@ class SystemCommandTest {
                             () -> assertTrue(lines.getLast().startsWith("\u2192 more: plans \u00b7 cleanup"), lines.getLast()),
                             () -> assertTrue(modelRows.size() >= 2, out.toString()),
                             () -> assertEquals(1, offsets.size(), "the calls end in one column: " + modelRows));
+    }
+
+    @Test
+    @DisplayName("in plain signs and German the label column holds its longest label as written, and the worker rows their longest cell (CR2-264)")
+    void columnsAreMeasuredAsWritten() throws Exception {
+        PmOperatorTest.writeLiveRecord(fixture);
+        var base = sampleSnapshot();
+        var longRole = "\u00e4" + Generators.letterStrings(16, 20).next();
+        var firstHarness = Generators.letterStrings(11, 13).next();
+        var secondHarness = Generators.letterStrings(4, 6).next();
+        var firstModel = Generators.letterStrings(13, 15).next();
+        var secondModel = Generators.letterStrings(4, 6).next();
+        var workers = List.of(new WorkerMetric(longRole, firstHarness, firstModel, WorkerState.BUSY, null),
+                            new WorkerMetric(Generators.letterStrings(4, 6).next(), secondHarness, secondModel,
+                                                WorkerState.IDLE, null));
+        var jsonText = JsonTree.write(new SystemSnapshot(base.runtime(), base.work(), workers, base.jobs(),
+                            base.models(), base.cleanup(), base.window(), base.project()).toMap());
+        fixture.start((request, response) -> {
+            if (request.target().startsWith("/api/v1/system")) {
+                response.json(200, jsonText);
+            } else {
+                response.send(404, null, "");
+            }
+        });
+        var context = new OperatorContext(fixture.environment(), tempDir, true,
+                            new ClientEnvironment("de", false, List.of(), Map.of("LANG", "C")), null, null);
+
+        int code = PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), "system");
+
+        var lines = out.toString().lines().map(TestText::plain).toList();
+        // A figure's row: its label, the blanks of the column, its text. The title and the last line are none.
+        var figures = lines.subList(1, lines.size() - 1).stream()
+                            .filter(line -> line.matches("^\\p{L}+ +\\S.*")).toList();
+        var texts = figures.stream().map(line -> line.length() - line.replaceFirst("^\\p{L}+ +", "").length())
+                            .distinct().toList();
+        var firstRow = lines.stream().filter(line -> line.contains(firstHarness)).findFirst().orElse("");
+        var secondRow = lines.stream().filter(line -> line.contains(secondHarness)).findFirst().orElse("");
+        assertAll(
+                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertTrue(figures.stream().anyMatch(line -> line.startsWith("Aufraeumen ")), out.toString()),
+                            () -> assertEquals(1, texts.size(), "the figures start in one column: " + out),
+                            () -> assertEquals(firstRow.indexOf(firstHarness), secondRow.indexOf(secondHarness), out.toString()),
+                            () -> assertEquals(firstRow.indexOf(firstModel), secondRow.indexOf(secondModel), out.toString()),
+                            () -> assertTrue(firstRow.indexOf(firstHarness) > 0, out.toString()));
     }
 
     @Test

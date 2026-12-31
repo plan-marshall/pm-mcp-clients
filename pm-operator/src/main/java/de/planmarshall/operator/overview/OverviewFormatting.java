@@ -678,24 +678,28 @@ public final class OverviewFormatting {
     /**
      * Formats the printed need rows for the scrollback ({@code needs}, {@code status} and the
      * printed epic): each column is as wide as the widest value of the rows printed, so a later
-     * column starts at the same cell offset on every row. Nothing is cut: the one writer of printed
-     * lines breaks a row that is wider than the terminal.
+     * column starts at the same cell offset on every row. The subject is the column that gives way:
+     * it is padded to what the other columns leave of {@code width}, so one long subject moves its
+     * own row only. Nothing is cut: the one writer of printed lines breaks a row that is wider than
+     * the terminal.
      *
      * @param items       the items in print order
      * @param firstNumber the number of the first item
      * @param locale      the interface locale
      * @param clock       the reference clock
+     * @param width       the cells a row may take ({@code AsciiOutput.columns} less the caller's
+     *                    indentation)
      * @param ascii       whether the output alphabet is ASCII
      * @return the printed rows in item order
      */
     public static List<String> printedNeedsRows(List<NeedsOperatorItem> items, int firstNumber, String locale,
-                        Clock clock, boolean ascii) {
+                        Clock clock, int width, boolean ascii) {
         var sharedIds = sharedDecisionIds(items);
         var parts = new ArrayList<PrintedNeedParts>(items.size());
         for (int index = 0; index < items.size(); index++) {
             parts.add(printedNeedsParts(firstNumber + index, items.get(index), sharedIds, locale, clock, ascii));
         }
-        var columns = printedNeedsColumns(parts);
+        var columns = printedNeedsColumns(parts, width);
         var rows = new ArrayList<String>(parts.size());
         for (var part : parts) {
             rows.add(renderPrintedNeedsRow(part, columns));
@@ -717,7 +721,7 @@ public final class OverviewFormatting {
     public static String printedNeedsRow(int number, NeedsOperatorItem item, String locale, Clock clock,
                         boolean ascii) {
         var part = printedNeedsParts(number, item, Set.of(), locale, clock, ascii);
-        return renderPrintedNeedsRow(part, printedNeedsColumns(List.of(part)));
+        return renderPrintedNeedsRow(part, printedNeedsColumns(List.of(part), Integer.MAX_VALUE));
     }
 
     private record PrintedNeedParts(int number, String act, String id, String scope, String subject,
@@ -741,17 +745,20 @@ public final class OverviewFormatting {
     }
 
     /**
-     * The columns of the printed need rows: each as wide as its longest cell. Nothing is cut; a row
-     * wider than the terminal is broken by the one writer of printed lines.
+     * The columns of the printed need rows: each as wide as its longest cell, the subject no wider
+     * than what the other columns and the longest command leave of {@code width}. Nothing is cut; a
+     * row wider than the terminal is broken by the one writer of printed lines.
      */
-    private static PrintedNeedsColumns printedNeedsColumns(List<PrintedNeedParts> parts) {
+    private static PrintedNeedsColumns printedNeedsColumns(List<PrintedNeedParts> parts, int width) {
         int number = 2;
         int act = 0;
         int id = 0;
         int scope = 0;
         int subject = 0;
         int age = 0;
+        int command = 0;
         for (var part : parts) {
+            command = Math.max(command, TuiLayout.displayWidth(part.command()));
             number = Math.max(number, Integer.toString(part.number()).length());
             act = Math.max(act, TuiLayout.displayWidth(part.act()));
             id = Math.max(id, TuiLayout.displayWidth(part.id()));
@@ -759,7 +766,13 @@ public final class OverviewFormatting {
             subject = Math.max(subject, TuiLayout.displayWidth(part.subject()));
             age = Math.max(age, TuiLayout.displayWidth(part.age()));
         }
-        return new PrintedNeedsColumns(number, act, id, scope, subject, age);
+        // One blank stands before every column that has a cell.
+        int others = number;
+        for (int column : new int[]{act, id, scope, age, command}) {
+            others += column > 0 ? column + 1 : 0;
+        }
+        return new PrintedNeedsColumns(number, act, id, scope,
+                            Math.clamp((long) width - others - 1, 0, subject), age);
     }
 
     private static String renderPrintedNeedsRow(PrintedNeedParts part, PrintedNeedsColumns columns) {
@@ -769,7 +782,9 @@ public final class OverviewFormatting {
         addCell(cells, part.act(), columns.act(), false);
         addCell(cells, part.id(), columns.id(), false);
         addCell(cells, part.scope(), columns.scope(), false);
-        addCell(cells, part.subject(), columns.subject(), false);
+        if (!part.subject().isEmpty() || columns.subject() > 0) {
+            addCell(cells, part.subject(), Math.max(1, columns.subject()), false);
+        }
         addCell(cells, part.age(), columns.age(), true);
         if (!part.command().isEmpty()) {
             cells.add(part.command());

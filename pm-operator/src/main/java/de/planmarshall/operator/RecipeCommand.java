@@ -60,7 +60,8 @@ public final class RecipeCommand implements Callable<Integer> {
         @Nullable
         String recipeKey;
 
-        @Option(names = "--project", description = "Target project ID")
+        @Option(names = "--project", descriptionKey = HelpTexts.PROJECT_OPTION_KEY,
+                            description = HelpTexts.PROJECT_OPTION)
         @Nullable
         String project;
 
@@ -84,19 +85,23 @@ public final class RecipeCommand implements Callable<Integer> {
         @Option(names = "--by-others", description = "The documents are written by others")
         boolean byOthers;
 
-        @Option(names = "--issue", description = "Input issue URL or number")
+        @Option(names = "--issue", descriptionKey = "operator.add.option.issue",
+                            description = HelpTexts.ADD_ISSUE)
         List<String> issues = new ArrayList<>();
 
-        @Option(names = "--copy", description = "Copy input documents")
+        @Option(names = "--copy", descriptionKey = "operator.add.option.copy",
+                            description = HelpTexts.ADD_COPY)
         boolean copy;
 
-        @Option(names = "--move", description = "Move input documents")
+        @Option(names = "--move", descriptionKey = "operator.add.option.move",
+                            description = HelpTexts.ADD_MOVE)
         boolean move;
 
         @Option(names = "--no-input", description = HelpTexts.NO_INPUT)
         boolean noInput;
 
-        @Option(names = "--entry", description = "Continue starting an open entry")
+        @Option(names = "--entry", descriptionKey = "operator.add.option.entry",
+                            description = HelpTexts.ADD_ENTRY)
         @Nullable
         String entryId;
 

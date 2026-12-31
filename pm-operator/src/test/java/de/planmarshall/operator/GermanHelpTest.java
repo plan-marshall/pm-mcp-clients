@@ -21,10 +21,13 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+
+import picocli.CommandLine;
 
 /**
  * The German help of {@code pm-operator}: the command's description, the standard help options the
@@ -111,6 +114,46 @@ class GermanHelpTest {
                             () -> assertFalse(help.contains("Show this help"), help),
                             () -> assertFalse(help.contains("Print version information"), help),
                             () -> assertFalse(help.contains("Operator command line"), help));
+    }
+
+    @Test
+    @DisplayName("an option several verbs share has its German text in every one of them")
+    void sharedOptionsAreGerman() {
+        var english = optionsByKey(context("en_US.UTF-8"));
+        var german = optionsByKey(context());
+
+        var untranslated = new ArrayList<String>();
+        german.forEach((key, texts) -> {
+            var englishTexts = english.get(key);
+            for (int index = 0; index < texts.size(); index++) {
+                if (texts.size() > 1 && texts.get(index).equals(englishTexts.get(index))) {
+                    untranslated.add(key + ": " + texts.get(index));
+                }
+            }
+        });
+
+        assertAll(
+                            () -> assertTrue(german.getOrDefault(HelpTexts.PROJECT_OPTION_KEY, List.of()).size() > 1, german.toString()),
+                            () -> assertTrue(german.getOrDefault(HelpTexts.WATCH_VIEW_KEY, List.of()).size() > 1, german.toString()),
+                            () -> assertEquals(List.of(), untranslated));
+    }
+
+    /** @return the descriptions of every option of every verb that names a catalogue key, by that key */
+    private static Map<String, List<String>> optionsByKey(OperatorContext context) {
+        var texts = new TreeMap<String, List<String>>();
+        collect(PmOperator.rootCommandLine(context, new PrintWriter(new StringWriter(), true),
+                            new PrintWriter(new StringWriter(), true)), texts);
+        return texts;
+    }
+
+    private static void collect(CommandLine verb, Map<String, List<String>> texts) {
+        for (var option : verb.getCommandSpec().options()) {
+            if (option.descriptionKey() != null && !option.descriptionKey().isBlank()) {
+                texts.computeIfAbsent(option.descriptionKey(), _ -> new ArrayList<>())
+                                    .add(String.join(" ", option.description()));
+            }
+        }
+        verb.getSubcommands().values().forEach(sub -> collect(sub, texts));
     }
 
     @Test

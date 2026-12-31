@@ -34,7 +34,6 @@ import de.planmarshall.operator.reports.ReportRoles;
 import de.planmarshall.operator.reports.ReportSubjects;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.Style;
-import de.planmarshall.operator.tui.TuiLayout;
 
 import picocli.CommandLine;
 import picocli.CommandLine.Command;
@@ -65,6 +64,8 @@ public final class ReportsCommand implements Callable<Integer> {
     private static final String KEY_READ_DONE = "report.read.done";
     private static final int ID_WIDTH = 10;
     private static final int TARGET_WIDTH = 19;
+    /** The indentation of a report below an epic, the deepest of the list. */
+    private static final String EPIC_ROW_INDENT = "    ";
     private static final String STATUS = "status";
     private static final String VERB_PLAN = "plan";
     private static final String VERB_EPIC = "epic";
@@ -127,7 +128,8 @@ public final class ReportsCommand implements Callable<Integer> {
                             Map.of(KEY_COUNT, page.unreadCount()))));
 
         var projectGroups = groupReportsByProject(page.items(), locale);
-        var row = new RowPrint(locale, style, clock, columnsOf(page.items(), locale));
+        var unmeasured = new RowPrint(locale, style, clock, new Columns(ID_WIDTH, TARGET_WIDTH, 0));
+        var row = unmeasured.with(columnsOf(out, page.items(), unmeasured));
         for (var entry : projectGroups.entrySet()) {
             printProjectGroup(out, entry.getKey(), entry.getValue(), row);
         }
@@ -162,19 +164,43 @@ public final class ReportsCommand implements Callable<Integer> {
 
     /** What every row of one print shares. */
     private record RowPrint(String locale, Style style, Clock clock, Columns columns) {
+
+        RowPrint with(Columns measured) {
+            return new RowPrint(locale, style, clock, measured);
+        }
     }
 
-    private static Columns columnsOf(List<ReportItem> items, String locale) {
+    /**
+     * The columns of the list, measured as the writer writes them. The id and the name are as wide as
+     * their longest cell; the subject is the column that gives way: it is as wide as its longest cell
+     * and no wider than what the deepest indentation, the other columns and the longest time leave
+     * of the terminal, so one long subject moves its own row only.
+     */
+    private static Columns columnsOf(PrintWriter out, List<ReportItem> items, RowPrint row) {
+        var locale = row.locale();
         int id = ID_WIDTH;
         int target = TARGET_WIDTH;
         int subject = 0;
+        int time = 0;
         for (var item : items) {
             var name = resolveTargetName(item, locale);
-            id = Math.max(id, TuiLayout.displayWidth(ConsoleNotice.stripControlSequences(item.id())));
-            target = Math.max(target, TuiLayout.displayWidth(name));
-            subject = Math.max(subject, TuiLayout.displayWidth(subjectOf(item, name, locale)));
+            id = Math.max(id, AsciiOutput.cells(out, ConsoleNotice.stripControlSequences(item.id())));
+            target = Math.max(target, AsciiOutput.cells(out, name));
+            subject = Math.max(subject, AsciiOutput.cells(out, subjectOf(item, name, locale)));
+            time = Math.max(time, AsciiOutput.cells(out, timeOf(item, row)));
         }
-        return new Columns(id, target, subject);
+        int room = AsciiOutput.room(out) - EPIC_ROW_INDENT.length() - id - 1 - target - 1 - 2 - time;
+        return new Columns(id, target, Math.clamp(room, 0, subject));
+    }
+
+    private static String timeOf(ReportItem item, RowPrint row) {
+        var locale = row.locale();
+        var created = ConsoleNotice.stripControlSequences(item.localizedCreated(locale, row.clock()));
+        var sent = ConsoleNotice.stripControlSequences(item.localizedSent(locale, row.clock()));
+        return item.isSentLater() && !sent.equals(created)
+                            ? created + Glyphs.SEP + MessageCatalogue.format(locale, "report.list.sent_at",
+                            Map.of("time", sent))
+                            : created;
     }
 
     /**
@@ -214,7 +240,7 @@ public final class ReportsCommand implements Callable<Integer> {
             out.println(style.paint(Style.Role.PLACE,
                                 "  " + ConsoleNotice.stripControlSequences(epicEntry.getKey())));
             for (var item : epicEntry.getValue()) {
-                printReportItem(out, item, "    ", row);
+                printReportItem(out, item, EPIC_ROW_INDENT, row);
             }
         }
         for (var item : planItems) {
@@ -248,19 +274,15 @@ public final class ReportsCommand implements Callable<Integer> {
         var id = ConsoleNotice.stripControlSequences(item.id());
         var targetName = resolveTargetName(item, locale);
         var subject = subjectOf(item, targetName, locale);
-        var created = ConsoleNotice.stripControlSequences(item.localizedCreated(locale, row.clock()));
-        var sent = ConsoleNotice.stripControlSequences(item.localizedSent(locale, row.clock()));
-        var timeStr = item.isSentLater() && !sent.equals(created)
-                            ? created + Glyphs.SEP + MessageCatalogue.format(locale, "report.list.sent_at",
-                            Map.of("time", sent))
-                            : created;
+        var timeStr = timeOf(item, row);
 
         var subjectRole = ReportRoles.subjectRole(item);
-        var subjectCol = padded(subject, columns.subject());
+        var subjectCol = AsciiOutput.pad(out, subject, columns.subject());
         var styledSubject = subjectRole == null
                             ? subjectCol
                             : OperatorStyle.highlight(subjectCol, subject, subjectRole, style, 0);
-        out.println(indent + padded(id, columns.id()) + " " + padded(targetName, columns.target()) + " "
+        out.println(indent + AsciiOutput.pad(out, id, columns.id()) + " "
+                            + AsciiOutput.pad(out, targetName, columns.target()) + " "
                             + styledSubject + "  " + style.paint(Style.Role.MUTED, timeStr));
 
         var body = item.body() != null && !item.body().isBlank() ? ConsoleNotice.stripControlSequences(item.body()) : "";
@@ -277,10 +299,6 @@ public final class ReportsCommand implements Callable<Integer> {
             out.println(style.paint(Style.Role.MUTED,
                                 indent + " ".repeat(columns.id() + 1) + String.join(Glyphs.SEP, below)));
         }
-    }
-
-    private static String padded(String text, int width) {
-        return text + " ".repeat(Math.max(0, width - TuiLayout.displayWidth(text)));
     }
 
     @Command(name = "read", description = "Marks reports read.")
