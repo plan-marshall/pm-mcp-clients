@@ -202,7 +202,8 @@ public final class RefusalRenderer {
     /**
      * The detail the runtime sent with a code this client knows: the catalogue's title and cause are
      * fixed sentences, and only the runtime says which value it refused
-     * ({@code 03-dialogues.adoc#refusals}). An unknown code already carries the message in its title.
+     * ({@code 03-dialogues.adoc#refusals}). An unknown code already carries the message in its title, and
+     * {@code internal_fault} prints its three lines alone.
      *
      * @param locale        the locale
      * @param code          the API error code, or {@code null} for unknown
@@ -212,7 +213,7 @@ public final class RefusalRenderer {
      */
     static @Nullable String detailLine(@Nullable String locale, @Nullable ApiErrorCode code,
                         @Nullable String serverMessage) {
-        if (code == null || serverMessage == null) {
+        if (code == null || code == ApiErrorCode.INTERNAL_FAULT || serverMessage == null) {
             return null;
         }
         var sanitized = TerminalSanitizer.sanitizeLine(serverMessage).strip();

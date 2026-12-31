@@ -16,6 +16,7 @@ import java.util.Locale;
 
 import de.planmarshall.api.decomposition.InstructAction;
 import de.planmarshall.api.onboarding.DocumentsMode;
+import de.planmarshall.api.system.SystemWindow;
 
 import picocli.CommandLine.ITypeConverter;
 import picocli.CommandLine.TypeConversionException;
@@ -61,7 +62,7 @@ abstract class ClosedSet implements ITypeConverter<String>, Iterable<String> {
     /** {@code --window} of {@code system}. */
     static final class Window extends ClosedSet {
         Window() {
-            super("hour", "today", "7d");
+            super(Arrays.stream(SystemWindow.values()).map(SystemWindow::value).toArray(String[]::new));
         }
     }
 
@@ -96,7 +97,7 @@ abstract class ClosedSet implements ITypeConverter<String>, Iterable<String> {
     /** {@code --action} of {@code answer}: what a decision and a waiver offer between them. */
     static final class AnswerActions extends ClosedSet {
         AnswerActions() {
-            super("answer", "later", "withdraw", "waive", "decline");
+            super(AnswerCommand.ACTIONS.toArray(String[]::new));
         }
     }
 
@@ -110,7 +111,8 @@ abstract class ClosedSet implements ITypeConverter<String>, Iterable<String> {
     /** The action of {@code catalogue}. */
     static final class CatalogueActions extends ClosedSet {
         CatalogueActions() {
-            super("show", "set", "unset", "enable", "disable");
+            super(Arrays.stream(CatalogueCommand.Action.values()).map(CatalogueCommand.Action::word)
+                                .toArray(String[]::new));
         }
     }
 

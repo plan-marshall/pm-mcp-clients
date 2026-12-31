@@ -1204,7 +1204,7 @@ class ConfigCommandTest {
             }
         });
 
-        int code = executeWithTyped("k\n", "config", "cleanup", "--project", "pm-mcp-clients", "--plans", "60", "--yes");
+        int code = executeWithTyped("\nk\n", "config", "cleanup", "--project", "pm-mcp-clients", "--plans", "60");
         var text = out.toString();
         assertAll(
                             () -> assertEquals(0, code, text),
@@ -1232,7 +1232,7 @@ class ConfigCommandTest {
             }
         });
 
-        int code = executeWithTyped("\n", "config", "cleanup", "--plans", "60", "--yes");
+        int code = executeWithTyped("\n\n", "config", "cleanup", "--plans", "60");
         var text = out.toString();
         assertAll(
                             () -> assertEquals(0, code, text),
@@ -1266,7 +1266,7 @@ class ConfigCommandTest {
             }
         });
 
-        int code = executeWithTyped("\n", "config", "cleanup", "--plans", "60", "--yes");
+        int code = executeWithTyped("\n\n", "config", "cleanup", "--plans", "60");
 
         var text = out.toString();
         var retry = bodies.size() > 1 ? bodies.get(1).replace("\\\"", "\"") : "";

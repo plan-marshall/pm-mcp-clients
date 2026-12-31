@@ -428,7 +428,7 @@ class RuntimeVerbsResultTest {
 
         assertAll(
                             () -> assertEquals(PmOperator.EXIT_FAILURE, exit, printed()),
-                            () -> assertEquals("upgrade: The runtime executable does not exist or is not executable: "
+                            () -> assertEquals("✗ upgrade: The runtime executable does not exist or is not executable: "
                                                 + home.resolve("bin").resolve("pm-mcpd"), TestText.plain(err.toString()).strip(),
                                                 "the verb tried to start the runtime")
         );

@@ -330,7 +330,8 @@ class StartDialogueTest {
         var drawn = new StringWriter();
         try (var screen = VirtualScreenTerminal.create(30, 12)) {
             screen.alsoWriteTo(drawn);
-            screen.type(Generators.letterStrings(2, 3).next() + "\n");
+            // Typed before the prompt stands, the terminal would echo a letter in front of the label.
+            screen.typeOnceShown(screen::rawOutput, "\u203a", Generators.letterStrings(2, 3).next() + "\n");
             var environment = Map.of("LANG", "en_US.UTF-8");
             var context = new OperatorContext(environment, Path.of("."), true, ClientEnvironment.capture(environment),
                                 screen::terminal, null);

@@ -84,7 +84,7 @@ describe('the choice of the harnesses (harness.choose)', () => {
   });
 
   it('offers Look again in a later run too, beside the way back (WR2-014)', () => {
-    arrange(scenarioState('harness.reconfigure'), { isOnboarded: true });
+    arrange(scenarioState('harness.choose@later'), { isOnboarded: true });
 
     render(OnboardingView);
 
@@ -108,7 +108,7 @@ describe('the choice of the harnesses (harness.choose)', () => {
     render(OnboardingView);
 
     expect(screen.getByTestId('harness-default-purpose')).toHaveTextContent(
-      'Die Vorgabe führt den steward der nächsten Schritte aus und wird für neue Rollen vorgeschlagen.',
+      'Die Vorgabe führt den Steward der nächsten Schritte aus und wird für neue Rollen vorgeschlagen.',
     );
     expect(screen.getByRole('button', { name: 'Suche erneut' })).toBeInTheDocument();
   });
@@ -955,5 +955,34 @@ describe('the lists of the harness screens (deliverable 10)', () => {
       /font-weight:\s*var\(--weight-semibold\)/,
     );
     expect(css).not.toMatch(/font-weight:\s*\d/);
+  });
+});
+
+describe('a later run of the harnesses whose recorded values did not arrive (PLAN-UI3-27)', () => {
+  /** The rows of the later run as the scenario serves them. */
+  const served = scenarioState('harness.choose@later').harnesses as Array<Record<string, unknown>>;
+
+  it('proposes no removal where no row says what is enrolled: it says so and offers the way back alone', () => {
+    const unread = served.map(({ enrolled: _enrolled, ...row }) => row);
+    arrange(scenarioState('harness.choose@later', { harnesses: unread }));
+    const step = stepSpy();
+
+    render(OnboardingView);
+
+    expect(screen.getByTestId('later-run-unread')).toHaveTextContent(
+      'The recorded values could not be read.',
+    );
+    expect(screen.queryByTestId('harness-check')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Back to the settings' })).toBeInTheDocument();
+    expect(step).not.toHaveBeenCalled();
+  });
+
+  it('keeps the choice where the rows say what is enrolled', () => {
+    arrange(scenarioState('harness.choose@later'));
+
+    render(OnboardingView);
+
+    expect(screen.queryByTestId('later-run-unread')).toBeNull();
+    expect(screen.getByTestId('harness-check')).toBeInTheDocument();
   });
 });
