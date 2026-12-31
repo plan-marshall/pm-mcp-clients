@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/svelte';
+import { tick } from 'svelte';
 import OnboardingView from './OnboardingView.svelte';
 import { runtimeStore } from '../stores/runtime';
 import { makeRuntimeState } from '../test/runtimeState';
@@ -878,5 +879,187 @@ describe('the review of the providers screens (PLAN-UI3-10, onboarding lane)', (
     expect(screen.getByTestId('provider-token')).toHaveTextContent(
       'Stored in the credential store of this machine (Files in ~/.plan-marshall-mcp/credentials/); it is never shown again and never reaches a model or a log.',
     );
+  });
+});
+
+describe('a token belongs to the provider it was typed for (PLAN-UI3-27)', () => {
+  /**
+   * @param id the provider's id, the key its token is stored under
+   * @param name the provider's name
+   * @returns the state that asks for the provider's token, as the scenario's does for SonarCloud
+   */
+  function tokenState(id: string, name: string): OnboardingState {
+    return ownState(
+      'providers.credentials',
+      { provider: name, provider_id: id, store: 'macOS Keychain' },
+      ['back', `set:${id}`],
+      `set:${id}`,
+    );
+  }
+
+  /**
+   * @param id the provider's id
+   * @param name the provider's name
+   * @returns the state of the provider's failed check
+   */
+  function failedState(id: string, name: string): OnboardingState {
+    return ownState(
+      'providers.failed',
+      { provider: name, provider_id: id, cause: '401' },
+      ['fix_credential', 'check_again', 'continue_without'],
+      'fix_credential',
+    );
+  }
+
+  /** @param state the state a read finds: the same id, answered elsewhere meanwhile */
+  function readFinds(state: OnboardingState): void {
+    runtimeStore.update((store) => ({
+      ...store,
+      onboarding: state,
+      currentState: state as never,
+    }));
+  }
+
+  it('empties the field and sends nothing when the state names another provider under a typed token', async () => {
+    arrange(tokenState('github', 'GitHub'));
+    const step = stepSpy();
+    render(OnboardingView);
+    await fireEvent.input(screen.getByLabelText('Token'), { target: { value: 'ghp_typed' } });
+
+    // The terminal stored GitHub's token: the same state now asks for SonarCloud's.
+    readFinds(tokenState('sonar', 'SonarCloud'));
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { name: 'SonarCloud needs a token' })).toBeInTheDocument(),
+    );
+
+    const field = screen.getByLabelText('Token');
+    expect(field).toHaveValue('');
+    expect(field).toHaveAttribute('type', 'password');
+    const act = screen.getByRole('button', { name: 'Store and check it' });
+    expect(act).toHaveAttribute('aria-disabled', 'true');
+    await fireEvent.click(act);
+    await fireEvent.keyDown(field, { key: 'Enter' });
+    // What is sent next is what is typed now: the one call, which carries nothing of GitHub's.
+    await fireEvent.focus(field);
+    await fireEvent.input(field, { target: { value: 'squ_now' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Store and check it' }));
+    await waitFor(() => expect(step).toHaveBeenCalledWith('set:sonar', { token: 'squ_now' }));
+    expect(step).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(step.mock.calls)).not.toContain('ghp_typed');
+  });
+
+  it('takes nothing into the next provider’s field until it is focused anew: the rest of a token typed for the one before lands nowhere', async () => {
+    arrange(tokenState('github', 'GitHub'));
+    const step = stepSpy();
+    render(OnboardingView);
+    await fireEvent.input(screen.getByLabelText('Token'), { target: { value: 'ghp_ty' } });
+    readFinds(tokenState('sonar', 'SonarCloud'));
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { name: 'SonarCloud needs a token' })).toBeInTheDocument(),
+    );
+    const field = screen.getByLabelText('Token');
+
+    // The keys that were on their way for GitHub, and the Enter that ends them.
+    await fireEvent.input(field, { target: { value: 'ped' } });
+    await fireEvent.keyDown(field, { key: 'Enter' });
+
+    await waitFor(() => expect(field).toHaveValue(''));
+    expect(screen.getByRole('button', { name: 'Store and check it' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    expect(step).not.toHaveBeenCalled();
+    // A focus the operator gives the field is the new start: what is typed then is this provider's.
+    await fireEvent.focus(field);
+    await fireEvent.input(field, { target: { value: 'squ_now' } });
+    await fireEvent.keyDown(field, { key: 'Enter' });
+    await waitFor(() => expect(step).toHaveBeenCalledWith('set:sonar', { token: 'squ_now' }));
+    expect(step).toHaveBeenCalledTimes(1);
+  });
+
+  it('takes what is typed into the next provider’s field at once where nothing was typed for the one before', async () => {
+    arrange(tokenState('github', 'GitHub'));
+    const step = stepSpy();
+    render(OnboardingView);
+    await tick();
+    readFinds(tokenState('sonar', 'SonarCloud'));
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { name: 'SonarCloud needs a token' })).toBeInTheDocument(),
+    );
+
+    await fireEvent.input(screen.getByLabelText('Token'), { target: { value: 'squ_now' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Store and check it' }));
+
+    await waitFor(() => expect(step).toHaveBeenCalledWith('set:sonar', { token: 'squ_now' }));
+  });
+
+  it('masks the field of the next provider again, whatever the reveal stood at', async () => {
+    arrange(tokenState('github', 'GitHub'));
+    render(OnboardingView);
+    await fireEvent.click(screen.getByRole('button', { name: 'Reveal secret' }));
+    await fireEvent.input(screen.getByLabelText('Token'), { target: { value: 'ghp_typed' } });
+
+    readFinds(tokenState('sonar', 'SonarCloud'));
+
+    await waitFor(() => expect(screen.getByLabelText('Token')).toHaveAttribute('type', 'password'));
+    expect(screen.getByLabelText('Token')).toHaveValue('');
+  });
+
+  it('keeps what is typed while the same provider is read again', async () => {
+    arrange(tokenState('sonar', 'SonarCloud'));
+    render(OnboardingView);
+    const field = screen.getByLabelText('Token');
+    await fireEvent.input(field, { target: { value: 'squ_typed' } });
+
+    readFinds(tokenState('sonar', 'SonarCloud'));
+    await tick();
+
+    expect(screen.getByLabelText('Token')).toBe(field);
+    expect(field).toHaveValue('squ_typed');
+  });
+
+  it('closes the token entry of a failed provider when the state names another, and stores nothing of it', async () => {
+    arrange(failedState('github', 'GitHub'));
+    const store = vi.spyOn(apiClient, 'setCredential').mockResolvedValue(undefined);
+    stepSpy();
+    render(OnboardingView);
+    await fireEvent.click(screen.getByTestId('providers-failed-enter-token'));
+    await fireEvent.input(screen.getByTestId('credential-secret-input'), {
+      target: { value: 'ghp_typed' },
+    });
+
+    readFinds(failedState('sonar', 'SonarCloud'));
+    await waitFor(() =>
+      expect(screen.getByTestId('providers-failed')).toHaveTextContent('SonarCloud'),
+    );
+
+    // The entry of GitHub is gone with what was typed in it; SonarCloud's opens empty.
+    expect(screen.queryByTestId('credential-entry')).toBeNull();
+    await fireEvent.click(screen.getByTestId('providers-failed-enter-token'));
+    const field = screen.getByTestId('credential-secret-input');
+    expect(field).toHaveValue('');
+    await fireEvent.input(field, { target: { value: 'squ_now' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Store the secret' }));
+    await waitFor(() => expect(store).toHaveBeenCalledWith('sonar', 'squ_now'));
+    expect(store).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(store.mock.calls)).not.toContain('ghp_typed');
+  });
+
+  it('says that the token is stored although its entry closes at once', async () => {
+    arrange(failedState('sonar', 'SonarCloud'));
+    vi.spyOn(apiClient, 'setCredential').mockResolvedValue(undefined);
+    // The check that follows is still under way: the state stays for the moment.
+    vi.spyOn(apiClient, 'stepOnboarding').mockReturnValue(new Promise(() => {}));
+    render(OnboardingView);
+    const status = within(screen.getByTestId('providers-failed-stored')).getByRole('status');
+    expect(status).toHaveTextContent('');
+    await fireEvent.click(screen.getByTestId('providers-failed-enter-token'));
+    await fireEvent.input(screen.getByTestId('credential-secret-input'), {
+      target: { value: 'squ_now' },
+    });
+    await fireEvent.click(screen.getByRole('button', { name: 'Store the secret' }));
+
+    await waitFor(() => expect(screen.queryByTestId('credential-entry')).toBeNull());
+    expect(status).toHaveTextContent('Stored on this machine.');
   });
 });

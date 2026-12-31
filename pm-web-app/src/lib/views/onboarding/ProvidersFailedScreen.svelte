@@ -1,6 +1,7 @@
 <script lang="ts">
   import Button from '../../components/Button.svelte';
   import CredentialEntry from '../../components/CredentialEntry.svelte';
+  import FormStatus from '../../components/FormStatus.svelte';
   import { t } from '../../i18n';
   import WizardFooter from '../../templates/WizardFooter.svelte';
   import ScreenBack from './ScreenBack.svelte';
@@ -19,9 +20,6 @@
    */
   let { view }: ScreenProps = $props();
 
-  /** Whether the operator asked for the token entry. */
-  let entering = $state(false);
-
   /** The provider's name, as the state reports it. */
   const provider = $derived(view.field('provider') ?? '');
 
@@ -33,6 +31,40 @@
    * than a guessed one.
    */
   const credentialKey = $derived(view.field('provider_id'));
+
+  /**
+   * Whether the operator asked for the token entry of the provider on screen. One state reports
+   * the failed providers in turn under one id: the entry of one is closed, with what was typed in
+   * it, as soon as the state names another.
+   */
+  let entering = $derived.by(() => {
+    void credentialKey;
+    return false;
+  });
+
+  /**
+   * Whether a token was stored for the provider on screen: the entry closes at once, so the screen
+   * says it in a region of its own.
+   */
+  let stored = $derived.by(() => {
+    void credentialKey;
+    return false;
+  });
+
+  /**
+   * The token is stored: close the entry and take the state's own re-check, so the saved secret is
+   * verified instead of leaving the operator with a closed form and a failed row. An entry that
+   * reports a key the state names no more is not the one on screen: nothing follows from it.
+   *
+   * @param key the key the token was stored under
+   */
+  function tokenStored(key: string): void {
+    if (key !== credentialKey) return;
+    entering = false;
+    stored = true;
+    const again = view.linkBy('check_again', 'recheck', 'check');
+    if (again) view.onLink(again.id);
+  }
 
   /** The runtime's own way to the token, which the entry in place stands for. */
   const FIX = 'fix_credential';
@@ -73,17 +105,21 @@
 
   {#if credentialKey && entering}
     <div class="providers-failed__token">
-      <CredentialEntry
-        {credentialKey}
-        label={provider}
-        on:saved={() => {
-          // The token is stored: close the entry and take the state's own re-check, so the saved
-          // secret is verified instead of leaving the operator with a closed form and a failed row.
-          entering = false;
-          const again = view.linkBy('check_again', 'recheck', 'check');
-          if (again) view.onLink(again.id);
-        }}
-      />
+      <!-- An entry of its own for each provider: it never passes a typed token on to the next. -->
+      {#key credentialKey}
+        <CredentialEntry
+          {credentialKey}
+          label={provider}
+          on:saved={(event) => tokenStored(event.detail.key)}
+        />
+      {/key}
+    </div>
+  {/if}
+
+  {#if credentialKey}
+    <!-- The region stands before its line does, so that the token is stored is announced. -->
+    <div data-testid="providers-failed-stored">
+      <FormStatus message={stored ? $t('entry.credentials.stored') : ''} tone="success" />
     </div>
   {/if}
 

@@ -44,6 +44,8 @@ public final class OnboardingSource implements StateDialogue.Source {
     /** The settings' state, whose {@code reconfigure:<aspect>} links run one aspect again as well. */
     private static final String SETTINGS_STATE = "settings.choose";
     private static final String RECONFIGURE_PREFIX = "reconfigure:";
+    /** The fact by which a later run's own state names the aspect it runs again. */
+    private static final String FACT_ASPECT = "aspect";
 
     private final RuntimeClient runtime;
     private final OperatorGate gate;
@@ -53,9 +55,10 @@ public final class OnboardingSource implements StateDialogue.Source {
     /**
      * Whether the run stands in an aspect it entered by a {@code change:<aspect>} link of the
      * automatic run's result, or by a {@code reconfigure:<aspect>} link of the settings a step out
-     * of such a change led to. The engine has no state of such a run's own: it stands in the states of
-     * the first run, and their ids do not say it, so the source keeps it from the link that entered
-     * the aspect until the runtime reports the result again or a state outside the steps.
+     * of such a change led to, or in one whose state serves the aspect it runs again. The run stands
+     * in the states of the first run, and their ids do not say it, so the source keeps it from the
+     * link that entered the aspect until the runtime reports the result again or a state outside the
+     * steps. A setup started again inside such a run has only what the state serves.
      */
     private boolean changing;
 
@@ -143,15 +146,19 @@ public final class OnboardingSource implements StateDialogue.Source {
     /**
      * Keeps the state the runtime reported, and ends a change of the result where the run returned
      * from it: to the result, or to the settings its step out leads to. No link of the aspect's
-     * states ends the setup, so the run reaches its end through one of the two.
+     * states ends the setup, so the run reaches its end through one of the two. A step's state that
+     * serves the aspect it runs again ({@code aspect}) is a later run's own; the first run's state of
+     * the same id serves none.
      *
      * @param frame the state the runtime reported
      * @return the same state
      */
     private StateDialogue.Frame noted(StateDialogue.Frame frame) {
         lastStateId = frame.stateId();
-        if (changing && (RESULT_STATE.equals(lastStateId) || lastStateId.startsWith(SETTINGS_PREFIX))) {
+        if (RESULT_STATE.equals(lastStateId) || lastStateId.startsWith(SETTINGS_PREFIX)) {
             changing = false;
+        } else if (frame.facts().get(FACT_ASPECT) instanceof String aspect && !aspect.isBlank()) {
+            changing = true;
         }
         return frame;
     }
