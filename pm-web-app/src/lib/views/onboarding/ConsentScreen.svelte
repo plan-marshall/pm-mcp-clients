@@ -38,8 +38,7 @@
 
   /**
    * The way back to the settings, where the state offers one: the consent is then left without an
-   * answer. Only a consent of a later run offers it, and the state says so by the link: a page
-   * loaded again inside a change of the automatic run's result has nothing else to know it by.
+   * answer. Only a consent of a later run offers it, and the link itself says so.
    */
   const wayBack = $derived(view.linkBy(...BACK_LINKS));
 

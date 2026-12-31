@@ -55,6 +55,8 @@
     finding?: string;
     /** The field of the draft the finding concerns. */
     field?: string;
+    /** What the runtime proposes to do about it, in its own sentence. */
+    fix?: string;
   }
 
   /** The fields whose control shows an error of its own; a finding of another stands above them. */
@@ -145,11 +147,11 @@
 
   /**
    * @param finding a finding
-   * @returns its sentence under the name of its stage, as a fact line of the catalogue; the
-   *          sentence alone where it names no stage
+   * @returns its sentence and the fix it names under the name of its stage, as a fact line of the
+   *          catalogue; the two alone where it names no stage
    */
   function findingText(finding: Finding): string {
-    const sentence = finding.finding ?? '';
+    const sentence = [finding.finding, finding.fix].filter(Boolean).join(' · ');
     if (!finding.stage) return sentence;
     const key = `onboard.harness.verify.stage.${finding.stage}`;
     const label = hasMessage(key) ? $t(key) : humanizeKey(finding.stage);
@@ -479,7 +481,7 @@
     max-inline-size: 36rem;
   }
 
-  /* The name and the short id share one line; on a phone each takes the width. */
+  /* The findings no control of the form shows stand above it. */
   .harness-add__findings {
     display: flex;
     flex-direction: column;
@@ -490,6 +492,7 @@
     color: var(--color-danger);
   }
 
+  /* The name and the short id share one line; on a phone each takes the width. */
   .harness-add__pair {
     display: grid;
     grid-template-columns: 2fr 1fr;

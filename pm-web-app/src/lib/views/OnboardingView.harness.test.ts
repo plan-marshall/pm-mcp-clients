@@ -1308,6 +1308,8 @@ describe('the scenario brings the form back with its finding (harness.add, PLAN-
 
     const findings = document.querySelectorAll('[aria-invalid="true"]');
     expect(findings).toHaveLength(1);
-    expect(document.body).toHaveTextContent('no cache figures were reported');
+    expect(document.body).toHaveTextContent(
+      'no cache figures were reported · name the field that carries the cache figures',
+    );
   });
 });

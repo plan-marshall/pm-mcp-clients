@@ -384,6 +384,23 @@ describe('the consent of a later run of the harnesses (WR2-209)', () => {
   );
 });
 
+describe('the consent of a later run on a page loaded again (PLAN-UI3-27)', () => {
+  it.each([
+    ['harness.consent@later', 'Look for harnesses on this machine again?', 1],
+    // The steward's consent offers no way back beside its No, which leads to the settings.
+    ['roles.consent@later', 'Ask the steward about the role assignments?', 0],
+  ] as const)('%s keeps its title and the way back it offers', (key, title, waysBack) => {
+    // Opened by a Change of the automatic run's result: the machine is not set up yet, and what this
+    // browser remembered of the Change is gone, so only the served aspect says it is a later run.
+    arrange(scenarioState(key), false);
+
+    render(OnboardingView);
+
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(title);
+    expect(screen.queryAllByRole('button', { name: 'Back to the settings' })).toHaveLength(waysBack);
+  });
+});
+
 describe('two consents of one kind in a row (review, P14)', () => {
   it('starts the second consent with its own answer, not with the remembered one of the first', async () => {
     arrange(scenarioState('harness.consent'));
