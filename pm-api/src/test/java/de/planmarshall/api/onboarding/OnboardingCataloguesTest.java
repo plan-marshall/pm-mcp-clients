@@ -27,14 +27,15 @@ import org.junit.jupiter.api.Test;
 class OnboardingCataloguesTest {
 
     @Test
-    @DisplayName("the consent kinds are the seventeen of the consents table, in catalogue order")
+    @DisplayName("the consent kinds are the twenty-two the clients know of the consents table, in catalogue order")
     void consentKindsMatchSpecification() {
         assertEquals(List.of(
                         "scan_harnesses", "fetch_icons", "probe_harness_login", "verify_harness_profile",
                         "probe_harness_models", "model_advice", "check_credential_store", "scan_providers",
                         "verify_providers", "inspect_checkout", "run_checkout_scripts", "model_cost",
-                        "check_updates", "scan_speech_model", "transcribe_browser", "transcribe_provider",
-                        "auto_run"),
+                        "check_updates", "update_kit_skill", "update_kit_server", "update_project_skill",
+                        "check_kit_updates", "install_release", "scan_speech_model", "transcribe_browser",
+                        "transcribe_provider", "auto_run"),
                 Arrays.stream(ConsentKind.values()).map(ConsentKind::wireValue).toList());
     }
 

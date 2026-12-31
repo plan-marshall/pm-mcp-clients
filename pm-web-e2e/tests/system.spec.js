@@ -338,3 +338,176 @@ test.describe('System: figures, filters, upgrade, and cleanup preview (UC-SYS-1.
     await expect(page.locator('input[type="checkbox"]').first()).not.toBeChecked();
   });
 });
+
+/**
+ * Starts the mock in a state of the scenario `reports-and-system` and pairs the browser.
+ *
+ * @param {import('@playwright/test').Page} page the page
+ * @param {import('@playwright/test').APIRequestContext} request the request fixture
+ * @param {string} scenario the scenario, with its state after `#` where one is meant
+ */
+async function pairInScenario(page, request, scenario) {
+  const res = await request.post(`${MOCK_RUNTIME_URL}/mock/scenario`, { data: { scenario } });
+  expect(res.ok()).toBeTruthy();
+  await page.goto('/');
+  await startAsAskedBrowser(page);
+  await page.goto('/#code=KXQB-MRTN');
+  await expect(page.locator('.app-header__machine')).toContainText('Machine:');
+}
+
+/**
+ * Opens the confirmation of the upgrade on the system view.
+ *
+ * @param {import('@playwright/test').Page} page the page
+ * @param {RegExp} [act] the name of the act in the language the page is shown in
+ * @returns {Promise<import('@playwright/test').Locator>} the confirmation
+ */
+async function openUpgradeConfirmation(page, act = /Upgrade/i) {
+  await page.goto('/system');
+  await expect(page.getByTestId('system-view')).toBeVisible();
+  await page.getByRole('button', { name: act }).first().click();
+  const consent = page.getByTestId('upgrade-consent');
+  await expect(consent).toBeVisible();
+  return consent;
+}
+
+test.describe('Consents to updates (consents.adoc, The Kinds; system.adoc, Don’t Ask Again)', () => {
+  const UPDATES = 'reports-and-system#system.updates';
+  const REMEMBER = "Don't ask again: upgrade by itself when no work runs";
+
+  test.afterAll(async ({ request }) => {
+    try {
+      await request.post(`${MOCK_RUNTIME_URL}/mock/scenario`, {
+        data: { scenario: 'web-pairing' },
+      });
+    } catch {
+      // Best-effort cleanup
+    }
+  });
+
+  test('remembers the upgrade by itself on the choice, and withdrawing it removes it', async ({
+    page,
+    request,
+  }) => {
+    await pairInScenario(page, request, UPDATES);
+    const consent = await openUpgradeConfirmation(page);
+    const choice = consent.getByTestId('upgrade-remember');
+    await expect(consent).toContainText(REMEMBER);
+    await expect(choice).toBeEnabled();
+    await expect(choice).not.toBeChecked();
+
+    await choice.check();
+    await page.getByRole('button', { name: /Upgrade when done/i }).click();
+    await expect(page.getByTestId('upgrade-steps')).toBeVisible();
+    await page.getByRole('button', { name: /Withdraw the upgrade/i }).click();
+    await expect(page.getByTestId('upgrade-withdrawn')).toBeVisible();
+
+    await page.goto('/settings?tab=consents');
+    const row = page.getByTestId('consent-row-install_release');
+    await expect(row).toContainText('upgrade PM-MCP without asking');
+    await page.getByTestId('withdraw-install_release').click();
+    await expect(row).toContainText('Withdraw "upgrade PM-MCP without asking"?');
+    await expect(row).toContainText('the system view');
+    await page.getByTestId('withdraw-confirm-install_release').click();
+    await expect(row).toContainText('Withdrawn: you will be asked again next time.');
+
+    await page.reload();
+    await expect(page.getByTestId('consent-row-check_updates')).toBeVisible();
+    await expect(page.getByTestId('consent-row-install_release')).toHaveCount(0);
+  });
+
+  test('remembers nothing when the upgrade is confirmed without the choice', async ({
+    page,
+    request,
+  }) => {
+    await pairInScenario(page, request, UPDATES);
+    const consent = await openUpgradeConfirmation(page);
+    await expect(consent.getByTestId('upgrade-remember')).not.toBeChecked();
+
+    await page.getByRole('button', { name: /Upgrade when done/i }).click();
+    await expect(page.getByTestId('upgrade-steps')).toBeVisible();
+    await page.getByRole('button', { name: /Withdraw the upgrade/i }).click();
+    await expect(page.getByTestId('upgrade-withdrawn')).toBeVisible();
+
+    await page.goto('/settings?tab=consents');
+    await expect(page.getByTestId('consent-row-check_updates')).toBeVisible();
+    await expect(page.getByTestId('consent-row-install_release')).toHaveCount(0);
+  });
+
+  test('says what the choice needs where the check for a newer version is off', async ({
+    page,
+    request,
+  }) => {
+    await pairInScenario(page, request, 'system');
+    const consent = await openUpgradeConfirmation(page);
+
+    await expect(consent.getByTestId('upgrade-remember')).toBeDisabled();
+    await expect(consent).toContainText('Needs the daily check for a newer version, which is off.');
+
+    await page.evaluate(() => localStorage.setItem('pm_locale', 'de'));
+    const german = await openUpgradeConfirmation(page, /Aktualisiere/);
+    await expect(german).toContainText(
+      'Nicht mehr fragen: von selbst aktualisieren, wenn keine Arbeit läuft',
+    );
+    await expect(german).toContainText(
+      'Braucht die tägliche Suche nach einer neueren Version, die ausgeschaltet ist.',
+    );
+  });
+
+  test('lists a consent of an unknown kind with its technical name and withdraws it', async ({
+    page,
+    request,
+  }) => {
+    await pairInScenario(page, request, UPDATES);
+    await page.goto('/settings?tab=consents');
+
+    // The record's other values are read with it: the consents the client knows stand beside it.
+    await expect(page.getByTestId('consent-row-update_kit_skill')).toContainText(
+      'update skills without asking',
+    );
+    await expect(page.getByTestId('consent-row-update_project_skill')).toContainText(
+      'update the skills of api-sheriff without asking',
+    );
+    const row = page.getByTestId('consent-row-sync_calendar');
+    await expect(row).toContainText('sync_calendar');
+
+    await page.getByTestId('withdraw-sync_calendar').click();
+    await expect(row).toContainText('Withdraw "sync_calendar"?');
+    await page.getByTestId('withdraw-confirm-sync_calendar').click();
+    await expect(row).toContainText('Withdrawn: you will be asked again next time.');
+
+    await page.reload();
+    await expect(page.getByTestId('consent-row-update_kit_skill')).toBeVisible();
+    await expect(page.getByTestId('consent-row-sync_calendar')).toHaveCount(0);
+  });
+
+  test('shows the reports of an update, an upgrade and a failed upgrade in both languages, and an upgrade opens the system view', async ({
+    page,
+    request,
+  }) => {
+    await pairInScenario(page, request, UPDATES);
+    await page.goto('/reports');
+
+    await expect(page.getByText('Fancy MCP updated to 1.04')).toBeVisible();
+    await expect(page.getByText('PM-MCP upgraded to 0.9.1')).toBeVisible();
+    await expect(
+      page.getByText('The upgrade to 0.10.0 failed: the release is not attested'),
+    ).toBeVisible();
+
+    await page.evaluate(() => localStorage.setItem('pm_locale', 'de'));
+    await page.goto('/reports');
+    await expect(page.getByText('Fancy MCP auf 1.04 aktualisiert')).toBeVisible();
+    await expect(page.getByText('PM-MCP auf 0.9.1 aktualisiert')).toBeVisible();
+    const failed = page.locator('.report-card').filter({
+      hasText: 'Das Upgrade auf 0.10.0 ist fehlgeschlagen: the release is not attested',
+    });
+    await expect(failed).toBeVisible();
+
+    // The update of the kit leads nowhere until the kit is built; the upgrade leads to the system.
+    const kit = page.locator('.report-card').filter({ hasText: 'Fancy MCP auf 1.04 aktualisiert' });
+    await expect(kit.getByRole('button', { name: 'Zeige die Details' })).toHaveCount(0);
+    await failed.getByRole('button', { name: 'Zeige die Details' }).click();
+    await expect(page).toHaveURL(/\/system$/);
+    await expect(page.getByTestId('system-view')).toBeVisible();
+  });
+});

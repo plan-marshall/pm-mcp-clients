@@ -16,6 +16,7 @@ import java.time.Instant;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -51,12 +52,12 @@ import picocli.CommandLine.Spec;
  */
 @Command(name = "web", description = "Enables, pairs, or configures the runtime's web access.",
                     subcommands = {
+                                        WebCommand.OpenCommand.class,
+                                        WebCommand.PairCommand.class,
                                         WebCommand.EnableCommand.class,
                                         WebCommand.DisableCommand.class,
-                                        WebCommand.PairCommand.class,
-                                        WebCommand.OpenCommand.class,
-                                        WebCommand.QrCommand.class,
-                                        WebCommand.DevicesCommand.class
+                                        WebCommand.DevicesCommand.class,
+                                        WebCommand.QrCommand.class
                     })
 @OperatorVerb
 public final class WebCommand implements Callable<Integer> {
@@ -122,7 +123,7 @@ public final class WebCommand implements Callable<Integer> {
         var out = spec.commandLine().getOut();
         // The list only: the address, the paired browser and the open code are the console's to show,
         // which holds the code, and a list starts no runtime.
-        ConsoleWebVerbs.printCommands(context, out);
+        ConsoleWebVerbs.printCommands(context, out, spec.subcommands().keySet());
         out.flush();
         return 0;
     }
@@ -242,7 +243,7 @@ public final class WebCommand implements Callable<Integer> {
                 // the code and the address as the record holds them: without the answer's control sequences
                 out.println(MessageCatalogue.format(locale, "operator.web.pair_url", Map.of("url", pairing.url())));
                 out.println();
-                QrCodePrinter.print(context, out, pairing, 0);
+                QrCodePrinter.print(context, out, pairing, List.of());
                 out.flush();
                 return 0;
             }
@@ -301,7 +302,9 @@ public final class WebCommand implements Callable<Integer> {
                 }
             }
             if (closed) {
-                flow.ensureLoopbackListener(runtime, port);
+                // A listener the runtime does not open ends the verb with that refusal: a code for a
+                // closed listener, and a browser opened on it, would say that it worked.
+                flow.openLoopbackListener(runtime, port);
             }
             var url = needsCode ? flow.issuePairingCode(runtime, port, PairingVerb.OPEN).url() : LOOPBACK_URL_PREFIX + port;
 
@@ -388,16 +391,39 @@ public final class WebCommand implements Callable<Integer> {
     @OperatorVerb
     static final class DevicesCommand implements Callable<Integer> {
 
+        /** The action of the verb without one, as the annotation of the parameter names it. */
         private static final String LIST = "list";
 
-        private static final String RENAME = "rename";
+        /**
+         * The actions of the verb: a closed set, so that a mistyped one is never read as the list.
+         * The word that is typed, the candidates of the completion, the list a refusal names and the
+         * handler of each come from here and from the switch over it, which the compiler holds
+         * complete.
+         */
+        private enum Action {
+            LIST_DEVICES(LIST), RENAME("rename"), REVOKE("revoke"), LISTENER_OFF("listener-off");
 
-        private static final String REVOKE = "revoke";
+            private final String word;
 
-        private static final String LISTENER_OFF = "listener-off";
+            Action(String word) {
+                this.word = word;
+            }
 
-        /** The actions of the verb: a closed set, so that a mistyped one is never read as the list. */
-        private static final List<String> ACTIONS = List.of(LIST, RENAME, REVOKE, LISTENER_OFF);
+            /** @return the action that is typed with the word, or {@code null} for any other word */
+            static @Nullable Action of(@Nullable String typed) {
+                for (var action : values()) {
+                    if (action.word.equals(typed)) {
+                        return action;
+                    }
+                }
+                return null;
+            }
+
+            /** @return the words of the actions, in their order */
+            static List<String> words() {
+                return Arrays.stream(values()).map(action -> action.word).toList();
+            }
+        }
 
         private static final String OPTION_OTHERS = "--others";
 
@@ -408,7 +434,7 @@ public final class WebCommand implements Callable<Integer> {
 
             @Override
             public Iterator<String> iterator() {
-                return ACTIONS.iterator();
+                return Action.words().iterator();
             }
         }
 
@@ -447,8 +473,9 @@ public final class WebCommand implements Callable<Integer> {
 
         @Override
         public Integer call() throws IOException {
-            requireGrammar();
-            if (changesADevice()) {
+            var chosen = requireGrammar();
+            // The list itself is a read and runs without the operator checks.
+            if (chosen != Action.LIST_DEVICES) {
                 context.gate().verify();
             }
             var runtime = context.runtime(true);
@@ -457,26 +484,14 @@ public final class WebCommand implements Callable<Integer> {
             // dialogue after a listed set included: it runs as one shell command (03-dialogues.adoc).
             var failures = spec.commandLine().getErr();
 
-            int code = 0;
-            if (isRename()) {
-                code = handleRename(runtime, out, failures);
-            } else if (isRevoke()) {
-                code = handleRevoke(runtime, out, failures);
-            } else if (isListenerOff()) {
-                code = handleListenerOff(runtime, out, failures);
-            } else {
-                code = handleList(runtime, out, failures);
-            }
+            int code = switch (chosen) {
+                case RENAME -> handleRename(runtime, out, failures);
+                case REVOKE -> handleRevoke(runtime, out, failures);
+                case LISTENER_OFF -> handleListenerOff(runtime, out, failures);
+                case LIST_DEVICES -> handleList(runtime, out, failures);
+            };
             out.flush();
             return code;
-        }
-
-        /**
-         * @return {@code true} when the action renames, revokes, or closes the listener: the list
-         *         itself is a read and runs without the operator checks
-         */
-        private boolean changesADevice() {
-            return isRename() || isRevoke() || isListenerOff();
         }
 
         /**
@@ -484,45 +499,40 @@ public final class WebCommand implements Callable<Integer> {
          * anything is sent: an action outside the four, the two scopes together, a scope beside
          * another action than {@code revoke}, a device beside a scope, which would be read as the
          * wider revoke, and a rename or a revocation that names no device.
+         *
+         * @return the action the line names
          */
-        private void requireGrammar() {
+        private Action requireGrammar() {
             var locale = context.clientEnvironment().locale();
-            if (action == null || !ACTIONS.contains(action)) {
+            var chosen = Action.of(action);
+            if (chosen == null) {
+                var words = Action.words();
                 throw usage(locale, "operator.devices.unknown_action",
-                                    Map.of("action", TerminalSanitizer.sanitizeLine(String.valueOf(action))));
+                                    Map.of("action", TerminalSanitizer.sanitizeLine(String.valueOf(action)),
+                                                        "actions", String.join(", ", words.subList(0, words.size() - 1)),
+                                                        "last", words.getLast()));
             }
             if (others && all) {
                 throw usage(locale, "operator.actions.flags.exclusive",
                                     Map.of("first", OPTION_OTHERS, "second", OPTION_ALL));
             }
-            if ((others || all) && !isRevoke()) {
+            if ((others || all) && chosen != Action.REVOKE) {
                 throw usage(locale, "operator.devices.scope_revoke_only", Map.of());
             }
             if ((others || all) && deviceId != null) {
                 throw usage(locale, "operator.devices.scope_no_device", Map.of());
             }
-            if (isRename() && (deviceId == null || newLabel == null)) {
+            if (chosen == Action.RENAME && (deviceId == null || newLabel == null)) {
                 throw usage(locale, "operator.devices.rename_usage", Map.of());
             }
-            if (isRevoke() && !others && !all && (deviceId == null || deviceId.isEmpty())) {
+            if (chosen == Action.REVOKE && !others && !all && (deviceId == null || deviceId.isEmpty())) {
                 throw usage(locale, "operator.devices.revoke_usage", Map.of());
             }
+            return chosen;
         }
 
         private CommandLine.ParameterException usage(String locale, String key, Map<String, Object> params) {
             return Usage.refuse(spec, locale, key, params);
-        }
-
-        private boolean isRename() {
-            return RENAME.equals(action);
-        }
-
-        private boolean isRevoke() {
-            return REVOKE.equals(action);
-        }
-
-        private boolean isListenerOff() {
-            return LISTENER_OFF.equals(action);
         }
 
         private int handleRename(RuntimeClient runtime, PrintWriter out, PrintWriter failures) throws IOException {
