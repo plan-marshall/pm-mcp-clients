@@ -267,15 +267,18 @@ test.describe('Reports & Completion Reports Flow (UC-PLN-6)', () => {
     expect(shown).toHaveLength(5);
 
     await page.getByRole('button', { name: /Mark all shown read/i }).click();
-    await expect(page.getByTestId('unread-count')).toContainText('2 unread reports');
-    await expect(second.getByTestId('unread-count')).toContainText('2 unread reports');
+    // The scenario also announces a read of a report outside the page, so the lists are compared and
+    // not the heading's count.
+    for (const one of [page, second]) {
+      await expect(one.locator('.report-card')).toHaveCount(0);
+    }
 
     // The act outlives its toast: it stands in the head of the list until the next marking.
     await expect(page.getByText('5 reports marked read.')).toHaveCount(0, { timeout: 15000 });
     await page.getByTestId('reports-undo').click();
 
     for (const one of [page, second]) {
-      await expect(one.getByTestId('unread-count')).toContainText('7 unread reports');
+      await expect(one.locator('.report-card')).toHaveCount(shown.length);
       for (const id of shown) {
         await expect(one.locator(`.report-card[data-report-id="${id}"]`)).toHaveAttribute(
           'data-unread',
