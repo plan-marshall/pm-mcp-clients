@@ -397,7 +397,9 @@ describe('the consent of a later run on a page loaded again (PLAN-UI3-27)', () =
     render(OnboardingView);
 
     expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(title);
-    expect(screen.queryAllByRole('button', { name: 'Back to the settings' })).toHaveLength(waysBack);
+    expect(screen.queryAllByRole('button', { name: 'Back to the settings' })).toHaveLength(
+      waysBack,
+    );
   });
 });
 
