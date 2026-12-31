@@ -498,7 +498,7 @@ class OperatorGateScopeTest {
     @ValueSource(strings = {"plan --json add --project .", "epic --json add --project ?",
                         "reports --json --project . read R-1"})
     @DisplayName("a --json beside an act is refused as one JSON document before the operator checks and the project")
-    void refusalBeforeTheProjectIsJson(String line) throws Exception {
+    void refusalBeforeTheProjectIsJson(String line) {
         var result = run(true, line.split(" "));
 
         assertAll(

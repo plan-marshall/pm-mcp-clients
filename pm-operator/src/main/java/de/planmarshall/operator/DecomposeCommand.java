@@ -224,8 +224,8 @@ final class InstructCommand implements Callable<Integer>, ChecksItsLine {
         if (projectId == null || before == null) {
             return DecompositionSupport.notFound(spec.commandLine().getErr(), locale, epicId);
         }
-        var requested = new DecompositionInstructRequest(plan, Objects.requireNonNullElse(instruction, ""),
-                            parseAction(action));
+        var words = instruction == null ? "" : instruction;
+        var requested = new DecompositionInstructRequest(plan, words, parseAction(action));
         var after = DecompositionSupport.instruct(context, projectId, epicId, requested);
         DecompositionSupport.printReadBack(out, locale, before, after, plan);
         out.println(MessageCatalogue.format(locale, "decomposition.draft_only",

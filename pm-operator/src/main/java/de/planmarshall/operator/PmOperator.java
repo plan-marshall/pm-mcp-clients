@@ -609,13 +609,18 @@ public final class PmOperator implements Callable<Integer> {
     }
 
     private static int handleParameterException(CommandLine.ParameterException ex, OperatorContext context) {
+        printUsageError(ex, context);
+        return CommandLine.ExitCode.USAGE;
+    }
+
+    private static void printUsageError(CommandLine.ParameterException ex, OperatorContext context) {
         var writer = ex.getCommandLine().getErr();
         if (Usage.isDocument(ex)) {
             // The line asked for a document and a verb refused what stands beside --json: the
             // refusal is the error document, and the exit code stays the one of a wrong line.
             RefusalRenderer.renderJson(writer, context.locale(),
                                 new OperatorRefusedException(TerminalSanitizer.sanitizeLine(ex.getMessage())));
-            return CommandLine.ExitCode.USAGE;
+            return;
         }
         var usage = UsageErrors.text(ex, context);
         var text = usage != null ? usage : unmatchedOrOwnText(ex, context);
@@ -625,7 +630,6 @@ public final class PmOperator implements Callable<Integer> {
         var painted = OperatorStyle.paintByLeadingGlyph(text, OperatorStyle.of(context));
         writer.println(AsciiOutput.text(context.clientEnvironment().buildEnvironment(), painted));
         writer.flush();
-        return CommandLine.ExitCode.USAGE;
     }
 
     private static String unmatchedOrOwnText(CommandLine.ParameterException ex, OperatorContext context) {

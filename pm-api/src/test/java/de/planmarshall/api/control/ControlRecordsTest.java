@@ -364,7 +364,7 @@ class ControlRecordsTest {
 
     @Test
     @DisplayName("an epic's hold without subject_id is the epic's, also where it carries the plan its end ends")
-    void epicHoldWithoutSubjectIdIsTheEpics() throws Exception {
+    void epicHoldWithoutSubjectIdIsTheEpics() {
         var plan = somePlanId();
         var epic = "e-" + somePlanId();
         var document = JsonTree.write(Map.of("hold_id", someHoldId(), "epic_id", epic, "subject_kind", "epic",
