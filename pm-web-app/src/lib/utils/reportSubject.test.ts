@@ -94,6 +94,77 @@ describe('the subject of a report, written by the client', () => {
     ).toBe('D-1 von fix-relay wurde über die Web-App (Firefox) beantwortet');
   });
 
+  it('writes a decision answered elsewhere without brackets where the report names no device', () => {
+    const report = {
+      kind: 'decision.closed_elsewhere',
+      subject: 'Q-7 of fix-relay was answered in the web app',
+      subject_params: { id: 'Q-7', item: 'fix-relay', how: 'answered', channel: 'web' },
+    };
+    const withdrawn = {
+      kind: 'decision.closed_elsewhere',
+      subject: 'Q-7 of fix-relay was withdrawn',
+      subject_params: { id: 'Q-7', item: 'fix-relay', how: 'withdrawn' },
+    };
+
+    expect(reportSubject(report, catalogueOf('en'))).toBe(
+      'Q-7 of fix-relay was answered in the web app',
+    );
+    expect(reportSubject(report, catalogueOf('de'))).toBe(
+      'Q-7 von fix-relay wurde über die Web-App beantwortet',
+    );
+    expect(
+      reportSubject(
+        { ...report, subject_params: { ...report.subject_params, device: ' ' } },
+        catalogueOf('en'),
+      ),
+    ).toBe('Q-7 of fix-relay was answered in the web app');
+    expect(reportSubject(withdrawn, catalogueOf('de'))).toBe(
+      'Q-7 von fix-relay wurde durch eine Überarbeitung zurückgezogen',
+    );
+  });
+
+  it('writes what a cleanup can delete from its counts, in both languages', () => {
+    const report = {
+      kind: 'system.cleanup_due',
+      subject: '12 plans · 2 epics · 40 logs can be deleted',
+      subject_params: { plans: 12, epics: 2, logs: 40 },
+    };
+    const logsOnly = { ...report, subject_params: { plans: 0, logs: 1 } };
+    const nothing = { ...report, subject: 'Cleanup is due', subject_params: { candidates: 12 } };
+
+    expect(reportSubject(report, catalogueOf('en'))).toBe(
+      '12 plans · 2 epics · 40 logs can be deleted',
+    );
+    expect(reportSubject(report, catalogueOf('de'))).toBe(
+      'Löschbar: 12 Pläne · 2 Epics · 40 Protokolle',
+    );
+    expect(reportSubject(logsOnly, catalogueOf('en'))).toBe('1 log can be deleted');
+    expect(reportSubject(nothing, catalogueOf('de'))).toBe('Cleanup is due');
+  });
+
+  it('takes the counts of a cleanup from the catalogue text, also one added later', () => {
+    const texts: Record<string, string> = {
+      'report.subject.system_cleanup_due': '{what} can be deleted',
+      'system.cleanup.summary.what':
+        '{plans, plural, =0 {} one {# plan} other {# plans}}{caches, plural, =0 {} one { · # cache} other { · # caches}}',
+    };
+    const catalogue: SubjectCatalogue = {
+      t: (key, params) => formatString(texts[key] ?? key, params),
+      has: (key) => key in texts,
+    };
+
+    expect(
+      reportSubject(
+        {
+          kind: 'system.cleanup_due',
+          subject: 'served',
+          subject_params: { plans: 2, caches: 3 },
+        },
+        catalogue,
+      ),
+    ).toBe('2 plans · 3 caches can be deleted');
+  });
+
   it('takes the outcomes it can write from the branches of the catalogue text, also one added later', () => {
     const texts: Record<string, string> = {
       'report.subject.plan_ended': 'ended: {outcome}',

@@ -101,11 +101,7 @@ describe('formatLastUsed', () => {
     const future = at(10, 16, 13, 0);
     expect(isTodayClock(future, NOW)).toBe(false);
     expect(isTodayClock(at(10, 16, 11, 25), NOW)).toBe(true);
-    expectBothLocales(
-      (locale) => formatLastUsed(future, locale, NOW),
-      'just now',
-      'gerade eben',
-    );
+    expectBothLocales((locale) => formatLastUsed(future, locale, NOW), 'just now', 'gerade eben');
   });
 });
 
@@ -246,9 +242,12 @@ describe('formatTime', () => {
       expectBothLocales((locale) => formatDay(iso, locale, NOW), english, german);
     });
 
-    it.each(['14:02:11', 'not a date', ''])('renders no day for "%s", which is no instant', (value) => {
-      expectBothLocales((locale) => formatDay(value, locale, NOW), '', '');
-    });
+    it.each(['14:02:11', 'not a date', ''])(
+      'renders no day for "%s", which is no instant',
+      (value) => {
+        expectBothLocales((locale) => formatDay(value, locale, NOW), '', '');
+      },
+    );
   });
 });
 
@@ -480,5 +479,11 @@ describe('formatBytes', () => {
     [38 * 1024 * 1024 * 1024, '38 GB'],
   ])('renders %i bytes', (bytes, expected) => {
     expect(formatBytes(bytes)).toBe(expected);
+  });
+
+  it('writes the decimal sign of the language, as the tokens beside it do', () => {
+    expect(formatBytes(1825361100, 'de')).toBe('1,7 GB');
+    expect(formatBytes(1825361100, 'en')).toBe('1.7 GB');
+    expect(formatBytes(1073741824, 'de')).toBe('1 GB');
   });
 });

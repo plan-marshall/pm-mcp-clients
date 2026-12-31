@@ -2739,13 +2739,13 @@
                             <StatusLabel
                               tone="danger"
                               label={$t('plan.activity.kind.tool_failed', {
-                                size: formatBytes(Math.max(0, row.result.bytes)),
+                                size: formatBytes(Math.max(0, row.result.bytes), $currentLocale),
                               })}
                             />
                           </span>
                         {:else if row.result}
                           <span class="tool-size" data-testid="tool-size"
-                            >{formatBytes(Math.max(0, row.result.bytes))}</span
+                            >{formatBytes(Math.max(0, row.result.bytes), $currentLocale)}</span
                           >
                         {/if}
                       </div>

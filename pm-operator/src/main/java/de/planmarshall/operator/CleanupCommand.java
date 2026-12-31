@@ -1338,7 +1338,7 @@ public final class CleanupCommand implements Callable<Integer>, ChecksItsLine {
         var decided = decidedElsewhere(body);
         if (decided != null) {
             err.println(MessageCatalogue.format(context.clientEnvironment().locale(),
-                                "system.cleanup.decided_elsewhere",
+                                "system.cleanup.already_decided",
                                 Map.of("who", OutputSafety.stripControlSequences(decided.who()),
                                                     "decision", decided.decision())));
             err.flush();
