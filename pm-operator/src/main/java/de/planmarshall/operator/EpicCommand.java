@@ -83,7 +83,7 @@ public final class EpicCommand implements Callable<Integer> {
     @Spec
     CommandSpec spec = CommandSpec.create();
 
-    @Parameters(index = "0", arity = "0..1", description = HelpTexts.EPIC_ID)
+    @Parameters(index = "0", arity = "0..1", descriptionKey = HelpTexts.EPIC_ID_KEY, description = HelpTexts.EPIC_ID)
     @Nullable
     String epicId;
 
@@ -720,7 +720,8 @@ public final class EpicCommand implements Callable<Integer> {
         @Nullable
         String entryId;
 
-        @Option(names = "--instruction", description = "The words of 'draft again' for the decomposition")
+        @Option(names = "--instruction", descriptionKey = "epic.option.instruction",
+                            description = "The words of 'draft again' for the decomposition")
         @Nullable
         String instruction;
 
@@ -770,7 +771,7 @@ public final class EpicCommand implements Callable<Integer> {
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
 
-        @Parameters(index = "0", description = HelpTexts.EPIC_ID)
+        @Parameters(index = "0", descriptionKey = HelpTexts.EPIC_ID_KEY, description = HelpTexts.EPIC_ID)
         String epicId = "";
 
         @Option(names = "--over-scope", descriptionKey = OPTION_KEY + "over_scope",
@@ -813,7 +814,7 @@ public final class EpicCommand implements Callable<Integer> {
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
 
-        @Parameters(index = "0", description = HelpTexts.EPIC_ID)
+        @Parameters(index = "0", descriptionKey = HelpTexts.EPIC_ID_KEY, description = HelpTexts.EPIC_ID)
         String epicId = "";
 
         @Parameters(index = "1", arity = "0..1", paramLabel = "<on|off>", converter = ClosedSet.OnOff.class,
@@ -877,10 +878,11 @@ public final class EpicCommand implements Callable<Integer> {
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
 
-        @Parameters(index = "0", description = HelpTexts.EPIC_ID)
+        @Parameters(index = "0", descriptionKey = HelpTexts.EPIC_ID_KEY, description = HelpTexts.EPIC_ID)
         String epicId = "";
 
-        @Option(names = "--no-input", description = "Never ask; archive when every check passes")
+        @Option(names = "--no-input", descriptionKey = "epic.option.no_input_archive",
+                            description = "Never ask; archive when every check passes")
         boolean noInput;
 
         ArchiveCommand(OperatorContext context) {
@@ -902,7 +904,7 @@ public final class EpicCommand implements Callable<Integer> {
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
 
-        @Parameters(index = "0", description = HelpTexts.EPIC_ID)
+        @Parameters(index = "0", descriptionKey = HelpTexts.EPIC_ID_KEY, description = HelpTexts.EPIC_ID)
         String epicId = "";
 
         FindingsCommand(OperatorContext context) {
@@ -934,7 +936,7 @@ public final class EpicCommand implements Callable<Integer> {
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
 
-        @Parameters(index = "0", description = HelpTexts.EPIC_ID)
+        @Parameters(index = "0", descriptionKey = HelpTexts.EPIC_ID_KEY, description = HelpTexts.EPIC_ID)
         String epicId = "";
 
         WatchesCommand(OperatorContext context) {
@@ -965,7 +967,7 @@ public final class EpicCommand implements Callable<Integer> {
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
 
-        @Parameters(index = "0", description = HelpTexts.EPIC_ID)
+        @Parameters(index = "0", descriptionKey = HelpTexts.EPIC_ID_KEY, description = HelpTexts.EPIC_ID)
         String epicId = "";
 
         @Option(names = "--no-input", descriptionKey = HelpTexts.NO_INPUT_CHAT_KEY,
@@ -992,10 +994,12 @@ public final class EpicCommand implements Callable<Integer> {
         @Mixin
         ActionSupport.TerminationOptions options = new ActionSupport.TerminationOptions();
 
-        @Option(names = "--with-plans", description = "Cancel child plans as well")
+        @Option(names = "--with-plans", descriptionKey = "epic.option.with_plans",
+                            description = "Cancel child plans as well")
         boolean withPlans;
 
-        @Option(names = "--without-plans", description = "Leave child plans running")
+        @Option(names = "--without-plans", descriptionKey = "epic.option.without_plans",
+                            description = "Leave child plans running")
         boolean withoutPlans;
 
         CancelCommand(OperatorContext context) {

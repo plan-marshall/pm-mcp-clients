@@ -1391,7 +1391,7 @@ public final class PlanCommand implements Callable<Integer> {
                             description = "Show the tokens by phase, role and model")
         boolean tokens;
 
-        @Option(names = "--components", descriptionKey = "plan.report.option.components",
+        @Option(names = "--components", descriptionKey = "plan.option.components",
                             description = "Show raw token components")
         boolean components;
 

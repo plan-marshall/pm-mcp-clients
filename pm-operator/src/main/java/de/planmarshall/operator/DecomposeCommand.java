@@ -58,18 +58,21 @@ public final class DecomposeCommand implements Callable<Integer> {
     @Spec
     CommandSpec spec = CommandSpec.create();
 
-    @Parameters(index = "0", description = HelpTexts.EPIC_ID)
+    @Parameters(index = "0", descriptionKey = HelpTexts.EPIC_ID_KEY, description = HelpTexts.EPIC_ID)
     String epicId = "";
 
-    @Option(names = "--project", description = "Target project ID (default: the epic's own)")
+    @Option(names = "--project", descriptionKey = "epic.option.project",
+                        description = "Target project ID (default: the epic's own)")
     @Nullable
     String project;
 
-    @Option(names = "--instruction", description = "The words of 'draft again'")
+    @Option(names = "--instruction", descriptionKey = "epic.option.instruction_again",
+                        description = "The words of 'draft again'")
     @Nullable
     String instruction;
 
-    @Option(names = "--no-input", description = HelpTexts.NO_INPUT_DRAFT)
+    @Option(names = "--no-input", descriptionKey = HelpTexts.NO_INPUT_DRAFT_KEY,
+                        description = HelpTexts.NO_INPUT_DRAFT)
     boolean noInput;
 
     private final OperatorContext context;
@@ -112,17 +115,20 @@ final class ReviewCommand implements Callable<Integer> {
     @Spec
     CommandSpec spec = CommandSpec.create();
 
-    @Parameters(index = "0", description = HelpTexts.EPIC_ID)
+    @Parameters(index = "0", descriptionKey = HelpTexts.EPIC_ID_KEY, description = HelpTexts.EPIC_ID)
     String epicId = "";
 
-    @Option(names = "--project", description = "Target project ID (default: the epic's own)")
+    @Option(names = "--project", descriptionKey = "epic.option.project",
+                        description = "Target project ID (default: the epic's own)")
     @Nullable
     String project;
 
-    @Option(names = "--agree", description = "Agree and commit the cut once every check passes")
+    @Option(names = "--agree", descriptionKey = "epic.option.agree",
+                        description = "Agree and commit the cut once every check passes")
     boolean agree;
 
-    @Option(names = "--no-input", description = HelpTexts.NO_INPUT_DRAFT)
+    @Option(names = "--no-input", descriptionKey = HelpTexts.NO_INPUT_DRAFT_KEY,
+                        description = HelpTexts.NO_INPUT_DRAFT)
     boolean noInput;
 
     private final OperatorContext context;
@@ -176,23 +182,27 @@ final class InstructCommand implements Callable<Integer>, ChecksItsLine {
     @Spec
     CommandSpec spec = CommandSpec.create();
 
-    @Parameters(index = "0", description = HelpTexts.EPIC_ID)
+    @Parameters(index = "0", descriptionKey = HelpTexts.EPIC_ID_KEY, description = HelpTexts.EPIC_ID)
     String epicId = "";
 
-    @Option(names = "--project", description = "Target project ID (default: the epic's own)")
+    @Option(names = "--project", descriptionKey = "epic.option.project",
+                        description = "Target project ID (default: the epic's own)")
     @Nullable
     String project;
 
-    @Option(names = "--plan", description = "The staged plan the words concern")
+    @Option(names = "--plan", descriptionKey = "epic.option.staged_plan",
+                        description = "The staged plan the words concern")
     @Nullable
     String plan;
 
-    @Option(names = "--instruction", description = "The operator's words")
+    @Option(names = "--instruction", descriptionKey = "epic.option.words",
+                        description = "The operator's words")
     @Nullable
     String instruction;
 
     @Option(names = "--action", converter = ClosedSet.InstructActions.class,
                         completionCandidates = ClosedSet.InstructActions.class,
+                        descriptionKey = "epic.option.action",
                         description = "edit, add, or rewrite (default: edit)")
     @Nullable
     String action;

@@ -302,9 +302,10 @@ public final class PmOperator implements Callable<Integer> {
     /**
      * @param context the process context
      * @param args    the command line as typed
-     * @return whether the line carries {@code --no-input} switched on, as the parser matched it; a
-     *         line the parser refuses is read by its tokens. {@code --no-input=false} is not given
-     *         ({@code 03-dialogues.adoc#no-input}), as {@link #handDownNoInput} takes it
+     * @return whether the line carries {@code --no-input} switched on, as the parser matched it on any
+     *         level; a line the parser refuses is read by its tokens. {@code --no-input=false} is not
+     *         given, and takes nothing back from a level before it ({@code 03-dialogues.adoc#no-input}),
+     *         as {@link #handDownNoInput} takes it
      */
     static boolean noInput(OperatorContext context, String... args) {
         var parsed = parsedLine(context, args);
@@ -315,7 +316,7 @@ public final class PmOperator implements Callable<Integer> {
         for (var level = parsed; level != null; level = level.subcommand()) {
             if (level.hasMatchedOption(NO_INPUT_OPTION)) {
                 Object value = level.matchedOptionValue(NO_INPUT_OPTION, (Object) Boolean.FALSE);
-                noInput = Boolean.TRUE.equals(value);
+                noInput |= Boolean.TRUE.equals(value);
             }
         }
         return noInput;
