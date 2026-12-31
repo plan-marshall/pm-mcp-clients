@@ -1,9 +1,7 @@
-import fs from 'node:fs';
-import path from 'node:path';
 import { describe, it, expect } from 'vitest';
 import { formatString } from '../i18n';
 import { loadMessages } from '../../test/catalogue-fixture';
-import { EPIC_ENDS, PLAN_OUTCOMES, reportSubject, type SubjectCatalogue } from './reportSubject';
+import { reportSubject, type SubjectCatalogue } from './reportSubject';
 
 /** The texts of both languages, read from the packs of the contract. */
 const TEXTS: Record<'en' | 'de', Record<string, string>> = {
@@ -96,6 +94,27 @@ describe('the subject of a report, written by the client', () => {
     ).toBe('D-1 von fix-relay wurde in die Web-App (Firefox) beantwortet');
   });
 
+  it('takes the outcomes it can write from the branches of the catalogue text, also one added later', () => {
+    const texts: Record<string, string> = {
+      'report.subject.plan_ended': 'ended: {outcome}',
+      'overview.ended.outcome':
+        '{outcome, select, retried_2 {tried {n, plural, one {once} other {again}}} merged {merged} other {ended}}',
+    };
+    const catalogue: SubjectCatalogue = {
+      t: (key, params) => formatString(texts[key] ?? key, params),
+      has: (key) => key in texts,
+    };
+    const subjectOf = (outcome: string) =>
+      reportSubject(
+        { kind: 'plan.ended', subject: 'served', subject_params: { outcome } },
+        catalogue,
+      );
+
+    expect(subjectOf('retried 2 (by the operator)')).toBe('ended: tried again (by the operator)');
+    expect(subjectOf('merged')).toBe('ended: merged');
+    expect(subjectOf('other (by the operator)')).toBe('ended: other (by the operator)');
+  });
+
   it('keeps the served subject where a value is missing', () => {
     const report = {
       kind: 'kit.updated',
@@ -144,28 +163,5 @@ describe('the subject of a report, written by the client', () => {
     expect(reportSubject(report, catalogueOf('de'))).toBe(
       'ist beendet: beendet by an integrity hold',
     );
-  });
-});
-
-/**
- * @param name the simple name of an enumeration of the contract's package `control`
- * @returns the wire values its constants declare, in their order
- */
-function wireValuesOf(name: string): string[] {
-  const source = fs.readFileSync(
-    path.resolve(
-      __dirname,
-      `../../../../pm-api/src/main/java/de/planmarshall/api/control/${name}.java`,
-    ),
-    'utf8',
-  );
-  return [...source.matchAll(/^\s+[A-Z][A-Z_]*\("([a-z_]+)"\)[,;]/gm)].map((match) => match[1]);
-}
-
-describe('the ends a subject is written from', () => {
-  it('are the outcomes of a plan and the ends of an epic the contract declares', () => {
-    expect(wireValuesOf('PlanOutcome')).toEqual([...PLAN_OUTCOMES]);
-    expect(wireValuesOf('EpicTerminalReason')).toEqual([...EPIC_ENDS]);
-    expect(PLAN_OUTCOMES.length).toBeGreaterThan(0);
   });
 });

@@ -35,52 +35,79 @@ export interface SubjectSource {
   subject_params?: Record<string, unknown>;
 }
 
-/** How a plan ends on the wire: `PlanOutcome` of the contract, which a test compares with this list. */
-export const PLAN_OUTCOMES: readonly string[] = [
-  'merged',
-  'no_change',
-  'handed_back',
-  'returned',
-  'cancelled',
-  'abandoned',
-  'released',
-  'aborted',
-];
+/** Where a text chooses between wordings by a value: `{name, select,`. */
+const SELECT = /\{\s*(\w+)\s*,\s*select\s*,/g;
 
-/** How an epic ends on the wire: `EpicTerminalReason` of the contract, compared by the same test. */
-export const EPIC_ENDS: readonly string[] = ['completed', 'cancelled', 'released'];
+/** The branch of a text that stands for every value it does not name. */
+const OTHER = 'other';
 
-/** The spoken phrases of a plan's outcome on the wire and the catalogue branch each selects. */
-const OUTCOME_SPOKEN = spokenTokens([
-  // The runtime still reports this legacy phrase for an ended plan.
-  'completed',
-  ...PLAN_OUTCOMES,
-]);
-
-/** The spoken phrases of an epic's end on the wire and the catalogue branch each selects. */
-const END_SPOKEN: ReadonlyArray<[string, string]> = [
-  ...spokenTokens([...EPIC_ENDS]),
-  // The wire names an abort by an integrity hold; the catalogue has no branch of its own for it.
-  ['aborted', 'other'],
-];
-
-/** The value a kind carries as a spoken phrase, with the catalogue text that writes it. */
+/**
+ * The value a kind carries as a spoken phrase, with the catalogue text that writes it. The values
+ * the client can write are the branches of that text, read when the subject is written, so no list
+ * of them is kept here. `also` names a phrase of the wire the text has no branch of its own for.
+ */
 const BRANCHED: Readonly<
-  Record<string, { param: string; key: string; spoken: ReadonlyArray<[string, string]> }>
+  Record<string, { param: string; key: string; also: ReadonlyArray<[string, string]> }>
 > = {
-  'plan.ended': { param: 'outcome', key: 'overview.ended.outcome', spoken: OUTCOME_SPOKEN },
-  'epic.ended': { param: 'end', key: 'overview.ended.epic_end', spoken: END_SPOKEN },
+  'plan.ended': { param: 'outcome', key: 'overview.ended.outcome', also: [] },
+  // The wire names an abort by an integrity hold; the catalogue has no branch of its own for it.
+  'epic.ended': { param: 'end', key: 'overview.ended.epic_end', also: [['aborted', OTHER]] },
 };
 
 /**
- * @param tokens the wire tokens
- * @returns each token with its spoken phrase, the longest phrase first, so `no change` wins over a
- *          shorter phrase that starts another
+ * @param template a text of the catalogue, as it stands before its values are filled in
+ * @param from the place its first branch starts
+ * @returns the names of the branches up to the brace that closes the choice
  */
-function spokenTokens(tokens: string[]): ReadonlyArray<[string, string]> {
-  return tokens
-    .map((token): [string, string] => [token.replaceAll('_', ' '), token])
-    .sort(([left], [right]) => right.length - left.length);
+function branchNames(template: string, from: number): string[] {
+  const names: string[] = [];
+  let at = from;
+  while (at < template.length) {
+    const open = template.indexOf('{', at);
+    const name = template.slice(at, open === -1 ? template.length : open).trim();
+    // A closing brace before the next branch ends the choice.
+    if (open === -1 || name === '' || name.includes('}')) return names;
+    names.push(name);
+    at = afterBraces(template, open);
+  }
+  return names;
+}
+
+/**
+ * @param template a text of the catalogue
+ * @param open the place of an opening brace
+ * @returns the place after the brace that closes it, or the end of the text where none does
+ */
+function afterBraces(template: string, open: number): number {
+  let depth = 0;
+  for (let at = open; at < template.length; at++) {
+    if (template[at] === '{') depth++;
+    else if (template[at] === '}' && --depth === 0) return at + 1;
+  }
+  return template.length;
+}
+
+/**
+ * @param template the catalogue text that writes a value, before its values are filled in
+ * @param param the value it chooses its wording by
+ * @param also phrases of the wire the text has no branch of its own for, with the branch each takes
+ * @returns each spoken phrase with the branch it selects, the longest phrase first, so `no change`
+ *          wins over a shorter phrase that starts another
+ */
+function spokenBranches(
+  template: string,
+  param: string,
+  also: ReadonlyArray<[string, string]>,
+): Array<[string, string]> {
+  const choice = [...template.matchAll(SELECT)].find(([, name]) => name === param);
+  const named = choice
+    ? branchNames(template, choice.index + choice[0].length).filter((name) => name !== OTHER)
+    : [];
+  const spoken = named.map((token): [string, string] => [token.replaceAll('_', ' '), token]);
+  const known = new Set(spoken.map(([phrase]) => phrase));
+  return [...spoken, ...also.filter(([phrase]) => !known.has(phrase))].sort(
+    ([left], [right]) => right.length - left.length,
+  );
 }
 
 /**
@@ -111,7 +138,9 @@ function localizeBranched(
   const branched = BRANCHED[kind];
   const raw = branched ? params[branched.param] : undefined;
   if (!branched || typeof raw !== 'string' || !catalogue.has(branched.key)) return;
-  for (const [phrase, token] of branched.spoken) {
+  // Read without values, the text shows the branches it has.
+  const spoken = spokenBranches(catalogue.t(branched.key), branched.param, branched.also);
+  for (const [phrase, token] of spoken) {
     if (raw === phrase || raw.startsWith(`${phrase} `)) {
       const word = catalogue.t(branched.key, { [branched.param]: token });
       params[branched.param] = word + raw.slice(phrase.length);
