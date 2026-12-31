@@ -228,16 +228,16 @@ class PrintedAsWrittenTest {
         var second = "Q-" + Generators.integers(500, 999).next();
         serve(Map.of("/api/v1/projects", "{\"projects\":[]}",
                             "/api/v1/status", """
-                                                {"version":"0.1.0","running_since":"2026-11-14T10:00:00Z","workers_count":1,
-                                                 "build_slots_used":0,"build_slots_total":4}""",
+                            {"version":"0.1.0","running_since":"2026-11-14T10:00:00Z","workers_count":1,
+                             "build_slots_used":0,"build_slots_total":4}""",
                             "/api/v1/epics/" + epic + "/process", """
-                                                {"epic_id":"%s","title":"%s","project":"%s","state":"running","running_plans":[],
-                                                 "staged_plans":[],"review_ready":false,"alongside_landings":[]}
-                                                """.formatted(epic, word(), word()),
+                            {"epic_id":"%s","title":"%s","project":"%s","state":"running","running_plans":[],
+                             "staged_plans":[],"review_ready":false,"alongside_landings":[]}
+                            """.formatted(epic, word(), word()),
                             "/api/v1/machine/needs-operator", """
-                                                {"page":1,"total_pages":1,"has_newer":false,"has_older":false,"total":2,
-                                                 "items":[%s,%s]}
-                                                """.formatted(need(first, epic, longTitle), need(second, epic, word()))));
+                            {"page":1,"total_pages":1,"has_newer":false,"has_older":false,"total":2,
+                             "items":[%s,%s]}
+                            """.formatted(need(first, epic, longTitle), need(second, epic, word()))));
 
         int code = "epic".equals(verb) ? plainSigns("en", columns, verb, epic) : plainSigns("en", columns, verb);
 
