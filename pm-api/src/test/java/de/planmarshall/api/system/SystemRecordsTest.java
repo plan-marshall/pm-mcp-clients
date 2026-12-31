@@ -374,6 +374,19 @@ class SystemRecordsTest {
     }
 
     @Test
+    @DisplayName("a status carries the step of an upgrade and whether it can still be withdrawn")
+    void runtimeStatusCarriesTheStepOfAnUpgrade() throws Exception {
+        var restored = RuntimeStatus.fromJson("""
+                {"version":"0.9.1","state":"upgrading","upgrade_step":"verifying","upgrade_withdrawable":true}
+                """).toMap();
+        var plain = RuntimeStatus.fromJson("{\"version\":\"0.9.1\"}").toMap();
+
+        assertEquals("verifying", restored.get("upgrade_step"));
+        assertEquals(true, restored.get("upgrade_withdrawable"));
+        assertFalse(plain.containsKey("upgrade_step"), "a runtime that is not upgrading names no step");
+    }
+
+    @Test
     void runtimeStatusRoundTripAndValidation() throws Exception {
         var status = new RuntimeStatus(
                 "0.9.1",
@@ -388,7 +401,9 @@ class SystemRecordsTest {
                 null,
                 true,
                 null,
-                "success"
+                "success",
+                null,
+                false
         );
 
         var json = status.toJson();
@@ -406,7 +421,8 @@ class SystemRecordsTest {
         assertEquals("success", restored.lastUpgradeResult());
 
         // Defaults in constructor
-        var minimal = new RuntimeStatus("0.9.1", null, null, false, 0, null, null, null, null, null, false, null, null);
+        var minimal = new RuntimeStatus("0.9.1", null, null, false, 0, null, null, null, null, null, false, null, null, null,
+                false);
         assertEquals(RuntimeLifecycleState.RUNNING, minimal.state());
         assertTrue(minimal.drainRemainingItems().isEmpty());
 

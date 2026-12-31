@@ -9,6 +9,7 @@
  */
 package de.planmarshall.mock;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -203,6 +204,60 @@ class SystemScenarioTest {
             var checkMap = JsonTree.asObject(JsonTree.parse(resCheck.bodyText()));
             assertEquals("0.10.0", checkMap.get("version"));
             assertEquals(true, checkMap.get("available"));
+        }
+    }
+
+    @Test
+    @DisplayName("a state that is seeded serves the step its fixture declares, whatever an earlier upgrade left")
+    void shouldSeedTheStepOfAnUpgradeFromTheState() throws Exception {
+        try (var fresh = MockRuntime.start(StandardScenarios.REPORTS_AND_SYSTEM);
+             var upgraded = MockRuntime.start(StandardScenarios.REPORTS_AND_SYSTEM)) {
+            var upgradedClient = new UnixSocketHttpClient(upgraded.socketPath());
+            upgradedClient.send(HttpRequest.post("/api/v1/operator/runtime/upgrade")
+                    .withHeader("Authorization", "Bearer " + upgraded.token()).withBody("{}"));
+
+            fresh.goToState("system.restarting");
+            upgraded.goToState("system.restarting");
+            var ofFresh = status(fresh);
+            var ofUpgraded = status(upgraded);
+            upgraded.goToState("system.running");
+            var running = status(upgraded);
+
+            assertAll(
+                    () -> assertEquals("verifying", ofFresh.get("upgrade_step"), "the step the state declares"),
+                    () -> assertEquals("verifying", ofUpgraded.get("upgrade_step"),
+                            "the step of the earlier upgrade does not outlive the state"),
+                    () -> assertFalse(running.containsKey("upgrade_step"), "a state without a step serves none: " + running));
+        }
+    }
+
+    private static Map<String, Object> status(MockRuntime runtime) throws IOException {
+        var client = new UnixSocketHttpClient(runtime.socketPath());
+        return JsonTree.asObject(JsonTree.parse(client.send(HttpRequest.get("/api/v1/status")
+                .withHeader("Authorization", "Bearer " + runtime.token())).bodyText()));
+    }
+
+    @Test
+    @DisplayName("serves the step of an upgrade in the status while it runs, and no step of its own in the answer")
+    void shouldServeTheStepOfAnUpgradeInTheStatus() throws Exception {
+        try (var runtime = MockRuntime.start(StandardScenarios.SYSTEM)) {
+            var client = new UnixSocketHttpClient(runtime.socketPath());
+            var auth = "Bearer " + runtime.token();
+            var target = "1.%d.0".formatted(Generators.integers(0, 99).next());
+
+            var accepted = client.send(HttpRequest.post("/api/v1/operator/runtime/upgrade")
+                    .withHeader("Authorization", auth).withBody(JsonTree.write(Map.of("version", target))));
+            var upgrading = JsonTree.asObject(JsonTree.parse(client.send(HttpRequest.get("/api/v1/status")
+                    .withHeader("Authorization", auth)).bodyText()));
+            client.send(HttpRequest.delete("/api/v1/operator/runtime/upgrade").withHeader("Authorization", auth));
+            var withdrawn = JsonTree.asObject(JsonTree.parse(client.send(HttpRequest.get("/api/v1/status")
+                    .withHeader("Authorization", auth)).bodyText()));
+
+            assertEquals(200, accepted.status());
+            assertFalse(accepted.bodyText().contains("preparing"), accepted.bodyText());
+            assertEquals("fetching", upgrading.get("upgrade_step"));
+            assertEquals(true, upgrading.get("upgrade_withdrawable"));
+            assertFalse(withdrawn.containsKey("upgrade_step"), "a withdrawn upgrade has no step");
         }
     }
 

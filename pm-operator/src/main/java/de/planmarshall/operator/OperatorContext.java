@@ -258,6 +258,30 @@ public final class OperatorContext {
         return measured > 0 ? measured : AsciiOutput.columns(environment);
     }
 
+    /**
+     * The height of the terminal a printed block must fit, as {@link #printedColumns()} gives its
+     * width: that of the terminal lent to this context, else what {@code LINES} names. The process's
+     * terminal is not measured for it: the stream reports its width alone, and a terminal opened to
+     * be measured takes the first key typed afterwards ({@link #measureTerminal()}).
+     *
+     * @return the height in rows, or {@code 0} when none is known: a pipe has no screen
+     */
+    public int printedRows() {
+        var scoped = scopedTerminal();
+        if (scoped != null && scoped.getRows() > 0) {
+            return scoped.getRows();
+        }
+        return AsciiOutput.named(environment, "LINES");
+    }
+
+    /**
+     * @return what stands before a command a line names, so that it can be typed where the operator
+     *         is: nothing in the console, the program's name and a blank in the shell
+     */
+    public String program() {
+        return consoleActive.get() ? "" : PmOperator.PROGRAM_NAME + " ";
+    }
+
     /** @return the process environment */
     public Map<String, String> environment() {
         return environment;

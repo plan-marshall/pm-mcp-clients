@@ -417,7 +417,8 @@ public final class EpicCommand implements Callable<Integer> {
                                     .append(" ".repeat(Math.max(1, 19 - statusWidth)))
                                     .append(OutputSafety.stripControlSequences(row.planId()));
                 if (row.pullRequestNumber() != null) {
-                    line.append("   ").append(style.paint(Style.Role.MUTED, "#" + row.pullRequestNumber()));
+                    line.append("   ").append(style.paint(Style.Role.MUTED,
+                                        OperatorStyle.link(context, row.pullRequestUrl(), "#" + row.pullRequestNumber())));
                 }
                 if (STAGED.equals(EpicViewFormatting.statusKey(row.status()))) {
                     line.append("   ").append(style.paint(Style.Role.MUTED,
@@ -449,7 +450,8 @@ public final class EpicCommand implements Callable<Integer> {
             for (var row : workstream.rows()) {
                 if (row.pullRequestNumber() != null) {
                     out.println("    " + OutputSafety.stripControlSequences(row.planId()) + "   "
-                                        + style.paint(Style.Role.MUTED, "#" + row.pullRequestNumber()));
+                                        + style.paint(Style.Role.MUTED,
+                                        OperatorStyle.link(context, row.pullRequestUrl(), "#" + row.pullRequestNumber())));
                 }
             }
         }

@@ -11,6 +11,12 @@ package de.planmarshall.operator;
 
 import java.io.IOException;
 import java.io.PrintWriter;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -26,14 +32,20 @@ import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.onboarding.ConsentKind;
 import de.planmarshall.api.onboarding.MachineSettingsUpdateRequest;
 import de.planmarshall.api.resource.ApiErrorCode;
+import de.planmarshall.api.runtime.RuntimeClient;
+import de.planmarshall.api.runtime.RuntimeRecord;
 import de.planmarshall.api.runtime.RuntimeUnavailableException;
 import de.planmarshall.api.system.RuntimeLifecycleState;
 import de.planmarshall.api.system.RuntimeStatus;
+import de.planmarshall.api.system.SystemSnapshot;
 import de.planmarshall.operator.dialogue.ChoicePrompt;
+import de.planmarshall.operator.overview.OverviewFormatting;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.Style;
 
+import picocli.CommandLine;
 import picocli.CommandLine.Command;
+import picocli.CommandLine.Mixin;
 import picocli.CommandLine.Model.CommandSpec;
 import picocli.CommandLine.Option;
 import picocli.CommandLine.Parameters;
@@ -60,6 +72,21 @@ public final class RuntimeCommand implements Callable<Integer> {
     private static final String PROGRESS_MARK = Glyphs.PROGRESS + " ";
     private static final String PARAM_INSTALLED = "installed";
     private static final String PARAM_VERSION = "version";
+    private static final String PARAM_PROGRAM = "program";
+    private static final String OPTION_WITHDRAW = "--withdraw";
+    private static final String CHECK_MARK = Glyphs.CHECK + " ";
+
+    /** The clock time a line names a moment of today with, as the validity of a pairing code is named. */
+    private static final DateTimeFormatter CLOCK_TIME = DateTimeFormatter.ofPattern("HH:mm");
+
+    /** The step in which an upgrade waits for what runs: the links are switched, so it cannot be withdrawn. */
+    private static final String STEP_DRAINING = "draining";
+
+    /** The catalogue's word for a value the runtime did not name. */
+    private static final String KEY_UNKNOWN = "common.unknown";
+
+    /** The places of the check list an upgrade has behind it when it waits, in the words of {@code system.upgrade.step}. */
+    private static final List<String> PLACES_BEFORE_THE_WAIT = List.of("fetch", "verify", "install");
 
     /** The operator's stop of the runtime (its drain request included), and the withdrawal of its drain. */
     private static final String OPERATOR_STOP = "/api/v1/operator/runtime/stop";
@@ -84,37 +111,69 @@ public final class RuntimeCommand implements Callable<Integer> {
     }
 
     /**
-     * @param drain    whether the drain was asked
-     * @param whenDone whether the drain was asked by its script name
-     * @param now      whether now was asked
-     * @return the choice of when the options answered, or {@code null} for the dialogue
+     * When a stop, a restart or an upgrade takes place: one declaration for the three verbs
+     * ({@code 25-system.adoc}). {@code --drain} is the alias of {@code --when-done} a script can
+     * type.
      */
-    static RuntimeActDialogue.@Nullable When whenOf(boolean drain, boolean whenDone, boolean now) {
-        if (drain || whenDone) {
-            return RuntimeActDialogue.When.WHEN_DONE;
+    static final class Timing {
+
+        @Option(names = "--drain", description = "When what runs is done: the alias of --when-done.")
+        boolean drain;
+
+        @Option(names = "--when-done", description = "When what runs is done; answers the confirmation.")
+        boolean whenDone;
+
+        @Option(names = "--now", description = "Now; answers the confirmation.")
+        boolean now;
+
+        /** @return whether the line names a time at all */
+        boolean given() {
+            return drain || whenDone || now;
         }
-        return now ? RuntimeActDialogue.When.NOW : null;
+
+        /** @return the choice of when the options answered, or {@code null} for the dialogue */
+        RuntimeActDialogue.@Nullable When when() {
+            if (drain || whenDone) {
+                return RuntimeActDialogue.When.WHEN_DONE;
+            }
+            return now ? RuntimeActDialogue.When.NOW : null;
+        }
+
+        /**
+         * Refuses {@code --now} beside the drain when the line is read.
+         *
+         * @param spec    the command specification of the verb
+         * @param context the operator context
+         * @throws CommandLine.ParameterException when the options contradict each other
+         */
+        void requireOne(CommandSpec spec, OperatorContext context) {
+            if (now && (drain || whenDone)) {
+                throw usage(spec, context, "operator.system.timing_conflict", Map.of());
+            }
+        }
+
+        /**
+         * Refuses a time beside a form of the verb that takes none.
+         *
+         * @param spec    the command specification of the verb
+         * @param context the operator context
+         * @param option  the option of that form
+         * @throws CommandLine.ParameterException when the line names a time
+         */
+        void requireNone(CommandSpec spec, OperatorContext context, String option) {
+            if (given()) {
+                throw usage(spec, context, "operator.system.no_timing", Map.of("option", option));
+            }
+        }
     }
 
     /**
-     * @param spec     the command specification of the verb
-     * @param context  the operator context
-     * @param drain    whether {@code --drain} was given
-     * @param whenDone whether {@code --when-done} was given
-     * @param now      whether {@code --now} was given
-     * @return {@code 0} when the options agree, {@code 2} when they contradict each other
+     * @return the refusal of a line the verb can refuse when it reads it: usage, exit code {@code 2}
      */
-    static int rejectContradiction(CommandSpec spec, OperatorContext context, boolean drain,
-                        boolean whenDone, boolean now) {
-        if (!now || !(drain || whenDone)) {
-            return 0;
-        }
-        var err = spec.commandLine().getErr();
-        err.println(OperatorStyle.of(context).paint(Style.Role.DANGER,
-                            MessageCatalogue.format(context.clientEnvironment().locale(),
-                                                "operator.system.timing_conflict", Map.of())));
-        err.flush();
-        return 2;
+    private static CommandLine.ParameterException usage(CommandSpec spec, OperatorContext context, String key,
+                        Map<String, Object> params) {
+        return new CommandLine.ParameterException(spec.commandLine(),
+                            MessageCatalogue.format(context.clientEnvironment().locale(), key, params));
     }
 
     /**
@@ -145,16 +204,82 @@ public final class RuntimeCommand implements Callable<Integer> {
 
         @Override
         public Integer call() throws IOException {
-            var status = StatusCommand.fetch(context.runtime(true));
             var out = spec.commandLine().getOut();
             var locale = context.clientEnvironment().locale();
-            var pid = status.get("pid");
-            var line = pid != null
-                                ? MessageCatalogue.format(locale, "operator.runtime.status_running", Map.of("pid", pid))
-                                : MessageCatalogue.format(locale, "operator.runtime.status_running_no_pid", Map.of());
-            out.println(OperatorStyle.of(context).paint(Style.Role.RUNNING, line));
+            var recorded = RuntimeRecord.read(context.paths().runtimeRecord());
+            var ranAlready = recorded.isPresent() && recorded.get().processAlive();
+            if (!ranAlready) {
+                out.println(MessageCatalogue.format(locale, "operator.system.starting", Map.of()));
+                out.flush();
+            }
+            var runtime = context.runtime(true);
+            var status = StatusCommand.fetch(runtime);
+            out.println(OperatorStyle.of(context).paint(Style.Role.DONE,
+                                CHECK_MARK + runningLine(locale, status, ranAlready, runtime)));
             out.flush();
             return 0;
+        }
+
+        /**
+         * @return the sentence that says which runtime runs and since when: {@code already running}
+         *         where one ran before the verb, and with the plans that run again where the verb
+         *         started it and they can be read; without the moment where the status names none
+         */
+        private String runningLine(String locale, Map<String, Object> status, boolean ranAlready,
+                            RuntimeClient runtime) {
+            var version = TerminalSanitizer.sanitizeLine(String.valueOf(status.getOrDefault(PARAM_VERSION,
+                                MessageCatalogue.format(locale, KEY_UNKNOWN, Map.of()))));
+            // The status names the moment as the system view reads it, or as the overview does.
+            var startedAt = status.get("started_at");
+            var since = since(locale, startedAt != null ? startedAt : status.get("running_since"));
+            if (since == null) {
+                return MessageCatalogue.format(locale, "operator.system.running_untimed",
+                                    Map.of(PARAM_VERSION, version));
+            }
+            var plans = ranAlready ? null : runningPlans(runtime);
+            if (plans == null) {
+                return MessageCatalogue.format(locale, ranAlready ? "operator.system.already_running"
+                                    : "operator.system.running_since", Map.of(PARAM_VERSION, version, "time", since));
+            }
+            return MessageCatalogue.format(locale, "operator.system.started",
+                                Map.of(PARAM_VERSION, version, "time", since, "plans", plans));
+        }
+
+        /**
+         * @return the moment the runtime runs since: its clock time where that is today, and with its
+         *         day, as the views name a moment, where it is an earlier day; {@code null} where the
+         *         status names none this client can read
+         */
+        private @Nullable String since(String locale, @Nullable Object startedAt) {
+            if (startedAt == null) {
+                return null;
+            }
+            try {
+                var clock = context.clock();
+                var moment = Instant.parse(startedAt.toString());
+                var zone = clock.getZone();
+                if (LocalDate.ofInstant(moment, zone).equals(LocalDate.now(clock))) {
+                    return LocalTime.ofInstant(moment, zone).format(CLOCK_TIME);
+                }
+                return OverviewFormatting.formatEndedTime(locale, moment, clock);
+            } catch (DateTimeParseException _) {
+                return null;
+            }
+        }
+
+        /** @return the plans the snapshot counts as running, or {@code null} where it cannot be read */
+        private static @Nullable Integer runningPlans(RuntimeClient runtime) {
+            try {
+                var response = runtime.send(HttpRequest.get("/api/v1/system"));
+                if (response.status() != 200) {
+                    return null;
+                }
+                var running = SystemSnapshot.fromJson(response.bodyText()).work().plansByState().get("running");
+                return running != null ? running : 0;
+            } catch (IOException _) {
+                // A snapshot this client cannot read counts nothing: the line names no plans.
+                return null;
+            }
         }
     }
 
@@ -165,19 +290,13 @@ public final class RuntimeCommand implements Callable<Integer> {
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
 
-        @Option(names = "--drain", description = "Stop gracefully after active work completes")
-        boolean drain;
-
-        @Option(names = "--when-done", description = "Stop when what runs is done; answers the confirmation")
-        boolean whenDone;
-
-        @Option(names = "--now", description = "Stop immediately")
-        boolean now;
+        @Mixin
+        Timing timing = new Timing();
 
         @Option(names = "--no-input", description = "Non-interactive mode")
         boolean noInput;
 
-        @Option(names = "--withdraw", description = "Withdraw a requested drain")
+        @Option(names = OPTION_WITHDRAW, description = "Withdraw a requested drain")
         boolean withdraw;
 
         StopCommand(OperatorContext context) {
@@ -186,19 +305,19 @@ public final class RuntimeCommand implements Callable<Integer> {
 
         @Override
         public Integer call() throws IOException {
+            if (withdraw) {
+                timing.requireNone(spec, context, OPTION_WITHDRAW);
+            }
+            timing.requireOne(spec, context);
             context.gate().verify();
             var out = spec.commandLine().getOut();
             try {
                 if (withdraw) {
                     return withdraw(out);
                 }
-                var contradicted = rejectContradiction(spec, context, drain, whenDone, now);
-                if (contradicted != 0) {
-                    return contradicted;
-                }
 
                 var answer = RuntimeActDialogue.confirm(context, out, spec.commandLine().getErr(),
-                                    RuntimeActDialogue.Act.STOP, whenOf(drain, whenDone, now), noInput, null);
+                                    RuntimeActDialogue.Act.STOP, timing.when(), noInput, null);
                 if (answer.when() == null) {
                     return answer.exitCode();
                 }
@@ -222,20 +341,34 @@ public final class RuntimeCommand implements Callable<Integer> {
             return 0;
         }
 
+        /**
+         * Says what the runtime does now and which ways on still apply ({@code 25-system.adoc#t-stop}).
+         * After a stop now there is none: it is the act just done, and a withdrawal is refused once
+         * the runtime has begun to stop, so the line says how to start it again. A drain offers the
+         * stop now while the runtime drains, and the withdrawal while the runtime says that the
+         * drain can be withdrawn; where the status cannot be read neither is offered, because
+         * nothing says that one applies: the runtime may have stopped already.
+         */
         private void printProgress(PrintWriter out, boolean stopNow) {
             var locale = context.clientEnvironment().locale();
             var style = OperatorStyle.of(context);
-            var line = stoppingLine(locale, readRuntimeStatus(context));
-            var role = stopNow ? Style.Role.DANGER : Style.Role.ATTENTION;
-            final String fallback;
             if (stopNow) {
-                fallback = MessageCatalogue.get(locale, "operator.runtime.status_stopping");
-            } else {
-                fallback = MessageCatalogue.get(locale, "operator.runtime.status_draining");
+                out.println(style.paint(Style.Role.RUNNING,
+                                    PROGRESS_MARK + MessageCatalogue.get(locale, "operator.runtime.stopping_now")));
+                out.flush();
+                return;
             }
-            out.println(style.paint(role, PROGRESS_MARK + (line != null ? line : fallback)));
-            out.println(style.paint(Style.Role.MUTED,
-                                MessageCatalogue.get(locale, "operator.runtime.stop_ways")));
+            var status = readRuntimeStatus(context);
+            var line = stoppingLine(locale, status);
+            out.println(style.paint(Style.Role.RUNNING, PROGRESS_MARK
+                                + (line != null ? line : MessageCatalogue.get(locale, "operator.runtime.stopping_when_done"))));
+            var draining = status != null && status.state() == RuntimeLifecycleState.DRAINING;
+            if (draining) {
+                printWay(context, out, "stop_now", Map.of());
+            }
+            if (draining && status.drainWithdrawable()) {
+                printWay(context, out, "stop_withdraw", Map.of());
+            }
             out.flush();
         }
 
@@ -296,14 +429,8 @@ public final class RuntimeCommand implements Callable<Integer> {
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
 
-        @Option(names = "--drain", description = "Restart after active work completes")
-        boolean drain;
-
-        @Option(names = "--when-done", description = "Restart when what runs is done; answers the confirmation")
-        boolean whenDone;
-
-        @Option(names = "--now", description = "Restart immediately")
-        boolean now;
+        @Mixin
+        Timing timing = new Timing();
 
         @Option(names = "--no-input", description = "Non-interactive mode")
         boolean noInput;
@@ -314,14 +441,11 @@ public final class RuntimeCommand implements Callable<Integer> {
 
         @Override
         public Integer call() throws IOException {
+            timing.requireOne(spec, context);
             context.gate().verify();
             var out = spec.commandLine().getOut();
-            var contradicted = rejectContradiction(spec, context, drain, whenDone, now);
-            if (contradicted != 0) {
-                return contradicted;
-            }
             var answer = RuntimeActDialogue.confirm(context, out, spec.commandLine().getErr(),
-                                RuntimeActDialogue.Act.RESTART, whenOf(drain, whenDone, now), noInput, null);
+                                RuntimeActDialogue.Act.RESTART, timing.when(), noInput, null);
             if (answer.when() == null) {
                 return answer.exitCode();
             }
@@ -333,20 +457,25 @@ public final class RuntimeCommand implements Callable<Integer> {
             var response = context.runtime(true).send(
                                 HttpRequest.json("POST", OPERATOR_STOP, JsonTree.write(body)));
             if (response.status() == 200 || response.status() == 202) {
-                printProgress(out);
+                printProgress(out, restartNow);
                 return 0;
             }
             throw new OperatorRefusedException("runtime restart", response);
         }
 
-        private void printProgress(PrintWriter out) {
+        private void printProgress(PrintWriter out, boolean restartNow) {
             var locale = context.clientEnvironment().locale();
             var style = OperatorStyle.of(context);
-            var line = stoppingLine(locale, readRuntimeStatus(context));
+            var status = readRuntimeStatus(context);
+            var line = stoppingLine(locale, status);
             var shown = line != null ? line : MessageCatalogue.get(locale, "system.restart.running");
             out.println(style.paint(Style.Role.RUNNING, PROGRESS_MARK + shown));
-            out.println(style.paint(Style.Role.MUTED,
-                                MessageCatalogue.get(locale, "operator.runtime.restart_ways")));
+            // The restart now is offered only to shorten a wait: after a restart now it is the act just
+            // done, and only a runtime that drains waits. Where the status cannot be read, or says that
+            // the runtime runs again, the same command would start another restart.
+            if (!restartNow && status != null && status.state() == RuntimeLifecycleState.DRAINING) {
+                printWay(context, out, "restart_now", Map.of());
+            }
             out.flush();
         }
     }
@@ -368,17 +497,11 @@ public final class RuntimeCommand implements Callable<Integer> {
         @Option(names = "--notes", description = "Display release notes for newer version")
         boolean notes;
 
-        @Option(names = "--withdraw", description = "Withdraw upgrade request")
+        @Option(names = OPTION_WITHDRAW, description = "Withdraw upgrade request")
         boolean withdraw;
 
-        @Option(names = "--drain", description = "Upgrade after active work completes")
-        boolean drain;
-
-        @Option(names = "--when-done", description = "Upgrade when what runs is done; answers the confirmation")
-        boolean whenDone;
-
-        @Option(names = "--now", description = "Upgrade immediately")
-        boolean now;
+        @Mixin
+        Timing timing = new Timing();
 
         @Option(names = "--no-input", description = "Non-interactive mode")
         boolean noInput;
@@ -393,6 +516,7 @@ public final class RuntimeCommand implements Callable<Integer> {
 
         @Override
         public Integer call() throws IOException {
+            requireOneForm();
             var out = spec.commandLine().getOut();
             if (notes) {
                 return showNotes(out);
@@ -407,10 +531,37 @@ public final class RuntimeCommand implements Callable<Integer> {
             return executeUpgrade(out);
         }
 
+        /**
+         * Refuses, when the line is read, the forms the design writes as lines of their own and a
+         * line combines: more than one of {@code --check}, {@code --withdraw} and {@code --notes},
+         * a version beside {@code --check} or {@code --withdraw} (the notes take one), and a time
+         * beside any of the three.
+         */
+        private void requireOneForm() {
+            var forms = new ArrayList<String>();
+            if (check) {
+                forms.add("--check");
+            }
+            if (withdraw) {
+                forms.add(OPTION_WITHDRAW);
+            }
+            if (notes) {
+                forms.add("--notes");
+            }
+            if (forms.size() > 1 || (version != null && (check || withdraw))) {
+                throw usage(spec, context, "operator.system.one_form", Map.of());
+            }
+            if (!forms.isEmpty()) {
+                timing.requireNone(spec, context, forms.getFirst());
+            }
+            timing.requireOne(spec, context);
+        }
+
         private int showNotes(PrintWriter out) throws IOException {
             var encoded = version != null ? OperatorUrlUtil.encodeQueryValue(version) : null;
             var url = "/api/v1/system/release-notes" + (encoded != null ? "?version=" + encoded : "");
-            var response = context.runtime(false).send(HttpRequest.get(url));
+            // Outside the closed list of verbs that work without a runtime: started on demand.
+            var response = context.runtime(true).send(HttpRequest.get(url));
             if (response.status() != 200) {
                 throw new OperatorRefusedException("runtime upgrade --notes", response);
             }
@@ -437,10 +588,7 @@ public final class RuntimeCommand implements Callable<Integer> {
             var available = body != null && body.get("available") instanceof Boolean value ? value : null;
             var releaseDate = body != null ? JsonTree.string(body, "release_date") : null;
             var date = releaseDate != null ? releaseDate : "";
-            var installed = installedVersion();
-            if (installed.isBlank()) {
-                installed = MessageCatalogue.format(locale, "common.unknown", Map.of());
-            }
+            var installed = installedOrUnknown(locale);
             final String line;
             if (Boolean.TRUE.equals(available) && found != null) {
                 line = MessageCatalogue.format(locale, "operator.runtime.upgrade.check_available",
@@ -541,24 +689,27 @@ public final class RuntimeCommand implements Callable<Integer> {
         }
 
         private int withdrawUpgrade(PrintWriter out) throws IOException {
-            var response = context.runtime(false).send(HttpRequest.delete("/api/v1/operator/runtime/upgrade"));
+            // Outside the closed list of verbs that work without a runtime: started on demand.
+            var response = context.runtime(true).send(HttpRequest.delete("/api/v1/operator/runtime/upgrade"));
             var locale = context.clientEnvironment().locale();
             if (response.status() != 200 && response.status() != 204) {
                 throw new OperatorRefusedException("runtime upgrade --withdraw", response);
             }
-            out.println(OperatorStyle.of(context).paint(Style.Role.DONE,
-                                MessageCatalogue.get(locale, "operator.runtime.status_upgrade_withdrawn")));
+            out.println(OperatorStyle.of(context).paint(Style.Role.DONE, CHECK_MARK
+                                + MessageCatalogue.format(locale, "system.upgrade.withdrawn",
+                                Map.of(PARAM_INSTALLED, installedOrUnknown(locale)))));
             out.flush();
             return 0;
         }
 
+        private String installedOrUnknown(String locale) {
+            var installed = installedVersion();
+            return installed.isBlank() ? MessageCatalogue.format(locale, KEY_UNKNOWN, Map.of()) : installed;
+        }
+
         private int executeUpgrade(PrintWriter out) throws IOException {
-            var contradicted = rejectContradiction(spec, context, drain, whenDone, now);
-            if (contradicted != 0) {
-                return contradicted;
-            }
             var answer = RuntimeActDialogue.confirm(context, out, spec.commandLine().getErr(),
-                                RuntimeActDialogue.Act.UPGRADE, whenOf(drain, whenDone, now), noInput, version);
+                                RuntimeActDialogue.Act.UPGRADE, timing.when(), noInput, version);
             if (answer.when() == null) {
                 return answer.exitCode();
             }
@@ -573,13 +724,19 @@ public final class RuntimeCommand implements Callable<Integer> {
             var response = context.runtime(true).send(
                                 HttpRequest.json("POST", "/api/v1/operator/runtime/upgrade", JsonTree.write(body)));
             if (response.status() == 200 || response.status() == 202) {
-                printProgress(out, target);
+                printProgress(out, target, upgradeNow);
                 return 0;
             }
             throw new OperatorRefusedException("runtime upgrade", response);
         }
 
-        private void printProgress(PrintWriter out, @Nullable String target) {
+        /**
+         * Says what the upgrade does now ({@code 25-system.adoc#t-upgrade}): its title, what it has
+         * behind it and what it waits for where the status names the step, and the way on that
+         * applies: the withdrawal until the links are switched, the upgrade now once it waits for
+         * what runs. Without a step both are named, the upgrade now only where it was not asked.
+         */
+        private void printProgress(PrintWriter out, @Nullable String target, boolean upgradeNow) {
             var locale = context.clientEnvironment().locale();
             var style = OperatorStyle.of(context);
             var status = readRuntimeStatus(context);
@@ -595,9 +752,46 @@ public final class RuntimeCommand implements Callable<Integer> {
                                     Map.of(PARAM_VERSION, TerminalSanitizer.sanitizeLine(targetVersion)));
             }
             out.println(style.paint(Style.Role.RUNNING, PROGRESS_MARK + title));
-            out.println(style.paint(Style.Role.MUTED,
-                                MessageCatalogue.get(locale, "operator.runtime.upgrade_ways")));
+            var installed = status != null ? TerminalSanitizer.sanitizeLine(status.version())
+                                : MessageCatalogue.format(locale, KEY_UNKNOWN, Map.of());
+            var step = status != null ? status.upgradeStep() : null;
+            var waits = STEP_DRAINING.equals(step);
+            if (waits) {
+                printWait(out, locale, style, status, installed);
+            }
+            if (!upgradeNow && (waits || step == null)) {
+                printWay(context, out, "upgrade_now", Map.of());
+            }
+            // Whether the upgrade can be withdrawn is the runtime's to say, in any step it names.
+            var withdrawable = step == null || (!waits && status.upgradeWithdrawable());
+            if (withdrawable) {
+                printWay(context, out, "upgrade_withdraw", Map.of(PARAM_INSTALLED, installed));
+            }
             out.flush();
+        }
+
+        /** Prints what an upgrade that waits has behind it, and what it waits for. */
+        private static void printWait(PrintWriter out, String locale, Style style, RuntimeStatus status,
+                            String installed) {
+            var done = PLACES_BEFORE_THE_WAIT.stream()
+                                .map(place -> style.paint(Style.Role.DONE, CHECK_MARK + MessageCatalogue.format(locale,
+                                                    "system.upgrade.step",
+                                                    Map.of("step", place, PARAM_INSTALLED, installed, PARAM_VERSION, ""))))
+                                .toList();
+            out.println("  " + String.join("   ", done));
+            if (status.drainRemainingCount() < 1) {
+                // The runtime names no count: the line says that the upgrade waits, and counts nothing.
+                out.println("  " + style.paint(Style.Role.RUNNING, PROGRESS_MARK + MessageCatalogue.format(locale,
+                                    "system.upgrade.step", Map.of("step", "wait", PARAM_INSTALLED, installed, PARAM_VERSION, ""))));
+                return;
+            }
+            var what = status.drainRemainingItems().isEmpty()
+                                ? MessageCatalogue.format(locale, KEY_UNKNOWN, Map.of())
+                                : String.join(", ", status.drainRemainingItems().stream()
+                                .map(TerminalSanitizer::sanitizeLine).toList());
+            out.println("  " + style.paint(Style.Role.RUNNING, PROGRESS_MARK + MessageCatalogue.format(locale,
+                                "operator.runtime.upgrade_waiting",
+                                Map.of("count", status.drainRemainingCount(), "what", what))));
         }
     }
 
@@ -658,6 +852,17 @@ public final class RuntimeCommand implements Callable<Integer> {
         }
     }
 
+    /**
+     * Prints one way on with what it does, as it is typed where the operator is.
+     *
+     * @param name the name of the way below {@code operator.runtime.way.}
+     */
+    private static void printWay(OperatorContext context, PrintWriter out, String name, Map<String, Object> params) {
+        var all = new LinkedHashMap<>(params);
+        all.put(PARAM_PROGRAM, context.program());
+        out.println(MessageCatalogue.format(context.clientEnvironment().locale(), "operator.runtime.way." + name, all));
+    }
+
     private static @Nullable RuntimeStatus readRuntimeStatus(OperatorContext context) {
         try {
             var response = context.runtime(false).send(HttpRequest.get("/api/v1/status"));
@@ -678,7 +883,7 @@ public final class RuntimeCommand implements Callable<Integer> {
                             || status.state() == RuntimeLifecycleState.STOPPING)
                             && status.drainRemainingCount() > 0) {
             var what = status.drainRemainingItems().isEmpty()
-                                ? MessageCatalogue.format(locale, "common.unknown", Map.of())
+                                ? MessageCatalogue.format(locale, KEY_UNKNOWN, Map.of())
                                 : String.join(", ", status.drainRemainingItems().stream()
                                 .map(TerminalSanitizer::sanitizeLine).toList());
             return MessageCatalogue.format(locale, "system.stopping.line",

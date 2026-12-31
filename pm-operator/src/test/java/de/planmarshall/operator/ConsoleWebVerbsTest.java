@@ -31,7 +31,10 @@ import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Pattern;
+import org.jline.terminal.Size;
+import org.jline.terminal.Terminal;
 import org.jline.terminal.impl.DumbTerminal;
 import org.jspecify.annotations.Nullable;
 
@@ -292,6 +295,10 @@ class ConsoleWebVerbsTest {
         private String urlTail = "";
         /** The width {@code COLUMNS} names to the console, or empty where it names none. */
         private String columns = "";
+        /** The size the console's terminal reports, or {@code null} where it reports none. */
+        private @Nullable Size window;
+        /** The port the runtime's loopback listener serves, which {@code PUT /api/v1/web} moves. */
+        private final AtomicInteger listening = new AtomicInteger(7420);
 
         @AfterEach
         void close() throws IOException {
@@ -311,26 +318,35 @@ class ConsoleWebVerbsTest {
         }
 
         @Test
-        @DisplayName("a QR code wider than the terminal keeps its rows: the URL stays beside the code in web pair and web qr")
-        void theRowsOfACodeAreNeverBroken() throws Exception {
+        @DisplayName("a QR code wider than the terminal is left out with its line, and the URL remains, in web pair and web qr")
+        void theCodeThatDoesNotFitIsLeftOut() throws Exception {
             columns = "30";
 
             var output = console("web pair\nweb qr\nexit\n");
 
             var url = first(PAIRING_URL, output);
-            var besideTheCode = output.lines().filter(row -> row.contains(url) && drawn(row)).count();
-            assertEquals(2, besideTheCode, "the row of the code that carries the URL, once for each verb: " + output);
+            assertAll(
+                                () -> assertTrue(output.lines().noneMatch(OnAPlainTerminal::drawn), "no row of a code: " + output),
+                                () -> assertEquals(2, ConsoleSession.count(TestText.unwrapped(output), "it is left out."),
+                                                    "the line that names the window, once for each verb: " + output),
+                                () -> assertEquals(2, output.lines().filter(row -> row.strip().equals(url)).count(),
+                                                    "the URL stands whole on a row of its own, once for each verb: " + output)
+            );
         }
 
         @Test
-        @DisplayName("without a code web qr draws the app's address, and its rows stay whole on a narrow terminal")
-        void theRowsOfTheAppsCodeAreNeverBroken() throws Exception {
-            columns = "30";
+        @DisplayName("a QR code that fits keeps its rows: without a code web qr draws the app's address beside them")
+        void theCodeThatFitsKeepsItsRows() throws Exception {
+            columns = "100";
 
             var output = console("web qr\nexit\n");
 
-            assertTrue(output.lines().anyMatch(row -> row.endsWith("      http://127.0.0.1:7420") && drawn(row)),
-                                "the address stands beside a row of the code: " + output);
+            assertAll(
+                                () -> assertTrue(output.lines().map(TestText::plain)
+                                                                        .anyMatch(row -> row.endsWith("      http://127.0.0.1:7420") && drawn(row)),
+                                                    "the address stands beside a row of the code: " + output),
+                                () -> assertFalse(output.contains("it is left out."), output)
+            );
         }
 
         @Test
@@ -388,6 +404,58 @@ class ConsoleWebVerbsTest {
             );
         }
 
+        @Test
+        @DisplayName("web shows the way in as the entry did, the open code, and the commands as a list")
+        void webShowsTheWaysIn() throws Exception {
+            var output = console("web pair\nweb\nexit\n");
+
+            var ways = output.substring(output.lastIndexOf("Web app: "));
+            assertAll(
+                                () -> assertTrue(Pattern.compile("\u2713 Web app: http://127\\.0\\.0\\.1:7420   \\(paired: \\w+\\)")
+                                                    .matcher(TestText.plain(output)).find(), output),
+                                () -> assertEquals(2, ConsoleSession.count(output, "Web app: "),
+                                                    "the entry and web each show the address: " + output),
+                                () -> assertTrue(ways.contains("    Code "), "the open code is named: " + ways),
+                                () -> assertTrue(ways.contains("valid until 10:22"), ways),
+                                () -> assertTrue(ways.contains("  web open            open the web app in the browser"), ways),
+                                () -> assertTrue(ways.contains("  web pair            issue a pairing code and print its QR code"),
+                                                    ways),
+                                () -> assertTrue(ways.contains("  web qr              the QR code of the open code again"), ways),
+                                () -> assertFalse(ways.contains("The ways into the web app:"), ways)
+            );
+        }
+
+        @Test
+        @DisplayName("web shows the address the listener serves now, after web enable moved it to another port")
+        void webShowsTheAddressTheListenerServesNow() throws Exception {
+            var moved = Generators.integers(8_000, 9_999).next();
+
+            var output = console("web enable --port " + moved + "\nweb\nexit\n");
+
+            var plain = TestText.plain(output);
+            var ways = plain.substring(plain.lastIndexOf("Web app: "));
+            assertAll(
+                                () -> assertEquals(moved, listening.get(), "the listener was moved: " + output),
+                                () -> assertTrue(ways.startsWith("Web app: http://127.0.0.1:" + moved + " "), ways)
+            );
+        }
+
+        @Test
+        @DisplayName("web pair and web qr fit the code to the size the console's terminal has now, not to what the"
+                            + " environment named at the start")
+        void theCodeIsFittedToTheTerminalOfTheConsole() throws Exception {
+            columns = "100";
+            window = Size.of(30, 24);
+
+            var output = console("web pair\nweb qr\nexit\n");
+
+            assertAll(
+                                () -> assertTrue(output.lines().noneMatch(OnAPlainTerminal::drawn), "no row of a code: " + output),
+                                () -> assertEquals(2, ConsoleSession.count(TestText.unwrapped(output), "it is left out."),
+                                                    "the line that names the window, once for each verb: " + output)
+            );
+        }
+
         /** @return whether the row carries modules of a code drawn with the half blocks */
         private static boolean drawn(String row) {
             return row.contains("\u2588") || row.contains("\u2580") || row.contains("\u2584");
@@ -412,7 +480,12 @@ class ConsoleWebVerbsTest {
             server = runtime.start((request, response) -> {
                 if ("/api/v1/status".equals(request.target())) {
                     response.json(200, "{\"status\":\"ready\",\"onboarded\":true,\"version\":\"%s\","
-                                        .formatted(version) + "\"web\":{\"enabled\":true,\"port\":7420}}");
+                                        .formatted(version) + "\"web\":{\"enabled\":true,\"port\":%d}}".formatted(listening.get()));
+                } else if ("/api/v1/web".equals(request.target()) && "PUT".equals(request.method())) {
+                    var asked = JsonTree.number(Objects.requireNonNull(JsonTree.asObject(JsonTree.parse(request.bodyText()))),
+                                        "port");
+                    listening.set(Objects.requireNonNull(asked).intValue());
+                    response.json(200, "{\"enabled\":true,\"lan\":false,\"port\":%d,\"open\":true}".formatted(listening.get()));
                 } else if ("/api/v1/web/devices".equals(request.target())) {
                     response.json(200, "[{\"label\":\"%s\",\"paired_by\":\"open\"}]".formatted(device));
                 } else if ("/api/v1/web/pairings".equals(request.target())) {
@@ -430,11 +503,18 @@ class ConsoleWebVerbsTest {
             var written = new ByteArrayOutputStream();
             var input = new ByteArrayInputStream(typed.getBytes(StandardCharsets.UTF_8));
             var context = new OperatorContext(environment, home, true, ClientEnvironment.capture(environment),
-                                () -> new DumbTerminal(input, written), null, CLOCK);
+                                () -> sized(new DumbTerminal(input, written)), null, CLOCK);
 
             new PmConsole(context).run();
 
             return written.toString(StandardCharsets.UTF_8);
+        }
+
+        private Terminal sized(Terminal terminal) {
+            if (window != null) {
+                terminal.setSize(window);
+            }
+            return terminal;
         }
     }
 
