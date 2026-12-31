@@ -179,8 +179,8 @@
   }
 
   /**
-   * Moves the focus between the nodes with the arrow keys, opens a node with `O`, and goes back
-   * one step with Escape.
+   * Moves the focus between the nodes with the arrow keys, opens a node, or the first unit it
+   * calls, with `O`, and goes back one step with Escape.
    *
    * @param event the key press inside the rail
    */
@@ -211,7 +211,7 @@
       !event.ctrlKey &&
       !event.metaKey
     ) {
-      // `O` opens the node whose select control holds the focus; a modified key is never it.
+      // `O` acts on the node whose select control holds the focus; a modified key is never it.
       const focused = (event.target as HTMLElement | null)?.closest<HTMLElement>(
         '[data-node-select]',
       );
@@ -219,6 +219,9 @@
       if (current?.opens && onOpenNode) {
         event.preventDefault();
         onOpenNode(current);
+      } else if (current?.calls?.length && onOpenCall) {
+        event.preventDefault();
+        onOpenCall(current.calls[0].name);
       }
     }
   }

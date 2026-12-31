@@ -86,9 +86,9 @@ describe('UnreachableView', () => {
       render(UnreachableView);
       const view = screen.getByTestId('unreachable-view');
 
-      expect(
-        within(view).getByRole('button', { name: 'Copy pm-operator' }),
-      ).toHaveTextContent('Copy');
+      expect(within(view).getByRole('button', { name: 'Copy pm-operator' })).toHaveTextContent(
+        'Copy',
+      );
     });
   });
 
@@ -195,6 +195,11 @@ describe('UnreachableView', () => {
         /container:\s*unreachable\s*\/\s*inline-size\s*;/,
       );
       expect(stylesheet).not.toMatch(/@media[^{]*max-width/);
+    });
+
+    it('takes its sizes along the writing direction (WC-169)', () => {
+      expect(ruleOf(stylesheet, '.unreachable')).toContain('min-block-size: 60vh');
+      expect(ruleOf(stylesheet, '.unreachable__text')).toContain('max-inline-size: 36rem');
     });
 
     it('hides the figure where the page is narrow, and never stacks it', () => {

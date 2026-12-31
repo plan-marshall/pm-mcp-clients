@@ -61,7 +61,7 @@
     align-items: center;
     justify-content: center;
     gap: var(--space-6);
-    min-height: 60vh;
+    min-block-size: 60vh;
     padding: var(--space-4);
   }
 
@@ -76,7 +76,7 @@
   }
 
   .unreachable__text {
-    max-width: 36rem;
+    max-inline-size: 36rem;
   }
 
   .unreachable__title {

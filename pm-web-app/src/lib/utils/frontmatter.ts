@@ -74,6 +74,15 @@ export function emptyFrontmatter(): FrontmatterFields {
   };
 }
 
+/**
+ * @param text a text from a file, a paste, a stored draft or the runtime
+ * @returns the text with the line ends the editor counts with, so a place in it is the same place in
+ *   the text
+ */
+export function withEditorLineEnds(text: string): string {
+  return text.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
+}
+
 /** @param text the unit's text @returns the unit name from its header, or null */
 export function unitNameOf(text: string): string | null {
   const header = text.split('\n', 1)[0] ?? '';
@@ -87,9 +96,12 @@ function scalarKey(line: string): string | null {
   return match?.[1] ?? null;
 }
 
+/** An entry's or an exit's line; an indented one is text of the line above it. */
+const INTERFACE_LINE = /^(entry|exit)\s+(\S+)\s*$/;
+
 /** @param line a line of the block @returns whether it starts an entry or an exit */
 function isInterfaceLine(line: string): boolean {
-  return /^(entry|exit)\s+\S+\s*$/.test(line.trim());
+  return INTERFACE_LINE.test(line);
 }
 
 /** @param line a line of the block @returns whether it continues the line above it */
@@ -114,7 +126,7 @@ function readFields(lines: string[], fields: FrontmatterFields): void {
   let currentInterface: InterfaceItem | null = null;
   for (const raw of lines) {
     const line = raw.trimEnd();
-    const interfaceMatch = /^(entry|exit)\s+(\S+)\s*$/.exec(line.trim());
+    const interfaceMatch = INTERFACE_LINE.exec(line);
     if (interfaceMatch) {
       const item: InterfaceItem = { id: interfaceMatch[2] };
       (interfaceMatch[1] === 'entry' ? fields.entries : fields.exits).push(item);
@@ -256,35 +268,66 @@ export function serialiseUnit(unit: ParsedUnit): string {
 }
 
 /**
- * Replaces a scalar field's line and drops the continuation lines it no longer owns.
+ * @param block lines of the frontmatter
+ * @param key a field's wire key
+ * @returns the index of the field's line, or -1 where the block has none; an indented line belongs to
+ *   the line above it and is no field, whatever it begins with
+ */
+function scalarLine(block: string[], key: string): number {
+  return block.findIndex((line) => scalarKey(line) === key);
+}
+
+/**
+ * @param block lines of the frontmatter
+ * @param index the index of a field's line
+ * @returns how many lines it takes with the indented ones below it, blank ones between them included
+ */
+function linesOf(block: string[], index: number): number {
+  let last = index;
+  for (let next = index + 1; next < block.length; next++) {
+    if (isContinuation(block[next])) last = next;
+    else if (block[next].trim() !== '') break;
+  }
+  return last - index + 1;
+}
+
+/**
+ * @param unit a parsed unit
+ * @returns where in the unit's frontmatter block its signature stands and how many lines it takes,
+ *   the indented ones below it included, or null where there is none; a value may stand on such a
+ *   line alone, and a line without any value is no signature
+ */
+function signatureLines(unit: ParsedUnit): { index: number; count: number } | null {
+  const block = unit.rawBlock ?? [];
+  const index = scalarLine(block, 'signature');
+  if (index < 0) return null;
+  const count = linesOf(block, index);
+  return unit.fields.signature || count > 1 ? { index, count } : null;
+}
+
+/**
+ * @param text a unit's text
+ * @returns whether the text carries a signature
+ */
+export function hasSignature(text: string): boolean {
+  return signatureLines(parseUnit(text)) !== null;
+}
+
+/**
+ * Replaces a scalar field's line. An indented line below it is not part of the value the panel
+ * read, so it stays in the text: whether it may stand there is a finding of the validation.
  *
  * @param block the frontmatter body, without delimiters
  * @param key the field's wire key
  * @param value its new value
  */
 function writeScalar(block: string[], key: string, value: string): void {
-  const index = block.findIndex((line) => {
-    const colon = line.indexOf(':');
-    return colon > 0 && line.slice(0, colon).trim() === key;
-  });
+  const index = scalarLine(block, key);
   if (index === -1) {
     if (value.length > 0) block.push(`${key}: ${value}`);
     return;
   }
-  if (value.length === 0 && key === 'signature') {
-    block.splice(index, 1);
-    return;
-  }
-  const [firstLine, ...continuation] = value.split('\n');
-  block[index] = firstLine.length > 0 ? `${key}: ${firstLine}` : `${key}:`;
-  let cursor = index + 1;
-  while (cursor < block.length && isContinuation(block[cursor])) {
-    block.splice(cursor, 1);
-  }
-  for (const line of continuation) {
-    block.splice(cursor, 0, `  ${line}`);
-    cursor++;
-  }
+  block[index] = value.length > 0 ? `${key}: ${value}` : `${key}:`;
 }
 
 /**
@@ -302,9 +345,7 @@ function withoutInterfaceLines(block: string[]): { kept: string[]; first: number
       continue;
     }
     if (first < 0) first = kept.length;
-    index++;
-    while (index < block.length && isContinuation(block[index])) index++;
-    index--;
+    index += linesOf(block, index) - 1;
   }
   return { kept, first };
 }
@@ -343,6 +384,8 @@ function writeInterface(block: string[], fields: FrontmatterFields): void {
  */
 function writeFields(block: string[], fields: FrontmatterFields, before: FrontmatterFields): void {
   for (const [field, key] of SCALAR_FIELDS) {
+    // An unchanged field keeps its line as it stands; a required one without a line is added.
+    if (fields[field] === before[field] && scalarLine(block, key) >= 0) continue;
     writeScalar(block, key, fields[field]);
   }
   const interfaceChanged =
@@ -354,7 +397,8 @@ function writeFields(block: string[], fields: FrontmatterFields, before: Frontma
 /**
  * Applies an edit to a unit's frontmatter and returns the new text.
  *
- * Only the lines of the fields the edit changed are rewritten; a comment, an unknown field, or a
+ * Only the lines of the fields the edit changed are rewritten, and a required field without a line
+ * gets one; a comment, an unknown field, or a
  * description the panel does not model stays in place.
  *
  * @param text the unit's text
@@ -399,9 +443,49 @@ export function editFrontmatter(
  * @returns the unit's text with the fields set
  */
 export function touchFrontmatter(text: string, modified: string, release: string): string {
-  return editFrontmatter(text, (fields) => {
+  const unit = parseUnit(text);
+  const signature = signatureLines(unit);
+  const unsigned =
+    signature && unit.rawBlock
+      ? serialiseUnit({
+          ...unit,
+          rawBlock: unit.rawBlock.toSpliced(signature.index, signature.count),
+        })
+      : text;
+  return editFrontmatter(unsigned, (fields) => {
     fields.modified = modified;
     fields.release = release;
-    fields.signature = '';
   });
+}
+
+/**
+ * Finds the caret's place again after the frontmatter was stamped. Below the frontmatter the caret
+ * keeps its distance to the end of the text; inside it, its line and its column, further up by the
+ * signature's lines where those above it were dropped.
+ *
+ * @param before the text before the stamp
+ * @param after the text after the stamp
+ * @param offset the caret's offset in the text before the stamp
+ * @returns the caret's offset in the text after the stamp
+ */
+export function caretAfterStamp(before: string, after: string, offset: number): number {
+  const unit = parseUnit(before);
+  const toEnd = before.length - offset;
+  if (toEnd <= unit.body.join('\n').length) return Math.max(0, after.length - toEnd);
+
+  const above = before.slice(0, offset).split('\n');
+  let line = above.length - 1;
+  let column = above[line].length;
+  const signature = signatureLines(unit);
+  if (signature && !hasSignature(after)) {
+    const signatureLine = 1 + unit.preface.length + signature.index;
+    if (line >= signatureLine + signature.count) line -= signature.count;
+    else if (line >= signatureLine) {
+      line = signatureLine;
+      column = 0;
+    }
+  }
+  const lines = after.split('\n');
+  const start = lines.slice(0, line).reduce((length, text) => length + text.length + 1, 0);
+  return start + Math.min(column, (lines[line] ?? '').length);
 }

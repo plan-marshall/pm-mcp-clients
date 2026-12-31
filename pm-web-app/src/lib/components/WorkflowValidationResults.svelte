@@ -171,7 +171,7 @@
               {$t(previewOpen ? 'designer.preview.hide' : 'designer.preview.open')}
             </Button>
           {/if}
-          <Button variant="ghost" data-testid="validation-close" on:click={close}>
+          <Button variant="ghost" data-testid="validation-close" onclick={close}>
             {$t('common.action.close')}
           </Button>
         </div>
@@ -201,13 +201,13 @@
           {/each}
         </ul>
         <div class="validation__actions">
-          <Button variant="ghost" data-testid="validation-close" on:click={close}>
+          <Button variant="ghost" data-testid="validation-close" onclick={close}>
             {$t('common.action.close')}
           </Button>
         </div>
       {:else}
         <div class="validation__actions">
-          <Button variant="ghost" data-testid="validation-close" on:click={close}>
+          <Button variant="ghost" data-testid="validation-close" onclick={close}>
             {$t('common.action.close')}
           </Button>
         </div>
@@ -261,7 +261,7 @@
   }
 
   .validation__glyph {
-    font-weight: 700;
+    font-weight: var(--weight-semibold);
   }
 
   .validation__stage-note {
@@ -279,7 +279,7 @@
     gap: var(--space-2);
     color: var(--color-success);
     font-size: var(--text-sm);
-    font-weight: 500;
+    font-weight: var(--weight-medium);
   }
 
   .validation__outdated {
@@ -290,7 +290,7 @@
   .validation__summary {
     color: var(--color-danger);
     font-size: var(--text-sm);
-    font-weight: 500;
+    font-weight: var(--weight-medium);
   }
 
   .validation__body {

@@ -45,6 +45,10 @@ Keys of the area `designer`, which only the web app loads (link:../shared/texts-
 |Checked against
 |Geprüft gegen
 
+|`designer.open.projects_unread`
+|The enrolled projects could not be read: the choice of the scope may be incomplete.
+|Die eingetragenen Projekte konnten nicht gelesen werden: Die Auswahl des Bereichs ist vielleicht unvollständig.
+
 |`designer.input.upload`
 |Upload a file
 |Lade eine Datei hoch
@@ -382,8 +386,16 @@ Keys of the area `designer`, which only the web app loads (link:../shared/texts-
 |{added, plural, one {+# Zeile} other {+# Zeilen}}, {removed, plural, one {−# Zeile} other {−# Zeilen}}
 
 |`designer.confirm.projects`
-|{others, plural, =0 {In force in {projects}.} one {In force in {projects}; # keeps its own copy.} other {In force in {projects}; # keep their own copy.}}
-|{others, plural, =0 {Gilt in {projects}.} one {Gilt in {projects}; # behält seine eigene Kopie.} other {Gilt in {projects}; # behalten ihre eigene Kopie.}}
+|{others, plural, =0 {In force in {projects}.} one {In force in {projects}; {kept} keeps its own copy.} other {In force in {projects}; {kept} keep their own copy.}}
+|{others, plural, =0 {Gilt in {projects}.} one {Gilt in {projects}; {kept} behält seine eigene Kopie.} other {Gilt in {projects}; {kept} behalten ihre eigene Kopie.}}
+
+|`designer.confirm.projects_none`
+|{others, plural, one {In force in no project: {kept} keeps its own copy.} other {In force in no project: {kept} keep their own copy.}}
+|{others, plural, one {Gilt in keinem Projekt: {kept} behält seine eigene Kopie.} other {Gilt in keinem Projekt: {kept} behalten ihre eigene Kopie.}}
+
+|`designer.confirm.projects_unread`
+|Not known for {projects}: the units there could not be read.
+|Für {projects} nicht bekannt: Die Einheiten dort konnten nicht gelesen werden.
 
 |`designer.confirm.uncommitted`
 |The project's landing hands changes back: it stays uncommitted in your checkout until you commit it.
@@ -707,6 +719,10 @@ Keys of the area `designer`, which only the web app loads (link:../shared/texts-
 |`designer.units.actions`
 |Actions for {unit}
 |Aktionen für {unit}
+
+|`designer.units.loading`
+|Loading workflow units
+|Workflow-Einheiten werden geladen
 
 |`designer.units.group.project_owned`
 |phases and project-owned
