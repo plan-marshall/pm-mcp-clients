@@ -75,7 +75,6 @@ class RuntimeVerbsResultTest {
     private String status;
     private String item;
     private boolean statusUnread;
-    private String item;
 
     @BeforeEach
     void setUp() throws IOException {
