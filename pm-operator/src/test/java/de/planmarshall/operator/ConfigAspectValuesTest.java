@@ -174,7 +174,7 @@ class ConfigAspectValuesTest {
                 response.json(200, ONBOARD_COMPLETED);
             } else if ("/api/v1/onboarding/step".equals(request.target())) {
                 response.json(200, request.bodyText().contains("reconfigure:plan-defaults")
-                                    ? frame("defaults.reconfigure", "{}") : SETTINGS_CHOOSE);
+                                    ? frame("defaults.review", "{}") : SETTINGS_CHOOSE);
             } else if ("/api/v1/config".equals(request.target())) {
                 response.json(200, "[{\"key\":\"plan_defaults.asking\",\"value\":\"ask.key-points\","
                                     + "\"origin\":\"default\",\"revision\":0},"
