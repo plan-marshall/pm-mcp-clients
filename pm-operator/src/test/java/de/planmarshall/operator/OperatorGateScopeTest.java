@@ -488,6 +488,20 @@ class OperatorGateScopeTest {
         assertFalse(isAct(line.split(" ")), line);
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"plan --json add --project .", "epic --json add --project ?",
+                        "reports --json --project . read R-1"})
+    @DisplayName("a refusal before the project is resolved is one JSON document beside the --json of the act's parent")
+    void refusalBeforeTheProjectIsJson(String line) {
+        var result = run(true, line.split(" "));
+
+        assertAll(
+                            () -> assertEquals(OperatorGate.EXIT_OPERATOR_CHECKS, result.code(), result.err()),
+                            () -> assertTrue(JsonTree.parse(result.err()).toString().contains("operator_checks"),
+                                                result.err()),
+                            () -> assertEquals(List.of(), server.requests()));
+    }
+
     @Test
     @DisplayName("every verb of the command tree has a row in one of the two matrices")
     void everyVerbHasARow() {

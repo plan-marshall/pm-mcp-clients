@@ -217,6 +217,23 @@ public final class PmOperator implements Callable<Integer> {
     }
 
     /**
+     * Refuses a line for what it shows itself, before the operator is checked and before anything is asked
+     * or sent: what {@link #refuseWrongLine} refuses, and two levels of a setting. The console calls it
+     * before it checks the operator for an act.
+     *
+     * @param context the operator context
+     * @param err     the output of the refusal
+     * @param parsed  the line as {@link #readLine} read it
+     * @param args    the line as typed
+     * @return the usage exit code, with the error printed, or {@code null} for a line that shows no error
+     */
+    static @Nullable Integer refuseUsage(OperatorContext context, PrintWriter err,
+                        CommandLine.ParseResult parsed, String[] args) {
+        var wrongLine = refuseWrongLine(context, err, args);
+        return wrongLine != null ? wrongLine : ConfigCommand.refuseTwoLevels(context, err, parsed, args);
+    }
+
+    /**
      * The verb of an act checks the operator itself, but the selector in front of it already asks the
      * runtime, and may start it, or refuses the line for want of a terminal: a caller whose act is
      * refused reaches neither (PM-SEC-3). A line the parser refuses and one that names two levels are
@@ -228,13 +245,9 @@ public final class PmOperator implements Callable<Integer> {
         if (!ProjectSelector.takesOver(args)) {
             return null;
         }
-        var wrongLine = refuseWrongLine(context, err, args);
-        if (wrongLine != null) {
-            return wrongLine;
-        }
+        // The line is read first: a wrong one is a usage error whatever the machine is in.
         var parsed = readLine(context, List.of(args));
-        // The line is read first: two levels are a usage error whatever the machine is in.
-        var refused = ConfigCommand.refuseTwoLevels(context, err, parsed, args);
+        var refused = refuseUsage(context, err, parsed, args);
         if (refused != null || !OperatorActs.isAct(parsed)) {
             return refused;
         }

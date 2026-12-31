@@ -295,6 +295,9 @@ class UsageLineTest {
                             unset k --project %s --plan %s    | Name one level: --machine, --project or --plan.
                             roles --plan %s --defaults        | --plan cannot be combined with the other options of this verb.
                             providers --plan %s --verify      | --plan cannot be combined with the other options of this verb.
+                            roles --plan %s --project %s      | --plan cannot be combined with the other options of this verb.
+                            providers --plan %s --project %s  | --plan cannot be combined with the other options of this verb.
+                            plan-defaults --plan %s --project %s   | --plan cannot be combined with the other options of this verb.
                             plan-defaults --plan %s --landing main | --plan cannot be combined with the other options of this verb.
                             """)
         @DisplayName("a contradiction of config is a usage error where no terminal is, not the gate's 4")
@@ -427,20 +430,28 @@ class UsageLineTest {
                             recipe run audit --project . --copy --move   | --copy and --move exclude each other
                             catalogue domains show %s --project .        | The catalogue show action needs its arguments:
                             answer Q-1 2 --words %s --plan ?             | Give an option or --words, not both.
+                            reports --project . read R-1 --all           | Give the report ids or --all, not both.
+                            reports --project ? read                     | Give the report ids, or --all.
+                            config roles --plan P-1 --project .          | --plan cannot be combined with the other options of this verb.
+                            config providers --plan P-1 --project ?      | --plan cannot be combined with the other options of this verb.
+                            config plan-defaults --plan ? --project %s   | --plan cannot be combined with the other options of this verb.
                             """)
         @DisplayName("is refused for what the verb itself finds in it before the selector asks or reads anything")
         void verbComesBeforeTheSelector(String line, String expected) {
             assertRefusedBeforeTheSelector(line, expected);
         }
 
-        @Test
-        @DisplayName("is refused for a blank lesson id before the selector reads the projects")
-        void blankLessonComesBeforeTheSelector() {
-            int code = execute("lesson", "check", " ", "--project", ".");
+        @ParameterizedTest(name = "lesson {0} <blank> --project .")
+        @ValueSource(strings = {"check", "release --lesson"})
+        @DisplayName("is refused for a blank lesson id before the operator checks and before the selector reads the projects")
+        void blankLessonComesBeforeTheSelector(String verb) {
+            var args = new ArrayList<>(List.of("lesson"));
+            args.addAll(List.of(verb.split(" ")));
+            args.addAll(List.of(blank(), "--project", "."));
 
-            assertAll(
-                                () -> assertEquals(2, code, error()),
-                                () -> assertEquals(List.of(), List.copyOf(requests)));
+            int code = executeWithoutTerminal(args.toArray(String[]::new));
+
+            assertUsage(code, "\u2717 Lesson id required.");
         }
 
         @ParameterizedTest(name = "{0}")

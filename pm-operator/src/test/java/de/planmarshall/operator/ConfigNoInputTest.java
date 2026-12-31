@@ -463,11 +463,15 @@ class ConfigNoInputTest {
     }
 
     private void projectConflict(int laterStatus) throws IOException {
+        projectConflict(laterStatus, "[]");
+    }
+
+    private void projectConflict(int laterStatus, String values) throws IOException {
         fixture.start((request, response) -> {
             if (MACHINE_SETTINGS.equals(request.target())) {
                 response.json(200, settings);
             } else if ("GET".equals(request.method())) {
-                response.json(200, "[]");
+                response.json(200, values);
             } else {
                 writes.add(request.bodyText());
                 response.json(writes.size() == 1 ? 409 : laterStatus,
@@ -505,6 +509,21 @@ class ConfigNoInputTest {
                             () -> assertEquals(1, code, text() + err),
                             () -> assertFalse(text().contains("Durations recorded"), text()),
                             () -> assertEquals("", questions()),
+                            () -> assertEquals(2, writes.size(), writes.toString()));
+    }
+
+    @Test
+    @DisplayName("the return to the default with --yes is applied again over a change made meanwhile, without a question")
+    void returnToTheDefaultWithYesIsAppliedAgainOverAConflict() throws Exception {
+        projectConflict(200, "[{\"key\":\"cleanup.plans_after_days\",\"value\":60,\"origin\":\"project\",\"revision\":%d}]"
+                            .formatted(revision));
+
+        var code = run("d\nk\n", "config", "cleanup", "--project", Generators.letterStrings(4, 10).next(), "--yes");
+
+        assertAll(
+                            () -> assertEquals(0, code, text() + err),
+                            () -> assertTrue(text().contains("Changed meanwhile: it is now 30."), text()),
+                            () -> assertFalse(questions().contains("Apply yours again?"), questions()),
                             () -> assertEquals(2, writes.size(), writes.toString()));
     }
 

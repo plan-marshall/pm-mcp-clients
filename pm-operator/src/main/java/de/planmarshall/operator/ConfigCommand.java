@@ -1761,7 +1761,8 @@ public final class ConfigCommand implements Callable<Integer> {
 
         @Override
         public void refuseTheLine() {
-            refuseBesidePlan(context, spec, plan, defaults, set != null, reset != null, resetAll, common.given());
+            refuseBesidePlan(context, spec, plan, project != null, defaults, set != null, reset != null, resetAll,
+                                common.given());
         }
 
         @Override
@@ -1863,7 +1864,8 @@ public final class ConfigCommand implements Callable<Integer> {
 
         @Override
         public void refuseTheLine() {
-            refuseBesidePlan(context, spec, plan, use != null, without != null, verify, common.given());
+            refuseBesidePlan(context, spec, plan, project != null, use != null, without != null, verify,
+                                common.given());
         }
 
         @Override
@@ -1929,8 +1931,8 @@ public final class ConfigCommand implements Callable<Integer> {
 
         @Override
         public void refuseTheLine() {
-            refuseBesidePlan(context, spec, plan, landing != null, method != null, asking != null, posture != null,
-                                common.given());
+            refuseBesidePlan(context, spec, plan, project != null, landing != null, method != null, asking != null,
+                                posture != null, common.given());
         }
 
         @Override
@@ -2444,13 +2446,13 @@ public final class ConfigCommand implements Callable<Integer> {
     }
 
     /**
-     * Refuses the options of a later run beside {@code --plan}, before the operator is checked: the plan's
-     * settings are changed in their own dialogue, which takes none of them. A blank plan names no plan and
+     * Refuses {@code --project} and the options of a later run beside {@code --plan}, before the operator is
+     * checked: the plan's settings are changed in their own dialogue, which takes none of them. A blank plan names no plan and
      * is refused for that ({@link #blankPlan}).
      *
      * @param spec  the verb
      * @param plan  the plan the line names, or {@code null}
-     * @param given for each option that answers a later run, whether the line carries it
+     * @param given for {@code --project} and each option that answers a later run, whether the line carries it
      * @throws CommandLine.ParameterException the usage error of the combination
      */
     private static void refuseBesidePlan(OperatorContext context, CommandSpec spec, @Nullable String plan,

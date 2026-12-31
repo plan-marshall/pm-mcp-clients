@@ -348,8 +348,7 @@ final class ConfigCleanupCommand implements Callable<Integer>, ChecksItsLine {
                                     OperatorUrlUtil.appendScope(ConfigCommand.CONFIG_PATH, project, null),
                                     OperatorUrlUtil.appendScope(write, project, null), value.key(), "",
                                     "operator.config.unset_failed");
-                var outcome = ConfigCommand.writeWithRevision(context, change, true, null,
-                                    ConfigCommand.AtConflict.of(noInput), removed);
+                var outcome = ConfigCommand.writeWithRevision(context, change, true, null, atConflict(), removed);
                 if (outcome == ConfigCommand.WriteOutcome.FAILED) {
                     return PmOperator.EXIT_FAILURE;
                 }
@@ -518,6 +517,13 @@ final class ConfigCleanupCommand implements Callable<Integer>, ChecksItsLine {
         }
     }
 
+    /**
+     * @return what every write of this run does at a conflict: {@code --yes} applies it once more
+     */
+    private ConfigCommand.AtConflict atConflict() {
+        return yes ? ConfigCommand.AtConflict.APPLY : ConfigCommand.AtConflict.of(noInput);
+    }
+
     private int recordProject(PrintWriter out, String locale, Map<String, Integer> changes) throws IOException {
         var applied = new LinkedHashMap<String, Integer>();
         var kept = new LinkedHashMap<String, Integer>();
@@ -532,8 +538,7 @@ final class ConfigCleanupCommand implements Callable<Integer>, ChecksItsLine {
             ConfigCommand.WriteOutcome outcome;
             try {
                 outcome = ConfigCommand.writeWithRevision(context, change, false, entry.getValue(),
-                                    yes ? ConfigCommand.AtConflict.APPLY : ConfigCommand.AtConflict.of(noInput),
-                                    !applied.isEmpty());
+                                    atConflict(), !applied.isEmpty());
             } catch (StartPrompt.StartLeftException left) {
                 // What was recorded before the conflict that was left stays recorded, and is said.
                 if (!applied.isEmpty()) {
