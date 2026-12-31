@@ -1674,7 +1674,7 @@ public final class StateDialogue {
      */
     private static List<String> laterTitleKeysOf(Frame frame) {
         var base = prefix(frame.stateId()) + normalise(frame.stateId()) + ".title_later";
-        var proposed = frame.facts().get("roles") instanceof List<?> roles && roles.stream()
+        var proposed = frame.facts().get(STEP_ROLES) instanceof List<?> roles && roles.stream()
                             .anyMatch(role -> role instanceof Map<?, ?> row && row.containsKey("departure"));
         return proposed ? List.of(base + "_proposed", base) : List.of(base);
     }

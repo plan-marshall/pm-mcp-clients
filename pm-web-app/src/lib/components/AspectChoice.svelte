@@ -170,12 +170,14 @@
       droppedProviders = untickedGone.map((p) => p.name);
       // One in use stays a choice though its check fails: it is kept until the operator unticks it.
       const present = new Set(providers.filter(providerChoosable).map((p) => p.provider));
-      const previouslyAvailable = new Set(
-        previous.filter((p) => p.available).map((p) => p.provider),
+      // The rows that could be ticked before, by the same rule: one the operator could untick is
+      // not proposed again because its check passes now.
+      const previouslyChoosable = new Set(
+        previous.filter(providerChoosable).map((p) => p.provider),
       );
       const kept = selectedProviders.filter((id) => present.has(id));
       const added = providers
-        .filter((p) => p.available && !previouslyAvailable.has(p.provider))
+        .filter((p) => p.available && !previouslyChoosable.has(p.provider))
         // A later run proposes what the machine uses, and nothing it does not use.
         .filter((p) => chosen === undefined || chosen.includes(p.provider))
         .map((p) => p.provider)

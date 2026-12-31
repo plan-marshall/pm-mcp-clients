@@ -140,6 +140,22 @@ describe('step 1 asks for the language of the models (WR2-184)', () => {
     );
   });
 
+  it('sends the fields the served link declares where nothing else says it is a later run', async () => {
+    // A change opened from the automatic run's result, on a page loaded again: the machine is not
+    // set up, and the mark this browser kept in memory is gone.
+    arrange(scenarioState('language.choose@later'), { isOnboarded: false });
+    const step = vi
+      .spyOn(apiClient, 'stepOnboarding')
+      .mockResolvedValue(scenarioState('auto.result'));
+
+    render(OnboardingView);
+    await fireEvent.click(screen.getByTestId('language-record'));
+
+    await waitFor(() =>
+      expect(step).toHaveBeenCalledWith('set', { interface: 'en', model: 'same' }),
+    );
+  });
+
   it('says that the recorded language could not be read instead of proposing English', () => {
     arrange(scenarioState('language.choose@later', { interface: undefined }), {
       isOnboarded: true,

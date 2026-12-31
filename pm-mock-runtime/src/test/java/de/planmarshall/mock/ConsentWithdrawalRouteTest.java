@@ -148,6 +148,46 @@ class ConsentWithdrawalRouteTest {
     }
 
     @Test
+    @DisplayName("a setting that grants a consent of the contract remembers it with an id of its own, and the consents of projects stay")
+    void theGrantIsRemembered() throws Exception {
+        try (var machine = new Machine()) {
+            var kind = Generators.fixedValues("check_updates", "fetch_icons", "model_cost").next();
+            var before = machine.consents();
+            var revision = JsonTree.integer(machine.settings(), "revision");
+
+            var response = machine.send(HttpRequest.json("PUT", SETTINGS,
+                    "{\"key\":\"consent:" + kind + "\",\"value\":\"true\",\"revision\":" + revision + "}"));
+
+            var granted = machine.consents().stream().filter(consent -> kind.equals(consent.get("kind"))).toList();
+            assertAll(
+                    () -> assertEquals(200, response.status(), response.bodyText()),
+                    () -> assertEquals(1, granted.size(), "the consent is remembered once: " + granted),
+                    () -> assertNotNull(granted.getFirst().get(CONSENT_ID), granted.toString()),
+                    () -> assertFalse(before.stream().anyMatch(
+                            consent -> Objects.equals(consent.get(CONSENT_ID), granted.getFirst().get(CONSENT_ID))),
+                            "the id is the new record's own"),
+                    () -> assertEquals(2, machine.ofTheKind().size(), "the consents of the projects stay"));
+        }
+    }
+
+    @Test
+    @DisplayName("a grant with another value than true, or of a kind the contract does not know, remembers nothing")
+    void onlyTrueOfAKnownKindGrants() throws Exception {
+        try (var machine = new Machine()) {
+            var before = machine.consents();
+            var revision = Objects.requireNonNull(JsonTree.integer(machine.settings(), "revision"));
+            var unknown = "kind_of_" + Generators.letterStrings(4, 10).next();
+
+            machine.send(HttpRequest.json("PUT", SETTINGS,
+                    "{\"key\":\"consent:check_updates\",\"value\":\"false\",\"revision\":" + revision + "}"));
+            machine.send(HttpRequest.json("PUT", SETTINGS,
+                    "{\"key\":\"consent:" + unknown + "\",\"value\":\"true\",\"revision\":" + (revision + 1) + "}"));
+
+            assertEquals(before, machine.consents());
+        }
+    }
+
+    @Test
     @DisplayName("a setting written under the kind of a consent withdraws nothing: only the id does")
     void theKindIsNoWithdrawal() throws Exception {
         try (var machine = new Machine()) {

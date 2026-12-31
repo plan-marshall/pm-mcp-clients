@@ -77,7 +77,13 @@ function ownState(
     state: stateId,
     summary: '',
     ...facts,
-    links: Object.fromEntries(links.map((id) => [id, { href: `/x/${id}`, next: stateId }])),
+    // The way back of a later run leads to the settings, as the scenario's states name it.
+    links: Object.fromEntries(
+      links.map((id) => [
+        id,
+        { href: `/x/${id}`, next: id === 'back' ? 'settings.choose' : stateId },
+      ]),
+    ),
     operator: { links: links.map((id) => ({ id, preselected: id === preselected })) },
     completed_steps: 0,
   } as OnboardingState;

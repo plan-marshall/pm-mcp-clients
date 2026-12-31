@@ -692,6 +692,26 @@ describe('AspectChoice in a later run', () => {
     ]);
   });
 
+  it('leaves a provider in use unticked that the operator took out before its check passed', async () => {
+    const { rerender } = render(AspectChoice, {
+      kind: 'providers',
+      providers: PROVIDERS,
+      chosen: ['github', 'gitlab'],
+    });
+    await fireEvent.click(screen.getByRole('checkbox', { name: 'GitLab' }));
+    expect(screen.getByRole('checkbox', { name: 'GitLab' })).not.toBeChecked();
+
+    await rerender({
+      providers: PROVIDERS.map((row) =>
+        row.provider === 'gitlab' ? { ...row, available: true } : row,
+      ),
+    });
+
+    // The row could be unticked before: that its check passes now proposes nothing.
+    expect(screen.getByRole('checkbox', { name: 'GitLab' })).not.toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'GitHub' })).toBeChecked();
+  });
+
   it('takes a provider in use out only where the operator unticks it', async () => {
     const onRecord = vi.fn();
     render(AspectChoice, {

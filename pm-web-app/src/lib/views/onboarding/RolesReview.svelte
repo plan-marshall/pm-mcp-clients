@@ -16,6 +16,8 @@
     decision?: 'accept' | 'reject';
     /** The departure the decision was taken on. */
     decidedOn?: string;
+    /** The assignment the decision settled on: a draft that differs from it was edited by hand. */
+    settled?: Draft;
   }
 
   /** The rows the operator opened on the roles screen. */
@@ -193,7 +195,8 @@
    * own record that comes back refused, with a row marked. A record that went through took them
    * in. Left any other way (the steward asked again, here or elsewhere, a step back), the
    * proposals on the list are new ones even where they read the same, so no decision holds; an
-   * edit by hand stays while the state still reports what it started from.
+   * edit by hand stays while the state still reports what it started from, also one made after a
+   * decision. A decision nobody edited leaves nothing: it is no edit by hand.
    */
   function reopen(): void {
     const by = leftBy;
@@ -204,8 +207,22 @@
       if (!refused) keptEdits = {};
       return;
     }
-    keptEdits = Object.fromEntries(
-      Object.entries(keptEdits).filter(([, edit]) => edit.decision === undefined),
+    const reopened: Record<string, RoleEdit> = {};
+    for (const [id, edit] of Object.entries(keptEdits)) {
+      if (edit.decision === undefined) reopened[id] = edit;
+      else if (edit.settled && !sameDraft(edit.draft, edit.settled)) {
+        reopened[id] = { draft: edit.draft, base: edit.base };
+      }
+    }
+    keptEdits = reopened;
+  }
+
+  /** @param one an assignment @param other another @returns whether they are the same assignment */
+  function sameDraft(one: Draft, other: Draft): boolean {
+    return (
+      one.harness_id === other.harness_id &&
+      one.model_id === other.model_id &&
+      one.effort === other.effort
     );
   }
 
@@ -337,15 +354,17 @@
   function decide(role: RoleRow, decision: 'accept' | 'reject'): void {
     // Accepting takes the steward's proposal; rejecting returns the row to the role's default.
     const target = decision === 'accept' ? role.departure : role.default;
+    const settled = {
+      harness_id: target?.harness_id ?? role.harness_id ?? '',
+      model_id: target?.model_id ?? role.model_id ?? '',
+      effort: target?.effort ?? role.effort ?? '',
+    };
     keep(role, {
       decision,
       decidedOn: departureSnapshot(role),
       base: assignmentSnapshot(role),
-      draft: {
-        harness_id: target?.harness_id ?? role.harness_id ?? '',
-        model_id: target?.model_id ?? role.model_id ?? '',
-        effort: target?.effort ?? role.effort ?? '',
-      },
+      draft: settled,
+      settled,
     });
   }
 

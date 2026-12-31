@@ -557,6 +557,52 @@ class SystemScenarioTest {
         }
     }
 
+    @ParameterizedTest(name = "{0}")
+    @DisplayName("a scenario whose remembered consents name one id twice is refused before it replaces the running one")
+    @CsvSource(delimiter = '|', value = {
+            "facts.runtime.consents | [{\"kind\":\"scan_harnesses\",\"status\":\"remembered\",\"consent_id\":\"%1$s\"},"
+                    + "{\"kind\":\"fetch_icons\",\"status\":\"remembered\",\"consent_id\":\"%1$s\"}] | ''",
+            "facts.runtime.project_consents | [{\"kind\":\"scan_harnesses\",\"status\":\"remembered\",\"consent_id\":\"%1$s\"}]"
+                    + " | \"project_consents\": [{\"kind\":\"inspect_checkout\",\"status\":\"remembered\",\"remember\":true,"
+                    + "\"project\":\"core\",\"consent_id\":\"%1$s\"}],"})
+    void shouldRefuseAScenarioWhoseConsentsShareAnId(String path, String consents, String otherFacts) throws Exception {
+        var registry = new ScenarioRegistry();
+        var id = "con-" + Generators.letterStrings(4, 10).next().toLowerCase(Locale.ROOT);
+        var broken = consentsScenario(registry, consents.formatted(id), otherFacts.formatted(id));
+        try (var runtime = MockRuntime.start(MockRuntimeConfig.builder().registry(registry)
+                     .scenario("reports-and-system").timing(MockTiming.ORDERED).build())) {
+            var engine = runtime.engine();
+
+            var failure = assertThrows(IllegalStateException.class, () -> engine.switchScenario(broken));
+
+            assertTrue(failure.getMessage().contains(path), failure.getMessage());
+            assertTrue(failure.getMessage().contains(id), failure.getMessage());
+            assertEquals("reports-and-system", runtime.currentScenarioName(), "the refused switch keeps the scenario");
+        }
+    }
+
+    @Test
+    @DisplayName("a consent without an id is seeded with one no other record declares")
+    void shouldGenerateNoIdAScenarioDeclares() throws Exception {
+        var registry = new ScenarioRegistry();
+        var declared = "con-000001";
+        var seeded = consentsScenario(registry, "[{\"kind\":\"fetch_icons\",\"status\":\"remembered\"},"
+                + "{\"kind\":\"scan_harnesses\",\"status\":\"remembered\",\"consent_id\":\"" + declared + "\"}]", "");
+
+        try (var runtime = MockRuntime.start(MockRuntimeConfig.builder().registry(registry)
+                     .scenario(seeded).timing(MockTiming.ORDERED).build())) {
+            var client = new UnixSocketHttpClient(runtime.socketPath());
+            var res = client.send(HttpRequest.get(SETTINGS).withHeader("Authorization", "Bearer " + runtime.token()));
+
+            var ids = MachineSettingsRecord.fromJson(res.bodyText()).consents().stream()
+                    .map(ConsentRecord::consentId).toList();
+            assertEquals(2, ids.size(), ids.toString());
+            assertEquals(declared, ids.getLast());
+            assertNotNull(ids.getFirst());
+            assertNotEquals(declared, ids.getFirst(), "the generated id repeats the declared one");
+        }
+    }
+
     private static String consentsScenario(ScenarioRegistry registry, String consents, String otherFacts) {
         var name = "consents-" + Generators.letterStrings(4, 10).next().toLowerCase(Locale.ROOT);
         registry.register(ScenarioLoader.load("""

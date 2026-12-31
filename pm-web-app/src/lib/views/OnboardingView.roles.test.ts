@@ -601,6 +601,50 @@ describe('an edit of the roles that the state took in, or that was replaced, is 
     await waitFor(() => expect(step).toHaveBeenLastCalledWith('accept', {}));
   });
 
+  it('keeps the edit made by hand after a decision when the steward is asked again, and no decision', async () => {
+    const assigned = (scenarioState('roles.review').roles as Array<{ role: string }>).filter(
+      (role) => role.role !== 'screener',
+    );
+    const proposed = (): OnboardingState => scenarioState('roles.review', { roles: assigned });
+    arrange(proposed());
+    const step = vi
+      .spyOn(apiClient, 'stepOnboarding')
+      .mockResolvedValue(scenarioState('roles.propose'));
+    render(OnboardingView);
+    // The departure of refine is accepted (effort high), and its effort is then set to low by hand;
+    // the departure of qgate is accepted and left as it is.
+    await fireEvent.click(screen.getByTestId('role-departure-accept-refine'));
+    await fireEvent.click(screen.getByTestId('role-departure-accept-qgate'));
+    await fireEvent.click(screen.getByTestId('role-change-refine'));
+    await fireEvent.change(screen.getByTestId('role-effort-refine'), { target: { value: 'low' } });
+    expect(effortOf('refine')).toBe('low');
+
+    await fireEvent.click(screen.getByTestId('roles-ask-steward'));
+    await waitFor(() => expect(step).toHaveBeenCalledWith('ask_steward', {}));
+    await waitFor(() => expect(screen.queryByTestId('roles-screen')).toBeNull());
+    readFinds(proposed());
+    await waitFor(() => expect(screen.getByTestId('roles-screen')).toBeInTheDocument());
+
+    expect(effortOf('refine')).toBe('low');
+    expect(row('refine')).toHaveTextContent('Changed');
+    expect(screen.getByTestId('role-departure-accept-refine')).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+    // The accepted proposal nobody edited is a proposal again, not an edit by hand.
+    expect(row('qgate')).toHaveTextContent('Departure from the steward');
+    expect(row('qgate')).not.toHaveTextContent('Changed');
+  });
+
+  it('labels the way back from the dictation methods of a later run as a step back, not as the way to the settings', () => {
+    arrange(scenarioState('roles.speech'), true);
+
+    render(OnboardingView);
+
+    expect(screen.getByTestId('speech-back')).toHaveTextContent(/^Back$/);
+    expect(screen.queryByRole('button', { name: 'Back to the settings' })).toBeNull();
+  });
+
   it('keeps a decision across the choice of the dictation methods', async () => {
     arrange(scenarioState('roles.review'));
     vi.spyOn(apiClient, 'stepOnboarding').mockResolvedValue(scenarioState('roles.speech'));

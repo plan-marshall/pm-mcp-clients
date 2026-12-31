@@ -149,6 +149,8 @@ public final class ConfigCommand implements Callable<Integer> {
     private static final String CONSENTS_NONE = "operator.consents.none";
     private static final String NO_CONSENT_ID = "common.consent.withdraw.no_id";
     private static final String PROJECT_NAME = "project";
+    private static final String NEEDS_CHOICE = "operator.common.needs_choice";
+    private static final String OPTION = "option";
 
     /**
      * @param aspect an aspect of the machine onboarding
@@ -662,7 +664,7 @@ public final class ConfigCommand implements Callable<Integer> {
                 return showText(locale, CHANGE, Map.of(COMMAND, words.toString()));
             }
             words.append("<project_id>");
-            return showText(locale, CHANGE_AT, Map.of(COMMAND, words.toString(), LEVEL, "project"));
+            return showText(locale, CHANGE_AT, Map.of(COMMAND, words.toString(), LEVEL, PROJECT_NAME));
         }
 
         /**
@@ -1991,7 +1993,7 @@ public final class ConfigCommand implements Callable<Integer> {
             var project = consent.project();
             // A title that needs a project the consent does not name is no title: the wire name stands.
             return MessageCatalogue.formatIfComplete(locale, key,
-                                project != null ? Map.of("project", TerminalSanitizer.sanitizeLine(project)) : Map.of())
+                                project != null ? Map.of(PROJECT_NAME, TerminalSanitizer.sanitizeLine(project)) : Map.of())
                                 .orElseGet(() -> TerminalSanitizer.sanitizeLine(consent.kind()));
         }
 
@@ -2036,8 +2038,7 @@ public final class ConfigCommand implements Callable<Integer> {
                 // Nothing may be asked, and no option of the verb says which entry is meant: the run
                 // stops at the choice, with the entries it is among (03-dialogues.adoc#no-input).
                 printChoice(out, locale, ofTheKind, kind);
-                out.println(MessageCatalogue.format(locale, "operator.common.needs_choice",
-                                    Map.of("option", ANY_CHOICE)));
+                out.println(MessageCatalogue.format(locale, "operator.consents.needs_choice", Map.of()));
                 out.flush();
                 return StartPrompt.EXIT_NOT_FINISHED;
             }
@@ -2274,8 +2275,8 @@ public final class ConfigCommand implements Callable<Integer> {
             printChoice(out, locale, settings.documentsMode());
             if ((chosen == null || chosen.isBlank()) && noInput) {
                 // Nothing may be asked: the option that answers the choice is named (03-dialogues.adoc#no-input).
-                out.println(MessageCatalogue.format(locale, "operator.common.needs_choice",
-                                    Map.of("option", "--mode " + Stream.of(DocumentsMode.values())
+                out.println(MessageCatalogue.format(locale, NEEDS_CHOICE,
+                                    Map.of(OPTION, "--mode " + Stream.of(DocumentsMode.values())
                                                         .map(DocumentsMode::wireValue).collect(Collectors.joining("|")))));
                 out.flush();
                 return StartPrompt.EXIT_NOT_FINISHED;
@@ -2407,9 +2408,6 @@ public final class ConfigCommand implements Callable<Integer> {
         }
     }
 
-    /** What a run that may ask nothing needs where no option of its verb answers the choice. */
-    private static final String ANY_CHOICE = "a choice";
-
     /**
      * Ends a run that may ask nothing at a confirmation the line did not give.
      *
@@ -2417,7 +2415,7 @@ public final class ConfigCommand implements Callable<Integer> {
      * @return the exit code of a run that stopped at a choice
      */
     private static int needsYes(PrintWriter out, String locale) {
-        out.println(MessageCatalogue.format(locale, "operator.common.needs_choice", Map.of("option", "--yes")));
+        out.println(MessageCatalogue.format(locale, NEEDS_CHOICE, Map.of(OPTION, "--yes")));
         out.flush();
         return StartPrompt.EXIT_NOT_FINISHED;
     }

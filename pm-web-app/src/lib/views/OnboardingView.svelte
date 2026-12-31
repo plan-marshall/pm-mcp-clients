@@ -146,16 +146,33 @@
    * The label of a link, from the catalogue. A link id the catalogue does not know reads as words,
    * never as the raw id: the id is the wire's, and no wire token belongs on screen.
    *
-   * A later run's `back` is the design's *Back to the settings*, not a generic step back.
+   * A later run's `back` is the design's *Back to the settings*, not a generic step back, where it
+   * leaves the run. The way back of a screen inside the run, as the dictation methods' to the
+   * roles, stays a step back.
    *
    * @param id the link's id
    * @returns its label
    */
   function linkLabel(id: string): string {
-    if (id === 'back' && laterRunScreen) return $t('web.settings.back');
+    if (id === 'back' && laterRunScreen && leavesTheRun(id)) return $t('web.settings.back');
     const key = `onboard.link.${id}`;
     const label = $t(key);
     return label === key ? humanizeKey(id) : label;
+  }
+
+  /**
+   * Whether a link of a later run leaves the run: the state it leads to is of no step. A link that
+   * names no state it leads to is the run's own way out, as the runtime offers it.
+   *
+   * @param id the link's id
+   * @returns whether the link leads out of the aspect's run
+   */
+  function leavesTheRun(id: string): boolean {
+    const link: unknown = (onboardingState?.links ?? currentState?.links)?.[id];
+    const next = typeof link === 'object' && link !== null ? (link as { next?: unknown }).next : '';
+    if (typeof next !== 'string' || next === '') return true;
+    const step = stepOfState(next);
+    return step < 1 || step > MACHINE_STEP_COUNT;
   }
 
   /**

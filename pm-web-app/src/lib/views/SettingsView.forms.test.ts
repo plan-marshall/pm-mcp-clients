@@ -739,7 +739,7 @@ describe('the forms of the settings page', () => {
 
   describe('withdrawing a remembered consent (WR2-217, WC-027)', () => {
     it('asks in place, names the consent and where it is asked again, and withdraws nothing yet', async () => {
-      const update = vi.spyOn(apiClient, 'updateMachineSetting').mockResolvedValue(APPLIED);
+      const withdrawn = vi.spyOn(apiClient, 'withdrawConsent').mockResolvedValue(undefined);
       render(SettingsView);
       await openTab('Consents');
 
@@ -755,7 +755,7 @@ describe('the forms of the settings page', () => {
       await waitFor(() =>
         expect(within(row).getByRole('button', { name: 'Keep it' })).toHaveFocus(),
       );
-      expect(update).not.toHaveBeenCalled();
+      expect(withdrawn).not.toHaveBeenCalled();
     });
 
     it('names the project where a consent of a project is asked again', async () => {
@@ -770,7 +770,7 @@ describe('the forms of the settings page', () => {
     });
 
     it('keeps the consent with Keep it, and gives the focus back to Withdraw', async () => {
-      const update = vi.spyOn(apiClient, 'updateMachineSetting').mockResolvedValue(APPLIED);
+      const withdrawn = vi.spyOn(apiClient, 'withdrawConsent').mockResolvedValue(undefined);
       render(SettingsView);
       await openTab('Consents');
       await fireEvent.click(await screen.findByTestId('withdraw-scan_harnesses'));
@@ -780,7 +780,7 @@ describe('the forms of the settings page', () => {
       const row = screen.getByTestId('consent-row-scan_harnesses');
       expect(row).not.toHaveTextContent('Withdraw "look for harnesses"?');
       await waitFor(() => expect(screen.getByTestId('withdraw-scan_harnesses')).toHaveFocus());
-      expect(update).not.toHaveBeenCalled();
+      expect(withdrawn).not.toHaveBeenCalled();
     });
 
     it('withdraws on the second act and says so in the place of the row’s line', async () => {

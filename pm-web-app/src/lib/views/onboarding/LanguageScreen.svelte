@@ -3,7 +3,7 @@
   import { currentLocale, t } from '../../i18n';
   import LaterRunUnread from './LaterRunUnread.svelte';
   import ScreenBack from './ScreenBack.svelte';
-  import { ownActOf, ownActReasonKey, type ScreenProps } from './screens';
+  import { ownActOf, ownActReasonKey, type OfferedLink, type ScreenProps } from './screens';
   import StateHeading from './StateHeading.svelte';
 
   /**
@@ -31,12 +31,32 @@
     if (!target) return;
     // The link of a later run declares `interface` and `model`, the names its state serves the
     // recorded languages under; the first run's declares `language_interface`, `language_model`.
+    // The names the served link declares are sent: a step opened from the automatic run's result
+    // stands in a later run's state on a machine that is not set up, and a page that was loaded
+    // again there knows it from nothing else. A link that declares none is read by the run.
+    const declared = declaredFieldsOf(target);
+    const later = declared.length > 0 ? declared.includes('interface') : laterRun;
     view.onLink(
       target.id,
-      laterRun
+      later
         ? { interface: choice.interface, model: choice.model }
         : { language_interface: choice.interface, language_model: choice.model },
     );
+  }
+
+  /**
+   * @param link the link that records the languages
+   * @returns the names of the values the state declares for it (`operator.links[].params`), none
+   *   where it declares none
+   */
+  function declaredFieldsOf(link: OfferedLink): string[] {
+    const served = (view.state as { operator?: { links?: unknown } } | null)?.operator?.links;
+    if (!Array.isArray(served)) return [];
+    const entry = (served as Array<{ id?: unknown; params?: unknown }>).find(
+      (candidate) => candidate?.id === link.id,
+    );
+    const params = entry?.params;
+    return typeof params === 'object' && params !== null ? Object.keys(params) : [];
   }
 
   /** Why the record act cannot be sent, as a catalogue key. */

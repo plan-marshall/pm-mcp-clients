@@ -493,9 +493,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private static final String LATER_RUN_MARK = "@later";
     private static final String STATE_LANGUAGE_LATER = "language.choose" + LATER_RUN_MARK;
     private static final String STATE_PROVIDERS_LATER = STATE_PROVIDERS_SELECT + LATER_RUN_MARK;
-    /** The consents on the way into a later run: its own state, where its values are sent, comes after them. */
-    private static final Set<String> LATER_RUN_CONSENTS = Set.of("harness.consent" + LATER_RUN_MARK,
-            "roles.consent" + LATER_RUN_MARK);
+    /** The relation of the link a state sends its values through, as the scenario declares it. */
+    private static final String REL_SUBMIT = "submit";
     private static final String KEY_VALUE_NAME = "name";
     private static final String STORE_NAME_KEYCHAIN = "macOS Keychain";
     private static final String CONST_GITHUB_PM_PREFIX = "https://github.com/plan-marshall/";
@@ -736,6 +735,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      */
     private static final String FIXTURE_PROJECT_CONSENTS = "project_consents";
     private static final String PATH_PROJECT_CONSENTS = "facts.runtime.project_consents";
+    private static final String PATH_CONSENTS = "facts.runtime.consents";
+    private static final String SEEDED_GRANTED_AT = "2026-10-12T09:00:00Z";
     /** The word for a consent that was remembered, in a summary and in a settings change. */
     private static final String VALUE_REMEMBERED = "remembered";
     private static final String CREDENTIAL_PREFIX = "credential:";
@@ -1076,6 +1077,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private final List<Map<String, Object>> machineRememberedConsents = new ArrayList<>();
     /** The number the id of the next remembered consent is made of; never reused within a run. */
     private final AtomicLong consentSequence = new AtomicLong();
+    /** The ids the seeded fixture declares for its remembered consents: no generated id repeats one. */
+    private final Set<String> reservedConsentIds = ConcurrentHashMap.newKeySet();
     private final List<Map<String, Object>> machineCredentials = new ArrayList<>();
     private volatile boolean onboardingAuto;
 
@@ -1096,6 +1099,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private volatile boolean machineProvidersVerified;
     /** The providers the machine uses, guarded by {@code onboardingLock}. */
     private List<String> machineProviders = List.of(CONST_GITHUB);
+    /** Whether a later run chose the providers: until then the settings draw the scenario's picture. */
+    private boolean machineProvidersChosen;
 
     /** How many items of what waits one page of {@code GET /api/v1/machine/needs-operator} serves. */
     private static final int NEEDS_PAGE_SIZE = 20;
@@ -2469,7 +2474,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      * @param stateId the current state
      * @param runtime the state's runtime fixture, may be {@code null}
      */
-    private static void applyOnboardingProgress(Map<String, Object> status, @Nullable String stateId,
+    private void applyOnboardingProgress(Map<String, Object> status, @Nullable String stateId,
             @Nullable Map<String, Object> runtime) {
         var progress = onboardingProgressFor(stateId);
         var onboard = runtime != null && runtime.get(FIXTURE_ONBOARD) instanceof Map<?, ?> fixture
@@ -2496,21 +2501,23 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      * @param stateId the current state
      * @return the progress map, or {@code null} when the state belongs to no onboarding aspect
      */
-    private static @Nullable Map<String, Object> onboardingProgressFor(@Nullable String stateId) {
+    private @Nullable Map<String, Object> onboardingProgressFor(@Nullable String stateId) {
         if (stateId == null) {
             return null;
         }
         if (STATE_ONBOARD_COMPLETED.equals(stateId) || stateId.startsWith(STATE_SETTINGS_PREFIX)) {
             return progressOf(STATE_ONBOARD_COMPLETED, ONBOARDING_STEPS, true);
         }
-        if (isLaterRun(stateId)) {
-            // A later run is only possible on a machine that is set up: the state is the run's, the steps are done.
+        if (isLaterRunOfTheSettings(stateId)) {
+            // Such a run is only possible on a machine that is set up: the state is the run's, the steps are done.
             return progressOf(stateId, ONBOARDING_STEPS, true);
         }
         if (STATE_ONBOARD_SUMMARY.equals(stateId)) {
             return progressOf(stateId, ONBOARDING_STEPS, false);
         }
-        var aspect = MachineOnboardingState.aspectOf(stateId);
+        // A change opened from the automatic run's result stands in its aspect's step of a setup that
+        // is not over: the result is accepted with `done` only.
+        var aspect = MachineOnboardingState.aspectOf(servedStateId(stateId));
         return aspect == null ? null : progressOf(stateId, aspect.stepBefore(), false);
     }
 
@@ -2534,11 +2541,22 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     }
 
     /**
+     * A later run sends its values from the state whose representation declares a link of the
+     * relation {@code submit}. A state on the way there, as a consent, declares none, so a new one
+     * needs no entry here.
+     *
      * @param stateId a state as the scenario keys it, may be {@code null}
      * @return whether the state is the one a later run sends its values from
      */
-    private static boolean isLaterRunSubmit(@Nullable String stateId) {
-        return isLaterRun(stateId) && !LATER_RUN_CONSENTS.contains(stateId);
+    private boolean isLaterRunSubmit(@Nullable String stateId) {
+        if (stateId == null || !isLaterRun(stateId)) {
+            return false;
+        }
+        var state = currentScenario.get().state(stateId);
+        return state != null && state.representation() instanceof Map<?, ?> representation
+                && representation.get(KEY_LINKS) instanceof List<?> links
+                && links.stream().anyMatch(link -> link instanceof Map<?, ?> declared
+                        && REL_SUBMIT.equals(declared.get("rel")));
     }
 
     private static Map<String, Object> progressOf(String stateId, int step, boolean completed) {
@@ -2550,13 +2568,23 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      * @param runtime the state's runtime fixture, may be {@code null}
      * @return whether the machine's onboarding has completed in this state
      */
-    private static boolean machineOnboardedFor(@Nullable String stateId,
+    private boolean machineOnboardedFor(@Nullable String stateId,
             @Nullable Map<String, Object> runtime) {
         if (runtime != null && runtime.get(FIELD_ONBOARDED) instanceof Boolean onboarded) {
             return onboarded;
         }
         return stateId != null && (STATE_ONBOARD_COMPLETED.equals(stateId)
-                || stateId.startsWith(STATE_SETTINGS_PREFIX) || isLaterRun(stateId));
+                || stateId.startsWith(STATE_SETTINGS_PREFIX) || isLaterRunOfTheSettings(stateId));
+    }
+
+    /**
+     * @param stateId a state as the scenario keys it, may be {@code null}
+     * @return whether the state belongs to a later run on a machine that is set up: one opened from
+     *         the settings. A change opened from the automatic run's result stands in the same states
+     *         before {@code done} accepted that result, so the machine is not set up there
+     */
+    private boolean isLaterRunOfTheSettings(@Nullable String stateId) {
+        return isLaterRun(stateId) && !onboardingChangeFromResult;
     }
 
     /**
@@ -3883,7 +3911,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                     && ("choose".equals(linkName) || LINK_SET.equals(linkName))) {
                 recordHarnessChoice(answerBody);
             }
-            recordAspectAnswer(activeStateId, linkName, answerBody);
+            recordAspectAnswer(activeStateId, linkName, answerBody, channelOf(isWeb));
             transitionTo(onboardingTarget(activeStateId, linkName,
                     pastTokenState(activeStateId, linkName, answerBody, target)));
             var entered = this.currentStateId.get();
@@ -4046,16 +4074,14 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         var verb = currentPairingVerb;
         currentPairingVerb = PairedDeviceResource.DEFAULT_PAIRED_BY;
         pairingVerbAsked = false;
-        var label = "Mock Browser";
+        String label;
         synchronized (devicesLock) {
-            boolean found = false;
-            for (var d : pairedDevices) {
-                if (KEY_MOCK_DEVICE_1.equals(d.deviceId())) {
-                    found = true;
-                    break;
-                }
-            }
-            if (!found) {
+            // A device that paired before keeps the label it was given since: the answer and the event
+            // name the recorded one.
+            var paired = pairedDevices.stream()
+                    .filter(device -> KEY_MOCK_DEVICE_1.equals(device.deviceId())).findFirst();
+            label = paired.map(PairedDevice::label).orElse("Mock Browser");
+            if (paired.isEmpty()) {
                 pairedDevices.add(new PairedDevice(KEY_MOCK_DEVICE_1, label, KEY_LOOPBACK, Instant.now(), Instant.now()));
             }
             // One device stands for every browser that pairs with the mock. Once a code of open made it
@@ -5170,6 +5196,37 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     }
 
     /**
+     * Refuses the remembered consents of a runtime fixture that cannot be seeded: a record that cannot
+     * be read, a consent of a project whose kind the contract does not know, and an id two records
+     * name, because a withdrawal is addressed to one record by its id.
+     *
+     * @param fixture the merged runtime fixture
+     */
+    private static void validateConsentFixtures(Map<String, Object> fixture) {
+        var ids = new HashSet<String>();
+        for (var consent : fixtureObjects(fixture, FIXTURE_CONSENTS)) {
+            readFixture(() -> ConsentRecord.fromMap(consent), PATH_CONSENTS);
+            refuseRepeatedConsentId(consent, ids, PATH_CONSENTS);
+        }
+        for (var consent : fixtureObjects(fixture, FIXTURE_PROJECT_CONSENTS)) {
+            // Read here as it is seeded later, so a kind it cannot seed refuses the scenario before the switch.
+            var declared = readFixture(() -> ConsentRecord.fromMap(consent), PATH_PROJECT_CONSENTS);
+            if (declared.knownKind() == null) {
+                throw new IllegalStateException("Malformed " + PATH_PROJECT_CONSENTS + ": no consent kind "
+                        + declared.kind());
+            }
+            refuseRepeatedConsentId(consent, ids, PATH_PROJECT_CONSENTS);
+        }
+    }
+
+    private static void refuseRepeatedConsentId(Map<String, Object> consent, Set<String> ids, String path) {
+        var id = JsonTree.string(consent, KEY_CONSENT_ID);
+        if (id != null && !ids.add(id)) {
+            throw new IllegalStateException("Malformed " + path + ": two consents name the id " + id);
+        }
+    }
+
+    /**
      * Refuses one runtime fixture's malformed members, so a jump can be validated before it seeds
      * the engine.
      *
@@ -5189,17 +5246,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         for (var report : fixtureObjects(fixture, FIXTURE_REPORTS)) {
             readFixture(() -> ReportItem.fromMap(report), "facts.runtime.reports");
         }
-        for (var consent : fixtureObjects(fixture, FIXTURE_CONSENTS)) {
-            readFixture(() -> ConsentRecord.fromMap(consent), "facts.runtime.consents");
-        }
-        for (var consent : fixtureObjects(fixture, FIXTURE_PROJECT_CONSENTS)) {
-            // Read here as it is seeded later, so a kind it cannot seed refuses the scenario before the switch.
-            var declared = readFixture(() -> ConsentRecord.fromMap(consent), PATH_PROJECT_CONSENTS);
-            if (declared.knownKind() == null) {
-                throw new IllegalStateException("Malformed " + PATH_PROJECT_CONSENTS + ": no consent kind "
-                        + declared.kind());
-            }
-        }
+        validateConsentFixtures(fixture);
         for (var report : fixtureObjects(fixture, FIXTURE_COMPLETION_REPORTS)) {
             readFixture(() -> PlanCompletionReport.fromMap(report), PATH_COMPLETION_REPORTS);
         }
@@ -11083,6 +11130,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             machineCredentialStore = "os";
             machineProvidersVerified = false;
             machineProviders = List.of(CONST_GITHUB);
+            machineProvidersChosen = false;
             machineHarnesses.clear();
             machineHarnessDefault = null;
             onboardingAuto = false;
@@ -11101,10 +11149,12 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             machineCleanupDurations.put(KEY_REMIND_AFTER_DAYS, 3);
             machineRememberedConsents.clear();
             var fixture = startRuntimeFixture();
+            reservedConsentIds.clear();
+            declaredConsentIds(fixture).forEach(reservedConsentIds::add);
             if (fixture != null && fixture.containsKey(FIXTURE_CONSENTS)) {
                 // A state that declares its remembered consents says all of them, also one of a kind
                 // this contract does not know, which the clients list by its wire name. Each gets the
-                // id its withdrawal is addressed to, where the fixture names none.
+                // id its withdrawal is addressed to, where the fixture names none: one no record declares.
                 for (var declared : fixtureObjects(fixture, FIXTURE_CONSENTS)) {
                     var consent = new LinkedHashMap<>(declared);
                     consent.computeIfAbsent(KEY_CONSENT_ID, _ -> nextConsentId());
@@ -11112,7 +11162,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 }
             } else {
                 machineRememberedConsents.add(rememberedConsent(ConsentKind.SCAN_HARNESSES.wireValue(),
-                        KEY_TERMINAL, "2026-10-12T09:00:00Z"));
+                        KEY_TERMINAL, SEEDED_GRANTED_AT));
                 machineRememberedConsents.add(rememberedConsent(ConsentKind.PROBE_HARNESS_LOGIN.wireValue(),
                         "Firefox", "2026-10-12T09:12:00Z"));
             }
@@ -11120,9 +11170,9 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 machineRememberedConsents.add(seededConsent(seeded));
             }
             machineCredentials.clear();
-            machineCredentials.add(acceptingKinds(credential(CONST_GITHUB, "GitHub", "fine-grained", 9, false),
+            machineCredentials.add(acceptingKinds(credential(CONST_GITHUB, PROVIDER_NAME_GITHUB, "fine-grained", 9, false),
                     List.of("fine-grained", "classic")));
-            machineCredentials.add(acceptingKinds(credential("sonar", "SonarCloud", "user token", null, false),
+            machineCredentials.add(acceptingKinds(credential(CONST_SONAR, PROVIDER_NAME_SONAR, "user token", null, false),
                     List.of("user token")));
         }
     }
@@ -11169,7 +11219,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
 
     private void rememberConsent(ConsentKind kind, @Nullable String provider, String channel) {
         synchronized (onboardingLock) {
-            machineRememberedConsents.removeIf(consent -> kind.wireValue().equals(consent.get("kind")));
+            machineRememberedConsents.removeIf(consent -> kind.wireValue().equals(consent.get(KEY_KIND)));
             var consent = rememberedConsent(kind.wireValue(), channel, Instant.now().toString());
             if (provider != null) {
                 consent.put(KEY_PROVIDER, provider);
@@ -11218,9 +11268,30 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         return true;
     }
 
-    /** @return an id no other remembered consent of this run carries */
+    /** @return an id no other remembered consent of this run carries, also none the scenario's fixture declares */
     private String nextConsentId() {
-        return "con-%06d".formatted(consentSequence.incrementAndGet());
+        String id;
+        do {
+            id = "con-%06d".formatted(consentSequence.incrementAndGet());
+        } while (reservedConsentIds.contains(id));
+        return id;
+    }
+
+    /**
+     * @param fixture the runtime fixture the consents are seeded from, may be {@code null}
+     * @return the ids its remembered consents declare, which no generated id may repeat
+     */
+    private static List<String> declaredConsentIds(@Nullable Map<String, Object> fixture) {
+        var ids = new ArrayList<String>();
+        for (var member : List.of(FIXTURE_CONSENTS, FIXTURE_PROJECT_CONSENTS)) {
+            for (var consent : fixtureObjects(fixture, member)) {
+                var id = JsonTree.string(consent, KEY_CONSENT_ID);
+                if (id != null) {
+                    ids.add(id);
+                }
+            }
+        }
+        return ids;
     }
 
     /**
@@ -11248,13 +11319,20 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      * @return the record the settings serve for it
      */
     private Map<String, Object> seededConsent(Map<String, Object> seeded) {
-        var kind = ConsentKind.fromWire(JsonTree.string(seeded, KEY_KIND));
+        var named = JsonTree.string(seeded, KEY_KIND);
+        var kind = named == null ? null : ConsentKind.fromWire(named);
         if (kind == null) {
-            throw new IllegalStateException(PATH_PROJECT_CONSENTS + " names no consent kind: " + seeded.get(KEY_KIND));
+            throw new IllegalStateException(PATH_PROJECT_CONSENTS + " names no consent kind: " + named);
         }
-        var consent = rememberedConsent(kind.wireValue(),
-                Objects.requireNonNullElse(JsonTree.string(seeded, KEY_CHANNEL), KEY_TERMINAL),
-                Objects.requireNonNullElse(JsonTree.string(seeded, KEY_GRANTED_AT), "2026-10-12T09:00:00Z"));
+        var channel = JsonTree.string(seeded, KEY_CHANNEL);
+        var grantedAt = JsonTree.string(seeded, KEY_GRANTED_AT);
+        var consent = rememberedConsent(kind.wireValue(), channel == null ? KEY_TERMINAL : channel,
+                grantedAt == null ? SEEDED_GRANTED_AT : grantedAt);
+        var declaredId = JsonTree.string(seeded, KEY_CONSENT_ID);
+        if (declaredId != null) {
+            // The id the fixture names is the record's: the validation refused one named twice.
+            consent.put(KEY_CONSENT_ID, declaredId);
+        }
         for (var member : List.of(KEY_PROJECT, KEY_SCRIPT_COUNT)) {
             if (seeded.get(member) != null) {
                 consent.put(member, seeded.get(member));
@@ -11601,7 +11679,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             if (previousState.startsWith("language.")) {
                 recordInterfaceLanguage(body, previousState, linkName);
             }
-            recordStepAnswer(previousState, linkName, body);
+            recordStepAnswer(previousState, linkName, body, channelOf(isWeb));
             transitionTo(onboardingTarget(previousState, linkName,
                     pastTokenState(previousState, linkName, body, scenarioNext)));
             newState = currentStateId.get();
@@ -11831,12 +11909,12 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      * @param body     the step's request body
      */
     private void recordStepAnswer(@Nullable String state, @Nullable String linkName,
-            Map<String, Object> body) {
+            Map<String, Object> body, String channel) {
         if (state == null) {
             return;
         }
         if (isLaterRunSubmit(state) || state.startsWith("settings.verify-providers")) {
-            recordAspectAnswer(state, linkName, body);
+            recordAspectAnswer(state, linkName, body, channel);
         }
         if (state.startsWith("harness.") && ("choose".equals(linkName) || LINK_SET.equals(linkName))) {
             recordHarnessChoice(body);
@@ -11851,8 +11929,10 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      * @param state    the reconfigure state the step left
      * @param linkName the link the step took
      * @param body     the step's request body
+     * @param channel  the channel of the client that took the step
      */
-    private void recordAspectAnswer(String state, @Nullable String linkName, Map<String, Object> body) {
+    private void recordAspectAnswer(String state, @Nullable String linkName, Map<String, Object> body,
+            String channel) {
         if (state.startsWith("settings.verify-providers")) {
             if ("yes".equals(linkName) || LINK_SET.equals(linkName) || linkName == null) {
                 machineProvidersVerified = providerCheckSucceeds(state);
@@ -11874,7 +11954,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             return;
         }
         if (STATE_PROVIDERS_LATER.equals(state)) {
-            recordProviders(body);
+            recordProviders(body, channel);
             var verify = Boolean.parseBoolean(JsonTree.string(body, KEY_VERIFY));
             machineProvidersVerified = verify && providerCheckSucceeds(state);
         }
@@ -11885,11 +11965,13 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      * entries are ids or rows that name one ({@code provider}). A body without the list keeps what is
      * recorded. The providers are an aspect of the settings snapshot: a
      * list that differs from the recorded one moves its revision, as a recorded language does, so a
-     * stale settings write is refused with 409.
+     * stale settings write is refused with 409, and is announced as a changed setting of the machine,
+     * so a settings view open in another client reads the aspect again.
      *
-     * @param body the step's request body
+     * @param body    the step's request body
+     * @param channel the channel of the client that took the step
      */
-    private void recordProviders(Map<String, Object> body) {
+    private void recordProviders(Map<String, Object> body, String channel) {
         if (!(body.get(KEY_PROVIDERS) instanceof List<?> chosen)) {
             return;
         }
@@ -11905,7 +11987,9 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             var recorded = List.copyOf(ids);
             if (!recorded.equals(machineProviders)) {
                 machineProviders = recorded;
+                machineProvidersChosen = true;
                 machineSettingsRevision++;
+                broadcastMachineSetting(KEY_PROVIDERS, channel);
             }
         }
     }
@@ -12217,10 +12301,12 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      */
     private Map<String, Object> providersAspect() {
         List<String> recorded;
+        boolean chosen;
         synchronized (onboardingLock) {
             recorded = machineProviders;
+            chosen = machineProvidersChosen;
         }
-        if (recorded.equals(List.of(CONST_GITHUB))) {
+        if (!chosen) {
             return withValues(aspectSummary(OnboardingAspect.PROVIDERS, "GitHub (gh); SonarCloud not available",
                     CONST_GITHUB),
                     Map.of(KEY_PROVIDERS, List.of(providerValue(CONST_GITHUB, PROVIDER_NAME_GITHUB, "gh", true),
@@ -12339,7 +12425,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                         machineSettingsRevision, currentMachineValue(update.key())).toMap());
                 return;
             }
-            if (!applyMachineSetting(update.key(), update.value())) {
+            if (!applyMachineSetting(update.key(), update.value(), channelOf(isWeb))) {
                 // A value the setting cannot read is refused, so a caller never sees "saved" for a
                 // record none of whose figures took effect.
                 response.json(400, Map.of(KEY_ERROR, ERR_INVALID_ARGUMENTS,
@@ -12355,10 +12441,11 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     /**
      * @param key the setting key
      * @param value its new value, or {@code null} where the change carries none
+     * @param channel the channel of the client that sent the change
      * @return whether the setting could read the value; a cleanup record that cannot be read is
      *     reported so the caller is not told it was saved
      */
-    private boolean applyMachineSetting(String key, @Nullable String value) {
+    private boolean applyMachineSetting(String key, @Nullable String value, String channel) {
         if (KEY_DOCUMENTS_MODE.equals(key) && value != null) {
             applyDocumentsMode(value);
         } else if (KEY_LANGUAGE_INTERFACE.equals(key) && isSupportedLanguage(value)) {
@@ -12371,8 +12458,30 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             applyPlanDefaults(value);
         } else if (key.startsWith(CREDENTIAL_PREFIX)) {
             applyCredentialRotation(key, value);
+        } else if (key.startsWith(CONSENT_PREFIX)) {
+            applyConsentGrant(key, value, channel);
         }
         return true;
+    }
+
+    /**
+     * Remembers the consent a setting grants ({@code consent:<kind>} with the value {@code true}, as
+     * the terminal sends it for {@code check_updates}). Any other value and a kind the contract does
+     * not know change nothing: a consent is withdrawn by its id only, never by this route. The record
+     * of the kind that names no project is replaced; one given for a project stays.
+     *
+     * @param key     the setting key
+     * @param value   the value sent with it
+     * @param channel the channel of the client that granted it
+     */
+    private void applyConsentGrant(String key, @Nullable String value, String channel) {
+        var kind = ConsentKind.fromWire(key.substring(CONSENT_PREFIX.length()));
+        if (kind == null || !Boolean.TRUE.toString().equals(value)) {
+            return;
+        }
+        machineRememberedConsents.removeIf(consent -> kind.wireValue().equals(consent.get(KEY_KIND))
+                && consent.get(KEY_PROJECT) == null);
+        machineRememberedConsents.add(rememberedConsent(kind.wireValue(), channel, Instant.now().toString()));
     }
 
     private void applyCredentialRotation(String key, @Nullable String value) {

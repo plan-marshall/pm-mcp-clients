@@ -342,7 +342,28 @@ class ConsentWithdrawTest {
         var text = out.toString();
         assertAll(
                             () -> assertEquals(StartPrompt.EXIT_NOT_FINISHED, code, text + err),
-                            () -> assertTrue(text.contains("Needs a choice: a choice"), text),
+                            () -> assertTrue(text.contains("Needs a choice: which of these consents to withdraw"), text),
+                            () -> assertTrue(acts.isEmpty(), acts.toString()));
+    }
+
+    @Test
+    @DisplayName("German names the choice a run under --no-input stopped at in German, without an English word")
+    void germanNamesTheChoiceUnderNoInput() throws Exception {
+        fixture(PROJECT_SETTINGS, 200, WITHDRAWN);
+        var german = new HashMap<>(fixture.environment());
+        german.put("LANG", "de_DE.UTF-8");
+        german.put("LC_ALL", "de_DE.UTF-8");
+        var context = new OperatorContext(german, tempDir, true, ClientEnvironment.capture(german),
+                            () -> new DumbTerminal(new ByteArrayInputStream(new byte[0]), new ByteArrayOutputStream()), null);
+
+        int code = PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), CONFIG, CONSENTS, WITHDRAW,
+                            INSPECT_CHECKOUT, "--no-input", "--yes");
+
+        var text = out.toString();
+        assertAll(
+                            () -> assertEquals(StartPrompt.EXIT_NOT_FINISHED, code, text + err),
+                            () -> assertTrue(text.contains("Braucht eine Wahl: welche dieser Zustimmungen du zur\u00fccknimmst"), text),
+                            () -> assertFalse(text.contains("a choice"), text),
                             () -> assertTrue(acts.isEmpty(), acts.toString()));
     }
 

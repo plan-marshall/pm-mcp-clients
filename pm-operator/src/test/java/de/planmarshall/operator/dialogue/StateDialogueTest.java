@@ -27,6 +27,8 @@ import java.io.PrintWriter;
 import java.io.StringReader;
 import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -37,15 +39,19 @@ import java.util.stream.Stream;
 import org.jline.reader.LineReaderBuilder;
 import org.jline.terminal.impl.DumbTerminal;
 
+import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.onboarding.OnboardingAspect;
 import de.planmarshall.api.resource.ApiErrorCode;
+import de.planmarshall.api.testsupport.RuntimeFixture;
 import de.planmarshall.operator.AsciiOutput;
+import de.planmarshall.operator.OperatorContext;
 import de.planmarshall.operator.OperatorRefusedException;
 import de.planmarshall.operator.StartPrompt;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -1056,6 +1062,48 @@ class StateDialogueTest {
                             () -> assertTrue(output.contains("b) Back"), output),
                             () -> assertEquals("Language \u00b7 Change the languages again",
                                                 dialogue(new FakeSource(frame).later(), "", new StringWriter()).stepLine(frame)));
+    }
+
+    @ParameterizedTest(name = "{0} draws {3}")
+    @CsvSource(delimiter = ';', value = {
+            "change:language;language.choose;set;Change the languages again",
+            "change:store;store.choose;set;Change the credential store again",
+            "change:defaults;defaults.review;back;Change how plans run"})
+    @DisplayName("a change opened from the automatic run's result draws the later run's title until the run returns from it")
+    void aChangeOfTheResultDrawsTheLaterTitle(String change, String entered, String leaving, String title,
+                        @TempDir Path home) throws Exception {
+        var states = Map.of(change, entered, leaving, "auto.result");
+        try (var fixture = RuntimeFixture.create()) {
+            var self = ProcessHandle.current();
+            Files.createDirectories(fixture.paths().stateDir());
+            Files.writeString(fixture.paths().runtimeRecord(), "{\"pid\":" + self.pid()
+                                + ",\"start_instant\":\"" + self.info().startInstant().orElseThrow() + "\"}");
+            fixture.start((request, response) -> {
+                var body = request.bodyText().isBlank() ? null : JsonTree.asObject(JsonTree.parse(request.bodyText()));
+                var state = body == null ? "auto.result" : states.get(JsonTree.string(body, "link"));
+                response.json(200, ("{\"state\":\"%1$s\",\"operator\":{\"state\":{\"state_id\":\"%1$s\","
+                                    + "\"kind\":\"operator_wait\"},\"facts\":{},\"links\":[]}}").formatted(state));
+            });
+            var context = new OperatorContext(fixture.environment(), home, true);
+            var source = new OnboardingSource(context.runtime(true), context.gate());
+            var dialogue = dialogue(source, "", new StringWriter());
+
+            var result = source.fetch();
+            var atTheResult = source.laterRun();
+            var changed = source.choose(change);
+            var inTheChange = source.laterRun();
+            var shown = dialogue.title(changed);
+            var returned = source.choose(leaving);
+
+            assertAll(
+                                () -> assertEquals("auto.result", result.stateId()),
+                                () -> assertFalse(atTheResult, "the result itself is of the first run"),
+                                () -> assertEquals(entered, changed.stateId()),
+                                () -> assertTrue(inTheChange),
+                                () -> assertEquals(title, shown),
+                                () -> assertEquals("auto.result", returned.stateId()),
+                                () -> assertFalse(source.laterRun(), "the run returned from the change"));
+        }
     }
 
     @Test

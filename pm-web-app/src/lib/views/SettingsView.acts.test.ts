@@ -343,13 +343,13 @@ describe('what an act of the settings page touches (PLAN-UI3-27)', () => {
       await fireEvent.keyDown(input, { key: 'Escape' });
 
       // The name is on its way: the field stays, so the row does not show the old name as kept.
-      expect(screen.queryByTestId('rename-input-dev-2')).toBeInTheDocument();
+      expect(screen.getByTestId('rename-input-dev-2')).toBeInTheDocument();
       const cancel = within(screen.getByTestId('device-row-dev-2')).getByRole('button', {
         name: 'Cancel',
       });
       expect(cancel).toBeDisabled();
       await fireEvent.click(cancel);
-      expect(screen.queryByTestId('rename-input-dev-2')).toBeInTheDocument();
+      expect(screen.getByTestId('rename-input-dev-2')).toBeInTheDocument();
       held.answer('iPad Oliver');
       await waitFor(() => expect(screen.queryByTestId('rename-input-dev-2')).toBeNull());
       expect(screen.getByTestId('device-row-dev-2')).toHaveTextContent('iPad Oliver');

@@ -37,10 +37,23 @@ public final class OnboardingSource implements StateDialogue.Source {
     /** The path a chosen link is sent to. */
     public static final String STEP_PATH = "/api/v1/onboarding/step";
 
+    /** The state the automatic run ends in: its {@code change:<aspect>} links run one aspect again. */
+    private static final String RESULT_STATE = "auto.result";
+    private static final String CHANGE_PREFIX = "change:";
+    private static final String SETTINGS_PREFIX = "settings.";
+
     private final RuntimeClient runtime;
     private final OperatorGate gate;
     private final List<OnboardingAspect> aspects;
     private final int totalSteps;
+    private String lastStateId = "";
+    /**
+     * Whether the run stands in an aspect it entered by a {@code change:<aspect>} link of the
+     * automatic run's result. The engine has no state of such a run's own: it stands in the states of
+     * the first run, and their ids do not say it, so the source keeps it from the link that entered
+     * the aspect until the runtime reports the result again or a state outside the steps.
+     */
+    private boolean changing;
 
     /**
      * @param runtime the runtime client
@@ -90,7 +103,12 @@ public final class OnboardingSource implements StateDialogue.Source {
         if (response.status() != 200) {
             throw new IOException("the onboarding state answered HTTP " + response.status());
         }
-        return StateDialogue.fromJson(response.bodyText(), totalSteps, false);
+        return noted(StateDialogue.fromJson(response.bodyText(), totalSteps, false));
+    }
+
+    @Override
+    public boolean laterRun() {
+        return changing;
     }
 
     @Override
@@ -101,6 +119,7 @@ public final class OnboardingSource implements StateDialogue.Source {
     @Override
     public StateDialogue.Frame choose(String linkId, Map<String, Object> values) throws IOException {
         gate.verifyAct();
+        var entersChange = RESULT_STATE.equals(lastStateId) && linkId.startsWith(CHANGE_PREFIX);
         var body = new LinkedHashMap<String, Object>();
         body.putAll(values);
         // A typed value named link never overwrites the link id the state is answering.
@@ -110,6 +129,25 @@ public final class OnboardingSource implements StateDialogue.Source {
         if (response.status() != 200) {
             throw new OperatorRefusedException("onboard", response);
         }
-        return StateDialogue.fromJson(response.bodyText(), totalSteps, false);
+        if (entersChange) {
+            changing = true;
+        }
+        return noted(StateDialogue.fromJson(response.bodyText(), totalSteps, false));
+    }
+
+    /**
+     * Keeps the state the runtime reported, and ends a change of the result where the run returned
+     * from it: to the result, to the settings, or to the end of the setup.
+     *
+     * @param frame the state the runtime reported
+     * @return the same state
+     */
+    private StateDialogue.Frame noted(StateDialogue.Frame frame) {
+        lastStateId = frame.stateId();
+        if (changing && (RESULT_STATE.equals(lastStateId) || lastStateId.startsWith(SETTINGS_PREFIX)
+                            || frame.isFinal())) {
+            changing = false;
+        }
+        return frame;
     }
 }
