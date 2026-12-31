@@ -345,10 +345,11 @@ class ConfigNoInputTest {
     }
 
     @Test
-    @DisplayName("a consent state of a verb without --consent names the verb, which asks for it, and no option the verb refuses")
-    void consentStateOfAVerbWithoutConsentOptionNamesTheVerb() throws Exception {
+    @DisplayName("a consent state of config credentials names --consent with the kind: every aspect verb takes it")
+    void consentStateOfConfigCredentialsNamesConsent() throws Exception {
         var state = "settings." + Generators.letterStrings(4, 10).next();
-        consentStateAfterTheStep("credentials", state, Generators.letterStrings(4, 10).next());
+        var kind = Generators.letterStrings(4, 10).next();
+        consentStateAfterTheStep("credentials", state, kind);
         var verb = PmOperator.rootCommandLine(context(""), new PrintWriter(out), new PrintWriter(err))
                             .getSubcommands().get("config").getSubcommands().get("credentials").getCommandSpec();
 
@@ -358,7 +359,7 @@ class ConfigNoInputTest {
         assertAll(
                             () -> assertEquals(3, code, text() + err),
                             () -> assertTrue(says("Stopped at " + state), text()),
-                            () -> assertEquals(List.of("Needs a choice: pm-operator config credentials"), needs(), text()),
+                            () -> assertEquals(List.of("Needs a choice: --consent " + kind), needs(), text()),
                             () -> assertEquals(List.of(), needs().stream().flatMap(line -> Stream.of(line.split("[ |]")))
                                                 .filter(word -> word.startsWith("--") && verb.findOption(word) == null)
                                                 .toList(), "named, and not an option of config credentials"),
