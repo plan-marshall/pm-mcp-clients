@@ -112,7 +112,7 @@ describe('WorkControlPanel component', () => {
     const menu = await openOverflow();
     expect(within(menu).getByTestId('action-settings')).toBeInTheDocument();
     expect(within(menu).getByTestId('action-settings')).toHaveTextContent('Plan settings');
-    expect(within(menu).getByTestId('action-cancel')).toBeInTheDocument();
+    expect(within(menu).getByTestId('action-cancel')).toHaveTextContent('End the plan…');
   });
 
   it('applies the pause the dialogue asked for and tells the view', async () => {
@@ -136,7 +136,11 @@ describe('WorkControlPanel component', () => {
     render(WorkControlPanel, { props: { subjectId: 'fix-relay', subjectKind: 'plan' } });
 
     await fireEvent.click(await screen.findByTestId('action-pause'));
-    expect(await screen.findByRole('dialog', { name: 'Pause fix-relay?' })).toBeInTheDocument();
+    const pauseDialog = await screen.findByRole('dialog', { name: 'Pause fix-relay?' });
+    expect(pauseDialog).toBeInTheDocument();
+    expect(pauseDialog).toHaveTextContent('the task finishes; nothing new starts');
+    expect(pauseDialog).toHaveTextContent('what runs is withdrawn; it runs again when the plan starts');
+    expect(pauseDialog).toHaveTextContent('the phase runs to its end');
     await fireEvent.click(screen.getByLabelText('After the current phase'));
     await fireEvent.click(screen.getByTestId('pause-confirm'));
 
@@ -159,7 +163,7 @@ describe('WorkControlPanel component', () => {
     await openOverflow();
     await fireEvent.click(screen.getByTestId('action-cancel'));
     expect(
-      await screen.findByRole('dialog', { name: 'Cancel fix-relay?' }),
+      await screen.findByRole('dialog', { name: 'End fix-relay?' }),
     ).toBeInTheDocument();
     expect(screen.getByTestId('confirm-dialog-confirm')).toHaveAttribute('aria-disabled', 'true');
     expect(
@@ -456,10 +460,9 @@ describe('WorkControlPanel component', () => {
 
     render(WorkControlPanel, { props: { subjectId: 'fix-relay', subjectKind: 'plan' } });
 
-    // The load opens the hold once; the operator closes it.
-    await screen.findByTestId('hold-modal');
-    await fireEvent.click(screen.getByTestId('hold-close-button'));
-    await waitFor(() => expect(screen.queryByTestId('hold-modal')).not.toBeInTheDocument());
+    // The hold is listed, never opened on its own.
+    expect(await screen.findByTestId('control-hold-H-0001')).toBeInTheDocument();
+    expect(screen.queryByTestId('hold-modal')).not.toBeInTheDocument();
 
     // Act: the fresh read fails, so the dialogue would show a hold nobody confirmed any more.
     await fireEvent.click(await screen.findByTestId('action-resolve_hold'));
@@ -658,9 +661,7 @@ describe('WorkControlPanel component', () => {
     const apply = vi.spyOn(apiClient, 'applyPlanAction').mockResolvedValue(running);
     render(WorkControlPanel, { props: { subjectId: 'fix-relay', subjectKind: 'plan' } });
 
-    // The modal opens with the load; close it so only the act can open it again.
-    await fireEvent.click(await screen.findByTestId('hold-close-button'));
-    await waitFor(() => expect(screen.queryByTestId('hold-modal')).not.toBeInTheDocument());
+    expect(await screen.findByTestId('control-hold-H-0001')).toBeInTheDocument();
 
     await fireEvent.click(await screen.findByTestId('action-resolve_hold'));
 
@@ -1136,7 +1137,10 @@ describe('WorkControlPanel component', () => {
       attempts: 3,
       acts: ['retry', 'end_plan'],
     };
-    vi.spyOn(apiClient, 'getPlanHolds').mockResolvedValueOnce([hold]).mockResolvedValue([]);
+    vi.spyOn(apiClient, 'getPlanHolds')
+      .mockResolvedValueOnce([hold])
+      .mockResolvedValueOnce([hold])
+      .mockResolvedValue([]);
     vi.spyOn(apiClient, 'resolveHold').mockResolvedValue({
       hold_id: 'H-0001',
       released: true,
@@ -1145,12 +1149,63 @@ describe('WorkControlPanel component', () => {
 
     render(WorkControlPanel, { props: { subjectId: 'fix-relay', subjectKind: 'plan' } });
 
+    expect(await screen.findByTestId('control-hold-H-0001')).toBeInTheDocument();
+    expect(screen.queryByTestId('hold-modal')).not.toBeInTheDocument();
+    await fireEvent.click(screen.getByTestId('open-hold-H-0001'));
     expect(await screen.findByTestId('hold-modal')).toBeInTheDocument();
     await fireEvent.click(screen.getByTestId('hold-act-retry'));
 
     await waitFor(() => {
       expect(apiClient.resolveHold).toHaveBeenCalledWith('fix-relay', 'H-0001', 'retry', undefined);
     });
+  });
+
+  it('lists every hold with its cause, since when and what it awaits, and opens no dialogue on its own (WR2-121, WR2-122, WR2-123, WR2-142)', async () => {
+    const holds = [
+      {
+        hold_id: 'H-0001',
+        subject_id: 'fix-relay',
+        subject_kind: 'plan',
+        kind: 'overdue',
+        cause: 'the checks of #214 wait too long',
+        since: '2026-12-30T10:00:00Z',
+        attempts: 0,
+        acts: ['observe_now', 'cancel_run', 'end_plan'],
+        awaited: {
+          kind: 'wait',
+          id: 'CI #214',
+          since: '2026-12-30T09:00:00Z',
+          duration: 900,
+          last_change: '2026-12-30T10:00:00Z',
+        },
+      },
+      {
+        hold_id: 'H-0002',
+        subject_id: 'fix-relay',
+        subject_kind: 'plan',
+        kind: 'condition',
+        cause: 'the plan reads cui-http, which this project may not read',
+        attempts: 1,
+        acts: ['retry', 'end_plan'],
+      },
+    ];
+    vi.spyOn(apiClient, 'getPlanHolds').mockResolvedValue(holds as never);
+    render(WorkControlPanel, { props: { subjectId: 'fix-relay', subjectKind: 'plan' } });
+
+    const list = await screen.findByTestId('control-holds');
+    expect(list).toContainElement(screen.getByTestId('control-hold-H-0001'));
+    expect(list).toContainElement(screen.getByTestId('control-hold-H-0002'));
+    expect(screen.getByTestId('control-hold-H-0001')).toHaveTextContent(
+      'the checks of #214 wait too long',
+    );
+    expect(screen.getByTestId('hold-awaited-H-0001')).toHaveTextContent('Awaits: wait CI #214');
+    expect(screen.getByTestId('open-hold-H-0001')).toHaveTextContent('Unblock');
+    expect(screen.queryByTestId('hold-modal')).not.toBeInTheDocument();
+
+    await fireEvent.click(screen.getByTestId('open-hold-H-0002'));
+    expect(await screen.findByTestId('hold-modal')).toHaveTextContent(
+      'the plan reads cui-http, which this project may not read',
+    );
   });
 
   describe('the chat act', () => {

@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { t, currentLocale } from '../i18n';
-  import { formatTime } from '../display/format';
+  import { hasMessage, t, currentLocale } from '../i18n';
+  import { formatDuration, formatTime } from '../display/format';
   import type { HoldRecord, HoldResolutionResult } from '../api/client';
   import Dialog from './Dialog.svelte';
   import ConfirmDialog from './ConfirmDialog.svelte';
@@ -27,18 +27,35 @@
   const ACT_KEYS: Record<string, string> = {
     retry: 'control.hold.act.retry',
     recycle: 'control.hold.act.recycle',
+    observe_now: 'control.hold.act.observe_now',
+    cancel_run: 'control.hold.act.cancel_run',
     grant: 'control.hold.act.grant',
     add_credential: 'control.hold.act.add_credential',
     raise_budget: 'control.hold.act.raise_budget',
     accept: 'control.hold.act.accept_change',
     show_pr: 'control.hold.act.show_pr',
+    rebaseline: 'control.hold.act.rebaseline',
+    commit_or_restore: 'control.hold.act.commit_or_restore',
+    accept_paths: 'control.hold.act.accept_paths',
+    refuse_paths: 'control.hold.act.refuse_paths',
+    stage_again: 'control.hold.act.stage_again',
+    drop_row: 'control.hold.act.drop_row',
     give_up_removal: 'control.hold.act.give_up_removal',
+    give_up_landing: 'control.hold.act.give_up_landing',
     end_plan: 'control.hold.act.end_plan',
     abort: 'control.hold.act.abort_plan',
     cancel_epic: 'control.hold.act.cancel_epic',
   };
 
-  const IRREVERSIBLE = new Set(['accept', 'end_plan', 'abort', 'cancel_epic', 'give_up_removal']);
+  const IRREVERSIBLE = new Set([
+    'accept',
+    'end_plan',
+    'abort',
+    'cancel_epic',
+    'give_up_removal',
+    'give_up_landing',
+    'cancel_run',
+  ]);
 
   let confirming: string | null = null;
   let reason = '';
@@ -56,6 +73,9 @@
     }
     if (act === 'show_pr') {
       return $t(key, { number: pullRequestNumber() });
+    }
+    if (act === 'commit_or_restore') {
+      return $t(key, { path: hold?.file_path ?? '' });
     }
     return $t(key);
   }
@@ -76,9 +96,20 @@
     });
   }
 
+  /** The acts that end the subject: the one reason rule of the plan and the hold's end. */
+  function requiresReason(act: string): boolean {
+    return act === 'end_plan' || act === 'abort' || act === 'cancel_epic';
+  }
+
+  /** @param text an act's label @returns the label without its trailing ellipsis, for a confirmation */
+  function withoutDots(text: string): string {
+    return text.replace(/\u2026$/, '');
+  }
+
   function startAct(act: string): void {
     if (IRREVERSIBLE.has(act)) {
       confirming = act;
+      reason = '';
       return;
     }
     onResolve({ act });
@@ -112,14 +143,52 @@
     reason = '';
   }
 
-  $: title = hold === null ? '' : $t('control.hold.title', { kind: hold.kind, name: hold.subject_id });
+  $: title =
+    hold === null
+      ? ''
+      : hold.cause ||
+        $t('control.hold.title', {
+          kind: hold.kind,
+          name: hold.subject_id,
+          awaited: hold.awaited?.kind ?? 'other',
+        });
 
-  /** The figures of the hold, as the one list of figures: the cause, the attempts, the tampered file. */
+  /** The figures of the hold, as the one list of figures: its kind, since when, what it awaits, the tampered file. */
   $: facts = ((): KeyValueItem[] => {
     if (hold === null) {
       return [];
     }
-    const items: KeyValueItem[] = [{ label: $t('control.hold.cause'), value: hold.cause }];
+    const kindKey = `control.hold.kind.${hold.kind}`;
+    const items: KeyValueItem[] = [
+      {
+        label: $t('control.hold.kind_label'),
+        value: hasMessage(kindKey) ? $t(kindKey) : hold.kind,
+      },
+    ];
+    if (hold.since) {
+      items.push({
+        label: $t('control.hold.since_label'),
+        value: formatTime(hold.since, 'short', $currentLocale),
+      });
+    }
+    if (hold.awaited) {
+      const awaited = hold.awaited;
+      items.push({
+        label: $t('control.hold.awaits'),
+        value: $t('control.hold.awaits.value', {
+          kind: awaited.kind,
+          id: awaited.id,
+          since: formatTime(awaited.since, 'short', $currentLocale),
+          duration:
+            typeof awaited.duration === 'number'
+              ? formatDuration(awaited.duration * 1000, $currentLocale)
+              : '',
+          lastChange: awaited.last_change
+            ? formatTime(awaited.last_change, 'short', $currentLocale)
+            : '',
+        }),
+      });
+    }
     if (hold.last_tried_at) {
       items.push({
         label: '',
@@ -191,11 +260,13 @@
 {#if confirming}
   <ConfirmDialog
     open={true}
-    title={actLabel(confirming)}
+    title={withoutDots(actLabel(confirming))}
     consequences={[explanation(confirming)]}
-    actionLabel={actLabel(confirming)}
+    actionLabel={withoutDots(actLabel(confirming))}
     cancelLabel={$t('common.action.back')}
     {busy}
+    confirmDisabled={requiresReason(confirming) && !reason.trim()}
+    confirmDisabledReason={$t('control.end.reason_required')}
     testid="hold-confirm"
     onConfirm={confirmAct}
     onClose={cancelConfirm}
@@ -223,5 +294,12 @@
     flex-wrap: wrap;
     justify-content: flex-end;
     gap: var(--space-2);
+  }
+
+  .hold-modal__acts :global(button) {
+    max-inline-size: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: start;
   }
 </style>

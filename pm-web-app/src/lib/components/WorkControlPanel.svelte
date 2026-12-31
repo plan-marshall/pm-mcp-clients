@@ -1,6 +1,7 @@
 <script lang="ts">
   import { tick } from 'svelte';
-  import { t } from '../i18n';
+  import { currentLocale, t } from '../i18n';
+  import { formatDuration, formatTime } from '../display/format';
   import ActionBar from './ActionBar.svelte';
   import Button from './Button.svelte';
   import ConfirmDialog from './ConfirmDialog.svelte';
@@ -126,7 +127,7 @@
   let holds = $state<HoldRecord[]>([]);
   let holdOutcome = $state<HoldResolutionResult | null>(null);
   let holdOpen = $state(false);
-  let holdLoaded = $state(false);
+  let activeHold = $state<HoldRecord | null>(null);
 
   let loadedSubject = $state('');
 
@@ -566,8 +567,8 @@
     archiveCheck = null;
     archiveCheckFailed = false;
     holds = [];
-    holdLoaded = false;
     holdOpen = false;
+    activeHold = null;
     holdOutcome = null;
     autoValue = null;
     autoBaseline = undefined;
@@ -620,10 +621,9 @@
         const nextHolds = await apiClient.getPlanHolds(subjectId).catch(() => []);
         if (!current()) return;
         holds = nextHolds;
-        if (!holdLoaded && nextHolds.length > 0) {
-          holdOpen = true;
+        if (activeHold !== null) {
+          activeHold = nextHolds.find((hold) => hold.hold_id === activeHold?.hold_id) ?? null;
         }
-        holdLoaded = true;
       }
     } catch (err: unknown) {
       if (!current()) return;
@@ -914,7 +914,7 @@
   }
 
   async function resolveHold(payload: { act: string; reason?: string }): Promise<void> {
-    const hold = holds[0];
+    const hold = activeHold ?? holds[0];
     if (!hold) return;
     busy = true;
     try {
@@ -928,9 +928,12 @@
       holds = await apiClient.getPlanHolds(subjectId).catch(() => []);
       if (result.released) {
         holdOpen = false;
+        activeHold = null;
         notice = $t('control.hold.released', {
           subject: result.subject || subjectId,
         });
+      } else {
+        activeHold = holds.find((entry) => entry.hold_id === hold.hold_id) ?? hold;
       }
       onChanged();
     } catch (err: unknown) {
@@ -946,12 +949,15 @@
   }
 
   /**
-   * Opens the hold on a fresh read: an earlier read may have failed, and the dialogue needs the
+   * Opens one hold on a fresh read: an earlier read may have failed, and the dialogue needs the
    * hold the runtime reports now. A failed read is reported instead of opening a dialogue whose
    * hold nobody confirmed any more.
+   *
+   * @param wanted the hold the operator asked to unblock, or none for the first hold reported
    */
-  async function openHold(): Promise<void> {
+  async function openHold(wanted?: HoldRecord | null): Promise<void> {
     holdOutcome = null;
+    const wantedId = wanted?.hold_id ?? activeHold?.hold_id ?? holds[0]?.hold_id ?? null;
     if (subjectKind === 'plan') {
       try {
         holds = await apiClient.getPlanHolds(subjectId);
@@ -960,6 +966,11 @@
         return;
       }
     }
+    const selected = holds.find((entry) => entry.hold_id === wantedId) ?? holds[0] ?? null;
+    if (selected === null) {
+      return;
+    }
+    activeHold = selected;
     holdOpen = true;
   }
 </script>
@@ -970,6 +981,49 @@
   data-testid="work-control"
   aria-label={hideBar ? undefined : $t('control.actions.title', { subject: subjectId })}
 >
+  {#if subjectKind === 'plan' && holds.length > 0 && !compact && !hideBar}
+    <ul class="control-holds" data-testid="control-holds">
+      {#each holds as hold (hold.hold_id)}
+        <li class="control-hold" data-testid={`control-hold-${hold.hold_id}`}>
+          <div class="control-hold__text">
+            <span class="control-hold__cause">{hold.cause}</span>
+            {#if hold.since}
+              <span class="control-hold__since text-muted"
+                >{$t('control.hold.since', {
+                  time: formatTime(hold.since, 'short', $currentLocale),
+                })}</span
+              >
+            {/if}
+            {#if hold.awaited}
+              <span class="control-hold__awaited text-muted" data-testid={`hold-awaited-${hold.hold_id}`}
+                >{$t('control.hold.awaits')}: {$t('control.hold.awaits.value', {
+                  kind: hold.awaited.kind,
+                  id: hold.awaited.id,
+                  since: formatTime(hold.awaited.since, 'short', $currentLocale),
+                  duration:
+                    typeof hold.awaited.duration === 'number'
+                      ? formatDuration(hold.awaited.duration * 1000, $currentLocale)
+                      : '',
+                  lastChange: hold.awaited.last_change
+                    ? formatTime(hold.awaited.last_change, 'short', $currentLocale)
+                    : '',
+                })}</span
+              >
+            {/if}
+          </div>
+          <Button
+            variant="secondary"
+            size="sm"
+            data-testid={`open-hold-${hold.hold_id}`}
+            on:click={() => void openHold(hold)}
+          >
+            {$t('control.hold.resolve_title')}
+          </Button>
+        </li>
+      {/each}
+    </ul>
+  {/if}
+
   {#if !hideBar}
     {#if ended}
       <div data-testid="control-actions">
@@ -990,11 +1044,6 @@
   {#if failure}
     <p class="work-control__failure" data-testid="control-failure" role="alert">{failure}</p>
   {/if}
-  {#if subjectKind === 'plan' && holds.length > 0 && !compact && !hideBar}
-    <Button variant="secondary" data-testid="open-hold" on:click={openHold}>
-      {$t('control.hold.resolve_title')}
-    </Button>
-  {/if}
 
   <Dialog
     open={dialog === 'pause'}
@@ -1010,14 +1059,32 @@
             type="radio"
             name="pause-point-{subjectId}"
             value={point}
+            aria-label={point === 'now'
+              ? $t('control.pause.now')
+              : point === 'task'
+                ? $t('control.pause.after_task')
+                : $t('control.pause.after_phase')}
             checked={pausePoint === point}
             onchange={() => (pausePoint = point)}
           />
-          {point === 'now'
-            ? $t('control.pause.now')
-            : point === 'task'
-              ? $t('control.pause.after_task')
-              : $t('control.pause.after_phase')}
+          <span class="control-body__choice-text">
+            <span>
+              {point === 'now'
+                ? $t('control.pause.now')
+                : point === 'task'
+                  ? $t('control.pause.after_task')
+                  : $t('control.pause.after_phase')}
+            </span>
+            <span class="control-body__choice-explain">
+              {$t(
+                point === 'now'
+                  ? 'control.pause.now.explain'
+                  : point === 'task'
+                    ? 'control.pause.after_task.explain'
+                    : 'control.pause.after_phase.explain',
+              )}
+            </span>
+          </span>
         </label>
       {/each}
     </fieldset>
@@ -1304,7 +1371,7 @@
 {/if}
 
 <HoldResolutionModal
-  hold={holds[0] ?? null}
+  hold={activeHold ?? holds[0] ?? null}
   open={holdOpen && !compact}
   {busy}
   project={projectId}
@@ -1320,6 +1387,38 @@
     gap: var(--space-2);
     min-inline-size: 0;
     max-inline-size: 100%;
+  }
+
+  .control-holds {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .control-hold {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-2);
+    padding: var(--space-2);
+    border-inline-start: 3px solid var(--color-attention);
+    background-color: var(--color-bg-subtle);
+    font-size: var(--text-sm);
+  }
+
+  .control-hold__text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-inline-size: 0;
+  }
+
+  .control-hold__cause {
+    overflow-wrap: anywhere;
   }
 
   .work-control__notice,
@@ -1362,10 +1461,22 @@
 
   .control-body__choice {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     gap: var(--space-2);
     min-height: 44px;
     font-size: var(--text-sm);
+  }
+
+  .control-body__choice-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-inline-size: 0;
+  }
+
+  .control-body__choice-explain {
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
   }
 
   .control-body__field {

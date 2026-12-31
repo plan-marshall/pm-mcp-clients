@@ -56,23 +56,87 @@ describe('HoldResolutionModal component', () => {
     { kind: 'landing_failed', acts: ['retry', 'show_pr', 'give_up_removal'] },
   ];
 
-  it('is the design dialog: its title names it and its acts sit in it', () => {
+  it('is the design dialog: its cause is the title and its acts sit in it', () => {
     render(HoldResolutionModal, { props: { hold: conditionHold, open: true, project: 'a-project' } });
 
-    const dialog = screen.getByRole('dialog', { name: 'fix-relay holds: a condition' });
+    const dialog = screen.getByRole('dialog', {
+      name: 'the plan reads cui-http, which this project may not read',
+    });
 
     expect(within(dialog).getByTestId('hold-act-grant')).toHaveTextContent(
       'Grant read access to a-project',
     );
   });
 
-  it('draws its facts as the one list of figures, the cause among them', () => {
-    render(HoldResolutionModal, { props: { hold: conditionHold, open: true } });
+  it('draws its facts as the one list of figures: its kind, since when and the attempts', () => {
+    render(HoldResolutionModal, {
+      props: { hold: { ...conditionHold, since: '2026-12-30T10:00:00Z' }, open: true },
+    });
 
     const facts = screen.getByTestId('key-value-list');
 
-    expect(facts).toHaveTextContent('the plan reads cui-http, which this project may not read');
+    expect(facts).toHaveTextContent('Kind');
+    expect(facts).toHaveTextContent('a condition');
+    expect(facts).toHaveTextContent('Since');
+    expect(facts).toHaveTextContent(formatTime('2026-12-30T10:00:00Z', 'short', 'en'));
     expect(facts).toHaveTextContent(`Tried 3 times, last ${formatTime(LAST_TRIED_AT, 'short', 'en')}`);
+  });
+
+  it('shows what an overdue hold awaits', () => {
+    const overdueHold: HoldRecord = {
+      ...conditionHold,
+      kind: 'overdue',
+      acts: ['observe_now', 'cancel_run', 'end_plan'],
+      awaited: {
+        kind: 'wait',
+        id: 'CI #214',
+        since: '2026-12-30T09:00:00Z',
+        duration: 900,
+        last_change: '2026-12-30T10:00:00Z',
+      },
+    } as HoldRecord;
+    render(HoldResolutionModal, { props: { hold: overdueHold, open: true } });
+
+    const facts = screen.getByTestId('key-value-list');
+    expect(facts).toHaveTextContent('Awaits');
+    expect(facts).toHaveTextContent('wait CI #214');
+    expect(screen.getByTestId('hold-act-observe_now')).toHaveTextContent('Check again now');
+    expect(screen.getByTestId('hold-act-cancel_run')).toHaveTextContent('Cancel the CI run…');
+    expect(screen.getByTestId('hold-act-end_plan')).toHaveTextContent('End the plan…');
+  });
+
+  it('confirms the CI run cancel as irreversible (WR2-141)', async () => {
+    const onResolve = vi.fn();
+    render(HoldResolutionModal, {
+      props: {
+        hold: { ...conditionHold, kind: 'overdue', acts: ['observe_now', 'cancel_run'] },
+        open: true,
+        onResolve,
+      },
+    });
+
+    await fireEvent.click(screen.getByTestId('hold-act-cancel_run'));
+
+    expect(onResolve).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog', { name: 'Cancel the CI run' })).toBeInTheDocument();
+  });
+
+  it('holds an ending act of a hold back until the reason is given (WR2-125)', async () => {
+    const onResolve = vi.fn();
+    render(HoldResolutionModal, {
+      props: { hold: conditionHold, open: true, onResolve },
+    });
+
+    await fireEvent.click(screen.getByTestId('hold-act-end_plan'));
+
+    const confirm = screen.getByRole('dialog', { name: 'End the plan' });
+    const button = within(confirm).getByTestId('confirm-dialog-confirm');
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    expect(button).toHaveAccessibleDescription('Give a reason first.');
+    await fireEvent.input(screen.getByTestId('hold-reason'), { target: { value: 'replaced' } });
+    expect(button).not.toHaveAttribute('aria-disabled', 'true');
+    await fireEvent.click(button);
+    expect(onResolve).toHaveBeenCalledWith({ act: 'end_plan', reason: 'replaced' });
   });
 
   it('shows the tampered file of an integrity hold with its recorded and current facts', () => {
@@ -115,7 +179,7 @@ describe('HoldResolutionModal component', () => {
 
     await fireEvent.click(screen.getByTestId('hold-act-accept'));
 
-    const confirm = screen.getByRole('dialog', { name: ACT_WORDS.accept });
+    const confirm = screen.getByRole('dialog', { name: 'Accept the change' });
 
     expect(onResolve).not.toHaveBeenCalled();
     expect(confirm).toHaveTextContent('The earlier content is not kept');
@@ -142,7 +206,7 @@ describe('HoldResolutionModal component', () => {
 
     await fireEvent.click(screen.getByTestId('hold-act-cancel_epic'));
 
-    expect(screen.getByRole('dialog', { name: ACT_WORDS.cancel_epic })).toHaveTextContent(
+    expect(screen.getByRole('dialog', { name: 'End the epic' })).toHaveTextContent(
       'the epic is archived as cancelled',
     );
   });
@@ -154,7 +218,9 @@ describe('HoldResolutionModal component', () => {
     const opener = screen.getByRole('button', { name: 'Resolve the hold' });
     opener.focus();
     await fireEvent.click(opener);
-    await screen.findByRole('dialog', { name: 'fix-relay holds: a condition' });
+    await screen.findByRole('dialog', {
+      name: 'the plan reads cui-http, which this project may not read',
+    });
 
     await fireEvent.keyDown(window, { key: 'Escape' });
 
@@ -235,7 +301,7 @@ describe('HoldResolutionModal component', () => {
 
     // Open confirmation
     await fireEvent.click(screen.getByTestId('hold-act-accept'));
-    expect(screen.getByRole('dialog', { name: ACT_WORDS.accept })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Accept the change' })).toBeInTheDocument();
     expect(document.documentElement.style.overflow).toBe('hidden');
 
     // Owner closes / unmounts while confirmation was open

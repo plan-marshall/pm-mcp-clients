@@ -1145,6 +1145,14 @@ export interface ReviewResource {
   read_back?: ReviewReadBack | null;
 }
 
+export interface AwaitedRecord {
+  kind: string;
+  id: string;
+  since: string;
+  duration?: number | null;
+  last_change?: string | null;
+}
+
 export interface HoldRecord {
   hold_id: string;
   subject_id: string;
@@ -1160,6 +1168,9 @@ export interface HoldRecord {
   current_digest?: string | null;
   acts: string[];
   pull_request_url?: string | null;
+  since?: string | null;
+  awaited?: AwaitedRecord | null;
+  plan_id?: string | null;
 }
 
 export interface HoldResolutionResult {
