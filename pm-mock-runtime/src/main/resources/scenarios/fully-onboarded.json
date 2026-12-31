@@ -3732,10 +3732,11 @@
                   "project_id": "pm-mcp-clients"
                 },
                 "kind": "system.cleanup_due",
-                "subject": "Cleanup is due: 12 candidates from 3 projects",
+                "subject": "12 plans · 2 epics · 40 logs can be deleted",
                 "subject_params": {
-                  "projects": 3,
-                  "candidates": 12
+                  "plans": 12,
+                  "epics": 2,
+                  "logs": 40
                 },
                 "created_at": "2026-10-16T09:00:00Z",
                 "sent_at": "2026-10-16T09:00:00Z",
@@ -3747,9 +3748,12 @@
                   "project_id": "pm-mcp-core"
                 },
                 "kind": "decision.closed_elsewhere",
-                "subject": "Q-009 was answered on the iPad",
+                "subject": "Q-009 of drop-legacy-api was answered in the web app (iPad)",
                 "subject_params": {
-                  "question": "Q-009",
+                  "id": "Q-009",
+                  "item": "drop-legacy-api",
+                  "how": "answered",
+                  "channel": "web",
                   "device": "iPad"
                 },
                 "created_at": "2026-10-15T18:40:00Z",

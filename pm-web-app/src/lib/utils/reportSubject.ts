@@ -163,6 +163,47 @@ function localizeChannel(
   if (catalogue.has(key)) params['channel'] = catalogue.t(key);
 }
 
+/** The choice of a text for a value the report does not carry: `{device, select, none {} …}`. */
+const NONE = 'none';
+
+/**
+ * @param kind the report's kind
+ * @param params the values, changed in place: a decision closed elsewhere without a device takes
+ *               the choice that writes none, so no empty brackets stand in the subject
+ */
+function defaultDevice(kind: string, params: Record<string, string | number>): void {
+  if (kind !== 'decision.closed_elsewhere') return;
+  const device = params['device'];
+  if (device === undefined || (typeof device === 'string' && device.trim() === '')) {
+    params['device'] = NONE;
+  }
+}
+
+/** The text that counts what a cleanup can delete, and the counts it takes. */
+const CLEANUP_WHAT = 'system.cleanup.summary.what';
+const CLEANUP_COUNTS = ['plans', 'epics', 'logs', 'reports', 'projects'] as const;
+
+/**
+ * @param kind the report's kind
+ * @param params the values, changed in place: what a cleanup can delete, written from its counts
+ * @param catalogue the catalogue
+ */
+function localizeCleanupCounts(
+  kind: string,
+  params: Record<string, string | number>,
+  catalogue: SubjectCatalogue,
+): void {
+  if (kind !== 'system.cleanup_due' || 'what' in params || !catalogue.has(CLEANUP_WHAT)) return;
+  const counts: Record<string, number> = {};
+  for (const name of CLEANUP_COUNTS) {
+    const count = params[name];
+    counts[name] = typeof count === 'number' ? count : 0;
+  }
+  // A count of none is left out; the separator of the one that then leads goes with it.
+  const what = catalogue.t(CLEANUP_WHAT, counts).replace(/^[\s\u00b7]+/, '');
+  if (what !== '') params['what'] = what;
+}
+
 /**
  * @param report a report
  * @param catalogue the catalogue of the chosen language
@@ -174,6 +215,8 @@ export function reportSubject(report: SubjectSource, catalogue: SubjectCatalogue
   const key = `report.subject.${kind.replaceAll('.', '_')}`;
   if (!kind || !report.subject_params || !catalogue.has(key)) return served;
   const params = plainParams(report.subject_params);
+  defaultDevice(kind, params);
+  localizeCleanupCounts(kind, params, catalogue);
   // Read without values, the text shows what it chooses its wording by.
   if (!choosesByKnownValues(catalogue.t(key), params)) return served;
   localizeBranched(kind, params, catalogue);

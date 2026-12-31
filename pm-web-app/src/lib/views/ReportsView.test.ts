@@ -5,7 +5,8 @@ import { tick } from 'svelte';
 import ReportsView from './ReportsView.svelte';
 import { ruleOf, stylesheetOf } from '../test/stylesheet';
 import { formatTime } from '../display/format';
-import { runtimeStore } from '../stores/runtime';
+import { adoptRouteFromLocation, runtimeStore } from '../stores/runtime';
+import { createUnsavedChangesGuard, registerLeaveGuard, resetLeaveGuards } from '../forms';
 import { ClientError } from '../api/errors';
 import { makeRuntimeState } from '../test/runtimeState';
 import { reportBox } from '../test/resizeObserver';
@@ -213,9 +214,10 @@ describe('ReportsView component', () => {
 
     // Check items
     expect(screen.getByText('Ended: merged (#214)')).toBeInTheDocument();
-    expect(screen.getByText('fix-relay')).toBeInTheDocument();
+    // The plan that ended leads its row and ends the path below it.
+    expect(screen.getByRole('link', { name: 'fix-relay' })).toBeInTheDocument();
     expect(screen.getByText('Ended: no change')).toBeInTheDocument();
-    expect(screen.getByText('docs-typo')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'docs-typo' })).toBeInTheDocument();
     expect(screen.getByText('Onboarded')).toBeInTheDocument();
 
     // Check sent delay display
@@ -3647,6 +3649,318 @@ describe('ReportsView component', () => {
       expect(screen.getByTestId('unresolvable-report-notice')).toHaveTextContent(
         'There is no report rep-non-existent. The unread reports are below.',
       );
+    });
+  });
+
+  describe('what a row and the head say (PLAN-UI3-12, deliverable 4)', () => {
+    /** The stylesheet of the view, for the rules jsdom does not apply. */
+    const css = stylesheetOf(path.resolve(__dirname, 'ReportsView.svelte'));
+
+    /** @returns a page of two reports that carry the values of their subjects */
+    function endedAndStarted(): ReportsPage {
+      return {
+        items: [
+          {
+            id: 'rep-0142',
+            from: { project: 'pm-mcp-clients', epic: 'relay-hardening', plan: 'fix-relay' },
+            kind: 'plan.ended',
+            subject: 'ended: merged (#214)',
+            subject_params: { plan: 'fix-relay', outcome: 'merged (#214)' },
+            body: '3 of 3 deliverables · 2 h 40 min',
+            detail: '/api/v1/plans/fix-relay/completion',
+            created_at: '2026-10-16T11:20:00Z',
+          },
+          {
+            id: 'rep-0141',
+            from: { project: 'pm-mcp-clients', epic: 'relay-hardening', plan: 'relay-token-store' },
+            kind: 'plan.started',
+            subject: 'relay-token-store started by you',
+            subject_params: { plan: 'relay-token-store', by: 'operator' },
+            created_at: '2026-10-16T11:21:00Z',
+          },
+          {
+            id: 'rep-0140',
+            from: { project: 'pm-mcp-clients', epic: 'relay-hardening' },
+            kind: 'epic.ended',
+            subject: 'ended: completed',
+            subject_params: { epic: 'relay-hardening', end: 'completed' },
+            created_at: '2026-10-16T11:22:00Z',
+          },
+        ] as ReportItem[],
+        unread_count: 3,
+        has_older: false,
+        older_count: 0,
+      };
+    }
+
+    it('names the plan or the epic before the subject of a report that says only how it ended (WR2-222)', async () => {
+      vi.spyOn(apiClient, 'getReports').mockResolvedValue(endedAndStarted());
+
+      render(ReportsView);
+      await screen.findByText('ended: merged (#214)');
+
+      const ended = document.querySelector('[data-report-id="rep-0142"] .report-card__lead') as HTMLElement;
+      const name = within(ended).getByTestId('report-own-name');
+      expect(name).toHaveTextContent('fix-relay');
+      expect(
+        name.compareDocumentPosition(within(ended).getByText('ended: merged (#214)')) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      expect(ended).toHaveTextContent('fix-relay ended: merged (#214)');
+      const epic = document.querySelector('[data-report-id="rep-0140"] .report-card__lead') as HTMLElement;
+      expect(epic).toHaveTextContent('relay-hardening ended: completed');
+      // A subject that names its plan itself is not led by the name a second time.
+      const started = document.querySelector('[data-report-id="rep-0141"]') as HTMLElement;
+      expect(within(started).queryByTestId('report-own-name')).toBeNull();
+    });
+
+    it('names the plan in the trail of an opened report, in the chosen language (WR2-222, WR2-023)', async () => {
+      vi.spyOn(apiClient, 'getReports').mockResolvedValue(endedAndStarted());
+      vi.spyOn(apiClient, 'getPlanCompletion').mockResolvedValue(fixRelayCompletion());
+      messagesStore.set(loadMessages('de'));
+      currentLocale.set('de');
+
+      try {
+        render(ReportsView);
+        const card = (await screen.findByText('ist beendet: zusammengeführt (#214)')).closest(
+          '.report-card',
+        ) as HTMLElement;
+        await fireEvent.click(within(card).getByTestId('report-details'));
+
+        await waitFor(() => {
+          expect(get(runtimeStore).currentReportTitle).toBe(
+            'fix-relay ist beendet: zusammengeführt (#214)',
+          );
+        });
+      } finally {
+        messagesStore.set(loadMessages('en'));
+        currentLocale.set('en');
+      }
+    });
+
+    it('gives the filter a short hint beside an opened report and on a narrow page (WR2-363)', async () => {
+      vi.spyOn(apiClient, 'getPlanCompletion').mockResolvedValue(fixRelayCompletion());
+
+      const wide = render(ReportsView);
+      await screen.findByText('Ended: merged (#214)');
+      expect(screen.getByRole('searchbox')).toHaveAttribute(
+        'placeholder',
+        'Filter by project, plan, subject, body, or date',
+      );
+      await fireEvent.click(screen.getAllByTestId('report-details')[0]!);
+      await waitFor(() => {
+        expect(screen.getByRole('searchbox')).toHaveAttribute('placeholder', 'Filter as you type');
+      });
+      wide.unmount();
+
+      runtimeStore.update((s) => ({
+        ...s,
+        currentRoute: 'reports',
+        selectedReportId: null,
+        selectedReportDetailPlanId: null,
+      }));
+      window.history.replaceState(null, '', '/reports');
+      window.innerWidth = 390;
+      render(ReportsView);
+      await screen.findByText('Ended: merged (#214)');
+      expect(screen.getByRole('searchbox')).toHaveAttribute('placeholder', 'Filter as you type');
+    });
+
+    it('sets the path as one line of running text, and keeps state, time and the menu together (WR2-223)', async () => {
+      render(ReportsView);
+      await screen.findByText('Ended: merged (#214)');
+
+      const from = document.querySelector('[data-report-id="rep-0142"] .report-from') as HTMLElement;
+      // A link directly inside a paragraph takes the height of its line (Link, running text).
+      expect(from.tagName).toBe('P');
+      for (const link of within(from).getAllByRole('link')) {
+        expect(link.parentElement).toBe(from);
+      }
+      expect(from).toHaveTextContent('pm-mcp-clients › relay-hardening › fix-relay');
+      const tail = ruleOf(css, '.report-card__tail');
+      expect(tail).toMatch(/flex-wrap:\s*nowrap/);
+      expect(tail).toMatch(/white-space:\s*nowrap/);
+    });
+
+    it('joins the count of unread reports to the title (WR2-356)', async () => {
+      render(ReportsView);
+      await screen.findByText('Ended: merged (#214)');
+
+      const title = screen.getByRole('heading', { level: 1, name: 'Reports' }).parentElement as HTMLElement;
+      expect(title).toHaveClass('reports-header__title');
+      expect(within(title).getByTestId('unread-count')).toHaveTextContent('3 unread reports');
+      expect(title).toHaveTextContent('Reports · 3 unread reports');
+      expect(ruleOf(css, '.reports-header__title')).toMatch(/align-items:\s*baseline/);
+    });
+
+    it('offers Mark all shown read only while a shown report is unread (WR2-356)', async () => {
+      vi.spyOn(apiClient, 'getReports').mockResolvedValue({
+        items: [mockReports[0]!],
+        unread_count: 1,
+        has_older: false,
+        older_count: 0,
+      });
+      vi.spyOn(apiClient, 'getPlanCompletion').mockResolvedValue(fixRelayCompletion());
+
+      render(ReportsView);
+      await screen.findByText('Ended: merged (#214)');
+      expect(screen.getByRole('button', { name: /Mark all shown read/i })).toBeInTheDocument();
+
+      // Opening the detail reads the report; its row stays beside the detail, read.
+      await fireEvent.click(screen.getByTestId('report-details'));
+      await screen.findByTestId('report-read-state');
+
+      expect(screen.queryByRole('button', { name: /Mark all shown read/i })).toBeNull();
+      expect(screen.queryByTestId('unread-count')).toBeNull();
+    });
+
+    it('sets Show the text at the left in the look of the other small acts (WR2-357)', async () => {
+      render(ReportsView);
+      await screen.findByText('Ended: merged (#214)');
+
+      const toggle = screen.getByRole('button', { name: /Show the text/i });
+      expect(toggle).toHaveClass('btn--secondary');
+      expect(toggle.parentElement).toHaveClass('report-card__body-toggle');
+      expect(ruleOf(css, '.report-card__body-toggle')).toMatch(/justify-content:\s*flex-start/);
+    });
+
+    it('makes opening a report a step of the history, and another report beside it none (WR2-267)', async () => {
+      vi.spyOn(apiClient, 'getPlanCompletion').mockResolvedValue(fixRelayCompletion());
+      window.history.replaceState(null, '', '/reports');
+      const push = vi.spyOn(window.history, 'pushState');
+
+      render(ReportsView);
+      await screen.findByText('Ended: merged (#214)');
+      const details = screen.getAllByTestId('report-details');
+      await fireEvent.click(details[0]!);
+
+      await waitFor(() => {
+        expect(window.location.pathname).toBe('/reports/rep-0142');
+      });
+      expect(push).toHaveBeenCalledTimes(1);
+      expect(push.mock.calls[0]?.[2]).toBe('/reports/rep-0142');
+
+      // A second report opened beside the list is a sibling of the first: it replaces the entry.
+      await fireEvent.click(screen.getAllByTestId('report-details')[1]!);
+      await waitFor(() => {
+        expect(window.location.pathname).toBe('/reports/rep-0139');
+      });
+      expect(push).toHaveBeenCalledTimes(1);
+    });
+
+    it('closes the report on Back and opens it again on Forward (WR2-267)', async () => {
+      vi.spyOn(apiClient, 'getPlanCompletion').mockResolvedValue(fixRelayCompletion());
+      // The report the address names was read by its first opening, and the runtime says so.
+      vi.spyOn(apiClient, 'getReport').mockResolvedValue({
+        ...mockReports[0]!,
+        read_at: '2026-10-16T11:30:00Z',
+      });
+      window.history.replaceState(null, '', '/reports');
+
+      render(ReportsView);
+      await screen.findByText('Ended: merged (#214)');
+      await fireEvent.click(screen.getAllByTestId('report-details')[0]!);
+      await waitFor(() => {
+        expect(document.querySelector('.report-title')).not.toBeNull();
+      });
+
+      // Back: the address names the list again.
+      window.history.replaceState(null, '', '/reports');
+      adoptRouteFromLocation();
+      await waitFor(() => {
+        expect(document.querySelector('.report-title')).toBeNull();
+      });
+      expect(get(runtimeStore).currentRoute).toBe('reports');
+      // The list is read again meanwhile; the runtime counts two unread reports now.
+      vi.spyOn(apiClient, 'getReports').mockResolvedValue({
+        items: mockReports.slice(1),
+        unread_count: 2,
+        has_older: false,
+        older_count: 0,
+      });
+      eventHandler?.('report.read', { report_ids: [] });
+      await waitFor(() => expect(document.querySelectorAll('.report-card')).toHaveLength(2));
+
+      // Forward: the address names the report, which the list holds no more.
+      window.history.replaceState(null, '', '/reports/rep-0142');
+      adoptRouteFromLocation();
+      await waitFor(() => {
+        expect(document.querySelector('.report-title')).not.toBeNull();
+      });
+      expect(window.location.pathname).toBe('/reports/rep-0142');
+      expect(document.querySelector('.report-card--active')).toHaveAttribute(
+        'data-report-id',
+        'rep-0142',
+      );
+      // A report that was read already is not counted as read a second time.
+      await waitFor(() => expect(apiClient.markReportRead).toHaveBeenCalledTimes(2));
+      expect(screen.getByTestId('unread-count')).toHaveTextContent('2 unread reports');
+    });
+
+    it('neither reads a report nor marks its cleanup item while a changed form holds the page (PLAN-UI3-11 leftover)', async () => {
+      const cleanupReport: ReportItem = {
+        id: 'rep-0130',
+        from: { project: 'pm-mcp-clients' },
+        kind: 'system.cleanup_due',
+        subject: 'Cleanup is due',
+        subject_params: { item: 'fix-relay' },
+        created_at: '2026-10-16T09:00:00Z',
+        detail: '/api/v1/system/cleanup',
+      };
+      vi.spyOn(apiClient, 'getReports').mockResolvedValue({
+        items: [cleanupReport],
+        unread_count: 1,
+        has_older: false,
+        older_count: 0,
+      });
+      const question: { answer?: (leave: boolean) => void } = {};
+      /** @returns the answer to the question that stands, read anew so no earlier check narrows it */
+      const answerOf = (): ((leave: boolean) => void) | undefined => question.answer;
+      let asking = false;
+      const guard = createUnsavedChangesGuard({
+        isDirty: () => true,
+        ask: () =>
+          new Promise<boolean>((resolve) => {
+            asking = true;
+            question.answer = (leave) => {
+              asking = false;
+              resolve(leave);
+            };
+          }),
+      });
+      const unregister = registerLeaveGuard({ guard, asking: () => asking });
+
+      try {
+        render(ReportsView);
+        const card = (await screen.findByText('Cleanup is due')).closest('.report-card') as HTMLElement;
+        await fireEvent.click(within(card).getByTestId('report-details'));
+        await waitFor(() => expect(answerOf()).toBeDefined());
+
+        // The question stands: nothing of the opening has happened yet.
+        expect(get(runtimeStore).cleanupHighlightItemId ?? null).toBeNull();
+        expect(apiClient.markReportRead).not.toHaveBeenCalled();
+        expect(get(runtimeStore).currentRoute).toBe('reports');
+
+        // Stay leaves no mark behind.
+        answerOf()?.(false);
+        await tick();
+        expect(get(runtimeStore).cleanupHighlightItemId ?? null).toBeNull();
+        expect(apiClient.markReportRead).not.toHaveBeenCalled();
+
+        // Leave repeats the whole opening.
+        delete question.answer;
+        await fireEvent.click(within(card).getByTestId('report-details'));
+        await waitFor(() => expect(answerOf()).toBeDefined());
+        answerOf()?.(true);
+        await waitFor(() => {
+          expect(get(runtimeStore).currentRoute).toBe('cleanup');
+        });
+        expect(get(runtimeStore).cleanupHighlightItemId).toBe('fix-relay');
+        expect(apiClient.markReportRead).toHaveBeenCalledWith('rep-0130');
+      } finally {
+        unregister();
+        resetLeaveGuards();
+      }
     });
   });
 });

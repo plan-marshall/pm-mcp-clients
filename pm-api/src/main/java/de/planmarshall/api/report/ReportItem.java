@@ -23,6 +23,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.control.EpicTerminalReason;
@@ -181,11 +182,44 @@ public record ReportItem(
             return subject;
         }
         var params = new LinkedHashMap<String, Object>(subjectParams);
+        defaultDevice(params);
+        localizeCleanupCounts(locale, params);
         localizeOutcome(locale, params);
         localizeChannel(locale, params);
         return MessageCatalogue.formatIfComplete(locale, key, params)
                 .filter(rendered -> rendered.indexOf('{') < 0)
                 .orElse(subject);
+    }
+
+    /**
+     * A decision closed elsewhere without a device takes the choice of the text that writes none
+     * ({@code {device, select, none {} ...}}), so no empty brackets stand in the subject.
+     */
+    private void defaultDevice(Map<String, Object> params) {
+        if (kind != ReportKind.DECISION_CLOSED_ELSEWHERE) {
+            return;
+        }
+        var device = params.get("device");
+        if (device == null || (device instanceof String text && text.isBlank())) {
+            params.put("device", "none");
+        }
+    }
+
+    /** Writes what a cleanup can delete from the counts the report carries. */
+    private void localizeCleanupCounts(String locale, Map<String, Object> params) {
+        if (kind != ReportKind.SYSTEM_CLEANUP_DUE || params.containsKey("what")) {
+            return;
+        }
+        var counts = new LinkedHashMap<String, Object>();
+        for (var name : CLEANUP_COUNTS) {
+            counts.put(name, params.get(name) instanceof Number count ? count : 0);
+        }
+        // A count of none is left out; the separator of the one that then leads goes with it.
+        var what = LEADING_SEPARATOR.matcher(
+                MessageCatalogue.format(locale, "system.cleanup.summary.what", counts)).replaceFirst("");
+        if (!what.isEmpty()) {
+            params.put("what", what);
+        }
     }
 
     private void localizeOutcome(String locale, Map<String, Object> params) {
@@ -230,6 +264,12 @@ public record ReportItem(
         }
         return Display.time(locale, instant, clock);
     }
+
+    /** The counts the text of what a cleanup can delete takes. */
+    private static final List<String> CLEANUP_COUNTS = List.of("plans", "epics", "logs", "reports", "projects");
+
+    /** The separator and the space a left-out count leaves before the one that then leads. */
+    private static final Pattern LEADING_SEPARATOR = Pattern.compile("^[\\s\u00b7]+");
 
     /** The spoken outcome phrases of the wire and the catalogue branch each selects. */
     private static final Map<String, String> OUTCOME_SPOKEN = outcomeSpoken();

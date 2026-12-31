@@ -190,6 +190,57 @@ class ReportItemLocalizationTest {
                         failed.localizedSubject("de")));
     }
 
+    @Test
+    @DisplayName("localizedSubject writes a decision closed elsewhere without brackets where no device is named")
+    void localizedSubjectLeavesOutAMissingDevice() {
+        var project = "project-" + Generators.letterStrings(4, 8).next();
+        var plan = "plan-" + Generators.letterStrings(4, 8).next();
+        var fallback = "subject-" + Generators.letterStrings(4, 8).next();
+        var noDevice = item(project, ReportKind.DECISION_CLOSED_ELSEWHERE, fallback,
+                Map.of("id", "Q-1", "item", plan, "how", "answered", "channel", "web"),
+                NOW.minus(Duration.ofDays(3)), null, null, null);
+        var blankDevice = item(project, ReportKind.DECISION_CLOSED_ELSEWHERE, fallback,
+                Map.of("id", "Q-1", "item", plan, "how", "answered", "channel", "cli", "device", " "),
+                NOW.minus(Duration.ofDays(3)), null, null, null);
+        var withdrawn = item(project, ReportKind.DECISION_CLOSED_ELSEWHERE, fallback,
+                Map.of("id", "Q-1", "item", plan, "how", "withdrawn"),
+                NOW.minus(Duration.ofDays(3)), null, null, null);
+
+        assertAll(
+                () -> assertEquals("Q-1 of " + plan + " was answered in the web app",
+                        noDevice.localizedSubject("en")),
+                () -> assertEquals("Q-1 von " + plan + " wurde \u00fcber die Web-App beantwortet",
+                        noDevice.localizedSubject("de")),
+                () -> assertEquals("Q-1 of " + plan + " was answered in the console",
+                        blankDevice.localizedSubject("en")),
+                () -> assertEquals("Q-1 of " + plan + " was withdrawn by a revision",
+                        withdrawn.localizedSubject("en")));
+    }
+
+    @Test
+    @DisplayName("localizedSubject writes what a cleanup can delete from its counts")
+    void localizedSubjectCountsWhatACleanupCanDelete() {
+        var project = "project-" + Generators.letterStrings(4, 8).next();
+        var fallback = "subject-" + Generators.letterStrings(4, 8).next();
+        var counted = item(project, ReportKind.SYSTEM_CLEANUP_DUE, fallback,
+                Map.of("plans", 12, "epics", 2, "logs", 40), NOW.minus(Duration.ofDays(3)), null, null, null);
+        var logsOnly = item(project, ReportKind.SYSTEM_CLEANUP_DUE, fallback,
+                Map.of("plans", 0, "logs", 1), NOW.minus(Duration.ofDays(3)), null, null, null);
+        var served = item(project, ReportKind.SYSTEM_CLEANUP_DUE, fallback,
+                Map.of("what", "3 plans"), NOW.minus(Duration.ofDays(3)), null, null, null);
+        var uncounted = item(project, ReportKind.SYSTEM_CLEANUP_DUE, fallback,
+                Map.of(), NOW.minus(Duration.ofDays(3)), null, null, null);
+
+        assertAll(
+                () -> assertEquals("12 plans \u00b7 2 epics \u00b7 40 logs can be deleted",
+                        counted.localizedSubject("en")),
+                () -> assertEquals("L\u00f6schbar: 12 Pl\u00e4ne \u00b7 2 Epics \u00b7 40 Protokolle",
+                        counted.localizedSubject("de")),
+                () -> assertEquals("1 log can be deleted", logsOnly.localizedSubject("en")),
+                () -> assertEquals("3 plans can be deleted", served.localizedSubject("en")),
+                () -> assertEquals(fallback, uncounted.localizedSubject("en")));
+    }
+
     private static ReportItem item(String project, ReportKind kind, String subject,
                                    Map<String, Object> subjectParams, Instant createdAt, Instant sentAt,
                                    String rawCreated, String rawSent) {
