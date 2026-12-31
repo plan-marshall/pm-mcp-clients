@@ -3170,6 +3170,7 @@
       {#if structure}
         {#if processView === 'flow'}
           <FlowRail
+            identifiers
             nodes={flowNodes}
             entries={flowEntries}
             exits={flowExits}
