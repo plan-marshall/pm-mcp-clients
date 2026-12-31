@@ -370,6 +370,65 @@ describe('the figures of the system view', () => {
       expect(await screen.findByRole('group', { name: 'pm-mcp-core' })).toBeInTheDocument();
     });
 
+    it('asks for the list of projects again after a read that failed, though the work counts the same (review)', async () => {
+      window.localStorage.setItem(
+        'pm_system_filters',
+        JSON.stringify({ window: 'hour', groupBy: 'model', perProject: true }),
+      );
+      const explorer = vi.mocked(apiClient.getProjectExplorer);
+      explorer.mockRejectedValueOnce(new Error('HTTP 503'));
+      await show();
+      await waitFor(() => expect(explorer.mock.calls).toHaveLength(1));
+
+      eventHandler?.('system.metrics', {});
+
+      expect(await screen.findByRole('group', { name: 'pm-mcp-core' })).toBeInTheDocument();
+    });
+
+    it.each(['a refresh', 'a reset'])(
+      'reads the list of projects again with %s, though the work counts the same (review)',
+      async (how) => {
+        const explorer = vi.mocked(apiClient.getProjectExplorer);
+        const later = await explorer();
+        explorer.mockResolvedValue({ ...later, all_projects: later.all_projects.slice(0, 1) });
+        await show();
+        const choice = await screen.findByRole('radiogroup', { name: 'Projects' });
+        await fireEvent.click(within(choice).getByRole('radio', { name: 'Per project' }));
+        await screen.findByRole('group', { name: 'pm-mcp-clients' });
+        explorer.mockResolvedValue(later);
+
+        if (how === 'a reset') eventHandler?.('reset', {});
+        else await fireEvent.click(screen.getByRole('button', { name: 'Refresh system view' }));
+
+        expect(await screen.findByRole('group', { name: 'pm-mcp-core' })).toBeInTheDocument();
+      },
+    );
+
+    it('says that nothing runs only once the projects were asked for (review)', async () => {
+      window.localStorage.setItem(
+        'pm_system_filters',
+        JSON.stringify({ window: 'hour', groupBy: 'model', perProject: true }),
+      );
+      const explorer = vi.mocked(apiClient.getProjectExplorer);
+      const list = await explorer();
+      let answer: () => void = () => {};
+      explorer.mockReturnValue(
+        new Promise((resolve) => {
+          answer = () => resolve({ ...list, all_projects: [] });
+        }),
+      );
+      await show();
+      const card = (await screen.findByRole('heading', { level: 2, name: 'Work' })).closest(
+        'section',
+      ) as HTMLElement;
+      expect(card).toHaveTextContent('Reading the figures…');
+      expect(card).not.toHaveTextContent('none running');
+
+      answer();
+
+      await waitFor(() => expect(card).toHaveTextContent('none running'));
+    });
+
     it('reads the list of projects once on opening, and not for figures that count the same work (review)', async () => {
       window.localStorage.setItem(
         'pm_system_filters',

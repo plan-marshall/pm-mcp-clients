@@ -88,9 +88,10 @@
   let showsPerProject = $derived(perProject && !projectsUnread);
   /**
    * The work of each project with running work, as the runtime answered it per project; `null`
-   * where its read failed. The client never adds them up.
+   * where its read failed. The client never adds them up. Itself `null` until the first round is
+   * answered: only then can it be said that nothing runs.
    */
-  let projectWork = $state<(WorkProject & { work: WorkMetrics | null })[]>([]);
+  let projectWork = $state<(WorkProject & { work: WorkMetrics | null })[] | null>(null);
   /** Whether a round of reads per project still runs, and whether another is owed after it. */
   let projectWorkRunning = false;
   let projectWorkOwed = false;
@@ -250,7 +251,8 @@
       snapshot = snap;
       snapshotAt = new Date();
       loadError = null;
-      // Other counts of work can mean another project with work; the same counts read no list again.
+      // Other counts of work can mean another project with work; the same counts read no list again,
+      // so work that ends in one project as it starts in another shows with the next change.
       const { plans_by_state, epics_by_state, active_projects_count } = snap.work;
       const counted = JSON.stringify([plans_by_state, epics_by_state, active_projects_count]);
       if (counted !== countedWork) projectsStale = true;
@@ -285,6 +287,8 @@
     } catch {
       // The projects known from an earlier read stay; without any, none can be asked for.
       if (isMounted && projects.length === 0) projectsUnread = true;
+      // The next round asks again, also where the counted work stays the same.
+      projectsStale = true;
     }
   }
 
@@ -1501,8 +1505,10 @@
             {/if}
           </div>
 
-          {#if showsPerProject}
-            {#each projectWork as project (project.id)}
+          {#if showsPerProject && !projectWork}
+            <p class="text-muted text-sm">{$t('system.view.reading')}</p>
+          {:else if showsPerProject}
+            {#each projectWork ?? [] as project (project.id)}
               <div class="project-work" role="group" aria-label={project.name}>
                 <h3 class="project-work__name">{project.name}</h3>
                 {#if project.work}
