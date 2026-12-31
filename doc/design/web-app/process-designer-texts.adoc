@@ -141,6 +141,10 @@ Keys of the area `designer`, which only the web app loads (link:../shared/texts-
 |kept: it replaces a unit of this type, with these entries and exits
 |beibehalten: Sie ersetzt eine Einheit dieses Typs, mit diesen Eingängen und Ausgängen
 
+|`designer.frontmatter.none`
+|none
+|keine Angabe
+
 |`designer.leave.stay`
 |Stay
 |Bleib
@@ -168,6 +172,18 @@ Keys of the area `designer`, which only the web app loads (link:../shared/texts-
 |`designer.structure.not_parsed`
 |The text does not parse from line {line}: the structure shows its last parse.
 |Der Text lässt sich ab Zeile {line} nicht lesen: Die Struktur zeigt den letzten lesbaren Stand.
+
+|`designer.structure.not_parsed_none`
+|The text does not parse from line {line}: there is nothing to show yet.
+|Der Text lässt sich ab Zeile {line} nicht lesen: Es gibt noch nichts zu zeigen.
+
+|`designer.structure.empty`
+|Nothing to show yet: the runtime has not read this text.
+|Noch nichts zu zeigen: Die Runtime hat diesen Text noch nicht gelesen.
+
+|`designer.structure.unread`
+|The structure could not be read: validate to try again.
+|Die Struktur konnte nicht gelesen werden: Prüfe, um es erneut zu versuchen.
 
 |`designer.blocks.title`
 |Building blocks
@@ -289,6 +305,18 @@ Keys of the area `designer`, which only the web app loads (link:../shared/texts-
 |Show the composed process
 |Zeige den zusammengesetzten Prozess
 
+|`designer.preview.hide`
+|Hide the composed process
+|Verbirg den zusammengesetzten Prozess
+
+|`designer.preview.project`
+|Project
+|Projekt
+
+|`designer.preview.failed`
+|The composed process of {project} could not be read.
+|Der zusammengesetzte Prozess von {project} konnte nicht gelesen werden.
+
 |`designer.preview.title`
 |If a plan started now in {project}
 |Wenn jetzt ein Plan in {project} startete
@@ -321,6 +349,18 @@ Keys of the area `designer`, which only the web app loads (link:../shared/texts-
 |{landing, select, files {the team's file .marshall/config/{file}, written and left uncommitted in your checkout} other {the team's file .marshall/config/{file}, committed and landed as the project lands}}
 |{landing, select, files {die Datei des Teams .marshall/config/{file}, geschrieben und nicht committet in deinem Checkout} other {die Datei des Teams .marshall/config/{file}, committet und gelandet, wie das Projekt landet}}
 
+|`designer.place.now`
+|{target, select, machine {Now in force on this machine: {level}.} other {Now in force in {project}: {level}.}}
+|{target, select, machine {Gilt jetzt auf dieser Maschine: {level}.} other {Gilt jetzt in {project}: {level}.}}
+
+|`designer.place.now_none`
+|{target, select, machine {Not yet in force on this machine.} other {Not yet in force in {project}.}}
+|{target, select, machine {Gilt auf dieser Maschine noch nicht.} other {Gilt in {project} noch nicht.}}
+
+|`designer.place.level_revision`
+|{level} (revision {revision})
+|{level} (Revision {revision})
+
 |`designer.place.order`
 |In force: the project's copy, else this machine's, else the compiled default.
 |Es gilt: die Kopie des Projekts, sonst die dieser Maschine, sonst der eingebaute Standard.
@@ -334,16 +374,16 @@ Keys of the area `designer`, which only the web app loads (link:../shared/texts-
 |{unit} {target, select, machine {auf dieser Maschine} other {in {project}}} platzieren?
 
 |`designer.confirm.against`
-|against {level}
-|gegenüber {level}
+|{level, select, project {against the project's copy} machine {against this machine's copy} other {against the compiled default}}
+|{level, select, project {gegenüber der Kopie des Projekts} machine {gegenüber der Kopie dieser Maschine} other {gegenüber dem eingebauten Standard}}
 
 |`designer.confirm.lines`
-|+{added} lines, −{removed} lines
-|+{added} Zeilen, −{removed} Zeilen
+|{added, plural, one {+# line} other {+# lines}}, {removed, plural, one {−# line} other {−# lines}}
+|{added, plural, one {+# Zeile} other {+# Zeilen}}, {removed, plural, one {−# Zeile} other {−# Zeilen}}
 
 |`designer.confirm.projects`
-|In force in {projects}; {others} keep their own copy.
-|Gilt in {projects}; {others} behalten ihre eigene Kopie.
+|{others, plural, =0 {In force in {projects}.} one {In force in {projects}; # keeps its own copy.} other {In force in {projects}; # keep their own copy.}}
+|{others, plural, =0 {Gilt in {projects}.} one {Gilt in {projects}; # behält seine eigene Kopie.} other {Gilt in {projects}; # behalten ihre eigene Kopie.}}
 
 |`designer.confirm.uncommitted`
 |The project's landing hands changes back: it stays uncommitted in your checkout until you commit it.
@@ -406,8 +446,12 @@ Keys of the area `designer`, which only the web app loads (link:../shared/texts-
 |{unit} hat sich seit dem Vergleich geändert: Hier ist der neue Unterschied.
 
 |`designer.place.result`
-|Placed: {name} by {author}, {date} · {digest}
-|Platziert: {name} von {author}, {date} · {digest}
+|{target, select, machine {Placed on this machine: {name} by {author}, {date} · {digest}} other {Placed in {project}: {name} by {author}, {date} · {digest}}}
+|{target, select, machine {Auf dieser Maschine platziert: {name} von {author}, {date} · {digest}} other {In {project} platziert: {name} von {author}, {date} · {digest}}}
+
+|`designer.place.placed_title`
+|{target, select, machine {Placed on this machine} other {Placed in {project}}}
+|{target, select, machine {Auf dieser Maschine platziert} other {In {project} platziert}}
 
 |`designer.remove.action`
 |Remove…
@@ -418,8 +462,8 @@ Keys of the area `designer`, which only the web app loads (link:../shared/texts-
 |Entferne {unit}…
 
 |`designer.remove.title`
-|Remove {level} of {unit}?
-|{level} von {unit} entfernen?
+|Remove {level, select, project {the project's copy} other {this machine's copy}} of {unit}?
+|{level, select, project {Die Kopie des Projekts} other {Die Kopie dieser Maschine}} von {unit} entfernen?
 
 |`designer.remove.then`
 |Then in force: {level}.
@@ -430,8 +474,12 @@ Keys of the area `designer`, which only the web app loads (link:../shared/texts-
 |Entferne sie
 
 |`designer.remove.none`
-|No copy is in force afterwards.
-|Danach gilt keine Kopie mehr.
+|{scope, select, machine {This unit is then gone from this machine; a process that calls it does not validate.} other {This unit is then gone from {project}; a process that calls it does not validate.}}
+|{scope, select, machine {Diese Einheit gibt es dann auf dieser Maschine nicht mehr; ein Prozess, der sie aufruft, besteht die Prüfung nicht.} other {Diese Einheit gibt es dann in {project} nicht mehr; ein Prozess, der sie aufruft, besteht die Prüfung nicht.}}
+
+|`designer.remove.done`
+|Removed: {level, select, project {the project's copy} other {this machine's copy}} of {unit}.
+|Entfernt: {level, select, project {die Kopie des Projekts} other {die Kopie dieser Maschine}} von {unit}.
 
 |`designer.phone.note`
 |Edit and place it on a wider screen.
@@ -445,8 +493,16 @@ Keys of the area `designer`, which only the web app loads (link:../shared/texts-
 |1 MB
 
 |`designer.input.installed_hint`
-|Choose an installed unit on the left, or start from a file, a paste, or a template.
-|Wähle links eine installierte Einheit oder starte mit einer Datei, einem Einfügetext oder einer Vorlage.
+|Choose an installed unit under Units, or start from a file, a paste, or a template.
+|Wähle unter Einheiten eine installierte Einheit oder starte mit einer Datei, einem Einfügetext oder einer Vorlage.
+
+|`designer.input.choose_file`
+|Choose a file…
+|Wähle eine Datei…
+
+|`designer.input.no_file`
+|No file chosen
+|Keine Datei gewählt
 
 |`designer.input.template`
 |Start from a template
