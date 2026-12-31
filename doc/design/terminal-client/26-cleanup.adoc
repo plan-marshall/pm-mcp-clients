@@ -25,7 +25,7 @@ What the cleanup offers, what its commands do, and what deleting leaves is link:
   cleanup --ignore                          [op]  keep everything the job lists for good
   cleanup --kept                            [op]  the items kept for good
   cleanup --release <item>... | --release --all [--yes]
-                                            [op]  give kept items back to the cleanup
+                                            [op]  let kept items go
   config cleanup [--project <project_id>|.] [--plans|--epics|--logs <days>|never]
                  [--reports|--unenrolled <days>|never] [--remind <days>]
                                             [op]  the durations; a project's own for plans, epics, logs
@@ -120,7 +120,7 @@ pm ›
 * `--ignore` keeps every item of the job, whatever `--exclude` names; `--exclude` belongs to `--delete` alone and is refused with the others (`operator.cleanup.exclude_delete_only`).
 
 [#t-kept]
-== Kept for Good, Released
+== Kept for Good, Let Go
 
 [source,text]
 ----
@@ -131,14 +131,14 @@ Kept for good · 4
   3)   pm-mcp-clients › 3 read reports    ignored 2 Oct · the web app (iPad)
   4) ▪ old-sandbox                        ignored 2 Oct · the web app (iPad)
 pm › cleanup --release 1 4
-✓ 2 items go back to the cleanup; due at the next check where past its duration.
+✓ 2 items are no longer kept. The next check offers those that are old enough.
 pm › cleanup --release --all
-Give all 2 kept items back to the cleanup?  y) yes   n) no   ›  y
-✓ 2 items go back to the cleanup; due at the next check where past its duration.
+Let go of all 2 kept items?  y) yes   n) no   ›  y
+✓ 2 items are no longer kept. The next check offers those that are old enough.
 pm ›
 ----
 
-* Releasing deletes nothing; it is audited with the channel `cli`. `--all` asks once, `--yes` answers it.
+* Letting kept items go (`--release`) deletes nothing; it is audited with the channel `cli`. `--all` asks once, `--yes` answers it.
 * With nothing kept: `Nothing is kept for good.`
 
 [#t-none]

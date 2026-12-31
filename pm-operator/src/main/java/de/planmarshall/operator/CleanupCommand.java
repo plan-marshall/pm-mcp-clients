@@ -243,7 +243,7 @@ public final class CleanupCommand implements Callable<Integer>, ChecksItsLine {
         if (modes > 1) {
             throw Usage.refuse(spec, locale, "operator.cleanup.one_mode", Map.of());
         }
-        // --all gives every kept item back and names none; --release alone names nothing to give back.
+        // --all lets every kept item go and names none; --release alone names nothing to let go.
         var named = release != null && !release.isEmpty();
         if (all ? release == null || named : release != null && !named) {
             throw Usage.refuse(spec, locale, "operator.cleanup.all_with_release", Map.of());
@@ -1362,7 +1362,7 @@ public final class CleanupCommand implements Callable<Integer>, ChecksItsLine {
         var decided = decidedElsewhere(body);
         if (decided != null) {
             err.println(OperatorStyle.refused(MessageCatalogue.format(context.clientEnvironment().locale(),
-                                "system.cleanup.decided_elsewhere",
+                                "system.cleanup.already_decided",
                                 Map.of("who", OutputSafety.stripControlSequences(decided.who()),
                                                     "decision", decided.decision()))));
             err.flush();

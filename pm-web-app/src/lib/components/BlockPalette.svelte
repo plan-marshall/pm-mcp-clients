@@ -409,10 +409,12 @@
     gap: 0;
   }
 
+  /* The name takes what is left and breaks; the act has a column of its own, so its word starts at
+     one place in every row and never leaves the list. */
   .palette__item {
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) max-content;
     align-items: center;
-    justify-content: space-between;
     gap: var(--space-2);
     padding-block: var(--space-2);
   }
@@ -422,7 +424,8 @@
   }
 
   .palette__name {
-    flex: 1;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
     text-align: left;
     padding: var(--space-1) var(--space-2);
     font-size: var(--text-sm);

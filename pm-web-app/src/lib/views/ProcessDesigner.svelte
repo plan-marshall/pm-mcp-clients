@@ -38,6 +38,7 @@
     apiClient,
     type BuildingBlock,
     type ProcessNode,
+    type ProcessTree,
     type WorkflowCatalogue,
     type WorkflowStructure,
     type WorkflowUnit,
@@ -153,6 +154,8 @@
   let structure = $state<WorkflowStructure | null>(null);
   /** The line from which the text does not parse, while the structure keeps its last parse. */
   let structureStaleLine = $state<number | null>(null);
+  /** Whether the read of the structure failed, so the empty pane says that instead of waiting. */
+  let structureUnread = $state(false);
   let outdated = $state(false);
   let isValidating = $state(false);
   /** The pending quiet-validation timer, restarted on every edit. */
@@ -171,11 +174,25 @@
   let noticeNeutral = $state(false);
   let placeMessage = $state('');
   let previewOpen = $state(false);
+  /** Whether the explorer answered, so "no project is enrolled" is known and never guessed. */
+  let projectsKnown = $state(false);
+  /** The project whose composed process the band shows while the unit is checked at machine scope. */
+  let previewProject = $state<string | null>(null);
+  /** The composed process of the chosen project, as the runtime composed it for that project. */
+  let previewComposed = $state.raw<ProcessTree | null>(null);
+  /** Whether the read of the chosen project's composed process failed. */
+  let previewFailed = $state(false);
+  /** The latest read of a project's composed process; an older answer is dropped. */
+  let previewToken = 0;
 
   // Intake
   let intakeMode = $state<IntakeMode>('installed');
   let pasteText = $state('');
   let intakeError = $state('');
+  /** The browser's own file control, kept out of sight: the app's button opens it. */
+  let fileInput = $state<HTMLInputElement | null>(null);
+  /** The name of the file chosen last, shown beside the button. */
+  let chosenFileName = $state('');
 
   // Draft and leave guard
   let dirty = $state(false);
@@ -304,7 +321,8 @@
   // Placing
   let placeStage = $state<PlaceStage>('idle');
   let placeTargetProject = $state<string | null>(null);
-  let placeAgainst = $state('');
+  /** The wire level the difference is against, or empty where the target has no such unit at all. */
+  let placeAgainstLevel = $state('');
   let placeDiff = $state<LineDiff | null>(null);
   /** The digest of the unit at the chosen level, which the placing replaces. */
   let placeDigest = $state<string | null>(null);
@@ -335,13 +353,28 @@
     ...projects.map((project) => ({
       value: project.project_id,
       label: $t('designer.place.project', { project: project.display_name }),
+      // The explorer does not say how a project lands, so the hint promises no commit; the result
+      // names the steps that happened.
+      description: $t('designer.place.project_hint', {
+        path: placedPath(project.project_id),
+      }),
       disabled: isComparing,
     })),
   ]);
+  /** What is in force at the chosen target now: its level and revision, or no level at all. */
+  let placeNow = $state<{
+    target: string | null;
+    level: string | null;
+    revision: number | null;
+  } | null>(null);
+  /** The latest read of what is in force at a target; an older answer is dropped. */
+  let placeNowToken = 0;
   /** The comparison the open dialogue belongs to; a dismissal retires the answer in flight. */
   let placeCompareToken = 0;
   /** The target the shown difference was computed for; the placing uses that one. */
   let placeComparedTarget = $state<string | null>(null);
+  /** The file the placing writes, as it was asked for: the text can change behind the dialogue. */
+  let placedFile = $state('');
   /** The unit and the scope a removal asks about, kept here so the confirmation can name them. */
   let pendingRemoval = $state<{ unit: WorkflowUnit; projectId: string | null } | null>(null);
   /** Whether the confirmed removal runs, which holds its dialog open. */
@@ -361,6 +394,12 @@
       });
     }
     if (placeStage === 'progress') return $t('designer.place.progress', { unit: placedName });
+    if (placeStage === 'done') {
+      return $t('designer.place.placed_title', {
+        target: placeComparedTarget ? 'project' : 'machine',
+        project: placeComparedTarget ? displayNameFor(placeComparedTarget) : '',
+      });
+    }
     return $t('designer.place.action');
   });
 
@@ -377,6 +416,8 @@
   /** The frontmatter as the text currently has it. */
   let frontmatter = $derived<FrontmatterFields>(parseUnit(text).fields);
   let hasFrontmatter = $derived(parseUnit(text).hasFrontmatter);
+  /** The kind the text's frontmatter gives; a text without one keeps the opened unit's kind. */
+  let placedKind = $derived((hasFrontmatter && frontmatter.type) || unitKind);
   /** The 1-based line where the frontmatter opens and closes in the text. */
   let frontmatterRange = $derived.by<{ from: number; to: number } | null>(() => {
     const lines = text.split('\n');
@@ -535,8 +576,22 @@
   });
 
   /** The composed process as the shared rail: every node planned. */
+  /**
+   * The composed process the band draws: the result's own where the unit was checked against a
+   * project or no project can be chosen, else the one of the project chosen in the band.
+   */
+  let shownComposed = $derived<ProcessTree | null>(
+    resultProject || !previewProject ? (result?.composed ?? null) : previewComposed,
+  );
+  /** The project the drawn process was composed for, named in its title. */
+  let shownComposedProject = $derived(resultProject ?? previewProject);
+  /** The choice of the project in the band, offered while several are enrolled and none is chosen in the head. */
+  const previewProjectOptions = $derived<SelectOption[]>(
+    projects.map((project) => ({ value: project.project_id, label: project.display_name })),
+  );
+
   let composedNodes = $derived.by<FlowRailNode[]>(() => {
-    const composed = result?.composed;
+    const composed = shownComposed;
     if (!composed) return [];
     return composed.nodes
       .filter((node) => node.state !== 'not_in_plan')
@@ -556,7 +611,7 @@
 
   /** The nodes the composition left out, at any depth, with their prune reasons. */
   let composedLeftOut = $derived.by<ProcessNode[]>(() => {
-    const composed = result?.composed;
+    const composed = shownComposed;
     if (!composed) return [];
     const found: ProcessNode[] = [];
     const walk = (nodes: ProcessNode[]): void => {
@@ -751,6 +806,8 @@
 
   function onMediaChange(event: MediaQueryListEvent): void {
     isPhone = event.matches;
+    // The other width draws the band anew, closed: the composed process closes with it.
+    closePreview();
     // With nothing stored and no choice made during this visit the width decides; a remembered
     // or an explicit choice wins over the default.
     if (!viewChosen && readFlowView() === null) {
@@ -878,6 +935,7 @@
       project_id: project.project_id,
       display_name: project.display_name,
     }));
+    projectsKnown = projectData !== null;
     selectedBlock = null;
     return true;
   }
@@ -941,6 +999,8 @@
         resultProject = null;
         marksResult = null;
         structure = null;
+        structureUnread = false;
+        closePreview();
         structureStaleLine = null;
         lastValidatedText = null;
         lastValidatedResult = null;
@@ -966,6 +1026,7 @@
         replaceDesignerRoute(requestedProject, appliedRouteUnitId, appliedRouteLevel, 'replace');
         notice = $t('designer.draft.restored', { time: formatDraftTime(draft.savedAt) });
         noticeNeutral = true;
+        readStructure();
         return true;
       }
       const requested = routeUnitId
@@ -992,6 +1053,7 @@
     retireComparison();
     invalidateValidation();
     editorSession += 1;
+    chosenFileName = '';
     unitName = '';
     unitKind = 'subworkflow';
     text = '';
@@ -1000,6 +1062,8 @@
     resultProject = null;
     marksResult = null;
     structure = null;
+    structureUnread = false;
+    closePreview();
     structureStaleLine = null;
     lastValidatedText = null;
     lastValidatedResult = null;
@@ -1048,6 +1112,7 @@
       unit.levels[0];
     openedLevel = level?.level ?? unit.level_in_force ?? null;
     copiedDraft = false;
+    chosenFileName = '';
     unitName = unit.name;
     unitKind = unit.frontmatter?.type || 'subworkflow';
     text = level?.text ?? '';
@@ -1056,6 +1121,8 @@
     resultProject = null;
     marksResult = null;
     structure = null;
+    structureUnread = false;
+    closePreview();
     structureStaleLine = null;
     lastValidatedText = null;
     lastValidatedResult = null;
@@ -1072,6 +1139,7 @@
     appliedRouteLevel = openedLevel ? designerLevelOfWireLevel(openedLevel) : null;
     replaceDesignerRoute(projectId, unit.name, appliedRouteLevel, intent);
     closeDrawerAfterAct();
+    readStructure();
   }
 
   /**
@@ -1088,6 +1156,7 @@
     editorSession += 1;
     openedLevel = 'default';
     copiedDraft = true;
+    chosenFileName = '';
     unitName = unit.name;
     unitKind = unit.frontmatter?.type || 'subworkflow';
     text = defaultLevel.text;
@@ -1096,6 +1165,8 @@
     resultProject = null;
     marksResult = null;
     structure = null;
+    structureUnread = false;
+    closePreview();
     structureStaleLine = null;
     lastValidatedText = null;
     lastValidatedResult = null;
@@ -1113,6 +1184,7 @@
     appliedRouteLevel = null;
     replaceDesignerRoute(projectId, unit.name, null, 'replace');
     closeDrawerAfterAct();
+    readStructure();
   }
 
   /**
@@ -1410,6 +1482,7 @@
     invalidateValidation();
     retireComparison();
     editorSession += 1;
+    chosenFileName = '';
     placeMessage = '';
     placeStage = 'idle';
     unitName = name;
@@ -1420,6 +1493,8 @@
     resultProject = null;
     marksResult = null;
     structure = null;
+    structureUnread = false;
+    closePreview();
     structureStaleLine = null;
     lastValidatedText = null;
     lastValidatedResult = null;
@@ -1437,6 +1512,7 @@
     appliedRouteLevel = null;
     replaceDesignerRoute(projectId, name, null, 'replace');
     if (!isPhone) saveDraft();
+    readStructure();
   }
 
   /** @param event the chosen file */
@@ -1455,7 +1531,12 @@
     try {
       const content = await file.text();
       if (destroyed) return;
-      guardDraft(() => openIntakeText(content));
+      // The name stands beside the button only once the file is taken: a declined question about
+      // the draft and a refused text leave the name of no file that was not opened.
+      guardDraft(() => {
+        openIntakeText(content);
+        if (!intakeError) chosenFileName = file.name;
+      });
     } catch {
       if (!destroyed) intakeError = $t('designer.input.read_failed');
     } finally {
@@ -1513,7 +1594,23 @@
       '  done -> done',
       '',
     ].join('\n');
-    guardDraft(() => openIntakeText(template));
+    guardDraft(() => {
+      openIntakeText(template);
+      // The recipe opens a text as a unit row's Open does: the drawer closes, and the cursor
+      // stands in the text that was just made.
+      drawerOpen = false;
+      void tick().then(() => textareaElement?.focus());
+    });
+  }
+
+  /**
+   * Opens a unit on a press on its row: its copy at the level in force, a compiled-only one to
+   * read.
+   *
+   * @param unit the unit of the row
+   */
+  function openFromRow(unit: WorkflowUnit): void {
+    guardDraft(() => openUnit(unit, unit.group === 'compiled_only' ? 'default' : null));
   }
 
   /** Reads the cursor's line and selects its state in the structure. */
@@ -1758,7 +1855,11 @@
   function openDrawer(): void {
     drawerOpen = true;
     void tick().then(() => {
-      panelElement?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus();
+      const selectedTab = panelElement?.querySelector<HTMLElement>(
+        '[role="tab"][aria-selected="true"]',
+      );
+      // The phone's drawer has no tabs: the focus goes to the heading of its list.
+      (selectedTab ?? unitsHeading)?.focus();
     });
   }
 
@@ -1900,6 +2001,65 @@
     return finding?.line ?? 1;
   }
 
+  /**
+   * Asks the runtime for the structure of the text that was just opened, so the pane draws the unit
+   * without a first edit or a press on Validate. It is a quiet validation: it announces nothing and
+   * unlocks no placing.
+   */
+  function readStructure(): void {
+    if (destroyed || text.trim().length === 0) return;
+    void runValidation('quiet');
+  }
+
+  /** Hides the composed process and forgets the project it was read for. */
+  function closePreview(): void {
+    previewOpen = false;
+    previewToken += 1;
+    previewComposed = null;
+    previewFailed = false;
+  }
+
+  /** Shows or hides the composed process in the band. */
+  function togglePreview(): void {
+    if (previewOpen) {
+      closePreview();
+      return;
+    }
+    previewOpen = true;
+    if (!resultProject) {
+      void readPreview(previewProject ?? projects[0]?.project_id ?? null);
+    }
+  }
+
+  /**
+   * Reads the process a plan of one project would run with this unit: at machine scope the result
+   * composes against every project, and the band shows one of them by the operator's choice.
+   *
+   * @param project the project to compose for
+   */
+  async function readPreview(project: string | null): Promise<void> {
+    const token = ++previewToken;
+    previewProject = project;
+    previewComposed = null;
+    previewFailed = false;
+    if (!project) return;
+    const submittedText = text;
+    try {
+      const composedResult = await apiClient.validateWorkflow({
+        text: submittedText,
+        unit_name: placedName,
+        unit_kind: placedKind,
+        project,
+      });
+      if (token !== previewToken || text !== submittedText) return;
+      previewComposed = composedResult.composed ?? null;
+      previewFailed = previewComposed === null;
+    } catch {
+      if (token !== previewToken) return;
+      previewFailed = true;
+    }
+  }
+
   /** Retires a running validation so its late answer can never become the current result. */
   function invalidateValidation(): void {
     cancelQuietValidation();
@@ -1932,7 +2092,7 @@
     const submittedText = text;
     const submittedUnitName = placedName;
     const submittedOpenedUnit = unitName;
-    const submittedUnitKind = unitKind;
+    const submittedUnitKind = placedKind;
     const submittedProjectId = projectId;
     const submittedDigest = placedName === unitName ? digest : null;
     const submittedOpenedLevel = openedLevel;
@@ -1962,9 +2122,11 @@
       lastValidatedResult = validated;
       lastValidatedProject = submittedProjectId;
       structure = validated.structure ?? structure;
+      structureUnread = false;
       marksResult = validated;
       structureStaleLine = parseFailureLine(validated);
       if (mode === 'explicit') {
+        closePreview();
         result = validated;
         resultProject = submittedProjectId;
         outdated = false;
@@ -1977,6 +2139,7 @@
         projectId === submittedProjectId &&
         openedLevel === submittedOpenedLevel &&
         copiedDraft === submittedCopied;
+      if (stillCurrent && structure === null) structureUnread = true;
       if (stillCurrent && mode === 'explicit') {
         notice = $t('designer.validate.failed');
         noticeNeutral = false;
@@ -1995,6 +2158,41 @@
     landingSteps = [];
     placeDigest = null;
     placeReplaces = false;
+    void readPlaceNow(placeTargetProject);
+  }
+
+  /**
+   * Chooses the target of the placing and reads what is in force there now.
+   *
+   * @param value the chosen radio's value: a project id, or empty for this machine
+   */
+  function choosePlaceTarget(value: string): void {
+    placeTargetProject = value === '' ? null : value;
+    void readPlaceNow(placeTargetProject);
+  }
+
+  /**
+   * Reads which copy of the unit is in force at a target now, for the line under the choice.
+   *
+   * @param target the project, or null for this machine
+   */
+  async function readPlaceNow(target: string | null): Promise<void> {
+    const token = ++placeNowToken;
+    placeNow = null;
+    try {
+      const targetUnits = await placementUnits(target);
+      if (token !== placeNowToken) return;
+      const existing = targetUnits.find((unit) => unit.name === placedName);
+      const inForce = existing?.levels.find((entry) => entry.level === existing.level_in_force);
+      placeNow = {
+        target,
+        level: existing ? existing.level_in_force : null,
+        revision: inForce?.revision ?? null,
+      };
+    } catch {
+      // The comparison reads the same units and says why it failed; the line is left out.
+      if (token === placeNowToken) placeNow = null;
+    }
   }
 
   /**
@@ -2030,7 +2228,8 @@
   } {
     const existing = targetUnits.find((unit) => unit.name === placedName);
     const wanted = target ? 'project' : 'machine';
-    if (!existing) return { text: '', level: wanted, digest: null, replaces: false };
+    // No unit of that name at the target: nothing to compare with, so no level is named.
+    if (!existing) return { text: '', level: '', digest: null, replaces: false };
     const exact = existing.levels.find((entry) => entry.level === wanted);
     if (exact) return { text: exact.text, level: wanted, digest: exact.digest, replaces: true };
     // The target level has no copy: the comparison falls back to the level in force there, but
@@ -2072,7 +2271,7 @@
       const validated = await apiClient.validateWorkflow({
         text: submittedText,
         unit_name: submittedName,
-        unit_kind: unitKind,
+        unit_kind: placedKind,
         project: target,
       });
       if (
@@ -2102,7 +2301,7 @@
       const targetUnits = await placementUnits(target);
       if (token !== placeCompareToken || text !== submittedText) return;
       const baseline = baselineOf(targetUnits, target);
-      placeAgainst = $t(`designer.level.${baseline.level}`);
+      placeAgainstLevel = baseline.level;
       placeComparedTarget = target;
       placeDigest = baseline.digest;
       placeReplaces = baseline.replaces;
@@ -2142,11 +2341,15 @@
     }
   }
 
-  /** @returns the path a placing writes, for the progress lines */
-  function targetPath(): string {
-    return placeComparedTarget
-      ? `.marshall/config/${placedName}.pmwf`
-      : `workflows/${placedName}.pmwf`;
+  /**
+   * @param target the project the unit is placed in, or null for this machine
+   * @returns the file a placing writes there: a recipe's lies beside the recipes, every other
+   *   unit's with the project's configuration or the machine's workflows
+   */
+  function placedPath(target: string | null): string {
+    const file = `${placedName}.pmwf`;
+    if (placedKind === 'recipe') return target ? `.marshall/recipes/${file}` : `recipes/${file}`;
+    return target ? `.marshall/config/${file}` : `workflows/${file}`;
   }
 
   /**
@@ -2163,8 +2366,9 @@
       return;
     }
     const submittedTarget = placeComparedTarget;
+    placedFile = placedPath(submittedTarget);
     const submittedUnitName = placedName;
-    const submittedUnitKind = unitKind;
+    const submittedUnitKind = placedKind;
     const submittedText = text;
     const submittedDigest = placeDigest;
     const submittedAuthor = savedAuthor || $runtimeStore.deviceLabel || null;
@@ -2197,19 +2401,37 @@
       // placed: the placed text's frontmatter, where the runtime's answer names no author.
       const placedFields = parseUnit(submittedText).fields;
       placeMessage = $t('designer.place.result', {
+        target: submittedTarget ? 'project' : 'machine',
+        project: submittedTarget ? displayNameFor(submittedTarget) : '',
         name: placedFields.displayName || submittedUnitName,
         author: placed.author ?? placedFields.author,
         date: placedFields.modified,
         digest: placed.digest ?? '',
       });
       placeStage = 'done';
-      if (text === submittedText) {
+      // Where the target is another scope than the open one, the designer follows to it only
+      // with that scope's units: a head naming the project above the machine's list would let
+      // Remove… ask for the wrong scope. Without them the draft stays the old scope's draft.
+      const otherScope = (submittedTarget ?? null) !== (projectId ?? null);
+      const followed =
+        !otherScope || (await followPlacedScope(submittedTarget, submittedText));
+      if (destroyed) return;
+      // A follow that applied did so for this text and this session, in the same turn.
+      if (followed && text === submittedText && session === editorSession) {
         dirty = false;
         touched = false;
         clearDraft();
         digest = placed.digest ?? submittedDigest ?? digest;
+        // The text on screen is now the copy at the target: the head names that level, so "the
+        // project's copy" is said of the project it was placed in.
+        openedLevel = submittedTarget ? 'project' : 'machine';
+        copiedDraft = false;
+        unitName = submittedUnitName;
+        appliedRouteUnitId = submittedUnitName;
+        appliedRouteLevel = designerLevelOfWireLevel(openedLevel);
+        replaceDesignerRoute(projectId, appliedRouteUnitId, appliedRouteLevel, 'replace');
       }
-      if (projectId === loadedProjectId) {
+      if (!otherScope && projectId === loadedProjectId) {
         try {
           // Refresh the installed units of the scope still on screen, without superseding a
           // scope adoption that may now be pending.
@@ -2303,14 +2525,18 @@
    */
   function levelAfterRemoval(): string {
     const asked = pendingRemoval;
-    if (!asked) return $t('designer.remove.none');
+    if (!asked) return '';
     const unit = asked.unit;
     // In force is the first level that has the unit, the project's copy first: the removal takes
     // one level away, so every level above it is unchanged and the next one below takes over.
     const removed = asked.projectId ? 'project' : 'machine';
     const lower = LEVEL_ORDER.slice(LEVEL_ORDER.indexOf(removed) + 1);
     const next = lower.find((level) => unit.levels.some((entry) => entry.level === level));
-    return next ? $t('designer.remove.then', { level: $t(`designer.level.${next}`) }) : $t('designer.remove.none');
+    if (next) return $t('designer.remove.then', { level: $t(`designer.level.${next}`) });
+    return $t('designer.remove.none', {
+      scope: asked.projectId ? 'project' : 'machine',
+      project: asked.projectId ? displayNameFor(asked.projectId) : '',
+    });
   }
 
   /** Removes the unit the confirmation named, once the operator confirmed it. */
@@ -2337,9 +2563,15 @@
         loadedProjectId === asked.projectId &&
         projectAdoptionToken === adoptionAtStart;
       if (sameScope) {
-        await loadAll(asked.projectId);
+        await refreshAfterRemoval(asked.unit);
         if (destroyed) return;
       }
+      // A deletion says that it happened, as a placing does.
+      notice = $t('designer.remove.done', {
+        level: asked.projectId ? 'project' : 'machine',
+        unit: asked.unit.name,
+      });
+      noticeNeutral = true;
       pendingRemoval = null;
       await tick();
       // The act that opened the confirmation went with the removed row; the heading outlives the
@@ -2357,6 +2589,116 @@
     } finally {
       isRemoving = false;
     }
+  }
+
+  /**
+   * Moves the designer to the scope a unit was placed in, once that scope's units are read: the
+   * list, the blocks, the head and the address change together, or not at all. Whether the move
+   * still applies is decided after the read: an edit, another unit, a load or a scope change that
+   * happened meanwhile keeps everything as it is. The read itself retires nothing, so a follow
+   * that does not apply leaves the loads and adoptions of the scope that stays valid.
+   *
+   * @param target the project the unit was placed in, `null` for this machine
+   * @param placedText the text that was placed
+   * @returns whether the designer now stands in that scope
+   */
+  async function followPlacedScope(target: string | null, placedText: string): Promise<boolean> {
+    if (text !== placedText) return false;
+    const generation = loadGeneration;
+    const adoption = projectAdoptionToken;
+    const session = editorSession;
+    let unitList: WorkflowUnit[];
+    let catalogueData: typeof catalogue;
+    let projectData: Awaited<ReturnType<typeof apiClient.getProjectExplorer>> | null;
+    try {
+      [unitList, catalogueData, projectData] = await Promise.all([
+        apiClient.getWorkflows(target),
+        apiClient.getWorkflowCatalogue(target),
+        apiClient.getProjectExplorer().catch(() => null),
+      ]);
+    } catch {
+      return false;
+    }
+    if (
+      destroyed ||
+      generation !== loadGeneration ||
+      adoption !== projectAdoptionToken ||
+      session !== editorSession ||
+      text !== placedText
+    ) {
+      return false;
+    }
+    // The move applies: only now are the loads and adoptions of the scope that is left retired.
+    loadGeneration += 1;
+    projectAdoptionToken += 1;
+    units = Array.isArray(unitList) ? unitList : [];
+    catalogue = catalogueData;
+    if (projectData) {
+      projects = projectData.all_projects.map((project) => ({
+        project_id: project.project_id,
+        display_name: project.display_name,
+      }));
+      projectsKnown = true;
+    }
+    selectedBlock = null;
+    projectId = target;
+    projectSelectValue = target ?? '';
+    loadedProjectId = target;
+    appliedRouteProjectId = target;
+    return true;
+  }
+
+  /**
+   * Shows the scope as it is after a removal, without opening another unit by itself: the list is
+   * read again; the editor changes only where it held the removed copy unchanged, and then shows
+   * the same unit at the level that took over, or nothing where no level is left. A changed draft
+   * stays the operator's draft.
+   *
+   * @param removed the unit as it was listed before the removal
+   */
+  async function refreshAfterRemoval(removed: WorkflowUnit): Promise<void> {
+    const wasOpen = removed.name === unitName;
+    const session = editorSession;
+    const scope = projectId;
+    let outcome: 'read' | 'superseded' | 'failed';
+    try {
+      outcome = (await fetchAll()) ? 'read' : 'superseded';
+    } catch {
+      // The removal happened; a failed refresh leaves the list as it was read before.
+      outcome = 'failed';
+    }
+    if (destroyed || !wasOpen) return;
+    // A newer load owns the list. Where it also opened another unit or scope, the editor is its
+    // own; where the editor still holds the removed copy, what is left of the unit is known from
+    // the removal itself, as it is after a failed read.
+    if (session !== editorSession || scope !== projectId) return;
+    const removedLevel = scope ? 'project' : 'machine';
+    const remaining = removed.levels.filter((entry) => entry.level !== removedLevel);
+    const left =
+      outcome === 'read'
+        ? (units.find((unit) => unit.name === removed.name) ?? null)
+        : remaining.length > 0
+          ? {
+              ...removed,
+              levels: remaining,
+              level_in_force:
+                LEVEL_ORDER.find((level) => remaining.some((entry) => entry.level === level)) ??
+                removed.level_in_force,
+            }
+          : null;
+    if (dirty) {
+      // The draft stays the operator's, but the copy it was opened from is gone: its placing
+      // creates one, and the head names the level in force now, or none where no level is left.
+      digest = null;
+      openedLevel = left?.level_in_force ?? null;
+      copiedDraft = left !== null;
+      appliedRouteLevel = null;
+      replaceDesignerRoute(projectId, appliedRouteUnitId, appliedRouteLevel, 'replace');
+      if (!isPhone) saveDraft();
+      return;
+    }
+    if (left) openUnit(left);
+    else clearForEmptyScope();
   }
 
   /** Opens the selected scope once the leave guard commits, and keeps it in the address bar. */
@@ -2404,6 +2746,15 @@
   {/if}
 {/snippet}
 
+{#snippet fact(label: string, value: string, testid: string)}
+  <dl class="frontmatter__fact">
+    <dt class="frontmatter__fact-label">{label}</dt>
+    <dd class="frontmatter__fact-value" data-testid={testid}>
+      {value || $t('designer.frontmatter.none')}
+    </dd>
+  </dl>
+{/snippet}
+
 {#snippet intakeSection()}
   <section class="designer__intake" aria-labelledby="designer-intake-title">
     <h2 id="designer-intake-title" class="designer__intake-title">
@@ -2421,17 +2772,35 @@
 
     {#if intakeMode === 'upload'}
       <div class="intake-panel">
-        <TextField
-          id="designer-file"
-          label={$t('designer.input.upload')}
-          hint={$t('designer.input.upload_hint', { limit: $t('designer.input.limit') })}
-          type="file"
-          accept=".pmwf,.txt,text/plain"
-          look="bare"
-          class="intake-file"
-          onchange={handleFile}
-          testid="designer-file-input"
-        />
+        <!-- The browser's control is grey, of another form and in the browser's language: it stays
+             out of sight and out of the tab order, and the app's button opens it. -->
+        <span hidden data-testid="designer-file-native">
+          <TextField
+            id="designer-file"
+            type="file"
+            accept=".pmwf,.txt,text/plain"
+            inline
+            look="bare"
+            aria-label={$t('designer.input.upload')}
+            bind:element={fileInput}
+            onchange={handleFile}
+            testid="designer-file-input"
+          />
+        </span>
+        <Button
+          variant="secondary"
+          onclick={() => fileInput?.click()}
+          aria-describedby="designer-file-hint designer-file-name"
+          data-testid="designer-file-choose"
+        >
+          {$t('designer.input.choose_file')}
+        </Button>
+        <span id="designer-file-name" class="intake-file-name" data-testid="designer-file-name">
+          {chosenFileName || $t('designer.input.no_file')}
+        </span>
+        <p id="designer-file-hint" class="intake-file-hint text-muted text-sm">
+          {$t('designer.input.upload_hint', { limit: $t('designer.input.limit') })}
+        </p>
       </div>
     {:else if intakeMode === 'paste'}
       <div class="intake-panel">
@@ -2491,59 +2860,81 @@
         </div>
       {/if}
 
-      <TextField
-        label={$t('designer.frontmatter.name')}
-        value={frontmatter.displayName}
-        readonly={isReadOnly}
-        oninput={(event) => setField('displayName', event.currentTarget.value)}
-        testid="frontmatter-name"
-      />
+      {#if isReadOnly}
+        {@render fact($t('designer.frontmatter.name'), frontmatter.displayName, 'frontmatter-name')}
+      {:else}
+        <TextField
+          label={$t('designer.frontmatter.name')}
+          value={frontmatter.displayName}
+          oninput={(event) => setField('displayName', event.currentTarget.value)}
+          testid="frontmatter-name"
+        />
+      {/if}
       {@render fieldFinding('name', frontmatterFieldLines.displayName)}
-      <TextField
-        label={$t('designer.frontmatter.description')}
-        value={frontmatter.description}
-        readonly={isReadOnly}
-        oninput={(event) => setField('description', event.currentTarget.value)}
-        testid="frontmatter-description"
-      />
+      {#if isReadOnly}
+        {@render fact($t('designer.frontmatter.description'), frontmatter.description, 'frontmatter-description')}
+      {:else}
+        <TextField
+          label={$t('designer.frontmatter.description')}
+          value={frontmatter.description}
+          oninput={(event) => setField('description', event.currentTarget.value)}
+          testid="frontmatter-description"
+        />
+      {/if}
       {@render fieldFinding('description', frontmatterFieldLines.description)}
-      <TextField
-        label={$t('designer.frontmatter.type')}
-        value={frontmatter.type}
-        readonly={isReadOnly || isReplacing}
-        oninput={(event) => setField('type', event.currentTarget.value)}
-        testid="frontmatter-type"
-      />
+      {#if isReadOnly || isReplacing}
+        {@render fact($t('designer.frontmatter.type'), frontmatter.type, 'frontmatter-type')}
+      {:else}
+        <TextField
+          label={$t('designer.frontmatter.type')}
+          value={frontmatter.type}
+          oninput={(event) => setField('type', event.currentTarget.value)}
+          testid="frontmatter-type"
+        />
+      {/if}
       {@render fieldFinding('type', frontmatterFieldLines.type)}
       {#if isReplacing}
-        <p class="frontmatter__kept text-muted text-xs">
+        <p class="frontmatter__kept text-muted text-xs" data-testid="frontmatter-kept">
           {$t('designer.frontmatter.interface_kept')}
         </p>
       {/if}
-      <Field id={`${prefix}designer-icon`} label={$t('designer.frontmatter.icon')}>
-        <div class="frontmatter__icon">
-          <WorkflowIcon id={currentIcon} size={20} />
-          <TextField
-            inline
-            look="bare"
-            class="frontmatter__input"
-            id={`${prefix}designer-icon`}
-            value={frontmatter.icon}
-            readonly={isReadOnly}
-            oninput={(event) => setField('icon', event.currentTarget.value)}
-            data-dsl-token="true"
-            testid="frontmatter-icon"
-          />
-        </div>
-      </Field>
+      {#if isReadOnly}
+        <dl class="frontmatter__fact">
+          <dt class="frontmatter__fact-label">{$t('designer.frontmatter.icon')}</dt>
+          <dd class="frontmatter__fact-value frontmatter__icon">
+            <WorkflowIcon id={currentIcon} size={20} />
+            <code data-testid="frontmatter-icon"
+              >{frontmatter.icon || $t('designer.frontmatter.none')}</code
+            >
+          </dd>
+        </dl>
+      {:else}
+        <Field id={`${prefix}designer-icon`} label={$t('designer.frontmatter.icon')}>
+          <div class="frontmatter__icon">
+            <WorkflowIcon id={currentIcon} size={20} />
+            <TextField
+              inline
+              mono
+              id={`${prefix}designer-icon`}
+              value={frontmatter.icon}
+              oninput={(event) => setField('icon', event.currentTarget.value)}
+              data-dsl-token="true"
+              testid="frontmatter-icon"
+            />
+          </div>
+        </Field>
+      {/if}
       {@render fieldFinding('icon', frontmatterFieldLines.icon)}
-      <TextField
-        label={$t('designer.frontmatter.entries')}
-        value={frontmatter.entries.map((entry) => entry.id).join(', ')}
-        readonly={isReadOnly || isReplacing}
-        oninput={(event) => setInterface('entries', event.currentTarget.value)}
-        testid="frontmatter-entries"
-      />
+      {#if isReadOnly || isReplacing}
+        {@render fact($t('designer.frontmatter.entries'), frontmatter.entries.map((entry) => entry.id).join(', '), 'frontmatter-entries')}
+      {:else}
+        <TextField
+          label={$t('designer.frontmatter.entries')}
+          value={frontmatter.entries.map((entry) => entry.id).join(', ')}
+          oninput={(event) => setInterface('entries', event.currentTarget.value)}
+          testid="frontmatter-entries"
+        />
+      {/if}
       {#if frontmatter.entries.length > 0}
         <ul class="frontmatter__interface" data-testid="frontmatter-entries-rows">
           {#each frontmatter.entries as entry, index (`${index}:${entry.id}`)}
@@ -2557,18 +2948,25 @@
               data-testid={`frontmatter-entry-${entry.id}${rowSuffix}`}
             >
               <code id={`${prefix}frontmatter-entry-id-${index}`}>{entry.id}</code>
-              <TextArea
-                inline
-                look="bare"
-                rows={1}
-                class="frontmatter__description"
-                aria-labelledby={`${prefix}frontmatter-entry-id-${index}`}
-                value={entry.description ?? ''}
-                readonly={isReadOnly || isReplacing}
-                oninput={(event) =>
-                  setInterfaceDescription('entries', entry.id, index, event.currentTarget.value)}
-                testid={`frontmatter-entry-description-${entry.id}${rowSuffix}`}
-              />
+              {#if isReadOnly || isReplacing}
+                {#if entry.description}
+                  <span
+                    class="frontmatter__interface-text"
+                    data-testid={`frontmatter-entry-description-${entry.id}${rowSuffix}`}
+                    >{entry.description}</span
+                  >
+                {/if}
+              {:else}
+                <TextArea
+                  inline
+                  rows={2}
+                  aria-labelledby={`${prefix}frontmatter-entry-id-${index}`}
+                  value={entry.description ?? ''}
+                  oninput={(event) =>
+                    setInterfaceDescription('entries', entry.id, index, event.currentTarget.value)}
+                  testid={`frontmatter-entry-description-${entry.id}${rowSuffix}`}
+                />
+              {/if}
               {@render fieldFinding(
                 `entry-${entry.id}`,
                 frontmatterFieldLines[`entry:${entry.id}`],
@@ -2577,13 +2975,16 @@
           {/each}
         </ul>
       {/if}
-      <TextField
-        label={$t('designer.frontmatter.exits')}
-        value={frontmatter.exits.map((entry) => entry.id).join(', ')}
-        readonly={isReadOnly || isReplacing}
-        oninput={(event) => setInterface('exits', event.currentTarget.value)}
-        testid="frontmatter-exits"
-      />
+      {#if isReadOnly || isReplacing}
+        {@render fact($t('designer.frontmatter.exits'), frontmatter.exits.map((entry) => entry.id).join(', '), 'frontmatter-exits')}
+      {:else}
+        <TextField
+          label={$t('designer.frontmatter.exits')}
+          value={frontmatter.exits.map((entry) => entry.id).join(', ')}
+          oninput={(event) => setInterface('exits', event.currentTarget.value)}
+          testid="frontmatter-exits"
+        />
+      {/if}
       {#if frontmatter.exits.length > 0}
         <ul class="frontmatter__interface" data-testid="frontmatter-exits-rows">
           {#each frontmatter.exits as entry, index (`${index}:${entry.id}`)}
@@ -2597,18 +2998,25 @@
               data-testid={`frontmatter-exit-${entry.id}${rowSuffix}`}
             >
               <code id={`${prefix}frontmatter-exit-id-${index}`}>{entry.id}</code>
-              <TextArea
-                inline
-                look="bare"
-                rows={1}
-                class="frontmatter__description"
-                aria-labelledby={`${prefix}frontmatter-exit-id-${index}`}
-                value={entry.description ?? ''}
-                readonly={isReadOnly || isReplacing}
-                oninput={(event) =>
-                  setInterfaceDescription('exits', entry.id, index, event.currentTarget.value)}
-                testid={`frontmatter-exit-description-${entry.id}${rowSuffix}`}
-              />
+              {#if isReadOnly || isReplacing}
+                {#if entry.description}
+                  <span
+                    class="frontmatter__interface-text"
+                    data-testid={`frontmatter-exit-description-${entry.id}${rowSuffix}`}
+                    >{entry.description}</span
+                  >
+                {/if}
+              {:else}
+                <TextArea
+                  inline
+                  rows={2}
+                  aria-labelledby={`${prefix}frontmatter-exit-id-${index}`}
+                  value={entry.description ?? ''}
+                  oninput={(event) =>
+                    setInterfaceDescription('exits', entry.id, index, event.currentTarget.value)}
+                  testid={`frontmatter-exit-description-${entry.id}${rowSuffix}`}
+                />
+              {/if}
               {@render fieldFinding(
                 `exit-${entry.id}`,
                 frontmatterFieldLines[`exit:${entry.id}`],
@@ -2617,29 +3025,38 @@
           {/each}
         </ul>
       {/if}
-      <TextField
-        label={$t('designer.frontmatter.author_label')}
-        value={frontmatter.author}
-        readonly={isReadOnly}
-        oninput={(event) => setField('author', event.currentTarget.value)}
-        testid="frontmatter-author"
-      />
+      {#if isReadOnly}
+        {@render fact($t('designer.frontmatter.author_label'), frontmatter.author, 'frontmatter-author')}
+      {:else}
+        <TextField
+          label={$t('designer.frontmatter.author_label')}
+          value={frontmatter.author}
+          oninput={(event) => setField('author', event.currentTarget.value)}
+          testid="frontmatter-author"
+        />
+      {/if}
       {@render fieldFinding('author', frontmatterFieldLines.author)}
-      <TextField
-        label={$t('designer.frontmatter.modified')}
-        value={frontmatter.modified}
-        readonly={isReadOnly}
-        oninput={(event) => setField('modified', event.currentTarget.value)}
-        testid="frontmatter-modified"
-      />
+      {#if isReadOnly}
+        {@render fact($t('designer.frontmatter.modified'), frontmatter.modified, 'frontmatter-modified')}
+      {:else}
+        <TextField
+          label={$t('designer.frontmatter.modified')}
+          value={frontmatter.modified}
+          oninput={(event) => setField('modified', event.currentTarget.value)}
+          testid="frontmatter-modified"
+        />
+      {/if}
       {@render fieldFinding('modified', frontmatterFieldLines.modified)}
-      <TextField
-        label={$t('designer.frontmatter.release')}
-        value={frontmatter.release}
-        readonly={isReadOnly}
-        oninput={(event) => setField('release', event.currentTarget.value)}
-        testid="frontmatter-release"
-      />
+      {#if isReadOnly}
+        {@render fact($t('designer.frontmatter.release'), frontmatter.release, 'frontmatter-release')}
+      {:else}
+        <TextField
+          label={$t('designer.frontmatter.release')}
+          value={frontmatter.release}
+          oninput={(event) => setField('release', event.currentTarget.value)}
+          testid="frontmatter-release"
+        />
+      {/if}
       {@render fieldFinding('release', frontmatterFieldLines.release)}
       <p class="frontmatter__signature text-muted text-xs">
         {$t('designer.frontmatter.signature')}:
@@ -2673,7 +3090,9 @@
   <section class="designer__text-pane" aria-label={$t('designer.pane.text')}>
     <div class="designer__text-head">
       <Button
-        look="bare"
+        variant="secondary"
+        size="sm"
+        icon="act.rail"
         class="designer__panel-open"
         onclick={openDrawer}
         aria-expanded={drawerOpen}
@@ -2704,7 +3123,9 @@
             tabindex="-1"
             onclick={() => selectLine(index + 1)}
           >
-            {#if findingLines[index + 1]}<Icon name="state.error" size={16} />{/if}{index + 1}
+            <span class="gutter-mark"
+              >{#if findingLines[index + 1]}<Icon name="state.error" size={16} />{/if}</span
+            >{index + 1}
           </Button>
         {/each}
       </div>
@@ -2734,11 +3155,6 @@
     aria-label={$t('designer.pane.structure')}
     data-testid="structure-pane"
   >
-    {#if structureStaleLine !== null}
-      <p class="designer__structure-stale" data-testid="structure-stale">
-        {$t('designer.structure.not_parsed', { line: structureStaleLine })}
-      </p>
-    {/if}
     <div
       class="designer__flow"
       role="group"
@@ -2754,9 +3170,17 @@
           data-testid="designer-view-switch"
         />
       </div>
+      {#if structureStaleLine !== null}
+        <p class="designer__structure-stale" data-testid="structure-stale">
+          {$t(structure ? 'designer.structure.not_parsed' : 'designer.structure.not_parsed_none', {
+            line: structureStaleLine,
+          })}
+        </p>
+      {/if}
       {#if structure}
         {#if processView === 'flow'}
           <FlowRail
+            identifiers
             nodes={flowNodes}
             entries={flowEntries}
             exits={flowExits}
@@ -2777,11 +3201,62 @@
             onActivate={(row) => openCalledUnit(row.label)}
           />
         {/if}
-      {:else}
-        <p class="designer__structure-empty">—</p>
+      {:else if structureStaleLine === null}
+        <p class="designer__structure-empty" data-testid="structure-empty">
+          {$t(structureUnread ? 'designer.structure.unread' : 'designer.structure.empty')}
+        </p>
       {/if}
     </div>
   </section>
+{/snippet}
+
+{#snippet composedPreview()}
+  <div class="designer__preview" data-testid="composed-preview">
+    <div class="designer__preview-head">
+      <h2 class="designer__preview-title">
+        {$t('designer.preview.title', {
+          // The project the process was composed for: the one the unit was checked against, or at
+          // machine scope the one chosen here, never the raw scope id "machine".
+          project: shownComposedProject
+            ? (shownComposed && shownComposed.project.project_id !== 'machine'
+                ? shownComposed.project.display_name
+                : undefined) || displayNameFor(shownComposedProject)
+            : $t('designer.preview.machine'),
+        })}
+      </h2>
+      {#if !resultProject && projects.length > 1}
+        <SelectField
+          value={previewProject ?? ''}
+          options={previewProjectOptions}
+          onchange={(value) => void readPreview(value)}
+          label={$t('designer.preview.project')}
+          testid="preview-project"
+        />
+      {/if}
+    </div>
+    {#if previewFailed && shownComposedProject}
+      <p class="designer__notice" role="alert" data-testid="preview-failed">
+        {$t('designer.preview.failed', { project: displayNameFor(shownComposedProject) })}
+      </p>
+    {:else if shownComposed}
+      <FlowRail
+        nodes={composedNodes}
+        label={$t('designer.flow.name', { unit: shownComposed.title })}
+      />
+      {#if composedLeftOut.length > 0}
+        <div class="designer__preview-left-out" data-testid="composed-left-out">
+          <h3 class="designer__preview-subtitle">{$t('plan.not_in_plan.group')}</h3>
+          <ul class="designer__preview-left-out-list">
+            {#each composedLeftOut as node (node.node_id)}
+              <li class="designer__preview-left-out-item">
+                {stripControlSequences(node.title)} ({displayPruneReason(node.prune_reason, $t)})
+              </li>
+            {/each}
+          </ul>
+        </div>
+      {/if}
+    {/if}
+  </div>
 {/snippet}
 
 <svelte:window onclick={onDrawerWindowClick} />
@@ -2852,8 +3327,9 @@
       data-testid="designer-notice">{notice}</p
     >
   {/if}
-  {#if placeMessage}
-    <p class="designer__placed" data-testid="designer-placed">{placeMessage}</p>
+  {#if placeMessage && placeStage === 'idle'}
+    <!-- While the dialogue shows the result, it stands there alone; the page keeps it afterwards. -->
+    <p class="designer__placed" role="status" data-testid="designer-placed">{placeMessage}</p>
   {/if}
   {#if signatureDropped}
     <p class="designer__note" role="status">{$t('designer.frontmatter.signature_dropped')}</p>
@@ -2879,7 +3355,11 @@
       {result}
       projectLabel={resultProject ?? ''}
       {outdated}
-      onPreview={() => (previewOpen = true)}
+      noProject={projectsKnown && projects.length === 0}
+      {previewOpen}
+      preview={composedPreview}
+      onPreview={togglePreview}
+      onClose={closePreview}
       onSelectLine={selectLineFromBand}
     />
   {/if}
@@ -2898,21 +3378,29 @@
       onfocusout={onPanelFocusOut}
       {@attach attachPanelKeydown}
     >
-      {#if !isPhone || drawerOpen}
+      {#if !isPhone}
         <Tabs
           tabs={panelTabs}
           active={activePanel}
           label={$t('designer.panel.label')}
           onSelect={(id) => (activePanel = id as PanelTab)}
         />
+      {:else if drawerOpen}
+        <!-- On the phone the drawer is the list of units alone, over the whole width: the four
+             tabs of the phone stay the only ones, and the drawer has its own way out. -->
+        <div class="designer__drawer-head">
+          <Button variant="ghost" size="sm" onclick={closeDrawerAfterAct} data-testid="drawer-close">
+            {$t('common.action.close')}
+          </Button>
+        </div>
       {/if}
 
       <div
         class="designer__panel-body designer__panel-body--units"
         id="designer-panel-units"
-        role="tabpanel"
-        aria-labelledby="designer-tab-units"
-        hidden={activePanel !== 'units'}
+        role={isPhone ? undefined : 'tabpanel'}
+        aria-labelledby={isPhone ? undefined : 'designer-tab-units'}
+        hidden={!isPhone && activePanel !== 'units'}
         data-testid="panel-units"
       >
         <h2 class="designer__units-title" tabindex="-1" bind:this={unitsHeading}>
@@ -2959,23 +3447,36 @@
                           />
                         </span>
                         <span class="designer__unit-name" data-testid={`unit-name-${unit.name}`}>
-                          {#if hasUnitIn($messagesStore, unit.name)}
-                            <span class="designer__unit-label">{displayUnit(unit.name, $t)}</span>
-                            <code class="designer__unit-id">{unit.name}</code>
-                          {:else}
-                            <code class="designer__unit-id">{unit.name}</code>
-                          {/if}
+                          <!-- A press anywhere on the row opens the unit: the button's target is
+                               stretched over the row, and the menu lies above it. The list keeps
+                               its one Tab stop on the menus, whose first act is the same Open. -->
+                          <Button
+                            look="bare"
+                            class="designer__unit-open"
+                            tabindex="-1"
+                            onclick={() => openFromRow(unit)}
+                            data-testid={`unit-open-${unit.name}`}
+                          >
+                            {#if hasUnitIn($messagesStore, unit.name)}
+                              <span class="designer__unit-label">{displayUnit(unit.name, $t)}</span>
+                              <code class="designer__unit-id">{unit.name}</code>
+                            {:else}
+                              <code class="designer__unit-id">{unit.name}</code>
+                            {/if}
+                          </Button>
                         </span>
-                        <RowMenu
-                          items={unitMenuItems(unit)}
-                          label={$t('designer.units.actions', {
-                            unit: displayUnit(unit.name, $t),
-                          })}
-                          confirmDestructive={false}
-                          tabindex={activeUnitTab === unit.name ? 0 : -1}
-                          data-unit-menu={unit.name}
-                          data-testid={`unit-menu-${unit.name}`}
-                        />
+                        <span class="designer__unit-acts">
+                          <RowMenu
+                            items={unitMenuItems(unit)}
+                            label={$t('designer.units.actions', {
+                              unit: displayUnit(unit.name, $t),
+                            })}
+                            confirmDestructive={false}
+                            tabindex={activeUnitTab === unit.name ? 0 : -1}
+                            data-unit-menu={unit.name}
+                            data-testid={`unit-menu-${unit.name}`}
+                          />
+                        </span>
                       </div>
                       <span class="designer__unit-level" data-testid={`unit-level-${unit.name}`}>
                         {#if unit.group === 'compiled_only'}
@@ -3000,36 +3501,36 @@
         </div>
       </div>
 
-      <div
-        class="designer__panel-body designer__panel-body--blocks"
-        id="designer-panel-blocks"
-        role="tabpanel"
-        aria-labelledby="designer-tab-blocks"
-        hidden={activePanel !== 'blocks'}
-        data-testid="panel-blocks"
-      >
-        {#if !isReadOnly}
-          <BlockPalette
-            {catalogue}
-            selected={selectedBlock}
-            onInsert={insertBlock}
-            onSelect={(block) => (selectedBlock = block)}
-          />
-        {/if}
-      </div>
+      {#if !isPhone}
+        <div
+          class="designer__panel-body designer__panel-body--blocks"
+          id="designer-panel-blocks"
+          role="tabpanel"
+          aria-labelledby="designer-tab-blocks"
+          hidden={activePanel !== 'blocks'}
+          data-testid="panel-blocks"
+        >
+          {#if !isReadOnly}
+            <BlockPalette
+              {catalogue}
+              selected={selectedBlock}
+              onInsert={insertBlock}
+              onSelect={(block) => (selectedBlock = block)}
+            />
+          {/if}
+        </div>
 
-      <div
-        class="designer__panel-body designer__panel-body--about"
-        id="designer-panel-about"
-        role="tabpanel"
-        aria-labelledby="designer-tab-about"
-        hidden={activePanel !== 'about'}
-        data-testid="panel-about"
-      >
-        {#if !isPhone || (drawerOpen && activePanel === 'about')}
-          {@render aboutPanel(isPhone ? 'phone-panel-' : '')}
-        {/if}
-      </div>
+        <div
+          class="designer__panel-body designer__panel-body--about"
+          id="designer-panel-about"
+          role="tabpanel"
+          aria-labelledby="designer-tab-about"
+          hidden={activePanel !== 'about'}
+          data-testid="panel-about"
+        >
+          {@render aboutPanel('')}
+        </div>
+      {/if}
     </aside>
 
     {#if !isPhone}
@@ -3063,53 +3564,21 @@
       {result}
       projectLabel={resultProject ?? ''}
       {outdated}
-      onPreview={() => (previewOpen = true)}
+      noProject={projectsKnown && projects.length === 0}
+      {previewOpen}
+      preview={composedPreview}
+      onPreview={togglePreview}
+      onClose={closePreview}
       onSelectLine={selectLineFromBand}
     />
   {/if}
 
-  {#if previewOpen && result?.composed}
-    {@const composed = result.composed}
-    <div class="designer__preview" data-testid="composed-preview">
-      <div class="designer__preview-head">
-        <h2 class="designer__preview-title">
-          {$t('designer.preview.title', {
-            // The project the process was composed for; at machine scope the composition uses the
-            // projects of this machine, never the raw scope id "machine".
-            project:
-              composed.project.project_id === 'machine'
-                ? $t('designer.preview.machine')
-                : composed.project.display_name || displayNameFor(composed.project.project_id),
-          })}
-        </h2>
-        <Button variant="ghost" onclick={() => (previewOpen = false)} data-testid="preview-close">
-          {$t('common.action.close')}
-        </Button>
-      </div>
-      <FlowRail
-        nodes={composedNodes}
-        label={$t('designer.flow.name', { unit: composed.title })}
-      />
-      {#if composedLeftOut.length > 0}
-        <div class="designer__preview-left-out" data-testid="composed-left-out">
-          <h3 class="designer__preview-subtitle">{$t('plan.not_in_plan.group')}</h3>
-          <ul class="designer__preview-left-out-list">
-            {#each composedLeftOut as node (node.node_id)}
-              <li class="designer__preview-left-out-item">
-                {stripControlSequences(node.title)} ({displayPruneReason(node.prune_reason, $t)})
-              </li>
-            {/each}
-          </ul>
-        </div>
-      {/if}
-    </div>
-  {/if}
 </div>
 
 <ConfirmDialog
   open={pendingRemoval !== null}
   title={$t('designer.remove.title', {
-    level: $t(pendingRemoval?.projectId ? 'designer.level.project' : 'designer.level.machine'),
+    level: pendingRemoval?.projectId ? 'project' : 'machine',
     unit: pendingRemoval?.unit.name ?? '',
   })}
   consequences={[levelAfterRemoval()]}
@@ -3151,9 +3620,7 @@
       value={placeTargetProject ?? ''}
       options={placeTargetOptions}
       testid="place-targets"
-      onchange={(value) => {
-        placeTargetProject = value === '' ? null : value;
-      }}
+      onchange={choosePlaceTarget}
     />
     {#if placedName !== unitName}
       <p class="designer__note" data-testid="place-name-differs">
@@ -3161,30 +3628,55 @@
       </p>
     {/if}
     <p class="text-muted text-sm">{$t('designer.place.order')}</p>
+    {#if placeNow && placeNow.target === placeTargetProject}
+      <p class="text-muted text-sm" data-testid="place-now">
+        {#if placeNow.level}
+          {$t('designer.place.now', {
+            target: placeNow.target ? 'project' : 'machine',
+            project: placeNow.target ? displayNameFor(placeNow.target) : '',
+            level:
+              placeNow.revision === null
+                ? $t(`designer.level.${placeNow.level}`)
+                : $t('designer.place.level_revision', {
+                    level: $t(`designer.level.${placeNow.level}`),
+                    revision: placeNow.revision,
+                  }),
+          })}
+        {:else}
+          {$t('designer.place.now_none', {
+            target: placeNow.target ? 'project' : 'machine',
+            project: placeNow.target ? displayNameFor(placeNow.target) : '',
+          })}
+        {/if}
+      </p>
+    {/if}
   {:else if placeStage === 'diff' && placeDiff}
-    <p class="text-muted text-sm">
-      {$t('designer.confirm.against', { level: placeAgainst })} ·
-      {$t('designer.confirm.lines', {
-        added: placeDiff.added,
-        removed: placeDiff.removed,
-      })}
-    </p>
+    {@const lineCounts = $t('designer.confirm.lines', {
+      added: placeDiff.added,
+      removed: placeDiff.removed,
+    })}
     {#if placedName !== unitName}
       <p class="designer__note" data-testid="place-name-differs">
         {$t('designer.place.name_differs', { named: placedName, opened: unitName })}
       </p>
     {/if}
     {#if placeReplaces}
-      <p class="designer__note" data-testid="place-replaces">
+      <!-- What is replaced is what the difference is against: one line says both. -->
+      <p class="text-muted text-sm" data-testid="place-replaces">
         {$t('designer.place.replaces', {
           level: $t(placeTargetProject ? 'designer.level.project' : 'designer.level.machine'),
-        })}
+        })} ·
+        {lineCounts}
       </p>
     {:else}
+      <p class="text-muted text-sm" data-testid="place-against">
+        {#if placeAgainstLevel}{$t('designer.confirm.against', { level: placeAgainstLevel })} ·
+        {/if}{lineCounts}
+      </p>
       <p class="designer__note" data-testid="place-creates">{$t('designer.place.creates')}</p>
     {/if}
     {@render diffTable(placeDiff.rows, 'designer-diff')}
-    <p class="text-muted text-sm">
+    <p class="text-muted text-sm" data-testid="place-projects">
       {$t('designer.confirm.projects', {
         projects:
           projects
@@ -3193,7 +3685,8 @@
             )
             .map((project) => project.display_name)
             .join(', ') || $t('designer.level.machine'),
-        others: placeTargetProject ? Math.max(projects.length - 1, 0) : 0,
+        // How many keep a copy of their own is not served; a count nobody knows is left out.
+        others: 0,
       })}
     </p>
     {#if placeDiff.added === 0 && placeDiff.removed === 0}
@@ -3226,7 +3719,7 @@
           <span aria-hidden="true"><Icon name="state.check" size={16} /></span>
           {$t('designer.place.step', {
             step,
-            path: targetPath(),
+            path: placedFile,
             commit: '',
           })}
         </li>
@@ -3430,6 +3923,18 @@
     min-width: 240px;
   }
 
+  .intake-file-name {
+    min-inline-size: 0;
+    font-size: var(--text-sm);
+    color: var(--color-text-primary);
+    overflow-wrap: anywhere;
+  }
+
+  .intake-file-hint {
+    flex-basis: 100%;
+    margin: 0;
+  }
+
   /*
    * One column until the container fits more: the text pane (at least 20rem high) and the
    * structure, and the workspace scrolls. The left panel is a drawer below 64rem (see the container
@@ -3456,7 +3961,8 @@
     gap: var(--space-3);
     padding: var(--space-3);
     background-color: var(--color-bg-surface);
-    overflow-y: auto;
+    /* The tabs stay in place: the open tab's body scrolls below them. */
+    overflow: hidden;
   }
 
   .designer__workspace--phone {
@@ -3494,9 +4000,11 @@
 
   .designer__panel-body {
     display: flex;
+    flex: 1 1 auto;
     flex-direction: column;
     gap: var(--space-3);
     min-height: 0;
+    overflow-y: auto;
   }
 
   .designer__panel-body[hidden] {
@@ -3553,6 +4061,7 @@
   }
 
   .designer__unit-row {
+    position: relative;
     display: flex;
     flex-direction: column;
     gap: 2px;
@@ -3569,7 +4078,7 @@
 
   .designer__unit-main {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     gap: var(--space-2);
     min-inline-size: 0;
   }
@@ -3577,23 +4086,49 @@
   .designer__unit-name {
     flex: 1;
     display: flex;
-    align-items: baseline;
-    gap: var(--space-2);
+    flex-direction: column;
+    gap: 2px;
     min-inline-size: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
     font-size: var(--text-sm);
     color: var(--color-text-primary);
   }
 
-  /* The row is a flex box, whose `text-overflow` does not reach the text of its items: the code
-     cuts its own text, so a code too long for the row beside its label ends in an ellipsis. */
-  .designer__unit-name > .designer__unit-id {
+  :global(.designer__unit-open) {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
     min-inline-size: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    padding: 0;
+    border: none;
+    background: none;
+    font: inherit;
+    color: inherit;
+    text-align: start;
+    cursor: pointer;
+  }
+
+  /* The press target is the whole row, level line included. */
+  :global(.designer__unit-open)::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+
+  :global(.designer__unit-open):focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 2px;
+  }
+
+  /* The row's acts lie above the stretched target by their own positioned box. */
+  .designer__unit-acts {
+    position: relative;
+  }
+
+  /* The code is what a workflow text calls: it stands on a line of its own and breaks instead of
+     being cut. */
+  .designer__unit-name .designer__unit-id {
+    overflow-wrap: anywhere;
   }
 
   .designer__unit-level,
@@ -3610,18 +4145,6 @@
   :global(.designer__new-recipe) {
     align-self: flex-start;
     padding-inline: var(--space-2);
-  }
-
-  :global(.designer__panel-open) {
-    display: inline-flex;
-    align-items: center;
-    min-block-size: 24px;
-    padding: var(--space-1) var(--space-2);
-    font-size: var(--text-sm);
-    color: var(--color-text-primary);
-    background: none;
-    border: none;
-    cursor: pointer;
   }
 
   .designer__text-pane {
@@ -3664,6 +4187,12 @@
   }
 
   :global(.gutter-line) {
+    /* One line of the text high, whatever it holds: the mark's place never changes the row step. */
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: flex-end;
+    block-size: var(--designer-line-height);
     background: none;
     border: none;
     padding: 0 var(--space-1);
@@ -3671,6 +4200,15 @@
     color: inherit;
     cursor: pointer;
     white-space: pre;
+  }
+
+  /* Every line keeps the place of the finding mark, so a mark that appears moves neither the
+     numbers nor the text beside them. */
+  .gutter-mark {
+    display: inline-flex;
+    flex: 0 0 auto;
+    inline-size: 16px;
+    block-size: 16px;
   }
 
   :global(.gutter-line--active) {
@@ -3719,7 +4257,7 @@
   }
 
   .designer__structure-stale {
-    margin: 0 0 var(--space-2) 0;
+    margin: 0;
     color: var(--color-attention-text);
     font-size: var(--text-sm);
   }
@@ -3759,14 +4297,24 @@
     min-width: 0;
   }
 
-  :global(.frontmatter__input) {
-    width: 100%;
-    padding: var(--space-1);
+  /* A value that cannot be changed is text under its label, never a field. */
+  .frontmatter__fact {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    margin: 0;
+  }
+
+  .frontmatter__fact-label {
     font-size: var(--text-xs);
-    border: 1px solid var(--control-border);
-    border-radius: var(--radius-sm);
-    background-color: var(--color-bg-app);
+    color: var(--color-text-muted);
+  }
+
+  .frontmatter__fact-value {
+    margin: 0;
+    font-size: var(--text-sm);
     color: var(--color-text-primary);
+    overflow-wrap: anywhere;
   }
 
   .frontmatter__author-ask {
@@ -3797,18 +4345,17 @@
     font-size: var(--text-xs);
   }
 
-  :global(.frontmatter__description) {
+  .frontmatter__interface-row :global(textarea) {
     flex: 1;
     min-inline-size: 8rem;
-    padding: var(--space-1);
-    font-family: inherit;
-    font-size: var(--text-xs);
-    line-height: 1.4;
-    border: 1px solid var(--control-border);
-    border-radius: var(--radius-sm);
-    background-color: var(--color-bg-app);
-    color: var(--color-text-primary);
-    resize: vertical;
+  }
+
+  .frontmatter__interface-text {
+    flex: 1;
+    min-inline-size: 8rem;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    color: var(--color-text-secondary);
   }
 
   .frontmatter__finding {
@@ -3830,19 +4377,25 @@
     border-bottom: 1px solid var(--color-border);
   }
 
+  /* The composed process stands inside the validation band, which limits and scrolls it. */
   .designer__preview {
-    border-top: 1px solid var(--color-border);
-    background-color: var(--color-bg-subtle);
-    padding: var(--space-3) var(--space-6);
-    max-height: 40vh;
-    overflow-y: auto;
+    margin-block-start: var(--space-2);
+    padding-block-start: var(--space-2);
+    border-block-start: 1px solid var(--color-border);
   }
 
   .designer__preview-head {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
+    gap: var(--space-2);
     margin-bottom: var(--space-2);
+  }
+
+  .designer__preview-head :global(.field) {
+    inline-size: auto;
+    min-inline-size: 12rem;
   }
 
   .designer__preview-title {
@@ -3977,7 +4530,10 @@
       grid-template-rows: minmax(0, 1fr);
     }
 
-    :global(.designer__panel-open) {
+    /* The opener is a button of the app, whose own `display` is one class and its scope: the
+       pane's head beside the opener's class outweighs it, so the opener is gone where the panel
+       stands beside the text. */
+    .designer__text-head :global(.designer__panel-open) {
       display: none;
     }
   }
@@ -4008,6 +4564,17 @@
     :global(.designer__panel-open) {
       min-block-size: 44px;
       min-inline-size: 44px;
+    }
+
+    /* The drawer is the list of units over the whole width. */
+    .designer__panel--drawer-open {
+      inline-size: 100%;
+    }
+
+    .designer__drawer-head {
+      display: flex;
+      flex: 0 0 auto;
+      justify-content: flex-end;
     }
 
     .designer__intake {

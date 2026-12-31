@@ -376,7 +376,7 @@ class CleanupCommandTest {
         assertAll(
                             () -> assertEquals(1, code),
                             () -> assertEquals(0, puts.get()),
-                            () -> assertFalse(out.toString().contains("go back"), out.toString())
+                            () -> assertFalse(out.toString().contains("no longer kept"), out.toString())
         );
     }
 
@@ -404,7 +404,7 @@ class CleanupCommandTest {
         int code = execute("cleanup", "--release", "1");
         assertAll(
                             () -> assertEquals(0, code),
-                            () -> assertTrue(TestText.plain(out.toString()).contains("✓ 1 item goes back to the cleanup; due at the next check where past its duration."),
+                            () -> assertTrue(TestText.plain(out.toString()).contains("✓ 1 item is no longer kept. The next check offers it if it is old enough."),
                                                 out.toString())
         );
     }
@@ -744,7 +744,7 @@ class CleanupCommandTest {
 
         int code = execute("cleanup", "--release", "--all", "--yes");
         assertEquals(0, code);
-        assertTrue(TestText.plain(out.toString()).contains("✓ 1 item goes back to the cleanup; due at the next check where past its duration."),
+        assertTrue(TestText.plain(out.toString()).contains("✓ 1 item is no longer kept. The next check offers it if it is old enough."),
                             out.toString());
     }
 
@@ -775,11 +775,11 @@ class CleanupCommandTest {
 
         assertAll(
                             () -> assertEquals(0, refused),
-                            () -> assertTrue(refusedOutput.contains("Give all 2 kept items back to the cleanup?"), refusedOutput),
-                            () -> assertFalse(refusedOutput.contains("go back"), refusedOutput),
+                            () -> assertTrue(refusedOutput.contains("Let go of all 2 kept items?"), refusedOutput),
+                            () -> assertFalse(refusedOutput.contains("no longer kept"), refusedOutput),
                             () -> assertEquals(0, accepted),
                             () -> assertEquals(1, puts.get()),
-                            () -> assertTrue(TestText.plain(out.toString()).contains("✓ 2 items go back to the cleanup"), out.toString())
+                            () -> assertTrue(TestText.plain(out.toString()).contains("✓ 2 items are no longer kept"), out.toString())
         );
     }
 
@@ -1222,7 +1222,7 @@ class CleanupCommandTest {
                             () -> assertEquals(0, byId, err.toString()),
                             () -> assertEquals(List.of(JsonTree.write(Map.of("item_ids", List.of("token-usage"))),
                                                 JsonTree.write(Map.of("item_ids", List.of("old-sandbox")))), List.copyOf(sent)),
-                            () -> assertTrue(TestText.plain(out.toString()).contains("✓ 1 item goes back"), out.toString())
+                            () -> assertTrue(TestText.plain(out.toString()).contains("✓ 1 item is no longer kept"), out.toString())
         );
     }
 
@@ -1607,7 +1607,7 @@ class CleanupCommandTest {
 
             assertAll(
                                 () -> assertEquals(1, code),
-                                () -> assertFalse(out.toString().contains("go back"), out.toString())
+                                () -> assertFalse(out.toString().contains("no longer kept"), out.toString())
             );
         }
 
