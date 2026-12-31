@@ -790,6 +790,28 @@ describe('WorkListColumn component', () => {
     );
   });
 
+  it('pins an ended plan the list does not hold, labelled ended (WR2-086)', async () => {
+    vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue(mockDetail);
+    runtime.runtimeStore.update((s) => ({
+      ...s,
+      selectedPlanEnded: { plan_id: 'ended-plan', outcome: 'merged' },
+      currentProcessTree: {
+        plan_id: 'ended-plan',
+        title: 'Ended Plan',
+        phase_state: 'ended',
+      } as unknown as ProcessTree,
+    }));
+
+    render(WorkListColumn, { projectId: 'pm-mcp-clients', currentPlanId: 'ended-plan' });
+
+    await waitFor(() => expect(screen.getByTestId('work-list-items')).toBeInTheDocument());
+    const pinned = screen.getByTestId('work-item-ended-plan');
+    expect(pinned).toHaveTextContent('Ended Plan');
+    expect(pinned).toHaveTextContent('ended');
+    expect(pinned).toHaveClass('work-list-column__item--pinned');
+    expect(screen.getByTestId('pinned-reason')).toHaveTextContent('ended');
+  });
+
   it('renders UpLink in the column head when a parent exists (D5)', async () => {
     vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue(mockDetail);
     runtime.openPlanView('fix-relay');

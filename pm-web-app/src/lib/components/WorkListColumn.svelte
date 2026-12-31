@@ -141,6 +141,8 @@
     mark?: IdentityMarkRecord | null;
     tasksDone?: number;
     tasksTotal?: number;
+    /** The reason a pinned row is not a row of the list, when it is one. */
+    pinnedReason?: string | null;
   }
 
   function toPlanItem(p: ActivePlanSummary): WorkRowItem {
@@ -197,6 +199,34 @@
       ...epics.map(toEpicItem),
     ];
   });
+
+  /**
+   * The opened plan when its list does not hold it — ended, waiting, paused or staged — as the one
+   * pinned row at the top of the column, labelled with its state (`navigation.adoc#missing`).
+   */
+  const pinnedPlan = $derived.by<WorkRowItem | null>(() => {
+    if (!detail || !currentPlanId) return null;
+    if (items.some((item) => item.id === currentPlanId)) return null;
+    const tree = $runtimeStore.currentProcessTree;
+    const fromTree = tree?.plan_id === currentPlanId ? tree : null;
+    const ended = $runtimeStore.selectedPlanEnded?.plan_id === currentPlanId;
+    const state = ended ? 'ended' : (fromTree?.phase_state ?? 'staged');
+    const label = ended ? $t('web.nav.pinned.ended') : displayState('plan', state, $t);
+    return {
+      id: currentPlanId,
+      kind: 'plan',
+      title: fromTree?.title || currentPlanId,
+      href: `/plans/${currentPlanId}`,
+      isCurrent: true,
+      statusLabel: label,
+      statusTone: stateTone(state),
+      pinnedReason: label,
+    };
+  });
+
+  const displayedItems = $derived<WorkRowItem[]>(
+    pinnedPlan ? [pinnedPlan, ...items] : items,
+  );
 
   /**
    * Brings the row the view opened into the column's own scroll box.
@@ -316,8 +346,12 @@
       </div>
     {:else}
       <ul class="work-list-column__list" data-testid="work-list-items">
-        {#each items as item (item.id)}
-          <li class="work-list-column__item" data-testid="work-item-{item.id}">
+        {#each displayedItems as item (item.id)}
+          <li
+            class="work-list-column__item"
+            class:work-list-column__item--pinned={Boolean(item.pinnedReason)}
+            data-testid="work-item-{item.id}"
+          >
             <div
               class="work-list-column__row"
               role="presentation"
@@ -332,7 +366,13 @@
                   {/if}
                 {/snippet}
                 {#snippet tags()}
-                  <StatusLabel tone={item.statusTone} label={item.statusLabel} />
+                  {#if item.pinnedReason}
+                    <span class="badge badge--meta work-list-pinned" data-testid="pinned-reason"
+                      >{item.pinnedReason}</span
+                    >
+                  {:else}
+                    <StatusLabel tone={item.statusTone} label={item.statusLabel} />
+                  {/if}
                   {#if item.kind === 'plan' && item.tasksTotal && item.tasksTotal > 0}
                     <span class="badge badge--meta work-list-progress" data-testid="plan-progress">
                       {item.tasksDone ?? 0}/{item.tasksTotal}
