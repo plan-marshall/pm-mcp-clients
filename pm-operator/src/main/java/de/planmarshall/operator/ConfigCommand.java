@@ -88,8 +88,6 @@ import picocli.CommandLine.Spec;
 public final class ConfigCommand implements Callable<Integer> {
 
     static final String CONFIG_PATH = "/api/v1/config";
-    /** The mark every refusal line begins with ({@code 03-dialogues.adoc#refusals}). */
-    static final String REFUSED_MARK = Glyphs.CROSS + " ";
     static final String MACHINE_SETTINGS_PATH = "/api/v1/machine/settings";
     private static final String LANGUAGE = "language";
     private static final String CONSENTS_LABEL = "operator.dialogue.label.consents";
@@ -953,7 +951,7 @@ public final class ConfigCommand implements Callable<Integer> {
      * @return the exit code of a refusal
      */
     static int refuse(PrintWriter err, String line) {
-        err.println(line.startsWith(REFUSED_MARK) ? line : REFUSED_MARK + line);
+        err.println(OperatorStyle.refused(line));
         err.flush();
         return PmOperator.EXIT_FAILURE;
     }
@@ -1396,18 +1394,18 @@ public final class ConfigCommand implements Callable<Integer> {
                 return context.runtime(true).send(HttpRequest.json("POST", CHECK_PATH,
                                     new ConfigCheckRequest(resolved.toString()).toJson()));
             } catch (IOException e) {
-                err.println(MessageCatalogue.format(locale, CHECK_UNREADABLE,
+                err.println(OperatorStyle.refused(MessageCatalogue.format(locale, CHECK_UNREADABLE,
                                     Map.of(REASON, Objects.toString(e.getMessage(),
                                                         MessageCatalogue.format(locale,
                                                                             "operator.config.check.runtime_unreachable",
-                                                                            Map.of())))));
+                                                                            Map.of()))))));
                 err.flush();
                 return null;
             }
         }
 
         private static int cannotRun(PrintWriter err, String message) {
-            err.println(message);
+            err.println(OperatorStyle.refused(message));
             err.flush();
             return 2;
         }
@@ -1959,8 +1957,8 @@ public final class ConfigCommand implements Callable<Integer> {
      * @return the usage exit code
      */
     private static int noProjectLevel(OperatorContext context, PrintWriter err, String aspect) {
-        err.println(MessageCatalogue.format(context.clientEnvironment().locale(),
-                            "operator.config.aspect_no_project_level", Map.of(ASPECT, aspect)));
+        err.println(OperatorStyle.refused(MessageCatalogue.format(context.clientEnvironment().locale(),
+                            "operator.config.aspect_no_project_level", Map.of(ASPECT, aspect))));
         err.flush();
         return ActionSupport.EXIT_USAGE;
     }
@@ -2023,11 +2021,14 @@ public final class ConfigCommand implements Callable<Integer> {
         }
 
         private void printRows(PrintWriter out, String locale, List<ConsentRecord> consents) {
-            int idx = 1;
+            // The title is a column as wide as its longest cell, so every kind starts at one position.
+            var titles = consents.stream().map(consent -> consentTitle(locale, consent)).toList();
+            int titleWidth = PrintedColumns.width(out, titles);
+            int idx = 0;
             for (var consent : consents) {
+                var title = AsciiOutput.pad(out, titles.get(idx++), titleWidth);
                 out.println(MessageCatalogue.format(locale, "operator.consents.row", Map.of(
-                                    INDEX, idx++, TITLE, consentTitle(locale, consent),
-                                    "kind", TerminalSanitizer.sanitizeLine(consent.kind()))));
+                                    INDEX, idx, TITLE, title, "kind", TerminalSanitizer.sanitizeLine(consent.kind()))));
                 out.println(detailLine(locale, consent));
             }
         }
@@ -2210,7 +2211,8 @@ public final class ConfigCommand implements Callable<Integer> {
                 throw new OperatorRefusedException(CONFIG_VERB, response);
             }
             withdrawn = true;
-            out.println(MessageCatalogue.format(locale, "operator.consents.withdrawn", Map.of(COUNT, 1)));
+            out.println(OperatorStyle.done(MessageCatalogue.format(locale, "operator.consents.withdrawn", Map.of(COUNT, 1)),
+                                OperatorStyle.of(context)));
             out.flush();
             return 0;
         }
@@ -2359,8 +2361,8 @@ public final class ConfigCommand implements Callable<Integer> {
             } catch (OperatorRefusedException refusal) {
                 // The line names what the refusal does not: the documents mode is a machine setting.
                 var err = spec.commandLine().getErr();
-                err.println(MessageCatalogue.format(locale, "operator.config.documents_unavailable",
-                                    Map.of(REASON, refusal.message(locale))));
+                err.println(OperatorStyle.refused(MessageCatalogue.format(locale, "operator.config.documents_unavailable",
+                                    Map.of(REASON, refusal.message(locale)))));
                 err.flush();
                 return refusal.exitCode();
             }
@@ -2488,7 +2490,8 @@ public final class ConfigCommand implements Callable<Integer> {
                 }
             }
             if (response.status() == 200 || response.status() == 204) {
-                out.println(MessageCatalogue.format(locale, "onboard.settings.documents.done", Map.of("mode", value)));
+                out.println(OperatorStyle.done(MessageCatalogue.format(locale, "onboard.settings.documents.done",
+                                    Map.of("mode", value)), OperatorStyle.of(context)));
                 out.flush();
                 return 0;
             }

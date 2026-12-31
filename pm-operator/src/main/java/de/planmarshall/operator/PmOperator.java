@@ -74,6 +74,9 @@ import picocli.CommandLine.Option;
 @OperatorVerb
 public final class PmOperator implements Callable<Integer> {
 
+    private static final String JSON_OPTION = "--json";
+    private static final String NO_INPUT_OPTION = "--no-input";
+
     /** Exit code of a failed verb. */
     static final int EXIT_FAILURE = 1;
 
@@ -158,8 +161,10 @@ public final class PmOperator implements Callable<Integer> {
         // error stream is exempt as well, because in the console both streams are one writer. A
         // usage or version help is human text even beside --json, so it stays converted
         // (Open Defect 24 D-2): its umlauts must reach a non-UTF-8 terminal as the ASCII table.
-        var machineReadable = machineReadable(args);
-        var humanHelp = helpOrVersionRequested(context, args);
+        // One reading of the line answers both questions, as the parser matched them.
+        var parsed = parsedLine(context, args);
+        var machineReadable = matchedJson(parsed, args);
+        var humanHelp = requestedHelp(helpOf(parsed), args);
         var stdout = printed(context, out, environment, machineReadable && !humanHelp);
         var stderr = printed(context, err, environment, machineReadable && !humanHelp);
         var selected = List.of(args);
@@ -256,15 +261,115 @@ public final class PmOperator implements Callable<Integer> {
             return null;
         } catch (OperatorSecurityException refusal) {
             return renderOperatorChecks(refusal, commandPath(parsed.asCommandLineList().getLast()), context, err,
-                                machineReadable(args));
+                                machineReadable(context, args));
         }
     }
 
     /**
-     * @param args the command line as typed
+     * @param context the process context
+     * @param args    the command line as typed
      * @return whether the run prints a machine-readable document, in every spelling picocli
      *         accepts for a boolean option ({@code --json}, {@code --json=true},
-     *         {@code --json=FALSE}); the last spelling wins, as it does for picocli
+     *         {@code --json=FALSE})
+     */
+    static boolean machineReadable(OperatorContext context, String... args) {
+        return matchedJson(parsedLine(context, args), args);
+    }
+
+    /**
+     * @param parsed what the parser matched, or {@code null} when it refused the line
+     * @param args   the command line as typed
+     * @return whether the run prints a machine-readable document: the {@code --json} the parser
+     *         matched on any level, so the value of another option is never read as the flag; a
+     *         line the parser refuses is read by the token scan, as its help request is
+     */
+    private static boolean matchedJson(CommandLine.@Nullable ParseResult parsed, String... args) {
+        if (parsed == null) {
+            return machineReadable(args);
+        }
+        var machineReadable = false;
+        for (var level = parsed; level != null; level = level.subcommand()) {
+            if (level.hasMatchedOption(JSON_OPTION)) {
+                Object value = level.matchedOptionValue(JSON_OPTION, (Object) Boolean.FALSE);
+                machineReadable = Boolean.TRUE.equals(value);
+            }
+        }
+        return machineReadable;
+    }
+
+    /**
+     * @param context the process context
+     * @param args    the command line as typed
+     * @return whether the line carries {@code --no-input} switched on, as the parser matched it; a
+     *         line the parser refuses is read by its tokens. {@code --no-input=false} is not given
+     *         ({@code 03-dialogues.adoc#no-input}), as {@link #handDownNoInput} takes it
+     */
+    static boolean noInput(OperatorContext context, String... args) {
+        var parsed = parsedLine(context, args);
+        if (parsed == null) {
+            return noInputAmongTokens(args);
+        }
+        for (var level = parsed; level != null; level = level.subcommand()) {
+            var own = level.commandSpec().findOption(NO_INPUT_OPTION);
+            if (level.hasMatchedOption(NO_INPUT_OPTION) && (own == null || !Boolean.FALSE.equals(own.getValue()))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** @return whether a token is {@code --no-input}, alone or with a value other than {@code false} */
+    private static boolean noInputAmongTokens(String[] args) {
+        var withValue = NO_INPUT_OPTION + "=";
+        for (var arg : args) {
+            if ("--".equals(arg)) {
+                // Everything after a lone -- is data, never an option.
+                break;
+            }
+            if (NO_INPUT_OPTION.equals(arg)
+                                || arg.startsWith(withValue) && !"false".equalsIgnoreCase(arg.substring(withValue.length()))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Reads the line with the program's own command line, so every verb has its {@code --help} and
+     * an option's value is never read as an option.
+     *
+     * @return what the parser matched, or {@code null} when it refused the line
+     */
+    private static CommandLine.@Nullable ParseResult parsedLine(OperatorContext context, String[] args) {
+        try {
+            return parsingCommandLine(context).parseArgs(args);
+        } catch (CommandLine.ParameterException _) {
+            return null;
+        }
+    }
+
+    /**
+     * @param parsed what the parser matched, or {@code null} when it refused the line
+     * @return whether any level of the line asks for its usage or the version, or {@code null} for a
+     *         refused line
+     */
+    private static @Nullable Boolean helpOf(CommandLine.@Nullable ParseResult parsed) {
+        if (parsed == null) {
+            return null;
+        }
+        for (var level = parsed; level != null; level = level.subcommand()) {
+            if (level.isUsageHelpRequested() || level.isVersionHelpRequested()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * The token scan of a line the parser refused.
+     *
+     * @param args the command line as typed
+     * @return whether a token spells {@code --json} as true; the last spelling wins
      */
     static boolean machineReadable(String... args) {
         var machineReadable = false;
@@ -273,7 +378,7 @@ public final class PmOperator implements Callable<Integer> {
                 // Everything after a lone -- is data, never an option.
                 break;
             }
-            if ("--json".equals(arg)) {
+            if (JSON_OPTION.equals(arg)) {
                 machineReadable = true;
             } else if (arg.startsWith("--json=")) {
                 machineReadable = Boolean.parseBoolean(arg.substring("--json=".length()));
@@ -289,27 +394,7 @@ public final class PmOperator implements Callable<Integer> {
      *         machine-readable document, even when the run also carries {@code --json}
      */
     static boolean helpOrVersionRequested(OperatorContext context, String... args) {
-        return requestedHelp(parsedHelp(context, args), args);
-    }
-
-    /**
-     * Reads the help request from picocli's own parse, so an option's value is never read as one:
-     * {@code --by -h} gives {@code -h} to {@code --by}, and the run is a machine-readable document
-     * with the value it was given. A line picocli refuses is read by the token scan instead, so a
-     * usage error beside {@code --help} still prints human help.
-     *
-     * @param context the process context
-     * @param args    the command line as typed
-     * @return what the parse answered, or {@code null} when it refused the line
-     */
-    private static @Nullable Boolean parsedHelp(OperatorContext context, String[] args) {
-        try {
-            var probe = new CommandLine(new PmOperator(context), new Factory(context));
-            var parsed = probe.parseArgs(args);
-            return parsed.isUsageHelpRequested() || parsed.isVersionHelpRequested();
-        } catch (CommandLine.ParameterException _) {
-            return null;
-        }
+        return requestedHelp(helpOf(parsedLine(context, args)), args);
     }
 
     /**
@@ -345,12 +430,25 @@ public final class PmOperator implements Callable<Integer> {
      * @return the program's command line: every registered verb, each with the operator's texts
      */
     static CommandLine rootCommandLine(OperatorContext context, PrintWriter out, PrintWriter err) {
-        var commandLine = new CommandLine(new PmOperator(context), new Factory(context));
+        var commandLine = parsingCommandLine(context);
         commandLine.setOut(out);
         commandLine.setErr(err);
-        addSubcommandHelpOptions(commandLine);
         applyResourceBundle(commandLine, MessageCatalogue.resourceBundle(context.locale()));
         applyTerminalCapability(commandLine, context);
+        return commandLine;
+    }
+
+    /**
+     * The one construction of the program's verbs and options: every registered verb with its
+     * {@code --help}. It prints nothing, so it carries neither texts nor colours; a line read with it
+     * is read as the program reads it.
+     *
+     * @param context the operator context
+     * @return the command line to parse with
+     */
+    private static CommandLine parsingCommandLine(OperatorContext context) {
+        var commandLine = new CommandLine(new PmOperator(context), new Factory(context));
+        addSubcommandHelpOptions(commandLine);
         return commandLine;
     }
 
@@ -488,11 +586,9 @@ public final class PmOperator implements Callable<Integer> {
      * @param parseResult the parsed command line
      * @return the verb whose {@code --json} a selected subcommand would ignore, or {@code null}
      */
-    private static final String NO_INPUT_OPTION = "--no-input";
-
     private static @Nullable String jsonHandedToSubcommand(CommandLine.ParseResult parseResult) {
         for (var current = parseResult; current != null; current = current.subcommand()) {
-            if (current.hasMatchedOption("--json") && current.subcommand() != null) {
+            if (current.hasMatchedOption(JSON_OPTION) && current.subcommand() != null) {
                 return current.commandSpec().name();
             }
         }
@@ -568,7 +664,7 @@ public final class PmOperator implements Callable<Integer> {
             params.put("act", act);
             RefusalRenderer.renderParts(err, context.locale(), OperatorStyle.of(context, null), refusalKey, params);
         } else {
-            err.println(act + ": " + message);
+            err.println(OperatorStyle.refused(act + ": " + message));
             err.flush();
         }
         return refusal.exitCode();
@@ -609,7 +705,7 @@ public final class PmOperator implements Callable<Integer> {
         if (machineReadable) {
             RefusalRenderer.renderJsonFault(err, message);
         } else {
-            err.println(command.getCommandName() + ": " + message);
+            err.println(OperatorStyle.refused(command.getCommandName() + ": " + message));
             err.flush();
         }
         return EXIT_FAILURE;

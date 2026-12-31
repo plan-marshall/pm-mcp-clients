@@ -24,6 +24,8 @@ import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.process.ActivityEntry;
 import de.planmarshall.api.process.TaskActivity;
 import de.planmarshall.api.report.TokenFormat;
+import de.planmarshall.operator.tui.Glyphs;
+import de.planmarshall.operator.tui.Style;
 import de.planmarshall.operator.tui.TuiLayout;
 import de.planmarshall.operator.tui.TuiRow;
 import de.planmarshall.operator.tui.TuiSegment;
@@ -40,6 +42,9 @@ public final class WorkerActivityLevel {
 
     /** The row id of the task's head. */
     public static final String SUBHEADER_ROW_ID = "activity:subheader";
+
+    /** The row id of the off-track banner. */
+    private static final String OFF_TRACK_ROW_ID = "activity:off_track";
     private static final String ENTRY_PREFIX = "activity:entry:";
     private static final int WRAP_MARGIN = 6;
 
@@ -346,6 +351,20 @@ public final class WorkerActivityLevel {
     }
 
     /**
+     * @param banner the off-track banner, which starts with the warning sign
+     * @return the row with the sign in the attention role and its text in the default foreground
+     *         (03-dialogues.adoc, colour roles: the colour is on the glyph)
+     */
+    private static TuiRow offTrackRow(String banner) {
+        var sign = Glyphs.WARN + " ";
+        if (!banner.startsWith(sign)) {
+            return TuiRow.leaf(OFF_TRACK_ROW_ID, banner);
+        }
+        return new TuiRow(OFF_TRACK_ROW_ID, List.of(TuiSegment.styled(sign, Style.Role.ATTENTION),
+                            TuiSegment.plain(banner.substring(sign.length()))), null, false, false);
+    }
+
+    /**
      * @param locale  the interface locale
      * @param columns the terminal's width in columns
      * @return the head, the off-track banner, the gap, the server-only note, and the entries
@@ -355,9 +374,8 @@ public final class WorkerActivityLevel {
         rows.add(TuiRow.leaf(SUBHEADER_ROW_ID, head(locale)));
         var offTrack = activity.offTrack();
         if (offTrack != null) {
-            rows.add(TuiRow.leaf("activity:off_track",
-                                PlanViewFormatting.offTrack(locale, offTrack.signal(), offTrack.action(),
-                                                    offTrack.value(), offTrack.threshold())));
+            rows.add(offTrackRow(PlanViewFormatting.offTrack(locale, offTrack.signal(), offTrack.action(),
+                                offTrack.value(), offTrack.threshold())));
         }
         long gap = ActivityPages.gap(activity);
         if (gap > 0) {

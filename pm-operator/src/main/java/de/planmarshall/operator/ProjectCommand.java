@@ -155,8 +155,8 @@ public final class ProjectCommand implements Callable<Integer> {
      * @return the exit code of a wrong state
      */
     private static int runtimeGone(OperatorContext context, PrintWriter err) {
-        err.println(CommandWords.here(context,
-                            MessageCatalogue.format(context.locale(), "operator.system.not_running", Map.of())));
+        err.println(OperatorStyle.refused(CommandWords.here(context,
+                            MessageCatalogue.format(context.locale(), "operator.system.not_running", Map.of()))));
         err.flush();
         return PmOperator.EXIT_FAILURE;
     }
@@ -307,8 +307,8 @@ public final class ProjectCommand implements Callable<Integer> {
             } catch (RuntimeUnreachableException | RuntimeUnavailableException _) {
                 return runtimeGone(context, err);
             } catch (IOException _) {
-                err.println(MessageCatalogue.format(locale, "project.setup.unreadable",
-                                    Map.of(PARAM_PROJECT, safePath)));
+                err.println(OperatorStyle.refused(MessageCatalogue.format(locale, "project.setup.unreadable",
+                                    Map.of(PARAM_PROJECT, safePath))));
                 err.flush();
                 return 1;
             }
@@ -385,13 +385,13 @@ public final class ProjectCommand implements Callable<Integer> {
                     err.println(MessageCatalogue.format(locale, "enrolment.enrol.refused.store_root_mismatch",
                                         Map.of("id", safePath)));
                 } else {
-                    err.println(enrolFailed(locale, safePath, response));
+                    err.println(OperatorStyle.refused(enrolFailed(locale, safePath, response)));
                 }
                 err.flush();
                 return 1;
             }
             if (response.status() >= 400 && response.status() < 500) {
-                err.println(enrolFailed(locale, safePath, response));
+                err.println(OperatorStyle.refused(enrolFailed(locale, safePath, response)));
                 err.flush();
                 return 1;
             }
@@ -504,8 +504,8 @@ public final class ProjectCommand implements Callable<Integer> {
             } catch (RuntimeUnreachableException | RuntimeUnavailableException _) {
                 return runtimeGone(context, err);
             } catch (IOException _) {
-                err.println(MessageCatalogue.format(locale, "project.setup.unreadable",
-                                    Map.of(PARAM_PROJECT, OutputSafety.stripControlSequences(projectId))));
+                err.println(OperatorStyle.refused(MessageCatalogue.format(locale, "project.setup.unreadable",
+                                    Map.of(PARAM_PROJECT, OutputSafety.stripControlSequences(projectId)))));
                 err.flush();
                 return 1;
             }
@@ -671,8 +671,8 @@ public final class ProjectCommand implements Callable<Integer> {
             var project = interactiveProject();
             if (project == null) {
                 // A release that cannot show what it ends is never confirmed: it would end work blind.
-                err.println(MessageCatalogue.format(locale, "project.release.summary_unavailable",
-                                    Map.of(PARAM_PROJECT, OutputSafety.stripControlSequences(projectId))));
+                err.println(OperatorStyle.refused(MessageCatalogue.format(locale, "project.release.summary_unavailable",
+                                    Map.of(PARAM_PROJECT, OutputSafety.stripControlSequences(projectId)))));
                 err.flush();
                 return 1;
             }
@@ -806,9 +806,9 @@ public final class ProjectCommand implements Callable<Integer> {
                     err.println(MessageCatalogue.format(locale, "enrolment.unenrol.scope_active",
                                         Map.of("id", sanitizedId)));
                 } else {
-                    err.println(MessageCatalogue.format(locale, "enrolment.unenrol.failed",
+                    err.println(OperatorStyle.refused(MessageCatalogue.format(locale, "enrolment.unenrol.failed",
                                         Map.of("id", sanitizedId, PARAM_REASON, new OperatorRefusedException(
-                                                            VERB_UNENROL, response).message(locale))));
+                                                            VERB_UNENROL, response).message(locale)))));
                 }
                 err.flush();
                 return 1;

@@ -12,15 +12,10 @@ package de.planmarshall.operator;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Collections;
-import java.util.Enumeration;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.ResourceBundle;
 import java.util.concurrent.Callable;
 import org.jspecify.annotations.Nullable;
 
@@ -88,7 +83,7 @@ public final class EpicCommand implements Callable<Integer> {
     @Spec
     CommandSpec spec = CommandSpec.create();
 
-    @Parameters(index = "0", arity = "0..1", description = "Epic ID")
+    @Parameters(index = "0", arity = "0..1", description = HelpTexts.EPIC_ID)
     @Nullable
     String epicId;
 
@@ -695,25 +690,32 @@ public final class EpicCommand implements Callable<Integer> {
         @Nullable
         String adopt;
 
-        @Option(names = "--document", description = "Input documents")
+        @Option(names = "--document", descriptionKey = "operator.add.option.document",
+                            description = HelpTexts.ADD_DOCUMENT)
         List<String> documents = new ArrayList<>();
 
-        @Option(names = "--by-others", description = "The documents are written by others")
+        @Option(names = "--by-others", descriptionKey = "operator.add.option.by_others",
+                            description = HelpTexts.ADD_BY_OTHERS)
         boolean byOthers;
 
-        @Option(names = "--issue", description = "Input issue URL or number")
+        @Option(names = "--issue", descriptionKey = "operator.add.option.issue",
+                            description = HelpTexts.ADD_ISSUE)
         List<String> issues = new ArrayList<>();
 
-        @Option(names = "--copy", description = "Copy input documents")
+        @Option(names = "--copy", descriptionKey = "operator.add.option.copy",
+                            description = HelpTexts.ADD_COPY)
         boolean copy;
 
-        @Option(names = "--move", description = "Move input documents")
+        @Option(names = "--move", descriptionKey = "operator.add.option.move",
+                            description = HelpTexts.ADD_MOVE)
         boolean move;
 
-        @Option(names = "--no-input", description = "Stop on missing required input")
+        @Option(names = "--no-input", descriptionKey = HelpTexts.NO_INPUT_KEY,
+                            description = HelpTexts.NO_INPUT)
         boolean noInput;
 
-        @Option(names = "--entry", description = "Continue starting an open entry")
+        @Option(names = "--entry", descriptionKey = "operator.add.option.entry",
+                            description = HelpTexts.ADD_ENTRY)
         @Nullable
         String entryId;
 
@@ -757,61 +759,35 @@ public final class EpicCommand implements Callable<Integer> {
      * {@code epic next}: reads the epic and starts its next plan, asking whether to start it over
      * the scope when no plan is launchable and the scope is full or the count of running plans is unknown
      * (19-actions.adoc). It takes the one decision path of the menu's {@code next}; the flags answer
-     * the question, and the option descriptions come from the catalogue.
+     * the question, and the option descriptions come from the catalogue the root sets on every verb.
      */
     @Command(name = "next", description = "Advances or plans the next workstream/plan.")
     @OperatorVerb
     static final class NextCommand implements Callable<Integer> {
         private static final String OPTION_KEY = "control.epic.next.option.";
 
+        @Spec
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
 
-        @Parameters(index = "0", description = "Epic ID")
+        @Parameters(index = "0", description = HelpTexts.EPIC_ID)
         String epicId = "";
 
         @Option(names = "--over-scope", descriptionKey = OPTION_KEY + "over_scope",
-                            description = "When the scope is full, answer yes")
+                            description = "When the scope is full, answer yes: start the next plan over it; "
+                                                + "the scope stays as it is")
         boolean overScope;
 
         @Option(names = "--no-over-scope", descriptionKey = OPTION_KEY + "no_over_scope",
-                            description = "When the scope is full, answer no")
+                            description = "When the scope is full, answer no: start no plan")
         boolean noOverScope;
 
         @Option(names = "--no-input", descriptionKey = OPTION_KEY + "no_input",
-                            description = "Ask nothing")
+                            description = "Never ask; without --over-scope or --no-over-scope, a full scope stops here")
         boolean noInput;
 
         NextCommand(OperatorContext context) {
             this.context = context;
-        }
-
-        /**
-         * Takes the verb's specification and gives its options their descriptions from the catalogue,
-         * in the operator's locale.
-         *
-         * @param built the specification picocli built for the verb
-         */
-        @Spec
-        void bindSpec(CommandSpec built) {
-            this.spec = built;
-            built.resourceBundle(new CatalogueBundle(context.clientEnvironment().locale(), optionKeys()));
-        }
-
-        /**
-         * The catalogue keys of the option descriptions, read from the verb's {@code @Option}
-         * declarations, so an option added with a description key enters the catalogue bundle
-         * without a second list to keep in step.
-         *
-         * @return the description keys of the options, in declaration order
-         */
-        static List<String> optionKeys() {
-            return Arrays.stream(NextCommand.class.getDeclaredFields())
-                                .map(field -> field.getAnnotation(Option.class))
-                                .filter(Objects::nonNull)
-                                .map(Option::descriptionKey)
-                                .filter(key -> !key.isEmpty())
-                                .toList();
         }
 
         @Override
@@ -820,35 +796,6 @@ public final class EpicCommand implements Callable<Integer> {
             context.gate().verify();
             return WorkActionDialogue.next(context, ActionSupport.prompt(context, spec, noInput), epicId,
                                 WorkActionDialogue.Answers.ofFlags(overScope, noOverScope));
-        }
-    }
-
-    /**
-     * The texts of a verb's options, read from the message catalogue in one locale, as the resource
-     * bundle picocli renders the help from. It is a plain {@link ResourceBundle}, not a
-     * {@link java.util.ListResourceBundle} that GraalVM would look up at run time.
-     */
-    static final class CatalogueBundle extends ResourceBundle {
-        private final Map<String, String> contents;
-
-        CatalogueBundle(String locale, List<String> keys) {
-            var values = new LinkedHashMap<String, String>();
-            for (var key : keys) {
-                if (MessageCatalogue.hasKey(locale, key)) {
-                    values.put(key, MessageCatalogue.format(locale, key, Map.of()));
-                }
-            }
-            contents = Map.copyOf(values);
-        }
-
-        @Override
-        protected Object handleGetObject(String key) {
-            return contents.get(key);
-        }
-
-        @Override
-        public Enumeration<String> getKeys() {
-            return Collections.enumeration(contents.keySet());
         }
     }
 
@@ -866,7 +813,7 @@ public final class EpicCommand implements Callable<Integer> {
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
 
-        @Parameters(index = "0", description = "Epic ID")
+        @Parameters(index = "0", description = HelpTexts.EPIC_ID)
         String epicId = "";
 
         @Parameters(index = "1", arity = "0..1", paramLabel = "<on|off>", converter = ClosedSet.OnOff.class,
@@ -930,10 +877,10 @@ public final class EpicCommand implements Callable<Integer> {
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
 
-        @Parameters(index = "0", description = "Epic ID")
+        @Parameters(index = "0", description = HelpTexts.EPIC_ID)
         String epicId = "";
 
-        @Option(names = "--no-input", description = "Ask nothing: archive when every check passes")
+        @Option(names = "--no-input", description = "Never ask; archive when every check passes")
         boolean noInput;
 
         ArchiveCommand(OperatorContext context) {
@@ -955,7 +902,7 @@ public final class EpicCommand implements Callable<Integer> {
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
 
-        @Parameters(index = "0", description = "Epic ID")
+        @Parameters(index = "0", description = HelpTexts.EPIC_ID)
         String epicId = "";
 
         FindingsCommand(OperatorContext context) {
@@ -987,7 +934,7 @@ public final class EpicCommand implements Callable<Integer> {
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
 
-        @Parameters(index = "0", description = "Epic ID")
+        @Parameters(index = "0", description = HelpTexts.EPIC_ID)
         String epicId = "";
 
         WatchesCommand(OperatorContext context) {
@@ -1018,10 +965,11 @@ public final class EpicCommand implements Callable<Integer> {
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
 
-        @Parameters(index = "0", description = "Epic ID")
+        @Parameters(index = "0", description = HelpTexts.EPIC_ID)
         String epicId = "";
 
-        @Option(names = "--no-input", description = "Ask nothing")
+        @Option(names = "--no-input", descriptionKey = HelpTexts.NO_INPUT_CHAT_KEY,
+                            description = HelpTexts.NO_INPUT_CHAT)
         boolean noInput;
 
         ChatCommand(OperatorContext context) {

@@ -934,7 +934,7 @@ class PmOperatorTest {
             assertAll(
                                 () -> assertEquals("DELETE", request.method()),
                                 () -> assertEquals("/api/v1/operator/runtime/stop", request.target()),
-                                () -> assertEquals("The runtime keeps running; the stop was withdrawn.",
+                                () -> assertEquals("\u2713 The runtime keeps running; the stop was withdrawn.",
                                                     out.toString().strip()));
         }
 
@@ -946,7 +946,7 @@ class PmOperatorTest {
 
             assertEquals(1, run("runtime", "stop", "--withdraw"));
             assertAll(
-                                () -> assertEquals("The drain was started by a signal; it cannot be withdrawn.",
+                                () -> assertEquals("\u2717 The drain was started by a signal; it cannot be withdrawn.",
                                                     err.toString().strip()),
                                 () -> assertFalse(err.toString().contains("HTTP"), err.toString()));
         }
@@ -958,7 +958,7 @@ class PmOperatorTest {
                                 "{\"error\":\"not_withdrawable\",\"detail\":{\"key\":\"system.stopping.too_late\",\"args\":{}}}"));
 
             assertEquals(1, run("runtime", "stop", "--withdraw"));
-            assertEquals("Too late to keep it running; the runtime is stopping.", err.toString().strip());
+            assertEquals("\u2717 Too late to keep it running; the runtime is stopping.", err.toString().strip());
         }
 
         @Test
@@ -967,7 +967,7 @@ class PmOperatorTest {
             runtime((request, response) -> response.json(409, "{\"error\":\"not_withdrawable\"}"));
 
             assertEquals(1, run("runtime", "stop", "--withdraw"));
-            assertEquals("Too late to keep it running; the runtime is stopping.", err.toString().strip());
+            assertEquals("\u2717 Too late to keep it running; the runtime is stopping.", err.toString().strip());
         }
 
         @Test

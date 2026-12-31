@@ -654,7 +654,7 @@ class ReportsCommandTest {
 
         assertAll(
                             () -> assertEquals(1, code, out + err.toString()),
-                            () -> assertEquals("Report " + reportId + " names " + detail
+                            () -> assertEquals("\u2717 Report " + reportId + " names " + detail
                                                 + ", which reports open does not run.", err.toString().trim()),
                             () -> assertEquals(List.of("GET /api/v1/reports/" + reportId), requests));
     }
@@ -772,7 +772,7 @@ class ReportsCommandTest {
                             () -> assertEquals(1, stripped, first),
                             () -> assertFalse(first.contains("\u001b"), first),
                             () -> assertEquals(1, malformed, err.toString()),
-                            () -> assertEquals("Report " + reportId
+                            () -> assertEquals("\u2717 Report " + reportId
                                                 + " names /api/v1/plans/%zz, which reports open does not run.",
                                                 err.toString().trim()),
                             () -> assertTrue(requests.stream().noneMatch(request -> request.startsWith("POST")),

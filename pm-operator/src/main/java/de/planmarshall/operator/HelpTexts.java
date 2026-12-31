@@ -16,6 +16,18 @@ package de.planmarshall.operator;
  */
 final class HelpTexts {
 
+    /** The catalogue key of {@link #NO_INPUT}. */
+    static final String NO_INPUT_KEY = "operator.option.no_input";
+
+    /** The catalogue key of {@link #NO_INPUT_CONFLICT}. */
+    static final String NO_INPUT_CONFLICT_KEY = "operator.option.no_input_conflict";
+
+    /** The catalogue key of {@link #NO_INPUT_CHAT}. */
+    static final String NO_INPUT_CHAT_KEY = "operator.option.no_input_chat";
+
+    /** The catalogue key of {@link #PLAN_ID}. */
+    static final String PLAN_ID_KEY = "plan.parameter.plan_id";
+
     /** {@code --no-input} of a verb that stops where it would ask. */
     static final String NO_INPUT = "Never ask; stop at the first choice not given (exit code 3)";
 
@@ -27,6 +39,33 @@ final class HelpTexts {
 
     /** {@code --no-input} of a verb whose only question is its confirmation. */
     static final String NO_INPUT_CONFIRMATION = "Never ask; stop at the confirmation";
+
+    /** {@code --no-input} of a chat, which cannot go on without the operator. */
+    static final String NO_INPUT_CHAT = "Never ask; the chat needs you at every turn, so it is refused";
+
+    /** A plan named by its id. */
+    static final String PLAN_ID = "Id of the plan, as `plans` shows it";
+
+    /** {@code --watch} of the printed plan, which is read and printed once. */
+    static final String WATCH_PLAN = "Print the plan once into the scrollback; it is not followed yet";
+
+    /** {@code --document} of a start. */
+    static final String ADD_DOCUMENT = "A document the work starts from; repeat the option for several";
+
+    /** {@code --by-others} of a start. */
+    static final String ADD_BY_OTHERS = "The documents are written by others";
+
+    /** {@code --issue} of a start. */
+    static final String ADD_ISSUE = "An issue the work starts from, as URL or number; repeat the option for several";
+
+    /** {@code --copy} of a start. */
+    static final String ADD_COPY = "Copy the documents; the originals stay where they are. Excludes --move";
+
+    /** {@code --move} of a start. */
+    static final String ADD_MOVE = "Move the documents instead of copying them. Excludes --copy";
+
+    /** {@code --entry} of a start. */
+    static final String ADD_ENTRY = "Id of an open entry to go on with, instead of starting a new one";
 
     /** A project named by its id. */
     static final String PROJECT_ID = "Id of the project, as `projects` shows it";

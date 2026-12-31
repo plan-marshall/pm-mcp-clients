@@ -289,7 +289,8 @@ final class ConsoleWebVerbs {
                             terminal.getType()).oscEnabled()) {
             out.print(OSC_52_START + Base64.getEncoder().encodeToString(text.getBytes(StandardCharsets.UTF_8))
                                 + OSC_END);
-            out.println(MessageCatalogue.format(locale(), "operator.console.copy_done", Map.of()));
+            out.println(OperatorStyle.done(MessageCatalogue.format(locale(), "operator.console.copy_done", Map.of()),
+                                OperatorStyle.of(context)));
         } else {
             out.println(MessageCatalogue.format(locale(), "operator.console.copy_shown", Map.of()));
         }
@@ -304,8 +305,9 @@ final class ConsoleWebVerbs {
         var locale = locale();
         try {
             var pairing = issue(label);
-            out.println(MessageCatalogue.format(locale, "operator.console.new_code",
-                                Map.of(PARAM_CODE, pairing.code(), PARAM_TIME, pairing.validUntil(context.clock()))));
+            out.println(OperatorStyle.done(MessageCatalogue.format(locale, "operator.console.new_code",
+                                                    Map.of(PARAM_CODE, pairing.code(), PARAM_TIME, pairing.validUntil(context.clock()))),
+                                OperatorStyle.of(context)));
             QrCodePrinter.print(context, out, pairing, List.of());
         } catch (IOException e) {
             out.println(MessageCatalogue.format(locale, "operator.console.code_failed",

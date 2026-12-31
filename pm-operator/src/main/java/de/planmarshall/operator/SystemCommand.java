@@ -77,7 +77,7 @@ public final class SystemCommand implements Callable<Integer> {
     @Nullable
     String by;
 
-    @Option(names = "--watch", description = "Watch updates")
+    @Option(names = "--watch", description = "Follow the view: print it again when it changes, until Ctrl+C")
     boolean watch;
 
     @Option(names = "--json", descriptionKey = "operator.json.option.system",

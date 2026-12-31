@@ -589,7 +589,7 @@ class DrainCommandTest {
         assertAll(
                             () -> assertEquals(0, code, err.toString()),
                             () -> assertFalse(child.isAlive(), "the command returned before the exit"),
-                            () -> assertTrue(out.toString().contains("The runtime has drained and stopped."),
+                            () -> assertTrue(TestText.plain(out.toString()).contains("\u2713 The runtime has drained and stopped."),
                                                 out.toString()),
                             () -> assertFalse(out.toString().contains("still draining"), out.toString()));
     }

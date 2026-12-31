@@ -24,6 +24,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Map;
 
 import de.planmarshall.api.message.MessageCatalogue;
@@ -115,6 +116,22 @@ class OperatorGateTest {
                                 () -> assertEquals(OperatorGate.EXIT_OPERATOR_CHECKS, ex.exitCode()),
                                 () -> assertEquals(agentRefusal("en", "AI_AGENT"), ex.getMessage())
             );
+        }
+
+        @Test
+        @DisplayName("a refused act of a view keeps the gate: exit code 4 and the code operator_checks (CC-085)")
+        void verifyActKeepsTheGate() {
+            var env = Map.of("CLAUDECODE", "1", "LANG", "en_US.UTF-8");
+            var gate = new OperatorGate(new OperatorContext(env, home, true));
+
+            var refusal = assertThrows(OperatorRefusedException.class, gate::verifyAct);
+
+            assertAll(
+                                () -> assertEquals(4, refusal.exitCode()),
+                                () -> assertEquals("operator_checks", RefusalRenderer.errorCode(refusal)),
+                                () -> assertEquals(List.of("\u2717 Operator acts are refused here: this terminal belongs to a"
+                                                                        + " coding agent (CLAUDECODE is set). Run pm-operator in a terminal of your own."),
+                                                    RefusalRenderer.linesOf("en", refusal)));
         }
 
         @Test

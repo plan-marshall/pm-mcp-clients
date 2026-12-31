@@ -69,12 +69,16 @@ public final class WebCommand implements Callable<Integer> {
     private final OperatorContext context;
     private static final String LOOPBACK_URL_PREFIX = "http://127.0.0.1:";
     private static final String LABEL = "label";
+
+    /** The blanks between two columns of a printed row. */
+    private static final String COLUMN_GAP = "   ";
     private static final String STATUS = "status";
     private static final String INDEX = "index";
     private static final String LOOPBACK = "loopback";
     private static final String ENABLED = "enabled";
     private static final String POSITION = "position";
     private static final String COUNT = "count";
+    private static final String ROW_PLAIN = "operator.devices.row_plain";
     private static final String PORT = "port";
     /** The network listener's state where the status cannot be read: never drawn as on. */
     private static final String LISTENER_UNKNOWN = "unknown";
@@ -260,7 +264,7 @@ public final class WebCommand implements Callable<Integer> {
                             description = "Opens a closed listener and issues a pairing code without asking.")
         boolean yes;
 
-        @Option(names = "--no-input", description = "Asks nothing; without --yes nothing is opened.")
+        @Option(names = "--no-input", description = "Never ask; without --yes nothing is opened")
         boolean noInput;
 
         OpenCommand(OperatorContext context) {
@@ -520,7 +524,9 @@ public final class WebCommand implements Callable<Integer> {
             var response = runtime.send(HttpRequest.json("PUT",
                                 "/api/v1/web/devices/" + OperatorUrlUtil.encodePathSegment(deviceId), body));
             if (response.status() == 200 || response.status() == 204) {
-                out.println(MessageCatalogue.format(locale, "operator.devices.renamed", Map.of(LABEL, cleanLabel)));
+                out.println(OperatorStyle.done(
+                                    MessageCatalogue.format(locale, "operator.devices.renamed", Map.of(LABEL, cleanLabel)),
+                                    OperatorStyle.of(context)));
                 return 0;
             }
             return refused(failures, locale, response);
@@ -589,17 +595,17 @@ public final class WebCommand implements Callable<Integer> {
                 var chosen = listed.get(position - 1);
                 var shownId = shownId();
                 if (shownId != null && !chosen.id().equals(shownId)) {
-                    failures.println(MessageCatalogue.format(locale, "operator.devices.revoke_position_changed",
+                    failures.println(OperatorStyle.refused(MessageCatalogue.format(locale, "operator.devices.revoke_position_changed",
                                         Map.of(POSITION, position,
                                                             "expected", TerminalSanitizer.sanitizeLine(shownId),
                                                             "actual", TerminalSanitizer.sanitizeLine(chosen.id()),
-                                                            LABEL, TerminalSanitizer.sanitizeLine(chosen.label()))));
+                                                            LABEL, TerminalSanitizer.sanitizeLine(chosen.label())))));
                     failures.flush();
                     return new TargetOutcome(null, 1);
                 }
                 if (shownId == null && yes) {
-                    failures.println(MessageCatalogue.format(locale,
-                                        "operator.devices.revoke_position_needs_id", Map.of(POSITION, position)));
+                    failures.println(OperatorStyle.refused(MessageCatalogue.format(locale,
+                                        "operator.devices.revoke_position_needs_id", Map.of(POSITION, position))));
                     failures.flush();
                     return new TargetOutcome(null, 1);
                 }
@@ -670,12 +676,13 @@ public final class WebCommand implements Callable<Integer> {
             }
             if (revoked != null) {
                 var shownLabel = label != null ? label : revoked.label();
-                out.println(MessageCatalogue.format(locale, "operator.devices.revoked",
-                                    Map.of(LABEL, TerminalSanitizer.sanitizeLine(shownLabel),
-                                                        "id", TerminalSanitizer.sanitizeLine(revoked.id()))));
+                out.println(OperatorStyle.done(MessageCatalogue.format(locale, "operator.devices.revoked",
+                                                        Map.of(LABEL, TerminalSanitizer.sanitizeLine(shownLabel),
+                                                                            "id", TerminalSanitizer.sanitizeLine(revoked.id()))),
+                                    OperatorStyle.of(context)));
             } else {
-                out.println(MessageCatalogue.format(locale, "operator.devices.revoked_all",
-                                    Map.of(COUNT, revokedCount)));
+                out.println(OperatorStyle.done(MessageCatalogue.format(locale, "operator.devices.revoked_all",
+                                    Map.of(COUNT, revokedCount)), OperatorStyle.of(context)));
             }
         }
 
@@ -684,7 +691,9 @@ public final class WebCommand implements Callable<Integer> {
             // devices.listener-off closes the network listener alone (paired-devices.adoc#listener-off)
             var response = runtime.send(new HttpRequest("DELETE", "/api/v1/web/listeners/lan", Map.of(), new byte[0]));
             if (response.status() == 200 || response.status() == 204) {
-                out.println(MessageCatalogue.format(locale, "operator.devices.listener_off_done", Map.of()));
+                out.println(OperatorStyle.done(
+                                    MessageCatalogue.format(locale, "operator.devices.listener_off_done", Map.of()),
+                                    OperatorStyle.of(context)));
                 return 0;
             }
             return refused(failures, locale, response);
@@ -741,10 +750,7 @@ public final class WebCommand implements Callable<Integer> {
                 out.println(MessageCatalogue.format(locale, "devices.list.title", Map.of())
                                     + Glyphs.SEP
                                     + MessageCatalogue.format(locale, "devices.list.subtitle", Map.of()));
-                int idx = 1;
-                for (var item : list) {
-                    printDevice(out, idx++, item, locale, clock);
-                }
+                printDevices(out, list, locale, clock);
                 out.println(MessageCatalogue.format(locale, "operator.devices.console_not_listed",
                                     Map.of("state", listenerState)));
             } else {
@@ -753,32 +759,92 @@ public final class WebCommand implements Callable<Integer> {
             out.println(CommandWords.here(context, MessageCatalogue.format(locale, "operator.devices.act_on_one", Map.of())));
         }
 
-        private static void printDevice(PrintWriter out, int idx, Object item, String locale, Clock clock) {
-            if (item instanceof Map<?, ?> dev) {
-                var rawLabel = dev.get(LABEL);
-                var labelVal = rawLabel != null
-                                    ? TerminalSanitizer.sanitizeLine(rawLabel.toString())
-                                    : MessageCatalogue.format(locale, "operator.devices.unnamed", Map.of());
-                var idObj = dev.get("device_id");
-                var idVal = TerminalSanitizer.sanitizeLine(idObj != null ? idObj.toString() : String.valueOf(idx));
-                var pairedFrom = dev.get("paired_from");
-                var fromStr = MessageCatalogue.format(locale, "operator.devices.from_network", Map.of());
-                if (LOOPBACK.equals(pairedFrom)) {
-                    fromStr = MessageCatalogue.format(locale, "operator.devices.from_loopback", Map.of());
-                } else if (pairedFrom != null && !"network".equals(pairedFrom) && !"lan".equals(pairedFrom)) {
-                    fromStr = TerminalSanitizer.sanitizeLine(pairedFrom.toString());
-                }
-                var pairedDate = formatPairedDate(dev.get("created_at"), locale, clock);
-                var lastUsed = formatLastUsed(locale, dev.get("last_used_at"), clock);
+        /** The cells of one device: its label, its id, and, where the runtime names them, the pairing and the last use. */
+        private record DeviceRow(String label, String id, @Nullable String paired, @Nullable String used) {
+        }
 
-                out.println(MessageCatalogue.format(locale, "operator.devices.row",
-                                    Map.of(INDEX, idx, LABEL, labelVal, "id", idVal, "date", pairedDate,
-                                                        "from", fromStr, "last_used", lastUsed)));
-            } else {
-                out.println(MessageCatalogue.format(locale, "operator.devices.row_plain",
-                                    Map.of(INDEX, idx, LABEL, TerminalSanitizer.sanitizeLine(String.valueOf(item)),
-                                                        "id", String.valueOf(idx))));
+        /**
+         * Prints the devices in columns as wide as their longest cell. Where a row does not fit the
+         * terminal, the pairing and the last use of every row hang whole on a line below the label, and
+         * where that line does not fit either, on a line each, so a row never breaks inside a date or an age ({@code 08-transcripts-later.adoc#t-devices}).
+         */
+        private static void printDevices(PrintWriter out, List<?> list, String locale, Clock clock) {
+            var rows = new ArrayList<DeviceRow>();
+            for (var item : list) {
+                rows.add(deviceRow(rows.size() + 1, item, locale, clock));
             }
+            int indexWidth = String.valueOf(rows.size()).length();
+            int labelWidth = PrintedColumns.width(out, rows.stream().map(DeviceRow::label).toList());
+            int idWidth = PrintedColumns.width(out, rows.stream().map(DeviceRow::id).toList());
+            int pairedWidth = PrintedColumns.width(out,
+                                rows.stream().map(row -> row.paired() != null ? row.paired() : "").toList());
+            var heads = new ArrayList<String>();
+            var whole = new ArrayList<String>();
+            for (var row : rows) {
+                var index = AsciiOutput.padLeft(out, String.valueOf(heads.size() + 1), indexWidth);
+                var label = AsciiOutput.pad(out, row.label(), labelWidth);
+                heads.add(MessageCatalogue.format(locale, ROW_PLAIN,
+                                    Map.of(INDEX, index, LABEL, label, "id", row.id())));
+                var head = MessageCatalogue.format(locale, ROW_PLAIN,
+                                    Map.of(INDEX, index, LABEL, label, "id", AsciiOutput.pad(out, row.id(), idWidth)));
+                whole.add(row.paired() == null ? heads.getLast()
+                                    : head + COLUMN_GAP + when(out, row, pairedWidth));
+            }
+            int columns = AsciiOutput.wrapColumns(out);
+            boolean hanging = columns > 0 && whole.stream().anyMatch(line -> AsciiOutput.cells(out, line) > columns);
+            // Below the label: behind the indentation, the number and its bracket.
+            var below = " ".repeat(AsciiOutput.cells(out, MessageCatalogue.format(locale, ROW_PLAIN,
+                                Map.of(INDEX, " ".repeat(indexWidth), LABEL, "", "id", "")).stripTrailing()) + 1);
+            boolean apart = hanging && rows.stream().filter(row -> row.paired() != null)
+                                .anyMatch(row -> AsciiOutput.cells(out, below + when(out, row, pairedWidth)) > columns);
+            for (int index = 0; index < rows.size(); index++) {
+                var row = rows.get(index);
+                if (!hanging || row.paired() == null) {
+                    out.println(whole.get(index));
+                } else {
+                    out.println(heads.get(index));
+                    printBelow(out, row, below, apart, pairedWidth);
+                }
+            }
+        }
+
+        private static void printBelow(PrintWriter out, DeviceRow row, String below, boolean apart, int pairedWidth) {
+            if (apart) {
+                out.println(below + row.paired());
+                out.println(below + row.used());
+            } else {
+                out.println(below + when(out, row, pairedWidth));
+            }
+        }
+
+        private static String when(PrintWriter out, DeviceRow row, int pairedWidth) {
+            return AsciiOutput.pad(out, Objects.requireNonNull(row.paired(), "paired"), pairedWidth) + COLUMN_GAP
+                                + row.used();
+        }
+
+        private static DeviceRow deviceRow(int idx, Object item, String locale, Clock clock) {
+            if (!(item instanceof Map<?, ?> dev)) {
+                return new DeviceRow(TerminalSanitizer.sanitizeLine(String.valueOf(item)), String.valueOf(idx), null, null);
+            }
+            var rawLabel = dev.get(LABEL);
+            var labelVal = rawLabel != null
+                                ? TerminalSanitizer.sanitizeLine(rawLabel.toString())
+                                : MessageCatalogue.format(locale, "operator.devices.unnamed", Map.of());
+            var idObj = dev.get("device_id");
+            var idVal = TerminalSanitizer.sanitizeLine(idObj != null ? idObj.toString() : String.valueOf(idx));
+            var pairedFrom = dev.get("paired_from");
+            var fromStr = MessageCatalogue.format(locale, "operator.devices.from_network", Map.of());
+            if (LOOPBACK.equals(pairedFrom)) {
+                fromStr = MessageCatalogue.format(locale, "operator.devices.from_loopback", Map.of());
+            } else if (pairedFrom != null && !"network".equals(pairedFrom) && !"lan".equals(pairedFrom)) {
+                fromStr = TerminalSanitizer.sanitizeLine(pairedFrom.toString());
+            }
+            return new DeviceRow(labelVal, idVal,
+                                MessageCatalogue.format(locale, "operator.devices.paired",
+                                                    Map.of("date", formatPairedDate(dev.get("created_at"), locale, clock),
+                                                                        "from", fromStr)),
+                                MessageCatalogue.format(locale, "operator.devices.last_used",
+                                                    Map.of("last_used", formatLastUsed(locale, dev.get("last_used_at"), clock))));
         }
 
         private static String formatPairedDate(@Nullable Object raw, String locale, Clock clock) {
@@ -908,7 +974,8 @@ public final class WebCommand implements Callable<Integer> {
     /** Prints the line of an answer that contradicts the verb: a state of the runtime, exit {@code 1}. */
     private static int contradicted(OperatorContext context, CommandSpec spec, String key, Map<String, Object> params) {
         var err = spec.commandLine().getErr();
-        err.println(OperatorStyle.paintByLeadingGlyph(text(localeFor(context), key, params), OperatorStyle.of(context)));
+        err.println(OperatorStyle.paintByLeadingGlyph(OperatorStyle.refused(text(localeFor(context), key, params)),
+                            OperatorStyle.of(context)));
         err.flush();
         return PmOperator.EXIT_FAILURE;
     }

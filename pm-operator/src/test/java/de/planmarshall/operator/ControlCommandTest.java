@@ -360,7 +360,7 @@ class ControlCommandTest {
         assertAll(
                             () -> assertEquals(1, code),
                             // the reason stands on the same line as the refused value
-                            () -> assertTrue(err.toString().lines().anyMatch(refused::equals), err.toString()),
+                            () -> assertTrue(err.toString().lines().anyMatch(("\u2717 " + refused)::equals), err.toString()),
                             () -> assertFalse(out.toString().contains(value + " is refused:"), out.toString())
         );
     }
@@ -397,7 +397,7 @@ class ControlCommandTest {
         var refused = "landing = " + value + " is refused; nothing changed.";
         assertAll(
                             () -> assertEquals(1, code),
-                            () -> assertTrue(err.toString().lines().anyMatch(refused::equals), err.toString()),
+                            () -> assertTrue(err.toString().lines().anyMatch(("\u2717 " + refused)::equals), err.toString()),
                             () -> assertFalse(err.toString().contains("not one of"), err.toString()),
                             () -> assertFalse(out.toString().contains("is refused"), out.toString())
         );
@@ -414,7 +414,7 @@ class ControlCommandTest {
         var refused = "Removing the plan's own value of landing is refused; nothing changed.";
         assertAll(
                             () -> assertEquals(1, code),
-                            () -> assertTrue(err.toString().lines().anyMatch(refused::equals), err.toString()),
+                            () -> assertTrue(err.toString().lines().anyMatch(("\u2717 " + refused)::equals), err.toString()),
                             () -> assertFalse(err.toString().contains("not one of"), err.toString()),
                             () -> assertFalse(out.toString().contains("is refused"), out.toString())
         );
@@ -463,7 +463,7 @@ class ControlCommandTest {
         var refused = aspect + " = " + value + " is refused; nothing changed.";
         assertAll(
                             () -> assertEquals(1, code),
-                            () -> assertTrue(err.toString().lines().anyMatch(refused::equals), err.toString()),
+                            () -> assertTrue(err.toString().lines().anyMatch(("\u2717 " + refused)::equals), err.toString()),
                             () -> assertFalse(err.toString().contains("does not fit"), err.toString()),
                             () -> assertFalse(out.toString().contains("is refused"), out.toString())
         );
@@ -483,7 +483,7 @@ class ControlCommandTest {
         var refused = setting.aspect() + " = " + value + " is refused; nothing changed.";
         assertAll(
                             () -> assertEquals(1, code),
-                            () -> assertTrue(err.toString().lines().anyMatch(refused::equals), err.toString()),
+                            () -> assertTrue(err.toString().lines().anyMatch(("\u2717 " + refused)::equals), err.toString()),
                             () -> assertFalse(err.toString().contains("does not fit"), err.toString()),
                             () -> assertFalse(out.toString().contains("is refused"), out.toString())
         );
@@ -526,7 +526,7 @@ class ControlCommandTest {
         var refused = setting.aspect() + " = " + value + " is refused; nothing changed.";
         assertAll(
                             () -> assertEquals(1, code),
-                            () -> assertTrue(err.toString().lines().anyMatch(refused::equals), err.toString()),
+                            () -> assertTrue(err.toString().lines().anyMatch(("\u2717 " + refused)::equals), err.toString()),
                             () -> assertFalse(err.toString().contains("does not fit"), err.toString()),
                             () -> assertFalse(out.toString().contains("is refused"), out.toString())
         );

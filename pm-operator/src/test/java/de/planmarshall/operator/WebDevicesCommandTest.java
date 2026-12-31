@@ -28,10 +28,12 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Stream;
 import org.jline.terminal.impl.DumbTerminal;
 
 import de.planmarshall.api.testsupport.RuntimeFixture;
@@ -264,6 +266,78 @@ class WebDevicesCommandTest {
     }
 
     @Test
+    @DisplayName("the device rows stand in columns: id, pairing and last use start at one position each (CR2-044)")
+    void deviceRowsStandInColumns() throws Exception {
+        seedRuntimeRoutes(true);
+        var writer = new StringWriter();
+        var cmd = new CommandLine(new WebCommand.DevicesCommand(createContext("")));
+        cmd.setOut(new PrintWriter(writer));
+
+        int code = cmd.execute();
+
+        var rows = writer.toString().lines().filter(line -> line.matches("\\s+\\d+\\) .*")).toList();
+        assertAll(
+                            () -> assertEquals(0, code),
+                            () -> assertEquals(3, rows.size(), writer.toString()),
+                            () -> assertTrue(rows.stream().allMatch(row -> Stream.of("dev-", "paired ", "last used ").allMatch(row::contains)),
+                                                "every device is one row: " + writer),
+                            () -> assertEquals(1, rows.stream().map(row -> row.indexOf("dev-")).distinct().count(),
+                                                writer.toString()),
+                            () -> assertEquals(1, rows.stream().map(row -> row.indexOf("paired ")).distinct().count(),
+                                                writer.toString()),
+                            () -> assertEquals(1, rows.stream().map(row -> row.indexOf("last used ")).distinct().count(),
+                                                writer.toString()));
+    }
+
+    @Test
+    @DisplayName("where a device row does not fit the terminal, pairing and last use hang whole below the label")
+    void deviceRowsHangWhereTheyDoNotFit() throws Exception {
+        seedRuntimeRoutes(true);
+        var environment = new HashMap<>(fixture.environment());
+        environment.put("COLUMNS", "80");
+        var context = new OperatorContext(environment, tempDir, true,
+                            new ClientEnvironment("en", false, List.of(), Map.of()), null, null);
+        var writer = new StringWriter();
+
+        int code = PmOperator.execute(context, new PrintWriter(writer), new PrintWriter(new StringWriter()),
+                            "web", "devices");
+
+        var lines = writer.toString().lines().toList();
+        int first = lines.indexOf(lines.stream().filter(line -> line.startsWith("    1) ")).findFirst().orElse(""));
+        assertAll(
+                            () -> assertEquals(0, code, writer.toString()),
+                            () -> assertTrue(first >= 0, writer.toString()),
+                            () -> assertTrue(lines.get(first).stripTrailing().endsWith("dev-1"), writer.toString()),
+                            () -> assertTrue(lines.get(first + 1).matches("       paired 12 May from \\S.* {3}last used \\S.*"),
+                                                writer.toString()),
+                            () -> assertTrue(lines.get(first + 2).startsWith("    2) "), writer.toString()),
+                            () -> assertTrue(lines.stream().allMatch(line -> line.length() <= 80), writer.toString()));
+    }
+
+    @Test
+    @DisplayName("where the line below the label does not fit either, pairing and last use stand whole on a line each")
+    void deviceLinesStandAloneWhereTheyDoNotFit() throws Exception {
+        seedRuntimeRoutes(true);
+        var environment = new HashMap<>(fixture.environment());
+        environment.put("COLUMNS", "48");
+        var context = new OperatorContext(environment, tempDir, true,
+                            new ClientEnvironment("en", false, List.of(), Map.of()), null, null);
+        var writer = new StringWriter();
+
+        int code = PmOperator.execute(context, new PrintWriter(writer), new PrintWriter(new StringWriter()),
+                            "web", "devices");
+
+        var lines = writer.toString().lines().toList();
+        int first = lines.indexOf(lines.stream().filter(line -> line.startsWith("    1) ")).findFirst().orElse(""));
+        assertAll(
+                            () -> assertEquals(0, code, writer.toString()),
+                            () -> assertTrue(first >= 0, writer.toString()),
+                            () -> assertEquals("       paired 12 May from loopback", lines.get(first + 1), writer.toString()),
+                            () -> assertTrue(lines.get(first + 2).matches(" {7}last used \\S.* ago"), writer.toString()),
+                            () -> assertTrue(lines.get(first + 3).startsWith("    2) "), writer.toString()));
+    }
+
+    @Test
     @DisplayName("listener-off closes the network listener alone, as its act names it")
     void listenerOffClosesTheNetworkListener() throws Exception {
         seedRuntimeRoutes(true);
@@ -343,14 +417,14 @@ class WebDevicesCommandTest {
         var output = writer.toString();
         assertAll(
                             () -> assertEquals(0, code),
-                            () -> assertTrue(output.contains("Renamed: iPad Oliver"))
+                            () -> assertTrue(TestText.plain(output).contains("\u2713 Renamed: iPad Oliver"), output)
         );
     }
 
     @ParameterizedTest
     @CsvSource({
-                        "revoke, dev-3, Revoked: Chrome on build-box",
-                        "revoke, --others, Revoked 3 devices. No browser is paired; web pair issues a new code.",
+                        "revoke, dev-3, \u2713 Revoked: Chrome on build-box",
+                        "revoke, --others, \u2713 Revoked 3 devices. No browser is paired; web pair issues a new code.",
                         "listener-off, '', ✓ The network listener is off; the devices on the network stay paired and work again once it is on."
     })
     @DisplayName("executes single, others revoke and listener-off actions directly")
@@ -375,7 +449,7 @@ class WebDevicesCommandTest {
         var output = writer.toString();
         assertAll(
                             () -> assertEquals(0, code),
-                            () -> assertTrue(output.contains(expectedOutput))
+                            () -> assertTrue(TestText.plain(output).contains(expectedOutput), output)
         );
     }
 

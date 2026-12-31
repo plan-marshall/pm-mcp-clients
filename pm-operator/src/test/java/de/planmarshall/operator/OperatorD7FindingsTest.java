@@ -26,6 +26,7 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import de.planmarshall.api.http.HttpResponse;
+import de.planmarshall.api.resource.ApiErrorCode;
 import de.planmarshall.api.testsupport.RuntimeFixture;
 import de.planmarshall.operator.tui.TuiRow;
 
@@ -206,6 +207,35 @@ class OperatorD7FindingsTest {
                             () -> assertTrue(out.toString().contains("Needs a choice: " + need), out + error()));
     }
 
+    @Test
+    @DisplayName("--json is what the parser matched: the value of another option is no flag (CC-170)")
+    void aValueIsNoFlag() {
+        var id = Generators.letterStrings(4, 8).next();
+        var context = context();
+
+        assertAll(
+                            () -> assertFalse(PmOperator.machineReadable(context, "answer", id, "--note", "--json")),
+                            () -> assertTrue(PmOperator.machineReadable(context, "plans", "--json")),
+                            () -> assertFalse(PmOperator.machineReadable(context, "plans", "--json=false")),
+                            () -> assertTrue(PmOperator.machineReadable(context, "plan", id, "--json")),
+                            () -> assertTrue(PmOperator.machineReadable(context, "no-such-verb", "--json"),
+                                                "a line the parser refuses keeps the token scan"));
+    }
+
+    @Test
+    @DisplayName("the help request is read from the line the program runs, with --help on every verb (CC-169)")
+    void helpIsReadFromTheRealLine() {
+        var id = Generators.letterStrings(4, 8).next();
+        var context = context();
+
+        assertAll(
+                            () -> assertTrue(PmOperator.helpOrVersionRequested(context, "answer", id, "--note", "--help"),
+                                                "the real line refuses --help as a note, so the error is human text"),
+                            () -> assertTrue(PmOperator.helpOrVersionRequested(context, "plan", "add", "--help")),
+                            () -> assertTrue(PmOperator.helpOrVersionRequested(context, "status", "--help")),
+                            () -> assertFalse(PmOperator.helpOrVersionRequested(context, "plans", "--json")));
+    }
+
     @Nested
     @DisplayName("the refusal of a level")
     class Levels {
@@ -233,6 +263,15 @@ class OperatorD7FindingsTest {
                                 "plan");
 
             assertEquals("The project is not enrolled", refusal.title());
+        }
+
+        @Test
+        @DisplayName("a refused start act reads the code where the printed refusal reads it (CC-084)")
+        void startActReadsTheNestedCode() {
+            var act = new StartApi.StartActException("add_issue",
+                                refused(409, "{\"error\":{\"code\":\"project_not_enrolled\"}}"));
+
+            assertEquals(ApiErrorCode.PROJECT_NOT_ENROLLED, act.code());
         }
 
         @Test

@@ -167,6 +167,40 @@ class ConfigAspectValuesTest {
     }
 
     @Test
+    @DisplayName("the values an aspect prints after its run stand in columns (CR2-044)")
+    void effectiveValuesStandInColumns() throws Exception {
+        fixture.start((request, response) -> {
+            if ("/api/v1/onboarding/state".equals(request.target())) {
+                response.json(200, ONBOARD_COMPLETED);
+            } else if ("/api/v1/onboarding/step".equals(request.target())) {
+                response.json(200, request.bodyText().contains("reconfigure:plan-defaults")
+                                    ? frame("defaults.review", "{}") : SETTINGS_CHOOSE);
+            } else if ("/api/v1/config".equals(request.target())) {
+                response.json(200, "[{\"key\":\"plan_defaults.asking\",\"value\":\"ask.key-points\","
+                                    + "\"origin\":\"default\",\"revision\":0},"
+                                    + "{\"key\":\"plan_defaults.landing\",\"value\":\"landing.pull-request\","
+                                    + "\"origin\":\"machine\",\"revision\":3}]");
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        int code = execute("", true, "config", "plan-defaults", "--yes");
+
+        var rows = TestText.plain(out.toString()).lines().filter(line -> line.contains("plan_defaults."))
+                            .map(line -> line.split("(?<=\\S) {3,}")).toList();
+        var lines = TestText.plain(out.toString()).lines().filter(line -> line.contains("plan_defaults.")).toList();
+        assertAll(
+                            () -> assertEquals(0, code, out + err.toString()),
+                            () -> assertEquals(2, rows.size(), out.toString()),
+                            () -> assertEquals(lines.get(0).indexOf(rows.get(0)[1]), lines.get(1).indexOf(rows.get(1)[1]),
+                                                "the values start in one column: " + lines),
+                            () -> assertEquals(lines.get(0).lastIndexOf(rows.get(0)[2]),
+                                                lines.get(1).lastIndexOf(rows.get(1)[2]),
+                                                "the levels start in one column: " + lines));
+    }
+
+    @Test
     @DisplayName("an argument the dialogue never used stays unused and is never credited as the change")
     void unusedArgumentIsNotCreditedAsTheChange() throws Exception {
         fixture.start((request, response) -> {
