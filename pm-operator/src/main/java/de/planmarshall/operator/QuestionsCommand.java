@@ -100,8 +100,9 @@ public final class QuestionsCommand implements Callable<Integer> {
                                     Map.of(KEY_COUNT, list.size())));
             }
 
-            // Each column is as wide as its longest cell, so a waiver and a question stand in the
-            // same columns and the phase never reads as a part of the scope before it.
+            // Each column is as wide as its longest cell, the scope's as far as the width leaves room for
+            // the rest, so a waiver and a question stand in the same columns and the phase never reads as
+            // a part of the scope before it.
             var columns = columnsOf(out, list, addresses, locale);
             for (var item : list) {
                 printQuestionItem(out, item, addresses, locale, clock, columns);
