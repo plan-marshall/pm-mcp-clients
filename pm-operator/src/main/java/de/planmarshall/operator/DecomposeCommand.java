@@ -203,7 +203,7 @@ final class InstructCommand implements Callable<Integer>, ChecksItsLine {
     @Option(names = "--action", converter = ClosedSet.InstructActions.class,
                         completionCandidates = ClosedSet.InstructActions.class,
                         descriptionKey = "epic.option.action",
-                        description = "edit, add, or rewrite (default: edit)")
+                        description = "${COMPLETION-CANDIDATES} (default: edit)")
     @Nullable
     String action;
 

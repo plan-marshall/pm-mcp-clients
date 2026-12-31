@@ -347,9 +347,10 @@ class EntryFlowTest {
         }
 
         @ParameterizedTest(name = "{0}")
-        @ValueSource(strings = {"file:///etc/hosts", "-aCalculator", "ssh://host.example/x"})
+        @ValueSource(strings = {"file:///%s", "-a%s", "ssh://%s.example/x"})
         @DisplayName("an address of the runtime that is no web address opens nothing; the ways in follow")
-        void opensOnlyAWebAddress(String address) throws Exception {
+        void opensOnlyAWebAddress(String shape) throws Exception {
+            var address = shape.formatted(Generators.letterStrings(4, 9).next().toLowerCase(Locale.ROOT));
             var openedUri = new AtomicReference<URI>();
             fixture.start((request, response) -> {
                 if ("/api/v1/status".equals(request.target())) {

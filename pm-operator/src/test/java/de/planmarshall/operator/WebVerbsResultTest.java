@@ -620,11 +620,11 @@ class WebVerbsResultTest {
         }
 
         @ParameterizedTest(name = "{0}")
-        @ValueSource(strings = {"file:///etc/hosts", "http://127.0.0.1:1/a b", "-aCalculator", "ssh://host.example/x",
-                            "https:///pair"})
+        @ValueSource(strings = {"file:///%s", "http://%s.example/a b", "-a%s", "ssh://%s.example/x", "https:///%s"})
         @DisplayName("an address the runtime serves that is no http or https address is refused, and nothing is"
                             + " opened (R3-M3)")
-        void anAddressThatIsNoWebAddressIsRefused(String address) throws Exception {
+        void anAddressThatIsNoWebAddressIsRefused(String shape) throws Exception {
+            var address = shape.formatted(Generators.letterStrings(4, 9).next().toLowerCase(Locale.ROOT));
             servedUrl = address;
             serveOpen();
 
