@@ -50,7 +50,8 @@ import {
   type PlaceFacts,
   type RememberedPlace,
 } from '../navigation/rememberedPlace';
-import { currentLocale, t, translate } from '../i18n';
+import { currentLocale, hasMessage, t, translate } from '../i18n';
+import { reportSubject } from '../utils/reportSubject';
 import { askedAtFirstCall, type FirstCall } from '../firstCall';
 import { leaveIsRepeated, leaveQuestionStands, passesLeaveGuards } from '../forms';
 import {
@@ -1574,7 +1575,9 @@ async function announceReport(data: unknown): Promise<void> {
   if (arrival !== latestArrival) return;
   runtimeStore.update((s) => ({
     ...s,
-    quietReportNotice: report?.subject || translate(get(currentLocale), 'report.arrival.quiet'),
+    quietReportNotice:
+      (report ? reportSubject(report, { t: get(t), has: hasMessage }) : '') ||
+      translate(get(currentLocale), 'report.arrival.quiet'),
     quietReportSeq: (s.quietReportSeq ?? 0) + 1,
   }));
 }

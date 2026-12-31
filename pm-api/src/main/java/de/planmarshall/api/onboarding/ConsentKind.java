@@ -60,6 +60,21 @@ public enum ConsentKind {
     /** Ask the organisation's registry for a newer release of this machine's platform. */
     CHECK_UPDATES("check_updates", Remembering.OFFERED, NoBehavior.GOES_ON),
 
+    /** Replace a skill of the machine's kit by an update whose intake raised nothing, without the confirmation. */
+    UPDATE_KIT_SKILL("update_kit_skill", Remembering.ONLY, NoBehavior.STAYS),
+
+    /** Replace an MCP server of the machine's kit by such an update, without the confirmation. */
+    UPDATE_KIT_SERVER("update_kit_server", Remembering.ONLY, NoBehavior.STAYS),
+
+    /** Replace the skills adopted from a project's checkout by such an update, without the confirmation. */
+    UPDATE_PROJECT_SKILL("update_project_skill", Remembering.ONLY, NoBehavior.STAYS),
+
+    /** Ask the release source each item of the kit records for a newer release, once a day. */
+    CHECK_KIT_UPDATES("check_kit_updates", Remembering.ONLY, NoBehavior.GOES_ON),
+
+    /** Upgrade to a newer version the check found, as soon as no work runs. */
+    INSTALL_RELEASE("install_release", Remembering.ONLY, NoBehavior.GOES_ON),
+
     /** Look for a local speech model of the speech role and run its check. */
     SCAN_SPEECH_MODEL("scan_speech_model", Remembering.OFFERED, NoBehavior.GOES_ON),
 
@@ -108,8 +123,8 @@ public enum ConsentKind {
         OFFERED(List.of(ConsentAnswer.YES, ConsentAnswer.YES_REMEMBER, ConsentAnswer.NO)),
 
         /**
-         * The consent allows what the clients use later, not an action of its state, so it is
-         * remembered or not given.
+         * The consent allows what the clients use or the runtime does later, not an action of its
+         * state, so it is remembered or not given.
          */
         ONLY(List.of(ConsentAnswer.YES_REMEMBER, ConsentAnswer.NO));
 

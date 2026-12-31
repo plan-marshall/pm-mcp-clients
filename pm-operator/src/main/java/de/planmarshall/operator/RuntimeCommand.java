@@ -672,7 +672,7 @@ public final class RuntimeCommand implements Callable<Integer> {
             try {
                 var settings = new ConfigCommand(context).readSettingsQuiet();
                 return settings != null && settings.consents().stream()
-                                    .anyMatch(c -> c.kind() == ConsentKind.CHECK_UPDATES);
+                                    .anyMatch(c -> c.knownKind() == ConsentKind.CHECK_UPDATES);
             } catch (OperatorRefusedException _) {
                 return false;
             }

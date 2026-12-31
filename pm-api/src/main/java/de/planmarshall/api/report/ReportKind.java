@@ -13,7 +13,7 @@ import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Closed enumeration of the 15 report kinds emitted by the runtime (UC-PLN-6).
+ * Closed enumeration of the 17 report kinds emitted by the runtime (UC-PLN-6).
  */
 public enum ReportKind {
     PLAN_STARTED("plan.started"),
@@ -30,7 +30,11 @@ public enum ReportKind {
     SOURCE_FLAGGED("source.flagged"),
     DECISION_CLOSED_ELSEWHERE("decision.closed_elsewhere"),
     TASK_OFF_TRACK("task.off_track"),
-    SYSTEM_CLEANUP_DUE("system.cleanup_due");
+    SYSTEM_CLEANUP_DUE("system.cleanup_due"),
+    /** An item of the kit that was updated without the operator's confirmation. */
+    KIT_UPDATED("kit.updated"),
+    /** An upgrade the runtime started by itself, done or failed. */
+    SYSTEM_UPGRADED("system.upgraded");
 
     private final String value;
 

@@ -925,6 +925,63 @@ describe('the machine settings panels of the one settings view', () => {
     });
   });
 
+  it('lists a consent of an unknown kind by its technical name and withdraws it', async () => {
+    const withdrawSpy = vi.spyOn(apiClient, 'updateMachineSetting').mockResolvedValue({
+      applied: true,
+      conflict: false,
+      revision: 5,
+    });
+    const unknown = {
+      kind: 'sync_calendar',
+      status: 'remembered',
+      remember: true,
+      granted_at: '2026-10-14T08:00:00Z',
+      channel: 'terminal',
+    };
+    vi.spyOn(apiClient, 'getMachineSettings')
+      .mockResolvedValueOnce({ ...settings, consents: [...settings.consents, unknown] })
+      .mockResolvedValueOnce({ ...settings, revision: 5 });
+
+    render(SettingsView);
+    await openTab('Consents');
+
+    const row = await screen.findByTestId('consent-row-sync_calendar');
+    expect(row).toHaveTextContent('sync_calendar');
+    expect(row).not.toHaveTextContent('Sync calendar');
+    await fireEvent.click(screen.getByTestId('withdraw-sync_calendar'));
+    expect(row).toHaveTextContent('Withdraw "sync_calendar"?');
+    await fireEvent.click(screen.getByTestId('withdraw-confirm-sync_calendar'));
+
+    await waitFor(() => {
+      expect(withdrawSpy).toHaveBeenCalledWith('consent:sync_calendar', null, 4);
+    });
+  });
+
+  it('names the project in the title of a consent to update its skills', async () => {
+    vi.spyOn(apiClient, 'getMachineSettings').mockResolvedValue({
+      ...settings,
+      consents: [
+        {
+          kind: 'update_project_skill',
+          status: 'remembered',
+          remember: true,
+          granted_at: '2026-10-13T10:32:00Z',
+          channel: 'terminal',
+          project: 'api-sheriff',
+        },
+      ],
+    });
+
+    render(SettingsView);
+    await openTab('Consents');
+
+    const row = await screen.findByTestId('consent-row-update_project_skill');
+    expect(row).toHaveTextContent('update the skills of api-sheriff without asking');
+    await fireEvent.click(screen.getByTestId('withdraw-update_project_skill'));
+    expect(row).toHaveTextContent('Withdraw "update the skills of api-sheriff without asking"?');
+    expect(row).not.toHaveTextContent('the setup of api-sheriff');
+  });
+
   it('aims the write after a withdrawal at the revision the withdrawal left behind', async () => {
     const updateSpy = vi.spyOn(apiClient, 'updateMachineSetting').mockResolvedValue({
       applied: true,
