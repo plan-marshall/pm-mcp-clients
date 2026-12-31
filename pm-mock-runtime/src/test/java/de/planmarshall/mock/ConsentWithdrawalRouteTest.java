@@ -27,6 +27,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
@@ -49,6 +51,7 @@ class ConsentWithdrawalRouteTest {
     private static final String SETTINGS = "/api/v1/machine/settings";
     private static final String CONSENTS = "/api/v1/machine/consents/";
     private static final String KIND = "inspect_checkout";
+    private static final String CHECK_UPDATES = "check_updates";
     private static final String CONSENT_ID = "consent_id";
     private static final String PROJECT = "project";
 
@@ -148,17 +151,17 @@ class ConsentWithdrawalRouteTest {
     }
 
     @Test
-    @DisplayName("a setting that grants a consent of the contract remembers it with an id of its own, and the consents of projects stay")
+    @DisplayName("the setting that grants check_updates remembers it with an id of its own, and the consents of projects stay")
     void theGrantIsRemembered() throws Exception {
         try (var machine = new Machine()) {
-            var kind = Generators.fixedValues("check_updates", "fetch_icons", "model_cost").next();
             var before = machine.consents();
             var revision = JsonTree.integer(machine.settings(), "revision");
 
             var response = machine.send(HttpRequest.json("PUT", SETTINGS,
-                    "{\"key\":\"consent:" + kind + "\",\"value\":\"true\",\"revision\":" + revision + "}"));
+                    "{\"key\":\"consent:" + CHECK_UPDATES + "\",\"value\":\"true\",\"revision\":" + revision + "}"));
 
-            var granted = machine.consents().stream().filter(consent -> kind.equals(consent.get("kind"))).toList();
+            var granted = machine.consents().stream()
+                    .filter(consent -> CHECK_UPDATES.equals(consent.get("kind"))).toList();
             assertAll(
                     () -> assertEquals(200, response.status(), response.bodyText()),
                     () -> assertEquals(1, granted.size(), "the consent is remembered once: " + granted),
@@ -170,20 +173,45 @@ class ConsentWithdrawalRouteTest {
         }
     }
 
-    @Test
-    @DisplayName("a grant with another value than true, or of a kind the contract does not know, remembers nothing")
-    void onlyTrueOfAKnownKindGrants() throws Exception {
+    @ParameterizedTest(name = "consent:{0} = {1}")
+    @CsvSource({
+            "verify_harness_profile,true",
+            "auto_run,true",
+            "install_release,true",
+            "transcribe_browser,true",
+            "inspect_checkout,true",
+            "fetch_icons,true",
+            "check_updates,false",
+            "check_updates,TRUE"})
+    @DisplayName("no other kind is granted by a setting, and check_updates by no other value: the change is taken and remembers nothing")
+    void onlyCheckUpdatesIsGrantedBySetting(String kind, String value) throws Exception {
         try (var machine = new Machine()) {
             var before = machine.consents();
-            var revision = Objects.requireNonNull(JsonTree.integer(machine.settings(), "revision"));
+            var revision = JsonTree.integer(machine.settings(), "revision");
+
+            var response = machine.send(HttpRequest.json("PUT", SETTINGS,
+                    "{\"key\":\"consent:" + kind + "\",\"value\":\"" + value + "\",\"revision\":" + revision + "}"));
+
+            assertAll(
+                    () -> assertEquals(200, response.status(), response.bodyText()),
+                    () -> assertEquals(before, machine.consents(), "nothing is remembered, nothing withdrawn"));
+        }
+    }
+
+    @Test
+    @DisplayName("a kind the contract does not know is granted by no setting")
+    void anUnknownKindIsNotGranted() throws Exception {
+        try (var machine = new Machine()) {
+            var before = machine.consents();
+            var revision = JsonTree.integer(machine.settings(), "revision");
             var unknown = "kind_of_" + Generators.letterStrings(4, 10).next();
 
-            machine.send(HttpRequest.json("PUT", SETTINGS,
-                    "{\"key\":\"consent:check_updates\",\"value\":\"false\",\"revision\":" + revision + "}"));
-            machine.send(HttpRequest.json("PUT", SETTINGS,
-                    "{\"key\":\"consent:" + unknown + "\",\"value\":\"true\",\"revision\":" + (revision + 1) + "}"));
+            var response = machine.send(HttpRequest.json("PUT", SETTINGS,
+                    "{\"key\":\"consent:" + unknown + "\",\"value\":\"true\",\"revision\":" + revision + "}"));
 
-            assertEquals(before, machine.consents());
+            assertAll(
+                    () -> assertEquals(200, response.status(), response.bodyText()),
+                    () -> assertEquals(before, machine.consents()));
         }
     }
 

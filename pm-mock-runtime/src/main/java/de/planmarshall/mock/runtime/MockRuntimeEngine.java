@@ -11523,12 +11523,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         if (stateId == null) {
             return summaries;
         }
-        var current = MachineOnboardingState.aspectOf(stateId);
-        var upTo = current != null ? current.stepBefore() : 0;
-        if (STATE_ONBOARD_COMPLETED.equals(stateId) || STATE_ONBOARD_SUMMARY.equals(stateId)
-                || stateId.startsWith(STATE_SETTINGS_PREFIX) || isLaterRun(stateId)) {
-            upTo = ONBOARDING_STEPS;
-        }
+        var upTo = completedStepsFor(stateId);
         for (var aspect : OnboardingAspect.values()) {
             if (aspect.step() <= upTo) {
                 summaries.put(String.valueOf(aspect.step()), recordedSummaryOf(aspect));
@@ -11553,15 +11548,21 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         };
     }
 
-    private static int completedStepsFor(@Nullable String stateId) {
+    /**
+     * @param stateId the current state, may be {@code null}
+     * @return the number of the last step that is done there. A change opened from the automatic
+     *         run's result counts as its aspect's step of the first run, as the status says it: the
+     *         setup is not over before {@code done} accepted the result
+     */
+    private int completedStepsFor(@Nullable String stateId) {
         if (stateId == null) {
             return 0;
         }
         if (STATE_ONBOARD_COMPLETED.equals(stateId) || STATE_ONBOARD_SUMMARY.equals(stateId)
-                || stateId.startsWith(STATE_SETTINGS_PREFIX) || isLaterRun(stateId)) {
+                || stateId.startsWith(STATE_SETTINGS_PREFIX) || isLaterRunOfTheSettings(stateId)) {
             return ONBOARDING_STEPS;
         }
-        var aspect = MachineOnboardingState.aspectOf(stateId);
+        var aspect = MachineOnboardingState.aspectOf(servedStateId(stateId));
         return aspect != null ? aspect.stepBefore() : 0;
     }
 
@@ -11985,7 +11986,9 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         }
         synchronized (onboardingLock) {
             var recorded = List.copyOf(ids);
-            if (!recorded.equals(machineProviders)) {
+            // The first list a later run records replaces the scenario's picture, also where it names
+            // the providers that picture draws as used: the aspect reads otherwise from then on.
+            if (!recorded.equals(machineProviders) || !machineProvidersChosen) {
                 machineProviders = recorded;
                 machineProvidersChosen = true;
                 machineSettingsRevision++;
@@ -12465,23 +12468,22 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     }
 
     /**
-     * Remembers the consent a setting grants ({@code consent:<kind>} with the value {@code true}, as
-     * the terminal sends it for {@code check_updates}). Any other value and a kind the contract does
-     * not know change nothing: a consent is withdrawn by its id only, never by this route. The record
-     * of the kind that names no project is replaced; one given for a project stays.
+     * Remembers the one consent a client grants as a setting: {@code consent:check_updates} with the
+     * value {@code true}, as the terminal sends it after its own question. Every other kind is given
+     * at the state that asks for it, so its key changes nothing here, and neither does another value:
+     * a consent is withdrawn by its id only, never by this route.
      *
      * @param key     the setting key
      * @param value   the value sent with it
      * @param channel the channel of the client that granted it
      */
     private void applyConsentGrant(String key, @Nullable String value, String channel) {
-        var kind = ConsentKind.fromWire(key.substring(CONSENT_PREFIX.length()));
-        if (kind == null || !Boolean.TRUE.toString().equals(value)) {
+        var granted = ConsentKind.CHECK_UPDATES.wireValue();
+        if (!granted.equals(key.substring(CONSENT_PREFIX.length())) || !Boolean.TRUE.toString().equals(value)) {
             return;
         }
-        machineRememberedConsents.removeIf(consent -> kind.wireValue().equals(consent.get(KEY_KIND))
-                && consent.get(KEY_PROJECT) == null);
-        machineRememberedConsents.add(rememberedConsent(kind.wireValue(), channel, Instant.now().toString()));
+        machineRememberedConsents.removeIf(consent -> granted.equals(consent.get(KEY_KIND)));
+        machineRememberedConsents.add(rememberedConsent(granted, channel, Instant.now().toString()));
     }
 
     private void applyCredentialRotation(String key, @Nullable String value) {

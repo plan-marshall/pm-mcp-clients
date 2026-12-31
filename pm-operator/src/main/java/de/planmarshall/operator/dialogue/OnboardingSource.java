@@ -137,15 +137,15 @@ public final class OnboardingSource implements StateDialogue.Source {
 
     /**
      * Keeps the state the runtime reported, and ends a change of the result where the run returned
-     * from it: to the result, to the settings, or to the end of the setup.
+     * from it: to the result, or to the settings its step out leads to. No link of the aspect's
+     * states ends the setup, so the run reaches its end through one of the two.
      *
      * @param frame the state the runtime reported
      * @return the same state
      */
     private StateDialogue.Frame noted(StateDialogue.Frame frame) {
         lastStateId = frame.stateId();
-        if (changing && (RESULT_STATE.equals(lastStateId) || lastStateId.startsWith(SETTINGS_PREFIX)
-                            || frame.isFinal())) {
+        if (changing && (RESULT_STATE.equals(lastStateId) || lastStateId.startsWith(SETTINGS_PREFIX))) {
             changing = false;
         }
         return frame;

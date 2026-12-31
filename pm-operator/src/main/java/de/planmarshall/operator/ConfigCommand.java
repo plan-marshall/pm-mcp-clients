@@ -147,6 +147,7 @@ public final class ConfigCommand implements Callable<Integer> {
     private static final String DOCUMENTS_LABEL = "operator.dialogue.label.documents";
     private static final String NO_EXPLANATION = "operator.dialogue.no_explanation";
     private static final String CONSENTS_NONE = "operator.consents.none";
+    private static final String CONSENTS_NEEDS_CHOICE = "operator.consents.needs_choice";
     private static final String NO_CONSENT_ID = "common.consent.withdraw.no_id";
     private static final String PROJECT_NAME = "project";
     private static final String NEEDS_CHOICE = "operator.common.needs_choice";
@@ -2038,7 +2039,7 @@ public final class ConfigCommand implements Callable<Integer> {
                 // Nothing may be asked, and no option of the verb says which entry is meant: the run
                 // stops at the choice, with the entries it is among (03-dialogues.adoc#no-input).
                 printChoice(out, locale, ofTheKind, kind);
-                out.println(MessageCatalogue.format(locale, "operator.consents.needs_choice", Map.of()));
+                out.println(MessageCatalogue.format(locale, CONSENTS_NEEDS_CHOICE, Map.of()));
                 out.flush();
                 return StartPrompt.EXIT_NOT_FINISHED;
             }

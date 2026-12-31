@@ -8,6 +8,7 @@
     MACHINE_STEP_COUNT,
     MACHINE_STEP_KEYS,
     isLaterRun,
+    servesLaterRun,
     stepOfRunState,
     stepOfState,
   } from '../machineSteps';
@@ -101,12 +102,14 @@
     laterRun && activeStep >= 1 && activeStep <= MACHINE_STEP_COUNT ? activeStep : null;
 
   /**
-   * Whether the screens draw a later run: a later run from the settings, or a step this browser
-   * opened from the automatic run's result to change it. The bar keeps every step in the second
-   * case: the first run is not over there.
+   * Whether the screens draw a later run: a later run from the settings, or a step opened from the
+   * automatic run's result to change it, which this browser marked when it opened it and which the
+   * state says itself where it serves its aspect (a page loaded again has only that). The bar keeps
+   * every step in the second case: the first run is not over there.
    */
   $: laterRunScreen =
     laterRunStep !== null ||
+    servesLaterRun(currentState) ||
     ($runtimeStore.onboardingChange === true &&
       activeStep >= 1 &&
       activeStep <= MACHINE_STEP_COUNT);

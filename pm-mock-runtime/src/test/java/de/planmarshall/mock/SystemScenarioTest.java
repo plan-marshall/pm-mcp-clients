@@ -25,6 +25,8 @@ import java.util.Objects;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 
 import org.junit.jupiter.api.DisplayName;
@@ -582,12 +584,15 @@ class SystemScenarioTest {
     }
 
     @Test
-    @DisplayName("a consent without an id is seeded with one no other record declares")
+    @DisplayName("a consent without an id is seeded with one no other record declares, however often the scenario was seeded")
     void shouldGenerateNoIdAScenarioDeclares() throws Exception {
         var registry = new ScenarioRegistry();
-        var declared = "con-000001";
-        var seeded = consentsScenario(registry, "[{\"kind\":\"fetch_icons\",\"status\":\"remembered\"},"
-                + "{\"kind\":\"scan_harnesses\",\"status\":\"remembered\",\"consent_id\":\"" + declared + "\"}]", "");
+        // The ids the mock would generate first, whatever number of seedings came before this one.
+        var declared = IntStream.rangeClosed(1, 60).mapToObj(number -> "con-%06d".formatted(number)).toList();
+        var records = declared.stream().map(id -> "{\"kind\":\"kind_of_" + id.substring(4)
+                + "\",\"status\":\"remembered\",\"consent_id\":\"" + id + "\"}").collect(Collectors.joining(","));
+        var seeded = consentsScenario(registry,
+                "[{\"kind\":\"fetch_icons\",\"status\":\"remembered\"}," + records + "]", "");
 
         try (var runtime = MockRuntime.start(MockRuntimeConfig.builder().registry(registry)
                      .scenario(seeded).timing(MockTiming.ORDERED).build())) {
@@ -596,10 +601,10 @@ class SystemScenarioTest {
 
             var ids = MachineSettingsRecord.fromJson(res.bodyText()).consents().stream()
                     .map(ConsentRecord::consentId).toList();
-            assertEquals(2, ids.size(), ids.toString());
-            assertEquals(declared, ids.getLast());
+            assertEquals(declared.size() + 1, ids.size(), ids.toString());
+            assertEquals(declared, ids.subList(1, ids.size()));
             assertNotNull(ids.getFirst());
-            assertNotEquals(declared, ids.getFirst(), "the generated id repeats the declared one");
+            assertFalse(declared.contains(ids.getFirst()), "the generated id repeats a declared one: " + ids.getFirst());
         }
     }
 

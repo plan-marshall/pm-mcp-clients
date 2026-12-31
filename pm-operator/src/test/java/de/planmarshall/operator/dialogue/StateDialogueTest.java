@@ -1064,15 +1064,15 @@ class StateDialogueTest {
                                                 dialogue(new FakeSource(frame).later(), "", new StringWriter()).stepLine(frame)));
     }
 
-    @ParameterizedTest(name = "{0} draws {3}")
+    @ParameterizedTest(name = "{0} draws {3} until {2} leads to {4}")
     @CsvSource(delimiter = ';', value = {
-            "change:language;language.choose;set;Change the languages again",
-            "change:store;store.choose;set;Change the credential store again",
-            "change:defaults;defaults.review;back;Change how plans run"})
+            "change:language;language.choose;set;Change the languages again;auto.result",
+            "change:store;store.choose;set;Change the credential store again;auto.result",
+            "change:defaults;defaults.review;back;Change how plans run;settings.choose"})
     @DisplayName("a change opened from the automatic run's result draws the later run's title until the run returns from it")
     void aChangeOfTheResultDrawsTheLaterTitle(String change, String entered, String leaving, String title,
-                        @TempDir Path home) throws Exception {
-        var states = Map.of(change, entered, leaving, "auto.result");
+                        String left, @TempDir Path home) throws Exception {
+        var states = Map.of(change, entered, leaving, left);
         try (var fixture = RuntimeFixture.create()) {
             var self = ProcessHandle.current();
             Files.createDirectories(fixture.paths().stateDir());
@@ -1101,7 +1101,7 @@ class StateDialogueTest {
                                 () -> assertEquals(entered, changed.stateId()),
                                 () -> assertTrue(inTheChange),
                                 () -> assertEquals(title, shown),
-                                () -> assertEquals("auto.result", returned.stateId()),
+                                () -> assertEquals(left, returned.stateId()),
                                 () -> assertFalse(source.laterRun(), "the run returned from the change"));
         }
     }

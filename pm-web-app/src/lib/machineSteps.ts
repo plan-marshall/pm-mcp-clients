@@ -228,6 +228,24 @@ export function isLaterRunAnsweredFor(
 }
 
 /**
+ * Whether a state of a step says itself that it is a later run's own: it serves the aspect it runs
+ * again (`aspect`), which the first run's state of the same id does not. A page that was loaded
+ * again inside a step opened from the automatic run's result has nothing else to know it by: the
+ * machine is not set up there, and the mark of the Change lived in memory. A state on the way to
+ * the run's own, as a consent, serves no such member.
+ *
+ * @param state the state the runtime reports
+ * @returns whether the state serves the aspect of a later run
+ */
+export function servesLaterRun(
+  state: { state?: string | null; aspect?: unknown } | null | undefined,
+): boolean {
+  const step = stepOfState(state?.state);
+  const served = typeof state?.aspect === 'string' && state.aspect.trim() !== '';
+  return served && step >= 1 && step <= MACHINE_STEP_COUNT;
+}
+
+/**
  * @param aspect an aspect of the machine's setup, as the settings record or its link names it
  * @returns the catalogue key of the name of the aspect's step, or `null` for a name that is no
  *   step's

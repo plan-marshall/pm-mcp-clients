@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { isLaterRunAnsweredFor, isLaterRunOf, stepOfRunState } from './machineSteps';
+import {
+  isLaterRunAnsweredFor,
+  isLaterRunOf,
+  servesLaterRun,
+  stepOfRunState,
+} from './machineSteps';
 
 describe('the later run of one aspect of the machine’s setup', () => {
   /** The first state of an aspect's family, under each name the aspect goes by. */
@@ -113,5 +118,26 @@ describe('the step the bar marks while the automatic run goes through the steps'
   it('marks no step without a state', () => {
     expect(stepOfRunState(null)).toBe(0);
     expect(stepOfRunState(undefined)).toBe(0);
+  });
+});
+
+describe('a state that says itself that it is a later run', () => {
+  it.each([
+    ['language.choose', 'language'],
+    ['providers.select', 'providers'],
+    ['defaults.review', 'defaults'],
+  ])('reads it from the aspect %s serves', (state, aspect) => {
+    expect(servesLaterRun({ state, aspect })).toBe(true);
+  });
+
+  it.each([
+    ['a state of the first run, which serves no aspect', { state: 'language.choose' }],
+    ['an empty aspect', { state: 'store.choose', aspect: ' ' }],
+    ['an aspect that is no word', { state: 'store.choose', aspect: 7 }],
+    ['a state of no step', { state: 'auto.result', aspect: 'language' }],
+    ['a state of the settings', { state: 'settings.choose', aspect: 'language' }],
+    ['no state', null],
+  ])('does not read it from %s', (_case, state) => {
+    expect(servesLaterRun(state)).toBe(false);
   });
 });

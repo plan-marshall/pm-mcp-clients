@@ -156,6 +156,19 @@ describe('step 1 asks for the language of the models (WR2-184)', () => {
     );
   });
 
+  it('draws a later run from the aspect the state serves, on a machine that is not set up and without the mark of the Change', () => {
+    // A step opened from the automatic run's result, on a page that was loaded again.
+    speak('de');
+    arrange(scenarioState('language.choose@later'), { isOnboarded: false });
+
+    render(OnboardingView);
+
+    // The recorded language is proposed, not the browser's, and the way back is the later run's.
+    expect(screen.getByLabelText('wie plan-marshall (English)')).toBeChecked();
+    expect(screen.getByTestId('language-record')).toHaveTextContent(/^Verwende Englisch$/);
+    expect(screen.getByRole('button', { name: 'Zurück zu den Einstellungen' })).toBeInTheDocument();
+  });
+
   it('says that the recorded language could not be read instead of proposing English', () => {
     arrange(scenarioState('language.choose@later', { interface: undefined }), {
       isOnboarded: true,

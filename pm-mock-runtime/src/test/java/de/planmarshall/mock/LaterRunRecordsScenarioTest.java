@@ -140,9 +140,11 @@ class LaterRunRecordsScenarioTest {
     }
 
     @ParameterizedTest(name = "{0} enters {1}")
-    @CsvSource({"change:language,language.choose", "change:harness,harness.consent", "change:store,store.choose"})
+    @CsvSource({"change:language,language.choose,0,0", "change:harness,harness.consent,1,1",
+            "change:store,store.choose,5,4"})
     @DisplayName("a change opened from the automatic run's result leaves the machine not set up: the result is not accepted")
-    void shouldReportNoSetUpMachineInAChangeOfTheResult(String change, String entered) throws Exception {
+    void shouldReportNoSetUpMachineInAChangeOfTheResult(String change, String entered, int doneSteps,
+            int summarised) throws Exception {
         try (var runtime = MockRuntime.start(StandardScenarios.ONBOARDING)) {
             var client = new UnixSocketHttpClient(runtime.socketPath());
             var auth = "Bearer " + runtime.token();
@@ -154,16 +156,24 @@ class LaterRunRecordsScenarioTest {
             var status = Objects.requireNonNull(JsonTree.asObject(JsonTree.parse(
                     client.send(HttpRequest.get("/api/v1/status").withHeader(AUTHORIZATION, auth)).bodyText())));
             var onboard = Objects.requireNonNull(JsonTree.asObject(status.get("onboard")), status.toString());
+            var state = Objects.requireNonNull(JsonTree.asObject(JsonTree.parse(
+                    client.send(HttpRequest.get("/api/v1/onboarding/state").withHeader(AUTHORIZATION, auth)).bodyText())));
+            var summaries = Objects.requireNonNull(JsonTree.asObject(state.get("step_summaries")), state.toString());
             assertAll(
                     () -> assertEquals(200, step.status(), step.bodyText()),
                     () -> assertEquals(entered, JsonTree.string(onboard, "state")),
                     () -> assertEquals(Boolean.FALSE, onboard.get("completed"), "the first run is not over"),
-                    () -> assertEquals(Boolean.FALSE, status.get("onboarded"), "done alone accepts the result"));
+                    () -> assertEquals(Boolean.FALSE, status.get("onboarded"), "done alone accepts the result"),
+                    () -> assertEquals(JsonTree.integer(onboard, "step"), JsonTree.integer(state, "completed_steps"),
+                            "the state counts the done steps as the status does"),
+                    () -> assertEquals(doneSteps, JsonTree.integer(state, "completed_steps")),
+                    () -> assertEquals(summarised, summaries.size(),
+                            "a summary for each done step that has one: " + summaries));
         }
     }
 
     @Test
-    @DisplayName("the language of a change opened from the result is recorded under the names its link declares")
+    @DisplayName("the language of a change opened from the result is recorded under the names its link declares, on a machine that is not set up")
     void shouldRecordTheLanguageOfAChangeOfTheResult() throws Exception {
         try (var runtime = MockRuntime.start(StandardScenarios.ONBOARDING)) {
             var client = new UnixSocketHttpClient(runtime.socketPath());
@@ -172,12 +182,15 @@ class LaterRunRecordsScenarioTest {
             var before = settings(client, auth);
             var other = "de".equals(before.languageInterface()) ? "en" : "de";
             client.send(HttpRequest.json("POST", STEP, "{\"link\":\"change:language\"}").withHeader(AUTHORIZATION, auth));
+            var during = client.send(HttpRequest.get("/api/v1/status").withHeader(AUTHORIZATION, auth)).bodyText();
 
             var answer = client.send(HttpRequest.json("POST", STEP, JsonTree.write(Map.of(
                     "link", "set", "interface", other, "model", "same"))).withHeader(AUTHORIZATION, auth));
 
             var after = settings(client, auth);
             assertAll(
+                    () -> assertEquals(Boolean.FALSE, Objects.requireNonNull(
+                            JsonTree.asObject(JsonTree.parse(during))).get("onboarded"), during),
                     () -> assertEquals(200, answer.status(), answer.bodyText()),
                     () -> assertTrue(answer.bodyText().contains("\"state\":\"auto.result\""), answer.bodyText()),
                     () -> assertEquals(other, after.languageInterface()),
@@ -233,6 +246,28 @@ class LaterRunRecordsScenarioTest {
                     () -> assertEquals(200, second.status(), second.bodyText()),
                     () -> assertEquals("GitHub", providers.summary()),
                     () -> assertEquals("github", providers.current()));
+        }
+    }
+
+    @Test
+    @DisplayName("a later run that records GitHub alone on a fresh machine leaves the settings without SonarCloud, and moves the revision")
+    void shouldReplaceTheDefaultPictureWithTheFirstRecordedList() throws Exception {
+        try (var runtime = MockRuntime.start(StandardScenarios.FULLY_ONBOARDED)) {
+            var client = new UnixSocketHttpClient(runtime.socketPath());
+            var auth = "Bearer " + runtime.token();
+            runtime.goToState(PROVIDERS_LATER);
+            var before = settings(client, auth);
+
+            var answer = client.send(HttpRequest.json("POST", STEP, "{\"link\":\"set\",\"providers\":[\"github\"]}")
+                    .withHeader(AUTHORIZATION, auth));
+
+            var after = settings(client, auth);
+            var providers = after.aspects().stream()
+                    .filter(aspect -> aspect.aspect() == OnboardingAspect.PROVIDERS).findFirst().orElseThrow();
+            assertAll(
+                    () -> assertEquals(200, answer.status(), answer.bodyText()),
+                    () -> assertEquals("GitHub", providers.summary()),
+                    () -> assertEquals(before.revision() + 1, after.revision(), "the aspect reads otherwise"));
         }
     }
 
