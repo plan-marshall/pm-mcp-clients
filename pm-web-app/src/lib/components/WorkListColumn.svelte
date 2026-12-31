@@ -324,11 +324,13 @@
   <div class="work-list-column__scroll" data-testid="work-list-column" bind:this={columnElement}>
     <header class="work-list-column__head">
       {#if upParent && upParent.kind && upParent.address}
-        <div class="work-list-column__up">
+        <!-- The parent object is the column's one compact head: its link is the way up. -->
+        <div class="work-list-column__up" data-testid="work-list-head">
           <UpLink kind={upParent.kind} title={upParent.title} address={upParent.address} />
         </div>
+      {:else}
+        <h2 class="work-list-column__title">{$t('overview.running.title')}</h2>
       {/if}
-      <h2 class="work-list-column__title">{$t('overview.running.title')}</h2>
     </header>
     {#if isLoading}
       <div class="work-list-column__loading" data-testid="work-list-loading">

@@ -779,6 +779,9 @@
         started: 'none',
       });
     }
+    if (action === 'cancel' || action === 'abandon' || action === 'abort') {
+      return $t('control.plan.ended_notice', { plan: subjectId });
+    }
     return '';
   }
 

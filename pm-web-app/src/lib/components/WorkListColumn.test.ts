@@ -891,26 +891,18 @@ describe('WorkListColumn component', () => {
     expect(upLink).toHaveAttribute('href', '/overview?project=pm-mcp-clients');
   });
 
-  it('draws the work-list title without an uppercase transformation (VD-V-06)', async () => {
-    // jsdom does not process a component's `<style>` by itself: the sheet is injected, so the
-    // computed `text-transform` is read off the same rule the browser applies.
-    const style = document.createElement('style');
-    style.appendChild(
-      document.createTextNode(styleOf(path.resolve(__dirname, './WorkListColumn.svelte'))),
-    );
-    document.head.appendChild(style);
-    try {
-      vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue(mockDetail);
+  it('shows the parent as the column’s one head link, with no uppercase title (VD-V-06, WR2-080)', async () => {
+    vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue(mockDetail);
 
-      render(WorkListColumn, { projectId: 'pm-mcp-clients', currentPlanId: 'fix-relay' });
+    render(WorkListColumn, { projectId: 'pm-mcp-clients', currentPlanId: 'fix-relay' });
 
-      await waitFor(() => expect(screen.getByTestId('work-list-items')).toBeInTheDocument());
-      const title = document.querySelector('.work-list-column__title') as HTMLElement;
-      expect(title).toBeInTheDocument();
-      expect(getComputedStyle(title).textTransform).not.toBe('uppercase');
-    } finally {
-      style.remove();
-    }
+    await waitFor(() => expect(screen.getByTestId('work-list-items')).toBeInTheDocument());
+    // Beside a plan the parent object is the column's single link head, not a second title.
+    expect(screen.getByTestId('work-list-head').querySelectorAll('a')).toHaveLength(1);
+    expect(screen.getByTestId('up-link')).toBeInTheDocument();
+    expect(document.querySelector('.work-list-column__title')).toBeNull();
+    const source = styleOf(path.resolve(__dirname, './WorkListColumn.svelte'));
+    expect(source).not.toMatch(/text-transform:\s*uppercase/);
   });
 
   it('takes the width and the height the column engine gives, and scrolls its rows inside (WR2-001, WR2-087)', async () => {

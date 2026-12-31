@@ -188,6 +188,9 @@ describe('WorkControlPanel component', () => {
         close_pr: true,
       });
     });
+    expect(await screen.findByTestId('control-notice')).toHaveTextContent(
+      'fix-relay has ended. Find it under Ended work.',
+    );
   });
 
   it('confirms an abandon of a paused plan', async () => {
