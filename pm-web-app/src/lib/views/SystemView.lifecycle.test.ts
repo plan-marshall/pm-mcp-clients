@@ -1,3 +1,4 @@
+import { tick } from 'svelte';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/svelte';
 import { get } from 'svelte/store';
@@ -445,27 +446,123 @@ describe('acting on the runtime from the system view', () => {
       expect(screen.queryByTestId('upgrade-reload')).not.toBeInTheDocument();
     });
 
-    it('keeps the progress of an upgrade another client started while the runtime was asked (review)', async () => {
-      const answers: Array<(status: typeof STATUS) => void> = [];
-      vi.spyOn(apiClient, 'getStatus').mockImplementation(
-        () => new Promise((resolve) => answers.push(resolve as never)),
-      );
-      render(SystemView);
-      await screen.findByRole('heading', { level: 2, name: 'Runtime' });
-      eventHandler?.('runtime.upgrading', { version: '0.10.0', step: 'fetching' });
-      await screen.findByTestId('upgrade-steps');
-      eventHandler?.('reset', {});
-      await waitFor(() => expect(answers).toHaveLength(1));
+    describe('reads of the upgrade that overlap (review)', () => {
+      let reads: Array<{ resolve: (status: unknown) => void; reject: (err: Error) => void }>;
 
-      eventHandler?.('runtime.upgrading', { version: '0.10.0', step: 'verifying' });
-      answers[0](STATUS);
-      // A second reset is answered after the first: its own read says what counts.
-      eventHandler?.('reset', {});
-      await waitFor(() => expect(answers).toHaveLength(2));
+      /** Shows an upgrade that runs, with every read of the status left open. */
+      async function showUpgrade(step = 'fetching') {
+        reads = [];
+        vi.spyOn(apiClient, 'getStatus').mockImplementation(
+          () => new Promise((resolve, reject) => reads.push({ resolve: resolve as never, reject })),
+        );
+        render(SystemView);
+        await screen.findByRole('heading', { level: 2, name: 'Runtime' });
+        eventHandler?.('runtime.upgrading', { version: '0.10.0', step, withdrawable: false });
+        await screen.findByTestId('upgrade-steps');
+      }
 
-      expect(screen.getByTestId('upgrade-steps')).toBeInTheDocument();
-      answers[1](STATUS);
-      await waitFor(() => expect(screen.queryByTestId('upgrade-steps')).not.toBeInTheDocument());
+      /** Asks for a read as a reset of the stream does. */
+      async function reset() {
+        const before = reads.length;
+        eventHandler?.('reset', {});
+        await waitFor(() => expect(reads).toHaveLength(before + 1));
+      }
+
+      /** Waits until the view took up the answer of a read: its own steps after it have run. */
+      async function takenUp(index: number) {
+        await Promise.allSettled([vi.mocked(apiClient.getStatus).mock.results[index].value]);
+        await tick();
+        await tick();
+      }
+
+      it('keeps the progress another client started while the runtime was asked', async () => {
+        await showUpgrade();
+        await reset();
+        eventHandler?.('runtime.upgrading', { version: '0.10.0', step: 'verifying' });
+
+        reads[0].resolve(STATUS);
+        await takenUp(0);
+
+        expect(screen.getByTestId('upgrade-steps')).toBeInTheDocument();
+      });
+
+      it('takes up the answer of a read though a plain stop was announced meanwhile', async () => {
+        await showUpgrade();
+        await reset();
+        eventHandler?.('runtime.stopping', { then: 'exit' });
+
+        reads[0].resolve(STATUS);
+
+        await waitFor(() => expect(screen.queryByTestId('upgrade-steps')).not.toBeInTheDocument());
+      });
+
+      it('keeps what the later read said when an earlier one is answered after it', async () => {
+        await showUpgrade();
+        await reset();
+        await reset();
+        reads[1].resolve({ ...STATUS, lifecycle_state: 'upgrading' });
+        await takenUp(1);
+
+        reads[0].resolve(STATUS);
+        await takenUp(0);
+
+        expect(screen.getByTestId('upgrade-steps')).toBeInTheDocument();
+      });
+
+      it('takes up the earlier answer when the later read fails', async () => {
+        await showUpgrade();
+        await reset();
+        await reset();
+        reads[1].reject(new Error('HTTP 503'));
+
+        reads[0].resolve(STATUS);
+
+        await waitFor(() => expect(screen.queryByTestId('upgrade-steps')).not.toBeInTheDocument());
+      });
+
+      it('asks again after Upgrade now when a read was answered while the act was open', async () => {
+        let answer: () => void = () => {};
+        vi.spyOn(apiClient, 'upgradeRuntime').mockReturnValue(
+          new Promise((resolve) => {
+            answer = () => resolve({ status: 'started' } as never);
+          }),
+        );
+        await showUpgrade('draining');
+        await reset();
+        await fireEvent.click(screen.getByRole('button', { name: 'Upgrade now' }));
+        reads[0].resolve(STATUS);
+        await takenUp(0);
+        expect(screen.getByTestId('upgrade-steps')).toBeInTheDocument();
+
+        answer();
+
+        await waitFor(() => expect(reads).toHaveLength(2));
+      });
+
+      it('makes up the read after a stop that was open when the stream was reset', async () => {
+        let answer: () => void = () => {};
+        vi.spyOn(apiClient, 'stopRuntime').mockReturnValue(
+          new Promise((resolve) => {
+            answer = () => resolve({ status: 'stopping' } as never);
+          }),
+        );
+        reads = [];
+        vi.spyOn(apiClient, 'getStatus').mockImplementation(
+          () => new Promise((resolve, reject) => reads.push({ resolve: resolve as never, reject })),
+        );
+        render(SystemView);
+        await openAct('Stop…');
+        eventHandler?.('runtime.upgrading', { version: '0.10.0', step: 'fetching' });
+        await fireEvent.click(await screen.findByRole('button', { name: 'Stop when done' }));
+        eventHandler?.('reset', {});
+        expect(reads).toHaveLength(0);
+
+        answer();
+
+        await waitFor(() => expect(reads.length).toBeGreaterThan(0));
+        for (const read of reads) read.resolve(STATUS);
+        await waitFor(() => expect(screen.queryByTestId('upgrade-steps')).not.toBeInTheDocument());
+      });
     });
 
     it('keeps the progress of an upgrade that still runs', async () => {

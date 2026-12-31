@@ -792,7 +792,7 @@
       selectedKeptIds = Object.fromEntries(
         Object.entries(selectedKeptIds).filter(([id]) => !pressed.has(id)),
       );
-      previewKeptId = null;
+      // The preview of an item that went closes with the read; that of another item stays.
       void loadData();
     } catch (err: unknown) {
       actionError = actFailureText(err, $t('system.cleanup.release_failed'));

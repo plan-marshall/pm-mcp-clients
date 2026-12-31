@@ -359,10 +359,33 @@ describe('the figures of the system view', () => {
       await screen.findByRole('group', { name: 'pm-mcp-clients' });
       expect(screen.queryByRole('group', { name: 'pm-mcp-core' })).not.toBeInTheDocument();
       explorer.mockResolvedValue(later);
+      const whole = snapshotOf();
+      vi.spyOn(apiClient, 'getSystemSnapshot').mockResolvedValue({
+        ...whole,
+        work: { ...whole.work, plans_by_state: { ...whole.work.plans_by_state, running: 9 } },
+      });
 
       eventHandler?.('system.metrics', {});
 
       expect(await screen.findByRole('group', { name: 'pm-mcp-core' })).toBeInTheDocument();
+    });
+
+    it('reads the list of projects once on opening, and not for figures that count the same work (review)', async () => {
+      window.localStorage.setItem(
+        'pm_system_filters',
+        JSON.stringify({ window: 'hour', groupBy: 'model', perProject: true }),
+      );
+      const read = vi.spyOn(apiClient, 'getSystemSnapshot').mockResolvedValue(snapshotOf());
+      const explorer = vi.mocked(apiClient.getProjectExplorer);
+      render(SystemView);
+      await screen.findByRole('group', { name: 'pm-mcp-core' });
+      const core = (): number => read.mock.calls.filter((call) => call[1] === 'pm-mcp-core').length;
+      expect(core()).toBe(1);
+
+      eventHandler?.('system.metrics', {});
+      await waitFor(() => expect(core()).toBe(2));
+
+      expect(explorer.mock.calls).toHaveLength(1);
     });
 
     it.each(['plans', 'epics'])(

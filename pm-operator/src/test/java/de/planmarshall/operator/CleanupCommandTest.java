@@ -371,7 +371,7 @@ class CleanupCommandTest {
         assertAll(
                             () -> assertEquals(1, code),
                             () -> assertEquals(0, puts.get()),
-                            () -> assertFalse(out.toString().contains("go back"), out.toString())
+                            () -> assertFalse(out.toString().contains("no longer kept"), out.toString())
         );
     }
 
@@ -1602,7 +1602,7 @@ class CleanupCommandTest {
 
             assertAll(
                                 () -> assertEquals(1, code),
-                                () -> assertFalse(out.toString().contains("go back"), out.toString())
+                                () -> assertFalse(out.toString().contains("no longer kept"), out.toString())
             );
         }
 

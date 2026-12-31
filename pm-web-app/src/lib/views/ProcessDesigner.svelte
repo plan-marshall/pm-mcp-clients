@@ -373,6 +373,8 @@
   let placeCompareToken = 0;
   /** The target the shown difference was computed for; the placing uses that one. */
   let placeComparedTarget = $state<string | null>(null);
+  /** The file the placing writes, as it was asked for: the text can change behind the dialogue. */
+  let placedFile = $state('');
   /** The unit and the scope a removal asks about, kept here so the confirmation can name them. */
   let pendingRemoval = $state<{ unit: WorkflowUnit; projectId: string | null } | null>(null);
   /** Whether the confirmed removal runs, which holds its dialog open. */
@@ -804,6 +806,8 @@
 
   function onMediaChange(event: MediaQueryListEvent): void {
     isPhone = event.matches;
+    // The other width draws the band anew, closed: the composed process closes with it.
+    closePreview();
     // With nothing stored and no choice made during this visit the width decides; a remembered
     // or an explicit choice wins over the default.
     if (!viewChosen && readFlowView() === null) {
@@ -2044,7 +2048,7 @@
       const composedResult = await apiClient.validateWorkflow({
         text: submittedText,
         unit_name: placedName,
-        unit_kind: unitKind,
+        unit_kind: placedKind,
         project,
       });
       if (token !== previewToken || text !== submittedText) return;
@@ -2088,7 +2092,7 @@
     const submittedText = text;
     const submittedUnitName = placedName;
     const submittedOpenedUnit = unitName;
-    const submittedUnitKind = unitKind;
+    const submittedUnitKind = placedKind;
     const submittedProjectId = projectId;
     const submittedDigest = placedName === unitName ? digest : null;
     const submittedOpenedLevel = openedLevel;
@@ -2267,7 +2271,7 @@
       const validated = await apiClient.validateWorkflow({
         text: submittedText,
         unit_name: submittedName,
-        unit_kind: unitKind,
+        unit_kind: placedKind,
         project: target,
       });
       if (
@@ -2362,8 +2366,9 @@
       return;
     }
     const submittedTarget = placeComparedTarget;
+    placedFile = placedPath(submittedTarget);
     const submittedUnitName = placedName;
-    const submittedUnitKind = unitKind;
+    const submittedUnitKind = placedKind;
     const submittedText = text;
     const submittedDigest = placeDigest;
     const submittedAuthor = savedAuthor || $runtimeStore.deviceLabel || null;
@@ -3714,7 +3719,7 @@
           <span aria-hidden="true"><Icon name="state.check" size={16} /></span>
           {$t('designer.place.step', {
             step,
-            path: placedPath(placeComparedTarget),
+            path: placedFile,
             commit: '',
           })}
         </li>

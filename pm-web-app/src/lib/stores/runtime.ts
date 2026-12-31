@@ -1998,8 +1998,11 @@ function handleDecisionEvent(event: string, data: unknown): void {
  */
 let lifecycleEpoch = 0;
 
-/** Counts the reads of the whole lifecycle, so the answer of an older one is dropped. */
+/** Counts the reads of the whole lifecycle; an answer older than one taken up is dropped. */
 let lifecycleReads = 0;
+
+/** The latest read of the whole lifecycle whose answer was taken up. */
+let lifecycleAnswered = 0;
 
 /** @returns the number of lifecycle changes the store has seen so far */
 export function lifecycleEpochOf(): number {
@@ -2043,14 +2046,15 @@ async function readWhatTheDrainWaitsFor(epoch: number): Promise<void> {
  * Without it a drain that ended meanwhile keeps its line with _Stop now_, which would then stop a
  * runtime that works. The drain can be another one by now, so who asked for it is not kept
  * (`system.adoc#draining`). A lifecycle event that arrives during the read is newer than its answer,
- * and so is a later read; a read that fails leaves what the store holds.
+ * and so is the answer of a later read; a read that fails leaves what the store holds.
  */
 async function readLifecycleAgain(): Promise<void> {
   const epoch = lifecycleEpoch;
   lifecycleReads += 1;
   const read = lifecycleReads;
   const status = await apiClient.getStatus().catch(() => null);
-  if (!status || epoch !== lifecycleEpoch || read !== lifecycleReads) return;
+  if (!status || epoch !== lifecycleEpoch || read < lifecycleAnswered) return;
+  lifecycleAnswered = read;
   runtimeStore.update((s) => ({ ...s, ...lifecycleFieldsOf(status) }));
 }
 

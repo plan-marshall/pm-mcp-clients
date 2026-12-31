@@ -371,6 +371,37 @@ describe('ProcessDesigner: one band for the results (WR2-258, WR2-250, WR2-257)'
     expect(screen.getByTestId('preview-button')).toHaveAttribute('aria-expanded', 'false');
   });
 
+  it('hides the composed process when the width changes to the phone, which closes the band (review)', async () => {
+    let changed: (event: { matches: boolean }) => void = () => {};
+    const original = window.matchMedia;
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: false,
+      media: query,
+      addEventListener: (_name: string, listener: typeof changed) => {
+        if (query === '(max-width: 767px)') changed = listener;
+      },
+      removeEventListener: () => {},
+    })) as unknown as typeof window.matchMedia;
+    try {
+      render(ProcessDesigner, { props: { projectId: 'pm-mcp-clients' } });
+      await opened();
+      await validated();
+      await fireEvent.click(screen.getByTestId('validation-toggle'));
+      await fireEvent.click(screen.getByTestId('preview-button'));
+      await screen.findByTestId('composed-preview');
+
+      changed({ matches: true });
+      await waitFor(() =>
+        expect(screen.getByTestId('validation-toggle')).toHaveAttribute('aria-expanded', 'false'),
+      );
+      await fireEvent.click(screen.getByTestId('validation-toggle'));
+
+      expect(screen.queryByTestId('composed-preview')).toBeNull();
+    } finally {
+      window.matchMedia = original;
+    }
+  });
+
   it('limits the band to half of the height and lets it scroll', () => {
     const band = blockOf(bandSheet, '.validation ');
     expect(band).toMatch(/max-block-size:\s*50%/);
@@ -703,6 +734,38 @@ describe('ProcessDesigner: placing names its target and its effect (WR2-249, WR2
       expect(landing.querySelector('li')?.textContent?.trim()).toBe(written);
     },
   );
+
+  it('sends the kind the text gives with every request, and keeps the path it placed at (review)', async () => {
+    const validate = vi.mocked(apiClient.validateWorkflow);
+    const place = vi.spyOn(apiClient, 'placeWorkflowUnit').mockResolvedValue({
+      unit: 'phase-6-finalize',
+      target: 'machine',
+      status: 'landed',
+      steps: ['written'],
+      digest: 'sha256:placed',
+    });
+    render(ProcessDesigner);
+    await opened();
+    await fireEvent.input(screen.getByTestId('workflow-text'), {
+      target: { value: finalizeText.replace('type: subworkflow', 'type: recipe') },
+    });
+    validate.mockClear();
+    await openPlace();
+    await chooseTarget(/On this machine/);
+    await fireEvent.click(screen.getByTestId('place-compare'));
+    await fireEvent.click(await screen.findByTestId('place-confirm'));
+    const landing = await screen.findByTestId('designer-landing');
+
+    const kinds = validate.mock.calls.map(([request]) => request.unit_kind);
+    expect(kinds.length).toBeGreaterThan(1);
+    expect(new Set(kinds)).toEqual(new Set(['recipe']));
+    expect(place.mock.calls[0][2].unit_kind).toBe('recipe');
+    expect(landing).toHaveTextContent('written to recipes/phase-6-finalize.pmwf');
+
+    // The text behind the dialogue is another one by now; the file was written where it was.
+    await fireEvent.input(screen.getByTestId('workflow-text'), { target: { value: finalizeText } });
+    expect(landing).toHaveTextContent('written to recipes/phase-6-finalize.pmwf');
+  });
 
   it('titles the finished placing as placed and says the result once: in the dialogue, then on the page', async () => {
     render(ProcessDesigner);

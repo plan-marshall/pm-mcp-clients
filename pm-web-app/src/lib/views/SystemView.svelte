@@ -63,8 +63,11 @@
   let isRefreshing = $derived(announcedReads > 0);
   /** Whether a `reset` came while an act on the upgrade was not answered: its read is owed. */
   let upgradeReadOwed = false;
-  /** Counts what is newer than a read of the upgrade: its events and each later read. */
+  /** Counts the events and the accepted acts of the upgrade: each is newer than a read before it. */
   let upgradeEpoch = 0;
+  /** Counts the reads of the upgrade, and the latest whose answer was taken up. */
+  let upgradeReads = 0;
+  let upgradeAnswered = 0;
   /** When the figures shown were read, so a read that fails can say how old they are. */
   let snapshotAt = $state<Date | null>(null);
   /** Whether the list of locks with their holders is open. */
@@ -91,6 +94,9 @@
   /** Whether a round of reads per project still runs, and whether another is owed after it. */
   let projectWorkRunning = false;
   let projectWorkOwed = false;
+  /** Whether the next round reads the list of projects first, and the work counted at its last read. */
+  let projectsStale = true;
+  let countedWork = '';
   let selectedGroupBy = $state<'model' | 'role'>('model');
 
   /** The places of the check list an upgrade walks through. */
@@ -107,14 +113,6 @@
 
   /** The steps of `runtime.upgrading` before the links are switched: a failure there changes nothing. */
   const STEPS_BEFORE_SWITCH: ReadonlySet<string> = new Set(['fetching', 'verifying', 'unpacking']);
-
-  /** The events that say where the upgrade is. */
-  const UPGRADE_EVENTS: ReadonlySet<string> = new Set([
-    'runtime.upgrading',
-    'runtime.stopping',
-    'runtime.upgraded',
-    'runtime.upgrade_failed',
-  ]);
 
   /** Where the upgrade is: offered, consented to, running, failed, or waiting to reload. */
   type UpgradePhase = 'idle' | 'consent' | 'progress' | 'withdrawn' | 'failed' | 'reload';
@@ -207,7 +205,8 @@
     unsubscribeEvents = apiClient.subscribeEvents((event, data) => {
       handleSystemEvent(event, data);
     });
-    refreshProjects();
+    // Shown per project, the first figures start the round that reads the list.
+    if (!perProject) void readProjects();
     void loadSnapshot(true);
   });
 
@@ -241,13 +240,21 @@
     // Only a read the operator asked for is told, and only its own end takes the cue away: a quiet
     // read that ends first says nothing about it.
     const told = announce && snapshot !== null;
-    if (told) announcedReads += 1;
+    if (told) {
+      announcedReads += 1;
+      projectsStale = true;
+    }
     try {
       const snap = await apiClient.getSystemSnapshot(selectedWindow);
       if (!isMounted) return;
       snapshot = snap;
       snapshotAt = new Date();
       loadError = null;
+      // Other counts of work can mean another project with work; the same counts read no list again.
+      const { plans_by_state, epics_by_state, active_projects_count } = snap.work;
+      const counted = JSON.stringify([plans_by_state, epics_by_state, active_projects_count]);
+      if (counted !== countedWork) projectsStale = true;
+      countedWork = counted;
       if (perProject) void loadProjectWork();
     } catch (err: unknown) {
       if (!isMounted) return;
@@ -262,12 +269,7 @@
       if (isMounted) isLoading = false;
     }
     // The list of projects that could not be read is asked for again with the figures.
-    if (told && isMounted && projectsUnread) refreshProjects();
-  }
-
-  /** Reads the list of projects, with the work of each where it is shown per project. */
-  function refreshProjects(): void {
-    void (perProject ? loadProjectWork() : readProjects());
+    if (told && isMounted && projectsUnread && !perProject) void readProjects();
   }
 
   /**
@@ -288,8 +290,9 @@
 
   /**
    * Reads the work once per project with running work. The runtime answers per project; a project
-   * whose read fails says so in its own lines, and the others stay. Each round reads the list of
-   * projects first: one that started work since belongs to the lines, one that ended does not.
+   * whose read fails says so in its own lines, and the others stay. A round reads the list of
+   * projects first where it can have changed: one that started work since belongs to the lines, one
+   * that ended does not.
    */
   async function loadProjectWork(): Promise<void> {
     // The runtime sends changed figures up to once a second: a round that still runs is not
@@ -299,7 +302,10 @@
       return;
     }
     projectWorkRunning = true;
-    await readProjects();
+    if (projectsStale) {
+      projectsStale = false;
+      await readProjects();
+    }
     const active = projects.filter((p) => p.active_plans_count > 0 || p.active_epics_count > 0);
     const answers = await Promise.all(
       active.map(async (project) => {
@@ -331,6 +337,7 @@
   function handleProjectsChoice(choice: string): void {
     perProject = choice === 'project';
     persistFilters();
+    projectsStale = true;
     if (perProject) void loadProjectWork();
   }
 
@@ -392,6 +399,7 @@
     if (event === 'reset') {
       // The runtime no longer holds the events this client missed: the figures are read again, and
       // an upgrade whose steps were among them is asked for (`06-event-catalogue.adoc`, `reset`).
+      projectsStale = true;
       void loadSnapshot(false);
       // While an act on the upgrade is not answered the runtime has not said what it does, so
       // nothing it answers now ends the progress: the read follows the answer.
@@ -401,9 +409,8 @@
       }
       return;
     }
-    // What an event of the upgrade says is newer than the answer of a read that still runs.
-    if (UPGRADE_EVENTS.has(event)) upgradeEpoch += 1;
     if (event === 'runtime.upgrading') {
+      upgradeEpoch += 1;
       const { version, step, withdrawable } = (data ?? {}) as {
         version?: string;
         step?: string;
@@ -424,6 +431,7 @@
       // stops, nothing more is offered (`system.adoc#upgrade-progress`).
       const { then } = (data ?? {}) as { then?: string };
       if (upgradePhase === 'progress' && then === 'restart') {
+        upgradeEpoch += 1;
         upgradeInfo = {
           ...upgradeInfo,
           step: 'stop',
@@ -434,6 +442,7 @@
       return;
     }
     if (event === 'runtime.upgraded') {
+      upgradeEpoch += 1;
       const { to_version: version } = (data ?? {}) as { to_version?: string };
       upgradeInfo = { ...upgradeInfo, version: version ?? upgradeInfo.version };
       upgradePhase = 'reload';
@@ -443,6 +452,7 @@
       return;
     }
     if (event === 'runtime.upgrade_failed') {
+      upgradeEpoch += 1;
       const {
         version,
         reason,
@@ -462,13 +472,17 @@
    * Asks the runtime where an upgrade is whose events were lost: one that still runs keeps its
    * progress, one that ended on the new release asks for the new app, and one that ended on the
    * installed release gives the progress up, since its failure is told by a report. An event of the
-   * upgrade or a later read is newer than the answer; an act that is not answered owes the read.
+   * upgrade, an act the runtime accepted, or the answer of a later read is newer than the answer; an
+   * act that is not answered owes the read.
    */
   async function readUpgradeAgain(): Promise<void> {
-    upgradeEpoch += 1;
     const epoch = upgradeEpoch;
+    upgradeReads += 1;
+    const read = upgradeReads;
     const status = await apiClient.getStatus().catch(() => null);
-    if (!isMounted || !status || upgradePhase !== 'progress' || epoch !== upgradeEpoch) return;
+    if (!isMounted || !status || epoch !== upgradeEpoch || read < upgradeAnswered) return;
+    upgradeAnswered = read;
+    if (upgradePhase !== 'progress') return;
     if (isExecutingAction) {
       upgradeReadOwed = true;
       return;
@@ -585,6 +599,7 @@
       actionError = actFailureText(err, $t('system.action.failed'));
     } finally {
       isExecutingAction = false;
+      readOwedUpgrade();
     }
   }
 
@@ -603,12 +618,15 @@
       rolledBack: false,
     };
     upgradePhase = 'progress';
+    // A read owed to an earlier upgrade says nothing of this one.
+    upgradeReadOwed = false;
     try {
       await apiClient.upgradeRuntime(
         version,
         modalWhen,
         rememberUpgrade && checksForUpdates !== false,
       );
+      upgradeEpoch += 1;
       void loadSnapshot(false);
     } catch (err: unknown) {
       upgradePhase = 'failed';
@@ -653,6 +671,7 @@
     isExecutingAction = true;
     try {
       await apiClient.upgradeRuntime(version, 'now');
+      upgradeEpoch += 1;
       upgradeInfo = { ...upgradeInfo, step: 'stop', isBeforeSwitch: false };
       upgradePhase = 'progress';
     } catch (err: unknown) {
