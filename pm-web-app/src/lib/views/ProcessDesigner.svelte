@@ -986,6 +986,10 @@
     loadsRunning += 1;
     try {
       return await fetchAllData(projectId, generation);
+    } catch (err: unknown) {
+      // A failed read that a newer one has replaced says nothing about what is shown.
+      if (generation !== loadGeneration) return false;
+      throw err;
     } finally {
       loadsRunning -= 1;
     }
@@ -2630,8 +2634,7 @@
 
   /** Closes the placement dialogue and returns to the editor. */
   function closePlace(): void {
-    // Once the unit is placed only the lists are read again, which holds nobody in the dialogue.
-    if (isPlacing && placeStage !== 'done') return;
+    if (isPlacing) return;
     retireComparison();
     placeStage = 'idle';
     landingError = '';
@@ -3936,7 +3939,8 @@
         {$t('designer.place.compare')}
       </Button>
     {:else if placeStage === 'done'}
-      <Button variant="primary" onclick={closePlace}>{$t('common.action.close')}</Button>
+      <!-- Until the lists are read again the page behind still shows the unit as it was. -->
+      <Button variant="primary" loading={isPlacing} onclick={closePlace}>{$t('common.action.close')}</Button>
     {/if}
   </svelte:fragment>
 </Dialog>

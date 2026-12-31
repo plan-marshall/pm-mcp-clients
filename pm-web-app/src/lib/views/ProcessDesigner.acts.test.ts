@@ -551,6 +551,13 @@ describe('ProcessDesigner: the lists of units and blocks (WR2-368, WR2-370)', ()
   });
 });
 
+/** Closes a finished placing, as soon as its button is free. */
+async function closePlaced(): Promise<void> {
+  const close = within(screen.getByTestId('place-dialog')).getByRole('button', { name: 'Close' });
+  await waitFor(() => expect(close).toBeEnabled());
+  await fireEvent.click(close);
+}
+
 /** Opens the place dialogue of the validated open unit. */
 async function openPlace(): Promise<void> {
   await validated();
@@ -819,7 +826,7 @@ describe('ProcessDesigner: placing names its target and its effect (WR2-249, WR2
     );
     expect(screen.queryByTestId('designer-placed')).toBeNull();
 
-    await fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+    await closePlaced();
     expect(await screen.findByTestId('designer-placed')).toHaveTextContent(
       'Placed on this machine: Finalize by Oliver Wolff',
     );
@@ -1232,7 +1239,7 @@ describe('ProcessDesigner: what the review of deliverables 5 and 6 found', () =>
     expect(await screen.findByTestId('designer-place-done')).toHaveTextContent(
       'Placed in API-Sheriff: Finalize by Oliver Wolff',
     );
-    await fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    await closePlaced();
     await waitFor(() => expect(screen.queryByTestId('place-dialog')).toBeNull());
     // The list is still the machine's: the head and the scope say so, and Remove… asks for it.
     expect(screen.getByTestId('designer-head-level')).toHaveTextContent("this machine's copy");
@@ -1510,7 +1517,7 @@ describe('ProcessDesigner: the first change of a text (WC-038, WC-196)', () => {
     await fireEvent.click(screen.getByTestId('place-compare'));
     await fireEvent.click(await screen.findByTestId('place-confirm'));
     await screen.findByTestId('designer-place-done');
-    await fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    await closePlaced();
     await waitFor(() => expect(screen.getByTestId('unit-menu-phase-6-finalize')).toBeVisible());
     const reads = vi.mocked(apiClient.getWorkflows).mock.calls.length;
 
@@ -1587,7 +1594,6 @@ describe('ProcessDesigner: the first change of a text (WC-038, WC-196)', () => {
 
       await screen.findByText(unreadUnits);
       await waitFor(() => expect(addressOf('project')).toBe('pm-mcp-clients'));
-      expect(screen.getByTestId('project-select')).toBeInTheDocument();
       if (act === 'nothing') await openPasted(finalizeText);
       expect(draftProject()).toBe('pm-mcp-clients');
       await typeBefore('Y', 'finalize.archive-plan');
@@ -1616,7 +1622,7 @@ describe('ProcessDesigner: the first change of a text (WC-038, WC-196)', () => {
     expect(draftProject()).toBe('api-sheriff');
   });
 
-  it('closes the finished placing while the units are still read again', async () => {
+  it('shows that the finished placing can be closed only once the units are read again', async () => {
     render(ProcessDesigner);
     await opened();
     await editOneLine();
@@ -1626,13 +1632,39 @@ describe('ProcessDesigner: the first change of a text (WC-038, WC-196)', () => {
     const fail = failTheNextReadLater();
     await fireEvent.click(confirm);
     await screen.findByTestId('designer-place-done');
+    const close = screen.getByRole('button', { name: 'Close' });
+    expect(close).toBeDisabled();
+    expect(close).toHaveAttribute('aria-busy', 'true');
 
-    await fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    fail();
+    await closePlaced();
 
     expect(screen.queryByTestId('designer-place-done')).toBeNull();
     expect(screen.getByTestId('designer-placed')).toHaveTextContent('Placed on this machine');
-    fail();
+    // The units of the first read still stand in the list, so nothing is missing.
+    expect(screen.queryByText(unreadUnits)).toBeNull();
+  });
+
+  it('claims no unread units where another project was asked for before the refresh failed', async () => {
+    holdTheFirstRead();
+    const { rerender } = render(ProcessDesigner, { props: { projectId: 'api-sheriff' } });
     await tick();
+    await openPasted(finalizeText.replace('finalize.archive-plan', 'finalize.done'));
+    await openPlace();
+    await fireEvent.click(screen.getByTestId('place-compare'));
+    const confirm = await screen.findByTestId('place-confirm');
+    const fail = failTheNextReadLater();
+    await fireEvent.click(confirm);
+    await screen.findByTestId('designer-place-done');
+    const answer = holdTheFirstRead();
+    await rerender({ projectId: 'pm-mcp-clients' });
+
+    fail();
+    await closePlaced();
+    expect(screen.queryByText(unreadUnits)).toBeNull();
+    answer(units);
+
+    await screen.findByTestId('unit-group-recipe');
     expect(screen.queryByText(unreadUnits)).toBeNull();
   });
 
@@ -1672,7 +1704,7 @@ describe('ProcessDesigner: the first change of a text (WC-038, WC-196)', () => {
     expect(addressOf('project')).toBe('api-sheriff');
   });
 
-  it('keeps the question about the draft open when the first read ends under it', async () => {
+  it('leaves the address to the question about the draft when the first read ends under it', async () => {
     const answer = holdTheFirstRead();
     const { rerender } = render(ProcessDesigner, { props: { projectId: 'api-sheriff' } });
     await tick();
@@ -1700,13 +1732,31 @@ describe('ProcessDesigner: the first change of a text (WC-038, WC-196)', () => {
     const fail = failTheNextReadLater();
     await fireEvent.click(confirm);
     await screen.findByTestId('designer-place-done');
-    const list = screen.getByTestId('units-list');
-    expect(within(list).getByTestId('skeleton')).toBeInTheDocument();
     expect(screen.queryByText(unreadUnits)).toBeNull();
 
     fail();
 
     expect(await screen.findByText(unreadUnits)).toBeInTheDocument();
+  });
+
+  it('draws the skeleton again while a placing reads the units its first read could not', async () => {
+    vi.spyOn(apiClient, 'getWorkflows').mockRejectedValueOnce(new ClientError('timeout'));
+    render(ProcessDesigner, { props: { projectId: 'api-sheriff' } });
+    await screen.findByText(unreadUnits);
+    await openPasted(finalizeText.replace('finalize.archive-plan', 'finalize.done'));
+    await openPlace();
+    await fireEvent.click(screen.getByTestId('place-compare'));
+    const confirm = await screen.findByTestId('place-confirm');
+    const list = screen.getByTestId('units-list');
+    expect(within(list).queryByTestId('skeleton')).toBeNull();
+    const answer = holdTheFirstRead();
+    await fireEvent.click(confirm);
+
+    expect(await within(list).findByTestId('skeleton')).toBeInTheDocument();
+    answer(units);
+
+    expect(await within(list).findByTestId('unit-group-recipe')).toBeInTheDocument();
+    expect(within(list).queryByTestId('skeleton')).toBeNull();
   });
 
   it('goes back to the scope it followed a placing into, also where the first read had failed', async () => {
@@ -2102,9 +2152,7 @@ describe('ProcessDesigner: reading the units and the projects (WC-281)', () => {
     expect(within(select).getByRole('option', { name: 'API-Sheriff' })).toBeInTheDocument();
 
     explorer.mockResolvedValue(explorerOf(['pm-mcp-clients']));
-    await fireEvent.click(
-      within(screen.getByTestId('place-dialog')).getByRole('button', { name: 'Close' }),
-    );
+    await closePlaced();
     await fireEvent.change(select, { target: { value: 'pm-mcp-clients' } });
     await waitFor(() => expect(screen.queryByTestId('designer-projects-unread')).toBeNull());
   });
@@ -2151,9 +2199,7 @@ describe('ProcessDesigner: what is announced, named and drawn (WC-204, WC-205, W
     await fireEvent.click(screen.getByTestId('place-compare'));
     await fireEvent.click(await screen.findByTestId('place-confirm'));
     await screen.findByTestId('designer-place-done');
-    await fireEvent.click(
-      within(screen.getByTestId('place-dialog')).getByRole('button', { name: 'Close' }),
-    );
+    await closePlaced();
 
     await waitFor(() => expect(region).toHaveTextContent('Placed on this machine: Finalize'));
   });
