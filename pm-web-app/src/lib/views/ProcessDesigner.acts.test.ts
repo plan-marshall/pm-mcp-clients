@@ -1438,6 +1438,92 @@ describe('ProcessDesigner: the first change of a text (WC-038, WC-196)', () => {
     expect(editor.value).toContain('release: 0.7.0');
   });
 
+  /** Leaves the first read open. */
+  function holdTheFirstRead(): (value: WorkflowUnit[]) => void {
+    let answer: (value: WorkflowUnit[]) => void = () => {};
+    vi.spyOn(apiClient, 'getWorkflows').mockReturnValueOnce(
+      new Promise<WorkflowUnit[]>((resolve) => {
+        answer = resolve;
+      }),
+    );
+    return (value) => answer(value);
+  }
+
+  it('opens the unit of the address when the paste of the first read is discarded for it', async () => {
+    const answer = holdTheFirstRead();
+    const { rerender } = render(ProcessDesigner, { props: { projectId: 'api-sheriff' } });
+    await tick();
+    await openPasted(finalizeText.replace('phase-6-finalize', 'pasted-unit'));
+
+    await rerender({ projectId: 'api-sheriff', unitId: epic.name });
+    await fireEvent.click(await screen.findByRole('button', { name: 'Discard the draft' }));
+    answer(units);
+
+    await waitFor(() =>
+      expect(screen.getByTestId('workflow-text')).toHaveValue(epic.levels[0].text),
+    );
+    expect(screen.getByTestId('designer-unit')).toHaveTextContent(epic.name);
+  });
+
+  it('asks nothing when the address follows a paste into the project of the stored draft', async () => {
+    localStorage.setItem(
+      'pm_designer_draft',
+      JSON.stringify({
+        text: finalizeText,
+        unitName: 'phase-6-finalize',
+        unitKind: 'subworkflow',
+        projectId: 'api-sheriff',
+        savedAt: '2026-10-16T12:00:00Z',
+      }),
+    );
+    holdTheFirstRead();
+    const { rerender } = render(ProcessDesigner);
+    await tick();
+    const pasted = finalizeText.replace('phase-6-finalize', 'pasted-unit');
+    await openPasted(pasted);
+
+    // The router hands the written address back.
+    await rerender({ projectId: 'api-sheriff', unitId: 'pasted-unit' });
+    await tick();
+
+    expect(screen.queryByRole('button', { name: 'Discard the draft' })).toBeNull();
+    expect(screen.getByTestId('workflow-text')).toHaveValue(pasted);
+  });
+
+  it('keeps the project of a draft written where the units could not be read', async () => {
+    vi.spyOn(apiClient, 'getWorkflows').mockRejectedValue(new ClientError('timeout'));
+    render(ProcessDesigner, { props: { projectId: 'api-sheriff' } });
+    await screen.findByText('The workflow units could not be loaded.');
+
+    await openPasted(finalizeText);
+
+    const draft = JSON.parse(localStorage.getItem('pm_designer_draft') ?? '{}');
+    expect(draft).toMatchObject({ projectId: 'api-sheriff', text: finalizeText });
+  });
+
+  it('goes back to the scope it followed a placing into, also where the first read had failed', async () => {
+    vi.spyOn(apiClient, 'getWorkflows').mockRejectedValueOnce(new ClientError('timeout'));
+    const { rerender } = render(ProcessDesigner, { props: { projectId: 'api-sheriff' } });
+    await screen.findByText('The workflow units could not be loaded.');
+    await openPasted(finalizeText.replace('finalize.archive-plan', 'finalize.done'));
+    await openPlace();
+    await chooseTarget(/machine/i);
+    await fireEvent.click(screen.getByTestId('place-compare'));
+    await fireEvent.click(await screen.findByTestId('place-confirm'));
+    const select = screen.getByTestId('project-select') as HTMLSelectElement;
+    await waitFor(() => expect(select.value).toBe(''));
+
+    holdTheFirstRead();
+    await rerender({ projectId: 'pm-mcp-clients' });
+    await typeBefore('X', 'finalize.done');
+    await openPasted(finalizeText.replace('phase-6-finalize', 'pasted-unit'));
+    await fireEvent.click(await screen.findByRole('button', { name: 'Stay' }));
+
+    expect(select.value).toBe('');
+    const draft = JSON.parse(localStorage.getItem('pm_designer_draft') ?? '{}');
+    expect(draft.projectId).toBeNull();
+  });
+
   it.each([
     ['is pasted', []],
     ['is kept against a second one', ['Stay']],

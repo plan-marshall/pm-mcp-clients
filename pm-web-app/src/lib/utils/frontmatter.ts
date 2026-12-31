@@ -280,12 +280,15 @@ function scalarLine(block: string[], key: string): number {
 /**
  * @param block lines of the frontmatter
  * @param index the index of a field's line
- * @returns how many lines it takes with the indented ones below it
+ * @returns how many lines it takes with the indented ones below it, blank ones between them included
  */
 function linesOf(block: string[], index: number): number {
-  let end = index + 1;
-  while (end < block.length && isContinuation(block[end])) end++;
-  return end - index;
+  let last = index;
+  for (let next = index + 1; next < block.length; next++) {
+    if (isContinuation(block[next])) last = next;
+    else if (block[next].trim() !== '') break;
+  }
+  return last - index + 1;
 }
 
 /**

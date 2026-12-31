@@ -198,11 +198,11 @@ describe('frontmatter', () => {
   it('drops a signature with its second line, which would become an exit’s description', () => {
     const wrapped = unit
       .replace('exit merged\n', '')
-      .replace('signature: sha256:abc', 'exit merged\nsignature: sha256:abc\n  def');
+      .replace('signature: sha256:abc', 'exit merged\nsignature: sha256:abc\n  def\n\n  ghi');
 
     const touched = touchFrontmatter(wrapped, '2026-10-21', '0.10.0');
 
-    expect(touched).not.toContain('def');
+    expect(touched).not.toMatch(/def|ghi/);
     expect(parseUnit(touched).fields.exits).toEqual([{ id: 'merged' }]);
     const behind = (mark: string): string =>
       touched.slice(caretAfterStamp(wrapped, touched, wrapped.indexOf(mark))).split('\n', 1)[0];

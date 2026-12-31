@@ -468,7 +468,8 @@
       signature: 'signature',
     };
     for (let index = open + 1; index < close; index += 1) {
-      const line = lines[index].trim();
+      // An indented line is text of the line above it, whatever it begins with.
+      const line = lines[index];
       const scalar = /^([A-Za-z][\w.-]*)\s*:/.exec(line);
       if (scalar && scalarKeys[scalar[1]] && found[scalarKeys[scalar[1]]] === undefined) {
         found[scalarKeys[scalar[1]]] = index + 1;
@@ -781,6 +782,9 @@
       guardRouteDraft(key, () => {
         if (projectChanged) {
           void adoptProject(nextProject);
+        } else if (!scopeCommitted) {
+          // No units are read yet: the read that starts now opens the unit of the address.
+          void loadAll();
         } else {
           adoptRouteUnit(nextUnit, nextLevel);
         }
@@ -910,7 +914,8 @@
         text,
         unitName,
         unitKind,
-        projectId: loadedProjectId,
+        // Until a scope is read, the text stands in the project that was asked for.
+        projectId: scopeCommitted ? loadedProjectId : (projectId ?? null),
         savedAt: new Date().toISOString(),
         openedLevel,
         copied: copiedDraft,
@@ -1012,7 +1017,6 @@
           loadedProjectId = requestedProject;
           appliedRouteProjectId = requestedProject;
           scopeCommitted = true;
-          if (dirty) saveDraft();
           return true;
         }
         // An edit arrived while another scope was loading: keep the edited draft and the scope it
@@ -1569,6 +1573,8 @@
     noticeNeutral = false;
     openedLevel = null;
     copiedDraft = false;
+    // The address that is written here comes back as the route: it is applied already.
+    appliedRouteProjectId = projectId ?? null;
     appliedRouteUnitId = name;
     appliedRouteLevel = null;
     replaceDesignerRoute(projectId, name, null, 'replace');
@@ -2740,6 +2746,8 @@
     projectId = target;
     loadedProjectId = target;
     appliedRouteProjectId = target;
+    unitsRead = true;
+    scopeCommitted = true;
     return true;
   }
 

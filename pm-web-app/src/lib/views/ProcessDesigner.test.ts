@@ -3747,6 +3747,38 @@ describe('ProcessDesigner: the about tab (PLAN-14 D5)', () => {
     expect(screen.queryAllByTestId('voice-start')).toEqual([]);
   });
 
+  it('marks the field a finding names, not an indented line that begins like it', async () => {
+    const text = describedText.replace(
+      '  The plan starts.',
+      '  The plan starts.\n  author: is told here',
+    );
+    const line = text.split('\n').indexOf('author: Oliver Wolff') + 1;
+    vi.spyOn(apiClient, 'getWorkflows').mockResolvedValue([
+      { ...units[0], levels: [{ ...units[0].levels[0], text }] },
+    ]);
+    vi.spyOn(apiClient, 'validateWorkflow').mockResolvedValue({
+      ...validResult,
+      valid: false,
+      findings: [
+        {
+          stage: 'rules',
+          severity: 'error',
+          rule: 'INV-AUTHOR-1',
+          message: 'no author',
+          line,
+          column: 1,
+        },
+      ],
+    });
+    render(ProcessDesigner);
+    await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(text));
+    await fireEvent.click(screen.getByTestId('validate-button'));
+    await screen.findByTestId('validation-summary');
+
+    await fireEvent.click(screen.getByRole('tab', { name: 'About' }));
+    expect(screen.getByTestId('frontmatter-finding-author')).toHaveTextContent('INV-AUTHOR-1');
+  });
+
   it('puts the frontmatter in the About tab, marks a field with a finding and lists entries and exits with their descriptions', async () => {
     render(ProcessDesigner);
     await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(describedText));
