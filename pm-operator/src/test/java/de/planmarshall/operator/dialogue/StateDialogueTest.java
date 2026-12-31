@@ -1072,18 +1072,8 @@ class StateDialogueTest {
     @DisplayName("a change opened from the automatic run's result draws the later run's title until the run returns from it")
     void aChangeOfTheResultDrawsTheLaterTitle(String change, String entered, String leaving, String title,
                         String left, @TempDir Path home) throws Exception {
-        var states = Map.of(change, entered, leaving, left);
         try (var fixture = RuntimeFixture.create()) {
-            var self = ProcessHandle.current();
-            Files.createDirectories(fixture.paths().stateDir());
-            Files.writeString(fixture.paths().runtimeRecord(), "{\"pid\":" + self.pid()
-                                + ",\"start_instant\":\"" + self.info().startInstant().orElseThrow() + "\"}");
-            fixture.start((request, response) -> {
-                var body = request.bodyText().isBlank() ? null : JsonTree.asObject(JsonTree.parse(request.bodyText()));
-                var state = body == null ? "auto.result" : states.get(JsonTree.string(body, "link"));
-                response.json(200, ("{\"state\":\"%1$s\",\"operator\":{\"state\":{\"state_id\":\"%1$s\","
-                                    + "\"kind\":\"operator_wait\"},\"facts\":{},\"links\":[]}}").formatted(state));
-            });
+            answerLinksFromTheResult(fixture, Map.of(change, entered, leaving, left));
             var context = new OperatorContext(fixture.environment(), home, true);
             var source = new OnboardingSource(context.runtime(true), context.gate());
             var dialogue = dialogue(source, "", new StringWriter());
@@ -1104,6 +1094,54 @@ class StateDialogueTest {
                                 () -> assertEquals(left, returned.stateId()),
                                 () -> assertFalse(source.laterRun(), "the run returned from the change"));
         }
+    }
+
+    @Test
+    @DisplayName("an aspect opened again from the settings a change of the result stepped out to is a later run as well")
+    void anAspectOpenedFromTheSettingsAfterAChangeDrawsTheLaterTitle(@TempDir Path home) throws Exception {
+        try (var fixture = RuntimeFixture.create()) {
+            answerLinksFromTheResult(fixture, Map.of("change:language", LANGUAGE, "back", "settings.choose",
+                                "reconfigure:language", LANGUAGE, "set", "settings.choose"));
+            var context = new OperatorContext(fixture.environment(), home, true);
+            var source = new OnboardingSource(context.runtime(true), context.gate());
+            var dialogue = dialogue(source, "", new StringWriter());
+            source.fetch();
+            source.choose("change:language");
+            source.choose("back");
+            var atTheSettings = source.laterRun();
+
+            var opened = source.choose("reconfigure:language");
+            var inTheAspect = source.laterRun();
+            var shown = dialogue.title(opened);
+            source.choose("set");
+
+            assertAll(
+                                () -> assertFalse(atTheSettings, "the settings are no aspect's run"),
+                                () -> assertTrue(inTheAspect),
+                                () -> assertEquals("Change the languages again", shown),
+                                () -> assertFalse(source.laterRun(), "the aspect returned to the settings"));
+        }
+    }
+
+    /**
+     * Lets the fixture's runtime stand in {@code auto.result} and answer each link with the state the
+     * map names for it.
+     *
+     * @param fixture the runtime fixture
+     * @param states  the state each link leads to
+     */
+    private static void answerLinksFromTheResult(RuntimeFixture fixture, Map<String, String> states)
+                        throws IOException {
+        var self = ProcessHandle.current();
+        Files.createDirectories(fixture.paths().stateDir());
+        Files.writeString(fixture.paths().runtimeRecord(), "{\"pid\":" + self.pid()
+                            + ",\"start_instant\":\"" + self.info().startInstant().orElseThrow() + "\"}");
+        fixture.start((request, response) -> {
+            var body = request.bodyText().isBlank() ? null : JsonTree.asObject(JsonTree.parse(request.bodyText()));
+            var state = body == null ? "auto.result" : states.get(JsonTree.string(body, "link"));
+            response.json(200, ("{\"state\":\"%1$s\",\"operator\":{\"state\":{\"state_id\":\"%1$s\","
+                                + "\"kind\":\"operator_wait\"},\"facts\":{},\"links\":[]}}").formatted(state));
+        });
     }
 
     @Test

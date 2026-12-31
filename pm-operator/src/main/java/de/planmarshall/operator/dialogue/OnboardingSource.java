@@ -41,6 +41,9 @@ public final class OnboardingSource implements StateDialogue.Source {
     private static final String RESULT_STATE = "auto.result";
     private static final String CHANGE_PREFIX = "change:";
     private static final String SETTINGS_PREFIX = "settings.";
+    /** The settings' state, whose {@code reconfigure:<aspect>} links run one aspect again as well. */
+    private static final String SETTINGS_STATE = "settings.choose";
+    private static final String RECONFIGURE_PREFIX = "reconfigure:";
 
     private final RuntimeClient runtime;
     private final OperatorGate gate;
@@ -49,7 +52,8 @@ public final class OnboardingSource implements StateDialogue.Source {
     private String lastStateId = "";
     /**
      * Whether the run stands in an aspect it entered by a {@code change:<aspect>} link of the
-     * automatic run's result. The engine has no state of such a run's own: it stands in the states of
+     * automatic run's result, or by a {@code reconfigure:<aspect>} link of the settings a step out
+     * of such a change led to. The engine has no state of such a run's own: it stands in the states of
      * the first run, and their ids do not say it, so the source keeps it from the link that entered
      * the aspect until the runtime reports the result again or a state outside the steps.
      */
@@ -119,7 +123,8 @@ public final class OnboardingSource implements StateDialogue.Source {
     @Override
     public StateDialogue.Frame choose(String linkId, Map<String, Object> values) throws IOException {
         gate.verifyAct();
-        var entersChange = RESULT_STATE.equals(lastStateId) && linkId.startsWith(CHANGE_PREFIX);
+        var entersChange = (RESULT_STATE.equals(lastStateId) && linkId.startsWith(CHANGE_PREFIX))
+                            || (SETTINGS_STATE.equals(lastStateId) && linkId.startsWith(RECONFIGURE_PREFIX));
         var body = new LinkedHashMap<String, Object>();
         body.putAll(values);
         // A typed value named link never overwrites the link id the state is answering.

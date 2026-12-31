@@ -588,7 +588,7 @@ class SystemScenarioTest {
     void shouldGenerateNoIdAScenarioDeclares() throws Exception {
         var registry = new ScenarioRegistry();
         // The ids the mock would generate first, whatever number of seedings came before this one.
-        var declared = IntStream.rangeClosed(1, 60).mapToObj(number -> "con-%06d".formatted(number)).toList();
+        var declared = IntStream.rangeClosed(1, 60).mapToObj("con-%06d"::formatted).toList();
         var records = declared.stream().map(id -> "{\"kind\":\"kind_of_" + id.substring(4)
                 + "\",\"status\":\"remembered\",\"consent_id\":\"" + id + "\"}").collect(Collectors.joining(","));
         var seeded = consentsScenario(registry,

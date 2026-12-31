@@ -263,6 +263,45 @@ test.describe('The cut-back onboarding states (D1, D2)', () => {
     // Its answer is the automatic run's result again.
     await expect(page.getByTestId('auto-result')).toBeVisible();
   });
+
+  test('records the language of a Change of the result on a page that was loaded again', async ({
+    page,
+    request,
+  }) => {
+    await openOnboarding(page, request);
+    // The result is reached by the client's own steps: a jump of the mock would seed it anew.
+    await page.getByRole('button', { name: /Decide everything for me/i }).click();
+    await page.getByTestId('consent-accept').click();
+    // The mock announces no end of the run: the page reads the result once the mock stands in it.
+    await expect
+      .poll(async () => (await (await request.get(`${MOCK_RUNTIME_URL}/mock/state`)).json()).state)
+      .toBe('auto.result');
+    await page.reload();
+    await expect(page.getByTestId('auto-result')).toBeVisible();
+    await page.getByTestId('auto-result-change-language').click();
+    await expect(page.getByTestId('language-screen')).toBeVisible();
+
+    // The machine is not set up before the result is accepted, and the page forgets that it
+    // opened the Change: the state alone says that the aspect runs again.
+    await page.reload();
+    await expect(page.getByTestId('language-screen')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Back to the settings' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Change the languages again' })).toBeVisible();
+    await page.getByTestId('language-terminal-other').click();
+    const german = page.locator('input[name="interface-language"][value="de"]');
+    await expect(german).not.toBeChecked();
+    await german.check();
+    await page.getByTestId('language-record').click();
+
+    // The Change returns to the result, and the settings name the language it recorded.
+    await expect(page.getByTestId('auto-result')).toBeVisible();
+    await page.getByRole('button', { name: 'Finish' }).click();
+    await expect(page.getByTestId('nav-rail')).toBeVisible();
+    await page.goto('/settings');
+    await expect(
+      page.getByTestId('aspect-list').locator('[data-aspect="language"] .aspect-row__summary'),
+    ).toContainText('Deutsch');
+  });
 });
 
 test.describe('Project onboarding step line and page edges (VA-29)', () => {

@@ -166,6 +166,8 @@ class ConsentWithdrawalRouteTest {
                     () -> assertEquals(200, response.status(), response.bodyText()),
                     () -> assertEquals(1, granted.size(), "the consent is remembered once: " + granted),
                     () -> assertNotNull(granted.getFirst().get(CONSENT_ID), granted.toString()),
+                    () -> assertEquals("terminal", granted.getFirst().get("channel"),
+                            "the channel a consent names, not the client's name on an event"),
                     () -> assertFalse(before.stream().anyMatch(
                                     consent -> Objects.equals(consent.get(CONSENT_ID), granted.getFirst().get(CONSENT_ID))),
                             "the id is the new record's own"),

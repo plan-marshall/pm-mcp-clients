@@ -2421,10 +2421,14 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             // onboarding scenario derives it from the state it is in.
             return;
         }
-        var stateId = currentStateId.get();
-        var runtime = stateRuntimeFixture(stateId);
-        applyRuntimeMembers(status, runtime);
-        applyOnboardingProgress(status, stateId, runtime);
+        // The state and where its run came from are one fact: a step writes both under the engine's
+        // monitor, so they are read under it, and one answer never mixes the two sides of a step.
+        synchronized (this) {
+            var stateId = currentStateId.get();
+            var runtime = stateRuntimeFixture(stateId);
+            applyRuntimeMembers(status, runtime);
+            applyOnboardingProgress(status, stateId, runtime);
+        }
     }
 
     /**
@@ -12422,13 +12426,15 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private void handleUpdateMachineSettings(MockHttpRequest request, MockHttpResponse response, boolean isWeb)
             throws IOException {
         var update = MachineSettingsUpdateRequest.fromMap(readBodyMap(request));
+        // Read before the lock of the settings: the label of the paired device has a lock of its own.
+        var grantedBy = consentChannel(isWeb);
         synchronized (onboardingLock) {
             if (update.revision() != machineSettingsRevision) {
                 response.json(409, MachineSettingsUpdateResult.conflict(
                         machineSettingsRevision, currentMachineValue(update.key())).toMap());
                 return;
             }
-            if (!applyMachineSetting(update.key(), update.value(), channelOf(isWeb))) {
+            if (!applyMachineSetting(update.key(), update.value(), grantedBy)) {
                 // A value the setting cannot read is refused, so a caller never sees "saved" for a
                 // record none of whose figures took effect.
                 response.json(400, Map.of(KEY_ERROR, ERR_INVALID_ARGUMENTS,
@@ -12444,7 +12450,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     /**
      * @param key the setting key
      * @param value its new value, or {@code null} where the change carries none
-     * @param channel the channel of the client that sent the change
+     * @param channel the channel a consent the change grants is recorded with: the terminal, or the
+     *                label of the paired device
      * @return whether the setting could read the value; a cleanup record that cannot be read is
      *     reported so the caller is not told it was saved
      */
@@ -12475,7 +12482,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      *
      * @param key     the setting key
      * @param value   the value sent with it
-     * @param channel the channel of the client that granted it
+     * @param channel the channel the consent is recorded with, as every remembered consent names it:
+     *                the terminal, or the label of the paired device
      */
     private void applyConsentGrant(String key, @Nullable String value, String channel) {
         var granted = ConsentKind.CHECK_UPDATES.wireValue();
