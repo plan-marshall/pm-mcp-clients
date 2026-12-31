@@ -35,6 +35,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import de.cuioss.test.generator.Generators;
@@ -1363,16 +1364,20 @@ class OnboardingScenarioTest {
             }
         }
 
-        @ParameterizedTest
-        @ValueSource(strings = {StandardScenarios.ONBOARDING, StandardScenarios.FULLY_ONBOARDED})
-        @DisplayName("a later run of the providers records the providers its set names, and proposes them again")
-        void shouldRecordTheProvidersOfALaterRun(String scenario) throws Exception {
+        @ParameterizedTest(name = "{0} with {1}")
+        @CsvSource(delimiter = ';', value = {
+                StandardScenarios.ONBOARDING + ";[\"sonar\"]",
+                StandardScenarios.FULLY_ONBOARDED + ";[\"sonar\"]",
+                StandardScenarios.ONBOARDING + ";[{\"provider\":\"sonar\",\"variant\":\"native\"}]",
+                StandardScenarios.FULLY_ONBOARDED + ";[{\"provider\":\"sonar\"}]"})
+        @DisplayName("a later run of the providers records the providers its set names, by id or by row, and proposes them again")
+        void shouldRecordTheProvidersOfALaterRun(String scenario, String providers) throws Exception {
             try (var runtime = MockRuntime.start(scenario)) {
                 var client = new UnixSocketHttpClient(runtime.socketPath());
                 var auth = "Bearer " + runtime.token();
                 runtime.goToState("providers.select@later");
 
-                assertEquals(200, stepStatus(client, auth, "{\"link\":\"set\",\"providers\":[\"sonar\"]}"));
+                assertEquals(200, stepStatus(client, auth, "{\"link\":\"set\",\"providers\":" + providers + "}"));
 
                 var config = client.send(HttpRequest.get("/api/v1/config").withHeader("Authorization", auth));
                 var body = new String(config.body(), StandardCharsets.UTF_8);

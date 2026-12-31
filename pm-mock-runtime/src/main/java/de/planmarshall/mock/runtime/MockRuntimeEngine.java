@@ -11842,8 +11842,9 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     }
 
     /**
-     * Records the providers a later run chose: the list both clients send ({@code providers}). A body
-     * without the list keeps what is recorded. The providers are an aspect of the settings snapshot: a
+     * Records the providers a later run chose: the list both clients send ({@code providers}), whose
+     * entries are ids or rows that name one ({@code provider}). A body without the list keeps what is
+     * recorded. The providers are an aspect of the settings snapshot: a
      * list that differs from the recorded one moves its revision, as a recorded language does, so a
      * stale settings write is refused with 409.
      *
@@ -11855,7 +11856,9 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         }
         var ids = new ArrayList<String>();
         for (var entry : chosen) {
-            if (entry instanceof String id && !id.isBlank() && !ids.contains(id)) {
+            // An entry is the provider's id, or its row with the variant chosen for it, as in the first run.
+            var named = entry instanceof Map<?, ?> row ? row.get(KEY_PROVIDER) : entry;
+            if (named instanceof String id && !id.isBlank() && !ids.contains(id)) {
                 ids.add(id);
             }
         }
