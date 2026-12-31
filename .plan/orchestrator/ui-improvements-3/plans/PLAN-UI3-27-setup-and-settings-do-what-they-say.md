@@ -76,7 +76,8 @@ PLAN-UI3-10 rebuilt the setup of the machine and its settings. Ten majors remain
 
 - **How a client knows a later run.** Core stores `onboard_run` (`status.schema.json:87`); whether the representation carries it was not found. Read core and the documentation again first. Until it is served: a state of the aspect's family that answers the aspect's own link, on a machine that is set up, is its later run. The member goes on the list of asks.
 - **`consent_id`.** The route names it, the stored record does not (core, `12-machine-stores.adoc`). The mock serves one per record; the ask is listed in the landing. A record without an id cannot be withdrawn from here and says so.
-- PLAN-UI3-26 (#1066) makes `routes/settings/+page.svelte` adopt its address and changes the same guard. Start after it has landed, or merge `main` once it has.
+- PLAN-UI3-26 (#1066, `8ee6abe3c`) has landed: `routes/settings/+page.svelte` adopts its address, and `DecomposeAgainDialog.svelte` still asks through its own `ConfirmDialog`, so that point of deliverable 5 stands. What it left in the start, the draft and a project's setup is PLAN-UI3-13, deliverable 7, and not part of this plan.
+- PLAN-UI3-12 runs at the same time and changes `SettingsView.svelte`, `client.ts`, `stores/runtime.ts` and the mock engine too: whichever lands later merges `main` and reads those places again.
 - `harness.bundle` follows the enrolment in the engine's catalogue and has no screen here: its design is still missing, so it is not part of this plan.
 
 ## Standing Constraints

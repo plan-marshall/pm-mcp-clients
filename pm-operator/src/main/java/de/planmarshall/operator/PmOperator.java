@@ -266,8 +266,9 @@ public final class PmOperator implements Callable<Integer> {
     /**
      * @param context the process context
      * @param args    the command line as typed
-     * @return whether the line carries {@code --no-input} as the parser matched it; a line the
-     *         parser refuses is read by its tokens
+     * @return whether the line carries {@code --no-input} switched on, as the parser matched it; a
+     *         line the parser refuses is read by its tokens. {@code --no-input=false} is not given
+     *         ({@code 03-dialogues.adoc#no-input}), as {@link #handDownNoInput} takes it
      */
     static boolean noInput(OperatorContext context, String... args) {
         var parsed = parsedLine(context, args);
