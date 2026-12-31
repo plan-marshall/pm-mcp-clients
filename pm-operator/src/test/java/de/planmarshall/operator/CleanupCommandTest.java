@@ -223,11 +223,16 @@ class CleanupCommandTest {
                             () -> assertTrue(output.contains("Kept for good " + kept
                                                 + " (cleanup --kept) · durations 30 days, reminder 3 days"), output),
                             () -> assertTrue(output.contains("Removed by itself · last sweep today 03:00"), output),
-                            () -> assertTrue(output.contains(String.format("  %-25s  %" + countWidth + "d · 340 MB",
-                                                "temporary files", temp)), output),
-                            () -> assertTrue(output.contains(String.format("  %-25s  %" + countWidth + "d%n",
-                                                "old rows of the workspace", rows)), output)
+                            () -> assertTrue(output.contains(String.format("  %-25s  %s · 340 MB",
+                                                "temporary files", rightAligned(temp, countWidth))), output),
+                            () -> assertTrue(output.contains(String.format("  %-25s  %s%n",
+                                                "old rows of the workspace", rightAligned(rows, countWidth))), output)
         );
+    }
+
+    private static String rightAligned(int count, int width) {
+        var digits = String.valueOf(count);
+        return " ".repeat(width - digits.length()) + digits;
     }
 
     @Test
