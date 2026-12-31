@@ -770,7 +770,7 @@ public final class OverviewFormatting {
             others += column > 0 ? column + 1 : 0;
         }
         return new PrintedNeedsColumns(number, act, id, scope,
-                            Math.min(subject, Math.max(0, width - others - 1)), age);
+                            Math.clamp((long) width - others - 1, 0, subject), age);
     }
 
     private static String renderPrintedNeedsRow(PrintedNeedParts part, PrintedNeedsColumns columns) {

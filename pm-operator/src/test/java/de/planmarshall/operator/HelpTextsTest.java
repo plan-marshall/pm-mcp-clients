@@ -151,25 +151,22 @@ class HelpTextsTest {
         assertEquals(List.of(), bare);
     }
 
-    @ParameterizedTest(name = "{0} {1}")
-    @CsvSource({"status, --watch", "status, --project", "plans, --project", "system, --project", "cleanup, --project",
-                        "recipe run, --project", "recipe run, --issue", "recipe run, --copy", "recipe run, --move",
-                        "recipe run, --entry", "lesson check, --project", "lesson release, --project",
-                        "epic decompose, --project", "epic review, --project", "epic instruct, --project"})
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '|', value = {
+                        "operator.option.project|as `projects` shows it; . for the one of this folder, ? to choose",
+                        "operator.option.watch|until Ctrl+C",
+                        "operator.add.option.issue|as URL or number; repeat the option for several",
+                        "operator.add.option.copy|Excludes --move",
+                        "operator.add.option.move|Excludes --copy",
+                        "operator.add.option.entry|instead of starting a new one"})
     @DisplayName("an option several verbs share is described by what it takes or does, never by its name in other words")
-    void sharedOptionsSayWhatTheyTake(String path, String option) {
-        var text = description(verbs().stream().filter(verb -> verb.path().equals("pm-operator " + path)).findFirst().orElseThrow()
-                            .commandLine().getCommandSpec().findOption(option));
-        var expected = switch (option) {
-            case "--project" -> "as `projects` shows it; . for the one of this folder, ? to choose";
-            case "--watch" -> "until Ctrl+C";
-            case "--issue" -> "as URL or number; repeat the option for several";
-            case "--copy" -> "Excludes --move";
-            case "--move" -> "Excludes --copy";
-            default -> "instead of starting a new one";
-        };
+    void sharedOptionsSayWhatTheyTake(String key, String expected) {
+        var texts = verbs().stream().flatMap(verb -> verb.commandLine().getCommandSpec().options().stream())
+                            .filter(option -> key.equals(option.descriptionKey())).map(HelpTextsTest::description).toList();
 
-        assertTrue(text.contains(expected), text);
+        assertAll(
+                            () -> assertTrue(texts.size() > 1, "several verbs share the option: " + texts),
+                            () -> assertEquals(List.of(), texts.stream().filter(text -> !text.contains(expected)).toList()));
     }
 
     @ParameterizedTest(name = "config {0}")

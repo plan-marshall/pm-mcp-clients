@@ -228,7 +228,7 @@ public final class SystemView {
      */
     public record WorkerColumns(int role, int harness, int model, int state, ToIntFunction<String> cells) {
 
-        /** The columns of one worker's own line, measured as plain text. */
+        /** The narrowest columns, measured as plain text. */
         static final WorkerColumns DEFAULT = new WorkerColumns(14, 10, 12, 12, TuiLayout::displayWidth);
     }
 
@@ -471,29 +471,11 @@ public final class SystemView {
      */
     public static List<String> workerLines(String locale, List<WorkerMetric> workers) {
         var lines = new ArrayList<String>(workers.size());
+        var columns = workerColumns(locale, workers, TuiLayout::displayWidth);
         for (var worker : workers) {
-            lines.add(workerLine(locale, worker));
+            lines.add(workerLine(locale, worker, UnaryOperator.identity(), columns));
         }
         return lines;
-    }
-
-    /**
-     * @param locale the interface locale
-     * @param worker the worker
-     * @return the worker's line
-     */
-    public static String workerLine(String locale, WorkerMetric worker) {
-        return workerLine(locale, worker, UnaryOperator.identity());
-    }
-
-    /**
-     * @param locale     the interface locale
-     * @param worker     the worker
-     * @param styleState decorator applied strictly to the state cell before appending any plan
-     * @return the worker's line
-     */
-    public static String workerLine(String locale, WorkerMetric worker, UnaryOperator<String> styleState) {
-        return workerLine(locale, worker, styleState, WorkerColumns.DEFAULT);
     }
 
     /**
