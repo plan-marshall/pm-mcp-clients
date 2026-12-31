@@ -1230,19 +1230,6 @@ public final class ConfigCommand implements Callable<Integer> {
     }
 
     /**
-     * @param conflict a {@code 409} answer to a write of the machine settings
-     * @return what it names
-     * @throws OperatorRefusedException the runtime's refusal, when the body cannot be read as a conflict
-     */
-    private static MachineSettingsUpdateResult conflictResult(HttpResponse conflict) throws OperatorRefusedException {
-        try {
-            return MachineSettingsUpdateResult.fromJson(conflict.bodyText());
-        } catch (IOException _) {
-            throw new OperatorRefusedException(CONFIG_VERB, conflict);
-        }
-    }
-
-    /**
      * @param body a {@code 409} answer
      * @return the current value it names, or {@code null} when the refusal is not a conflict
      */
@@ -2507,6 +2494,19 @@ public final class ConfigCommand implements Callable<Integer> {
             }
             out.flush();
             throw new OperatorRefusedException(CONFIG_VERB, response);
+        }
+
+        /**
+         * @param conflict a {@code 409} answer to a write of the machine settings
+         * @return what it names
+         * @throws OperatorRefusedException the runtime's refusal, when the body cannot be read as a conflict
+         */
+        private static MachineSettingsUpdateResult conflictResult(HttpResponse conflict) throws OperatorRefusedException {
+            try {
+                return MachineSettingsUpdateResult.fromJson(conflict.bodyText());
+            } catch (IOException _) {
+                throw new OperatorRefusedException(CONFIG_VERB, conflict);
+            }
         }
 
         /** @return the mode as the choice names it, or the value as it came where it is no mode */

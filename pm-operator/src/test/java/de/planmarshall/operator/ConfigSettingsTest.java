@@ -260,7 +260,7 @@ class ConfigSettingsTest {
         assertAll(
                             () -> assertEquals(PmOperator.EXIT_FAILURE, code),
                             () -> assertTrue(TestText.plain(err.toString()).replaceAll("\\s+", " ")
-                                                    .contains("No consent of the kind " + kind + " is remembered."), err.toString()),
+                                                .contains("No consent of the kind " + kind + " is remembered."), err.toString()),
                             () -> assertFalse(out.toString().contains("is remembered"), out.toString()));
     }
 

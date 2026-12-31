@@ -42,9 +42,6 @@ import de.planmarshall.api.decision.DecisionOption;
 import de.planmarshall.api.decision.DecisionPart;
 import de.planmarshall.api.decision.DecisionScope;
 import de.planmarshall.api.decision.InterpretationType;
-import de.planmarshall.api.decision.QuorumBand;
-import de.planmarshall.api.decision.QuorumSupport;
-import de.planmarshall.api.decision.QuorumVote;
 import de.planmarshall.api.decision.Reversibility;
 import de.planmarshall.api.display.Display;
 import de.planmarshall.api.http.HttpRequest;
@@ -2560,17 +2557,11 @@ public final class AnswerCommand implements Callable<Integer>, ChecksItsLine {
                                 "votes", qs.votesCount(),
                                 "total", qs.totalVotes(),
                                 "models", qs.modelsCount())));
-            if (hasMajority(opt)) {
+            if (DecisionVotes.hasMajority(opt)) {
                 support.add(getMessage(locale, "decision.support.band." + qs.band().value()));
             }
         }
         return String.join(PromptWrap.SEPARATOR, support);
-    }
-
-    /** @return whether more than half of the votes are for the option */
-    private static boolean hasMajority(@Nullable DecisionOption option) {
-        var support = option == null ? null : option.quorumSupport();
-        return support != null && support.votesCount() * 2 > support.totalVotes();
     }
 
     private static void printRationaleIfPresent(PrintWriter out, DecisionPart part,
@@ -2586,12 +2577,9 @@ public final class AnswerCommand implements Callable<Integer>, ChecksItsLine {
         }
     }
 
-    private record Dissent(String role, String reason) {
-    }
-
     private static void printDissentIfPresent(PrintWriter out, DecisionPart part,
                         @Nullable DecisionOption recommendedOpt, String locale) {
-        var dissent = dissentOf(part, recommendedOpt);
+        var dissent = DecisionVotes.dissentOf(part, recommendedOpt);
         if (dissent == null) {
             return;
         }
@@ -2599,83 +2587,6 @@ public final class AnswerCommand implements Callable<Integer>, ChecksItsLine {
                             ROLE_KEY, TerminalSanitizer.sanitizeLine(dissent.role()),
                             REASON_KEY, TerminalSanitizer.sanitizeLine(dissent.reason())
         )));
-    }
-
-    private static @Nullable Dissent dissentOf(DecisionPart part, @Nullable DecisionOption recommendedOpt) {
-        if (recommendedOpt == null) {
-            return null;
-        }
-        // The runtime's own dissent summary wins, whichever option carries it; the role is a vote
-        // that disagrees with the recommendation, never an invented placeholder role.
-        var summary = recommendedOpt.quorumSupport() != null
-                            ? recommendedOpt.quorumSupport().dissentSummary() : null;
-        var matched = summary != null ? dissentForSummary(part, recommendedOpt, summary) : null;
-        var carried = matched != null ? matched : dissentFromAnotherOption(part, recommendedOpt);
-        return carried != null ? carried : dissentFromVoteReason(part, recommendedOpt);
-    }
-
-    /**
-     * The voter of a dissent summary: the disagreeing vote whose reason is the summary names it; only
-     * when no disagreeing reason matches does the first disagreeing vote with a reason stand in. A
-     * vote for the recommended option is never the voter, even when it carries the same reason.
-     */
-    private static @Nullable Dissent dissentForSummary(DecisionPart part, DecisionOption recommendedOpt,
-                        String summary) {
-        var matched = disagreeingVotes(part, recommendedOpt).stream()
-                            .filter(vote -> vote.reason() != null && vote.reason().trim().equalsIgnoreCase(summary.trim()))
-                            .map(vote -> new Dissent(vote.role(), summary))
-                            .findFirst();
-        if (matched.isPresent()) {
-            return matched.get();
-        }
-        var fallback = dissentFromVoteReason(part, recommendedOpt);
-        return fallback == null ? null : new Dissent(fallback.role(), summary);
-    }
-
-    private static @Nullable Dissent dissentFromAnotherOption(DecisionPart part, DecisionOption recommendedOpt) {
-        return part.options().stream()
-                            .filter(opt -> !opt.key().equalsIgnoreCase(recommendedOpt.key()))
-                            .map(AnswerCommand::dissentFromOption)
-                            .filter(Objects::nonNull)
-                            .findFirst().orElse(null);
-    }
-
-    private static @Nullable Dissent dissentFromOption(DecisionOption option) {
-        var support = option.quorumSupport();
-        if (support == null) {
-            return null;
-        }
-        var summary = support.dissentSummary();
-        if (summary == null) {
-            return null;
-        }
-        var role = firstVoteRole(support);
-        return role == null ? null : new Dissent(role, summary);
-    }
-
-    private static @Nullable Dissent dissentFromVoteReason(DecisionPart part, DecisionOption recommendedOpt) {
-        return disagreeingVotes(part, recommendedOpt).stream()
-                            .filter(vote -> vote.reason() != null && !vote.reason().isBlank())
-                            .findFirst()
-                            .map(vote -> new Dissent(vote.role(), vote.reason()))
-                            .orElse(null);
-    }
-
-    private static @Nullable String firstVoteRole(QuorumSupport support) {
-        return support.votes().stream()
-                            .filter(vote -> vote.reason() != null && !vote.reason().isBlank())
-                            .map(QuorumVote::role)
-                            .findFirst().orElse(null);
-    }
-
-    /** The votes attached to every option other than the recommended one: the votes against it. */
-    private static List<QuorumVote> disagreeingVotes(DecisionPart part, DecisionOption recommendedOpt) {
-        return part.options().stream()
-                            .filter(opt -> !opt.key().equalsIgnoreCase(recommendedOpt.key()))
-                            .map(DecisionOption::quorumSupport)
-                            .filter(Objects::nonNull)
-                            .flatMap(support -> support.votes().stream())
-                            .toList();
     }
 
     private static void printRationaleAndDissent(PrintWriter out, DecisionPart part,
@@ -2815,28 +2726,11 @@ public final class AnswerCommand implements Callable<Integer>, ChecksItsLine {
 
     /** @return the line that names the band of votes without a majority, or empty where they have one */
     private static String votesLine(DecisionPart part, String locale) {
-        var band = dividedBand(part);
-        if (band == null) {
+        if (!DecisionVotes.areDivided(part)) {
             return "";
         }
-        return getMessage(locale, band == QuorumBand.NO_CONSENSUS
+        return getMessage(locale, DecisionVotes.reachedNoConsensus(part)
                             ? "operator.decision.votes_no_consensus" : "operator.decision.votes_split");
-    }
-
-    /**
-     * @return the band of votes that are split or reached no consensus, as the runtime names it, or
-     *         {@code null} for any other
-     */
-    private static @Nullable QuorumBand dividedBand(DecisionPart part) {
-        // The band is the runtime's word for the whole part. Where an option has more than half of the
-        // votes, its own band says it, whatever the others carry.
-        var majority = part.options().stream().filter(AnswerCommand::hasMajority).toList();
-        return (majority.isEmpty() ? part.options() : majority).stream()
-                            .map(DecisionOption::quorumSupport)
-                            .filter(Objects::nonNull)
-                            .map(QuorumSupport::band)
-                            .filter(band -> band == QuorumBand.SPLIT || band == QuorumBand.NO_CONSENSUS)
-                            .findFirst().orElse(null);
     }
 
     private static String optionRange(DecisionPart part) {
@@ -2877,7 +2771,7 @@ public final class AnswerCommand implements Callable<Integer>, ChecksItsLine {
         if (envelope.reversibility() != Reversibility.REVERSIBLE) {
             return DecisionStake.COSTLY;
         }
-        return dividedBand(part) != null ? DecisionStake.SPLIT : DecisionStake.CONSENSUS;
+        return DecisionVotes.areDivided(part) ? DecisionStake.SPLIT : DecisionStake.CONSENSUS;
     }
 
     private static @Nullable DecisionOption recommendedOption(DecisionPart part) {
@@ -3383,7 +3277,7 @@ public final class AnswerCommand implements Callable<Integer>, ChecksItsLine {
             throw new OperatorRefusedException("answer " + envelope.id(), ansRes);
         }
         answeredHere();
-        var goesOn = hasMajority(option)
+        var goesOn = DecisionVotes.hasMajority(option)
                             ? MessageCatalogue.format(locale, "operator.decision.goes_on", Map.of(
                             SCOPE_KEY, scopeSelector(envelope),
                             PROJECT_KEY, projectNoun(envelope, locale)))

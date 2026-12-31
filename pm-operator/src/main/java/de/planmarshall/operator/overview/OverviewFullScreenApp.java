@@ -4058,19 +4058,10 @@ public final class OverviewFullScreenApp {
                     answerReadAgainst = changes.answer();
                 }
                 try {
-                    var response = context.runtime(true)
-                                        .send(HttpRequest.get(PlanChangesRoutes.plan(changes.planId()).file(path)));
-                    if (response.status() == 404) {
-                        // A file the held list does not name: the status line must say which file.
-                        setStatus(MessageCatalogue.format(locale, "plan.changes.file_not_found",
-                                            Map.of("path", OutputSafety.stripControlSequences(path))));
+                    var file = readChangedFile(changes.planId(), path);
+                    if (file == null) {
                         return;
                     }
-                    if (response.status() != 200) {
-                        setStatus(refusalOf(response));
-                        return;
-                    }
-                    var file = parsed(response, PlanChangeFile::fromJson);
                     final boolean applied;
                     final boolean moved;
                     synchronized (OverviewFullScreenApp.this) {
@@ -4093,6 +4084,25 @@ public final class OverviewFullScreenApp {
                 }
             }
             setStatus(MessageCatalogue.format(locale, "plan.changes.overtaken", Map.of()));
+        }
+
+        /**
+         * @param planId the plan
+         * @param path   the changed file
+         * @return the file, or {@code null} for a refused read, which the status line names
+         * @throws IOException on transport failure, or for an answer that cannot be read
+         */
+        private @Nullable PlanChangeFile readChangedFile(String planId, String path) throws IOException {
+            var response = context.runtime(true).send(HttpRequest.get(PlanChangesRoutes.plan(planId).file(path)));
+            if (response.status() == 200) {
+                return parsed(response, PlanChangeFile::fromJson);
+            }
+            // A file the held list does not name: the status line must say which file.
+            setStatus(response.status() == 404
+                                ? MessageCatalogue.format(locale, "plan.changes.file_not_found",
+                                                    Map.of("path", OutputSafety.stripControlSequences(path)))
+                                : refusalOf(response));
+            return null;
         }
 
         /**
