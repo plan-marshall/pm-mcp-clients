@@ -370,7 +370,7 @@ class WebVerbsResultTest {
             assertAll(
                                 () -> assertEquals(1, exit, out.toString()),
                                 () -> assertTrue(TestText.plain(err.toString()).contains(
-                                                    "\u2717 The runtime still reports web access open on port " + port + "."),
+                                                                        "\u2717 The runtime still reports web access open on port " + port + "."),
                                                     err.toString()),
                                 () -> assertFalse(out.toString().contains("Web access closed"), out.toString())
             );
