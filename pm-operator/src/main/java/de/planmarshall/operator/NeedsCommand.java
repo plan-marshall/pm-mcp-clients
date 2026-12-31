@@ -145,7 +145,7 @@ public final class NeedsCommand implements Callable<Integer> {
 
         var ascii = Glyphs.asciiMode(context.clientEnvironment().buildEnvironment());
         for (var row : OverviewFormatting.printedNeedsRows(items, startNumber, locale, context.clock(),
-                            AsciiOutput.columns(out), ascii)) {
+                            AsciiOutput.room(out), ascii)) {
             out.println(row);
         }
         context.needsListSession().remember(items, LocalTime.now(context.clock()), all ? 1 : page, all);

@@ -141,6 +141,19 @@ class PrintedLinesTest {
     }
 
     @Test
+    @DisplayName("a wide blank in the indentation takes its two cells")
+    void wideBlankInTheIndentation() {
+        var words = (Generators.letterStrings(6, 6).next() + " ").repeat(8).strip();
+
+        var rows = PrintedLines.wrap("\u3000\u3000" + words, 30);
+
+        assertAll(
+                            () -> assertTrue(rows.stream().allMatch(row -> PrintedLines.cells(row) <= 30), rows.toString()),
+                            () -> assertTrue(rows.get(1).startsWith("    ") && !rows.get(1).startsWith("     "),
+                                                rows.toString()));
+    }
+
+    @Test
     @DisplayName("a command behind an opening bracket stays whole")
     void keepsACommandInBrackets() {
         var rows = PrintedLines.wrap("The runtime is not running (pm-operator runtime start) today.", 40);

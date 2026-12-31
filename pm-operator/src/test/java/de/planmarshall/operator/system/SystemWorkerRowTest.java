@@ -11,6 +11,7 @@ package de.planmarshall.operator.system;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
@@ -24,6 +25,7 @@ import de.planmarshall.operator.tui.Style;
 import de.planmarshall.operator.tui.TuiSegment;
 
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -50,6 +52,23 @@ class SystemWorkerRowTest {
             }
         }
         return null;
+    }
+
+    @Test
+    @DisplayName("the figure of the full screen keeps a blank behind a long model, and every plan in one column")
+    void figureMeasuresItsColumns() {
+        var longModel = Generators.letterStrings(14, 20).next().toLowerCase(Locale.ROOT);
+        var firstPlan = Generators.letterStrings(8, 8).next().toLowerCase(Locale.ROOT);
+        var secondPlan = Generators.letterStrings(9, 9).next().toLowerCase(Locale.ROOT);
+        var workers = List.of(new WorkerMetric("implement", "claude", longModel, WorkerState.BUSY, firstPlan),
+                            new WorkerMetric("review", "codex", "fable", WorkerState.BUSY, secondPlan));
+
+        var rows = SystemView.workers(workers, "en").details();
+
+        assertAll(
+                            () -> assertTrue(rows.getFirst().contains(longModel + " busy"), rows.toString()),
+                            () -> assertEquals(rows.getFirst().indexOf(firstPlan), rows.get(1).indexOf(secondPlan),
+                                                rows.toString()));
     }
 
     @ParameterizedTest(name = "at {0} columns")

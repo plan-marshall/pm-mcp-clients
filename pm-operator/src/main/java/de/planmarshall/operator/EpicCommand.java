@@ -130,7 +130,7 @@ public final class EpicCommand implements Callable<Integer> {
         var result = collectEpicNeeds(epicId, planIds);
         var ascii = Glyphs.asciiMode(context.clientEnvironment().buildEnvironment());
         for (var row : OverviewFormatting.printedNeedsRows(result.items(), 1, locale, context.clock(),
-                            AsciiOutput.columns(out) - 2, ascii)) {
+                            AsciiOutput.room(out) - 2, ascii)) {
             out.println("  " + row);
         }
         if (result.failedPage() > 0) {

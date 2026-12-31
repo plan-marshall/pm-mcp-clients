@@ -155,7 +155,8 @@ public class PrintedLines {
         var visible = ESCAPE.matcher(lead).replaceAll("");
         int cells = 0;
         for (int index = 0; index < visible.length(); index++) {
-            cells = visible.charAt(index) == '\t' ? (cells / TAB_STOP + 1) * TAB_STOP : cells + 1;
+            char blank = visible.charAt(index);
+            cells = blank == '\t' ? (cells / TAB_STOP + 1) * TAB_STOP : cells + Math.max(0, WCWidth.wcwidth(blank));
         }
         return cells;
     }

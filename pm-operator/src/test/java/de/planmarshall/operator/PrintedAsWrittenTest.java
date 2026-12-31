@@ -28,6 +28,7 @@ import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 import de.planmarshall.api.message.MessageCatalogue;
+import de.planmarshall.api.onboarding.DocumentsMode;
 import de.planmarshall.api.testsupport.RuntimeFixture;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.TuiLayout;
@@ -38,6 +39,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /**
@@ -200,6 +202,59 @@ class PrintedAsWrittenTest {
                             () -> assertEquals(timeOffset(first), timeOffset(second), out.toString()));
     }
 
+    @Test
+    @DisplayName("reports: where no line is broken, as in a pipe, a long subject moves no time")
+    void reportsWithoutAWidth() throws Exception {
+        var longId = "rep-" + Generators.integers(100, 499).next();
+        var shortId = "rep-" + Generators.integers(500, 999).next();
+        var longSubject = IntStream.range(0, 10).mapToObj(_ -> word()).collect(Collectors.joining(" "));
+        serveReports(report(longId, word(), longSubject), report(shortId, word(), word()));
+
+        int code = plainSigns("en", 0, "reports");
+
+        assertAll(
+                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertTrue(lineWith(longId + " ").contains(longSubject), out.toString()),
+                            () -> assertEquals(timeOffset(longId), timeOffset(shortId), out.toString()));
+    }
+
+    @ParameterizedTest(name = "{0} at COLUMNS={1}")
+    @CsvSource({"status, 0", "status, 160", "needs, 0", "epic, 0"})
+    @DisplayName("the needs rows: where a long title has its room, every command starts in one column")
+    void needsWithRoom(String verb, int columns) throws Exception {
+        var epic = "epic-" + word();
+        var longTitle = IntStream.range(0, 10).mapToObj(_ -> word()).collect(Collectors.joining(" "));
+        var first = "Q-" + Generators.integers(100, 499).next();
+        var second = "Q-" + Generators.integers(500, 999).next();
+        serve(Map.of("/api/v1/projects", "{\"projects\":[]}",
+                            "/api/v1/status", """
+                                                {"version":"0.1.0","running_since":"2026-11-14T10:00:00Z","workers_count":1,
+                                                 "build_slots_used":0,"build_slots_total":4}""",
+                            "/api/v1/epics/" + epic + "/process", """
+                                                {"epic_id":"%s","title":"%s","project":"%s","state":"running","running_plans":[],
+                                                 "staged_plans":[],"review_ready":false,"alongside_landings":[]}
+                                                """.formatted(epic, word(), word()),
+                            "/api/v1/machine/needs-operator", """
+                                                {"page":1,"total_pages":1,"has_newer":false,"has_older":false,"total":2,
+                                                 "items":[%s,%s]}
+                                                """.formatted(need(first, epic, longTitle), need(second, epic, word()))));
+
+        int code = "epic".equals(verb) ? plainSigns("en", columns, verb, epic) : plainSigns("en", columns, verb);
+
+        assertAll(
+                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertTrue(lineWith("answer " + first).contains(longTitle), out.toString()),
+                            () -> assertEquals(offsetOf("answer " + first), offsetOf("answer " + second), out.toString()));
+    }
+
+    private static String need(String decision, String epic, String title) {
+        var plan = "plan-" + word();
+        return """
+                            {"kind":"decision","link":"/api/v1/plans/%s/decisions/%s","epic":{"id":"%s","title":"%s"},
+                             "plan":{"id":"%s","title":"%s"},"since":"2026-10-20T11:00:00Z","blocks":"plan"}
+                            """.formatted(plan, decision, epic, word(), plan, title);
+    }
+
     /** @return the cell the last cell of a report's row starts at: its time, behind two blanks */
     private int timeOffset(String id) {
         var line = lineWith(id + " ");
@@ -224,6 +279,7 @@ class PrintedAsWrittenTest {
                                                 "a line passed 80 columns: " + out),
                             // The row of the short subject is whole on its line: the list's hint follows it.
                             () -> assertTrue(lines.get(shortRow + 1).contains("reports read"), out.toString()),
+                            () -> assertTrue(out.toString().replaceAll("\\s+", " ").contains(longSubject), out.toString()),
                             () -> assertFalse(out.toString().contains("..."), out.toString()));
     }
 
@@ -261,6 +317,7 @@ class PrintedAsWrittenTest {
 
         assertAll(
                             () -> assertEquals(0, code, err.toString()),
+                            () -> assertTrue(out.toString().contains(longPlan), out.toString()),
                             () -> assertTrue(lineWith("Q-2").contains("execute"), out.toString()),
                             () -> assertTrue(lineWith("Q-2").endsWith("can be undone"), out.toString()));
     }
@@ -288,12 +345,13 @@ class PrintedAsWrittenTest {
     @DisplayName("projects: a name of wide characters moves no state beside it")
     void projectNames() throws Exception {
         var name = word();
-        var wide = "\u65e5\u672c";
+        var wide = Character.toString(Generators.integers(0x4e00, 0x9fa5).next())
+                            + Character.toString(Generators.integers(0x4e00, 0x9fa5).next());
         serve(Map.of("/api/v1/projects", """
                             {"favourites":[],"recent":[],"all_projects":[
-                              {"project_id":"one","display_name":"%s","readiness":"ready"},
-                              {"project_id":"two","display_name":"%s","readiness":"ready"}]}
-                            """.formatted(name, wide)));
+                              {"project_id":"%s","display_name":"%s","readiness":"ready"},
+                              {"project_id":"%s","display_name":"%s","readiness":"ready"}]}
+                            """.formatted("prj-" + word(), name, "prj-" + word(), wide)));
 
         int code = run("en", "en_US.UTF-8", 0, "projects");
 
@@ -324,9 +382,9 @@ class PrintedAsWrittenTest {
         int code = plainSigns(locale, 0, "config", "documents", "--mode", "copy", "--yes");
 
         var offsets = new ArrayList<Integer>();
-        for (var mode : List.of("copy", "move", "ask")) {
+        for (var mode : DocumentsMode.values()) {
             offsets.add(offsetOf(Glyphs.ascii(MessageCatalogue.format(locale,
-                                "onboard.settings.documents." + mode + "_text", Map.of()))));
+                                "onboard.settings.documents." + mode.wireValue() + "_text", Map.of()))));
         }
         assertAll(
                             () -> assertEquals(0, code, err.toString()),
@@ -342,7 +400,7 @@ class PrintedAsWrittenTest {
         int code = plainSigns("de", 0, "config", "cleanup", "--no-input");
 
         var offsets = new ArrayList<Integer>();
-        for (var kind : List.of("plans", "epics", "logs", "reports", "unenrolled", "remind")) {
+        for (var kind : ConfigCleanupCommand.MACHINE_KINDS) {
             offsets.add(offsetBehind(") " + Glyphs.ascii(MessageCatalogue.format("de",
                                 "operator.cleanup.durations.kind." + kind, Map.of()))));
         }
@@ -360,11 +418,11 @@ class PrintedAsWrittenTest {
         var title = word() + word();
         serve(Map.of("/api/v1/projects/" + project + "/ended?page=1", """
                             {"project_id":"%s","page":1,"total_pages":1,"has_older":false,"has_newer":false,
-                             "items":[{"id":"pln-a","kind":"plan","title":"%s","outcome":"merged",
+                             "items":[{"id":"%s","kind":"plan","title":"%s","outcome":"merged",
                                        "ended_at":"2026-12-22T10:00:00Z"},
-                                      {"id":"pln-b","kind":"plan","title":"%s","outcome":"merged",
+                                      {"id":"%s","kind":"plan","title":"%s","outcome":"merged",
                                        "ended_at":"2026-12-22T09:00:00Z"}]}
-                            """.formatted(project, umlautTitle, title)));
+                            """.formatted(project, "pln-" + word(), umlautTitle, "pln-" + word(), title)));
 
         int code = plainSigns("de", 0, "status", "--ended", "--project", project);
 

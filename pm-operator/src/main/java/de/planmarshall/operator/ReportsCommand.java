@@ -189,7 +189,7 @@ public final class ReportsCommand implements Callable<Integer> {
             subject = Math.max(subject, AsciiOutput.cells(out, subjectOf(item, name, locale)));
             time = Math.max(time, AsciiOutput.cells(out, timeOf(item, row)));
         }
-        int room = AsciiOutput.columns(out) - EPIC_ROW_INDENT.length() - id - 1 - target - 1 - 2 - time;
+        int room = AsciiOutput.room(out) - EPIC_ROW_INDENT.length() - id - 1 - target - 1 - 2 - time;
         return new Columns(id, target, Math.clamp(room, 0, subject));
     }
 
