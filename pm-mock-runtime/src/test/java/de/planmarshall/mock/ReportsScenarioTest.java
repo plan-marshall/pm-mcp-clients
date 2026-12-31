@@ -243,8 +243,7 @@ class ReportsScenarioTest {
         }
     }
 
-    private static ReportsPage unreadPage(UnixSocketHttpClient client, String auth)
-            throws IOException, InterruptedException {
+    private static ReportsPage unreadPage(UnixSocketHttpClient client, String auth) throws IOException {
         return ReportsPage.fromJson(client.send(HttpRequest.get("/api/v1/reports")
                 .withHeader("Authorization", auth)).bodyText());
     }

@@ -389,7 +389,6 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private static final String PATH_REPORTS_PREFIX = "/api/v1/reports/";
     private static final String KEY_TERMINAL = "terminal";
     private static final String KEY_COUNT = "count";
-    private static final String KEY_MARKED_COUNT = "marked_count";
     private static final String CONST_PLAN_MARSHALL = "plan-marshall";
     private static final String STEP_IDENTITY = "Identity";
     private static final String SUFFIX_ABANDON = "/abandon";
@@ -8748,12 +8747,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             handleListReports(request, response);
             return true;
         }
-        if (METHOD_POST.equals(method) && "/api/v1/reports/read".equals(path)) {
-            handleMarkReportsRead(request, response, isWeb);
-            return true;
-        }
-        if (METHOD_POST.equals(method) && "/api/v1/reports/unread".equals(path)) {
-            handleTakeReadingBack(request, response);
+        if (METHOD_POST.equals(method) && handleReportsAct(request, response, isWeb)) {
             return true;
         }
         if (path.startsWith(PATH_REPORTS_PREFIX)) {
@@ -8772,6 +8766,22 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             return handleCompletionRoute(path, response);
         }
         return false;
+    }
+
+    /**
+     * Serves the two acts on several reports: marking them read, and taking that back.
+     *
+     * @return whether the path is one of them
+     */
+    private boolean handleReportsAct(MockHttpRequest request, MockHttpResponse response, boolean isWeb) throws IOException {
+        switch (request.path()) {
+            case "/api/v1/reports/read" -> handleMarkReportsRead(request, response, isWeb);
+            case "/api/v1/reports/unread" -> handleTakeReadingBack(request, response);
+            default -> {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**
