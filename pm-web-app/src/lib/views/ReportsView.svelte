@@ -177,6 +177,8 @@
   /** The marking the list's head offers to take back: the last one, until the list is left. */
   let undoable = $state.raw<Marking | null>(null);
   let isUndoing = $state(false);
+  /** The reports a `report.read` named while a taking back was on its way. */
+  const readWhileUndoing = new Set<string>();
   /** How many markings the operator made, and which of them was answered last. */
   let markings = 0;
   let answeredMarking = 0;
@@ -212,11 +214,6 @@
   function offerUndo(order: number, ids: string[], count: number): void {
     if (order < answeredMarking) return;
     answeredMarking = order;
-    // The error line of an undo that failed repeats that undo, whose marking is no longer offered.
-    if (retryAction === undoRead) {
-      retryAction = null;
-      actionError = '';
-    }
     undoable = ids.length > 0 ? { order, ids } : null;
     if (count > 0) void showToast($t('report.read.done', { count }), true);
     else isToastOpen = false;
@@ -229,21 +226,27 @@
     if (focused === null || focused === document.body) listHeading?.focus();
   }
 
-  /** Makes the reports of the last marking unread again. A failure says so and keeps the act. */
-  async function undoRead(): Promise<void> {
-    const marking = undoable;
+  /**
+   * Makes the reports of a marking unread again. A failure says so, keeps the act, and is repeated
+   * for the same reports, also where another marking was made meanwhile.
+   *
+   * @param marking the marking to take back
+   */
+  async function undoRead(marking: Marking | null): Promise<void> {
     if (marking === null || isUndoing) return;
     isUndoing = true;
+    readWhileUndoing.clear();
     isToastOpen = false;
     void keepFocus();
     try {
       const back = await apiClient.markReportsUnread(marking.ids);
       if (undoable?.order === marking.order) undoable = null;
-      putUnread(back);
+      // One that was read after it was unread again stays read, whichever answer comes last.
+      putUnread(back.filter((id) => !readWhileUndoing.has(id)));
       void showToast($t('report.unread.done', { count: back.length }), false);
       void keepFocus();
     } catch (err: unknown) {
-      retryAction = undoRead;
+      retryAction = () => undoRead(marking);
       actionError = actFailureText(err, $t('report.list.undo_read_failed'));
     } finally {
       isUndoing = false;
@@ -740,6 +743,11 @@
       void readMarksAgain();
       return;
     }
+    if (event === 'reset') {
+      // The stream lost events: which reports they read or brought back is not known.
+      if (isMounted) void loadReports();
+      return;
+    }
     if (!isMounted || !handlesReportsViewEvent(event)) return;
     if (event === REPORTS_EVENTS.SENT) {
       void addArrivedReport((data as { report_id?: string } | null)?.report_id);
@@ -752,6 +760,7 @@
         const newlyRead = [...new Set(ids)].filter((id) => !countedReadIds.has(id));
         for (const id of newlyRead) countedReadIds.add(id);
         for (const id of ids.filter((read) => arriving.has(read))) readWhileArriving.add(id);
+        if (isUndoing) for (const id of ids) readWhileUndoing.add(id);
         // The row of the open detail stays beside it, also where the report was unread again.
         if (activeReport && ids.includes(activeReport.id)) retainedReadIds[activeReport.id] = true;
         items = items.filter((i) => !ids.includes(i.id) || retainedReadIds[i.id]);
@@ -1571,7 +1580,7 @@
               variant="ghost"
               size="sm"
               data-testid="reports-undo"
-              onclick={undoRead}
+              onclick={() => undoRead(undoable)}
               title={$t('report.action.undo_read.title')}
               aria-disabled={isUndoing ? 'true' : undefined}
               aria-busy={isUndoing ? 'true' : undefined}
@@ -1937,7 +1946,7 @@
   open={isToastOpen}
   message={toastText}
   actionLabel={isToastOfMarking && undoable !== null ? $t('report.action.undo_read') : undefined}
-  onAction={undoRead}
+  onAction={() => undoRead(undoable)}
   onDismiss={() => (isToastOpen = false)}
 />
 
