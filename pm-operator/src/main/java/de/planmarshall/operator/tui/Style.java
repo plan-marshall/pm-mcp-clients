@@ -151,6 +151,20 @@ public record Style(boolean colourEnabled, boolean attributesEnabled) {
     }
 
     /**
+     * Draws a text black on white whatever the theme, as a QR code needs it: a camera reads dark
+     * modules on a light ground, and on a dark theme the terminal's own colours would invert them
+     * ({@code 01-cli-and-installer.adoc}, "forced black on white"). It is no role colour, so
+     * {@code NO_COLOR} does not switch it off; a terminal that takes no SGR gets the text as it is.
+     *
+     * @param text the text, the row of a code
+     * @return the text between the sequence that sets black on white and a reset, or unchanged
+     */
+    public String blackOnWhite(String text) {
+        Objects.requireNonNull(text, "text");
+        return attributesEnabled ? CSI + "30;47m" + text + RESET : text;
+    }
+
+    /**
      * @param text the text to keep plain
      * @return the text, unchanged
      */

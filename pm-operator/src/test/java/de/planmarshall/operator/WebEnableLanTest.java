@@ -80,6 +80,8 @@ class WebEnableLanTest {
     private String fingerprint;
     private String language = "en_US.UTF-8";
     private int columns = 120;
+    /** What the environment names beside the language: the size of the window, where a test sets one. */
+    private final Map<String, String> window = new HashMap<>();
 
     @BeforeEach
     void setUp() throws IOException {
@@ -290,6 +292,31 @@ class WebEnableLanTest {
             );
         }
 
+        @ParameterizedTest(name = "{0} rows")
+        @CsvSource({"29, false", "30, true"})
+        @DisplayName("the code is drawn where the window holds every row below it: an address and the lines of the"
+                            + " fingerprint that are wider than the window take two rows each")
+        void theRowsOfTheAddressAndTheFingerprintCount(int rows, boolean fits) throws Exception {
+            lanUrl = "https://" + Generators.letterStrings(10, 10).next().toLowerCase(Locale.ROOT) + ".local:7421";
+            fingerprint = Stream.generate(() -> "%02X".formatted(Generators.integers(0, 255).next())).limit(32)
+                                .collect(Collectors.joining(":"));
+            window.put("COLUMNS", "50");
+            window.put("LINES", String.valueOf(rows));
+            serve(200, 201);
+
+            var result = run("", "web", "enable", "--lan", "--yes");
+
+            // 21 rows of the code; below them the address of 54 cells (two rows of 50), the code to
+            // type, the title of the fingerprint and its two lines of 51 cells (two rows each), and
+            // the line of the prompt: 21 + 2 + 1 + 1 + 4 + 1 = 30.
+            assertAll(
+                                () -> assertEquals(0, result.code(), result.err()),
+                                () -> assertEquals(fits, result.out().contains("\u2588"), result.out()),
+                                () -> assertEquals(!fits, result.out().contains("it is left out."), result.out()),
+                                () -> assertTrue(result.out().contains(lanUrl + "/pair#code=" + code), result.out())
+            );
+        }
+
         @Test
         @DisplayName("a listener that does not open is named with its cause and the port to change, and no code is issued")
         void aListenerThatDoesNotOpenIssuesNoCode() throws Exception {
@@ -333,6 +360,30 @@ class WebEnableLanTest {
                                                     + " issued"), result.err()),
                                 () -> assertTrue(result.err().contains("The runtime did not report the address of the network"
                                                     + " listener."), result.err())
+            );
+        }
+
+        @Test
+        @DisplayName("a refused read of the listener's state is shown as that refusal, not as a missing address")
+        void aRefusedReadOfTheListenerIsShownAsThatRefusal() throws Exception {
+            var reason = Generators.letterStrings(8, 20).next();
+            server = fixture.start((request, response) -> {
+                if ("PUT".equals(request.method())) {
+                    response.json(200, "{\"enabled\":true,\"lan\":true,\"port\":7420,\"open\":true}");
+                } else {
+                    response.json(403, "{\"error\":\"forbidden\",\"message\":\"%s\"}".formatted(reason));
+                }
+            });
+
+            var result = run("", "web", "enable", "--lan", "--yes");
+
+            assertAll(
+                                () -> assertEquals(0, result.code(), "the listener is open: " + result.err()),
+                                () -> assertFalse(requests().contains(ISSUE), "no code without an address to show it with"),
+                                () -> assertTrue(result.err().contains("The network listener is open, but no pairing code was"
+                                                    + " issued"), result.err()),
+                                () -> assertTrue(result.err().contains(reason), result.err()),
+                                () -> assertFalse(result.err().contains("did not report the address"), result.err())
             );
         }
 
@@ -515,6 +566,7 @@ class WebEnableLanTest {
         }
         var environment = new HashMap<>(fixture.environment());
         environment.put("LANG", language);
+        environment.putAll(window);
         var context = new OperatorContext(environment, fixture.base().getParent(), true,
                             ClientEnvironment.capture(environment), terminal::terminal, null, CLOCK);
         var out = new StringWriter();

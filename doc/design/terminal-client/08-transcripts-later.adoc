@@ -342,6 +342,7 @@ Revoke? [Enter]   b) back   q) leave   ?   › ⏎
 pm ›
 ----
 
+* A number past the list is no usage error: the list is the runtime's state, so the refusal names the number as typed and what the list holds, with exit code `1` and nothing sent: `✗ No paired device 7`, `The list has 3 devices.`, `pm-operator web devices shows the list.` (`operator.web.no_device_position.*`).
 * `web devices` is the terminal side of link:../shared/paired-devices.adoc[Paired Devices]: the list (`devices.list`) with label, device id, when paired and from where (`paired_from`: loopback or the network), and when last used; the acts (`devices.act`) rename (`devices.rename`), revoke one (`devices.revoke`), revoke all others (`devices.revoke-others`), and turn the network listener off (`devices.listener-off`); a revocation voids the device's secret at once and closes its open pages with the reason.
 * The console acts from no device, so it marks none _this one_, and _revoke all others_ revokes every paired device; its confirmation says so. Every revocation asks, since it cannot be undone; `--yes` answers that confirmation in a script.
 * _Turn the network listener off_ (`listener-off`) asks nothing: it closes the HTTPS listener of the network, leaves the loopback listener open, unlike `web disable`, and keeps the devices on the network paired. `web enable --lan` turns it on again (xref:05-transcripts-entry.adoc#t-entry-other[Another Device]).
