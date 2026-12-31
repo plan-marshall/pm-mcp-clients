@@ -4271,6 +4271,107 @@ describe('ReportsView component', () => {
       expect(row()).toHaveAttribute('data-unread', 'false');
     });
 
+    /** Marks the first report read and takes it back, which fails. */
+    async function failTheUndo(): Promise<HTMLElement> {
+      vi.spyOn(apiClient, 'markReportsUnread').mockRejectedValueOnce(new ClientError('timeout'));
+      render(ReportsView);
+      await markFirstRead();
+      await fireEvent.click(headUndo()!);
+      return screen.findByRole('alert');
+    }
+
+    it.each([
+      [
+        'all others are marked read',
+        async () => {
+          await fireEvent.click(screen.getByRole('button', { name: 'Mark all shown read' }));
+          await screen.findByText('Nothing new');
+        },
+      ],
+      [
+        'the stream began anew',
+        async () => {
+          const reads = vi.mocked(apiClient.getReports).mock.calls.length;
+          eventHandler?.('reset', {});
+          await waitFor(() => expect(apiClient.getReports).toHaveBeenCalledTimes(reads + 1));
+          await waitFor(() =>
+            expect(screen.getByTestId('reports-refreshing')).toHaveTextContent(/^$/),
+          );
+        },
+      ],
+    ])('keeps an undo that failed when %s', async (_what, act) => {
+      await failTheUndo();
+      await act();
+
+      await fireEvent.click(within(screen.getByRole('alert')).getByRole('button'));
+
+      expect(apiClient.markReportsUnread).toHaveBeenLastCalledWith(['rep-0142']);
+      await waitFor(() => expect(rows()).toContain('rep-0142'));
+      expect(screen.queryByRole('alert')).toBeNull();
+    });
+
+    it('repeats a failed undo only once the one under way is answered', async () => {
+      const alert = await failTheUndo();
+      let answer: (ids: string[]) => void = () => {};
+      await fireEvent.click(screen.getAllByTestId('report-row-menu')[0]!);
+      await fireEvent.click(await screen.findByRole('menuitem', { name: 'Mark read' }));
+      await waitFor(() => expect(rows()).toEqual(['rep-0131']));
+      vi.mocked(apiClient.markReportsUnread).mockReturnValueOnce(
+        new Promise<string[]>((resolve) => {
+          answer = resolve;
+        }),
+      );
+      await fireEvent.click(headUndo()!);
+      await fireEvent.click(within(alert).getByRole('button'));
+      expect(screen.getByRole('alert')).toBeInTheDocument();
+      unreadByRuntime(['rep-0139']);
+      answer(['rep-0139']);
+      await waitFor(() => expect(rows()).toEqual(['rep-0139', 'rep-0131']));
+
+      await fireEvent.click(within(screen.getByRole('alert')).getByRole('button'));
+      expect(apiClient.markReportsUnread).toHaveBeenLastCalledWith(['rep-0142']);
+    });
+
+    it('calls no undo failed whose reports the runtime says are unread again', async () => {
+      let fail: (error: Error) => void = () => {};
+      vi.spyOn(apiClient, 'markReportsUnread').mockReturnValue(
+        new Promise<string[]>((_resolve, reject) => {
+          fail = reject;
+        }),
+      );
+      render(ReportsView);
+      await markFirstRead();
+      await fireEvent.click(headUndo()!);
+      unreadByRuntime(['rep-0142']);
+      eventHandler?.('report.unread', { report_ids: ['rep-0142'] });
+      readByRuntime(['rep-0142']);
+      eventHandler?.('report.read', { report_ids: ['rep-0142'] });
+
+      fail(new ClientError('timeout'));
+
+      await waitFor(() => expect(rows()).toEqual(['rep-0139', 'rep-0131']));
+      await tick();
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(headUndo()).toBeNull();
+    });
+
+    it('shows the open row unread again when the lost stream had said so', async () => {
+      vi.spyOn(apiClient, 'getPlanCompletion').mockResolvedValue(fixRelayCompletion());
+      render(ReportsView);
+      await screen.findByText('Ended: merged (#214)');
+      await fireEvent.click(screen.getAllByTestId('report-details')[0]!);
+      await waitFor(() => expect(row()).toHaveAttribute('data-unread', 'false'));
+      await waitFor(() =>
+        expect(screen.getByTestId('unread-count')).toHaveTextContent('2 unread reports'),
+      );
+      unreadByRuntime(['rep-0142']);
+
+      eventHandler?.('reset', {});
+
+      await waitFor(() => expect(row()).toHaveAttribute('data-unread', 'true'));
+      expect(screen.getByTestId('unread-count')).toHaveTextContent('3 unread reports');
+    });
+
     it('reads the list again after a stream that lost events', async () => {
       render(ReportsView);
       await screen.findByText('Ended: merged (#214)');

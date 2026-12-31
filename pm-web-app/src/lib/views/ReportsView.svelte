@@ -177,8 +177,33 @@
   /** The marking the list's head offers to take back: the last one, until the list is left. */
   let undoable = $state.raw<Marking | null>(null);
   let isUndoing = $state(false);
-  /** The reports a `report.read` named while a taking back was on its way. */
+  /** The taking back the error line repeats, for as long as its reports are read. */
+  let failedUndo = $state.raw<Marking | null>(null);
+  /** The reports a `report.read` or a `report.unread` named while a taking back was on its way. */
   const readWhileUndoing = new Set<string>();
+  const unreadWhileUndoing = new Set<string>();
+
+  /**
+   * Says that an act failed, in place of the failure said before.
+   *
+   * @param message what failed
+   * @param retry the act the line's _Try again_ repeats
+   */
+  function sayFailed(message: string, retry: () => Promise<void>): void {
+    failedUndo = null;
+    retryAction = retry;
+    actionError = message;
+  }
+
+  /**
+   * @param marking a marking
+   * @param gone the reports that are unread again
+   * @returns the marking with the reports that are still read, or null where none is left
+   */
+  function without(marking: Marking | null, gone: Set<string>): Marking | null {
+    const ids = marking?.ids.filter((id) => !gone.has(id)) ?? [];
+    return marking !== null && ids.length > 0 ? { ...marking, ids } : null;
+  }
   /** How many markings the operator made, and which of them was answered last. */
   let markings = 0;
   let answeredMarking = 0;
@@ -219,6 +244,12 @@
     else isToastOpen = false;
   }
 
+  /** Takes the failure of a taking back away. */
+  function dropFailedUndo(): void {
+    failedUndo = null;
+    actionError = '';
+  }
+
   /** Puts the focus on the list's heading where the control that had it is gone. */
   async function keepFocus(): Promise<void> {
     await tick();
@@ -236,6 +267,8 @@
     if (marking === null || isUndoing) return;
     isUndoing = true;
     readWhileUndoing.clear();
+    unreadWhileUndoing.clear();
+    if (failedUndo?.order === marking.order) dropFailedUndo();
     isToastOpen = false;
     void keepFocus();
     try {
@@ -246,8 +279,13 @@
       void showToast($t('report.unread.done', { count: back.length }), false);
       void keepFocus();
     } catch (err: unknown) {
-      retryAction = () => undoRead(marking);
-      actionError = actFailureText(err, $t('report.list.undo_read_failed'));
+      // The events tell what the lost answer did: what is unread again is not taken back twice, since
+      // another device can have read it meanwhile.
+      const left = without(marking, unreadWhileUndoing);
+      if (left !== null) {
+        failedUndo = left;
+        actionError = actFailureText(err, $t('report.list.undo_read_failed'));
+      }
     } finally {
       isUndoing = false;
     }
@@ -267,9 +305,10 @@
       Object.entries(retainedReadIds).filter(([id]) => !again.has(id)),
     );
     items = items.map((item) => (again.has(item.id) ? { ...item, read_at: undefined } : item));
-    if (undoable !== null) {
-      const left = undoable.ids.filter((id) => !again.has(id));
-      undoable = left.length > 0 ? { ...undoable, ids: left } : null;
+    undoable = without(undoable, again);
+    if (failedUndo !== null) {
+      failedUndo = without(failedUndo, again);
+      if (failedUndo === null) actionError = '';
     }
     listEpoch++;
     void loadReports();
@@ -770,7 +809,9 @@
         void loadReports();
       }
     } else {
-      putUnread((data as { report_ids?: string[] } | null)?.report_ids ?? []);
+      const ids = (data as { report_ids?: string[] } | null)?.report_ids ?? [];
+      if (isUndoing) for (const id of ids) unreadWhileUndoing.add(id);
+      putUnread(ids);
     }
   }
 
@@ -882,7 +923,8 @@
     isLoading = !hadRows;
     refreshing = hadRows;
     loadError = null;
-    actionError = '';
+    // An undo that failed is still owed: a new list does not do it.
+    if (failedUndo === null) actionError = '';
     try {
       const page: ReportsPage = await apiClient.getReports();
       // A newer read owns the list now: this answer is older than it, even though it arrived last.
@@ -896,6 +938,15 @@
       shownGeneration = generation;
       const served = page.items || [];
       const servedIds = new Set(served.map((fresh) => fresh.id));
+      // A report served as unread is unread: a stream that lost events did not say so of the row
+      // beside its open detail.
+      const stale = served.filter(
+        (fresh) => !fresh.read_at && retainedReadIds[fresh.id] && !pendingReadIds.has(fresh.id),
+      );
+      for (const { id } of stale) {
+        delete retainedReadIds[id];
+        countedReadIds.delete(id);
+      }
       // A row read beside its open detail stays in the list even when a reload no longer serves it:
       // the runtime has marked it read, and the detail still shows it. Only closing the detail (or
       // opening another one) drops it ({@link flushRetainedReads}). Each retained row keeps its
@@ -959,6 +1010,11 @@
    * own.
    */
   async function retryFailedAction(): Promise<void> {
+    if (failedUndo !== null) {
+      // One taking back runs at a time: the line stays until the one under way is answered.
+      if (!isUndoing) await undoRead(failedUndo);
+      return;
+    }
     const action = retryAction;
     retryAction = null;
     actionError = '';
@@ -1057,8 +1113,7 @@
       hasOlder = page.has_older;
       olderCount = page.older_count;
     } catch (err: unknown) {
-      retryAction = loadOlder;
-      actionError = actFailureText(err, $t('report.list.older_failed'));
+      sayFailed(actFailureText(err, $t('report.list.older_failed')), loadOlder);
     } finally {
       isLoadingOlder = false;
       rowReads -= 1;
@@ -1126,8 +1181,9 @@
         delete retainedReadIds[item.id];
         retainedReadIds = { ...retainedReadIds };
       }
-      retryAction = () => markRead(item, retain, marking > 0 ? ++markings : 0);
-      actionError = actFailureText(err, $t('report.list.mark_read_failed'));
+      sayFailed(actFailureText(err, $t('report.list.mark_read_failed')), () =>
+        markRead(item, retain, marking > 0 ? ++markings : 0),
+      );
       settleRetainedReads();
     }
   }
@@ -1204,8 +1260,7 @@
       await loadReports();
     } catch (err: unknown) {
       failed = true;
-      retryAction = markAllShownRead;
-      actionError = actFailureText(err, $t('report.list.mark_all_failed'));
+      sayFailed(actFailureText(err, $t('report.list.mark_all_failed')), markAllShownRead);
     } finally {
       for (const id of shownIds) releasePendingRead(id);
       if (failed) {
