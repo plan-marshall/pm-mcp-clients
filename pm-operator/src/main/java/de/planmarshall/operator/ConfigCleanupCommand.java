@@ -42,7 +42,7 @@ import picocli.CommandLine.Spec;
  */
 @Command(name = "cleanup", description = "How long ended work is kept: the durations.")
 @OperatorVerb
-final class ConfigCleanupCommand implements Callable<Integer> {
+final class ConfigCleanupCommand implements Callable<Integer>, ChecksItsLine {
 
     /** The value that means nothing is ever removed. */
     static final int NEVER = -1;
@@ -114,13 +114,21 @@ final class ConfigCleanupCommand implements Callable<Integer> {
         this.context = Objects.requireNonNull(context, "context");
     }
 
+    /** Refuses a duration that is the machine's only beside a project, and a value that is no number of days. */
+    @Override
+    public void refuseTheLine() {
+        if (project != null && (reports != null || unenrolled != null || remind != null)) {
+            throw Usage.refuse(spec, context.locale(), "operator.cleanup.machine_only",
+                                Map.of(OPTION, machineOnlyOption()));
+        }
+        argumentChanges(context.locale());
+    }
+
     @Override
     public Integer call() throws IOException {
         var locale = context.clientEnvironment().locale();
         // What the line itself shows is a usage error, refused before the operator is checked.
-        if (project != null && (reports != null || unenrolled != null || remind != null)) {
-            throw Usage.refuse(spec, locale, "operator.cleanup.machine_only", Map.of(OPTION, machineOnlyOption()));
-        }
+        refuseTheLine();
         var changes = argumentChanges(locale);
         context.gate().verify();
         var out = spec.commandLine().getOut();
@@ -244,8 +252,9 @@ final class ConfigCleanupCommand implements Callable<Integer> {
         return values;
     }
 
+    /** A blank value is given too: it is no number of days, and refused as such. */
     private static void putIfGiven(Map<String, String> values, String kind, @Nullable String value) {
-        if (value != null && !value.isBlank()) {
+        if (value != null) {
             values.put(kind, value);
         }
     }
@@ -339,7 +348,7 @@ final class ConfigCleanupCommand implements Callable<Integer> {
                                     OperatorUrlUtil.appendScope(ConfigCommand.CONFIG_PATH, project, null),
                                     OperatorUrlUtil.appendScope(write, project, null), value.key(), "",
                                     "operator.config.unset_failed");
-                var outcome = ConfigCommand.writeWithRevision(context, change, true, null, noInput, removed);
+                var outcome = ConfigCommand.writeWithRevision(context, change, true, null, atConflict(), removed);
                 if (outcome == ConfigCommand.WriteOutcome.FAILED) {
                     return PmOperator.EXIT_FAILURE;
                 }
@@ -409,6 +418,7 @@ final class ConfigCleanupCommand implements Callable<Integer> {
                         Map<String, Integer> changes) throws IOException {
         var recordDurations = merged(settings.cleanupDurations(), changes);
         var targetRevision = settings.revision();
+        var again = false;
         while (true) {
             var response = sendMachineWrite(recordDurations, targetRevision);
             if (response.status() == 200 || response.status() == 204) {
@@ -419,13 +429,8 @@ final class ConfigCleanupCommand implements Callable<Integer> {
                                     new OperatorRefusedException("config cleanup", response));
                 return PmOperator.EXIT_FAILURE;
             }
-            MachineSettingsUpdateResult conflict;
-            try {
-                conflict = MachineSettingsUpdateResult.fromJson(response.bodyText());
-            } catch (IOException _) {
-                // A conflict whose body cannot be read names no value: it is the runtime's refusal.
-                throw new OperatorRefusedException("config cleanup", response);
-            }
+            var conflict = conflictOf(response, yes && again);
+            again = true;
             var stop = stopAtConflict(out, locale, conflict);
             if (stop != null) {
                 return stop;
@@ -446,6 +451,25 @@ final class ConfigCleanupCommand implements Callable<Integer> {
         }
     }
 
+    /**
+     * @param response a {@code 409} answer to the machine write
+     * @param last     whether the run answers no further conflict: {@code --yes} applied its values again already
+     * @return what the conflict names
+     * @throws OperatorRefusedException the runtime's refusal, for the last conflict and for one whose body
+     *                                  cannot be read, which names no value
+     */
+    private static MachineSettingsUpdateResult conflictOf(HttpResponse response, boolean last)
+                        throws OperatorRefusedException {
+        try {
+            if (!last) {
+                return MachineSettingsUpdateResult.fromJson(response.bodyText());
+            }
+        } catch (IOException _) {
+            // Refused below.
+        }
+        throw new OperatorRefusedException("config cleanup", response);
+    }
+
     private HttpResponse sendMachineWrite(CleanupDurations durations, int revision) throws IOException {
         var request = new MachineSettingsUpdateRequest(KEY_CLEANUP_DURATIONS, durations.toJson(), revision);
         return context.runtime(true).send(HttpRequest.json("PUT", ConfigCommand.MACHINE_SETTINGS_PATH,
@@ -453,18 +477,20 @@ final class ConfigCleanupCommand implements Callable<Integer> {
     }
 
     /**
+     * Names the change made meanwhile. {@code --yes} answers it as it does for a consent and the documents
+     * mode: the run applies its values again, also under {@code --no-input}, which comes this far only with
+     * {@code --yes}.
+     *
      * @return the exit code the run stops with at the conflict, or {@code null} when it retries
      */
     private @Nullable Integer stopAtConflict(PrintWriter out, String locale,
                         MachineSettingsUpdateResult conflict) throws IOException {
         var rendered = renderedCleanupConflict(locale, conflict.currentValue());
-        if (noInput) {
-            out.println(MessageCatalogue.format(locale, "common.conflict.no_input", Map.of(VALUE, rendered)));
-            out.flush();
-            return ConfigAspectRun.EXIT_MISSING_INPUT;
-        }
         out.println(MessageCatalogue.format(locale, "common.conflict.changed", Map.of(VALUE, rendered)));
         out.flush();
+        if (yes) {
+            return null;
+        }
         if (!context.isInteractiveTerminal()) {
             out.println(MessageCatalogue.format(locale, ConfigCommand.NO_SETTING, Map.of()));
             out.flush();
@@ -480,15 +506,22 @@ final class ConfigCleanupCommand implements Callable<Integer> {
 
     private static String renderedCleanupConflict(String locale, @Nullable String currentValue) {
         if (currentValue == null || currentValue.isBlank()) {
-            return "";
+            return MessageCatalogue.format(locale, "common.none", Map.of());
         }
         try {
             var durations = CleanupDurations.fromJson(currentValue);
             return MessageCatalogue.format(locale, "operator.settings.cleanup.value",
                                 Map.of("days", durations.plansAfterDays(), KIND_REMIND, durations.remindAfterDays()));
         } catch (IOException _) {
-            return currentValue;
+            return TerminalSanitizer.sanitizeLine(currentValue);
         }
+    }
+
+    /**
+     * @return what every write of this run does at a conflict: {@code --yes} applies it once more
+     */
+    private ConfigCommand.AtConflict atConflict() {
+        return yes ? ConfigCommand.AtConflict.APPLY : ConfigCommand.AtConflict.of(noInput);
     }
 
     private int recordProject(PrintWriter out, String locale, Map<String, Integer> changes) throws IOException {
@@ -504,8 +537,8 @@ final class ConfigCleanupCommand implements Callable<Integer> {
                                 "operator.config.set_failed");
             ConfigCommand.WriteOutcome outcome;
             try {
-                outcome = ConfigCommand.writeWithRevision(context, change, false, entry.getValue(), noInput,
-                                    !applied.isEmpty());
+                outcome = ConfigCommand.writeWithRevision(context, change, false, entry.getValue(),
+                                    atConflict(), !applied.isEmpty());
             } catch (StartPrompt.StartLeftException left) {
                 // What was recorded before the conflict that was left stays recorded, and is said.
                 if (!applied.isEmpty()) {

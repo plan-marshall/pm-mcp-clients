@@ -138,7 +138,7 @@ About 400 descriptions of commands and options are English on a German screen, a
 
 ## Standing Constraints
 
-- **Runner (the operator, 2026-12-30):** the runbook lane, `/plan-marshall:runbook-lane`; its contract governs setup, builds, gates, reviews, merge and landing. It does not say two things, so they stand here:
+- **Runner (the operator, 2026-12-30):** the runbook lane, `/plan-marshall-runbook-lane`; its contract governs setup, builds, gates, reviews, merge and landing. It does not say two things, so they stand here:
   - **More than one pull request.** Where this spec names several, or the count passes the limit below, each part is a pull request of its own that builds alone and passes every gate before it merges. The next one is a new branch from the `origin/main` that holds the one before, in the same worktree. The landing message is filed once, after the last part, and names every pull request. How to cut: `.claude/skills/land-spec/SKILL.md`, _Setup_, the passage on the limit of files.
   - **The browser suite.** Where `pm-web-app` or `pm-web-e2e` changed, `verify -Pe2e -pl pm-web-e2e -am` is a gate too, with the ports of this spec as goals (`-Dpm.mock.webPort=… -Dpm.web.port=…`): the build server drops environment variables.
 - **At most 90 changed files** in a pull request; the estimate is 85, and about 160 with deliverable 6: then deliverable 6 is a pull request of its own. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
@@ -226,7 +226,6 @@ The unit test beside each named part belongs to it. New files are named in the d
 - HYPOTHESIS: `doc/design/terminal-client/13-texts-operator.adoc`
 - HYPOTHESIS: `doc/design/terminal-client/25-system.adoc`
 - HYPOTHESIS: `doc/design/terminal-client/01-commands.adoc`
-- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/Answers.java`
 - HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/ChatStreamFollower.java`
 - HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/ConsoleCompleter.java`
 - HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/ConsoleNotice.java`
@@ -285,7 +284,7 @@ The unit test beside each named part belongs to it. New files are named in the d
 ## Hand-Off Command
 
 ```text
-/plan-marshall:runbook-lane plan=.plan/orchestrator/ui-improvements-3/plans/PLAN-UI3-22-words-and-help-in-both-languages.md
+/plan-marshall-runbook-lane plan=.plan/orchestrator/ui-improvements-3/plans/PLAN-UI3-22-words-and-help-in-both-languages.md
 ```
 
 ## Write-Boundary

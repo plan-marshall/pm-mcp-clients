@@ -43,6 +43,7 @@ const settings: MachineSettingsRecord = {
   },
   consents: [
     {
+      consent_id: 'con-scan_harnesses',
       kind: 'scan_harnesses',
       status: 'remembered',
       remember: true,
@@ -50,6 +51,7 @@ const settings: MachineSettingsRecord = {
       channel: 'terminal',
     },
     {
+      consent_id: 'con-probe_harness_login',
       kind: 'probe_harness_login',
       status: 'remembered',
       remember: true,
@@ -57,6 +59,7 @@ const settings: MachineSettingsRecord = {
       channel: 'Firefox on mbp-oliver',
     },
     {
+      consent_id: 'con-inspect_checkout',
       kind: 'inspect_checkout',
       status: 'remembered',
       remember: true,
@@ -119,6 +122,7 @@ describe('the forms of the settings page', () => {
     vi.spyOn(apiClient, 'isPaired').mockReturnValue(true);
     vi.spyOn(apiClient, 'subscribeEvents').mockReturnValue(() => {});
     vi.spyOn(apiClient, 'getMachineSettings').mockResolvedValue(settings);
+    vi.spyOn(apiClient, 'withdrawConsent').mockResolvedValue(undefined);
     vi.spyOn(apiClient, 'getDevices').mockResolvedValue([]);
     vi.spyOn(apiClient, 'getWorkflows').mockResolvedValue([]);
     vi.spyOn(apiClient, 'getStatus').mockResolvedValue({
@@ -540,28 +544,32 @@ describe('the forms of the settings page', () => {
           applied: false,
           conflict: true,
           revision: 9,
-          current_value: 'remembered',
+          current_value: JSON.stringify({ ...settings.cleanup_durations, plans_after_days: 60 }),
         })
         .mockResolvedValue({ applied: true, conflict: false, revision: 10 });
       render(SettingsView);
-      await openTab('Consents');
-      await fireEvent.click(await screen.findByTestId('withdraw-scan_harnesses'));
-      await fireEvent.click(screen.getByTestId('withdraw-confirm-scan_harnesses'));
+      await fireEvent.input(await screen.findByTestId('cleanup-days'), { target: { value: '45' } });
+      await fireEvent.click(screen.getByTestId('save-cleanup'));
       await screen.findByTestId('conflict-dialog');
-      // The other client changed the documents mode: the record the page read is not the one held.
+      // The other client changed the documents mode too: the record the page read is not the one
+      // held.
       vi.mocked(apiClient.getMachineSettings).mockResolvedValue({
         ...settings,
         revision: 9,
         documents_mode: 'move',
+        cleanup_durations: { ...settings.cleanup_durations, plans_after_days: 60 },
       });
 
       await fireEvent.click(screen.getByTestId('conflict-keep'));
       await waitFor(() => expect(screen.queryByTestId('conflict-dialog')).toBeNull());
-      await fireEvent.click(await screen.findByTestId('withdraw-scan_harnesses'));
-      await fireEvent.click(screen.getByTestId('withdraw-confirm-scan_harnesses'));
+      await openTab('Setup');
+      await fireEvent.click(
+        within(await screen.findByTestId('documents-choice')).getAllByRole('radio')[0],
+      );
+      await fireEvent.click(screen.getByTestId('save-documents'));
 
       await waitFor(() =>
-        expect(update).toHaveBeenLastCalledWith('consent:scan_harnesses', null, 9),
+        expect(update).toHaveBeenLastCalledWith('documents_mode', expect.any(String), 9),
       );
     });
 
@@ -731,7 +739,7 @@ describe('the forms of the settings page', () => {
 
   describe('withdrawing a remembered consent (WR2-217, WC-027)', () => {
     it('asks in place, names the consent and where it is asked again, and withdraws nothing yet', async () => {
-      const update = vi.spyOn(apiClient, 'updateMachineSetting').mockResolvedValue(APPLIED);
+      const withdrawn = vi.spyOn(apiClient, 'withdrawConsent').mockResolvedValue(undefined);
       render(SettingsView);
       await openTab('Consents');
 
@@ -747,7 +755,7 @@ describe('the forms of the settings page', () => {
       await waitFor(() =>
         expect(within(row).getByRole('button', { name: 'Keep it' })).toHaveFocus(),
       );
-      expect(update).not.toHaveBeenCalled();
+      expect(withdrawn).not.toHaveBeenCalled();
     });
 
     it('names the project where a consent of a project is asked again', async () => {
@@ -762,7 +770,7 @@ describe('the forms of the settings page', () => {
     });
 
     it('keeps the consent with Keep it, and gives the focus back to Withdraw', async () => {
-      const update = vi.spyOn(apiClient, 'updateMachineSetting').mockResolvedValue(APPLIED);
+      const withdrawn = vi.spyOn(apiClient, 'withdrawConsent').mockResolvedValue(undefined);
       render(SettingsView);
       await openTab('Consents');
       await fireEvent.click(await screen.findByTestId('withdraw-scan_harnesses'));
@@ -772,11 +780,11 @@ describe('the forms of the settings page', () => {
       const row = screen.getByTestId('consent-row-scan_harnesses');
       expect(row).not.toHaveTextContent('Withdraw "look for harnesses"?');
       await waitFor(() => expect(screen.getByTestId('withdraw-scan_harnesses')).toHaveFocus());
-      expect(update).not.toHaveBeenCalled();
+      expect(withdrawn).not.toHaveBeenCalled();
     });
 
     it('withdraws on the second act and says so in the place of the row’s line', async () => {
-      const update = vi.spyOn(apiClient, 'updateMachineSetting').mockResolvedValue(APPLIED);
+      const withdrawn = vi.spyOn(apiClient, 'withdrawConsent').mockResolvedValue(undefined);
       vi.spyOn(apiClient, 'getMachineSettings')
         .mockResolvedValueOnce(settings)
         .mockResolvedValue({
@@ -792,7 +800,7 @@ describe('the forms of the settings page', () => {
 
       await fireEvent.click(screen.getByTestId('withdraw-confirm-scan_harnesses'));
 
-      await waitFor(() => expect(update).toHaveBeenCalledWith('consent:scan_harnesses', null, 4));
+      await waitFor(() => expect(withdrawn).toHaveBeenCalledWith('con-scan_harnesses'));
       // The row stays where it was, with the consent's name and the result in its line.
       await waitFor(() =>
         expect(status).toHaveTextContent('Withdrawn: you will be asked again next time.'),
@@ -807,7 +815,7 @@ describe('the forms of the settings page', () => {
     });
 
     it('says a failed withdrawal in the row and keeps the question', async () => {
-      vi.spyOn(apiClient, 'updateMachineSetting').mockRejectedValue(new ClientError('timeout'));
+      vi.spyOn(apiClient, 'withdrawConsent').mockRejectedValue(new ClientError('timeout'));
       render(SettingsView);
       await openTab('Consents');
       await fireEvent.click(await screen.findByTestId('withdraw-scan_harnesses'));
@@ -871,8 +879,8 @@ describe('the forms of the settings page', () => {
     });
 
     it('withdraws a consent once while its request is open, and shows that it runs', async () => {
-      const request = held<typeof APPLIED>();
-      const update = vi.spyOn(apiClient, 'updateMachineSetting').mockReturnValue(request.promise);
+      const request = held<void>();
+      const update = vi.spyOn(apiClient, 'withdrawConsent').mockReturnValue(request.promise);
       render(SettingsView);
       await openTab('Consents');
       await fireEvent.click(await screen.findByTestId('withdraw-scan_harnesses'));
@@ -883,7 +891,7 @@ describe('the forms of the settings page', () => {
       // The way back is closed while the withdrawal is on its way.
       expect(screen.getByTestId('withdraw-keep-scan_harnesses')).toBeDisabled();
       await fireEvent.click(confirm);
-      request.finish(APPLIED);
+      request.finish();
 
       await waitFor(() =>
         expect(screen.getByTestId('consent-row-scan_harnesses')).toHaveTextContent('Withdrawn'),
@@ -1020,8 +1028,12 @@ describe('the forms of the settings page', () => {
     });
 
     it('gives the focus back to Withdraw after a withdrawal that failed (R13)', async () => {
-      const request = open<never>();
-      vi.spyOn(apiClient, 'updateMachineSetting').mockReturnValue(request.promise);
+      let refuse: (cause: unknown) => void = () => {};
+      vi.spyOn(apiClient, 'withdrawConsent').mockReturnValue(
+        new Promise<void>((_resolve, reject) => {
+          refuse = reject;
+        }),
+      );
       render(SettingsView);
       await openTab('Consents');
       await fireEvent.click(await screen.findByTestId('withdraw-scan_harnesses'));
@@ -1031,18 +1043,14 @@ describe('the forms of the settings page', () => {
       await waitFor(() => expect(confirm).toHaveAttribute('aria-busy', 'true'));
       confirm.blur();
 
-      request.finish({ applied: false, conflict: false, revision: 4 } as never);
+      refuse(new Error('target_not_found'));
 
       await waitFor(() => expect(confirm).not.toHaveAttribute('aria-busy'));
       await waitFor(() => expect(confirm).toHaveFocus());
     });
 
     it('says that a consent was not withdrawn when the runtime did not apply it (R15)', async () => {
-      vi.spyOn(apiClient, 'updateMachineSetting').mockResolvedValue({
-        applied: false,
-        conflict: false,
-        revision: 4,
-      });
+      vi.spyOn(apiClient, 'withdrawConsent').mockRejectedValue(new Error('target_not_found'));
       render(SettingsView);
       await openTab('Consents');
       await fireEvent.click(await screen.findByTestId('withdraw-scan_harnesses'));

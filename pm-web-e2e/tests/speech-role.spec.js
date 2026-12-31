@@ -46,7 +46,7 @@ test.describe('The speech role (PM-WF-24)', () => {
     await startAsAskedBrowser(page);
     await page.goto('/pair#code=KXQB-MRTN');
     await expect(page.locator('.app-header__machine')).toContainText('Machine:');
-    const moved = await request.post(`${MOCK_RUNTIME_URL}/mock/goto/roles.reconfigure`);
+    const moved = await request.post(`${MOCK_RUNTIME_URL}/mock/goto/roles.review@later`);
     expect(moved.ok()).toBeTruthy();
   });
 
@@ -81,7 +81,11 @@ test.describe('The speech role (PM-WF-24)', () => {
     await page.getByTestId('speech-method-browser-check').check();
     await page.getByTestId('speech-method-local-check').check();
     await page.getByTestId('speech-model-file').fill('~/models/ggml-small.bin');
-    await expectNoA11yFindings(page, 'the methods of the speech role', '[data-testid="speech-screen"]');
+    await expectNoA11yFindings(
+      page,
+      'the methods of the speech role',
+      '[data-testid="speech-screen"]',
+    );
     await page.getByRole('button', { name: 'Allow 2 methods' }).click();
 
     // One consent per chosen method, in turn, each with its own answer.

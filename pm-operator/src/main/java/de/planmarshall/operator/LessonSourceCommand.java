@@ -144,7 +144,7 @@ public final class LessonSourceCommand implements Callable<Integer> {
 
     @Command(name = "check", description = "Verifies a lesson's premise against the repository.")
     @OperatorVerb
-    static final class CheckCommand implements Callable<Integer> {
+    static final class CheckCommand implements Callable<Integer>, ChecksItsLine {
 
         @Spec
         CommandSpec spec = CommandSpec.create();
@@ -163,12 +163,15 @@ public final class LessonSourceCommand implements Callable<Integer> {
         }
 
         @Override
+        public void refuseTheLine() {
+            refuseBlankLesson(context, spec, lesson);
+        }
+
+        @Override
         public Integer call() throws IOException {
+            refuseTheLine();
             var out = spec.commandLine().getOut();
             var locale = context.clientEnvironment().locale();
-            if (lesson.isBlank()) {
-                throw Usage.refuse(spec, locale, "lesson_source.action.lesson_required", Map.of());
-            }
             var projectId = projectOf(context, spec, projectOption);
             if (projectId == null) {
                 return 1;
@@ -176,6 +179,18 @@ public final class LessonSourceCommand implements Callable<Integer> {
             var check = checkPremise(context, projectId, lesson);
             printCheck(out, locale, check);
             return check.holds() ? 0 : 1;
+        }
+    }
+
+    /**
+     * @param context the operator context
+     * @param spec    the verb
+     * @param lesson  the lesson the line names
+     * @throws picocli.CommandLine.ParameterException the usage error of a blank id, which names no lesson
+     */
+    private static void refuseBlankLesson(OperatorContext context, CommandSpec spec, String lesson) {
+        if (lesson.isBlank()) {
+            throw Usage.refuse(spec, context.locale(), "lesson_source.action.lesson_required", Map.of());
         }
     }
 
@@ -199,7 +214,7 @@ public final class LessonSourceCommand implements Callable<Integer> {
      */
     @Command(name = "release", description = "Prints a lesson as the issue you file on the tracker of plan-marshall.")
     @OperatorVerb
-    static final class ReleaseCommand implements Callable<Integer> {
+    static final class ReleaseCommand implements Callable<Integer>, ChecksItsLine {
 
         @Spec
         CommandSpec spec = CommandSpec.create();
@@ -218,7 +233,13 @@ public final class LessonSourceCommand implements Callable<Integer> {
         }
 
         @Override
+        public void refuseTheLine() {
+            refuseBlankLesson(context, spec, lesson);
+        }
+
+        @Override
         public Integer call() throws IOException {
+            refuseTheLine();
             context.gate().verify();
             var projectId = projectOf(context, spec, projectOption);
             if (projectId == null) {

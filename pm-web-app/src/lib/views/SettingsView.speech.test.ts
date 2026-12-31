@@ -13,6 +13,7 @@ import { loadMessages } from '../../test/catalogue-fixture';
  */
 
 const consent = (kind: string) => ({
+  consent_id: `con-${kind}`,
   kind,
   status: 'remembered',
   remember: true,
@@ -102,9 +103,7 @@ describe('the speech role in the machine settings', () => {
     vi.spyOn(apiClient, 'getMachineSpeech')
       .mockResolvedValueOnce(bothInUse)
       .mockResolvedValue(browserWithdrawn);
-    const withdrawSpy = vi
-      .spyOn(apiClient, 'updateMachineSetting')
-      .mockResolvedValue({ applied: true, conflict: false, revision: 5 });
+    const withdrawSpy = vi.spyOn(apiClient, 'withdrawConsent').mockResolvedValue(undefined);
     render(SettingsView);
     await waitFor(() =>
       expect(screen.getByTestId('settings-speech-line')).toHaveTextContent('browser, local model'),
@@ -114,9 +113,7 @@ describe('the speech role in the machine settings', () => {
     await fireEvent.click(await screen.findByTestId('withdraw-transcribe_browser'));
     // The question in place: withdrawing is its second act.
     await fireEvent.click(screen.getByTestId('withdraw-confirm-transcribe_browser'));
-    await waitFor(() =>
-      expect(withdrawSpy).toHaveBeenCalledWith('consent:transcribe_browser', null, 4),
-    );
+    await waitFor(() => expect(withdrawSpy).toHaveBeenCalledWith('con-transcribe_browser'));
     await fireEvent.click(screen.getByRole('tab', { name: 'Setup' }));
 
     await waitFor(() =>

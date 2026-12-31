@@ -368,3 +368,142 @@ describe('HarnessChoice monograms', () => {
     expect(getByTestId('harness-check')).toHaveTextContent('Check 1 harness, OpenCode the default');
   });
 });
+
+describe('HarnessChoice in a later run', () => {
+  /**
+   * @param rows the rows of the state
+   * @param over further props
+   * @returns the rendered choice of a later run, with the English catalogue
+   */
+  function later(rows: ReturnType<typeof harness>[], over: Record<string, unknown> = {}) {
+    currentLocale.set('en');
+    messagesStore.set(loadMessages('en'));
+    return render(HarnessChoice, { props: { harnesses: rows, laterRun: true, ...over } });
+  }
+
+  const enrolledRows = [
+    harness({ enrolled: true, default: true }),
+    harness({ harness_id: 'opencode', name: 'OpenCode', enrolled: true }),
+    harness({ harness_id: 'codex', name: 'Codex', enrolled: false }),
+  ];
+
+  it('ticks the enrolled harnesses and leaves one found since unticked, named as new', () => {
+    const { getByTestId } = later(enrolledRows);
+
+    expect((getByTestId('harness-toggle-claude') as HTMLInputElement).checked).toBe(true);
+    expect((getByTestId('harness-toggle-opencode') as HTMLInputElement).checked).toBe(true);
+    const codex = getByTestId('harness-toggle-codex') as HTMLInputElement;
+    expect(codex.checked).toBe(false);
+    expect(codex.disabled).toBe(false);
+    expect(getByTestId('harness-new-codex').textContent?.trim()).toBe('new since the last run');
+  });
+
+  it('sends only the enrolled harnesses while the new one stays unticked, and adds it once ticked', async () => {
+    const sent: { chosen: string[]; defaultId: string }[] = [];
+    const { getByTestId } = later(enrolledRows, {
+      onCheck: (chosen: string[], defaultId: string) => sent.push({ chosen, defaultId }),
+    });
+
+    await fireEvent.click(getByTestId('harness-check'));
+    await fireEvent.click(getByTestId('harness-toggle-codex'));
+    await fireEvent.click(getByTestId('harness-check'));
+
+    expect(sent).toEqual([
+      { chosen: ['claude', 'opencode'], defaultId: 'claude' },
+      { chosen: ['claude', 'opencode', 'codex'], defaultId: 'claude' },
+    ]);
+  });
+
+  it('shows an enrolled harness that is gone as missing with its path, unticked', () => {
+    const { getByTestId, container } = later([
+      harness({ enrolled: true, default: true }),
+      harness({
+        harness_id: 'opencode',
+        name: 'OpenCode',
+        enrolled: true,
+        found: false,
+        path: '/opt/homebrew/bin/opencode',
+      }),
+    ]);
+
+    const row = container.querySelector('[data-harness="opencode"]');
+    expect(row?.textContent).toContain('/opt/homebrew/bin/opencode');
+    expect(row?.textContent).toContain('missing: not found any more');
+    expect((getByTestId('harness-toggle-opencode') as HTMLInputElement).checked).toBe(false);
+  });
+
+  it('locks the default until another harness is the default, with the reason', async () => {
+    const { getByTestId, queryByTestId } = later(enrolledRows);
+
+    const claude = getByTestId('harness-toggle-claude') as HTMLInputElement;
+    expect(claude.disabled).toBe(true);
+    expect(getByTestId('harness-locked-claude').textContent?.trim()).toBe(
+      'the default; choose another default first',
+    );
+
+    await fireEvent.click(getByTestId('harness-default-opencode'));
+
+    expect(claude.disabled).toBe(false);
+    expect(queryByTestId('harness-locked-claude')).toBeNull();
+    expect((getByTestId('harness-toggle-opencode') as HTMLInputElement).disabled).toBe(true);
+  });
+
+  it('keeps a default that is gone ticked and locked until another harness is the default', async () => {
+    const { getByTestId } = later([
+      harness({ enrolled: true, default: true, found: false, path: '~/.local/bin/claude' }),
+      harness({ harness_id: 'opencode', name: 'OpenCode', enrolled: true }),
+    ]);
+
+    const claude = getByTestId('harness-toggle-claude') as HTMLInputElement;
+    expect(claude.checked).toBe(true);
+    expect(claude.disabled).toBe(true);
+    expect(getByTestId('harness-locked-claude').textContent?.trim()).toBe(
+      'the default; choose another default first',
+    );
+
+    await fireEvent.click(getByTestId('harness-default-opencode'));
+    expect(claude.disabled).toBe(false);
+    await fireEvent.click(claude);
+    expect(claude.checked).toBe(false);
+    // Gone and given up: it is kept only once it is found again.
+    expect(claude.disabled).toBe(true);
+  });
+
+  it('locks a harness that roles use, found or missing, and offers to reassign them', async () => {
+    let reassigned = 0;
+    const { getByTestId } = later(
+      [
+        harness({ enrolled: true, default: true }),
+        harness({
+          harness_id: 'opencode',
+          name: 'OpenCode',
+          enrolled: true,
+          found: false,
+          used_by_roles: 6,
+        }),
+      ],
+      { onReassign: () => (reassigned += 1) },
+    );
+
+    const opencode = getByTestId('harness-toggle-opencode') as HTMLInputElement;
+    expect(opencode.checked).toBe(true);
+    expect(opencode.disabled).toBe(true);
+    expect(getByTestId('harness-locked-opencode').textContent).toContain(
+      'used by 6 roles; reassign them first:',
+    );
+    await fireEvent.click(getByTestId('harness-reassign-opencode'));
+    expect(reassigned).toBe(1);
+  });
+
+  it('keeps the first run as it is: every usable harness ticked and none named as new', () => {
+    currentLocale.set('en');
+    messagesStore.set(loadMessages('en'));
+    const { getByTestId, queryByTestId } = render(HarnessChoice, {
+      props: { harnesses: enrolledRows },
+    });
+
+    expect((getByTestId('harness-toggle-codex') as HTMLInputElement).checked).toBe(true);
+    expect(queryByTestId('harness-new-codex')).toBeNull();
+    expect((getByTestId('harness-toggle-claude') as HTMLInputElement).disabled).toBe(false);
+  });
+});

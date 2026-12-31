@@ -52,6 +52,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
+import de.planmarshall.api.MachineApiPaths;
 import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.http.HttpResponse;
 import de.planmarshall.api.http.UnixSocketHttpClient;
@@ -80,7 +81,9 @@ class SpeechRoleScenarioTest {
     private static final String PROVIDER_WITH_TOKEN = "openai";
     private static final String PROVIDER_WITHOUT_TOKEN = "groq";
     private static final String REVIEW = "roles.review";
-    private static final String RECONFIGURE = "roles.reconfigure";
+    private static final String RECONFIGURE = "roles.review";
+    /** The scenario's key of the roles' later run, which the mock serves as {@link #RECONFIGURE}. */
+    private static final String RECONFIGURE_STATE = "roles.review@later";
     private static final String NOT_ALLOWED = "transcription_not_allowed";
     private static final String CHOOSE = "roles.speech";
     private static final String CONSENT = "roles.speech-consent";
@@ -231,8 +234,10 @@ class SpeechRoleScenarioTest {
         void withdraw(String kind) throws IOException {
             var settings = MachineSettingsRecord.fromJson(
                     send(HttpRequest.get("/api/v1/machine/settings")).bodyText());
-            var response = send(HttpRequest.json("PUT", "/api/v1/machine/settings",
-                    "{\"key\":\"consent:" + kind + "\",\"revision\":" + settings.revision() + "}"));
+            var consent = settings.consents().stream()
+                    .filter(remembered -> remembered.kind().equals(kind)).findFirst().orElseThrow();
+            var response = send(HttpRequest.delete(
+                    MachineApiPaths.consent(Objects.requireNonNull(consent.consentId()))));
             assertEquals(200, response.status(), response.bodyText());
         }
 
@@ -893,7 +898,7 @@ class SpeechRoleScenarioTest {
         @Test
         @DisplayName("returns to the settings' roles run when the walk was opened from there")
         void shouldReturnToWhereTheWalkCameFrom() throws Exception {
-            try (var session = new Session(StandardScenarios.FULLY_ONBOARDED, RECONFIGURE)) {
+            try (var session = new Session(StandardScenarios.FULLY_ONBOARDED, RECONFIGURE_STATE)) {
                 assertEquals(CONSENT, session.choose("\"browser\"", "", "").get("state"));
                 session.answer(YES_REMEMBER);
 

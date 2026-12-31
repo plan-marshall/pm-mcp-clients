@@ -678,7 +678,7 @@ public final class EpicCommand implements Callable<Integer> {
 
     @Command(name = "add", description = "Starts an epic from its sources or adopts one.")
     @OperatorVerb
-    static final class AddCommand implements Callable<Integer> {
+    static final class AddCommand implements Callable<Integer>, ChecksItsLine {
         @Spec
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
@@ -728,7 +728,13 @@ public final class EpicCommand implements Callable<Integer> {
         }
 
         @Override
+        public void refuseTheLine() {
+            StartDialogue.refuseContradiction(context, spec, copy && move, byOthers, documents);
+        }
+
+        @Override
         public Integer call() throws IOException {
+            refuseTheLine();
             context.gate().verify();
             var answers = new StartAnswers()
                                 .withProject(common.project)

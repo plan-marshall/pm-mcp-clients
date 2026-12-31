@@ -152,8 +152,9 @@ class OperatorDialogueAndCommandRolesTest {
                             () -> assertTrue(coloured.contains("\u001b[32m✓\u001b[0m"),
                                                 "expected DONE on the check glyph: " + coloured),
                             () -> assertTrue(coloured.contains("\u001b[1m"), "expected PLACE (1m): " + coloured),
-                            () -> assertFalse(coloured.contains("\u001b[31m"),
-                                                "refusal text without a leading glyph stays default: " + coloured),
+                            () -> assertTrue(coloured.contains("\u001b[31m\u2717\u001b[0m --copy and --move exclude each other"),
+                                                "a refusal carries its mark in the danger role, its text stays default: "
+                                                                    + coloured),
                             () -> assertFalse(coloured.contains("\u001b[33m"),
                                                 "attention text without a leading glyph stays default: " + coloured),
                             () -> assertFalse(coloured.contains("\u001b[2m"), "no text is faint: " + coloured),

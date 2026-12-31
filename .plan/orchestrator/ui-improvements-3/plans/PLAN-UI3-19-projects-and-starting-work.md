@@ -107,11 +107,11 @@ The state of a project is one thing on every screen, a start shows what the plan
 - Left by PLAN-UI3-26 (2026-12-30, `landings/PLAN-UI3-26.md`; major, read at `8ee6abe3c`): after a changed title the ready step still prints the id of the title before, "← from the title" (`StartRenderer.java:166-175`), and the question for the id right after it offers the same old id as free (`StartDialogue.java:783-790`). Neither says an id the work will not have: with a changed title and no typed id the line says that the id is made from the title, as the web app's empty field does. `StartRendererTest` shows it. That the free id after a refusal is sent as the id comes with PLAN-UI3-31, deliverable 2; if this plan lands first, it does so for the terminal.
 - The follow-up of an entry (CR2-199) needs a design and a member nobody serves: named in the landing, not built.
 - The word the client chooses for a release with `--force` names the pending landings and asks (CR2-164).
-- Left by PLAN-UI3-11 (2026-12-30, `landings/PLAN-UI3-11.md`): the terminal prints no line after `decomposition.committed`, though the design shows one (`18-starting.adoc:420`, `start.decomposition.then`): it prints it, and names only plans that can start (PLAN-UI3-26 corrects the same line in the web app). The German words of a project are "eintragen", "austragen" and "abgeben": the packs `operator`, `overview`, `system` and `workspace` still say "registrieren", and three tests of the cleanup expect it. The German `project.explorer.empty` still names "+ add".
+- Left by PLAN-UI3-11 (2026-12-30, `landings/PLAN-UI3-11.md`): the terminal prints no line after `decomposition.committed`, though the design shows one (`18-starting.adoc:420`, `start.decomposition.then`): it prints it, and names only plans that can start (PLAN-UI3-26 corrects the same line in the web app). Whether a dependency has shipped needs no new member: the epic's rows carry the status of the plans a dependency names. The German words of a project are "eintragen", "austragen" and "abgeben": the packs `operator`, `overview`, `system` and `workspace` still say "registrieren", and three tests of the cleanup expect it. The German `project.explorer.empty` still names "+ add".
 
 ## Standing Constraints
 
-- **Runner (the operator, 2026-12-30):** the runbook lane, `/plan-marshall:runbook-lane`; its contract governs setup, builds, gates, reviews, merge and landing. It does not say two things, so they stand here:
+- **Runner (the operator, 2026-12-30):** the runbook lane, `/plan-marshall-runbook-lane`; its contract governs setup, builds, gates, reviews, merge and landing. It does not say two things, so they stand here:
   - **More than one pull request.** Where this spec names several, or the count passes the limit below, each part is a pull request of its own that builds alone and passes every gate before it merges. The next one is a new branch from the `origin/main` that holds the one before, in the same worktree. The landing message is filed once, after the last part, and names every pull request. How to cut: `.claude/skills/land-spec/SKILL.md`, _Setup_, the passage on the limit of files.
   - **The browser suite.** Where `pm-web-app` or `pm-web-e2e` changed, `verify -Pe2e -pl pm-web-e2e -am` is a gate too, with the ports of this spec as goals (`-Dpm.mock.webPort=… -Dpm.web.port=…`): the build server drops environment variables.
 - **At most 90 changed files** in a pull request; the estimate is 60, and about 60 with deliverable 6. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
@@ -181,7 +181,7 @@ The unit test beside each named part belongs to it. New files are named in the d
 ## Hand-Off Command
 
 ```text
-/plan-marshall:runbook-lane plan=.plan/orchestrator/ui-improvements-3/plans/PLAN-UI3-19-projects-and-starting-work.md
+/plan-marshall-runbook-lane plan=.plan/orchestrator/ui-improvements-3/plans/PLAN-UI3-19-projects-and-starting-work.md
 ```
 
 ## Write-Boundary

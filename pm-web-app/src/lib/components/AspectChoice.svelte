@@ -70,6 +70,11 @@
    * first run names none, and every available provider is proposed.
    */
   export let chosen: readonly string[] | undefined = undefined;
+  /**
+   * Whether the state has a way to an OS store that is not available now (`os_unavailable`). A
+   * later run has none, so such a store is not offered there: its act would record nothing.
+   */
+  export let unavailableOffered = true;
   export let busy = false;
   /** Why the act cannot be sent: the state offers no link for it. The act is then disabled with this reason. */
   export let notOffered: string | undefined = undefined;
@@ -97,7 +102,7 @@
   let prevProviders: readonly ProviderRow[] = providers;
   let selectedStore = pickDefaultStore(stores);
   let selectedProviders = providers
-    .filter((p) => p.available && (chosen === undefined || chosen.includes(p.provider)))
+    .filter((p) => (chosen === undefined ? p.available : chosen.includes(p.provider)))
     .map((p) => p.provider);
   // The edits a refreshed proposal dropped because the row they belonged to is gone; the screen
   // says so rather than losing them silently.
@@ -163,13 +168,16 @@
           !selectedProviders.includes(p.provider),
       );
       droppedProviders = untickedGone.map((p) => p.name);
-      const present = new Set(providers.filter((p) => p.available).map((p) => p.provider));
-      const previouslyAvailable = new Set(
-        previous.filter((p) => p.available).map((p) => p.provider),
+      // One in use stays a choice though its check fails: it is kept until the operator unticks it.
+      const present = new Set(providers.filter(providerChoosable).map((p) => p.provider));
+      // The rows that could be ticked before, by the same rule: one the operator could untick is
+      // not proposed again because its check passes now.
+      const previouslyChoosable = new Set(
+        previous.filter(providerChoosable).map((p) => p.provider),
       );
       const kept = selectedProviders.filter((id) => present.has(id));
       const added = providers
-        .filter((p) => p.available && !previouslyAvailable.has(p.provider))
+        .filter((p) => p.available && !previouslyChoosable.has(p.provider))
         // A later run proposes what the machine uses, and nothing it does not use.
         .filter((p) => chosen === undefined || chosen.includes(p.provider))
         .map((p) => p.provider)
@@ -198,7 +206,19 @@
    * @returns whether the row can be chosen at all
    */
   function selectable(store: StoreRow): boolean {
-    return store.available || store.kind === 'os';
+    return store.available || (store.kind === 'os' && unavailableOffered);
+  }
+
+  /**
+   * A provider that is not available cannot be taken into use. One the machine uses now stays a
+   * choice though it is not available: it is kept until the operator takes it out, never dropped
+   * because a check failed.
+   *
+   * @param provider the provider row
+   * @returns whether the row's box can be changed
+   */
+  function providerChoosable(provider: ProviderRow): boolean {
+    return provider.available || (chosen?.includes(provider.provider) ?? false);
   }
 
   function toggleProvider(id: string): void {
@@ -320,7 +340,7 @@
           <input
             type="checkbox"
             checked={selectedProviders.includes(provider.provider)}
-            disabled={!provider.available}
+            disabled={!providerChoosable(provider)}
             aria-label={provider.name}
             onchange={() => toggleProvider(provider.provider)}
             data-testid={`provider-toggle-${provider.provider}`}
