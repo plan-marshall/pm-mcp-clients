@@ -765,8 +765,8 @@ public final class WebCommand implements Callable<Integer> {
 
         /**
          * Prints the devices in columns as wide as their longest cell. Where a row does not fit the
-         * terminal, the pairing and the last use of every row hang whole on a line below the label,
-         * so a row never breaks inside a date or an age ({@code 08-transcripts-later.adoc#t-devices}).
+         * terminal, the pairing and the last use of every row hang whole on a line below the label, and
+         * where that line does not fit either, on a line each, so a row never breaks inside a date or an age ({@code 08-transcripts-later.adoc#t-devices}).
          */
         private static void printDevices(PrintWriter out, List<?> list, String locale, Clock clock) {
             var rows = new ArrayList<DeviceRow>();
@@ -795,14 +795,25 @@ public final class WebCommand implements Callable<Integer> {
             // Below the label: behind the indentation, the number and its bracket.
             var below = " ".repeat(AsciiOutput.cells(out, MessageCatalogue.format(locale, ROW_PLAIN,
                                 Map.of(INDEX, " ".repeat(indexWidth), LABEL, "", "id", "")).stripTrailing()) + 1);
+            boolean apart = hanging && rows.stream().filter(row -> row.paired() != null)
+                                .anyMatch(row -> AsciiOutput.cells(out, below + when(out, row, pairedWidth)) > columns);
             for (int index = 0; index < rows.size(); index++) {
                 var row = rows.get(index);
                 if (!hanging || row.paired() == null) {
                     out.println(whole.get(index));
                 } else {
                     out.println(heads.get(index));
-                    out.println(below + when(out, row, pairedWidth));
+                    printBelow(out, row, below, apart, pairedWidth);
                 }
+            }
+        }
+
+        private static void printBelow(PrintWriter out, DeviceRow row, String below, boolean apart, int pairedWidth) {
+            if (apart) {
+                out.println(below + row.paired());
+                out.println(below + row.used());
+            } else {
+                out.println(below + when(out, row, pairedWidth));
             }
         }
 
