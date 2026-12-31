@@ -1057,9 +1057,11 @@ describe('ProcessDesigner intake, draft, frontmatter, and placing', () => {
     await fireEvent.click(await screen.findByTestId('preview-button'));
 
     const preview = screen.getByTestId('composed-preview');
-    expect(preview).toHaveTextContent('If a plan started now in PM MCP Clients');
+    await waitFor(() =>
+      expect(preview).toHaveTextContent('If a plan started now in PM MCP Clients'),
+    );
 
-    const rail = within(preview).getByTestId('flow-rail');
+    const rail = await within(preview).findByTestId('flow-rail');
     expect(rail).toBeInTheDocument();
     const init = within(preview).getByTestId('preview-node-phase-1-init');
     expect(init).toHaveTextContent('phase-1-init');
@@ -1076,7 +1078,7 @@ describe('ProcessDesigner intake, draft, frontmatter, and placing', () => {
     expect(leftOut).not.toHaveTextContent('other_lane');
   });
 
-  it('names the scope of the composed process in words at machine scope', async () => {
+  it('names a project of the composed process at machine scope, never the scope id', async () => {
     vi.spyOn(apiClient, 'validateWorkflow').mockResolvedValue({
       ...validResult,
       composed: {
@@ -1090,9 +1092,12 @@ describe('ProcessDesigner intake, draft, frontmatter, and placing', () => {
     await fireEvent.click(await screen.findByTestId('validation-toggle'));
     await fireEvent.click(await screen.findByTestId('preview-button'));
 
-    expect(screen.getByTestId('composed-preview')).toHaveTextContent(
-      "If a plan started now in this machine's projects",
-    );
+    // The composition of a machine-scope unit is shown per project (WR2-257): the band reads the
+    // first enrolled project's and names it.
+    const preview = screen.getByTestId('composed-preview');
+    expect(preview).toHaveTextContent('If a plan started now in pm-mcp-clients');
+    expect(preview).not.toHaveTextContent('If a plan started now in machine');
+    expect(preview).not.toHaveTextContent("this machine's projects");
   });
 
   it('jumps to a validation finding when it is clicked', async () => {
@@ -1170,7 +1175,9 @@ describe('ProcessDesigner intake, draft, frontmatter, and placing', () => {
         expect.objectContaining({ unit_name: 'phase-6-finalize' }),
       ),
     );
-    expect(await screen.findByTestId('designer-place-done')).toHaveTextContent('Placed:');
+    expect(await screen.findByTestId('designer-place-done')).toHaveTextContent(
+      'Placed on this machine:',
+    );
   });
 
   it('compares again when the unit changed while placing', async () => {
@@ -1286,7 +1293,7 @@ describe('ProcessDesigner intake, draft, frontmatter, and placing', () => {
     // The result names the display name and the modification date of what was placed, never the
     // runtime's release.
     const today = new Date().toISOString().slice(0, 10);
-    expect(done).toHaveTextContent(`Placed: Finalize by Oliver Wolff, ${today} · sha256:placed`);
+    expect(done).toHaveTextContent(`Placed in pm-mcp-clients: Finalize by Oliver Wolff, ${today} · sha256:placed`);
   });
 
   it('names the author the placed text carries when the answer names none', async () => {
@@ -1378,7 +1385,9 @@ describe('ProcessDesigner intake, draft, frontmatter, and placing', () => {
     await fireEvent.click(await screen.findByTestId('place-confirm'));
     await fireEvent.click(await screen.findByTestId('place-retry'));
 
-    expect(await screen.findByTestId('designer-place-done')).toHaveTextContent('Placed:');
+    expect(await screen.findByTestId('designer-place-done')).toHaveTextContent(
+      'Placed on this machine:',
+    );
     expect(placeSpy).toHaveBeenCalledTimes(2);
   });
 
@@ -1400,7 +1409,7 @@ describe('ProcessDesigner intake, draft, frontmatter, and placing', () => {
 
     // Close the placement dialog, reopen for a project target whose comparison fails
     await fireEvent.click(screen.getByRole('button', { name: 'Close' }));
-    vi.spyOn(apiClient, 'getWorkflows').mockRejectedValueOnce(new Error('network_offline'));
+    vi.spyOn(apiClient, 'getWorkflows').mockRejectedValue(new Error('network_offline'));
     await openPlacement();
     await fireEvent.click(screen.getByRole('radio', { name: /pm-mcp-clients/i }));
     await fireEvent.click(screen.getByTestId('place-compare'));
@@ -1564,7 +1573,9 @@ describe('ProcessDesigner intake, draft, frontmatter, and placing', () => {
     expect(screen.getByTestId('composed-preview')).toHaveTextContent(
       'If a plan started now in pm-mcp-clients',
     );
-    await fireEvent.click(screen.getByTestId('preview-close'));
+    // One band, one Close: the act that showed the process hides it again (WR2-258).
+    expect(screen.queryByTestId('preview-close')).toBeNull();
+    await fireEvent.click(screen.getByTestId('preview-button'));
     expect(screen.queryByTestId('composed-preview')).not.toBeInTheDocument();
   });
 
@@ -1710,12 +1721,14 @@ describe('ProcessDesigner intake, draft, frontmatter, and placing', () => {
   });
 
   it.each(['frontmatter-type', 'frontmatter-entries', 'frontmatter-exits'])(
-    'keeps %s read only while the open unit replaces an installed one',
+    'shows %s as text, not as a field, while the open unit replaces an installed one',
     async (field) => {
       render(ProcessDesigner);
       await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
 
-      expect(screen.getByTestId(field)).toHaveAttribute('readonly');
+      // What cannot be changed does not look like a field (WR2-248).
+      expect(screen.getByTestId(field).tagName).toBe('DD');
+      expect(screen.getByTestId('frontmatter-kept')).toBeInTheDocument();
     },
   );
 
@@ -2543,7 +2556,8 @@ describe('ProcessDesigner: the dialogs, the removal and the intake (PLAN-178 D2)
       render(ProcessDesigner);
       await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
 
-      workflows.mockRejectedValueOnce(new ClientError('timeout'));
+      // The target's units are read for the line of what is in force there, then for the comparison.
+      workflows.mockRejectedValue(new ClientError('timeout'));
       await openPlacement();
       const dialog = screen.getByTestId('place-dialog');
       await fireEvent.click(within(dialog).getAllByRole('radio')[1]);
@@ -2572,7 +2586,9 @@ describe('ProcessDesigner: the dialogs, the removal and the intake (PLAN-178 D2)
     const dialog = await screen.findByTestId('confirm-dialog');
     expect(dialog).toHaveTextContent(/Remove .* of phase-6-finalize\?/);
     // The unit's only copy is the project's: nothing below it holds the unit.
-    expect(dialog).toHaveTextContent('No copy is in force afterwards.');
+    expect(dialog).toHaveTextContent(
+      'This unit is then gone from this machine; a process that calls it does not validate.',
+    );
     expect(removeSpy).not.toHaveBeenCalled();
 
     await fireEvent.click(screen.getByTestId('confirm-dialog-confirm'));
@@ -2836,9 +2852,11 @@ describe('ProcessDesigner: the dialogs, the removal and the intake (PLAN-178 D2)
     await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
     await fireEvent.click(screen.getByRole('radio', { name: 'Upload a file' }));
 
-    const file = screen.getByTestId('designer-file-input');
-    expect(file).toHaveAttribute('aria-describedby', 'designer-file-hint');
+    // The app's own button stands for the browser's control and carries its hint (WR2-252).
+    const choose = screen.getByTestId('designer-file-choose');
+    expect(choose.getAttribute('aria-describedby')).toContain('designer-file-hint');
     expect(document.getElementById('designer-file-hint')).toHaveTextContent('a .pmwf file');
+    expect(screen.getByTestId('designer-file-input').closest('[hidden]')).not.toBeNull();
 
     const icon = screen.getByTestId('frontmatter-icon');
     expect(icon).toHaveAttribute('id', 'designer-icon');
@@ -3479,7 +3497,8 @@ describe('ProcessDesigner: the units tab and the head (PLAN-14 D3)', () => {
       }),
     ).toBeInTheDocument();
 
-    expect(screen.queryByTestId('unit-open-phase-6-finalize')).toBeNull();
+    // A press on the row opens the unit (WR2-281); every other act stays in the menu.
+    expect(screen.getByTestId('unit-open-phase-6-finalize')).toHaveTextContent('phase-6-finalize');
     expect(screen.queryByTestId('unit-remove-phase-6-finalize')).toBeNull();
     await openUnitMenu('phase-6-finalize');
     expect(screen.getByTestId('action-unit-open-phase-6-finalize')).toBeInTheDocument();
@@ -3734,20 +3753,14 @@ describe('ProcessDesigner: the about tab (PLAN-14 D5)', () => {
 
     const entry = screen.getByTestId('frontmatter-entry-start');
     expect(entry).toHaveTextContent('start');
-    expect(within(entry).getByTestId('frontmatter-entry-description-start')).toBeInTheDocument();
-    expect(
-      (within(entry).getByTestId('frontmatter-entry-description-start') as HTMLTextAreaElement).value,
-    ).toBe('The plan starts.');
-    expect(within(entry).getByTestId('frontmatter-entry-description-start')).toHaveAccessibleName(
-      'start',
-    );
+    // The unit replaces an installed one, so its interface is kept and shown as text (WR2-248).
+    const entryDescription = within(entry).getByTestId('frontmatter-entry-description-start');
+    expect(entryDescription).toHaveTextContent('The plan starts.');
+    expect(entryDescription.tagName).toBe('SPAN');
     const exit = screen.getByTestId('frontmatter-exit-merged');
     expect(exit).toHaveTextContent('merged');
-    expect(
-      (within(exit).getByTestId('frontmatter-exit-description-merged') as HTMLTextAreaElement).value,
-    ).toBe('The change merged.');
-    expect(within(exit).getByTestId('frontmatter-exit-description-merged')).toHaveAccessibleName(
-      'merged',
+    expect(within(exit).getByTestId('frontmatter-exit-description-merged')).toHaveTextContent(
+      'The change merged.',
     );
     expect(screen.getByTestId('frontmatter-written-at')).toHaveTextContent(
       'Changed in the text, lines 2–13.',
@@ -3757,6 +3770,12 @@ describe('ProcessDesigner: the about tab (PLAN-14 D5)', () => {
   it('renders duplicate interface ids without crashing and keeps the rows distinct', async () => {
     render(ProcessDesigner);
     await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(describedText));
+    // A unit that replaces none chooses its own interface; one that replaces keeps it as text.
+    await fireEvent.click(screen.getByRole('radio', { name: 'Paste text' }));
+    await fireEvent.input(screen.getByTestId('designer-paste'), {
+      target: { value: describedText.replace('phase-6-finalize', 'loose-unit') },
+    });
+    await fireEvent.click(screen.getByTestId('designer-paste-open'));
     await openAboutTab();
     await fireEvent.input(screen.getByTestId('frontmatter-entries'), {
       target: { value: 'start, start' },
@@ -4128,6 +4147,9 @@ describe('ProcessDesigner: quiet validation, the band, the gutter, placing and t
       );
     render(ProcessDesigner);
     await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
+    // The read of the structure when the unit opens is not one of the two requests compared here.
+    resolvers.length = 0;
+    validateSpy.mockClear();
     vi.useFakeTimers();
     const editor = screen.getByTestId('workflow-text') as HTMLTextAreaElement;
 
@@ -4343,6 +4365,8 @@ describe('ProcessDesigner: quiet validation, the band, the gutter, placing and t
   it('validates against the target on Compare and returns to the editor with a finding', async () => {
     const validateSpy = vi
       .spyOn(apiClient, 'validateWorkflow')
+      // The read of the structure when the unit opens, then the explicit Validate.
+      .mockResolvedValueOnce(validResult)
       .mockResolvedValueOnce(validResult)
       .mockResolvedValueOnce({
         valid: false,
@@ -4468,7 +4492,8 @@ describe('ProcessDesigner: quiet validation, the band, the gutter, placing and t
     let calls = 0;
     vi.spyOn(apiClient, 'validateWorkflow').mockImplementation(() => {
       calls += 1;
-      if (calls === 1) return Promise.resolve(validResult);
+      // The read of the structure when the unit opens, then the explicit Validate.
+      if (calls <= 2) return Promise.resolve(validResult);
       return new Promise<WorkflowValidationResult>((resolve) => {
         resolveCompare = resolve;
       });
@@ -4481,7 +4506,7 @@ describe('ProcessDesigner: quiet validation, the band, the gutter, placing and t
     );
     await fireEvent.click(screen.getByTestId('place-button'));
     await fireEvent.click(screen.getByTestId('place-compare'));
-    await waitFor(() => expect(calls).toBe(2));
+    await waitFor(() => expect(calls).toBe(3));
     await fireEvent.input(screen.getByTestId('workflow-text'), {
       target: { value: `${finalizeText}state changed\n` },
     });
@@ -4612,7 +4637,9 @@ describe('ProcessDesigner: quiet validation, the band, the gutter, placing and t
       expect(screen.getByTestId('flow-rail')).toBeInTheDocument();
 
       await fireEvent.click(screen.getByRole('tab', { name: 'About' }));
-      expect(screen.getByTestId('frontmatter-name')).toHaveAttribute('readonly');
+      // Nothing can be edited on the phone, so nothing there looks like a field (WR2-248).
+      expect(screen.getByTestId('frontmatter-name').tagName).toBe('DD');
+      expect(screen.getByTestId('frontmatter-name')).toHaveTextContent('Finalize');
       expect(screen.queryByTestId('frontmatter-add')).toBeNull();
     } finally {
       window.matchMedia = original;

@@ -130,6 +130,22 @@ describe('WorkflowValidationResults component', () => {
     expect(document.activeElement).toBe(screen.getByTestId('validation-toggle'));
   });
 
+  it('reports the closing of the band from Details and from Close alike, never the opening', async () => {
+    const onClose = vi.fn();
+    render(WorkflowValidationResults, { props: { result: validResult, onClose } });
+    const details = screen.getByTestId('validation-toggle');
+
+    await fireEvent.click(details);
+    expect(onClose).not.toHaveBeenCalled();
+    await fireEvent.click(details);
+    expect(details).toHaveAttribute('aria-expanded', 'false');
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    await fireEvent.click(details);
+    await fireEvent.click(screen.getByTestId('validation-close'));
+    expect(onClose).toHaveBeenCalledTimes(2);
+  });
+
   it('names this machine\u2019s projects as the scope of the fourth stage when no project is chosen', () => {
     const withComposition: WorkflowValidationResult = {
       ...result,

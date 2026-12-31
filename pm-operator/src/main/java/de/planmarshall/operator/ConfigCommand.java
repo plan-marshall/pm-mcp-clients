@@ -2201,7 +2201,8 @@ public final class ConfigCommand implements Callable<Integer> {
                 throw new OperatorRefusedException(CONFIG_VERB, response);
             }
             withdrawn = true;
-            out.println(MessageCatalogue.format(locale, "operator.consents.withdrawn", Map.of(COUNT, 1)));
+            out.println(OperatorStyle.done(MessageCatalogue.format(locale, "operator.consents.withdrawn", Map.of(COUNT, 1)),
+                                OperatorStyle.of(context)));
             out.flush();
             return 0;
         }
@@ -2479,7 +2480,8 @@ public final class ConfigCommand implements Callable<Integer> {
                 }
             }
             if (response.status() == 200 || response.status() == 204) {
-                out.println(MessageCatalogue.format(locale, "onboard.settings.documents.done", Map.of("mode", value)));
+                out.println(OperatorStyle.done(MessageCatalogue.format(locale, "onboard.settings.documents.done",
+                                    Map.of("mode", value)), OperatorStyle.of(context)));
                 out.flush();
                 return 0;
             }

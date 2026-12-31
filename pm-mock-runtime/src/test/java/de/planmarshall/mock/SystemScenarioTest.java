@@ -47,7 +47,9 @@ import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.onboarding.ConsentKind;
 import de.planmarshall.api.onboarding.ConsentRecord;
 import de.planmarshall.api.onboarding.MachineSettingsRecord;
+import de.planmarshall.api.onboarding.MachineSettingsUpdateRequest;
 import de.planmarshall.api.report.ReportsPage;
+import de.planmarshall.api.system.CleanupDurations;
 import de.planmarshall.api.system.CleanupJob;
 import de.planmarshall.api.system.CleanupJobState;
 import de.planmarshall.api.system.RuntimeLifecycleState;
@@ -90,6 +92,11 @@ class SystemScenarioTest {
 
             assertNotNull(snapshot.jobs());
             assertEquals(3, JsonTree.integer(snapshot.jobs(), "locks_held"));
+            // Each lock names what holds it. Only this mock serves the list, for the web app.
+            var locks = (List<?>) snapshot.jobs().get("locks");
+            assertEquals(3, locks.size());
+            assertEquals(Map.of("kind", "plan", "title", "fix-relay", "project", "pm-mcp-clients", "since", "today 13:58"),
+                    locks.getFirst());
 
             assertEquals(3, snapshot.models().size());
             var opus = snapshot.models().get(0);
@@ -355,7 +362,29 @@ class SystemScenarioTest {
     }
 
     @Test
-    @DisplayName("manages cleanup job: get open job, postpone, ignore, delete, and kept items")
+    @DisplayName("lists the kept items with their project and lets go of those a request leaves out")
+    void shouldManageTheKeptItems() throws Exception {
+        try (var runtime = MockRuntime.start(StandardScenarios.SYSTEM)) {
+            var client = new UnixSocketHttpClient(runtime.socketPath());
+            var auth = "Bearer " + runtime.token();
+
+            var resKept = client.send(HttpRequest.get("/api/v1/system/cleanup/kept").withHeader("Authorization", auth));
+            assertEquals(200, resKept.status());
+            var keptList = JsonTree.asArray(JsonTree.parse(resKept.bodyText()));
+            assertEquals(4, keptList.size());
+            // A kept item of a project names it (a member of the mock only).
+            assertEquals("pm-mcp-core", JsonTree.asObject(keptList.get(0)).get("project_id"));
+
+            var putKeptBody = JsonTree.write(Map.of("item_ids", List.of("token-usage", "relay-auth")));
+            var resPutKept = client.send(HttpRequest.put("/api/v1/system/cleanup/kept").withHeader("Authorization", auth).withBody(putKeptBody));
+            assertEquals(200, resPutKept.status());
+            var putKeptList = JsonTree.asArray(JsonTree.parse(resPutKept.bodyText()));
+            assertEquals(2, putKeptList.size());
+        }
+    }
+
+    @Test
+    @DisplayName("manages cleanup job: get open job, postpone, ignore and delete")
     void shouldManageCleanupJob() throws Exception {
         try (var runtime = MockRuntime.start(StandardScenarios.SYSTEM)) {
             var client = new UnixSocketHttpClient(runtime.socketPath());
@@ -368,27 +397,19 @@ class SystemScenarioTest {
             assertEquals("cln-0012", job.jobId());
             assertEquals(CleanupJobState.OPEN, job.state());
             assertEquals(3, job.projectItems().size());
+            // The resource carries the durations in force and the residue beside the open job.
+            var jobMap = JsonTree.asObject(JsonTree.parse(resJob.bodyText()));
+            assertNotNull(jobMap.get("durations"));
+            assertNotNull(jobMap.get("residue"));
 
-            // 2. Kept items list and update
-            var resKept = client.send(HttpRequest.get("/api/v1/system/cleanup/kept").withHeader("Authorization", auth));
-            assertEquals(200, resKept.status());
-            var keptList = JsonTree.asArray(JsonTree.parse(resKept.bodyText()));
-            assertEquals(4, keptList.size());
-
-            var putKeptBody = JsonTree.write(Map.of("item_ids", List.of("token-usage", "relay-auth")));
-            var resPutKept = client.send(HttpRequest.put("/api/v1/system/cleanup/kept").withHeader("Authorization", auth).withBody(putKeptBody));
-            assertEquals(200, resPutKept.status());
-            var putKeptList = JsonTree.asArray(JsonTree.parse(resPutKept.bodyText()));
-            assertEquals(2, putKeptList.size());
-
-            // 3. Remind cleanup job
+            // 2. Remind cleanup job
             var resRemind = client.send(HttpRequest.post("/api/v1/system/cleanup/cln-0012/remind").withHeader("Authorization", auth));
             assertEquals(200, resRemind.status());
             var remindMap = JsonTree.asObject(JsonTree.parse(resRemind.bodyText()));
             assertEquals("postponed", remindMap.get("status"));
             assertEquals(3, JsonTree.integer(remindMap, "remind_after_days"));
 
-            // 4. Ignore cleanup job after reset
+            // 3. Ignore cleanup job after reset
             runtime.engine().reset();
             var resIgnore = client.send(HttpRequest.post("/api/v1/system/cleanup/cln-0012/ignore").withHeader("Authorization", auth));
             assertEquals(200, resIgnore.status());
@@ -396,7 +417,7 @@ class SystemScenarioTest {
             assertEquals("done", ignoreMap.get("status"));
             assertEquals("ignore", ignoreMap.get("decision"));
 
-            // 5. Delete cleanup job after reset
+            // 4. Delete cleanup job after reset
             runtime.engine().reset();
             var deleteBody = JsonTree.write(Map.of("unchecked_ids", List.of("token-usage")));
             var resDelete = client.send(HttpRequest.post("/api/v1/system/cleanup/cln-0012/delete").withHeader("Authorization", auth).withBody(deleteBody));
@@ -477,6 +498,39 @@ class SystemScenarioTest {
     private static final String SETTINGS = "/api/v1/machine/settings";
     private static final String UPGRADE = "/api/v1/operator/runtime/upgrade";
     private static final String UPDATES_STATE = StandardScenarios.REPORTS_AND_SYSTEM + "#system.updates";
+
+    @Test
+    @DisplayName("the open cleanup job serves the durations saved in the settings, and a reminder counts by them")
+    void shouldServeTheSavedDurationsWithTheOpenJob() throws Exception {
+        try (var runtime = MockRuntime.start(StandardScenarios.SYSTEM)) {
+            var client = new UnixSocketHttpClient(runtime.socketPath());
+            var auth = "Bearer " + runtime.token();
+            var days = Generators.integers(CleanupDurations.MINIMUM_RETENTION_DAYS, 90);
+            // One more than the default, so a job that still serves the default is told apart.
+            var saved = new CleanupDurations(days.next(), days.next(), days.next(), days.next(), days.next(),
+                    CleanupDurations.DEFAULT_REMIND_DAYS + Generators.integers(1, 9).next());
+            var revision = MachineSettingsRecord.fromJson(
+                    client.send(HttpRequest.get(SETTINGS).withHeader("Authorization", auth)).bodyText()).revision();
+
+            var save = client.send(HttpRequest.json("PUT", SETTINGS,
+                    new MachineSettingsUpdateRequest("cleanup_durations", saved.toJson(), revision).toJson())
+                    .withHeader("Authorization", auth));
+            var open = JsonTree.asObject(JsonTree.parse(client.send(
+                    HttpRequest.get("/api/v1/system/cleanup").withHeader("Authorization", auth)).bodyText()));
+            var settings = MachineSettingsRecord.fromJson(
+                    client.send(HttpRequest.get(SETTINGS).withHeader("Authorization", auth)).bodyText());
+            var remind = JsonTree.asObject(JsonTree.parse(client.send(
+                    HttpRequest.post("/api/v1/system/cleanup/cln-0012/remind").withHeader("Authorization", auth))
+                    .bodyText()));
+
+            assertAll(
+                    () -> assertEquals(200, save.status(), save.bodyText()),
+                    () -> assertEquals("cln-0012", open.get("job_id")),
+                    () -> assertEquals(saved, CleanupDurations.fromMap(JsonTree.object(open, "durations"))),
+                    () -> assertEquals(saved, settings.cleanupDurations()),
+                    () -> assertEquals(saved.remindAfterDays(), JsonTree.integer(remind, "remind_after_days")));
+        }
+    }
 
     private static List<String> consentKinds(UnixSocketHttpClient client, String auth) throws IOException {
         var res = client.send(HttpRequest.get(SETTINGS).withHeader("Authorization", auth));

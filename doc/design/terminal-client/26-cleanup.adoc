@@ -25,7 +25,7 @@ What the cleanup offers, what its commands do, and what deleting leaves is link:
   cleanup --ignore                          [op]  keep everything the job lists for good
   cleanup --kept                            [op]  the items kept for good
   cleanup --release <item>... | --release --all [--yes]
-                                            [op]  give kept items back to the cleanup
+                                            [op]  let kept items go
   config cleanup [--project <project_id>|.] [--plans|--epics|--logs <days>|never]
                  [--reports|--unenrolled <days>|never] [--remind <days>]
                                             [op]  the durations; a project's own for plans, epics, logs
@@ -112,7 +112,7 @@ $
 pm › cleanup --remind
 ✓ Nothing was deleted. The same items come back 16 Oct.
 pm › cleanup --ignore
-✓ Nothing was deleted. 20 items are kept for good; cleanup --kept lists them, cleanup --release gives them back.
+✓ Nothing was deleted. 20 items are kept for good; cleanup --kept lists them, cleanup --release lets them go.
 pm ›
 ----
 
@@ -120,7 +120,7 @@ pm ›
 * `--ignore` keeps every item of the job, whatever `--exclude` names; `--exclude` belongs to `--delete` alone and is refused with the others (`operator.cleanup.exclude_delete_only`).
 
 [#t-kept]
-== Kept for Good, Released
+== Kept for Good, Let Go
 
 [source,text]
 ----
@@ -131,14 +131,14 @@ Kept for good · 4
   3)   pm-mcp-clients › 3 read reports    ignored 2 Oct · the web app (iPad)
   4) ▪ old-sandbox                        ignored 2 Oct · the web app (iPad)
 pm › cleanup --release 1 4
-✓ 2 items go back to the cleanup; due at the next check where past its duration.
+✓ 2 items are no longer kept. The next check offers those that are old enough.
 pm › cleanup --release --all
-Give all 2 kept items back to the cleanup?  y) yes   n) no   ›  y
-✓ 2 items go back to the cleanup; due at the next check where past its duration.
+Let go of all 2 kept items?  y) yes   n) no   ›  y
+✓ 2 items are no longer kept. The next check offers those that are old enough.
 pm ›
 ----
 
-* Releasing deletes nothing; it is audited with the channel `cli`. `--all` asks once, `--yes` answers it.
+* Letting kept items go (`--release`) deletes nothing; it is audited with the channel `cli`. `--all` asks once, `--yes` answers it.
 * With nothing kept: `Nothing is kept for good.`
 
 [#t-none]
@@ -194,7 +194,7 @@ Cleanup · How long should ended work be kept?
   1) Archived plans        after 60 days
   …
 Record them? [Enter]   1-6) change a duration   q) leave   ?   › ⏎
-Durations recorded: Archived plans after 60 days.
+✓ Durations recorded: Archived plans after 60 days.
 pm › config cleanup --project pm-mcp-core
 Cleanup · project pm-mcp-core · How long should its ended work be kept?
   1) Archived plans        after 90 days   own
@@ -323,12 +323,12 @@ The texts of the job, the kept list, the durations, and the residue are those of
 |✓ Es wurde nichts gelöscht. Dieselben Einträge kommen beim nächsten Durchlauf wieder.
 
 |`operator.cleanup.ignored.count`
-|✓ Nothing was deleted. {count} items are kept for good; cleanup --kept lists them, cleanup --release gives them back.
-|✓ Es wurde nichts gelöscht. {count} Einträge sind dauerhaft behalten; cleanup --kept listet sie, cleanup --release gibt sie wieder frei.
+|✓ Nothing was deleted. {count} items are kept for good; cleanup --kept lists them, cleanup --release lets them go.
+|✓ Es wurde nichts gelöscht. {count} Einträge sind dauerhaft behalten; cleanup --kept listet sie, cleanup --release lässt sie los.
 
 |`operator.cleanup.ignored.whole_job`
-|✓ Nothing was deleted. Everything the job lists is kept for good; cleanup --kept lists them, cleanup --release gives them back.
-|✓ Es wurde nichts gelöscht. Alles, was das Aufräumen listet, ist dauerhaft behalten; cleanup --kept listet es, cleanup --release gibt es wieder frei.
+|✓ Nothing was deleted. Everything the job lists is kept for good; cleanup --kept lists them, cleanup --release lets them go.
+|✓ Es wurde nichts gelöscht. Alles, was das Aufräumen listet, ist dauerhaft behalten; cleanup --kept listet es, cleanup --release lässt es los.
 
 |`operator.dialogue.label.cleanup`
 |the cleanup
@@ -355,8 +355,8 @@ The texts of the job, the kept list, the durations, and the residue are those of
 |Dauerhaft behalten {count} (cleanup --kept)
 
 |`operator.cleanup.ignored_hint`
-|cleanup --kept lists them, cleanup --release gives them back.
-|cleanup --kept listet sie, cleanup --release gibt sie wieder frei.
+|cleanup --kept lists them, cleanup --release lets them go.
+|cleanup --kept listet sie, cleanup --release lässt sie los.
 
 |`operator.cleanup.not_in_job`
 |{item} is no item of the open cleanup.

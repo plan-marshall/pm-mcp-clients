@@ -160,11 +160,11 @@ public final class CleanupCommand implements Callable<Integer>, ChecksItsLine {
     @Option(names = "--kept", description = "List items kept for good")
     boolean kept;
 
-    @Option(names = "--release", arity = "0..*", description = "Give kept items back to cleanup")
+    @Option(names = "--release", arity = "0..*", description = "Let kept items go: the next check offers them again")
     @Nullable
     List<String> release;
 
-    @Option(names = "--all", description = "Used with --release to give all kept items back")
+    @Option(names = "--all", description = "Used with --release to let every kept item go")
     boolean all;
 
     @Option(names = "--no-input", description = HelpTexts.NO_INPUT)
@@ -243,7 +243,7 @@ public final class CleanupCommand implements Callable<Integer>, ChecksItsLine {
         if (modes > 1) {
             throw Usage.refuse(spec, locale, "operator.cleanup.one_mode", Map.of());
         }
-        // --all gives every kept item back and names none; --release alone names nothing to give back.
+        // --all lets every kept item go and names none; --release alone names nothing to let go.
         var named = release != null && !release.isEmpty();
         if (all ? release == null || named : release != null && !named) {
             throw Usage.refuse(spec, locale, "operator.cleanup.all_with_release", Map.of());
@@ -1362,7 +1362,7 @@ public final class CleanupCommand implements Callable<Integer>, ChecksItsLine {
         var decided = decidedElsewhere(body);
         if (decided != null) {
             err.println(OperatorStyle.refused(MessageCatalogue.format(context.clientEnvironment().locale(),
-                                "system.cleanup.decided_elsewhere",
+                                "system.cleanup.already_decided",
                                 Map.of("who", OutputSafety.stripControlSequences(decided.who()),
                                                     "decision", decided.decision()))));
             err.flush();

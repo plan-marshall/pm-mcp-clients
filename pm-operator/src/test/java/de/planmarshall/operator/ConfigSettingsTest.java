@@ -264,7 +264,7 @@ class ConfigSettingsTest {
         assertEquals(0, code);
         assertTrue(text.contains("The consents you said not to ask again"), text);
         assertTrue(text.contains("Withdraw \"look for harnesses\"?"), text);
-        assertTrue(text.contains("1 consent withdrawn"), text);
+        assertTrue(TestText.plain(text).contains("\u2713 1 consent withdrawn"), text);
     }
 
     @Test
@@ -427,7 +427,7 @@ class ConfigSettingsTest {
         var text = out.toString();
         assertEquals(0, code);
         assertTrue(text.contains("How documents are taken into a plan"), text);
-        assertTrue(text.contains("Documents are copied into a plan; the start no longer asks."), text);
+        assertTrue(TestText.plain(text).contains("\u2713 Documents are copied into a plan; the start no longer asks."), text);
     }
 
     @Test
