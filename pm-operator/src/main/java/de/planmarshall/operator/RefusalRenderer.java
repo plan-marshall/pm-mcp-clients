@@ -450,8 +450,7 @@ public final class RefusalRenderer {
         var document = new LinkedHashMap<String, Object>();
         document.put(KEY_ERROR, errorCode(exception));
         document.put(KEY_MESSAGE, exception.message(locale));
-        out.println(JsonTree.write(document));
-        out.flush();
+        printDocument(out, document);
     }
 
     /**
@@ -479,6 +478,13 @@ public final class RefusalRenderer {
         };
     }
 
+    /** Prints the document as one line, also on the console's writer, which would break it at its width. */
+    private static void printDocument(PrintWriter out, Map<String, Object> document) {
+        var whole = AsciiOutput.unwrap(out);
+        whole.println(JsonTree.write(document));
+        whole.flush();
+    }
+
     /**
      * Renders the error document of a failed request that is no refusal of this client: the code is
      * {@code internal_fault}, the same wire word the API uses for a fault of the runtime.
@@ -490,8 +496,7 @@ public final class RefusalRenderer {
         var document = new LinkedHashMap<String, Object>();
         document.put(KEY_ERROR, "internal_fault");
         document.put(KEY_MESSAGE, message);
-        out.println(JsonTree.write(document));
-        out.flush();
+        printDocument(out, document);
     }
 
     /**
@@ -505,8 +510,7 @@ public final class RefusalRenderer {
         var document = new LinkedHashMap<String, Object>();
         document.put(KEY_ERROR, "operator_checks");
         document.put(KEY_MESSAGE, message);
-        out.println(JsonTree.write(document));
-        out.flush();
+        printDocument(out, document);
     }
 
     private static String areaText(@Nullable String locale, OperatorRefusedException.Kind kind, String part) {

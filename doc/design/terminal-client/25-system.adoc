@@ -253,7 +253,7 @@ Upgrade to 0.10.0?
 ◐ Upgrading to 0.10.0
   ✓ fetched   ✓ verified   ✓ installed beside 0.9.1, links switched
   ◐ waiting for what runs · 1 left: build of fix-relay
-  runtime upgrade --now     shortens the wait
+  runtime upgrade --now        shortens the wait
 pm [upgrading] ›
 ✓ Reconnected: pm-mcpd 0.10.0, restarted at 15:02.
 ▪ The runtime runs 0.10.0, this console 0.9.1. Leave it and open pm-operator again.

@@ -12,7 +12,6 @@ package de.planmarshall.operator;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.net.InetAddress;
-import java.net.URI;
 import java.net.URLDecoder;
 import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
@@ -715,8 +714,17 @@ public final class EntryFlow {
 
     private void tryOpenBrowser(PrintWriter out, PairingCode pairing, int port, String locale) {
         var url = pairing.url();
+        // The address is the runtime's text and goes to the program that opens the browser: only a web
+        // address is handed over, as `web open` does it.
+        var address = WebAddress.of(url);
+        if (address.isEmpty()) {
+            out.println(MessageCatalogue.format(locale, "operator.entry.no_browser",
+                                Map.of("reason", MessageCatalogue.get(locale, "operator.entry.no_web_address"))));
+            printWaysIn(out, port, pairing, locale);
+            return;
+        }
         try {
-            context.openBrowser(URI.create(url));
+            context.openBrowser(address.get());
             out.println(OperatorStyle.done(MessageCatalogue.format(locale, "operator.entry.browser_opened",
                                 Map.of("minutes", pairing.validMinutes(context.clock()))), OperatorStyle.of(context)));
             out.println(MessageCatalogue.format(locale, "operator.entry.browser_url", Map.of("url", url)));

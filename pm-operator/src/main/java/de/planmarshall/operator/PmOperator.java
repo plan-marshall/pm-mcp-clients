@@ -225,7 +225,8 @@ public final class PmOperator implements Callable<Integer> {
 
     /**
      * Refuses a line for what it shows itself, before the operator is checked and before anything is asked
-     * or sent: what {@link #refuseWrongLine} refuses, and two levels of a setting. The console calls it
+     * or sent: what {@link #refuseWrongLine} refuses, a {@code --json} a verb
+     * only hands down, and two levels of a setting. The console calls it
      * before it checks the operator for an act.
      *
      * @param context the operator context
@@ -237,7 +238,11 @@ public final class PmOperator implements Callable<Integer> {
     static @Nullable Integer refuseUsage(OperatorContext context, PrintWriter err,
                         CommandLine.ParseResult parsed, String[] args) {
         var wrongLine = refuseWrongLine(context, err, args);
-        return wrongLine != null ? wrongLine : ConfigCommand.refuseTwoLevels(context, err, parsed, args);
+        if (wrongLine != null) {
+            return wrongLine;
+        }
+        var handedDown = refuseJsonHandedDown(parsed, context, err, matchedJson(parsed, args));
+        return handedDown != null ? handedDown : ConfigCommand.refuseTwoLevels(context, err, parsed, args);
     }
 
     /**
@@ -308,7 +313,7 @@ public final class PmOperator implements Callable<Integer> {
      *         as {@link #handDownNoInput} takes it
      */
     static boolean noInput(OperatorContext context, String... args) {
-        var parsed = parsedLine(context, args);
+        var parsed = parsedLine(context, ProjectSelector.asAnswered(args));
         if (parsed == null) {
             return spelledTrue(NO_INPUT_OPTION, args);
         }
@@ -550,16 +555,24 @@ public final class PmOperator implements Callable<Integer> {
      */
     private static int executeSelected(CommandLine.ParseResult parseResult, OperatorContext context,
                         PrintWriter err, boolean machineReadable) {
-        var handingDown = machineReadable ? jsonHandedToSubcommand(parseResult) : null;
-        if (handingDown != null) {
-            RefusalRenderer.renderJson(err, context.locale(),
-                                new OperatorRefusedException(MessageCatalogue.format(context.locale(),
-                                                    "operator.json.subcommand_conflict",
-                                                    Map.of(VERB, handingDown))));
-            return CommandLine.ExitCode.USAGE;
+        var handedDown = refuseJsonHandedDown(parseResult, context, err, machineReadable);
+        if (handedDown != null) {
+            return handedDown;
         }
         handDownNoInput(parseResult);
         return new CommandLine.RunLast().execute(parseResult);
+    }
+
+    private static @Nullable Integer refuseJsonHandedDown(CommandLine.ParseResult parseResult, OperatorContext context,
+                        PrintWriter err, boolean machineReadable) {
+        var handingDown = machineReadable ? jsonHandedToSubcommand(parseResult) : null;
+        if (handingDown == null) {
+            return null;
+        }
+        RefusalRenderer.renderJson(err, context.locale(),
+                            new OperatorRefusedException(MessageCatalogue.format(context.locale(),
+                                                "operator.json.subcommand_conflict", Map.of(VERB, handingDown))));
+        return CommandLine.ExitCode.USAGE;
     }
 
     /**

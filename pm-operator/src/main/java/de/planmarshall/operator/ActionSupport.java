@@ -98,9 +98,6 @@ final class ActionSupport {
 
     static final String CANCEL = "cancel";
 
-    /** Exit code of two flags that contradict each other. */
-    static final int EXIT_USAGE = 2;
-
     /**
      * Two flags of one verb that contradict each other when given together.
      *
@@ -127,7 +124,7 @@ final class ActionSupport {
     /**
      * Rejects two flags given together that contradict each other, such as {@code --close-pr} with
      * {@code --keep-pr}: a usage error in the context's locale, thrown before the operator is checked
-     * and before any request is sent, which the one handler ends with {@link #EXIT_USAGE}.
+     * and before any request is sent, which the one handler ends with {@link CommandLine.ExitCode#USAGE}.
      *
      * @param context the operator context, whose locale renders the text
      * @param spec    the picocli command specification

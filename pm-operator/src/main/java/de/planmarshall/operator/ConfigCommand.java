@@ -1605,7 +1605,7 @@ public final class ConfigCommand implements Callable<Integer> {
 
     @Command(name = "harnesses", description = "Configures coding agent harnesses.")
     @OperatorVerb
-    static final class HarnessesCommand implements Callable<Integer> {
+    static final class HarnessesCommand implements Callable<Integer>, ChecksItsLine {
         @Spec
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
@@ -1645,10 +1645,15 @@ public final class ConfigCommand implements Callable<Integer> {
         }
 
         @Override
-        public Integer call() throws IOException {
+        public void refuseTheLine() {
             if (project != null) {
                 throw noProjectLevel(context, spec, HARNESSES);
             }
+        }
+
+        @Override
+        public Integer call() throws IOException {
+            refuseTheLine();
             context.gate().verify();
             var facts = new LinkedHashMap<String, String>();
             if (add != null && !add.isEmpty()) {
@@ -1774,7 +1779,7 @@ public final class ConfigCommand implements Callable<Integer> {
 
     @Command(name = "credentials", description = "Configures credential storage.")
     @OperatorVerb
-    static final class CredentialsCommand implements Callable<Integer> {
+    static final class CredentialsCommand implements Callable<Integer>, ChecksItsLine {
         @Spec
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
@@ -1800,10 +1805,15 @@ public final class ConfigCommand implements Callable<Integer> {
         }
 
         @Override
-        public Integer call() throws IOException {
+        public void refuseTheLine() {
             if (project != null) {
                 throw noProjectLevel(context, spec, CREDENTIALS);
             }
+        }
+
+        @Override
+        public Integer call() throws IOException {
+            refuseTheLine();
             context.gate().verify();
             var facts = new LinkedHashMap<String, String>();
             if (store != null) facts.put("current", store);
@@ -1947,9 +1957,9 @@ public final class ConfigCommand implements Callable<Integer> {
      * Refuses {@code --project} on an aspect whose only level is the machine, with the usage exit code.
      *
      * @param context the operator context
-     * @param err     the error output
+     * @param spec    the refusing verb
      * @param aspect  the aspect's verb name
-     * @return the usage exit code
+     * @return the usage error to throw
      */
     private static CommandLine.ParameterException noProjectLevel(OperatorContext context, CommandSpec spec,
                         String aspect) {

@@ -85,6 +85,9 @@ final class HelpTexts {
     /** {@code --project} of a verb the selector serves ({@link ProjectSelector}). */
     static final String PROJECT_OPTION = PROJECT_ID + "; . for the one of this folder, ? to choose";
 
+    /** {@code --project} of a verb that knows the epic's own project. */
+    static final String EPIC_PROJECT = PROJECT_OPTION + "; without it the epic's own";
+
     /** {@code --watch} of a printed view. */
     static final String WATCH_VIEW = "Follow the view: print it again when it changes, until Ctrl+C";
 

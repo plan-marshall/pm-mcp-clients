@@ -62,7 +62,7 @@ public final class DecomposeCommand implements Callable<Integer> {
     String epicId = "";
 
     @Option(names = "--project", descriptionKey = "epic.option.project",
-                        description = "Target project ID (default: the epic's own)")
+                        description = HelpTexts.EPIC_PROJECT)
     @Nullable
     String project;
 
@@ -119,7 +119,7 @@ final class ReviewCommand implements Callable<Integer> {
     String epicId = "";
 
     @Option(names = "--project", descriptionKey = "epic.option.project",
-                        description = "Target project ID (default: the epic's own)")
+                        description = HelpTexts.EPIC_PROJECT)
     @Nullable
     String project;
 
@@ -186,7 +186,7 @@ final class InstructCommand implements Callable<Integer>, ChecksItsLine {
     String epicId = "";
 
     @Option(names = "--project", descriptionKey = "epic.option.project",
-                        description = "Target project ID (default: the epic's own)")
+                        description = HelpTexts.EPIC_PROJECT)
     @Nullable
     String project;
 

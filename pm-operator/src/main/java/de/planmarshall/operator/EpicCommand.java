@@ -693,7 +693,8 @@ public final class EpicCommand implements Callable<Integer> {
         @Mixin
         ActionSupport.CommonAddOptions common = new ActionSupport.CommonAddOptions();
 
-        @Option(names = "--adopt", description = "Adopt an existing epic from the ledger")
+        @Option(names = "--adopt", descriptionKey = "epic.option.adopt",
+                            description = "Adopt an existing epic from the ledger")
         @Nullable
         String adopt;
 
@@ -825,16 +826,19 @@ public final class EpicCommand implements Callable<Integer> {
 
         @Parameters(index = "1", arity = "0..1", paramLabel = "<on|off>", converter = ClosedSet.OnOff.class,
                             completionCandidates = ClosedSet.OnOff.class,
+                            descriptionKey = "epic.parameter.auto_mode",
                             description = "Whether the epic starts its plans by itself")
         @Nullable
         String mode;
 
         @Option(names = "--common-files", paramLabel = "<n>",
+                            descriptionKey = "epic.option.common_files",
                             description = "How many files a plan may share with a running plan and still start")
         @Nullable
         Integer commonFiles;
 
         @Option(names = "--at-once", paramLabel = "<n>",
+                            descriptionKey = "epic.option.at_once",
                             description = "How many of the epic's plans may run at once, at least 1")
         @Nullable
         Integer atOnce;
