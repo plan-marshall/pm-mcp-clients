@@ -21,9 +21,10 @@ import de.planmarshall.api.json.JsonFormatException;
 import de.planmarshall.api.json.JsonTree;
 
 /**
- * Request payload for {@code POST /api/v1/reports/read}.
+ * Request payload for {@code POST /api/v1/reports/read} and for
+ * {@code POST /api/v1/reports/unread}, which takes the reading back.
  *
- * @param reportIds explicit list of report identifiers to mark read
+ * @param reportIds explicit list of the report identifiers the act is for
  */
 public record ReadReportsRequest(List<String> reportIds) {
 

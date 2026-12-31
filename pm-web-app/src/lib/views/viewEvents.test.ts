@@ -57,7 +57,11 @@ describe('view event sets against the closed EventName catalogue', () => {
     expect(handlesPlanViewEvent('plan.change_captured')).toBe(true);
     expect(handlesPlanViewEvent('report.sent')).toBe(false);
 
-    expect([...REPORTS_VIEW_EVENTS].sort()).toEqual(['report.read', 'report.sent']);
+    expect([...REPORTS_VIEW_EVENTS].sort()).toEqual([
+      'report.read',
+      'report.sent',
+      'report.unread',
+    ]);
     expect(handlesReportsViewEvent('report.sent')).toBe(true);
     expect(handlesReportsViewEvent('decision.opened')).toBe(false);
   });

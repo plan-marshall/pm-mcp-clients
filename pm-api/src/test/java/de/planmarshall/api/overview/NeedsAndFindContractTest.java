@@ -14,12 +14,14 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -27,6 +29,7 @@ import org.junit.jupiter.api.Test;
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
 import de.planmarshall.api.MachineApiPaths;
+import de.planmarshall.api.json.JsonFormatException;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
 
@@ -63,6 +66,8 @@ class NeedsAndFindContractTest {
                     NeedsOperatorKind.SETUP,
                     NeedsOperatorKind.CREDENTIAL,
                     NeedsOperatorKind.CLEANUP_DUE,
+                    NeedsOperatorKind.DISK_SHORT,
+                    NeedsOperatorKind.KIT_REFUSED,
                     // The client's fallback for a kind this version does not know; no runtime serves it.
                     NeedsOperatorKind.OTHER), List.of(NeedsOperatorKind.values()));
         }
@@ -149,6 +154,34 @@ class NeedsAndFindContractTest {
             assertFalse(map.containsKey("since"));
             assertEquals("nothing", map.get("blocks"));
             assertEquals(item, NeedsOperatorItem.fromJson(item.toJson()));
+        }
+
+        @Test
+        @DisplayName("a short disk is named by the store or its projects, with its free space and the jobs that wait")
+        void shortDisk() throws Exception {
+            var disk = new DiskState(false, List.of(CLIENTS), Generators.longs(1, Long.MAX_VALUE).next(), true,
+                    Generators.integers(0, 40).next());
+            var item = new NeedsOperatorItem(NeedsOperatorKind.DISK_SHORT, "/api/v1/system", null, null, null, null,
+                    "task", null, disk);
+
+            var again = NeedsOperatorItem.fromJson(item.toJson());
+
+            assertEquals(item, again);
+            assertEquals(disk, again.disk());
+            assertEquals(Set.of("machine_store", "projects", "free_bytes", "short", "jobs_waiting"),
+                    JsonTree.asObject(item.toMap().get("disk")).keySet());
+        }
+
+        @Test
+        @DisplayName("only a short disk carries a disk, and a runtime that names none still serves the row")
+        void diskOfAnotherKind() throws Exception {
+            var disk = new DiskState(true, List.of(), 1L, true, 0);
+
+            assertNull(new NeedsOperatorItem(NeedsOperatorKind.CREDENTIAL, null, null, null, null, null, "nothing",
+                    null, disk).disk());
+            assertNull(NeedsOperatorItem.fromJson("{\"kind\":\"disk_short\",\"blocks\":\"task\"}").disk());
+            assertThrows(JsonFormatException.class, () -> DiskState.fromMap(Map.of("short", true)),
+                    "a disk without its free space says nothing");
         }
 
         @Test

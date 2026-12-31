@@ -92,7 +92,7 @@ public final class PmConsole {
     private static final String UNKNOWN = "common.unknown";
     private static final String RESET_EVENT = "reset";
     private static final String STALE_UNREADABLE = "operator.needs.stale.unreadable";
-    private static final String REPORT_READ_EVENT = "report.read";
+    private static final Set<String> READING_EVENTS = Set.of("report.read", "report.unread");
     private static final long RESYNC_RETRY_MILLIS = 500L;
     private static final Set<String> ANSWER_VALUE_OPTIONS = Set.of("--words", "--note", "--reason", "--action", "--plan");
     private static final Set<String> PLAN_VALUE_OPTIONS = Set.of("--depth", "--task", "--activity", "--file");
@@ -1506,7 +1506,7 @@ public final class PmConsole {
         var notices = noticesOf(locale, eventName, eventMap, style);
         printNotices(notices, eventMap, reader);
         if (resyncPending.get() || !notices.isEmpty() || changesWaitingItems(eventName)
-                            || REPORT_READ_EVENT.equals(eventName)
+                            || (eventName != null && READING_EVENTS.contains(eventName))
                             || NeedsOperatorNotices.isNeedsOperatorChanged(eventName, eventMap)
                             || isRuntimeLifecycleEvent(eventName)) {
             refreshBadges(reader.getTerminal());

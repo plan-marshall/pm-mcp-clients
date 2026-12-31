@@ -30,6 +30,13 @@
   /** Whether the countdown has fired for this opening, so it does not arm itself again. */
   let fired = false;
 
+  /** What is left of the countdown, as of the moment it last began to run. */
+  let remainingMs = 0;
+  let runningSince = 0;
+  /** What holds the countdown: a person who points at the toast or works in it is not done with it. */
+  let pointerInside = false;
+  let focusInside = false;
+
   /** Stops the countdown of a toast that left the screen early or was replaced. */
   function stopTimer(): void {
     if (timer !== undefined) {
@@ -37,6 +44,45 @@
       timer = undefined;
     }
     counting = false;
+    pointerInside = false;
+    focusInside = false;
+  }
+
+  /** @param ms how long the toast stays from now on */
+  function run(ms: number): void {
+    remainingMs = ms;
+    runningSince = Date.now();
+    timer = setTimeout(() => {
+      timer = undefined;
+      counting = false;
+      fired = true;
+      onDismiss();
+    }, ms);
+  }
+
+  /** Holds the countdown while the pointer or the focus is inside, and runs its rest after both. */
+  function holdOrRun(): void {
+    if (!counting) return;
+    if (pointerInside || focusInside) {
+      if (timer === undefined) return;
+      clearTimeout(timer);
+      timer = undefined;
+      remainingMs -= Date.now() - runningSince;
+    } else if (timer === undefined) {
+      run(Math.max(0, remainingMs));
+    }
+  }
+
+  /** @param inside whether the pointer is inside the toast */
+  function onPointer(inside: boolean): void {
+    pointerInside = inside;
+    holdOrRun();
+  }
+
+  /** @param inside whether the focus is inside the toast */
+  function onFocus(inside: boolean): void {
+    focusInside = inside;
+    holdOrRun();
   }
 
   // The countdown starts on the opening alone: a view that re-renders while the toast is on screen
@@ -44,12 +90,7 @@
   // second countdown.
   $: if (open && !counting && !fired) {
     counting = true;
-    timer = setTimeout(() => {
-      timer = undefined;
-      counting = false;
-      fired = true;
-      onDismiss();
-    }, durationMs);
+    run(durationMs);
   } else if (!open && (counting || fired)) {
     stopTimer();
     fired = false;
@@ -58,7 +99,15 @@
   onDestroy(stopTimer);
 </script>
 
-<div class="toast" class:toast--hidden={!open}>
+<div
+  class="toast"
+  class:toast--hidden={!open}
+  role="presentation"
+  on:pointerenter={() => onPointer(true)}
+  on:pointerleave={() => onPointer(false)}
+  on:focusin={() => onFocus(true)}
+  on:focusout={() => onFocus(false)}
+>
   <span class="toast__status" role="status" aria-live="polite">{open ? message : ''}</span>
   {#if open && actionLabel}
     <Button variant="ghost" size="sm" on:click={onAction}>{actionLabel}</Button>

@@ -1,8 +1,9 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
+  import { goto } from '$app/navigation';
   import { get } from 'svelte/store';
   import { t, currentLocale } from '../i18n';
-  import { formatTime } from '../display/format';
+  import { formatBytes, formatTime } from '../display/format';
   import SubjectMark from '../components/SubjectMark.svelte';
   import KindMark, { type Kind } from '../components/KindMark.svelte';
   import ReasonBadge from '../components/ReasonBadge.svelte';
@@ -19,9 +20,11 @@
   import { openAddress, runtimeStore } from '../stores/runtime';
   import {
     attentionActLabelOf,
+    attentionCommandOf,
     attentionDecisionOf,
     attentionFallbackKeyOf,
     attentionKindMarkOf,
+    attentionKitItemOf,
     attentionStore,
     attentionTargetOf,
     attentionTitleOf,
@@ -120,7 +123,12 @@
    * @returns the name the row shows: the object's title, or the item's own word
    */
   function nameOf(item: AttentionItem): string {
-    return attentionTitleOf(item) || $t(attentionFallbackKeyOf(item));
+    const kitItem = attentionKitItemOf(item);
+    if (kitItem) return kitItem;
+    const projects = (item.disk?.projects ?? []).map((project) => project.title || project.id);
+    return (
+      attentionTitleOf(item) || $t(attentionFallbackKeyOf(item), { projects: projects.join(', ') })
+    );
   }
 
   /**
@@ -158,6 +166,21 @@
 
   /**
    * @param item one item of the list
+   * @returns the free space of a short disk and how many jobs wait for it, or an empty string
+   */
+  function diskOf(item: AttentionItem): string {
+    if (!item.disk) return '';
+    const free = $t('overview.needs.disk.free', {
+      free: formatBytes(item.disk.free_bytes, $currentLocale),
+    });
+    const waiting = item.disk.jobs_waiting;
+    return waiting > 0
+      ? `${free} · ${$t('overview.needs.disk.waiting', { count: waiting })}`
+      : free;
+  }
+
+  /**
+   * @param item one item of the list
    * @returns what it blocks, in the decision's own words
    */
   function blocksOf(item: AttentionItem): string {
@@ -174,7 +197,14 @@
 
   /** Opens the place an item's act belongs to, through the one address writer. */
   function openItem(item: AttentionItem): void {
-    const address = parseAddress(attentionTargetOf(item));
+    const target = attentionTargetOf(item);
+    if (target.includes('#')) {
+      // A place inside a view: the app's addresses carry no fragment, so the browser's own
+      // navigation opens it, as the row's link does.
+      void goto(target);
+      return;
+    }
+    const address = parseAddress(target);
     if (address) {
       openAddress(address);
     }
@@ -190,7 +220,7 @@
 </script>
 
 <div class="inbox-view" data-testid="inbox-view">
-  <TriagePage levels={levels} label={$t('overview.needs.title')} column={listColumn} />
+  <TriagePage {levels} label={$t('overview.needs.title')} column={listColumn} />
 </div>
 
 {#snippet listColumn()}
@@ -277,14 +307,16 @@
                 {/if}
               {/snippet}
               {#snippet acts()}
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  aria-label={actNameOf(item)}
-                  onclick={() => openItem(item)}
-                >
-                  {actLabelOf(item)}
-                </Button>
+                {#if attentionCommandOf(item) === null}
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    aria-label={actNameOf(item)}
+                    onclick={() => openItem(item)}
+                  >
+                    {actLabelOf(item)}
+                  </Button>
+                {/if}
               {/snippet}
               {#snippet detail()}
                 <span class="inbox__detail" data-testid="inbox-detail">
@@ -299,7 +331,17 @@
                   {#if sinceOf(item)}
                     <span>{$t('overview.needs.since', { time: sinceOf(item) })}</span>
                   {/if}
+                  {#if diskOf(item)}
+                    <span data-testid="inbox-disk">{diskOf(item)}</span>
+                  {/if}
                   <span>{blocksOf(item)}</span>
+                  {#if attentionCommandOf(item) !== null}
+                    <span data-testid="inbox-command"
+                      >{$t('overview.needs.command', {
+                        command: attentionCommandOf(item) ?? '',
+                      })}</span
+                    >
+                  {/if}
                 </span>
               {/snippet}
             </RowLink>

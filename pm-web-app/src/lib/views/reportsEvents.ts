@@ -7,6 +7,7 @@
 export const REPORTS_EVENTS = {
   SENT: 'report.sent',
   READ: 'report.read',
+  UNREAD: 'report.unread',
 } as const;
 
 export const REPORTS_VIEW_EVENTS: readonly string[] = Object.values(REPORTS_EVENTS);

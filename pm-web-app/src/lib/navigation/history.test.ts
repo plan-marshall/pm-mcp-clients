@@ -274,4 +274,18 @@ describe('the mark of a load', () => {
 
     expect(openedFromOutside()).toBe(false);
   });
+
+  it('keeps the place inside a view when the same address is written again, and never a pairing code', () => {
+    window.history.replaceState(null, '', '/system#disks');
+    expect(writeAddress({ route: 'system' }, 'replace')).toBe(false);
+    expect(window.location.hash).toBe('#disks');
+
+    // Another address leaves the place of the view before it behind.
+    expect(writeAddress({ route: 'cleanup' }, 'replace')).toBe(true);
+    expect(window.location.hash).toBe('');
+
+    window.history.replaceState(null, '', '/system#code=abc-123');
+    expect(writeAddress({ route: 'system' }, 'replace')).toBe(true);
+    expect(window.location.hash).toBe('');
+  });
 });

@@ -93,6 +93,44 @@ describe('Toast', () => {
     expect(onDismiss).toHaveBeenCalledOnce();
   });
 
+  it.each([
+    ['the pointer', fireEvent.pointerEnter, fireEvent.pointerLeave],
+    ['the focus', fireEvent.focusIn, fireEvent.focusOut],
+  ])('pauses its four seconds while %s is inside', async (_what, enter, leave) => {
+    vi.useFakeTimers();
+    const onDismiss = vi.fn();
+    render(Toast, {
+      props: { open: true, message: 'The plan was deleted.', actionLabel: 'Undo', onDismiss },
+    });
+    const toast = screen.getByRole('status').parentElement as HTMLElement;
+
+    vi.advanceTimersByTime(3000);
+    await enter(toast);
+    vi.advanceTimersByTime(12_000);
+    expect(onDismiss).not.toHaveBeenCalled();
+
+    // What was left of them runs once it has left.
+    await leave(toast);
+    vi.advanceTimersByTime(999);
+    expect(onDismiss).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(onDismiss).toHaveBeenCalledOnce();
+  });
+
+  it('stays paused while one of the focus and the pointer is still inside', async () => {
+    vi.useFakeTimers();
+    const onDismiss = vi.fn();
+    render(Toast, { props: { open: true, message: 'The plan was deleted.', onDismiss } });
+    const toast = screen.getByRole('status').parentElement as HTMLElement;
+
+    await fireEvent.pointerEnter(toast);
+    await fireEvent.focusIn(toast);
+    await fireEvent.pointerLeave(toast);
+    vi.advanceTimersByTime(12_000);
+
+    expect(onDismiss).not.toHaveBeenCalled();
+  });
+
   it('counts again when the view opens it a second time', async () => {
     vi.useFakeTimers();
     const onDismiss = vi.fn();

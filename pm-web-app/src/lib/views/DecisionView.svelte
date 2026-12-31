@@ -52,6 +52,7 @@
   import type { ChatStore } from '../chat/store';
   import { isChatEndedState, type ChatProposal, type ChatTarget } from '../chat/types';
   import { writeAddress } from '../navigation/history';
+  import { focusOpenedHeading } from '../navigation/openedHeading';
   import { buildHaystack, matchesHaystack, tokenize } from '../utils/filterText';
 
   /**
@@ -1989,6 +1990,8 @@
         chatTurn: null,
       }));
       writeAddress({ route: 'decisions' }, intent);
+      // The column that held the pressed act is gone (`navigation.adoc#keys`).
+      void focusOpenedHeading({ onlyIfLost: true });
       return;
     }
     syncedRouteDecision = id;

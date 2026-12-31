@@ -16,6 +16,10 @@ import {
   resetAttention,
   type AttentionItem,
   type AttentionKind,
+  attentionCommandOf,
+  identityOf,
+  attentionKindMarkOf,
+  attentionKitItemOf,
 } from './attention';
 import type { NeedsOperatorItem, NeedsOperatorPage } from '../api/client';
 import { apiClient } from '../api/client';
@@ -124,6 +128,53 @@ describe('the attention store', () => {
     expect(attentionTargetOf(items[5])).toBe('/plans/fix-relay');
   });
 
+  it('leads a short disk to the disks of the system, and names it by what lies on it', async () => {
+    const disk = {
+      machine_store: false,
+      projects: [{ id: 'pm-mcp-core', title: 'pm-mcp-core' }],
+      free_bytes: 3328599654,
+      short: true,
+      jobs_waiting: 4,
+    };
+    servePages(
+      pageOf([
+        { kind: 'disk_short', link: '/api/v1/system', blocks: 'task', disk },
+        {
+          kind: 'disk_short',
+          link: '/api/v1/system',
+          blocks: 'task',
+          disk: { ...disk, machine_store: true, projects: [] },
+        },
+      ]),
+    );
+
+    await loadAttention();
+
+    const [projectDisk, storeDisk] = get(attentionStore).items;
+    expect(attentionTargetOf(projectDisk)).toBe('/system#disks');
+    expect(attentionKindMarkOf(projectDisk)).toBe('machine');
+    expect(projectDisk.disk).toEqual(disk);
+    expect(attentionFallbackKeyOf(projectDisk)).toBe('overview.needs.subject.disk_projects');
+    expect(attentionFallbackKeyOf(storeDisk)).toBe('overview.needs.subject.disk_store');
+    expect(identityOf(projectDisk)).not.toBe(identityOf(storeDisk));
+  });
+
+  it('opens no place for a refused kit item, names it by its link and says the command', () => {
+    const machine = itemOf('kit_refused', { link: '/api/v1/kit/items/github' });
+    const project = itemOf('kit_refused', {
+      link: '/api/v1/kit/items/our%20style',
+      project: { id: 'pm-mcp-core', title: 'pm-mcp-core' },
+    });
+
+    expect(attentionTargetOf(machine)).toBe('');
+    expect(attentionTargetOf(project)).toBe('');
+    expect(attentionKitItemOf(machine)).toBe('github');
+    expect(attentionKitItemOf(project)).toBe('our style');
+    expect(attentionCommandOf(machine)).toBe('kit');
+    expect(attentionCommandOf(project)).toBe('kit --project pm-mcp-core');
+    expect(attentionCommandOf(itemOf('cleanup_due'))).toBeNull();
+  });
+
   it('opens a decision its link names when the item belongs to no work', () => {
     const item = itemOf('decision', { link: '/api/v1/plans/fix-relay/decisions/Q-016' });
 
@@ -189,6 +240,8 @@ describe('the attention store', () => {
     setup: ['overview.needs.act.setup', 'Set up', 'Einrichten'],
     credential: ['overview.needs.act.credential', 'Renew', 'Erneuern'],
     cleanup_due: ['overview.needs.act.cleanup_due', 'Clean up', 'Aufräumen'],
+    disk_short: ['overview.needs.act.disk_short', 'Show the disk', 'Festplatte anzeigen'],
+    kit_refused: ['overview.needs.act.kit_refused', 'Confirm', 'Bestätigen'],
     other: ['overview.needs.act.open', 'Open', 'Öffnen'],
   };
 
@@ -236,11 +289,13 @@ describe('the attention store', () => {
   });
 
   it('names the decision an item’s link names, and none for a link to its plan', () => {
-    expect(attentionDecisionOf(itemOf('decision', { link: '/api/v1/plans/fix-relay/decisions/Q-009' }))).toBe(
-      'Q-009',
-    );
     expect(
-      attentionDecisionOf(itemOf('waiver', { link: '/api/v1/plans/fix-relay/decisions/W%2F3?from=inbox' })),
+      attentionDecisionOf(itemOf('decision', { link: '/api/v1/plans/fix-relay/decisions/Q-009' })),
+    ).toBe('Q-009');
+    expect(
+      attentionDecisionOf(
+        itemOf('waiver', { link: '/api/v1/plans/fix-relay/decisions/W%2F3?from=inbox' }),
+      ),
     ).toBe('W/3');
     expect(
       attentionDecisionOf(itemOf('decision', { link: '/api/v1/plans/drop-legacy-api' })),
@@ -252,7 +307,10 @@ describe('the attention store', () => {
     for (const kind of ATTENTION_KINDS) {
       const item = itemOf(kind);
 
-      expect(attentionTargetOf(item), `kind ${kind} names no place`).toMatch(/^\//);
+      // The app has no page of the kit yet: that row says the command instead of opening a place.
+      if (attentionCommandOf(item) === null) {
+        expect(attentionTargetOf(item), `kind ${kind} names no place`).toMatch(/^\//);
+      }
       expect(attentionActLabelOf(item).key, `kind ${kind} names no act`).toMatch(
         /^[a-z_]+\.[a-z_.]+$/,
       );
@@ -306,7 +364,7 @@ describe('the attention store', () => {
       ),
       'utf8',
     );
-    const wire = Array.from(source.matchAll(/^\s{4}[A-Z_]+\(['"]([a-z_]+)['"]\)/gm)).map(
+    const wire = Array.from(source.matchAll(/^\s{4}[A-Z0-9_]+\(['"]([a-z0-9_]+)['"]\)/gm)).map(
       (match) => match[1],
     );
 
@@ -345,6 +403,52 @@ describe('the attention store', () => {
     expect(get(attentionStore).total).toBe(1);
     expect(get(attentionStore).leftNotice).toBe('decision');
     expect(get(attentionStore).leftSeq).toBe(1);
+  });
+
+  it.each([
+    ['still short with one project more', ['pm-mcp-core', 'api-sheriff'], null],
+    ['short no longer, while another disk is', ['old-sandbox'], 'disk_short'],
+  ])('tells a short disk that is %s from one that has space again', async (_what, ids, notice) => {
+    const shortDisk = (projects: string[]): AttentionItem =>
+      itemOf('disk_short', {
+        link: '/api/v1/system',
+        disk: {
+          machine_store: false,
+          projects: projects.map((id) => ({ id, title: id })),
+          free_bytes: 3328599654,
+          short: true,
+          jobs_waiting: 4,
+        },
+      });
+    servePages(pageOf([shortDisk(['pm-mcp-core'])]), pageOf([shortDisk(ids)]));
+
+    await loadAttention();
+    await handleNeedsOperatorChanged();
+
+    expect(get(attentionStore).leftNotice).toBe(notice);
+  });
+
+  it.each([
+    ['is told', undefined, ['pm-mcp-core']],
+    ['is told no more', ['pm-mcp-core'], undefined],
+  ])('calls a disk short still when what lies on it %s', async (_what, before, after) => {
+    const shortDisk = (projects: string[] | undefined): AttentionItem =>
+      itemOf('disk_short', {
+        link: '/api/v1/system',
+        disk: projects && {
+          machine_store: false,
+          projects: projects.map((id) => ({ id, title: id })),
+          free_bytes: 3328599654,
+          short: true,
+          jobs_waiting: 4,
+        },
+      });
+    servePages(pageOf([shortDisk(before)]), pageOf([shortDisk(after)]));
+
+    await loadAttention();
+    await handleNeedsOperatorChanged();
+
+    expect(get(attentionStore).leftNotice).toBeNull();
   });
 
   it('names no departure when a new item only pushed the others down', async () => {
@@ -408,15 +512,29 @@ describe('the attention store', () => {
 
   it('keeps the title of a decision as the runtime serves it, and none for a blank one or another kind', async () => {
     const wire: NeedsOperatorItem[] = [
-      { kind: 'decision', link: '/api/v1/plans/fix-relay/decisions/Q-016', blocks: 'plan', title: 'Which port?' },
-      { kind: 'decision', link: '/api/v1/plans/fix-relay/decisions/Q-017', blocks: 'plan', title: '  ' },
+      {
+        kind: 'decision',
+        link: '/api/v1/plans/fix-relay/decisions/Q-016',
+        blocks: 'plan',
+        title: 'Which port?',
+      },
+      {
+        kind: 'decision',
+        link: '/api/v1/plans/fix-relay/decisions/Q-017',
+        blocks: 'plan',
+        title: '  ',
+      },
       { kind: 'held', link: '/api/v1/plans/fix-relay', blocks: 'plan' },
     ];
     servePages(pageOf(wire));
 
     await loadAttention();
 
-    expect(get(attentionStore).items.map((item) => item.title ?? null)).toEqual(['Which port?', null, null]);
+    expect(get(attentionStore).items.map((item) => item.title ?? null)).toEqual([
+      'Which port?',
+      null,
+      null,
+    ]);
   });
 
   it('keeps the list it had when a read fails, and says the read failed', async () => {
@@ -454,7 +572,11 @@ describe('the attention store', () => {
     let read = 0;
     globalThis.fetch = vi.fn().mockImplementation((url: string) => {
       if (String(url).includes('/answer')) {
-        return Promise.resolve({ ok: true, status: 200, json: async () => ({ status: 'answered' }) });
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: async () => ({ status: 'answered' }),
+        });
       }
       const page = pages[Math.min(read, pages.length - 1)];
       read += 1;
@@ -481,7 +603,11 @@ describe('the attention store', () => {
     let read = 0;
     globalThis.fetch = vi.fn().mockImplementation((url: string) => {
       if (String(url).includes('/answer')) {
-        return Promise.resolve({ ok: true, status: 200, json: async () => ({ status: 'answered' }) });
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: async () => ({ status: 'answered' }),
+        });
       }
       const page = pages[Math.min(read, pages.length - 1)];
       read += 1;
@@ -504,7 +630,11 @@ describe('the attention store', () => {
     let read = 0;
     globalThis.fetch = vi.fn().mockImplementation((url: string) => {
       if (String(url).includes('/withdraw')) {
-        return Promise.resolve({ ok: true, status: 200, json: async () => ({ status: 'withdrawn' }) });
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: async () => ({ status: 'withdrawn' }),
+        });
       }
       const page = pages[Math.min(read, pages.length - 1)];
       read += 1;
@@ -636,7 +766,10 @@ describe('the attention store', () => {
       since: '2026-01-02T00:00:00Z',
       blocks: 'plan',
     });
-    servePages(pageOf([heldSinceYesterday, heldSinceToday]), pageOf([heldSinceYesterday, heldSinceToday]));
+    servePages(
+      pageOf([heldSinceYesterday, heldSinceToday]),
+      pageOf([heldSinceYesterday, heldSinceToday]),
+    );
 
     await loadAttention();
     await handleNeedsOperatorChanged();
@@ -711,8 +844,7 @@ describe('the attention store', () => {
       if (call === 1) return Promise.resolve({ ok: true, status: 200, json: async () => first });
       if (call === 2) {
         return new Promise((resolve) => {
-          answerSecond = () =>
-            resolve({ ok: true, status: 200, json: async () => second });
+          answerSecond = () => resolve({ ok: true, status: 200, json: async () => second });
         });
       }
       const page = call === 3 ? first : second;
