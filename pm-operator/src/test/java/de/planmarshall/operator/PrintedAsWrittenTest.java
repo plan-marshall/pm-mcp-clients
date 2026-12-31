@@ -88,12 +88,16 @@ class PrintedAsWrittenTest {
 
     /** Runs the verb in the language, under a locale that is not UTF-8 and at the given width. */
     private int plainSigns(String locale, int columns, String... args) {
+        return run(locale, "C", columns, args);
+    }
+
+    private int run(String locale, String lang, int columns, String... args) {
         var environment = new HashMap<>(fixture.environment());
         if (columns > 0) {
             environment.put("COLUMNS", String.valueOf(columns));
         }
         var context = new OperatorContext(environment, tempDir, true,
-                            new ClientEnvironment(locale, false, List.of(), Map.of("LANG", "C")), null, null);
+                            new ClientEnvironment(locale, false, List.of(), Map.of("LANG", lang)), null, null);
         return PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), args);
     }
 
@@ -102,7 +106,7 @@ class PrintedAsWrittenTest {
     }
 
     private String lineWith(String text) {
-        return out.toString().lines().filter(line -> line.contains(text)).findFirst()
+        return TestText.plain(out.toString()).lines().filter(line -> line.contains(text)).findFirst()
                             .orElseThrow(() -> new AssertionError("no line with " + text + " in:\n" + out));
     }
 
@@ -258,7 +262,7 @@ class PrintedAsWrittenTest {
         assertAll(
                             () -> assertEquals(0, code, err.toString()),
                             () -> assertTrue(lineWith("Q-2").contains("execute"), out.toString()),
-                            () -> assertTrue(lineWith("Q-2").endsWith("reversible"), out.toString()));
+                            () -> assertTrue(lineWith("Q-2").endsWith("can be undone"), out.toString()));
     }
 
     @Test
@@ -291,7 +295,7 @@ class PrintedAsWrittenTest {
                               {"project_id":"two","display_name":"%s","readiness":"ready"}]}
                             """.formatted(name, wide)));
 
-        int code = plainSigns("en", 0, "projects");
+        int code = run("en", "en_US.UTF-8", 0, "projects");
 
         assertAll(
                             () -> assertEquals(0, code, err.toString()),
