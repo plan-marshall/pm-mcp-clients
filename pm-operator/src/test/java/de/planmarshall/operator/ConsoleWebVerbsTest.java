@@ -69,7 +69,7 @@ class ConsoleWebVerbsTest {
 
     private static final String OSC_52 = "\u001B]52;c;";
     private static final String BELL = "\u0007";
-    private static final String COPY_DONE = "\u2713 Copied, if your terminal allows it; the text is above.";
+    private static final String COPY_DONE = " Copied, if your terminal allows it; the text is above.";
     private static final String NOT_COPIED = "\u2013 Not copied: this terminal takes no clipboard sequence."
                         + " The text is above; select it there.";
     private static final Pattern PAIRING_URL = Pattern.compile("http://127\\.0\\.0\\.1:\\d+/pair#code=[A-Z0-9-]+");
@@ -120,6 +120,8 @@ class ConsoleWebVerbsTest {
             assertAll(
                                 () -> assertFalse(copied.contains("/pair#code="), copied),
                                 () -> assertTrue(copied.indexOf(url) < copied.indexOf(COPY_DONE), copied),
+                                () -> assertTrue(copied.contains("\u001b[32m\u2713\u001b[0m" + COPY_DONE),
+                                                    "the mark carries the done role: " + copied),
                                 () -> assertTrue(copied.contains(OSC_52 + base64(url) + BELL), copied)
             );
         }

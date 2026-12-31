@@ -169,7 +169,7 @@ public final class ClientCommand implements Callable<Integer> {
         }
         var err = spec.commandLine().getErr();
         var refusal = new OperatorRefusedException("client", response);
-        err.println(MessageCatalogue.format(locale, failedKey, Map.of("reason", refusal.message(locale))));
+        err.println(OperatorStyle.refused(MessageCatalogue.format(locale, failedKey, Map.of("reason", refusal.message(locale)))));
         err.flush();
         return refusal.exitCode();
     }

@@ -144,8 +144,8 @@ public final class PlanCommand implements Callable<Integer> {
     @Spec
     CommandSpec spec = CommandSpec.create();
 
-    @Parameters(index = "0", arity = "0..1", descriptionKey = "plan.parameter.plan_id",
-                        description = "Plan ID")
+    @Parameters(index = "0", arity = "0..1", descriptionKey = HelpTexts.PLAN_ID_KEY,
+                        description = HelpTexts.PLAN_ID)
     @Nullable
     String planId;
 
@@ -170,7 +170,7 @@ public final class PlanCommand implements Callable<Integer> {
                         description = "Show raw token components")
     boolean components;
 
-    @Option(names = "--watch", descriptionKey = "plan.option.watch", description = "Watch updates")
+    @Option(names = "--watch", descriptionKey = "plan.option.watch", description = HelpTexts.WATCH_PLAN)
     boolean watch;
 
     @Option(names = "--changes", descriptionKey = "plan.option.changes",
@@ -557,8 +557,8 @@ public final class PlanCommand implements Callable<Integer> {
 
     private int noSuchFile(String locale) {
         var err = spec.commandLine().getErr();
-        err.println(MessageCatalogue.format(locale, "plan.changes.file_not_found",
-                            Map.of("path", OutputSafety.stripControlSequences(changesFile))));
+        err.println(OperatorStyle.refused(MessageCatalogue.format(locale, "plan.changes.file_not_found",
+                            Map.of("path", OutputSafety.stripControlSequences(changesFile)))));
         err.flush();
         return 1;
     }
@@ -675,7 +675,8 @@ public final class PlanCommand implements Callable<Integer> {
                             ? Map.<String, Object>of(KEY_SIGNAL, sig, KEY_VALUE, offTrack.value(),
                             "threshold", offTrack.threshold(), "action", action)
                             : Map.<String, Object>of(KEY_SIGNAL, sig, "action", action);
-        out.println("  " + MessageCatalogue.format(locale, key, args));
+        out.println("  " + OperatorStyle.paintWarning(MessageCatalogue.format(locale, key, args),
+                            OperatorStyle.of(context)));
     }
 
     /**
@@ -1085,36 +1086,46 @@ public final class PlanCommand implements Callable<Integer> {
         @Mixin
         ActionSupport.CommonAddOptions common = new ActionSupport.CommonAddOptions();
 
-        @Option(names = "--document", description = "Input documents")
+        @Option(names = "--document", descriptionKey = "operator.add.option.document",
+                            description = HelpTexts.ADD_DOCUMENT)
         List<String> documents = new ArrayList<>();
 
-        @Option(names = "--by-others", description = "The documents are written by others")
+        @Option(names = "--by-others", descriptionKey = "operator.add.option.by_others",
+                            description = HelpTexts.ADD_BY_OTHERS)
         boolean byOthers;
 
-        @Option(names = "--issue", description = "Input issue URL or number")
+        @Option(names = "--issue", descriptionKey = "operator.add.option.issue",
+                            description = HelpTexts.ADD_ISSUE)
         List<String> issues = new ArrayList<>();
 
-        @Option(names = "--lesson", description = "Input lesson ID")
+        @Option(names = "--lesson", descriptionKey = "plan.add.option.lesson",
+                            description = "Id of the lesson the plan starts from")
         @Nullable
         String lesson;
 
-        @Option(names = "--local-changes", description = "Include local changes as source")
+        @Option(names = "--local-changes", descriptionKey = "plan.add.option.local_changes",
+                            description = "Take the local changes as a source")
         boolean localChanges;
 
-        @Option(names = "--pull-request", description = "Pull request source")
+        @Option(names = "--pull-request", descriptionKey = "plan.add.option.pull_request",
+                            description = "The pull request the plan starts from, as URL or number")
         @Nullable
         String pullRequest;
 
-        @Option(names = "--copy", description = "Copy input documents")
+        @Option(names = "--copy", descriptionKey = "operator.add.option.copy",
+                            description = HelpTexts.ADD_COPY)
         boolean copy;
 
-        @Option(names = "--move", description = "Move input documents")
+        @Option(names = "--move", descriptionKey = "operator.add.option.move",
+                            description = HelpTexts.ADD_MOVE)
         boolean move;
 
-        @Option(names = "--no-input", description = "Stop on missing required input")
+        @Option(names = "--no-input", descriptionKey = HelpTexts.NO_INPUT_KEY,
+                            description = HelpTexts.NO_INPUT)
         boolean noInput;
 
-        @Option(names = "--entry", description = "Continue starting an open entry")
+        @Option(names = "--entry", descriptionKey = "operator.add.option.entry",
+                            description = HelpTexts.ADD_ENTRY)
         @Nullable
         String entryId;
 
@@ -1158,19 +1169,23 @@ public final class PlanCommand implements Callable<Integer> {
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
 
-        @Parameters(index = "0", description = "Plan ID")
+        @Parameters(index = "0", descriptionKey = HelpTexts.PLAN_ID_KEY, description = HelpTexts.PLAN_ID)
         String planId = "";
 
-        @Option(names = "--now", description = "Pause immediately")
+        @Option(names = "--now", descriptionKey = "plan.pause.option.now",
+                            description = "Pause at once, without waiting for the running task")
         boolean now;
 
-        @Option(names = "--after-task", description = "Pause after current task")
+        @Option(names = "--after-task", descriptionKey = "plan.pause.option.after_task",
+                            description = "Pause when the running task is done")
         boolean afterTask;
 
-        @Option(names = "--after-phase", description = "Pause after current phase")
+        @Option(names = "--after-phase", descriptionKey = "plan.pause.option.after_phase",
+                            description = "Pause when the running phase is done")
         boolean afterPhase;
 
-        @Option(names = "--no-input", description = "Non-interactive mode")
+        @Option(names = "--no-input", descriptionKey = HelpTexts.NO_INPUT_KEY,
+                            description = HelpTexts.NO_INPUT)
         boolean noInput;
 
         PauseCommand(OperatorContext context) {
@@ -1205,7 +1220,7 @@ public final class PlanCommand implements Callable<Integer> {
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
 
-        @Parameters(index = "0", description = "Plan ID")
+        @Parameters(index = "0", descriptionKey = HelpTexts.PLAN_ID_KEY, description = HelpTexts.PLAN_ID)
         String planId = "";
 
         StartCommand(OperatorContext context) {
@@ -1227,7 +1242,7 @@ public final class PlanCommand implements Callable<Integer> {
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
 
-        @Parameters(index = "0", description = "Plan ID")
+        @Parameters(index = "0", descriptionKey = HelpTexts.PLAN_ID_KEY, description = HelpTexts.PLAN_ID)
         String planId = "";
 
         FindingsCommand(OperatorContext context) {
@@ -1256,7 +1271,7 @@ public final class PlanCommand implements Callable<Integer> {
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
 
-        @Parameters(index = "0", description = "Plan ID")
+        @Parameters(index = "0", descriptionKey = HelpTexts.PLAN_ID_KEY, description = HelpTexts.PLAN_ID)
         String planId = "";
 
         WatchesCommand(OperatorContext context) {
@@ -1330,10 +1345,11 @@ public final class PlanCommand implements Callable<Integer> {
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
 
-        @Parameters(index = "0", description = "Plan ID")
+        @Parameters(index = "0", descriptionKey = HelpTexts.PLAN_ID_KEY, description = HelpTexts.PLAN_ID)
         String planId = "";
 
-        @Option(names = "--no-input", description = "Ask nothing")
+        @Option(names = "--no-input", descriptionKey = HelpTexts.NO_INPUT_CHAT_KEY,
+                            description = HelpTexts.NO_INPUT_CHAT)
         boolean noInput;
 
         ChatCommand(OperatorContext context) {
@@ -1354,13 +1370,15 @@ public final class PlanCommand implements Callable<Integer> {
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
 
-        @Parameters(index = "0", description = "Plan ID")
+        @Parameters(index = "0", descriptionKey = HelpTexts.PLAN_ID_KEY, description = HelpTexts.PLAN_ID)
         String planId = "";
 
-        @Option(names = "--tokens", description = "Show tokens breakdown")
+        @Option(names = "--tokens", descriptionKey = "plan.report.option.tokens",
+                            description = "Show the tokens by phase, role and model")
         boolean tokens;
 
-        @Option(names = "--components", description = "Show raw token components")
+        @Option(names = "--components", descriptionKey = "plan.report.option.components",
+                            description = "Show raw token components")
         boolean components;
 
         private static final String FMT_14S = "  %-14s %s%n";
@@ -1389,8 +1407,8 @@ public final class PlanCommand implements Callable<Integer> {
                     // Ignore unparseable 409 body
                 }
                 var err = spec.commandLine().getErr();
-                err.println(MessageCatalogue.format(context.locale(), "operator.reports.not_ended",
-                                    Map.of("plan", planId, KEY_STATE, stateWord(context.locale(), state))));
+                err.println(OperatorStyle.refused(MessageCatalogue.format(context.locale(), "operator.reports.not_ended",
+                                    Map.of("plan", planId, KEY_STATE, stateWord(context.locale(), state)))));
                 err.flush();
                 return 1;
             }
@@ -1819,32 +1837,36 @@ public final class PlanCommand implements Callable<Integer> {
         }
     }
 
-    @Command(name = "resolve", description = "Resolves what holds a plan (UC-CTL-4).")
+    @Command(name = "resolve", description = "Resolves what holds a plan.")
     @OperatorVerb
     static final class ResolveCommand implements Callable<Integer> {
         @Spec
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
 
-        @Parameters(index = "0", description = "Plan ID")
+        @Parameters(index = "0", descriptionKey = HelpTexts.PLAN_ID_KEY, description = HelpTexts.PLAN_ID)
         String planId = "";
 
-        @Parameters(index = "1", arity = "0..1", description = "Hold ID; needed only where several things hold the plan")
+        @Parameters(index = "1", arity = "0..1", descriptionKey = "plan.resolve.parameter.hold_id",
+                            description = "Which hold to resolve, by its id; needed only where several things hold the plan")
         @Nullable
         String holdId;
 
-        @Option(names = "--act", description = "The act that resolves the hold; asked when it is missing")
+        @Option(names = "--act", descriptionKey = "plan.resolve.option.act",
+                            description = "The act that resolves the hold, one of those the hold offers; asked when it is missing")
         @Nullable
         String act;
 
-        @Option(names = "--reason", description = "Reason for an act that ends the plan")
+        @Option(names = "--reason", descriptionKey = "plan.resolve.option.reason",
+                            description = "Reason for an act that ends the plan")
         @Nullable
         String reason;
 
         @Mixin
         ActionSupport.PullRequestOptions pullRequest = new ActionSupport.PullRequestOptions();
 
-        @Option(names = "--no-input", description = "Ask nothing: stop at the first choice not given")
+        @Option(names = "--no-input", descriptionKey = HelpTexts.NO_INPUT_KEY,
+                            description = HelpTexts.NO_INPUT)
         boolean noInput;
 
         ResolveCommand(OperatorContext context) {
@@ -1862,7 +1884,7 @@ public final class PlanCommand implements Callable<Integer> {
         }
     }
 
-    @Command(name = "settings", description = "Shows or changes a plan's own settings values (UC-CTL-5).")
+    @Command(name = "settings", description = "Shows or changes a plan's own settings values.")
     @OperatorVerb
     @ReadVerb
     static final class SettingsCommand implements Callable<Integer> {
@@ -1870,21 +1892,25 @@ public final class PlanCommand implements Callable<Integer> {
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
 
-        @Parameters(index = "0", description = "Plan ID")
+        @Parameters(index = "0", descriptionKey = HelpTexts.PLAN_ID_KEY, description = HelpTexts.PLAN_ID)
         String planId = "";
 
-        @Option(names = "--set", description = "Set aspect=value in the plan's overrides")
+        @Option(names = "--set", descriptionKey = "plan.settings.option.set",
+                            description = "Set <aspect>=<value> as the plan's own value; `plan settings <id>` lists the aspects")
         @Nullable
         String set;
 
-        @Option(names = "--remove", description = "Remove the plan's own value of an aspect")
+        @Option(names = "--remove", descriptionKey = "plan.settings.option.remove",
+                            description = "Remove the plan's own value of an aspect, so the level above applies again")
         @Nullable
         String remove;
 
-        @Option(names = {"-y", "--yes"}, description = "Apply again although another client changed the value first")
+        @Option(names = {"-y", "--yes"}, descriptionKey = "plan.settings.option.yes",
+                            description = "Apply again although another client changed the value first")
         boolean yes;
 
-        @Option(names = "--no-input", description = "Stop instead of asking on a conflict")
+        @Option(names = "--no-input", descriptionKey = HelpTexts.NO_INPUT_CONFLICT_KEY,
+                            description = HelpTexts.NO_INPUT_CONFLICT)
         boolean noInput;
 
         SettingsCommand(OperatorContext context) {
@@ -1969,7 +1995,7 @@ public final class PlanCommand implements Callable<Integer> {
                 // A change another client overtook is refused: its line goes to stderr.
                 out.flush();
                 var err = spec.commandLine().getErr();
-                err.println(MessageCatalogue.format(locale, "common.conflict.changed", Map.of(KEY_VALUE, current)));
+                err.println(OperatorStyle.refused(MessageCatalogue.format(locale, "common.conflict.changed", Map.of(KEY_VALUE, current))));
                 err.flush();
                 return 1;
             }
@@ -2019,13 +2045,15 @@ public final class PlanCommand implements Callable<Integer> {
             out.flush();
             var err = spec.commandLine().getErr();
             var reason = choiceReason(aspect, value);
+            var coded = refusal != null && refusal.code() != null;
             if (reason != null) {
-                err.println(reason);
+                // The refusal's own three lines carry the mark where the runtime sent a code.
+                err.println(coded ? reason : OperatorStyle.refused(reason));
             }
-            if (refusal != null && refusal.code() != null) {
+            if (coded) {
                 RefusalRenderer.render(err, context.locale(), refusal);
             } else if (reason == null) {
-                err.println(neutralLine(aspect, value));
+                err.println(OperatorStyle.refused(neutralLine(aspect, value)));
             }
             err.flush();
             return 1;

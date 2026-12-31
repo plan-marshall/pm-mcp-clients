@@ -15,6 +15,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
@@ -67,6 +68,8 @@ public class OperatorRefusedException extends IOException {
         RUNTIME(null, List.of()),
         /** A condition found on this machine, or in the runtime's own answer, carrying no code. */
         LOCAL("local", List.of()),
+        /** A refusal of the operator checks, which keeps the gate's sentence and its exit code. */
+        OPERATOR_CHECKS("local", List.of()),
         /** A 404 that names no code on a route the runtime does not know. */
         ROUTE_MISSING("route_missing", List.of(PART_TITLE, PART_CAUSE, PART_FIX)),
         /** A body that is no refusal this client can read: a page or a trace of another service. */
@@ -122,6 +125,7 @@ public class OperatorRefusedException extends IOException {
     private final transient Map<String, String> arguments;
     private final @Nullable String subjectKey;
     private final transient Map<String, String> subjectParams;
+    private final int exitCode;
 
     /**
      * @param verb     the verb
@@ -142,6 +146,7 @@ public class OperatorRefusedException extends IOException {
         this.arguments = parsed.arguments();
         this.subjectKey = null;
         this.subjectParams = Map.of();
+        this.exitCode = PmOperator.EXIT_FAILURE;
     }
 
     private OperatorRefusedException(OperatorRefusedException refusal, String subjectKey,
@@ -156,6 +161,7 @@ public class OperatorRefusedException extends IOException {
         this.arguments = refusal.arguments();
         this.subjectKey = subjectKey;
         this.subjectParams = subjectParams;
+        this.exitCode = refusal.exitCode;
     }
 
     /**
@@ -163,16 +169,32 @@ public class OperatorRefusedException extends IOException {
      *                locale
      */
     public OperatorRefusedException(String message) {
+        this(message, Kind.LOCAL, PmOperator.EXIT_FAILURE);
+    }
+
+    /**
+     * A refusal of the operator checks, for a caller whose contract is an {@link IOException}: it
+     * keeps the gate's sentence, its exit code and its name in a machine-readable document
+     * ({@code 04-console.adoc}, the operator checks).
+     *
+     * @param refusal the gate's refusal
+     */
+    public OperatorRefusedException(OperatorSecurityException refusal) {
+        this(Objects.toString(refusal.getMessage(), ""), Kind.OPERATOR_CHECKS, refusal.exitCode());
+    }
+
+    private OperatorRefusedException(String message, Kind kind, int exitCode) {
         this.verb = null;
         this.status = 0;
         this.code = null;
         this.rawCode = null;
         this.serverMessage = TerminalSanitizer.sanitizeLine(message).strip();
         this.reason = null;
-        this.kind = Kind.LOCAL;
+        this.kind = kind;
         this.arguments = Map.of();
         this.subjectKey = null;
         this.subjectParams = Map.of();
+        this.exitCode = exitCode;
     }
 
     /**
@@ -206,6 +228,7 @@ public class OperatorRefusedException extends IOException {
         this.arguments = Map.of();
         this.subjectKey = null;
         this.subjectParams = Map.of();
+        this.exitCode = PmOperator.EXIT_FAILURE;
     }
 
     /**
@@ -254,7 +277,7 @@ public class OperatorRefusedException extends IOException {
      * @return the text a screen shows for this refusal, one line
      */
     public String message(@Nullable String locale) {
-        if (kind == Kind.LOCAL) {
+        if (kind == Kind.LOCAL || kind == Kind.OPERATOR_CHECKS) {
             return serverMessage != null ? serverMessage : "";
         }
         if (subjectKey != null) {
@@ -560,10 +583,11 @@ public class OperatorRefusedException extends IOException {
     }
 
     /**
-     * @return the process exit code of every refusal
+     * @return the process exit code of the refusal: the gate's for a refusal of the operator checks,
+     *         the code of a refusal for every other
      */
     public int exitCode() {
-        return PmOperator.EXIT_FAILURE;
+        return exitCode;
     }
 
     /**

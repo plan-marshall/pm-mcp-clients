@@ -40,40 +40,49 @@ final class ActionSupport {
 
     /** The options every end takes: its subject, its reason, and whether it may ask. */
     static class TerminationOptions {
-        @Parameters(index = "0", description = "Work item ID")
+        @Parameters(index = "0", descriptionKey = "operator.act.parameter.id",
+                            description = "Id of the plan or the epic, as `plans` shows it")
         String id = "";
 
-        @Option(names = "--reason", description = "Reason for the end; asked when it is missing")
+        @Option(names = "--reason", descriptionKey = "operator.act.option.reason",
+                            description = "Reason for the end; asked when it is missing")
         @Nullable
         String reason;
 
-        @Option(names = "--no-input", description = HelpTexts.NO_INPUT)
+        @Option(names = "--no-input", descriptionKey = HelpTexts.NO_INPUT_KEY,
+                            description = HelpTexts.NO_INPUT)
         boolean noInput;
     }
 
     /** What becomes of the open pull request of a plan that ends. */
     static class PullRequestOptions {
-        @Option(names = "--close-pr", description = "Close the plan's open pull request; asked when neither this nor --keep-pr is given")
+        @Option(names = "--close-pr", descriptionKey = "operator.act.option.close_pr",
+                            description = "Close the plan's open pull request; asked when neither this nor --keep-pr is given")
         boolean closePr;
 
-        @Option(names = "--keep-pr", description = "Leave the plan's open pull request open")
+        @Option(names = "--keep-pr", descriptionKey = "operator.act.option.keep_pr",
+                            description = "Leave the plan's open pull request open")
         boolean keepPr;
     }
 
     static class CommonAddOptions {
-        @Option(names = "--project", description = "Target project ID")
+        @Option(names = "--project", descriptionKey = "operator.add.option.project",
+                            description = "Id of the project the work belongs to, as `projects` shows it")
         @Nullable
         String project;
 
-        @Option(names = "--title", description = "Title")
+        @Option(names = "--title", descriptionKey = "operator.add.option.title",
+                            description = "Title the plan or the epic gets")
         @Nullable
         String title;
 
-        @Option(names = "--id", description = "Explicit ID")
+        @Option(names = "--id", descriptionKey = "operator.add.option.id",
+                            description = "Id the plan or the epic gets, instead of the proposed one")
         @Nullable
         String id;
 
-        @Option(names = "--description", description = "Description")
+        @Option(names = "--description", descriptionKey = "operator.add.option.description",
+                            description = "Description of what the plan or the epic is to do")
         @Nullable
         String description;
     }

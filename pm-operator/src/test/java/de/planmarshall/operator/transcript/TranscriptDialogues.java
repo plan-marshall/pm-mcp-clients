@@ -57,10 +57,20 @@ final class TranscriptDialogues {
 
         /**
          * Compares a buffer rendered with another clock than the recorded one, without its times and
-         * as one line ({@link TranscriptAssert#assertMatchesApartFromTimes}). It never records: the
-         * transcript belongs to the run with the recorded clock.
+         * line by line. It never records: the transcript belongs to the run with the recorded clock.
          */
         void assertRecordedApartFromTimes() {
+            TranscriptAssert.assertMatches(TranscriptAssert.fixture(name), rendered,
+                                new TranscriptNormalizer().replacing(machineRoot, "<machine-root>"), false);
+        }
+
+        /**
+         * Compares a buffer rendered with another clock than the recorded one, without its times and
+         * as one line ({@link TranscriptAssert#assertMatchesApartFromTimes}), for a verb whose columns
+         * and breaks follow the length of an age. It never records: the transcript belongs to the run
+         * with the recorded clock.
+         */
+        void assertRecordedApartFromTimesAsOneLine() {
             TranscriptAssert.assertMatchesApartFromTimes(TranscriptAssert.fixture(name), rendered,
                                 new TranscriptNormalizer().replacing(machineRoot, "<machine-root>"));
         }

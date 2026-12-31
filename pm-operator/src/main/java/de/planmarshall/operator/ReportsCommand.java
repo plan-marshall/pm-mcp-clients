@@ -31,6 +31,7 @@ import de.planmarshall.api.report.ReportItem;
 import de.planmarshall.api.report.ReportsPage;
 import de.planmarshall.api.resource.ApiErrorCode;
 import de.planmarshall.operator.reports.ReportRoles;
+import de.planmarshall.operator.reports.ReportSubjects;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.Style;
 import de.planmarshall.operator.tui.TuiLayout;
@@ -187,16 +188,7 @@ public final class ReportsCommand implements Callable<Integer> {
      * @return the subject, the name said once
      */
     static String subjectOf(ReportItem item, String name, String locale) {
-        var subject = ConsoleNotice.stripControlSequences(item.localizedSubject(locale));
-        var repeated = name + " ";
-        if (!subject.startsWith(repeated) || subject.length() == repeated.length()) {
-            return subject;
-        }
-        // What is left begins the cell, so it begins with a capital as the drawn row does.
-        var rest = subject.substring(repeated.length());
-        int first = rest.codePointAt(0);
-        return new StringBuilder().appendCodePoint(Character.toUpperCase(first))
-                            .append(rest, Character.charCount(first), rest.length()).toString();
+        return ReportSubjects.withoutName(ConsoleNotice.stripControlSequences(item.localizedSubject(locale)), name);
     }
 
     private static void printProjectGroup(PrintWriter out, String projectName, List<ReportItem> projectItems,
@@ -451,7 +443,7 @@ public final class ReportsCommand implements Callable<Integer> {
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
 
-        @Parameters(index = "0", description = "Report ID")
+        @Parameters(index = "0", description = "Id of the report, as `reports` lists it")
         String reportId = "";
 
         OpenCommand(OperatorContext context) {
@@ -500,9 +492,9 @@ public final class ReportsCommand implements Callable<Integer> {
             var refused = args.isEmpty() ? ConsoleNotice.stripControlSequences(detail.trim()) : refusedDetail(args);
             if (refused != null) {
                 // Every text of a report that reaches the terminal is stripped, the refused path too.
-                err.println(MessageCatalogue.format(locale, "operator.reports.open_refused",
+                err.println(OperatorStyle.refused(MessageCatalogue.format(locale, "operator.reports.open_refused",
                                     Map.of("id", ConsoleNotice.stripControlSequences(reportId),
-                                                        "verb", ConsoleNotice.stripControlSequences(refused))));
+                                                        "verb", ConsoleNotice.stripControlSequences(refused)))));
                 err.flush();
                 return 1;
             }

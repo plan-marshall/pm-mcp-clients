@@ -73,25 +73,6 @@ public final class CleanupCommand implements Callable<Integer>, ChecksItsLine {
     /** The column the title starts in, where a wrapped mark is aligned. */
     private static final int TITLE_COLUMN = 8;
 
-    /** The width of the title column; a longer title is cut rather than shifting the columns. */
-    private static final int TITLE_WIDTH = 18;
-
-    /** The width of the title column in the list of what is kept for good. */
-    private static final int KEPT_TITLE_WIDTH = 32;
-
-    /** The width of the column that names a sweep step. */
-    private static final int RESIDUE_STEP_WIDTH = 37;
-
-    /** The widths of an item's outcome, its end, its size and the count of its logs. */
-    private static final int OUTCOME_WIDTH = 15;
-    private static final int ENDED_WIDTH = 14;
-    private static final int SIZE_WIDTH = 6;
-    private static final int LOGS_WIDTH = 8;
-
-    /** The widths of the note of a logs item and of an unenrolled project. */
-    private static final int LOGS_NOTE_WIDTH = 30;
-    private static final int UNENROLLED_NOTE_WIDTH = 36;
-
     /** The catalogue key of the "no such item" refusal the three lookups share. */
     private static final String NOT_IN_JOB = "operator.cleanup.not_in_job";
 
@@ -179,11 +160,11 @@ public final class CleanupCommand implements Callable<Integer>, ChecksItsLine {
     @Option(names = "--kept", description = "List items kept for good")
     boolean kept;
 
-    @Option(names = "--release", arity = "0..*", description = "Give kept items back to cleanup")
+    @Option(names = "--release", arity = "0..*", description = "Let kept items go: the next check offers them again")
     @Nullable
     List<String> release;
 
-    @Option(names = "--all", description = "Used with --release to give all kept items back")
+    @Option(names = "--all", description = "Used with --release to let every kept item go")
     boolean all;
 
     @Option(names = "--no-input", description = HelpTexts.NO_INPUT)
@@ -262,7 +243,7 @@ public final class CleanupCommand implements Callable<Integer>, ChecksItsLine {
         if (modes > 1) {
             throw Usage.refuse(spec, locale, "operator.cleanup.one_mode", Map.of());
         }
-        // --all gives every kept item back and names none; --release alone names nothing to give back.
+        // --all lets every kept item go and names none; --release alone names nothing to let go.
         var named = release != null && !release.isEmpty();
         if (all ? release == null || named : release != null && !named) {
             throw Usage.refuse(spec, locale, "operator.cleanup.all_with_release", Map.of());
@@ -281,6 +262,9 @@ public final class CleanupCommand implements Callable<Integer>, ChecksItsLine {
         } else {
             out.printf("%s" + Glyphs.SEP + "%d%n", MessageCatalogue.format(locale, "system.cleanup.kept.title", Map.of()),
                                 items.size());
+            // The title is a column as wide as its longest cell as it is written; no title is cut.
+            int titleWidth = PrintedColumns.width(out,
+                                items.stream().map(item -> OutputSafety.stripControlSequences(item.title())).toList());
             int idx = 1;
             for (var item : items) {
                 var glyph = glyphForKind(item.kind());
@@ -293,7 +277,7 @@ public final class CleanupCommand implements Callable<Integer>, ChecksItsLine {
                                     "who", OutputSafety.stripControlSequences(item.who())));
                 // Each cell is padded as it is written: the plain signs and letters are wider.
                 out.println("  " + idx++ + ") " + kindCell(out, glyph) + " "
-                                    + AsciiOutput.pad(out, title, KEPT_TITLE_WIDTH) + " " + why);
+                                    + AsciiOutput.pad(out, title, titleWidth) + " " + why);
             }
         }
         out.flush();
@@ -702,8 +686,8 @@ public final class CleanupCommand implements Callable<Integer>, ChecksItsLine {
             var raw = OutputSafety.stripControlSequences(token);
             var item = findItem(items, raw);
             if (item == null) {
-                err.println(MessageCatalogue.format(context.clientEnvironment().locale(),
-                                    NOT_IN_JOB, Map.of("item", raw)));
+                err.println(OperatorStyle.refused(MessageCatalogue.format(context.clientEnvironment().locale(),
+                                    NOT_IN_JOB, Map.of("item", raw))));
                 err.flush();
                 return null;
             }
@@ -892,11 +876,16 @@ public final class CleanupCommand implements Callable<Integer>, ChecksItsLine {
         var common = sweeps.size() == 1 ? sweeps.getFirst() : null;
         var title = MessageCatalogue.format(locale, "system.cleanup.residue.title", Map.of());
         out.println(common != null ? title + Glyphs.SEP + lastSweepText(locale, common) : title);
+        // The step and the count are columns as wide as their longest cell; the count ends in one column.
+        var steps = residues.stream().map(residue -> MessageCatalogue.format(locale, "system.cleanup.residue.step",
+                            Map.of("step", OutputSafety.stripControlSequences(residue.step())))).toList();
+        int stepWidth = PrintedColumns.width(out, steps);
+        int countWidth = PrintedColumns.width(out,
+                            residues.stream().map(residue -> String.valueOf(residue.count())).toList());
+        int row = 0;
         for (var residue : residues) {
-            var line = new StringBuilder("  ").append(AsciiOutput.pad(out,
-                                MessageCatalogue.format(locale, "system.cleanup.residue.step",
-                                                    Map.of("step", OutputSafety.stripControlSequences(residue.step()))),
-                                RESIDUE_STEP_WIDTH)).append(' ').append(String.format("%3d", residue.count()));
+            var line = new StringBuilder("  ").append(AsciiOutput.pad(out, steps.get(row++), stepWidth)).append("  ")
+                                .append(AsciiOutput.padLeft(out, String.valueOf(residue.count()), countWidth));
             if (residue.bytes() > 0) {
                 line.append(Glyphs.SEP).append(SystemCommand.formatBytes(locale, residue.bytes()));
             }
@@ -1029,8 +1018,9 @@ public final class CleanupCommand implements Callable<Integer>, ChecksItsLine {
 
         int itemIndex = 1;
         boolean filterProject = project != null && !".".equals(project);
+        var columns = itemColumns(out, locale, job.projectItems());
         for (var prj : job.projectItems()) {
-            itemIndex = printProject(out, locale, prj, filterProject, leftOut, items, itemIndex);
+            itemIndex = printProject(out, new Listing(locale, filterProject, leftOut, columns), prj, items, itemIndex);
         }
 
         var footer = new StringBuilder(MessageCatalogue.format(locale, "operator.cleanup.kept_hint",
@@ -1047,8 +1037,69 @@ public final class CleanupCommand implements Callable<Integer>, ChecksItsLine {
         return items;
     }
 
-    private int printProject(PrintWriter out, String locale, CleanupProjectItem prj, boolean filterProject,
-                        Set<String> leftOut, List<CleanupItemEntry> items, int itemIndex) {
+    /**
+     * The widths of the columns of a job's items, each that of its longest cell as it is written.
+     *
+     * @param title  the title
+     * @param outcome the outcome of a plan or an epic
+     * @param middle the cells between the title and the size: the outcome with the end, or a note
+     * @param size   the size
+     * @param logs   the count of logs
+     */
+    private record ItemColumns(int title, int outcome, int middle, int size, int logs) {
+    }
+
+    /** What one listing of a job shares between its project groups. */
+    private record Listing(String locale, boolean filterProject, Set<String> leftOut, ItemColumns columns) {
+    }
+
+    /** The texts of one item's cells; an empty text where the item has none. */
+    private record ItemCells(String title, String outcome, String ended, String size, String logs, String note) {
+    }
+
+    private static ItemCells cells(String locale, CleanupItemEntry item) {
+        var endedAt = item.endedAt();
+        return new ItemCells(OutputSafety.stripControlSequences(item.title()),
+                            item.outcome() != null ? OutputSafety.stripControlSequences(item.outcome()) : "",
+                            endedAt != null ? endedText(locale, endedAt) : "",
+                            item.sizeBytes() > 0 ? SystemCommand.formatBytes(locale, item.sizeBytes()) : "",
+                            item.logsCount() > 0 ? MessageCatalogue.format(locale, "system.cleanup.details.logs",
+                                                Map.of(COUNT_PARAM, item.logsCount())) : "",
+                            item.keptUntil() != null ? OutputSafety.stripControlSequences(item.keptUntil()) : "");
+    }
+
+    private static ItemColumns itemColumns(PrintWriter out, String locale, List<CleanupProjectItem> projects) {
+        var titles = new ArrayList<String>();
+        var outcomes = new ArrayList<String>();
+        var endings = new ArrayList<String>();
+        var notes = new ArrayList<String>();
+        var sizes = new ArrayList<String>();
+        var logs = new ArrayList<String>();
+        for (var prj : projects) {
+            for (var item : prj.items()) {
+                var cells = cells(locale, item);
+                titles.add(cells.title());
+                sizes.add(cells.size());
+                logs.add(cells.logs());
+                var kind = CleanupKind.fromValue(item.kind());
+                if (kind == CleanupKind.LOGS || isUnenrolled(prj.projectId())) {
+                    notes.add(cells.note());
+                } else if (kind != CleanupKind.READ_REPORTS) {
+                    outcomes.add(cells.outcome());
+                    endings.add(cells.ended());
+                }
+            }
+        }
+        int outcome = PrintedColumns.width(out, outcomes);
+        int middle = Math.max(outcome + 1 + PrintedColumns.width(out, endings), PrintedColumns.width(out, notes));
+        return new ItemColumns(PrintedColumns.width(out, titles), outcome, middle, PrintedColumns.width(out, sizes),
+                            PrintedColumns.width(out, logs));
+    }
+
+    private int printProject(PrintWriter out, Listing listing, CleanupProjectItem prj, List<CleanupItemEntry> items,
+                        int itemIndex) {
+        var locale = listing.locale();
+        var filterProject = listing.filterProject();
         var isUnenrolled = isUnenrolled(prj.projectId());
         out.println(isUnenrolled ? MessageCatalogue.get(locale, "operator.cleanup.durations.kind.unenrolled")
                             : OutputSafety.stripControlSequences(prj.projectId()));
@@ -1060,7 +1111,7 @@ public final class CleanupCommand implements Callable<Integer>, ChecksItsLine {
                 listedPlans++;
             }
             if (filterProject || shown < PAGE_SIZE) {
-                printItem(out, item, leftOut, isUnenrolled, itemIndex);
+                printItem(out, item, listing, isUnenrolled, itemIndex);
                 shown++;
             }
             itemIndex++;
@@ -1120,43 +1171,36 @@ public final class CleanupCommand implements Callable<Integer>, ChecksItsLine {
      *
      * @param out          the verb's writer
      * @param item         the item
-     * @param leftOut      the item ids kept for good
+     * @param listing      the listing the item belongs to, with the item ids kept for good and the columns
      * @param isUnenrolled whether its project is the unenrolled one
      * @param index        the number this item takes
      * @return the number after this item
      */
-    private int printItem(PrintWriter out, CleanupItemEntry item, Set<String> leftOut, boolean isUnenrolled,
-                        int index) {
-        var locale = context.clientEnvironment().locale();
+    private int printItem(PrintWriter out, CleanupItemEntry item, Listing listing, boolean isUnenrolled, int index) {
+        var locale = listing.locale();
+        var columns = listing.columns();
+        var cells = cells(locale, item);
         var glyph = kindCell(out, glyphForKind(item.kind()));
-        var title = AsciiOutput.pad(out, titleText(out, item.title()), TITLE_WIDTH);
-        var outcome = item.outcome() != null ? OutputSafety.stripControlSequences(item.outcome()) : "";
-        var endedAt = item.endedAt();
-        var ended = endedAt != null ? endedText(locale, endedAt) : "";
-        var size = item.sizeBytes() > 0 ? SystemCommand.formatBytes(locale, item.sizeBytes()) : "";
-        var logs = item.logsCount() > 0
-                            ? MessageCatalogue.format(locale, "system.cleanup.details.logs",
-                            Map.of(COUNT_PARAM, item.logsCount()))
-                            : "";
-        var note = item.keptUntil() != null ? OutputSafety.stripControlSequences(item.keptUntil()) : "";
-        var mark = leftOut.contains(item.id())
+        var mark = listing.leftOut().contains(item.id())
                             ? MessageCatalogue.format(locale, "operator.cleanup.choose.kept_for_good", Map.of())
                             : "";
 
         var kind = CleanupKind.fromValue(item.kind());
         final String line;
-        // Every cell is padded as it is written, so the plain signs and letters shift no column.
-        var head = String.format("  %3d) ", index) + glyph + " " + title + " ";
-        var sizeAndLogs = AsciiOutput.padLeft(out, size, SIZE_WIDTH) + " " + AsciiOutput.padLeft(out, logs, LOGS_WIDTH);
+        // Every cell is padded as it is written, to the longest cell of its column; no title is cut.
+        var head = String.format("  %3d) ", index) + glyph + " " + AsciiOutput.pad(out, cells.title(), columns.title())
+                            + " ";
+        var size = AsciiOutput.padLeft(out, cells.size(), columns.size());
+        var sizeAndLogs = size + " " + AsciiOutput.padLeft(out, cells.logs(), columns.logs());
         if (kind == CleanupKind.READ_REPORTS) {
-            line = head + note;
+            line = head + cells.note();
         } else if (kind == CleanupKind.LOGS) {
-            line = head + AsciiOutput.pad(out, note, LOGS_NOTE_WIDTH) + " " + sizeAndLogs;
+            line = head + AsciiOutput.pad(out, cells.note(), columns.middle()) + " " + sizeAndLogs;
         } else if (isUnenrolled) {
-            line = head + AsciiOutput.pad(out, note, UNENROLLED_NOTE_WIDTH) + " " + size;
+            line = head + AsciiOutput.pad(out, cells.note(), columns.middle()) + " " + size;
         } else {
-            line = head + AsciiOutput.pad(out, outcome, OUTCOME_WIDTH) + " " + AsciiOutput.pad(out, ended, ENDED_WIDTH)
-                                + " " + sizeAndLogs;
+            line = head + AsciiOutput.pad(out, AsciiOutput.pad(out, cells.outcome(), columns.outcome()) + " "
+                                + cells.ended(), columns.middle()) + " " + sizeAndLogs;
         }
         printWithMark(out, stripTrailing(line), mark);
         return index + 1;
@@ -1191,26 +1235,6 @@ public final class CleanupCommand implements Callable<Integer>, ChecksItsLine {
      */
     private static String kindCell(PrintWriter out, String glyph) {
         return AsciiOutput.pad(out, glyph, AsciiOutput.cells(out, Glyphs.EPIC));
-    }
-
-    /**
-     * Cuts a title to its column, so a long title shifts no other column: the last character it
-     * keeps becomes the ellipsis that marks the cut.
-     *
-     * @param title the item's title
-     * @return the title as the column carries it
-     */
-    private static String titleText(PrintWriter out, String title) {
-        var text = OutputSafety.stripControlSequences(title);
-        if (AsciiOutput.cells(out, text) <= TITLE_WIDTH) {
-            return text;
-        }
-        var room = TITLE_WIDTH - AsciiOutput.cells(out, Glyphs.ELLIPSIS);
-        var end = text.length();
-        while (end > 0 && AsciiOutput.cells(out, text.substring(0, end)) > room) {
-            end = text.offsetByCodePoints(end, -1);
-        }
-        return text.substring(0, end) + Glyphs.ELLIPSIS;
     }
 
     private static String stripTrailing(String text) {
@@ -1337,14 +1361,14 @@ public final class CleanupCommand implements Callable<Integer>, ChecksItsLine {
     private int deleteRefused(PrintWriter err, String body) {
         var decided = decidedElsewhere(body);
         if (decided != null) {
-            err.println(MessageCatalogue.format(context.clientEnvironment().locale(),
+            err.println(OperatorStyle.refused(MessageCatalogue.format(context.clientEnvironment().locale(),
                                 "system.cleanup.already_decided",
                                 Map.of("who", OutputSafety.stripControlSequences(decided.who()),
-                                                    "decision", decided.decision())));
+                                                    "decision", decided.decision()))));
             err.flush();
             return 1;
         }
-        err.println(MessageCatalogue.get(context.clientEnvironment().locale(), "operator.cleanup.runtime_stopping"));
+        err.println(OperatorStyle.refused(MessageCatalogue.get(context.clientEnvironment().locale(), "operator.cleanup.runtime_stopping")));
         err.flush();
         return 1;
     }

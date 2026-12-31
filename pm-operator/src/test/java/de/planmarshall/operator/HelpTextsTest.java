@@ -22,7 +22,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 import java.util.regex.Pattern;
 
 import org.junit.jupiter.api.DisplayName;
@@ -40,10 +39,6 @@ import picocli.CommandLine.Model.OptionSpec;
  * What the help of every verb says (CR2-265, CR2-350): one sentence for {@code --no-input}, no
  * internal code, no description that only repeats the name, the allowed values where an option has a
  * closed or a listed set, and no level an aspect does not have.
- *
- * <p>The verbs of {@link #PENDING} are changed in other branches of PLAN-UI3-15 while this test is
- * written: their lines are listed in the landing as left for after the merge, and a name leaves this
- * set with the commit that repairs its help.
  */
 @DisplayName("the texts of the help")
 class HelpTextsTest {
@@ -53,11 +48,6 @@ class HelpTextsTest {
 
     /** A use-case or requirement id, which means nothing to the operator. */
     private static final Pattern INTERNAL_CODE = Pattern.compile("\\b(?:UC|CLI|PM)-[A-Z]+-[0-9]+");
-
-    /** The command classes whose help is left for after the merge, by the simple name of the outermost class. */
-    private static final Set<String> PENDING = Set.of("PlanCommand", "EpicCommand", "RuntimeCommand", "StatusCommand",
-                        "SystemCommand", "ReportsCommand", "QuestionsCommand", "NeedsCommand", "ProjectsCommand",
-                        "WebCommand");
 
     @TempDir
     Path tempDir;
@@ -79,23 +69,13 @@ class HelpTextsTest {
     }
 
     private static void collect(String path, CommandLine commandLine, List<Verb> verbs) {
-        if (!pending(commandLine)) {
-            verbs.add(new Verb(path, commandLine));
-        }
+        verbs.add(new Verb(path, commandLine));
         commandLine.getSubcommands().forEach((name, sub) -> {
             // An alias names the same command a second time.
             if (name.equals(sub.getCommandName())) {
                 collect(path + " " + name, sub, verbs);
             }
         });
-    }
-
-    private static boolean pending(CommandLine commandLine) {
-        Class<?> type = commandLine.getCommandSpec().userObject().getClass();
-        while (type.getEnclosingClass() != null) {
-            type = type.getEnclosingClass();
-        }
-        return PENDING.contains(type.getSimpleName());
     }
 
     private static String description(ArgSpec arg) {
@@ -114,6 +94,14 @@ class HelpTextsTest {
         var out = new StringWriter();
         commandLine.usage(new PrintWriter(out, true));
         return out.toString().replaceAll("\\s+", " ");
+    }
+
+    @Test
+    @DisplayName("plan --watch does not promise to follow the plan, which it prints once")
+    void planWatchPromisesNoRepetition() {
+        var text = description(root().getSubcommands().get("plan").getCommandSpec().findOption("--watch"));
+
+        assertEquals("Print the plan once into the scrollback; it is not followed yet", text);
     }
 
     @Test

@@ -97,6 +97,31 @@ class ConfigSettingsTest {
         }
     }
 
+    @Test
+    @DisplayName("the remembered consents name their kinds in one column (CR2-044)")
+    void consentsStandInColumns() throws Exception {
+        var two = SETTINGS.replace("\"consents\":[", "\"consents\":[{\"kind\":\"check_updates\","
+                            + "\"status\":\"remembered\",\"remember\":true,\"channel\":\"terminal\"},");
+        fixture.start((request, response) -> {
+            if ("/api/v1/machine/settings".equals(request.target())) {
+                response.json(200, two);
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        var code = run(context(""), "config", "consents", "--no-input");
+
+        var lines = out.toString().lines().toList();
+        var first = lines.stream().filter(line -> line.endsWith("check_updates")).findFirst().orElse("");
+        var second = lines.stream().filter(line -> line.endsWith("scan_harnesses")).findFirst().orElse("");
+        assertAll(
+                            () -> assertEquals(0, code, out + err.toString()),
+                            () -> assertTrue(first.indexOf("check_updates") > 0, out.toString()),
+                            () -> assertEquals(first.indexOf("check_updates"), second.indexOf("scan_harnesses"),
+                                                out.toString()));
+    }
+
     private OperatorContext context(String typed) {
         var input = new ByteArrayInputStream(typed.getBytes(StandardCharsets.UTF_8));
         var rendered = new ByteArrayOutputStream();
@@ -239,7 +264,7 @@ class ConfigSettingsTest {
         assertEquals(0, code);
         assertTrue(text.contains("The consents you said not to ask again"), text);
         assertTrue(text.contains("Withdraw \"look for harnesses\"?"), text);
-        assertTrue(text.contains("1 consent withdrawn"), text);
+        assertTrue(TestText.plain(text).contains("\u2713 1 consent withdrawn"), text);
     }
 
     @Test
@@ -358,10 +383,13 @@ class ConfigSettingsTest {
         var code = run(context(""), "config", "consents", "--withdraw", wireName, "--yes");
 
         var text = out.toString();
+        // The titles are a column: the wire name is padded to the longest title, so the kinds stand below each other.
+        var longest = "update the skills of " + project + " without asking";
+        var padded = wireName + " ".repeat(longest.length() - wireName.length());
         assertAll(
                             () -> assertEquals(0, code, err.toString()),
-                            () -> assertTrue(text.contains("1) " + wireName + "    " + wireName), text),
-                            () -> assertTrue(text.contains("2) update the skills of " + project + " without asking"), text),
+                            () -> assertTrue(text.contains("1) " + padded + "    " + wireName), text),
+                            () -> assertTrue(text.contains("2) " + longest + "    update_project_skill"), text),
                             () -> assertTrue(text.contains("3) look for harnesses"), text),
                             () -> assertTrue(text.contains("Withdraw \"" + wireName + "\"?"), text),
                             () -> assertFalse(text.contains("Asked again in"),
@@ -399,7 +427,7 @@ class ConfigSettingsTest {
         var text = out.toString();
         assertEquals(0, code);
         assertTrue(text.contains("How documents are taken into a plan"), text);
-        assertTrue(text.contains("Documents are copied into a plan; the start no longer asks."), text);
+        assertTrue(TestText.plain(text).contains("\u2713 Documents are copied into a plan; the start no longer asks."), text);
     }
 
     @Test

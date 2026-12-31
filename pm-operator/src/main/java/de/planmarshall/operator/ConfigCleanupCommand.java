@@ -406,8 +406,7 @@ final class ConfigCleanupCommand implements Callable<Integer>, ChecksItsLine {
             if (recorded != 0) {
                 return recorded;
             }
-            out.println(MessageCatalogue.format(locale, RECORDED_KEY,
-                                Map.of("what", whatOf(locale, changes))));
+            printRecorded(out, locale, changes);
             out.flush();
             return 0;
         }
@@ -442,7 +441,7 @@ final class ConfigCleanupCommand implements Callable<Integer>, ChecksItsLine {
             }
             if (current == null) {
                 var err = spec.commandLine().getErr();
-                err.println(MessageCatalogue.format(locale, ConfigCommand.NO_SETTING, Map.of()));
+                err.println(OperatorStyle.refused(MessageCatalogue.format(locale, ConfigCommand.NO_SETTING, Map.of())));
                 err.flush();
                 return PmOperator.EXIT_FAILURE;
             }
@@ -542,7 +541,7 @@ final class ConfigCleanupCommand implements Callable<Integer>, ChecksItsLine {
             } catch (StartPrompt.StartLeftException left) {
                 // What was recorded before the conflict that was left stays recorded, and is said.
                 if (!applied.isEmpty()) {
-                    out.println(MessageCatalogue.format(locale, RECORDED_KEY, Map.of("what", whatOf(locale, applied))));
+                    printRecorded(out, locale, applied);
                     out.flush();
                 }
                 throw left;
@@ -560,7 +559,7 @@ final class ConfigCleanupCommand implements Callable<Integer>, ChecksItsLine {
             }
         }
         if (!applied.isEmpty()) {
-            out.println(MessageCatalogue.format(locale, RECORDED_KEY, Map.of("what", whatOf(locale, applied))));
+            printRecorded(out, locale, applied);
         }
         if (!kept.isEmpty()) {
             // The runtime kept its own value, never the one this run tried to write.
@@ -568,6 +567,12 @@ final class ConfigCleanupCommand implements Callable<Integer>, ChecksItsLine {
         }
         out.flush();
         return 0;
+    }
+
+    /** Prints which durations were recorded, as the success line of the verb. */
+    private void printRecorded(PrintWriter out, String locale, Map<String, Integer> recorded) {
+        out.println(OperatorStyle.done(MessageCatalogue.format(locale, RECORDED_KEY,
+                            Map.of("what", whatOf(locale, recorded))), OperatorStyle.of(context)));
     }
 
     private String whatOf(String locale, Map<String, Integer> changes) {

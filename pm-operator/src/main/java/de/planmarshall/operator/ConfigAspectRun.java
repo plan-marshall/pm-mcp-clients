@@ -11,6 +11,7 @@ package de.planmarshall.operator;
 
 import java.io.IOException;
 import java.io.PrintWriter;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -20,6 +21,7 @@ import org.jline.terminal.Terminal;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.config.AspectOwnedKeys;
+import de.planmarshall.api.config.ConfigValueResource;
 import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.operator.dialogue.AspectRunSource;
@@ -321,7 +323,7 @@ final class ConfigAspectRun {
             err.flush();
             return outcome(source, PmOperator.EXIT_FAILURE);
         } catch (IOException _) {
-            err.println(MessageCatalogue.format(locale, "operator.config.aspect_failed", Map.of(ASPECT, aspect)));
+            err.println(OperatorStyle.refused(MessageCatalogue.format(locale, "operator.config.aspect_failed", Map.of(ASPECT, aspect))));
             err.flush();
             return outcome(source, PmOperator.EXIT_FAILURE);
         }
@@ -330,6 +332,32 @@ final class ConfigAspectRun {
         out.println(OperatorStyle.done(MessageCatalogue.format(locale, "operator.config.aspect_done", Map.of(ASPECT, aspect)), OperatorStyle.of(context)));
         out.flush();
         return outcome(source, 0);
+    }
+
+    /**
+     * Prints the effective values of the aspect, each column as wide as its longest cell
+     * ({@code 08-transcripts-later.adoc}): key, value, level, and the argument that set the value.
+     */
+    private void printValues(AspectRunSource source, String aspect, List<ConfigValueResource> values) {
+        var rows = new ArrayList<List<String>>();
+        for (var value : values) {
+            if (!AspectOwnedKeys.owningAspect(value.key()).map(aspect::equals).orElse(false)) {
+                continue;
+            }
+            var row = new ArrayList<>(List.of(value.key(), ConfigCommand.renderedValue(locale, value),
+                                ConfigCommand.levelText(locale, value.origin())));
+            var field = fieldOf(value.key());
+            if (field != null && answers.facts().containsKey(field) && source.usedField(field)) {
+                row.add(MessageCatalogue.format(locale, "operator.config.aspect_value_changed",
+                                    Map.of("argument", VALUE_FLAG + field + " " + answers.facts().get(field))));
+            }
+            rows.add(row);
+        }
+        for (var row : PrintedColumns.padded(out, rows)) {
+            var line = MessageCatalogue.format(locale, "operator.config.aspect_value", Map.of(
+                                "key", row.get(0), "value", row.get(1), "origin", row.get(2)));
+            out.println(row.size() > 3 ? line + "   " + row.get(3) : line);
+        }
     }
 
     /**
@@ -351,21 +379,7 @@ final class ConfigAspectRun {
             var configPath = OperatorUrlUtil.appendScope(ConfigCommand.CONFIG_PATH, project, null);
             var response = context.runtime(true).send(HttpRequest.get(configPath));
             if (response.status() == 200) {
-                for (var value : ConfigCommand.parseValues(response.bodyText())) {
-                    if (!AspectOwnedKeys.owningAspect(value.key()).map(aspect::equals).orElse(false)) {
-                        continue;
-                    }
-                    var line = MessageCatalogue.format(locale, "operator.config.aspect_value", Map.of(
-                                        "key", value.key(),
-                                        "value", ConfigCommand.renderedValue(locale, value),
-                                        "origin", ConfigCommand.levelText(locale, value.origin())));
-                    var field = fieldOf(value.key());
-                    if (field != null && answers.facts().containsKey(field) && source.usedField(field)) {
-                        line += "   " + MessageCatalogue.format(locale, "operator.config.aspect_value_changed",
-                                            Map.of("argument", VALUE_FLAG + field + " " + answers.facts().get(field)));
-                    }
-                    out.println(line);
-                }
+                printValues(source, aspect, ConfigCommand.parseValues(response.bodyText()));
             }
         } catch (IOException _) {
             // The values line is informational; a runtime that cannot read them changes no result.

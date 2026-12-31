@@ -116,7 +116,7 @@ public final class DrainCommand implements Callable<Integer> {
                 return notRunning(out);
             }
             var err = spec.commandLine().getErr();
-            err.println(text("operator.drain.not_identifiable", pid));
+            err.println(OperatorStyle.refused(text("operator.drain.not_identifiable", pid)));
             err.flush();
             return PmOperator.EXIT_FAILURE;
         }
@@ -130,14 +130,15 @@ public final class DrainCommand implements Callable<Integer> {
                 return notRunning(out);
             }
             var err = spec.commandLine().getErr();
-            err.println(text("operator.drain.signal_failed", pid));
+            err.println(OperatorStyle.refused(text("operator.drain.signal_failed", pid)));
             err.flush();
             return PmOperator.EXIT_FAILURE;
         }
         out.println(text("operator.drain.signalled", pid));
         out.flush();
         var wait = bound != null ? bound : boundOfMachine(spec.commandLine().getErr());
-        out.println(awaitExit(runtime, wait) ? text("operator.drain.ended", Map.of())
+        out.println(awaitExit(runtime, wait)
+                            ? OperatorStyle.done(text("operator.drain.ended", Map.of()), OperatorStyle.of(context))
                             : text("operator.system.still_draining", pid));
         out.flush();
         return 0;

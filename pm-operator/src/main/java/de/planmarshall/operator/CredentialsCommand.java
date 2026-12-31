@@ -148,9 +148,9 @@ public final class CredentialsCommand implements Callable<Integer> {
             return null;
         }
         var locale = locale();
-        err.println(MessageCatalogue.format(locale, "operator.credentials.status_failed",
+        err.println(OperatorStyle.refused(MessageCatalogue.format(locale, "operator.credentials.status_failed",
                             Map.of(KEY, key, REASON, new OperatorRefusedException(CREDENTIALS, response)
-                                                .message(locale))));
+                                                .message(locale)))));
         err.flush();
         statusFailed = true;
         return null;
@@ -376,9 +376,9 @@ public final class CredentialsCommand implements Callable<Integer> {
                         @Nullable String project, Terminal terminal) throws IOException {
         var locale = locale();
         if (response.status() != 200 && response.status() != 201 && response.status() != 204) {
-            err.println(MessageCatalogue.format(locale, FAILED,
+            err.println(OperatorStyle.refused(MessageCatalogue.format(locale, FAILED,
                                 Map.of(KEY, key, REASON, new OperatorRefusedException(CREDENTIALS, response)
-                                                    .message(locale))));
+                                                    .message(locale)))));
             err.flush();
             return PmOperator.EXIT_FAILURE;
         }
@@ -678,9 +678,9 @@ public final class CredentialsCommand implements Callable<Integer> {
             }
             var err = spec.commandLine().getErr();
             var locale = context.clientEnvironment().locale();
-            err.println(MessageCatalogue.format(locale, "operator.credentials.remove_failed",
+            err.println(OperatorStyle.refused(MessageCatalogue.format(locale, "operator.credentials.remove_failed",
                                 Map.of(KEY, key, REASON, new OperatorRefusedException(VERB_REMOVE, response)
-                                                    .message(locale))));
+                                                    .message(locale)))));
             err.flush();
             return PmOperator.EXIT_FAILURE;
         }

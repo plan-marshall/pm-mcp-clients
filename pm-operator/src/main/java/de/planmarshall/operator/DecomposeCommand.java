@@ -314,8 +314,8 @@ final class DecompositionSupport {
      * @return the exit code of an epic not found
      */
     static int notFound(PrintWriter err, String locale, String epicId) {
-        err.println(MessageCatalogue.format(locale, "decomposition.epic_not_found",
-                            Map.of("epic", OutputSafety.stripControlSequences(epicId))));
+        err.println(OperatorStyle.refused(MessageCatalogue.format(locale, "decomposition.epic_not_found",
+                            Map.of("epic", OutputSafety.stripControlSequences(epicId)))));
         err.flush();
         return 1;
     }

@@ -96,14 +96,20 @@ public final class SweepCommand implements Callable<Integer> {
         var nextCheck = JsonTree.string(body, KEY_NEXT_CHECK);
         out.println(MessageCatalogue.format(locale, "operator.cleanup.sweep_would",
                             Map.of("time", nextCheck != null ? OutputSafety.stripControlSequences(nextCheck) : "")));
-        for (var residue : parseItems(body, KEY_CANDIDATES, KEY_RESIDUE)) {
-            var label = stepLabel(locale, residue.step());
-            var figures = new StringBuilder().append(residue.count());
+        // The step and the count are columns as wide as their longest cell; the count ends in one column.
+        var residues = parseItems(body, KEY_CANDIDATES, KEY_RESIDUE);
+        var labels = residues.stream().map(residue -> stepLabel(locale, residue.step())).toList();
+        int labelWidth = PrintedColumns.width(out, labels);
+        int countWidth = PrintedColumns.width(out,
+                            residues.stream().map(residue -> String.valueOf(residue.count())).toList());
+        int row = 0;
+        for (var residue : residues) {
+            var line = new StringBuilder("  ").append(AsciiOutput.pad(out, labels.get(row++), labelWidth)).append("  ")
+                                .append(AsciiOutput.padLeft(out, String.valueOf(residue.count()), countWidth));
             if (residue.bytes() > 0) {
-                figures.append(Glyphs.SEP).append(SystemCommand.formatBytes(locale, residue.bytes()));
+                line.append(Glyphs.SEP).append(SystemCommand.formatBytes(locale, residue.bytes()));
             }
-            var padding = Math.max(1, 37 - label.length());
-            out.println("  " + label + " ".repeat(padding) + figures);
+            out.println(line);
         }
         out.println("  " + MessageCatalogue.format(locale, "operator.cleanup.sweep_apply_hint",
                             Map.of("options", applyArguments())));

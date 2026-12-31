@@ -221,8 +221,9 @@ public record ReportsLevel(List<ReportItem> reports, int unreadCount) {
         return TuiRow.laidOut(REPORT_PREFIX + report.id(),
                             RowLayout.builder()
                                                 .id(indent + glyph + sanitize(name))
-                                                .title(sanitize(report.localizedSubject(locale)),
-                                                                    ReportRoles.subjectRole(report))
+                                                // The row's own cell names the plan; the subject says it no second time.
+                                                .title(ReportSubjects.withoutName(sanitize(report.localizedSubject(locale)),
+                                                                    sanitize(name)), ReportRoles.subjectRole(report))
                                                 .idColumns(TuiLayout.REPORT_ID_COLUMNS)
                                                 .titleColumns(TuiLayout.REPORT_SUBJECT_COLUMNS)
                                                 .facts(time)

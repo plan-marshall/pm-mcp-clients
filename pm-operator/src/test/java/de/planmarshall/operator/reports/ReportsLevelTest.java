@@ -78,6 +78,20 @@ class ReportsLevelTest {
     }
 
     @Test
+    @DisplayName("a row names its plan once: the subject goes without the name the row's own cell shows (CR2-048)")
+    void aRowNamesItsPlanOnce() {
+        var rows = new ReportsLevel(sample(), 4).rows("en");
+
+        var line = rows.get(3).line();
+
+        assertAll(
+                            () -> assertEquals(line.indexOf("relay-token-store"), line.lastIndexOf("relay-token-store"), line),
+                            () -> assertTrue(line.contains("\u25ab relay-token-store"), line),
+                            () -> assertTrue(line.contains("Started"), line),
+                            () -> assertTrue(rows.get(6).line().contains("pm-mcp-core is onboarded"), rows.get(6).line()));
+    }
+
+    @Test
     @DisplayName("a heading is no report and the selection id of a report is its report id")
     void classifiesRows() {
         assertTrue(ReportsLevel.isHeading("group:project:pm-mcp-clients"));

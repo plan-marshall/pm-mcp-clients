@@ -319,9 +319,12 @@ Store and check it? [Enter]   b) back   q) leave   ?   › ⏎
 ----
 pm › web devices
 Paired devices · The browsers that can act on this machine
-    1) Firefox on mbp-oliver   dev-1   paired 12 May from loopback   last used 5 min ago
-    2) Safari on iPad   dev-2   paired 20 May from network   last used 3 d ago
-    3) Chrome on build-box   dev-3   paired 2 Jun from loopback   last used last month
+    1) Firefox on mbp-oliver   dev-1
+       paired 12 May from loopback   last used 5 min ago
+    2) Safari on iPad          dev-2
+       paired 20 May from network    last used 3 d ago
+    3) Chrome on build-box     dev-3
+       paired 2 Jun from loopback    last used last month
 The console needs no pairing and is not listed. Network listener: on.
 act on one: web devices revoke <n>
 pm › web devices rename dev-2 "iPad Oliver"
@@ -346,10 +349,11 @@ pm ›
 ----
 
 * A number past the list is no usage error: the list is the runtime's state, so the refusal names the number as typed and what the list holds, with exit code `1` and nothing sent: `✗ No paired device 7`, `The list has 3 devices.`, `pm-operator web devices shows the list.` (`operator.web.no_device_position.*`).
+* The rows stand in columns, each as wide as its longest cell: label, device id, pairing, last use. Where a row does not fit the terminal, as at 80 columns above, the pairing and the last use of every row stand whole on a line of their own below the label, and where that line does not fit either, on a line each, so no row breaks inside a date or an age; on a wider terminal, and where no width is known (a pipe), each device is one row.
 * `web devices` is the terminal side of link:../shared/paired-devices.adoc[Paired Devices]: the list (`devices.list`) with label, device id, when paired and from where (`paired_from`: loopback or the network), and when last used; the acts (`devices.act`) rename (`devices.rename`), revoke one (`devices.revoke`), revoke all others (`devices.revoke-others`), and turn the network listener off (`devices.listener-off`); a revocation voids the device's secret at once and closes its open pages with the reason.
 * The console acts from no device, so it marks none _this one_, and _revoke all others_ revokes every paired device; its confirmation says so. Every revocation asks, since it cannot be undone; `--yes` answers that confirmation in a script.
 * _Turn the network listener off_ (`listener-off`) asks nothing: it closes the HTTPS listener of the network, leaves the loopback listener open, unlike `web disable`, and keeps the devices on the network paired. `web enable --lan` turns it on again (xref:05-transcripts-entry.adoc#t-entry-other[Another Device]).
-* The list is recorded in English (`console-settings.transcript`) and in German (`console-settings-de.transcript`), the second with the catalogue's `zuletzt benutzt` in the device row. The normaliser that keeps the recordings readable reads that label from the catalogue (`operator.devices.row`) instead of spelling it, so an absolute date keeps normalising when the wording changes; the recordings themselves are re-recorded when a text changes.
+* The list is recorded in English (`console-settings.transcript`) and in German (`console-settings-de.transcript`), the second with the catalogue's `zuletzt benutzt` in the device row. The normaliser that keeps the recordings readable reads that label from the catalogue (`operator.devices.last_used`) instead of spelling it, so an absolute date keeps normalising when the wording changes; the recordings themselves are re-recorded when a text changes.
 * The direct forms `web devices list`, `web devices rename <device_id> <label>`, `web devices revoke <device_id>`, `web devices revoke --others` (and `revoke --all`, the same from the terminal, which acts from no device: every paired device is revoked), and `web devices listener-off` act at once after the confirmation where there is one; the list is plain and asks nothing, and its last line names the verb that acts on one. `revoke` takes the number of the list or the device id the list shows, `rename` the device id. A list number is resolved against the fresh list, and the confirmation names the device and its id; under `--yes` it is refused, because the list may have changed since it was shown — pass the device id, or the number with the device id you saw (`revoke <n> <device_id>`), which is refused when the position no longer holds that device, naming what changed.
 
 [#state-coverage]

@@ -17,7 +17,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.DisplayName;
@@ -111,8 +113,42 @@ class GermanHelpTest {
                             () -> assertFalse(help.contains("Operator command line"), help));
     }
 
+    @Test
+    @DisplayName("every option and parameter of the sub-verbs of plan has a German text (CR2-118)")
+    void optionsOfThePlanVerbsAreGerman() {
+        var german = PmOperator.rootCommandLine(context(), new PrintWriter(new StringWriter(), true),
+                            new PrintWriter(new StringWriter(), true)).getSubcommands().get("plan");
+        var english = PmOperator.rootCommandLine(context("en_US.UTF-8"), new PrintWriter(new StringWriter(), true),
+                            new PrintWriter(new StringWriter(), true)).getSubcommands().get("plan");
+
+        var untranslated = new ArrayList<String>();
+        german.getSubcommands().forEach((name, verb) -> {
+            var englishArgs = english.getSubcommands().get(name).getCommandSpec().args();
+            var germanArgs = verb.getCommandSpec().args();
+            for (int index = 0; index < germanArgs.size(); index++) {
+                var arg = germanArgs.get(index);
+                var text = String.join(" ", arg.description());
+                if (!arg.hidden() && text.equals(String.join(" ", englishArgs.get(index).description()))) {
+                    untranslated.add("plan " + name + " " + arg.paramLabel() + ": " + text);
+                }
+            }
+        });
+        var pause = german.getSubcommands().get("pause").getCommandSpec();
+
+        assertAll(
+                            () -> assertEquals(List.of(), untranslated),
+                            () -> assertEquals("Pausiert, wenn die laufende Aufgabe fertig ist",
+                                                String.join(" ", pause.findOption("--after-task").description())),
+                            () -> assertEquals("Fragt nie; h\u00e4lt bei der ersten Wahl an, die fehlt (Exit-Code 3)",
+                                                String.join(" ", pause.findOption("--no-input").description())));
+    }
+
     private OperatorContext context() {
-        var environment = new HashMap<>(Map.of("LANG", "de_DE.UTF-8", "PATH", "/usr/bin:/bin"));
+        return context("de_DE.UTF-8");
+    }
+
+    private OperatorContext context(String language) {
+        var environment = new HashMap<>(Map.of("LANG", language, "PATH", "/usr/bin:/bin"));
         return new OperatorContext(environment, tempDir, false, ClientEnvironment.capture(environment), null, null);
     }
 

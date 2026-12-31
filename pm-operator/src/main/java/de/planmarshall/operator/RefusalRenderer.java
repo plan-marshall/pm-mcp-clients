@@ -137,7 +137,7 @@ public final class RefusalRenderer {
                                 ? renderLines(locale, exception.code(), exception.serverMessage(), exception.arguments())
                                 : unknownLines(locale, exception);
         }
-        if (kind == OperatorRefusedException.Kind.LOCAL) {
+        if (kind == OperatorRefusedException.Kind.LOCAL || kind == OperatorRefusedException.Kind.OPERATOR_CHECKS) {
             var text = exception.serverMessage() != null ? exception.serverMessage() : "";
             return List.of(text.startsWith(GLYPH_REFUSED) ? text : GLYPH_REFUSED + text);
         }
@@ -434,8 +434,9 @@ public final class RefusalRenderer {
      * @return the code the machine-readable error document names: the runtime's wire code when the
      *         refusal resolves one (a known code in any spelling), the body's own code-shaped token
      *         for a code this client does not know, otherwise the kind's own name
-     *         ({@code route_missing}, {@code unreadable}, or {@code refused} for a local condition
-     *         and for a legacy body that put a sentence where a code belongs)
+     *         ({@code route_missing}, {@code unreadable}, {@code operator_checks} for an act the gate
+     *         refused, or {@code refused} for a local condition and for a legacy body that put a
+     *         sentence where a code belongs)
      */
     static String errorCode(OperatorRefusedException exception) {
         if (exception.code() != null) {
@@ -448,6 +449,7 @@ public final class RefusalRenderer {
         return switch (exception.kind()) {
             case ROUTE_MISSING -> "route_missing";
             case UNREADABLE -> "unreadable";
+            case OPERATOR_CHECKS -> "operator_checks";
             default -> "refused";
         };
     }

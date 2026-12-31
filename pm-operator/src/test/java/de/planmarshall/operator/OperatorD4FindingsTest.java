@@ -251,7 +251,10 @@ class OperatorD4FindingsTest {
                             () -> assertEquals(0, list, listText + err.toString()),
                             () -> assertTrue(listText.contains("The next automatic pass (tomorrow 03:00) would remove:"),
                                                 listText),
-                            () -> assertTrue(listText.contains("temporary files"), listText),
+                            // The step and the count are columns as wide as their longest cell (CR2-044).
+                            () -> assertTrue(listText.contains("  temporary files                   37 · 52 MB"), listText),
+                            () -> assertTrue(listText.contains("  worker directories of ended jobs   2 · 140 MB"), listText),
+                            () -> assertTrue(listText.contains("  old rows of the workspace         48"), listText),
                             () -> assertTrue(listText.contains("pm-operator sweep --apply"), listText),
                             () -> assertEquals(0, apply, applyText + err.toString()),
                             () -> assertTrue(applyText.contains("Removed"), applyText),

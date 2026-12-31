@@ -142,10 +142,10 @@ class ConsentWithdrawTest {
         var text = out.toString();
         assertAll(
                             () -> assertEquals(0, code, text + err),
-                            () -> assertTrue(text.contains(") look for a local speech model    scan_speech_model"), text),
+                            () -> assertTrue(text.contains(") look for a local speech model               scan_speech_model"), text),
                             () -> assertTrue(text.contains(") let the browser turn dictation into text    transcribe_browser"),
                                                 text),
-                            () -> assertTrue(text.contains(") send dictation to a speech provider    transcribe_provider"), text),
+                            () -> assertTrue(text.contains(") send dictation to a speech provider         transcribe_provider"), text),
                             () -> assertTrue(text.contains("Withdraw \"" + title + "\""), text),
                             () -> assertTrue(text.contains("[5/8] Roles"), text),
                             () -> assertTrue(text.contains("1 consent withdrawn"), text),
