@@ -2422,26 +2422,47 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     }
 
     /**
+     * The status route of the current scenario with what the scenario's state implies. The scenario, its
+     * route, the state and where its run came from are one fact: a step and a switch write them under the
+     * engine's monitor, so they are read under it, and one answer never mixes two of them.
+     *
+     * @param found the representation the request found, served where the scenario it was switched to
+     *              meanwhile declares no status
+     * @return the status, still without the live members
+     */
+    synchronized Map<String, Object> statusOfTheScenario(Map<?, ?> found) {
+        var route = activeRoute("GET", PATH_STATUS);
+        var served = route != null && route.representation() instanceof Map<?, ?> current ? current : found;
+        var status = new LinkedHashMap<String, Object>();
+        for (var entry : served.entrySet()) {
+            if (FIXTURE_WEB.equals(entry.getKey()) && entry.getValue() instanceof Map<?, ?> webMap) {
+                status.put(FIXTURE_WEB, mergedWeb(webMap, null));
+            } else {
+                status.put(String.valueOf(entry.getKey()), entry.getValue());
+            }
+        }
+        applyStateRuntimeToStatus(status);
+        return status;
+    }
+
+    /**
      * Overlays the current state's fixture on the {@code GET /api/v1/status} representation: the
      * status and version of the case, the machine's onboarding progress, whether it completed, and
-     * the enabled listeners. A state whose fixture names none keeps what the scenario route says.
+     * the enabled listeners. A state whose fixture names none keeps what the scenario route says. Called
+     * under the engine's monitor ({@link #statusOfTheScenario}).
      *
      * @param status the status representation to complete
      */
     private void applyStateRuntimeToStatus(Map<String, Object> status) {
-        // The scenario, the state and where its run came from are one fact: a step and a switch write
-        // them under the engine's monitor, so they are read under it, and one answer never mixes two.
-        synchronized (this) {
-            if (!StandardScenarios.ONBOARDING.equals(currentScenario.get().name())) {
-                // The legacy scenarios declare their status in the route; only the consolidated
-                // onboarding scenario derives it from the state it is in.
-                return;
-            }
-            var stateId = currentStateId.get();
-            var runtime = stateRuntimeFixture(stateId);
-            applyRuntimeMembers(status, runtime);
-            applyOnboardingProgress(status, stateId, runtime);
+        if (!StandardScenarios.ONBOARDING.equals(currentScenario.get().name())) {
+            // The legacy scenarios declare their status in the route; only the consolidated
+            // onboarding scenario derives it from the state it is in.
+            return;
         }
+        var stateId = currentStateId.get();
+        var runtime = stateRuntimeFixture(stateId);
+        applyRuntimeMembers(status, runtime);
+        applyOnboardingProgress(status, stateId, runtime);
     }
 
     /**
@@ -8964,20 +8985,12 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     }
 
     /**
-     * @param map the status route's representation
+     * @param map the status route's representation, as the request found it
      * @return the status the mock serves for it: the route completed with the live members, and in
      *         the onboarding scenario with what the current state implies
      */
     private Map<String, Object> servedStatus(Map<?, ?> map) {
-        var copy = new LinkedHashMap<String, Object>();
-        for (var entry : map.entrySet()) {
-            if (FIXTURE_WEB.equals(entry.getKey()) && entry.getValue() instanceof Map<?, ?> webMap) {
-                copy.put(FIXTURE_WEB, mergedWeb(webMap, null));
-            } else {
-                copy.put(String.valueOf(entry.getKey()), entry.getValue());
-            }
-        }
-        applyStateRuntimeToStatus(copy);
+        var copy = statusOfTheScenario(map);
         copy.put(KEY_LIFECYCLE_STATE, lifecycleState.name().toLowerCase());
         copy.put("listeners", listenerMaps());
         copy.put(KEY_NEEDS_OPERATOR, waitingCounts());
