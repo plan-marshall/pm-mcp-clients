@@ -351,10 +351,13 @@ class ConfigSettingsTest {
         var code = run(context(""), "config", "consents", "--withdraw", wireName, "--yes");
 
         var text = out.toString();
+        // The titles are a column: the wire name is padded to the longest title, so the kinds stand below each other.
+        var longest = "update the skills of " + project + " without asking";
+        var padded = wireName + " ".repeat(longest.length() - wireName.length());
         assertAll(
                             () -> assertEquals(0, code, err.toString()),
-                            () -> assertTrue(text.contains("1) " + wireName + "    " + wireName), text),
-                            () -> assertTrue(text.contains("2) update the skills of " + project + " without asking"), text),
+                            () -> assertTrue(text.contains("1) " + padded + "    " + wireName), text),
+                            () -> assertTrue(text.contains("2) " + longest + "    update_project_skill"), text),
                             () -> assertTrue(text.contains("3) look for harnesses"), text),
                             () -> assertTrue(text.contains("Withdraw \"" + wireName + "\"?"), text),
                             () -> assertFalse(text.contains("Asked again in"),
