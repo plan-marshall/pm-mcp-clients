@@ -15,12 +15,15 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeSet;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import de.planmarshall.api.control.EpicTerminalReason;
+import de.planmarshall.api.control.PlanOutcome;
 import de.planmarshall.api.overview.NeedsOperatorKind;
 
 @DisplayName("OverviewCatalogueTest")
@@ -186,5 +189,24 @@ class OverviewCatalogueTest {
         // Ended outcome other fallback
         var outcomeOther = MessageCatalogue.format("en", "overview.ended.outcome", Map.of("outcome", "unknown_outcome"));
         assertEquals("ended", outcomeOther);
+    }
+
+    @Test
+    @DisplayName("every way a plan or an epic ends has a branch of its own in both languages, so a client that reads the branches writes each of them")
+    void everyEndHasABranchOfItsOwn() {
+        for (var locale : List.of("en", "de")) {
+            var outcomes = MessageCatalogue.get(locale, "overview.ended.outcome");
+            var ends = MessageCatalogue.get(locale, "overview.ended.epic_end");
+            assertAll(locale,
+                    () -> assertEquals(List.of(), Arrays.stream(PlanOutcome.values()).map(PlanOutcome::value)
+                            .filter(value -> !outcomes.contains(" " + value + " {")).toList(),
+                            "outcomes of a plan without a branch"),
+                    () -> assertEquals(List.of(), Arrays.stream(EpicTerminalReason.values())
+                            .map(EpicTerminalReason::value)
+                            .filter(value -> !ends.contains(" " + value + " {")).toList(),
+                            "ends of an epic without a branch"),
+                    () -> assertTrue(outcomes.contains(" other {") && ends.contains(" other {"),
+                            "both texts keep the general branch"));
+        }
     }
 }
