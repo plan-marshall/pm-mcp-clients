@@ -385,7 +385,7 @@ public final class EpicCommand implements Callable<Integer> {
         printLandings(out, locale, epic, style);
         printRegisters(out, locale, epic, style);
         var tokensLabel = MessageCatalogue.format(locale, KEY_TOKENS, Map.of());
-        var tokensRow = String.format("  %s %s%n", tokensLabel,
+        var tokensRow = labelRow(out, tokensLabel,
                             EpicViewFormatting.tokensText(locale, epic.tokens(), planCount(epic)));
         out.print(OperatorStyle.highlight(tokensRow, tokensLabel, Style.Role.PLACE, style, 0));
         printEvents(out, locale, epic, style);
