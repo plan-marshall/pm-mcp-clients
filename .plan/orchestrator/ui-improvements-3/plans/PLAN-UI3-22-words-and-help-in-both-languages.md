@@ -15,7 +15,7 @@ About 400 descriptions of commands and options are English on a German screen, a
 1. **The help is German on a German screen**
    - What: Descriptions come from the catalogue's bundle, a guard refuses a hard-coded one, and the native binary carries both locales, proven by a native test.
    - Findings:
-     - CR2-255 (minor): German help is mostly English
+     - CR2-255 (minor): German help is mostly English. Measured at the landing of PLAN-UI3-15 (`a32afaee2`): 22 command classes outside `plan`, `web`, `runtime` and `epic` have English options, and at least 48 sub-verbs of all classes have an English description without a key. `GermanHelpTest` compares options and parameters only; it takes the descriptions too.
      - CR2-309 (minor): The native binary writes German dates and numbers in the English way
    - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
    - Persona: plan-marshall:persona-implementer
