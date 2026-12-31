@@ -137,7 +137,8 @@ public final class CleanupCommand implements Callable<Integer>, ChecksItsLine {
     @Spec
     CommandSpec spec = CommandSpec.create();
 
-    @Option(names = "--project", description = "Target project ID")
+    @Option(names = "--project", descriptionKey = HelpTexts.PROJECT_OPTION_KEY,
+                        description = HelpTexts.PROJECT_OPTION)
     @Nullable
     String project;
 

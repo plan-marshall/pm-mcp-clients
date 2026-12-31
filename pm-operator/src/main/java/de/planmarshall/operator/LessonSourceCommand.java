@@ -152,7 +152,8 @@ public final class LessonSourceCommand implements Callable<Integer> {
         @Parameters(index = "0", paramLabel = "<lesson_id>", description = HelpTexts.LESSON_ID)
         String lesson = "";
 
-        @Option(names = "--project", description = "Target project ID")
+        @Option(names = "--project", descriptionKey = HelpTexts.PROJECT_OPTION_KEY,
+                            description = HelpTexts.PROJECT_OPTION)
         @Nullable
         String projectOption;
 
@@ -222,7 +223,8 @@ public final class LessonSourceCommand implements Callable<Integer> {
         @Option(names = "--lesson", required = true, paramLabel = "<lesson_id>", description = HelpTexts.LESSON_ID)
         String lesson = "";
 
-        @Option(names = "--project", description = "Target project ID")
+        @Option(names = "--project", descriptionKey = HelpTexts.PROJECT_OPTION_KEY,
+                            description = HelpTexts.PROJECT_OPTION)
         @Nullable
         String projectOption;
 

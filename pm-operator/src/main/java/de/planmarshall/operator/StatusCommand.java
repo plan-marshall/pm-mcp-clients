@@ -98,7 +98,13 @@ final class StatusCommand implements Callable<Integer> {
     private static final String KEY_COUNT = "count";
     private static final String VERB = "status";
 
+    /** The cells of the title column of the ended work; a longer title moves only its own row. */
+    private static final int ENDED_TITLE_COLUMN = 30;
+
     private final OperatorContext context;
+
+    /** The cells a row of the needs list may take on the writer the status is printed on. */
+    private int room = Integer.MAX_VALUE;
 
     @Spec
     CommandSpec spec = CommandSpec.create();
@@ -107,7 +113,8 @@ final class StatusCommand implements Callable<Integer> {
                         description = "Prints the status as JSON.")
     boolean json;
 
-    @Option(names = "--project", description = "Target project ID")
+    @Option(names = "--project", descriptionKey = HelpTexts.PROJECT_OPTION_KEY,
+                        description = HelpTexts.PROJECT_OPTION)
     @Nullable
     String project;
 
@@ -122,7 +129,7 @@ final class StatusCommand implements Callable<Integer> {
     @Option(names = "--ended", description = "Show ended work as a tree")
     boolean ended;
 
-    @Option(names = "--watch", description = "Watch status updates")
+    @Option(names = "--watch", descriptionKey = HelpTexts.WATCH_VIEW_KEY, description = HelpTexts.WATCH_VIEW)
     boolean watch;
 
     StatusCommand(OperatorContext context) {
@@ -193,6 +200,9 @@ final class StatusCommand implements Callable<Integer> {
                 throw new OperatorRefusedException(VERB, read);
             }
         }
+        // The tree is composed in a buffer; the column that gives way needs the width of the writer
+        // the rows are printed on.
+        room = AsciiOutput.room(out);
         var buffer = new StringWriter();
         renderStatus(new PrintWriter(buffer), shown);
         for (var line : buffer.toString().lines().toList()) {
@@ -224,7 +234,8 @@ final class StatusCommand implements Callable<Integer> {
             out.println(MessageCatalogue.format(locale, "operator.needs.title",
                                 Map.of(TOTAL, scoped ? items.size() : load.total())));
             var ascii = Glyphs.asciiMode(context.clientEnvironment().buildEnvironment());
-            for (var row : OverviewFormatting.printedNeedsRows(items, 1, locale, context.clock(), ascii)) {
+            for (var row : OverviewFormatting.printedNeedsRows(items, 1, locale, context.clock(),
+                                room, ascii)) {
                 out.println(row);
             }
         }
@@ -511,6 +522,10 @@ final class StatusCommand implements Callable<Integer> {
     }
 
     private void renderEndedItems(PrintWriter out, List<EndedWorkItem> items, String locale) {
+        // The kind column is as wide as the longer of the two kind words, as the writer writes them.
+        int kindWidth = Math.max(4, PrintedColumns.width(out, List.of(
+                            MessageCatalogue.format(locale, KEY_KIND_EPIC, Map.of()),
+                            MessageCatalogue.format(locale, KEY_KIND_PLAN, Map.of()))));
         for (var item : items) {
             var kindKey = "epic".equalsIgnoreCase(item.kind()) ? KEY_KIND_EPIC : KEY_KIND_PLAN;
             var kind = MessageCatalogue.format(locale, kindKey, Map.of());
@@ -519,7 +534,8 @@ final class StatusCommand implements Callable<Integer> {
                                 ? MessageCatalogue.format(locale, "overview.ended.epic_end", Map.of("end", Objects.toString(item.terminalReason(), "ended")))
                                 : MessageCatalogue.format(locale, "overview.ended.outcome", Map.of("outcome", Objects.toString(item.outcome(), "ended")));
             var time = formatRelativeTime(locale, item.endedAt(), context.clock());
-            out.printf("  %-4s  %-30s   %s" + Glyphs.SEP + "%s%n", kind, title, outcome, time);
+            out.println("  " + AsciiOutput.pad(out, kind, kindWidth) + "  "
+                                + AsciiOutput.pad(out, title, ENDED_TITLE_COLUMN) + "   " + outcome + Glyphs.SEP + time);
 
             if (item.pullRequestNumber() != null) {
                 var prText = MessageCatalogue.format(locale, "operator.status.pull_request", Map.of(
@@ -727,7 +743,7 @@ final class StatusCommand implements Callable<Integer> {
             facts.add(counts);
         }
         // A separator stands only before a fact that follows it.
-        out.printf("%s%s%n", needs > 0 ? "!    " : PLAN_INDENT, String.join(" " + Glyphs.DOT + " ", facts));
+        out.println((needs > 0 ? "!    " : PLAN_INDENT) + String.join(" " + Glyphs.DOT + " ", facts));
 
         if (detail == null) {
             return;
@@ -739,7 +755,7 @@ final class StatusCommand implements Callable<Integer> {
             renderProjectByPlan(out, detail, locale, columns, ascii);
         }
 
-        renderAlongsideLandings(out, detail.alongsideLandings(), locale, OperatorStyle.of(context));
+        renderAlongsideLandings(out, detail.alongsideLandings(), locale, OperatorStyle.of(context), ascii);
     }
 
     /**
@@ -939,7 +955,7 @@ final class StatusCommand implements Callable<Integer> {
     }
 
     static void renderAlongsideLandings(PrintWriter out, List<AlongsideLanding> landings, String locale) {
-        renderAlongsideLandings(out, landings, locale, new Style(false, false));
+        renderAlongsideLandings(out, landings, locale, new Style(false, false), false);
     }
 
     /**
@@ -947,9 +963,10 @@ final class StatusCommand implements Callable<Integer> {
      * @param landings the landings alongside the plans
      * @param locale   the interface locale
      * @param style    the roles the terminal allows
+     * @param ascii    whether the output alphabet is ASCII, in which the marker column is measured
      */
     static void renderAlongsideLandings(PrintWriter out, List<AlongsideLanding> landings, String locale,
-                        Style style) {
+                        Style style, boolean ascii) {
         if (landings.isEmpty()) {
             return;
         }
@@ -958,17 +975,15 @@ final class StatusCommand implements Callable<Integer> {
         var markers = new ArrayList<String>();
         var width = 20;
         for (var landing : landings) {
-            var marker = landingMarker(locale, landing);
+            var marker = printed(ascii, landingMarker(locale, landing));
             markers.add(marker);
-            texts.add(landingText(locale, landing));
+            texts.add(printed(ascii, landingText(locale, landing)));
             width = Math.max(width, TuiLayout.displayWidth(marker));
         }
-        var format = "     %-" + width + "s%s";
         for (var index = 0; index < texts.size(); index++) {
             var marker = markers.get(index);
-            var line = String.format(format, marker, texts.get(index));
-            out.printf("%s%n", OperatorStyle.highlight(line, marker.stripTrailing(), Style.Role.DANGER,
-                                style, 0));
+            var line = PLAN_INDENT + padStatusCell(marker, width) + texts.get(index);
+            out.println(OperatorStyle.highlight(line, marker.stripTrailing(), Style.Role.DANGER, style, 0));
         }
     }
 

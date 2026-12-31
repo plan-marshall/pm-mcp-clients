@@ -15,10 +15,10 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.Callable;
+import java.util.function.UnaryOperator;
 import org.jline.terminal.Terminal;
 import org.jspecify.annotations.Nullable;
 
@@ -63,7 +63,8 @@ public final class SystemCommand implements Callable<Integer> {
     @Spec
     CommandSpec spec = CommandSpec.create();
 
-    @Option(names = "--project", description = "Target project ID")
+    @Option(names = "--project", descriptionKey = HelpTexts.PROJECT_OPTION_KEY,
+                        description = HelpTexts.PROJECT_OPTION)
     @Nullable
     String project;
 
@@ -77,7 +78,7 @@ public final class SystemCommand implements Callable<Integer> {
     @Nullable
     String by;
 
-    @Option(names = "--watch", description = "Follow the view: print it again when it changes, until Ctrl+C")
+    @Option(names = "--watch", descriptionKey = HelpTexts.WATCH_VIEW_KEY, description = HelpTexts.WATCH_VIEW)
     boolean watch;
 
     @Option(names = "--json", descriptionKey = "operator.json.option.system",
@@ -270,8 +271,10 @@ public final class SystemCommand implements Callable<Integer> {
         }
         out.println(style.paint(Style.Role.PLACE, MessageCatalogue.format(locale, "system.view.title", Map.of())));
         var figures = SystemView.root(snapshot, locale, snapshot.window(), by, text -> AsciiOutput.cells(out, text));
+        var print = new FigurePrint(locale, style, SystemView.labelWidth(figures, text -> AsciiOutput.cells(out, text)),
+                            SystemView.workerColumns(locale, snapshot.workers(), text -> AsciiOutput.cells(out, text)));
         for (var figure : figures) {
-            printFigure(out, snapshot, figure, locale, style);
+            printFigure(out, snapshot, figure, print);
         }
         out.println(style.paint(Style.Role.MUTED, footer(snapshot)));
     }
@@ -299,9 +302,16 @@ public final class SystemCommand implements Callable<Integer> {
                                                 + nextWindow.value() + Glyphs.SEP + "system --by " + nextBy));
     }
 
+    /** What every figure of one print shares: the label column and the columns of the worker rows. */
+    private record FigurePrint(String locale, Style style, int labelWidth, SystemView.WorkerColumns workers) {
+    }
+
     private static void printFigure(PrintWriter out, SystemSnapshot snapshot, SystemView.Figure figure,
-                        String locale, Style style) {
-        var header = String.format(Locale.ROOT, "%-9s ", figure.label());
+                        FigurePrint print) {
+        var locale = print.locale();
+        var style = print.style();
+        var indent = " ".repeat(print.labelWidth() + 1);
+        var header = AsciiOutput.pad(out, figure.label(), print.labelWidth()) + " ";
         if (figure.printedHeadline() != null) {
             header += figure.printedHeadline() + SystemView.DOT;
         }
@@ -312,21 +322,23 @@ public final class SystemCommand implements Callable<Integer> {
         out.println(paintedHeader + lineText);
         if (SystemLevel.ROW_WORKERS.equals(figure.id())) {
             for (var worker : snapshot.workers()) {
-                out.println("          " + paintWorkerDetail(worker, locale, style));
+                out.println(indent + paintWorkerDetail(worker, print));
             }
             return;
         }
         for (var detail : figure.details()) {
-            out.println("          " + paintSystemDetail(figure.id(), detail, locale, style));
+            out.println(indent + paintSystemDetail(figure.id(), detail, locale, style));
         }
     }
 
-    private static String paintWorkerDetail(WorkerMetric worker, String locale, Style style) {
+    private static String paintWorkerDetail(WorkerMetric worker, FigurePrint print) {
+        var style = print.style();
         var role = OperatorStyle.stateRole(worker.state().value());
         if (role == null) {
-            return style.paint(Style.Role.MUTED, SystemView.workerLine(locale, worker));
+            return style.paint(Style.Role.MUTED,
+                                SystemView.workerLine(print.locale(), worker, UnaryOperator.identity(), print.workers()));
         }
-        return SystemView.workerLine(locale, worker, state -> style.paint(role, state));
+        return SystemView.workerLine(print.locale(), worker, state -> style.paint(role, state), print.workers());
     }
 
     private static boolean hasStateTokens(String figureId) {

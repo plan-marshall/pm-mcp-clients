@@ -85,7 +85,8 @@ public final class PlansCommand implements Callable<Integer> {
                         description = "Prints the overview as JSON; with --ended, the ended work as JSON.")
     boolean json;
 
-    @Option(names = "--project", description = "Target project ID")
+    @Option(names = "--project", descriptionKey = HelpTexts.PROJECT_OPTION_KEY,
+                        description = HelpTexts.PROJECT_OPTION)
     @Nullable
     String project;
 

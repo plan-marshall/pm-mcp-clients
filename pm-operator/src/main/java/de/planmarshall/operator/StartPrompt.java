@@ -85,8 +85,12 @@ public final class StartPrompt {
                         boolean noInput) {
         this.context = Objects.requireNonNull(context, "context");
         this.style = OperatorStyle.of(context);
-        this.out = AsciiOutput.of(Objects.requireNonNull(out, "out"), context.environment());
-        this.err = AsciiOutput.of(Objects.requireNonNull(err, "err"), context.environment());
+        // A writer that is not yet the printed one wraps at the context's width (the lent terminal,
+        // else the measured one, else COLUMNS): a shell exports no COLUMNS.
+        this.out = AsciiOutput.of(Objects.requireNonNull(out, "out"), context.environment(),
+                            context::printedColumns);
+        this.err = AsciiOutput.of(Objects.requireNonNull(err, "err"), context.environment(),
+                            context::printedColumns);
         this.locale = Objects.requireNonNull(locale, "locale");
         this.noInput = noInput;
     }

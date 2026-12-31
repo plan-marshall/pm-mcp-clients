@@ -511,8 +511,10 @@ public final class ConfigCommand implements Callable<Integer> {
         int indexWidth = String.valueOf(Math.max(items.size(), 1)).length();
         int labelWidth = 0;
         for (var item : items) {
-            labelWidth = Math.max(labelWidth, AsciiOutput.cells(out, shortened(item.label())));
+            labelWidth = Math.max(labelWidth, AsciiOutput.cells(out, item.label()));
         }
+        // No label is cut: the column ends at its limit, and a longer label moves only its own row.
+        labelWidth = Math.min(labelWidth, LABEL_COLUMN);
         int number = 1;
         @Nullable String group = null;
         for (var item : items) {
@@ -523,21 +525,9 @@ public final class ConfigCommand implements Callable<Integer> {
             }
             out.println(MessageCatalogue.format(locale, "operator.settings.row", Map.of(
                                 INDEX, rightAligned(String.valueOf(number++), indexWidth),
-                                "name", AsciiOutput.pad(out, shortened(item.label()), labelWidth),
+                                "name", AsciiOutput.pad(out, item.label(), labelWidth),
                                 VALUE, OperatorStyle.paintWarning(item.value(), style))));
         }
-    }
-
-    /**
-     * @param label a row's label
-     * @return the label, shortened to the label column so a long one never pushes the value column
-     *         past the screen's width
-     */
-    private static String shortened(String label) {
-        if (label.length() <= LABEL_COLUMN) {
-            return label;
-        }
-        return label.substring(0, LABEL_COLUMN - 1) + Glyphs.ELLIPSIS;
     }
 
     private static String rightAligned(String text, int width) {
