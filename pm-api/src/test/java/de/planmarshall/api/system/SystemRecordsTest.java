@@ -28,10 +28,10 @@ import org.junit.jupiter.api.Test;
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
 import de.planmarshall.api.json.JsonFormatException;
-import de.planmarshall.api.overview.DiskState;
-import de.planmarshall.api.overview.WorkLocation;
 import de.planmarshall.api.json.JsonNumber;
 import de.planmarshall.api.json.JsonTree;
+import de.planmarshall.api.overview.DiskState;
+import de.planmarshall.api.overview.WorkLocation;
 
 @EnableGeneratorController
 class SystemRecordsTest {

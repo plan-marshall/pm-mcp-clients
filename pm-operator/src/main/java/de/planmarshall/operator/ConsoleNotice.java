@@ -529,7 +529,7 @@ public final class ConsoleNotice {
             case REPORT -> formatReportNotice(locale, event, style);
             // No event of the catalogue becomes one of these.
             case HOLD, PAIRED, FRESH_CODE, OPERATOR_WAIT, FINDINGS, SETUP, CREDENTIAL, CLEANUP_DUE, DISK_SHORT,
-                 KIT_REFUSED -> null;
+                KIT_REFUSED -> null;
         };
     }
 
