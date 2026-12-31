@@ -546,7 +546,7 @@ class SystemScenarioTest {
         var broken = consentsScenario(registry, "[]", "\"project_consents\": [{\"kind\":\"" + unknown
                 + "\",\"status\":\"remembered\",\"remember\":true,\"project\":\"core\"}],");
         try (var runtime = MockRuntime.start(MockRuntimeConfig.builder().registry(registry)
-                .scenario("reports-and-system").timing(MockTiming.ORDERED).build())) {
+                     .scenario("reports-and-system").timing(MockTiming.ORDERED).build())) {
             var engine = runtime.engine();
 
             var failure = assertThrows(IllegalStateException.class, () -> engine.switchScenario(broken));
