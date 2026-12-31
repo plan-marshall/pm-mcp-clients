@@ -17,6 +17,8 @@ import java.time.Instant;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -51,12 +53,12 @@ import picocli.CommandLine.Spec;
  */
 @Command(name = "web", description = "Enables, pairs, or configures the runtime's web access.",
                     subcommands = {
+                                        WebCommand.OpenCommand.class,
+                                        WebCommand.PairCommand.class,
                                         WebCommand.EnableCommand.class,
                                         WebCommand.DisableCommand.class,
-                                        WebCommand.PairCommand.class,
-                                        WebCommand.OpenCommand.class,
-                                        WebCommand.QrCommand.class,
-                                        WebCommand.DevicesCommand.class
+                                        WebCommand.DevicesCommand.class,
+                                        WebCommand.QrCommand.class
                     })
 @OperatorVerb
 public final class WebCommand implements Callable<Integer> {
@@ -70,6 +72,10 @@ public final class WebCommand implements Callable<Integer> {
     private static final String STATUS = "status";
     private static final String INDEX = "index";
     private static final String LOOPBACK = "loopback";
+    private static final String ENABLED = "enabled";
+    private static final String POSITION = "position";
+    private static final String COUNT = "count";
+    private static final String PORT = "port";
     /** The network listener's state where the status cannot be read: never drawn as on. */
     private static final String LISTENER_UNKNOWN = "unknown";
 
@@ -112,7 +118,9 @@ public final class WebCommand implements Callable<Integer> {
     @Override
     public Integer call() {
         var out = spec.commandLine().getOut();
-        out.println(MessageCatalogue.format(context.clientEnvironment().locale(), "operator.web.ways_in", Map.of()));
+        // The list only: the address, the paired browser and the open code are the console's to show,
+        // which holds the code, and a list starts no runtime.
+        ConsoleWebVerbs.printCommands(context, out, spec.subcommands().keySet());
         out.flush();
         return 0;
     }
@@ -140,11 +148,17 @@ public final class WebCommand implements Callable<Integer> {
 
         @Override
         public Integer call() throws IOException {
+            requirePort(context, spec, port);
             if (lan) {
                 return new LanListenerOpening(context, spec, port).run(yes);
             }
             context.gate().verify();
-            return put(context, spec, true, false, port);
+            var web = put(context, spec, true, false, port);
+            if (web == null || Boolean.FALSE.equals(opened(web))) {
+                return contradicted(context, spec, "operator.web.not_open", Map.of());
+            }
+            var served = servedPort(web, port);
+            return done(context, spec, "operator.entry.web_access", Map.of("url", LOOPBACK_URL_PREFIX + served));
         }
     }
 
@@ -165,8 +179,14 @@ public final class WebCommand implements Callable<Integer> {
 
         @Override
         public Integer call() throws IOException {
+            requirePort(context, spec, port);
             context.gate().verify();
-            return put(context, spec, false, false, port);
+            var web = put(context, spec, false, false, port);
+            if (web != null && Boolean.TRUE.equals(opened(web))) {
+                return contradicted(context, spec, "operator.web.still_open",
+                                    Map.of(PORT, String.valueOf(servedPort(web, port))));
+            }
+            return done(context, spec, "operator.web.closed", Map.of());
         }
     }
 
@@ -208,11 +228,17 @@ public final class WebCommand implements Callable<Integer> {
                 context.pairingIssued(pairing);
 
                 var locale = localeFor(context);
-                out.println(MessageCatalogue.format(locale, "operator.web.pair_code",
-                                    Map.of("code", issued, "time", pairing.validUntil(context.clock()))));
-                out.println(MessageCatalogue.format(locale, "operator.web.pair_url", Map.of("url", url)) + "\n");
-                ConsoleWebVerbs.printQrCode(out, ConsoleWebVerbs.qrCode(context, pairing));
+                var validUntil = pairing.validUntil(context.clock());
+                var named = label != null && !label.isBlank()
+                                    ? MessageCatalogue.format(locale, "operator.web.pair_code_for",
+                                    Map.of(LABEL, TerminalSanitizer.sanitizeLine(label), "code", issued,
+                                                        "time", validUntil))
+                                    : MessageCatalogue.format(locale, "operator.web.pair_code",
+                                    Map.of("code", issued, "time", validUntil));
+                out.println(OperatorStyle.paintByLeadingGlyph(named, OperatorStyle.of(context)));
+                out.println(MessageCatalogue.format(locale, "operator.web.pair_url", Map.of("url", url)));
                 out.println();
+                QrCodePrinter.print(context, out, pairing, List.of());
                 out.flush();
                 return 0;
             }
@@ -230,6 +256,13 @@ public final class WebCommand implements Callable<Integer> {
         @Option(names = "--pair", description = "Force new pairing code even if browser already paired")
         boolean pair;
 
+        @Option(names = {"-y", "--yes"},
+                            description = "Opens a closed listener and issues a pairing code without asking.")
+        boolean yes;
+
+        @Option(names = "--no-input", description = "Asks nothing; without --yes nothing is opened.")
+        boolean noInput;
+
         OpenCommand(OperatorContext context) {
             this.context = context;
         }
@@ -240,21 +273,34 @@ public final class WebCommand implements Callable<Integer> {
             var runtime = context.runtime(true);
             var status = StatusCommand.fetch(runtime);
             var port = EntryFlow.getWebPort(status);
-            new EntryFlow(context).ensureLoopbackListener(runtime, port);
-
-            String url = LOOPBACK_URL_PREFIX + port;
-            if (pair) {
-                var pairing = new EntryFlow(context).issuePairingCode(runtime, port, PairingVerb.OPEN);
-                url = pairing.url();
-            } else {
-                var paired = new EntryFlow(context).findPairedBrowser(runtime);
-                if (paired == null) {
-                    var pairing = new EntryFlow(context).issuePairingCode(runtime, port, PairingVerb.OPEN);
-                    url = pairing.url();
+            var out = spec.commandLine().getOut();
+            var flow = new EntryFlow(context);
+            // A closed listener pairs, as a browser of this machine that is not paired and --pair do
+            // (01-cli-and-installer.adoc, web open).
+            // The listener counts as open only where the status says both: enabled, and open.
+            var closed = !(status.get("web") instanceof Map<?, ?> web && Boolean.TRUE.equals(web.get(ENABLED))
+                                && Boolean.TRUE.equals(web.get("open")));
+            var needsCode = pair || closed || flow.findPairedBrowser(runtime) == null;
+            // Opening a closed listener or issuing a code asks when the verb runs as one shell command.
+            if (needsCode && !yes && !context.isConsoleActive()) {
+                if (noInput) {
+                    out.println(MessageCatalogue.format(localeFor(context), "operator.common.needs_choice",
+                                        Map.of("option", "--yes")));
+                    out.flush();
+                    return StartDialogue.EXIT_MISSING_INPUT;
+                }
+                if (!confirmed(out, closed)) {
+                    nothingOpened(out);
+                    return 0;
                 }
             }
+            if (closed) {
+                // A listener the runtime does not open ends the verb with that refusal: a code for a
+                // closed listener, and a browser opened on it, would say that it worked.
+                flow.openLoopbackListener(runtime, port);
+            }
+            var url = needsCode ? flow.issuePairingCode(runtime, port, PairingVerb.OPEN).url() : LOOPBACK_URL_PREFIX + port;
 
-            var out = spec.commandLine().getOut();
             try {
                 context.openBrowser(URI.create(url));
                 out.println(MessageCatalogue.format(localeFor(context), "operator.web.browser_opened", Map.of("url", url)));
@@ -266,6 +312,38 @@ public final class WebCommand implements Callable<Integer> {
             }
             out.flush();
             return 0;
+        }
+
+        /**
+         * Says what the verb is about to do and asks; {@code Enter} answers no, as it does at the
+         * question of {@code web enable --lan}.
+         *
+         * @return whether the operator said yes
+         */
+        private boolean confirmed(PrintWriter out, boolean closed) throws IOException {
+            var locale = localeFor(context);
+            out.println(text(locale, closed ? "operator.web.open_ask.listener" : "operator.web.open_ask.code"));
+            out.flush();
+            try (var lease = context.openTerminal()) {
+                var yesKey = text(locale, "operator.key.yes");
+                var keys = PromptKeys.of(locale).lead(text(locale, "operator.web.open_ask.prompt"))
+                                    .key(yesKey, text(locale, "operator.dialogue.yes"))
+                                    .onEnter(text(locale, "operator.key.no"), text(locale, "operator.dialogue.no"));
+                return yesKey.equals(StartPrompt.on(context, out, lease.terminal(), locale).askOnce(keys,
+                                    "operator.dialogue.label.web_open", text(locale, "operator.dialogue.no_explanation")));
+            } catch (StartPrompt.StartLeftException | IOException failure) {
+                nothingOpened(out);
+                throw failure;
+            }
+        }
+
+        private void nothingOpened(PrintWriter out) {
+            out.println("  " + text(localeFor(context), "operator.web.enable_lan.nothing_opened"));
+            out.flush();
+        }
+
+        private static String text(String locale, String key) {
+            return MessageCatalogue.format(locale, key, Map.of());
         }
     }
 
@@ -298,20 +376,59 @@ public final class WebCommand implements Callable<Integer> {
     @OperatorVerb
     static final class DevicesCommand implements Callable<Integer> {
 
-        private static final String RENAME = "rename";
+        /** The action of the verb without one, as the annotation of the parameter names it. */
+        private static final String LIST = "list";
 
-        private static final String REVOKE = "revoke";
+        /**
+         * The actions of the verb: a closed set, so that a mistyped one is never read as the list.
+         * The word that is typed, the candidates of the completion, the list a refusal names and the
+         * handler of each come from here and from the switch over it, which the compiler holds
+         * complete.
+         */
+        private enum Action {
+            LIST_DEVICES(LIST), RENAME("rename"), REVOKE("revoke"), LISTENER_OFF("listener-off");
 
-        private static final String LISTENER_OFF = "listener-off";
+            private final String word;
 
-        private static final String LISTENER_OFF_ALT = "listener_off";
+            Action(String word) {
+                this.word = word;
+            }
+
+            /** @return the action that is typed with the word, or {@code null} for any other word */
+            static @Nullable Action of(@Nullable String typed) {
+                for (var action : values()) {
+                    if (action.word.equals(typed)) {
+                        return action;
+                    }
+                }
+                return null;
+            }
+
+            /** @return the words of the actions, in their order */
+            static List<String> words() {
+                return Arrays.stream(values()).map(action -> action.word).toList();
+            }
+        }
+
+        private static final String OPTION_OTHERS = "--others";
+
+        private static final String OPTION_ALL = "--all";
+
+        /** The actions as the candidates of the shell's completion. */
+        static final class Actions implements Iterable<String> {
+
+            @Override
+            public Iterator<String> iterator() {
+                return Action.words().iterator();
+            }
+        }
 
         @Spec
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
 
-        @Parameters(index = "0", arity = "0..1", defaultValue = "list",
-                            description = "Action: list, rename, revoke, listener-off")
+        @Parameters(index = "0", arity = "0..1", defaultValue = LIST, completionCandidates = Actions.class,
+                            description = "Action: ${COMPLETION-CANDIDATES}")
         @Nullable
         String action;
 
@@ -319,14 +436,15 @@ public final class WebCommand implements Callable<Integer> {
         @Nullable
         String deviceId;
 
-        @Parameters(index = "2", arity = "0..1", description = "New label for rename")
+        @Parameters(index = "2", arity = "0..1",
+                            description = "New label for rename; for revoke <n>, the id the list showed at that position")
         @Nullable
         String newLabel;
 
-        @Option(names = "--others", description = "Revoke all other paired devices")
+        @Option(names = OPTION_OTHERS, description = "With revoke: all other paired devices")
         boolean others;
 
-        @Option(names = "--all", description = "Revoke all paired devices")
+        @Option(names = OPTION_ALL, description = "With revoke: all paired devices")
         boolean all;
 
         @Option(names = {"-y", "--yes"}, description = "Confirm without prompting")
@@ -338,7 +456,9 @@ public final class WebCommand implements Callable<Integer> {
 
         @Override
         public Integer call() throws IOException {
-            if (changesADevice()) {
+            var chosen = requireGrammar();
+            // The list itself is a read and runs without the operator checks.
+            if (chosen != Action.LIST_DEVICES) {
                 context.gate().verify();
             }
             var runtime = context.runtime(true);
@@ -347,38 +467,48 @@ public final class WebCommand implements Callable<Integer> {
             // dialogue after a listed set included: it runs as one shell command (03-dialogues.adoc).
             var failures = spec.commandLine().getErr();
 
-            int code = 0;
-            if (isRename()) {
-                code = handleRename(runtime, out, failures);
-            } else if (isRevoke()) {
-                code = handleRevoke(runtime, out, failures);
-            } else if (isListenerOff()) {
-                code = handleListenerOff(runtime, out, failures);
-            } else {
-                code = handleList(runtime, out, failures);
-            }
+            int code = switch (chosen) {
+                case RENAME -> handleRename(runtime, out, failures);
+                case REVOKE -> handleRevoke(runtime, out, failures);
+                case LISTENER_OFF -> handleListenerOff(runtime, out, failures);
+                case LIST_DEVICES -> handleList(runtime, out, failures);
+            };
             out.flush();
             return code;
         }
 
         /**
-         * @return {@code true} when the action renames, revokes, or closes the listener: the list
-         *         itself is a read and runs without the operator checks
+         * Refuses what the line itself shows to be wrong, before anything is sent: an action outside
+         * the four, the two scopes together, a scope beside another action than {@code revoke}, and
+         * a device beside a scope, which would be read as the wider revoke.
+         *
+         * @return the action the line names
          */
-        private boolean changesADevice() {
-            return isRename() || isRevoke() || isListenerOff();
+        private Action requireGrammar() {
+            var locale = context.clientEnvironment().locale();
+            var chosen = Action.of(action);
+            if (chosen == null) {
+                var words = Action.words();
+                throw usage(locale, "operator.devices.unknown_action",
+                                    Map.of("action", TerminalSanitizer.sanitizeLine(String.valueOf(action)),
+                                                        "actions", String.join(", ", words.subList(0, words.size() - 1)),
+                                                        "last", words.getLast()));
+            }
+            if (others && all) {
+                throw usage(locale, "operator.actions.flags.exclusive",
+                                    Map.of("first", OPTION_OTHERS, "second", OPTION_ALL));
+            }
+            if ((others || all) && chosen != Action.REVOKE) {
+                throw usage(locale, "operator.devices.scope_revoke_only", Map.of());
+            }
+            if ((others || all) && deviceId != null) {
+                throw usage(locale, "operator.devices.scope_no_device", Map.of());
+            }
+            return chosen;
         }
 
-        private boolean isRename() {
-            return RENAME.equalsIgnoreCase(action);
-        }
-
-        private boolean isRevoke() {
-            return REVOKE.equalsIgnoreCase(action) || others || all;
-        }
-
-        private boolean isListenerOff() {
-            return LISTENER_OFF.equalsIgnoreCase(action) || LISTENER_OFF_ALT.equalsIgnoreCase(action);
+        private CommandLine.ParameterException usage(String locale, String key, Map<String, Object> params) {
+            return new CommandLine.ParameterException(spec.commandLine(), MessageCatalogue.format(locale, key, params));
         }
 
         private int handleRename(RuntimeClient runtime, PrintWriter out, PrintWriter failures) throws IOException {
@@ -445,13 +575,26 @@ public final class WebCommand implements Callable<Integer> {
             }
             var listed = parseDevices(listResponse.body());
             var requested = Objects.requireNonNull(deviceId);
+            if (requested.isEmpty()) {
+                throw usageFailure(locale);
+            }
             if (requested.chars().allMatch(Character::isDigit)) {
-                var position = revokePosition(requested, listed.size(), locale);
+                var position = revokePosition(requested, listed.size());
+                if (position == 0) {
+                    // The list is the runtime's state: a number past it is no usage error, and the
+                    // refusal names the number as typed and what the list holds.
+                    RefusalRenderer.renderParts(failures, locale, OperatorStyle.of(context),
+                                        "operator.web.no_device_position",
+                                        Map.of(POSITION, requested, COUNT, listed.size(),
+                                                            "program", context.program()));
+                    failures.flush();
+                    return new TargetOutcome(null, PmOperator.EXIT_FAILURE);
+                }
                 var chosen = listed.get(position - 1);
                 var shownId = shownId();
                 if (shownId != null && !chosen.id().equals(shownId)) {
                     failures.println(MessageCatalogue.format(locale, "operator.devices.revoke_position_changed",
-                                        Map.of("position", position,
+                                        Map.of(POSITION, position,
                                                             "expected", TerminalSanitizer.sanitizeLine(shownId),
                                                             "actual", TerminalSanitizer.sanitizeLine(chosen.id()),
                                                             LABEL, TerminalSanitizer.sanitizeLine(chosen.label()))));
@@ -460,7 +603,7 @@ public final class WebCommand implements Callable<Integer> {
                 }
                 if (shownId == null && yes) {
                     failures.println(MessageCatalogue.format(locale,
-                                        "operator.devices.revoke_position_needs_id", Map.of("position", position)));
+                                        "operator.devices.revoke_position_needs_id", Map.of(POSITION, position)));
                     failures.flush();
                     return new TargetOutcome(null, 1);
                 }
@@ -474,18 +617,19 @@ public final class WebCommand implements Callable<Integer> {
             return newLabel == null || newLabel.isBlank() ? null : newLabel;
         }
 
-        private int revokePosition(String requested, int size, String locale) {
+        /**
+         * @param requested the typed digits
+         * @param size      the size of the list
+         * @return the position, or {@code 0} when the list has none of that number
+         */
+        private static int revokePosition(String requested, int size) {
             try {
                 var position = Integer.parseInt(requested);
-                if (position >= 1 && position <= size) {
-                    return position;
-                }
+                return position >= 1 && position <= size ? position : 0;
             } catch (NumberFormatException _) {
-                // Overflowing digits are no listed position and fall into the usage refusal below.
+                // Digits that overflow name no position of any list.
+                return 0;
             }
-            // A bare number names only a position of the printed list; anything else is refused
-            // with the usage text of the verb, never sent as an id.
-            throw usageFailure(locale);
         }
 
         private CommandLine.ParameterException usageFailure(String locale) {
@@ -536,7 +680,7 @@ public final class WebCommand implements Callable<Integer> {
                                                         "id", TerminalSanitizer.sanitizeLine(revoked.id()))));
             } else {
                 out.println(MessageCatalogue.format(locale, "operator.devices.revoked_all",
-                                    Map.of("count", revokedCount)));
+                                    Map.of(COUNT, revokedCount)));
             }
         }
 
@@ -681,7 +825,7 @@ public final class WebCommand implements Callable<Integer> {
                     // no bulk mode: nothing to confirm here
                 } else {
                     out.println(MessageCatalogue.format(locale, "operator.devices.revoke_others_title",
-                                        Map.of("count", listedCount)));
+                                        Map.of(COUNT, listedCount)));
                     out.flush();
                 }
                 var back = MessageCatalogue.format(locale, "operator.key.back", Map.of());
@@ -701,22 +845,82 @@ public final class WebCommand implements Callable<Integer> {
         }
     }
 
-    static int put(OperatorContext context, CommandSpec spec, boolean enabled, boolean lan, int port)
-                        throws IOException {
+    /**
+     * Sets the {@code web} object and prints the state the runtime answers.
+     *
+     * @return the {@code web} object the runtime answered, or {@code null} for an answer without one
+     * @throws IOException on a transport failure or a refusal
+     */
+    static @Nullable Map<String, Object> put(OperatorContext context, CommandSpec spec, boolean enabled, boolean lan,
+                        int port) throws IOException {
         var body = new LinkedHashMap<String, Object>();
-        body.put("enabled", enabled);
+        body.put(ENABLED, enabled);
         body.put("lan", lan);
-        body.put("port", port);
+        body.put(PORT, port);
         var response = context.runtime(true).send(HttpRequest.json("PUT", "/api/v1/web", JsonTree.write(body)));
         if (response.status() != 200) {
             throw new OperatorRefusedException("web", response);
         }
+        var web = JsonTree.asObject(JsonTree.parse(response.body()));
         var out = spec.commandLine().getOut();
         out.println(MessageCatalogue.format(context.clientEnvironment().locale(), "operator.web.status_line",
-                            Map.of("state", describe(context.clientEnvironment().locale(),
-                                                JsonTree.asObject(JsonTree.parse(response.body()))))));
+                            Map.of("state", describe(context.clientEnvironment().locale(), web))));
+        out.flush();
+        return web;
+    }
+
+    /**
+     * Refuses a port no listener can have, when the line is read and before anything is sent.
+     *
+     * @throws CommandLine.ParameterException for a port outside 1 to 65535
+     */
+    private static void requirePort(OperatorContext context, CommandSpec spec, int port) {
+        if (port < 1 || port > LanListenerOpening.MAX_PORT) {
+            throw new CommandLine.ParameterException(spec.commandLine(),
+                                MessageCatalogue.format(localeFor(context), "operator.web.port_range", Map.of("value", String.valueOf(port))));
+        }
+    }
+
+    /**
+     * Reads whether the runtime's answer names web access open, as the entry reads it: {@code open}
+     * where the answer names it, else {@code enabled}.
+     *
+     * @return whether web access is open, or {@code null} where the answer names neither member:
+     *         an answer that says nothing contradicts nothing
+     */
+    private static @Nullable Boolean opened(Map<String, Object> web) {
+        var open = web.get("open");
+        var enabled = web.get(ENABLED);
+        if (!(open instanceof Boolean) && !(enabled instanceof Boolean)) {
+            return null;
+        }
+        return Boolean.TRUE.equals(open) || Boolean.TRUE.equals(enabled);
+    }
+
+    /** @return the port the runtime answered, or the one asked for where the answer names none */
+    private static int servedPort(Map<String, Object> web, int asked) {
+        var served = JsonTree.number(web, PORT);
+        return served != null ? served.intValue() : asked;
+    }
+
+    /** Prints the line that says what the verb did. */
+    private static int done(OperatorContext context, CommandSpec spec, String key, Map<String, Object> params) {
+        var out = spec.commandLine().getOut();
+        out.println(OperatorStyle.paintByLeadingGlyph(text(localeFor(context), key, params), OperatorStyle.of(context)));
         out.flush();
         return 0;
+    }
+
+    /** Prints the line of an answer that contradicts the verb: a state of the runtime, exit {@code 1}. */
+    private static int contradicted(OperatorContext context, CommandSpec spec, String key, Map<String, Object> params) {
+        var err = spec.commandLine().getErr();
+        err.println(OperatorStyle.paintByLeadingGlyph(text(localeFor(context), key, params), OperatorStyle.of(context)));
+        err.flush();
+        return PmOperator.EXIT_FAILURE;
+    }
+
+    private static String text(String locale, String key, Map<String, Object> params) {
+        return MessageCatalogue.format(locale, key, params);
     }
 
     /**
@@ -731,7 +935,7 @@ public final class WebCommand implements Callable<Integer> {
         if (web == null) {
             return MessageCatalogue.format(locale, "operator.web.state.empty", Map.of());
         }
-        if (!Boolean.TRUE.equals(web.get("enabled"))) {
+        if (!Boolean.TRUE.equals(web.get(ENABLED))) {
             return MessageCatalogue.format(locale, "operator.web.state.disabled", Map.of());
         }
         var mode = Boolean.TRUE.equals(web.get("lan")) ? "operator.web.mode.lan" : "operator.web.mode.loopback";

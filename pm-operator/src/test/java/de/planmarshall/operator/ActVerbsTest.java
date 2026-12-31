@@ -505,6 +505,45 @@ class ActVerbsTest {
         }
 
         @Test
+        @DisplayName("pass a refusal of an act inside the chat as it is: the plan's acts are not read again and not listed")
+        void refusalInsideTheChatIsNotAnsweredWithThePlansActs() throws Exception {
+            var reads = new AtomicInteger();
+            var chat = """
+                                {"id":"C-1","subject":{"kind":"plan","id":"%s"},"role":{"name":"replan","model":"sonnet"},
+                                 "scope":"plan","state":"chat.read-back","context":{"knows":[],"as_of":"2026-10-16T10:00:00Z"},
+                                 "turns":[],
+                                 "proposal":{"turn_id":"T-3","reply_turn_id":"T-2","kind":"revision","summary":"%s",
+                                  "applies":{"key":"chat.applies.after_task","args":{"task_id":"TASK-4"}},
+                                  "before":"old","after":"new","state":"refused",
+                                  "finding":{"key":"chat.finding.check_failed","args":{"reason":"%s"}}}}
+                                """.formatted(plan, title, reason);
+            server = fixture.start((request, response) -> {
+                var path = request.target();
+                if (path.endsWith("/actions")) {
+                    reads.incrementAndGet();
+                    response.json(200, planActions("running", "", "chat", CANCEL));
+                } else if (path.endsWith("/chat")) {
+                    response.json(200, chat);
+                } else if (path.endsWith("/proposal/reject")) {
+                    response.json(409, "{\"error\":\"act_not_available\"}");
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            virtual.typeOnceShown(out::toString, "r) reject   q) leave   ?", "r\n");
+
+            int code = execute("plan", "chat", plan);
+
+            assertAll(
+                                () -> assertEquals(1, code, shown() + err),
+                                () -> assertEquals(1, reads.get(), "the acts of the plan are read once, before the chat"),
+                                () -> assertTrue(err.toString().contains("This act is not possible now"), err.toString()),
+                                () -> assertFalse((shown() + TestText.plain(err.toString())).contains(plan + " is running"),
+                                                    shown() + err)
+            );
+        }
+
+        @Test
         @DisplayName("name the plan that does not exist and the commands that list the plans (CR2-117)")
         void unknownPlanIsNamed() throws Exception {
             serveNothing();

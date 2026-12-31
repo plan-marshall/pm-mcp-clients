@@ -324,6 +324,85 @@ class ConfigNoInputTest {
                                                 "named, and not an option of config " + aspect));
     }
 
+    /** Serves the machine settings' choice and, after every step, a consent state of the given kind. */
+    private void consentStateAfterTheStep(String aspect, String state, String kind) throws IOException {
+        fixture.start((request, response) -> {
+            if (ONBOARDING_STATE.equals(request.target())) {
+                response.json(200, """
+                                    {"state":{"state_id":"settings.choose","kind":"operator_wait"},
+                                     "links":[{"id":"reconfigure:%s","rel":"alt"},{"id":"done","rel":"next","preselected":true}]}
+                                    """.formatted(aspect));
+            } else if (ONBOARDING_STEP.equals(request.target())) {
+                writes.add(request.bodyText());
+                response.json(200, """
+                                    {"state":{"state_id":"%s","kind":"operator_wait"},
+                                     "facts":{"summary":"%s","kind":"%s"},
+                                     "links":[{"id":"yes","rel":"next","preselected":true},{"id":"no","rel":"abort"}]}
+                                    """.formatted(state, Generators.letterStrings(4, 12).next(), kind));
+            } else {
+                response.send(404, null, "");
+            }
+        });
+    }
+
+    private List<String> needs() {
+        return text().lines().filter(line -> line.startsWith("Needs a choice: ")).toList();
+    }
+
+    @Test
+    @DisplayName("a consent state of a verb without --consent names the verb, which asks for it, and no option the verb refuses")
+    void consentStateOfAVerbWithoutConsentOptionNamesTheVerb() throws Exception {
+        var state = "settings." + Generators.letterStrings(4, 10).next();
+        consentStateAfterTheStep("credentials", state, Generators.letterStrings(4, 10).next());
+        var verb = PmOperator.rootCommandLine(context(""), new PrintWriter(out), new PrintWriter(err))
+                            .getSubcommands().get("config").getSubcommands().get("credentials").getCommandSpec();
+
+        var code = run("\n", "config", "credentials", "--store", Generators.fixedValues("os", "file").next(),
+                            "--no-input");
+
+        assertAll(
+                            () -> assertEquals(3, code, text() + err),
+                            () -> assertTrue(says("Stopped at " + state), text()),
+                            () -> assertEquals(List.of("Needs a choice: pm-operator config credentials"), needs(), text()),
+                            () -> assertEquals(List.of(), needs().stream().flatMap(line -> Stream.of(line.split("[ |]")))
+                                                .filter(word -> word.startsWith("--") && verb.findOption(word) == null)
+                                                .toList(), "named, and not an option of config credentials"),
+                            () -> assertEquals("", questions()));
+    }
+
+    @Test
+    @DisplayName("credentials migrate stopped at a consent state names itself with its store: it takes no --consent either")
+    void consentStateOfCredentialsMigrateNamesTheVerb() throws Exception {
+        var state = "settings." + Generators.letterStrings(4, 10).next();
+        consentStateAfterTheStep("credentials", state, Generators.letterStrings(4, 10).next());
+
+        var store = Generators.fixedValues("os", "file").next();
+
+        var code = run("\n", "credentials", "migrate", store, "--no-input");
+
+        assertAll(
+                            () -> assertEquals(3, code, text() + err),
+                            () -> assertTrue(says("Stopped at " + state), text()),
+                            () -> assertEquals(List.of("Needs a choice: pm-operator credentials migrate " + store), needs(), text()),
+                            () -> assertEquals("", questions()));
+    }
+
+    @Test
+    @DisplayName("a consent state of a verb that takes --consent names --consent with the kind, as before")
+    void consentStateOfAVerbWithConsentOptionNamesIt() throws Exception {
+        var state = "harness." + Generators.letterStrings(4, 10).next();
+        var kind = Generators.letterStrings(4, 10).next();
+        consentStateAfterTheStep("harnesses", state, kind);
+
+        var code = run("\n", "config", "harnesses", "--no-input");
+
+        assertAll(
+                            () -> assertEquals(3, code, text() + err),
+                            () -> assertTrue(says("Stopped at " + state), text()),
+                            () -> assertEquals(List.of("Needs a choice: --consent " + kind), needs(), text()),
+                            () -> assertEquals("", questions()));
+    }
+
     private static int revisionOf(String body) {
         var matcher = Pattern.compile("\"revision\":(\\d+)").matcher(body);
         return matcher.find() ? Integer.parseInt(matcher.group(1)) : -1;

@@ -95,7 +95,28 @@ final class ConfigAspectRun {
                     offered.put(factOf(name), name);
                 }
             }
+            if (verb.findOption(AspectRunSource.CONSENT_OPTION) != null) {
+                offered.put(AspectRunSource.CONSENT_OPTION, AspectRunSource.CONSENT_OPTION);
+            }
+            // The verb itself, for a state none of its options answers: it asks when it may.
+            offered.put(AspectRunSource.VERB_COMMAND, commandOf(verb));
             return new Answers(facts, consents, noIcons, noAdvice, yes, noInput, offered);
+        }
+
+        /**
+         * @param verb the verb's command
+         * @return the verb as it is typed again: its name with the arguments it cannot run without,
+         *         as the line gave them ({@code credentials migrate os})
+         */
+        private static String commandOf(CommandSpec verb) {
+            var command = new StringBuilder(verb.qualifiedName());
+            for (var parameter : verb.positionalParameters()) {
+                if (parameter.required()) {
+                    parameter.originalStringValues()
+                                        .forEach(typed -> command.append(' ').append(TerminalSanitizer.sanitizeLine(typed)));
+                }
+            }
+            return command.toString();
         }
 
         /**
@@ -253,10 +274,17 @@ final class ConfigAspectRun {
         return new ConfigAspectRun(context, out, err, project, answers).execute(aspect, terminal);
     }
 
+    /** @return the verb's options, its own command line written for the place the person is in */
+    private Map<String, String> optionsHere() {
+        var options = new LinkedHashMap<>(answers.options());
+        options.computeIfPresent(AspectRunSource.VERB_COMMAND, (_, command) -> CommandWords.here(context, command));
+        return options;
+    }
+
     private Outcome execute(String aspect, @Nullable Terminal terminal) throws IOException {
         var source = new AspectRunSource(context.runtime(true), context.gate(),
                             new AspectRunSource.Scope(AspectRunSource.reconfigureLink(aspect), locale, project,
-                                                answers.options()),
+                                                optionsHere()),
                             answers.facts(), answers.consents(),
                             new AspectRunSource.Flags(answers.noIcons(), answers.noAdvice(), answers.yes(),
                                                 answers.noInput()));

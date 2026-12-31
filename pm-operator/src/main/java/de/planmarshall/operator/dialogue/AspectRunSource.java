@@ -64,6 +64,13 @@ public final class AspectRunSource implements StateDialogue.Source {
     private static final String FIELD_PROVIDERS = "providers";
     private static final String YES_OPTION = "--yes";
     private static final String ANY_CHOICE = "a choice";
+    /** The option that gives a consent, and the key under which a verb that takes it says so. */
+    public static final String CONSENT_OPTION = "--consent";
+    /**
+     * The key under which a verb names its own command line: where no option of the verb answers a
+     * state, the verb itself does, run without {@code --no-input}. No fact of a state has this name.
+     */
+    public static final String VERB_COMMAND = "--";
     private static final int MAX_STEPS = 32;
 
     private final RuntimeClient runtime;
@@ -107,7 +114,9 @@ public final class AspectRunSource implements StateDialogue.Source {
      * @param locale  the interface locale a refusal is written in
      * @param project the project scope, or {@code null} for the machine level
      * @param options the options the verb takes as they are typed, by the fact each one answers, in
-     *                the verb's order; {@code yes} is the fact of its confirmation
+     *                the verb's order; {@code yes} is the fact of its confirmation. Two entries are no facts:
+     *                {@link #CONSENT_OPTION} where the verb takes it, and {@link #VERB_COMMAND} with the
+     *                verb's own command line
      */
     public record Scope(String linkId, String locale, @Nullable String project, Map<String, String> options) {
 
@@ -276,7 +285,7 @@ public final class AspectRunSource implements StateDialogue.Source {
     private String noInputNeed(StateDialogue.Frame current) {
         var kind = current.facts().get(KIND);
         if (kind instanceof String consentKind) {
-            return "--consent " + consentKind;
+            return consentNeed(consentKind);
         }
         var primary = current.primary();
         if (primary == null) {
@@ -289,6 +298,22 @@ public final class AspectRunSource implements StateDialogue.Source {
             return answeringOptions(current);
         }
         return "--" + primary.id();
+    }
+
+    /**
+     * A consent is given by {@code --consent <kind>} where the verb takes that option. A verb that
+     * does not take it names itself: run without {@code --no-input} it asks for the consent. A scope
+     * that names nothing of its verb keeps the option, as the design names it.
+     *
+     * @param consentKind the kind of the consent state the run stopped at
+     * @return what gives the consent, in words the verb takes
+     */
+    private String consentNeed(String consentKind) {
+        var command = options.get(VERB_COMMAND);
+        if (command == null || options.containsKey(CONSENT_OPTION)) {
+            return CONSENT_OPTION + " " + consentKind;
+        }
+        return command;
     }
 
     /**

@@ -11,8 +11,11 @@ package de.planmarshall.operator;
 
 import java.io.IOException;
 import java.io.PrintWriter;
+import java.io.Writer;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Base64;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
@@ -21,7 +24,6 @@ import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.entry.PairingVerb;
 import de.planmarshall.api.message.MessageCatalogue;
-import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.TerminalCapability;
 
 /**
@@ -39,6 +41,41 @@ final class ConsoleWebVerbs {
     private static final String WEB = "web";
     private static final String VERB_PAIR = "pair";
     private static final String VERB_COPY = "copy";
+
+    private static final String VERB_QR = "qr";
+
+    /**
+     * The console's own commands of {@code web}: the words {@link #run} answers itself. The list of
+     * the ways in names each of them the shell's list does not name.
+     */
+    enum Own {
+        /** Shows the code's QR code again. */
+        QR(VERB_QR),
+        /** Copies the URL or the ssh command. */
+        COPY(VERB_COPY),
+        /** Issues a new code and holds it. */
+        PAIR(VERB_PAIR);
+
+        private final String word;
+
+        Own(String word) {
+            this.word = word;
+        }
+
+        /**
+         * @param word a typed word
+         * @return the console's command of that word, or {@code null} for a verb's
+         */
+        static @Nullable Own of(String word) {
+            for (var own : values()) {
+                if (own.word.equals(word)) {
+                    return own;
+                }
+            }
+            return null;
+        }
+    }
+
     private static final String LABEL_OPTION = "--label";
     private static final String LABEL_ASSIGNED = LABEL_OPTION + "=";
     private static final String PARAM_CODE = "code";
@@ -100,25 +137,124 @@ final class ConsoleWebVerbs {
             return false;
         }
         var rest = args.subList(2, args.size());
-        var handled = switch (args.get(1)) {
-            case "qr" -> showQrCode(out);
-            case VERB_COPY -> copy(rest, out, terminal);
-            case VERB_PAIR -> pair(rest, out);
-            default -> false;
+        var own = Own.of(args.get(1));
+        var handled = own != null && switch (own) {
+            case QR -> showQrCode(out);
+            case COPY -> copy(rest, out, terminal);
+            case PAIR -> pair(rest, out);
         };
         out.flush();
         return handled;
+    }
+
+    /**
+     * Shows the ways into the web app again, as the entry did
+     * ({@code 01-commands.adoc}, <em>{@code web} shows the ways in again</em>): the address with the
+     * browser of this machine that is paired, the code the console holds while it is valid and the
+     * operator checks pass, and the commands, one to a line.
+     *
+     * @param out the console's writer
+     */
+    void showWaysIn(PrintWriter out) {
+        var locale = locale();
+        readWebPort();
+        var paired = pairedBrowser();
+        var line = paired != null
+                            ? MessageCatalogue.format(locale, "operator.entry.web_app_paired",
+                            Map.of("url", appUrl(), "label", TerminalSanitizer.sanitizeLine(paired)))
+                            : MessageCatalogue.format(locale, "operator.entry.web_access", Map.of("url", appUrl()));
+        out.println(OperatorStyle.paintByLeadingGlyph(line, OperatorStyle.of(context)));
+        var pairing = open.get();
+        if (pairing != null && !pairing.expired(context.clock()) && context.gate().permits()) {
+            out.println(MessageCatalogue.format(locale, "operator.entry.code",
+                                Map.of(PARAM_CODE, pairing.code(), PARAM_TIME, pairing.validUntil(context.clock()))));
+        }
+        printCommands(context, out, registeredVerbs());
+        out.flush();
+    }
+
+    /**
+     * @return the verbs registered for {@code web}, in the order of their registration
+     */
+    private List<String> registeredVerbs() {
+        var sink = new PrintWriter(Writer.nullWriter());
+        return List.copyOf(PmOperator.rootCommandLine(context, sink, sink).getSubcommands().get(WEB)
+                            .getSubcommands().keySet());
+    }
+
+    /**
+     * The commands the list of the ways in names, in its order: every verb registered for
+     * {@code web} but {@code qr}, which the shell refuses, and in the console its own commands that
+     * are not among them.
+     *
+     * @param registered the verbs registered for {@code web}, in the order of their registration
+     * @param console    whether the list is printed in the console
+     * @return the words of the list
+     */
+    static List<String> ways(Collection<String> registered, boolean console) {
+        var names = new ArrayList<String>();
+        for (var verb : registered) {
+            if (!VERB_QR.equals(verb)) {
+                names.add(verb);
+            }
+        }
+        if (console) {
+            for (var own : Own.values()) {
+                if (!names.contains(own.word)) {
+                    names.add(own.word);
+                }
+            }
+        }
+        return names;
+    }
+
+    /**
+     * Prints the {@code web} commands, one to a line, as they are typed where the operator is: with
+     * the program's name in the shell, and with the console's own commands in the console.
+     *
+     * @param context    the operator context
+     * @param out        the writer
+     * @param registered the verbs registered for {@code web}, in the order of their registration
+     */
+    static void printCommands(OperatorContext context, PrintWriter out, Collection<String> registered) {
+        var locale = context.clientEnvironment().locale();
+        var names = new ArrayList<>(List.of("title"));
+        names.addAll(ways(registered, context.isConsoleActive()));
+        for (var name : names) {
+            out.println(MessageCatalogue.format(locale, "operator.web.ways." + name,
+                                Map.of("program", context.program())));
+        }
+    }
+
+    /**
+     * Reads the port the loopback listener serves now: {@code web enable --port} may have moved it
+     * since the entry. A status that cannot be read leaves the port of the entry.
+     */
+    private void readWebPort() {
+        try {
+            webPort = EntryFlow.getWebPort(StatusCommand.fetch(context.runtime(true)));
+        } catch (IOException _) {
+            // The address the entry showed stands.
+        }
+    }
+
+    /** @return the label of the browser of this machine that is paired, or {@code null} */
+    private @Nullable String pairedBrowser() {
+        try {
+            return new EntryFlow(context).findPairedBrowser(context.runtime(true));
+        } catch (IOException _) {
+            // Without the runtime nothing is known of a pairing: the address is shown without one.
+            return null;
+        }
     }
 
     private boolean showQrCode(PrintWriter out) {
         var pairing = open.get();
         if (pairing == null) {
             var url = appUrl();
-            printQrCode(out, QrCodeRenderer.render(url, List.of(url), asciiMode()));
-            out.println();
+            QrCodePrinter.print(context, out, url, List.of(url), List.of());
         } else if (!saidExpired(pairing, out)) {
-            printQrCode(out, qrCode(context, pairing));
-            out.println();
+            QrCodePrinter.print(context, out, pairing, List.of());
         }
         return true;
     }
@@ -171,8 +307,7 @@ final class ConsoleWebVerbs {
             var pairing = issue(label);
             out.println(MessageCatalogue.format(locale, "operator.console.new_code",
                                 Map.of(PARAM_CODE, pairing.code(), PARAM_TIME, pairing.validUntil(context.clock()))));
-            printQrCode(out, qrCode(context, pairing));
-            out.println();
+            QrCodePrinter.print(context, out, pairing, List.of());
         } catch (IOException e) {
             out.println(MessageCatalogue.format(locale, "operator.console.code_failed",
                                 Map.of("reason",
@@ -210,43 +345,8 @@ final class ConsoleWebVerbs {
         return true;
     }
 
-    /**
-     * The QR code of a pairing code with its URL and its validity beside it, as {@code web pair}
-     * prints it in the shell and in the console and {@code web qr} in the console.
-     *
-     * @param context the operator context
-     * @param pairing the code
-     * @return the rendered lines
-     */
-    static String qrCode(OperatorContext context, EntryFlow.PairingCode pairing) {
-        var sideLines = List.of(pairing.url(), MessageCatalogue.format(context.clientEnvironment().locale(),
-                            "operator.web.code_valid_until",
-                            Map.of(PARAM_CODE, pairing.code(), PARAM_TIME, pairing.validUntil(context.clock()))));
-        return QrCodeRenderer.render(pairing.url(), sideLines,
-                            Glyphs.asciiMode(context.clientEnvironment().buildEnvironment()));
-    }
-
-    /**
-     * Prints a drawn code as it is: its rows are a picture, and the writer of printed lines would
-     * break a row that is wider than the terminal between the code and the text beside it
-     * ({@code 03-dialogues.adoc#terminal}).
-     *
-     * @param out      the writer the verb prints on
-     * @param rendered the rows of {@link #qrCode(OperatorContext, EntryFlow.PairingCode)} or of
-     *                 {@link QrCodeRenderer}
-     */
-    static void printQrCode(PrintWriter out, String rendered) {
-        var rows = AsciiOutput.verbatim(out);
-        rows.print(rendered);
-        rows.flush();
-    }
-
     private String appUrl() {
         return "http://127.0.0.1:" + webPort;
-    }
-
-    private boolean asciiMode() {
-        return Glyphs.asciiMode(context.clientEnvironment().buildEnvironment());
     }
 
     private String locale() {
