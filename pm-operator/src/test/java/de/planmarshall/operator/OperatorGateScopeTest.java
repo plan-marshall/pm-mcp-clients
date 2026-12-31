@@ -387,12 +387,11 @@ class OperatorGateScopeTest {
         actVerbRefusesWithoutTerminal(args);
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {"--no-input", "--json"})
+    @Test
     @DisplayName("an act that must not ask is refused as an act under a marker; without one it needs the project")
-    void actThatMustNotAskIsRefusedFirst(String option) {
-        var refused = run(true, "plan", "add", "--project", "?", option);
-        var permitted = runWith("UNMARKED", true, "plan", "add", "--project", "?", option);
+    void actThatMustNotAskIsRefusedFirst() {
+        var refused = run(true, "plan", "add", "--project", "?", "--no-input");
+        var permitted = runWith("UNMARKED", true, "plan", "add", "--project", "?", "--no-input");
 
         assertAll(
                             () -> assertEquals(OperatorGate.EXIT_OPERATOR_CHECKS, refused.code(), refused.err()),
@@ -414,15 +413,35 @@ class OperatorGateScopeTest {
                             () -> assertFalse(server.requests().isEmpty(), "the control read nothing"));
     }
 
-    /** Lines whose act stands behind an option of its parent, or beside an option the verb does not know. */
+    /** Lines whose act stands behind an option of its parent. */
     static List<Arguments> actVerbsBehindAnOption() {
         var description = "description-" + Generators.integers(100, 999).next();
         return asArguments(
                             new String[]{"plan", "--print", "add", "--project", ".", "--description", description},
                             new String[]{"plan", "--print", "add", "--project", "?", "--description", description},
                             new String[]{"plan", "--print", "add", "--description", description, "--project"},
-                            new String[]{"plan", "--print=true", "add", "--project=.", "--description", description},
-                            new String[]{"plan", "--unknown", "add", "--project", ".", "--description", description});
+                            new String[]{"plan", "--print=true", "add", "--project=.", "--description", description});
+    }
+
+    /** What the parser refuses is a wrong line whatever the operator checks say (01-commands.adoc, Exit Codes). */
+    @ParameterizedTest
+    @ValueSource(strings = {"plan --unknown add --project .", "plan add --project ? --json",
+                        "plan pause plan-1 --project . --json"})
+    @DisplayName("an act whose line carries an option it does not take is a usage error, before the check and the project")
+    void wrongLineOfAnActIsAUsageError(String line) throws Exception {
+        var args = line.split(" ");
+
+        var result = run(true, args);
+
+        assertAll(
+                            () -> assertEquals(2, result.code(), result.err()),
+                            () -> assertTrue(TestText.plain(result.err()).contains(" is not an option for plan"), result.err()),
+                            () -> assertEquals(List.of(), server.requests()));
+        try (var untouched = RuntimeFixture.create()) {
+            runWith(untouched, Map.of(AGENT, "1"), true, "", args);
+
+            assertFalse(Files.exists(untouched.base()), "started a runtime for a wrong line");
+        }
     }
 
     @ParameterizedTest
@@ -467,20 +486,6 @@ class OperatorGateScopeTest {
     @DisplayName("the console dispatcher does not take a read or an undeclared verb for an act by one of its words")
     void wordOfAnActIsNoAct(String line) {
         assertFalse(isAct(line.split(" ")), line);
-    }
-
-    @Test
-    @DisplayName("a refusal before the project is resolved is one JSON document beside --json")
-    void refusalBeforeTheProjectIsJson() {
-        var planId = workId("plan");
-
-        var result = run(true, "plan", "pause", planId, "--project", ".", "--json");
-
-        assertAll(
-                            () -> assertEquals(OperatorGate.EXIT_OPERATOR_CHECKS, result.code(), result.err()),
-                            () -> assertTrue(JsonTree.parse(result.err()).toString().contains("operator_checks"),
-                                                result.err()),
-                            () -> assertEquals(List.of(), server.requests()));
     }
 
     @Test

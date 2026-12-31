@@ -170,17 +170,6 @@ public final class ProjectSelector {
     }
 
     /**
-     * The line as the parser would read it after the choice, before anything is asked: a project left out
-     * stands as the question itself, so that what the parser still refuses is the line's own error.
-     *
-     * @param args the arguments of the verb
-     * @return the arguments with a value for every option the selector supplies
-     */
-    static String[] asAnswered(String[] args) {
-        return asksForProject(args) ? replace(args, OPTION, OPTION_PREFIX, QUESTION).toArray(String[]::new) : args;
-    }
-
-    /**
      * @param args the arguments of the verb
      * @return whether the line holds {@code --no-input} switched on: alone or with a value other than
      *         {@code false}, as the verbs read it ({@code 03-dialogues.adoc#no-input})
@@ -651,6 +640,17 @@ public final class ProjectSelector {
             }
         }
         return false;
+    }
+
+    /**
+     * The line as the parser would read it after the choice, before anything is asked: a project left out
+     * stands as the question itself, so that what the parser still refuses is the line's own error.
+     *
+     * @param args the arguments of the verb
+     * @return the arguments with a value for every option the selector supplies
+     */
+    static String[] asAnswered(String[] args) {
+        return asksForProject(args) ? replace(args, OPTION, OPTION_PREFIX, QUESTION).toArray(String[]::new) : args;
     }
 
     private static List<String> replace(String[] args, String option, String prefix, String value) {
