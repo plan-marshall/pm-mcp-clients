@@ -278,6 +278,8 @@ class WebDevicesCommandTest {
         assertAll(
                             () -> assertEquals(0, code),
                             () -> assertEquals(3, rows.size(), writer.toString()),
+                            () -> assertTrue(rows.stream().allMatch(row -> row.matches(".* dev-.* paired .* last used .*")),
+                                                "every device is one row: " + writer),
                             () -> assertEquals(1, rows.stream().map(row -> row.indexOf("dev-")).distinct().count(),
                                                 writer.toString()),
                             () -> assertEquals(1, rows.stream().map(row -> row.indexOf("paired ")).distinct().count(),

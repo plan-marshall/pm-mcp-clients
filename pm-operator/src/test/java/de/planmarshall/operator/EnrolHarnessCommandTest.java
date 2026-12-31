@@ -107,9 +107,10 @@ class EnrolHarnessCommandTest {
         return PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), args);
     }
 
-    private static String version() {
+    /** A version of the given major number, so that two versions of one test differ. */
+    private static String version(int major) {
         var number = Generators.integers(0, 99);
-        return number.next() + "." + number.next() + "." + number.next();
+        return major + "." + number.next() + "." + number.next();
     }
 
     /** The digest of a file that is not the one found on the machine. */
@@ -165,8 +166,8 @@ class EnrolHarnessCommandTest {
     @Test
     @DisplayName("shows the recorded and the detected values and reports a re-baseline")
     void rebaselinesChangedHarness() throws Exception {
-        var recordedVersion = version();
-        var executable = executable("claude", version(), 0);
+        var recordedVersion = version(2);
+        var executable = executable("claude", version(3), 0);
         var digest = sha256(executable);
         var recordedSha = digest();
         var recordedPath = "/old/" + Generators.letterStrings(4, 8).next() + "/claude";
@@ -192,8 +193,9 @@ class EnrolHarnessCommandTest {
     @Test
     @DisplayName("recorded stands above detected for path, version and digest, and no value is cut")
     void recordedAboveDetected() throws Exception {
-        var recordedVersion = version();
-        var executable = executable("claude", version(), 0);
+        var recordedVersion = version(2);
+        var detectedVersion = version(3);
+        var executable = executable("claude", detectedVersion, 0);
         var digest = sha256(executable);
         var recordedSha = digest();
         var recordedPath = "/old/" + Generators.letterStrings(70, 80).next() + "/claude";
@@ -211,11 +213,14 @@ class EnrolHarnessCommandTest {
         var lines = out.toString().lines().toList();
         int sha = lines.indexOf("SHA-256:");
         int path = lines.indexOf("Executable:");
+        int version = lines.indexOf("Version:");
         assertAll(
                             () -> assertEquals(0, code, out + err.toString()),
-                            () -> assertTrue(sha > 0 && path > 0, out.toString()),
+                            () -> assertTrue(sha > 0 && path > 0 && version > 0, out.toString()),
                             () -> assertEquals("  Recorded " + recordedSha, lines.get(sha + 1)),
                             () -> assertEquals("  Detected " + digest, lines.get(sha + 2)),
+                            () -> assertEquals("  Recorded " + recordedVersion, lines.get(version + 1)),
+                            () -> assertEquals("  Detected " + detectedVersion, lines.get(version + 2)),
                             () -> assertEquals("  Recorded " + recordedPath, lines.get(path + 1)),
                             () -> assertEquals("  Detected " + executable, lines.get(path + 2)),
                             () -> assertTrue(lines.stream().filter(line -> !line.contains(recordedPath))
