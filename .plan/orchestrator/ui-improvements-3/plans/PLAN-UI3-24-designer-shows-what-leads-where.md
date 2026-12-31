@@ -116,7 +116,8 @@ The unit test beside each named part belongs to it.
 
 ## Dependencies and Sequencing
 
-- Depends on: PLAN-UI3-7, PLAN-UI3-12, PLAN-UI3-28
+- Depends on: PLAN-UI3-7, PLAN-UI3-12, PLAN-UI3-28, PLAN-UI3-37
+- PLAN-UI3-37 brings the frontmatter of core's grammar into the designer and the mock before the flow is drawn.
 - PLAN-UI3-12 repairs the designer first (its deliverables 5 to 7). PLAN-UI3-13, the last look at every view, and PLAN-UI3-3 follow this plan.
 
 ## Hand-Off Command

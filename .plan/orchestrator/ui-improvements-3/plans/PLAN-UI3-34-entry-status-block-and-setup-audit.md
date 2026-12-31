@@ -8,7 +8,7 @@ workstream: WS-06
 
 ## Objective
 
-The entry explains its choices, the status block leaves out what is unknown, `--no-input` and `q` do what they say while the server works, and a refusal keeps the runtime's reason. Cut out of PLAN-UI3-18 on 2026-12-30.
+The entry explains its choices, the status block leaves out what is unknown, `--no-input` and `q` do what they say while the server works, and a refusal keeps the runtime's reason. Cut out of PLAN-UI3-18 on 2026-12-30. Since 2026-12-31 also what PLAN-UI3-15 left: the web verbs, `status`, and the ids the help promises.
 
 ## Deliverables
 
@@ -54,6 +54,31 @@ The entry explains its choices, the status block leaves out what is unknown, `--
    - Persona: plan-marshall:persona-implementer
    - Done when: against the slow model of the mock the check line names the longest recording in time, in both languages; the fast model shows none (evidence order: `test-first`).
 
+4. **The web verbs say what the runtime did** (left by PLAN-UI3-15, `landings/PLAN-UI3-15.md`, read at `a32afaee2`)
+   - What:
+     - (major) `web enable`, `web open` and every start of the console send `lan: false` (`WebCommand.java:160`, `EntryFlow.java:810`) though they name no network listener. The mock closes an open one without a word, the daemon answers 409. An act changes only the listener it names. The routes of the listeners follow with PLAN-UI3-35, 4; until then the status is read first and `lan` is sent as it stands.
+     - The start of the console prints "Web access on" after a refusal: that is CC-035 in deliverable 2 (`EntryFlow.java:786`, still so at `a32afaee2`).
+     - (minor) An address that was refused is still handed out: `web copy`, `web qr` and `web pair` check it as `web open` does.
+     - (minor) A success without a proof. Decided: a missing `open` is unknown, not closed; `web disable` then reads the status and ends with 1, "not confirmed", when that says nothing either; `web enable` that answers `open: false`, and `web enable --lan`, are no success.
+     - (minor) `web devices revoke a b` revokes the first and drops the second: refused with 2, as is a word behind `list`. A revocation of 0 devices says 0. Suggested commands carry `pm-operator` in a shell (`operator.devices.*`, `operator.runtime.upgrade.check_available`, `operator.config.show.unknown`). `web pair` without a code, `runtime upgrade --consent` without `--check`, and the second write of `config cleanup` that fails after the first each say so.
+     - Decided: `credentials migrate` gets `--consent`, as the other verbs have it.
+   - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
+   - Persona: plan-marshall:persona-implementer
+   - Done when: with an open network listener `web enable`, `web open` and a start of the console leave it open against the mock, which answers 409 as the daemon does; each act without a proof ends with 1; each other point has a test that fails at `a32afaee2` (evidence order: `test-first`).
+5. **`status` prints whole commands, only news, and nothing unknown as 0** (left by PLAN-UI3-15)
+   - What:
+     - (major) A command without an option is torn at 80 columns (`PrintedLines.optionsEnd`): `status.transcript` itself shows `epic findings` / `relay-hardening`. The caller marks what is a command and the writer keeps it whole; `03-dialogues.adoc:308` says it for every command.
+     - (major) `status --watch` prints the whole tree again for every `system.metrics`, up to once a second (`PrintedWatch.java:142`). Decided: it prints again when something other than a passing time or a figure of the machine changed, and events that wait are taken together; `15-overview.adoc` follows.
+     - (minor) A missing count of workers or build slots prints 0 (`StatusCommand.java:607`): it is left out. The page of needs, a project's detail and the ended work that could not be read are said, not left out (`:271`, `:462`, `:659`). A question without its reversibility is "unknown", not "reversible" (`QuestionsCommand.java:206`, `DecisionEnvelope.java:183`).
+   - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
+   - Persona: plan-marshall:persona-implementer
+   - Done when: the transcript of `status` at 80 columns holds every command on one line; ten `system.metrics` without another change print nothing, and three events at once print one tree; a refused page of needs, a refused project and an ended list without a project are each named; no line shows 0 for a figure that was not served (evidence order: `test-first`).
+6. **Where the help says an id is shown, it is shown** (left by PLAN-UI3-15)
+   - What: (major) "Id of the plan, as `plans` shows it", "Id of the epic, as the overview shows it", "Id of the project, as `projects` shows it" (`operator.en.properties:1244-1294`, `operator.plan.not_found.fix`, `operator.epic.not_found.fix`): the rows show titles and names only. Decided: the printed lists of plans, epics and projects show the id where it differs from the name; the title gives way to the width, never the id. The full-screen rows stay as they are, and the help names the printed list.
+   - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
+   - Persona: plan-marshall:persona-implementer
+   - Done when: a test takes the id from the printed list the help names and calls the verb with it, for a plan, an epic and a project whose names differ from their ids, at 80 columns and in both languages (evidence order: `test-first`).
+
 ### Settle first
 
 - Since PLAN-UI3-14 every prompt goes through `ChoicePrompt` and `StartPrompt`, with one end for every dialogue: `q` or the end of the input 3, Ctrl+C 130. Build no second form.
@@ -66,7 +91,7 @@ The entry explains its choices, the status block leaves out what is unknown, `--
 - **Runner (the operator, 2026-12-30):** the runbook lane, `/plan-marshall-runbook-lane`; its contract governs setup, builds, gates, reviews, merge and landing. It does not say two things, so they stand here:
   - **More than one pull request.** Where this spec names several, or the count passes the limit below, each part is a pull request of its own that builds alone and passes every gate before it merges. The next one is a new branch from the `origin/main` that holds the one before, in the same worktree. The landing message is filed once, after the last part, and names every pull request. How to cut: `.claude/skills/land-spec/SKILL.md`, _Setup_, the passage on the limit of files.
   - **The browser suite.** Where `pm-web-app` or `pm-web-e2e` changed, `verify -Pe2e -pl pm-web-e2e -am` is a gate too, with the ports of this spec as goals (`-Dpm.mock.webPort=… -Dpm.web.port=…`): the build server drops environment variables.
-- **At most 90 changed files** in a pull request; the estimate is 45, one pull request. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
+- **At most 90 changed files** in a pull request; the estimate is 75, one pull request. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
 - **The located lines are leads.** They were read at `a279b859f`, before other plans of this epic landed: read each place again, and look at the screen in both languages before repairing what was only read. A finding that is already repaired is named in the landing with the line that proves it.
 - **A decision wins over a finding's proposal:** _The collected questions, answered_ and _From the landing of PLAN-43_ in `epic.md`. What the design does not say is a question to the operator, not a choice of the run.
 - **The client writes the words,** the runtime serves a key with its values. Where only the mock was changed because a real runtime does not serve it yet, the landing lists the member as an ask to core or the daemon; nothing is filed there without the operator's word.
@@ -82,7 +107,8 @@ The entry explains its choices, the status block leaves out what is unknown, `--
 - OBSERVED: each finding was seen on a screen by the review of 2026-12-26 — read in `findings.md` of the review (deliverable 1)
 - HYPOTHESIS: the cause and the files of each finding — read by sub-agents at `a279b859f`, not run; confirm at the lines in `located/` (verify-at-outline)
 - HYPOTHESIS: the findings of the code audit — read at `fbf90c2ef`, not run; confirm at the lines each finding names (verify-at-outline)
-- HYPOTHESIS: the pull request stays at about 45 files — confirm by counting at the setup (verify-at-outline)
+- OBSERVED: the majors of deliverables 4 to 6, read again by the orchestrator at `a32afaee2`, not run; their minors were read by sub-agents only
+- HYPOTHESIS: the pull request stays at about 75 files — confirm by counting at the setup (verify-at-outline)
 
 ## Expected Surface
 
@@ -124,6 +150,24 @@ The unit test beside each named part belongs to it. New files are named in the d
 - HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/dialogue/OnboardingSource.java`
 - HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/dialogue/ProjectOnboardingSource.java`
 - HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/dialogue/StateDialogue.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/WebCommand.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/LanListenerOpening.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/ConsoleWebVerbs.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/ConfigCleanupCommand.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/PrintedLines.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/PrintedWatch.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/StatusCommand.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/QuestionsCommand.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/HelpTexts.java`
+- HYPOTHESIS: `pm-operator/src/test/java/de/planmarshall/operator/ConsoleWebVerbsTest.java`
+- HYPOTHESIS: `pm-operator/src/test/java/de/planmarshall/operator/PrintedLinesTest.java`
+- HYPOTHESIS: `pm-operator/src/test/java/de/planmarshall/operator/StatusCommandTest.java`
+- HYPOTHESIS: `pm-operator/src/test/java/de/planmarshall/operator/StatusWatchTest.java`
+- HYPOTHESIS: `pm-operator/src/test/java/de/planmarshall/operator/HelpTextsTest.java`
+- HYPOTHESIS: `pm-operator/src/test/resources/transcript/status.transcript`
+- HYPOTHESIS: `pm-mock-runtime/src/main/java/de/planmarshall/mock/runtime/MockRuntimeEngine.java`
+- HYPOTHESIS: `doc/design/terminal-client/01-commands.adoc`
+- HYPOTHESIS: `doc/design/terminal-client/15-overview.adoc`
 
 ## Dependencies and Sequencing
 

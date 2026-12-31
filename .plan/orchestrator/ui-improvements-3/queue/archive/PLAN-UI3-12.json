@@ -2,10 +2,10 @@
   "id": "PLAN-UI3-12",
   "slug": "system-cleanup-reports-and-designer",
   "workstream": "WS-05",
-  "status": "running",
+  "status": "shipped",
   "lane": "plan-marshall",
   "plan_marshall_plan_id": "",
-  "pr": "",
-  "landing": "",
+  "pr": "#1085",
+  "landing": "landings/PLAN-UI3-12.md",
   "seq": 13
 }
