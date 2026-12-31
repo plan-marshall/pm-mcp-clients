@@ -4222,12 +4222,17 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         if (previousLan != lanListenerOn) {
             broadcastListenerChanged(lanListenerOn ? ListenerState.OPEN : ListenerState.CLOSED);
         }
-        var resp = new LinkedHashMap<String, Object>();
-        resp.put(FIELD_ENABLED, !webAccessClosed);
-        resp.put(FIELD_LAN, lanListenerOn);
-        resp.put("port", effectiveWebPort());
-        resp.put("open", !webAccessClosed);
-        response.json(200, resp);
+        response.json(200, webObject());
+    }
+
+    /** @return the {@code web} object as every read of it serves it: closed web access is closed in all of them */
+    private Map<String, Object> webObject() {
+        var web = new LinkedHashMap<String, Object>();
+        web.put(FIELD_ENABLED, !webAccessClosed);
+        web.put(FIELD_LAN, lanListenerOn);
+        web.put("port", effectiveWebPort());
+        web.put("open", !webAccessClosed);
+        return web;
     }
 
     /**
@@ -4288,8 +4293,12 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
 
     private void handleConnectionStatus(MockHttpResponse response) throws IOException {
         var resp = new LinkedHashMap<String, Object>();
-        resp.put("loopback_url", loopbackUrl());
-        resp.put("loopback_open", true);
+        // The flags follow the state the listeners' own entries are built from: a closed listener
+        // is not open here either, and serves no address.
+        if (!webAccessClosed) {
+            resp.put("loopback_url", loopbackUrl());
+        }
+        resp.put("loopback_open", !webAccessClosed);
         resp.put("lan_enabled", lanListenerOn);
         resp.put(FIELD_LAN_PORT, lanListenerPort);
         if (lanListenerOn) {
@@ -4307,7 +4316,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private List<Map<String, Object>> listenerMaps() {
         var port = effectiveWebPort();
         var loopback = new ListenerResource(ListenerKind.LOOPBACK,
-                webAccessClosed ? ListenerState.CLOSED : ListenerState.OPEN, port, loopbackUrl(), null);
+                webAccessClosed ? ListenerState.CLOSED : ListenerState.OPEN, port,
+                webAccessClosed ? null : loopbackUrl(), null);
         var lan = new ListenerResource(
                 ListenerKind.LAN,
                 lanListenerOn ? ListenerState.OPEN : ListenerState.CLOSED,
@@ -4470,12 +4480,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             return true;
         }
         if (PATH_WEB.equals(path)) {
-            var resp = new LinkedHashMap<String, Object>();
-            resp.put(FIELD_ENABLED, true);
-            resp.put(FIELD_LAN, lanListenerOn);
-            resp.put("port", effectiveWebPort());
-            resp.put("open", true);
-            response.json(200, resp);
+            response.json(200, webObject());
             return true;
         }
         return false;
@@ -12347,6 +12352,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             cancelDrainTasks();
             drainGeneration.incrementAndGet();
             lifecycleState = RuntimeLifecycleState.RUNNING;
+            // The step of an upgrade belongs to the state left: the new state names its own or none.
+            upgradeStep = null;
             drainingBy = null;
             canWithdrawStop = false;
             drainThen = THEN_EXIT;
@@ -12441,6 +12448,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         lifecycleState = declaredLifecycle != null
                 ? RuntimeLifecycleState.fromValue(declaredLifecycle)
                 : RuntimeLifecycleState.RUNNING;
+        upgradeStep = JsonTree.string(facts, KEY_STEP);
         canWithdrawStop = Boolean.TRUE.equals(JsonTree.bool(facts, "can_withdraw_stop"));
         drainingBy = JsonTree.string(facts, KEY_DRAINING_BY);
         drainThen = THEN_RESTART.equalsIgnoreCase(JsonTree.string(facts, KEY_THEN)) ? THEN_RESTART : THEN_EXIT;

@@ -697,6 +697,31 @@ class EntryScenarioTest {
     }
 
     @Test
+    @DisplayName("closed web access is closed in every read: the web object, the connection status and its listeners")
+    void shouldServeClosedWebAccessInEveryRead() throws Exception {
+        try (var runtime = MockRuntime.start(StandardScenarios.ENTRY)) {
+            var client = new UnixSocketHttpClient(runtime.socketPath());
+            var auth = "Bearer " + runtime.token();
+            client.send(HttpRequest.json("PUT", "/api/v1/web", "{\"enabled\":false}").withHeader("Authorization", auth));
+
+            var web = JsonTree.asObject(JsonTree.parse(client.send(HttpRequest.get("/api/v1/web")
+                    .withHeader("Authorization", auth)).body()));
+            var answer = client.send(HttpRequest.get("/api/v1/status/connection").withHeader("Authorization", auth));
+            var connection = ConnectionStatus.fromJson(new String(answer.body(), StandardCharsets.UTF_8));
+            var loopback = RuntimeEntryResource.fromJson(new String(answer.body(), StandardCharsets.UTF_8)).listeners()
+                    .stream().filter(listener -> listener.listener() == ListenerKind.LOOPBACK).findFirst().orElseThrow();
+
+            assertAll(
+                    () -> assertEquals(false, web.get("enabled"), web.toString()),
+                    () -> assertEquals(false, web.get("open"), web.toString()),
+                    () -> assertFalse(connection.loopbackOpen(), connection.toString()),
+                    () -> assertNull(connection.loopbackUrl(), "a closed listener serves no address"),
+                    () -> assertEquals(ListenerState.CLOSED, loopback.state()),
+                    () -> assertNull(loopback.url(), "the listener's own entry serves none either"));
+        }
+    }
+
+    @Test
     @DisplayName("opening the network listener through its own endpoint opens closed web access again")
     void shouldOpenWebAccessWithTheLanListener() throws Exception {
         try (var runtime = MockRuntime.start(StandardScenarios.ENTRY)) {
