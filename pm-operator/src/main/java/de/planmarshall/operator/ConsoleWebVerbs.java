@@ -11,9 +11,11 @@ package de.planmarshall.operator;
 
 import java.io.IOException;
 import java.io.PrintWriter;
+import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
@@ -40,15 +42,40 @@ final class ConsoleWebVerbs {
     private static final String VERB_PAIR = "pair";
     private static final String VERB_COPY = "copy";
 
-    /**
-     * The verbs of {@code web} the list names where the operator types them in the shell, in the
-     * order of the list: every verb registered for {@code web} but {@code qr}, which is the
-     * console's. {@code WebVerbsResultTest} holds the list against the registered verbs.
-     */
-    static final List<String> SHELL_WAYS = List.of("open", VERB_PAIR, "enable", "disable", "devices");
+    private static final String VERB_QR = "qr";
 
-    /** The console's own commands, which the list names there beside the verbs. */
-    static final List<String> CONSOLE_WAYS = List.of("qr", VERB_COPY);
+    /**
+     * The console's own commands of {@code web}: the words {@link #run} answers itself. The list of
+     * the ways in names each of them the shell's list does not name.
+     */
+    enum Own {
+        /** Shows the code's QR code again. */
+        QR(VERB_QR),
+        /** Copies the URL or the ssh command. */
+        COPY(VERB_COPY),
+        /** Issues a new code and holds it. */
+        PAIR(VERB_PAIR);
+
+        private final String word;
+
+        Own(String word) {
+            this.word = word;
+        }
+
+        /**
+         * @param word a typed word
+         * @return the console's command of that word, or {@code null} for a verb's
+         */
+        static @Nullable Own of(String word) {
+            for (var own : values()) {
+                if (own.word.equals(word)) {
+                    return own;
+                }
+            }
+            return null;
+        }
+    }
+
     private static final String LABEL_OPTION = "--label";
     private static final String LABEL_ASSIGNED = LABEL_OPTION + "=";
     private static final String PARAM_CODE = "code";
@@ -110,11 +137,11 @@ final class ConsoleWebVerbs {
             return false;
         }
         var rest = args.subList(2, args.size());
-        var handled = switch (args.get(1)) {
-            case "qr" -> showQrCode(out);
-            case VERB_COPY -> copy(rest, out, terminal);
-            case VERB_PAIR -> pair(rest, out);
-            default -> false;
+        var own = Own.of(args.get(1));
+        var handled = own != null && switch (own) {
+            case QR -> showQrCode(out);
+            case COPY -> copy(rest, out, terminal);
+            case PAIR -> pair(rest, out);
         };
         out.flush();
         return handled;
@@ -142,24 +169,57 @@ final class ConsoleWebVerbs {
             out.println(MessageCatalogue.format(locale, "operator.entry.code",
                                 Map.of(PARAM_CODE, pairing.code(), PARAM_TIME, pairing.validUntil(context.clock()))));
         }
-        printCommands(context, out);
+        printCommands(context, out, registeredVerbs());
         out.flush();
+    }
+
+    /**
+     * @return the verbs registered for {@code web}, in the order of their registration
+     */
+    private List<String> registeredVerbs() {
+        var sink = new PrintWriter(Writer.nullWriter());
+        return List.copyOf(PmOperator.rootCommandLine(context, sink, sink).getSubcommands().get(WEB)
+                            .getSubcommands().keySet());
+    }
+
+    /**
+     * The commands the list of the ways in names, in its order: every verb registered for
+     * {@code web} but {@code qr}, which the shell refuses, and in the console its own commands that
+     * are not among them.
+     *
+     * @param registered the verbs registered for {@code web}, in the order of their registration
+     * @param console    whether the list is printed in the console
+     * @return the words of the list
+     */
+    static List<String> ways(Collection<String> registered, boolean console) {
+        var names = new ArrayList<String>();
+        for (var verb : registered) {
+            if (!VERB_QR.equals(verb)) {
+                names.add(verb);
+            }
+        }
+        if (console) {
+            for (var own : Own.values()) {
+                if (!names.contains(own.word)) {
+                    names.add(own.word);
+                }
+            }
+        }
+        return names;
     }
 
     /**
      * Prints the {@code web} commands, one to a line, as they are typed where the operator is: with
      * the program's name in the shell, and with the console's own commands in the console.
      *
-     * @param context the operator context
-     * @param out     the writer
+     * @param context    the operator context
+     * @param out        the writer
+     * @param registered the verbs registered for {@code web}, in the order of their registration
      */
-    static void printCommands(OperatorContext context, PrintWriter out) {
+    static void printCommands(OperatorContext context, PrintWriter out, Collection<String> registered) {
         var locale = context.clientEnvironment().locale();
         var names = new ArrayList<>(List.of("title"));
-        names.addAll(SHELL_WAYS);
-        if (context.isConsoleActive()) {
-            names.addAll(CONSOLE_WAYS);
-        }
+        names.addAll(ways(registered, context.isConsoleActive()));
         for (var name : names) {
             out.println(MessageCatalogue.format(locale, "operator.web.ways." + name,
                                 Map.of("program", context.program())));

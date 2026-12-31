@@ -30,7 +30,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
-import java.util.TreeSet;
 import org.jline.terminal.impl.DumbTerminal;
 import org.jspecify.annotations.Nullable;
 
@@ -462,18 +461,14 @@ class WebVerbsResultTest {
             var registered = PmOperator.rootCommandLine(context, new PrintWriter(out), new PrintWriter(err))
                                 .getSubcommands().get("web").getSubcommands().keySet();
 
-            var shell = new TreeSet<>(registered);
-            shell.remove("qr");
-            var console = new TreeSet<>(registered);
-            console.add("copy");
-            var listedInTheConsole = new TreeSet<>(ConsoleWebVerbs.SHELL_WAYS);
-            listedInTheConsole.addAll(ConsoleWebVerbs.CONSOLE_WAYS);
+            var shell = ConsoleWebVerbs.ways(registered, false);
+            var console = ConsoleWebVerbs.ways(registered, true);
             assertAll(
-                                () -> assertEquals(shell, new TreeSet<>(ConsoleWebVerbs.SHELL_WAYS),
-                                                    "a verb registered for web has a line in the list of the shell"),
-                                () -> assertEquals(console, listedInTheConsole,
-                                                    "the console lists the registered verbs and its own copy"),
-                                () -> assertEquals(List.of(), listedInTheConsole.stream()
+                                () -> assertEquals(List.of("open", "pair", "enable", "disable", "devices"), shell,
+                                                    "the shell lists every registered verb but qr, in the order of the list"),
+                                () -> assertEquals(List.of("open", "pair", "enable", "disable", "devices", "qr", "copy"),
+                                                    console, "the console adds its own commands the shell's list lacks"),
+                                () -> assertEquals(List.of(), console.stream()
                                                     .filter(name -> !MessageCatalogue.hasKey("en", "operator.web.ways." + name)
                                                                         || !MessageCatalogue.hasKey("de", "operator.web.ways." + name))
                                                     .toList(), "every line has its text in both languages")

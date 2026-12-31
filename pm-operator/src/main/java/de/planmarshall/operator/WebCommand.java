@@ -53,12 +53,12 @@ import picocli.CommandLine.Spec;
  */
 @Command(name = "web", description = "Enables, pairs, or configures the runtime's web access.",
                     subcommands = {
+                                        WebCommand.OpenCommand.class,
+                                        WebCommand.PairCommand.class,
                                         WebCommand.EnableCommand.class,
                                         WebCommand.DisableCommand.class,
-                                        WebCommand.PairCommand.class,
-                                        WebCommand.OpenCommand.class,
-                                        WebCommand.QrCommand.class,
-                                        WebCommand.DevicesCommand.class
+                                        WebCommand.DevicesCommand.class,
+                                        WebCommand.QrCommand.class
                     })
 @OperatorVerb
 public final class WebCommand implements Callable<Integer> {
@@ -120,7 +120,7 @@ public final class WebCommand implements Callable<Integer> {
         var out = spec.commandLine().getOut();
         // The list only: the address, the paired browser and the open code are the console's to show,
         // which holds the code, and a list starts no runtime.
-        ConsoleWebVerbs.printCommands(context, out);
+        ConsoleWebVerbs.printCommands(context, out, spec.subcommands().keySet());
         out.flush();
         return 0;
     }
