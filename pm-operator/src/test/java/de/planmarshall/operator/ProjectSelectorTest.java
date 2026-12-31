@@ -560,11 +560,11 @@ class ProjectSelectorTest {
 
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {
-        "config --no-input=true roles --project",
-        "config --no-input=TRUE roles --project ?",
-        "config --no-input=true roles --plan ?",
-        "config roles --no-input=true --plan ?",
-        "config --no-input roles --plan ?"})
+                        "config --no-input=true roles --project",
+                        "config --no-input=TRUE roles --project ?",
+                        "config --no-input=true roles --plan ?",
+                        "config roles --no-input=true --plan ?",
+                        "config --no-input roles --plan ?"})
     @DisplayName("--no-input given with a value that is on opens no selector: nothing is read, exit 3")
     void noInputWithAValueThatIsOnOpensNoSelector(String line) throws Exception {
         try (var fixture = RuntimeFixture.create()) {
