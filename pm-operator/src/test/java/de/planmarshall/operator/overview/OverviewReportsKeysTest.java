@@ -528,6 +528,21 @@ class OverviewReportsKeysTest {
     }
 
     @Test
+    @DisplayName("a report another client made unread again stands in the level and counts")
+    void reportUnreadElsewhereComesBack() throws Exception {
+        open(Map.of());
+        var id = "rep-" + Generators.letterStrings(4, 12).next();
+        extraReports.add("{\"id\":\"" + id + "\",\"from\":{\"project_id\":\"" + project + "\"},\"kind\":"
+                            + "\"project.onboarded\",\"subject\":\"back\",\"created_at\":\"2026-10-20T11:55:00Z\","
+                            + "\"sent_at\":\"2026-10-20T11:55:00Z\"}");
+
+        app.handleLiveEvent("report.unread", "{\"event\":\"report.unread\",\"report_ids\":[\"" + id + "\"]}");
+
+        assertTrue(reportRowIds().contains(ReportsLevel.REPORT_PREFIX + id));
+        assertEquals(6, app.buildScreen().reportsCount());
+    }
+
+    @Test
     @DisplayName("an act the operator gate refuses names the refusal, not a failure of the runtime")
     void gateRefusalStands() throws Exception {
         open(Map.of("CLAUDECODE", "1"));

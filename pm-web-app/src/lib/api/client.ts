@@ -4325,8 +4325,21 @@ export class ApiClient {
     };
   }
 
-  public async markReportRead(reportId: string): Promise<void> {
-    await this.send('POST', `/api/v1/reports/${encodeURIComponent(reportId)}/read`, {});
+  /**
+   * Marks one report read.
+   *
+   * @param reportId the report
+   * @returns how many this act marked read, none where another device had read it before, and, where
+   *   the runtime names them, which
+   */
+  public async markReportRead(
+    reportId: string,
+  ): Promise<{ marked_count: number; report_ids?: string[] }> {
+    return this.request<{ marked_count: number; report_ids?: string[] }>(
+      'POST',
+      `/api/v1/reports/${encodeURIComponent(reportId)}/read`,
+      {},
+    );
   }
 
   public async getReport(reportId: string): Promise<ReportItem> {

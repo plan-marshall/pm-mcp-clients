@@ -1795,6 +1795,21 @@ describe('CleanupView component', () => {
     await waitFor(() => expect(progress).toHaveTextContent(/^$/));
   });
 
+  it('drops the line of a delete whose end the lost stream did not bring, and reads again', async () => {
+    serve();
+    render(CleanupView);
+    await screen.findByText('fix-relay');
+    const reads = vi.mocked(apiClient.getCleanupJob).mock.calls.length;
+    const progress = screen.getByTestId('cleanup-progress');
+    eventHandler?.('cleanup.progress', { job_id: 'cln-0007', done: 18, failed: 0, total: 20 });
+    await waitFor(() => expect(progress).toHaveTextContent('Deleting … 18 of 20'));
+
+    eventHandler?.('reset', {});
+
+    await waitFor(() => expect(progress).toHaveTextContent(/^$/));
+    expect(apiClient.getCleanupJob).toHaveBeenCalledTimes(reads + 1);
+  });
+
   it('says that the kept list could not be read instead of calling it empty (WC-151)', async () => {
     vi.spyOn(apiClient, 'getCleanupJob').mockResolvedValue(mockJob);
     const list = vi

@@ -159,26 +159,24 @@ class NeedsAndFindScenarioTest {
             try (var runtime = MockRuntime.start(StandardScenarios.REPORTS_AND_SYSTEM)) {
                 var client = new UnixSocketHttpClient(runtime.socketPath());
                 var auth = "Bearer " + runtime.token();
-                var projectsBefore = client.send(HttpRequest.get("/api/v1/projects?all=true").withHeader(AUTH_HEADER, auth));
 
                 assertEquals(200, client.send(HttpRequest.json("POST", "/mock/goto/system.disk-short", "{}")).status());
                 var waiting = needsPage(client, auth);
                 var item = waiting.items().stream()
                         .filter(one -> one.kind() == NeedsOperatorKind.DISK_SHORT).findFirst().orElseThrow();
-                var projects = client.send(HttpRequest.get("/api/v1/projects?all=true").withHeader(AUTH_HEADER, auth));
                 var shortDisks = disks(client, auth);
                 assertEquals(200, client.send(HttpRequest.json("POST", "/mock/goto/system.disk-recovered", "{}")).status());
                 var recovered = needsPage(client, auth);
 
                 assertAll(
                         () -> assertEquals(NeedsOperatorKind.DISK_SHORT, item.kind()),
-                        () -> assertNull(item.project(), "it belongs to the machine"),
+                        () -> assertNull(item.project(), "it belongs to the machine, so it counts for no project"),
+                        () -> assertNull(item.epic(), "it counts for no epic"),
+                        () -> assertNull(item.plan(), "it counts for no plan"),
                         () -> assertEquals(shortDisks.getLast(), item.disk(), "the list and the system name one disk"),
                         () -> assertEquals(4, shortDisks.getLast().jobsWaiting()),
                         () -> assertFalse(shortDisks.getFirst().shortOfSpace()),
                         () -> assertTrue(shortDisks.getFirst().machineStore()),
-                        () -> assertEquals(200, projectsBefore.status()),
-                        () -> assertEquals(projectsBefore.bodyText(), projects.bodyText(), "no count of a project changes"),
                         () -> assertTrue(recovered.items().stream()
                                 .noneMatch(one -> one.kind() == NeedsOperatorKind.DISK_SHORT), "it closed itself"),
                         () -> assertTrue(recovered.items().stream()

@@ -234,7 +234,7 @@ describe('the Reports lens', () => {
     vi.spyOn(apiClient, 'getReports').mockImplementation(async (older) =>
       older ? olderPage : firstPage,
     );
-    vi.spyOn(apiClient, 'markReportRead').mockResolvedValue(undefined);
+    vi.spyOn(apiClient, 'markReportRead').mockResolvedValue({ marked_count: 1 });
   });
 
   it('lists the older reports below the shown ones on Alt+PageDown', async () => {

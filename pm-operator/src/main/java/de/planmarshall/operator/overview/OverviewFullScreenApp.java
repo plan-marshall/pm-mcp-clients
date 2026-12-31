@@ -1893,7 +1893,7 @@ public final class OverviewFullScreenApp {
     }
 
     static boolean isReportEvent(String name) {
-        return "report.sent".equals(name) || "report.read".equals(name);
+        return "report.sent".equals(name) || "report.read".equals(name) || "report.unread".equals(name);
     }
 
     /**

@@ -95,7 +95,7 @@ describe('ReportsView component', () => {
     );
 
     vi.spyOn(apiClient, 'getReports').mockResolvedValue(mockPage);
-    vi.spyOn(apiClient, 'markReportRead').mockResolvedValue(undefined);
+    vi.spyOn(apiClient, 'markReportRead').mockResolvedValue({ marked_count: 1 });
     vi.spyOn(apiClient, 'markAllReportsRead').mockResolvedValue({ marked_count: 3 });
     eventHandler = null;
     window.innerWidth = 1440;
@@ -1364,7 +1364,7 @@ describe('ReportsView component', () => {
       expect(screen.getByRole('alert')).toHaveTextContent('Failed to mark report read');
     });
 
-    read.mockResolvedValueOnce(undefined);
+    read.mockResolvedValueOnce({ marked_count: 1 });
     await fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
 
     await waitFor(() => {
@@ -1452,8 +1452,8 @@ describe('ReportsView component', () => {
     let resolveRead: (() => void) | undefined;
     vi.spyOn(apiClient, 'markReportRead').mockImplementation(
       () =>
-        new Promise<void>((resolve) => {
-          resolveRead = resolve;
+        new Promise<{ marked_count: number }>((resolve) => {
+          resolveRead = () => resolve({ marked_count: 1 });
         }),
     );
 
@@ -1508,7 +1508,7 @@ describe('ReportsView component', () => {
     let rejectRead: ((reason: Error) => void) | undefined;
     vi.spyOn(apiClient, 'markReportRead').mockImplementation(
       () =>
-        new Promise<void>((_resolve, reject) => {
+        new Promise<{ marked_count: number }>((_resolve, reject) => {
           rejectRead = reject;
         }),
     );
@@ -1650,8 +1650,8 @@ describe('ReportsView component', () => {
     let resolveRead: (() => void) | undefined;
     vi.spyOn(apiClient, 'markReportRead').mockImplementation(
       () =>
-        new Promise<void>((resolve) => {
-          resolveRead = resolve;
+        new Promise<{ marked_count: number }>((resolve) => {
+          resolveRead = () => resolve({ marked_count: 1 });
         }),
     );
     let rejectMarkAll: (error: Error) => void = () => {};
@@ -1748,7 +1748,7 @@ describe('ReportsView component', () => {
     let rejectRead: ((reason: Error) => void) | undefined;
     vi.spyOn(apiClient, 'markReportRead').mockImplementation(
       () =>
-        new Promise<void>((_resolve, reject) => {
+        new Promise<{ marked_count: number }>((_resolve, reject) => {
           rejectRead = reject;
         }),
     );
@@ -1785,8 +1785,8 @@ describe('ReportsView component', () => {
     let resolveRead: (() => void) | undefined;
     vi.spyOn(apiClient, 'markReportRead').mockImplementation(
       () =>
-        new Promise<void>((resolve) => {
-          resolveRead = resolve;
+        new Promise<{ marked_count: number }>((resolve) => {
+          resolveRead = () => resolve({ marked_count: 1 });
         }),
     );
 
@@ -1817,8 +1817,8 @@ describe('ReportsView component', () => {
     let resolveRead: (() => void) | undefined;
     vi.spyOn(apiClient, 'markReportRead').mockImplementation(
       () =>
-        new Promise<void>((resolve) => {
-          resolveRead = resolve;
+        new Promise<{ marked_count: number }>((resolve) => {
+          resolveRead = () => resolve({ marked_count: 1 });
         }),
     );
 
@@ -1849,8 +1849,8 @@ describe('ReportsView component', () => {
     let resolveRead: (() => void) | undefined;
     vi.spyOn(apiClient, 'markReportRead').mockImplementation(
       () =>
-        new Promise<void>((resolve) => {
-          resolveRead = resolve;
+        new Promise<{ marked_count: number }>((resolve) => {
+          resolveRead = () => resolve({ marked_count: 1 });
         }),
     );
 
@@ -1908,8 +1908,8 @@ describe('ReportsView component', () => {
     let resolveRead: (() => void) | undefined;
     vi.spyOn(apiClient, 'markReportRead').mockImplementation(
       () =>
-        new Promise<void>((resolve) => {
-          resolveRead = resolve;
+        new Promise<{ marked_count: number }>((resolve) => {
+          resolveRead = () => resolve({ marked_count: 1 });
         }),
     );
 
@@ -2167,7 +2167,7 @@ describe('ReportsView component', () => {
   });
 
   it('moves focus to the next report when one is marked read (D2b)', async () => {
-    vi.spyOn(apiClient, 'markReportRead').mockResolvedValue(undefined);
+    vi.spyOn(apiClient, 'markReportRead').mockResolvedValue({ marked_count: 1 });
     render(ReportsView);
     await screen.findByText('Ended: merged (#214)');
 
@@ -2203,7 +2203,7 @@ describe('ReportsView component', () => {
       has_older: false,
       older_count: 0,
     });
-    vi.spyOn(apiClient, 'markReportRead').mockResolvedValue(undefined);
+    vi.spyOn(apiClient, 'markReportRead').mockResolvedValue({ marked_count: 1 });
 
     render(ReportsView);
     await screen.findByText('Only report');
@@ -2242,6 +2242,7 @@ describe('ReportsView component', () => {
     vi.spyOn(apiClient, 'markReportRead').mockImplementation(async () => {
       const card2 = document.querySelector('[data-report-id="rep-02"]');
       card2?.remove();
+      return { marked_count: 1 };
     });
 
     render(ReportsView);
@@ -3496,7 +3497,7 @@ describe('ReportsView component', () => {
       let rejectAll: ((err: Error) => void) | undefined;
       vi.spyOn(apiClient, 'markReportRead').mockImplementation(
         () =>
-          new Promise<void>((_resolve, reject) => {
+          new Promise<{ marked_count: number }>((_resolve, reject) => {
             rejectSingle = reject;
           }),
       );
@@ -4034,6 +4035,9 @@ describe('ReportsView component', () => {
       );
     }
 
+    /** The row of the first report, also where it stands beside its open detail. */
+    const row = (): HTMLElement | null => document.querySelector('[data-report-id="rep-0142"]');
+
     /** Renders the list and marks the report of the first row read from its menu. */
     async function markFirstRead(): Promise<void> {
       await screen.findByText('Ended: merged (#214)');
@@ -4051,7 +4055,11 @@ describe('ReportsView component', () => {
         has_older: false,
         older_count: 0,
       }));
-      vi.spyOn(apiClient, 'markReportRead').mockImplementation(async (id) => readByRuntime([id]));
+      vi.spyOn(apiClient, 'markReportRead').mockImplementation(async (id) => {
+        const read = unread.filter((report) => report.id === id).map((report) => report.id);
+        readByRuntime([id]);
+        return { marked_count: read.length, report_ids: read };
+      });
       vi.spyOn(apiClient, 'markAllReportsRead').mockImplementation(async (ids) => {
         readByRuntime(ids);
         return { marked_count: ids.length, report_ids: ids };
@@ -4162,6 +4170,7 @@ describe('ReportsView component', () => {
       vi.spyOn(apiClient, 'markReportRead').mockImplementation(async (id) => {
         readByRuntime([id]);
         eventHandler?.('report.read', { report_ids: [id] });
+        return { marked_count: 1, report_ids: [id] };
       });
       render(ReportsView);
       await markFirstRead();
@@ -4186,7 +4195,56 @@ describe('ReportsView component', () => {
       expect(headUndo()).toBeNull();
     });
 
-    it('offers no act when a detail is opened, and keeps that of the marking before', async () => {
+    it('offers no act for a report another device had read, whose event has not come yet', async () => {
+      vi.spyOn(apiClient, 'markReportRead').mockImplementation(async (id) => {
+        readByRuntime([id]);
+        return { marked_count: 0, report_ids: [] };
+      });
+      render(ReportsView);
+      await screen.findByText('Ended: merged (#214)');
+      await fireEvent.click(screen.getAllByTestId('report-row-menu')[0]!);
+      await fireEvent.click(await screen.findByRole('menuitem', { name: 'Mark read' }));
+
+      await waitFor(() => expect(rows()).toEqual(['rep-0139', 'rep-0131']));
+      expect(headUndo()).toBeNull();
+      expect(toast()).toHaveTextContent(/^$/);
+    });
+
+    it('drops a failed undo with its marking when another report is marked', async () => {
+      vi.spyOn(apiClient, 'markReportsUnread').mockRejectedValueOnce(new ClientError('timeout'));
+      render(ReportsView);
+      await markFirstRead();
+      await fireEvent.click(headUndo()!);
+      await screen.findByRole('alert');
+
+      await fireEvent.click(screen.getAllByTestId('report-row-menu')[0]!);
+      await fireEvent.click(await screen.findByRole('menuitem', { name: 'Mark read' }));
+
+      await waitFor(() => expect(rows()).toEqual(['rep-0131']));
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(headUndo()).toBeInTheDocument();
+    });
+
+    it('keeps the row beside its open detail when it is read elsewhere a second time', async () => {
+      vi.spyOn(apiClient, 'getPlanCompletion').mockResolvedValue(fixRelayCompletion());
+      render(ReportsView);
+      await screen.findByText('Ended: merged (#214)');
+      await fireEvent.click(screen.getAllByTestId('report-details')[0]!);
+      await waitFor(() => expect(row()).toHaveAttribute('data-unread', 'false'));
+      unreadByRuntime(['rep-0142']);
+      eventHandler?.('report.unread', { report_ids: ['rep-0142'] });
+      await waitFor(() => expect(row()).toHaveAttribute('data-unread', 'true'));
+
+      readByRuntime(['rep-0142']);
+      eventHandler?.('report.read', { report_ids: ['rep-0142'] });
+
+      await waitFor(() =>
+        expect(screen.getByTestId('unread-count')).toHaveTextContent('2 unread reports'),
+      );
+      expect(row()).toHaveAttribute('data-unread', 'false');
+    });
+
+    it('offers no act of its own when a detail is opened', async () => {
       vi.spyOn(apiClient, 'getPlanCompletion').mockResolvedValue(fixRelayCompletion());
       render(ReportsView);
       await screen.findByText('Ended: merged (#214)');
@@ -4199,13 +4257,22 @@ describe('ReportsView component', () => {
       expect(toast()).toHaveTextContent(/^$/);
     });
 
+    it('keeps the act of the marking before when a detail is opened', async () => {
+      vi.spyOn(apiClient, 'getPlanCompletion').mockResolvedValue(fixRelayCompletion());
+      render(ReportsView);
+      await markFirstRead();
+      await fireEvent.click(screen.getAllByTestId('report-details')[0]!);
+      await waitFor(() => expect(apiClient.markReportRead).toHaveBeenCalledTimes(2));
+
+      await fireEvent.click(headUndo()!);
+      expect(apiClient.markReportsUnread).toHaveBeenCalledWith(['rep-0142']);
+    });
+
     it('brings a report back that another client made unread: the list, the count and the open detail', async () => {
       vi.spyOn(apiClient, 'getPlanCompletion').mockResolvedValue(fixRelayCompletion());
       render(ReportsView);
       await screen.findByText('Ended: merged (#214)');
       await fireEvent.click(screen.getAllByTestId('report-details')[0]!);
-      const row = (): HTMLElement =>
-        document.querySelector<HTMLElement>('[data-report-id="rep-0142"]') as HTMLElement;
       await waitFor(() => expect(row()).toHaveAttribute('data-unread', 'false'));
       await waitFor(() =>
         expect(screen.getByTestId('unread-count')).toHaveTextContent('2 unread reports'),
@@ -4317,8 +4384,8 @@ describe('ReportsView component', () => {
     it('offers the marking made last, also where the one before it is answered later', async () => {
       let answerFirst: () => void = () => {};
       vi.spyOn(apiClient, 'markReportRead').mockReturnValueOnce(
-        new Promise<void>((resolve) => {
-          answerFirst = resolve;
+        new Promise<{ marked_count: number }>((resolve) => {
+          answerFirst = () => resolve({ marked_count: 1 });
         }),
       );
       vi.spyOn(apiClient, 'markAllReportsRead').mockImplementation(async (ids) => {
@@ -4342,8 +4409,8 @@ describe('ReportsView component', () => {
     it('reads the list again after a read during which the report became unread elsewhere', async () => {
       let answer: () => void = () => {};
       vi.spyOn(apiClient, 'markReportRead').mockReturnValueOnce(
-        new Promise<void>((resolve) => {
-          answer = resolve;
+        new Promise<{ marked_count: number }>((resolve) => {
+          answer = () => resolve({ marked_count: 1 });
         }),
       );
       render(ReportsView);
@@ -4393,7 +4460,7 @@ describe('ReportsView component', () => {
       const alert = await screen.findByRole('alert');
       expect(headUndo()).toBeNull();
 
-      vi.spyOn(apiClient, 'markReportRead').mockResolvedValue();
+      vi.spyOn(apiClient, 'markReportRead').mockResolvedValue({ marked_count: 1 });
       await fireEvent.click(within(alert).getByRole('button'));
       await waitFor(() => expect(headUndo()).not.toBeNull());
     });

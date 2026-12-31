@@ -98,8 +98,9 @@
         if (allItems.length === 0 || opened !== job?.job_id) readAgain();
       } else if (event === 'cleanup.progress') {
         followProgress(data);
-      } else if (event === 'cleanup.done') {
-        // The end of a delete, here or elsewhere: the job and the kept list are read again.
+      } else if (event === 'cleanup.done' || event === 'reset') {
+        // The end of a delete, here or elsewhere, or a stream that lost events, the end among them:
+        // the job and the kept list are read again.
         deleting = null;
         readAgain();
       }

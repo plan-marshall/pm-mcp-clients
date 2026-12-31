@@ -212,6 +212,11 @@
   function offerUndo(order: number, ids: string[], count: number): void {
     if (order < answeredMarking) return;
     answeredMarking = order;
+    // The error line of an undo that failed repeats that undo, whose marking is no longer offered.
+    if (retryAction === undoRead) {
+      retryAction = null;
+      actionError = '';
+    }
     undoable = ids.length > 0 ? { order, ids } : null;
     if (count > 0) void showToast($t('report.read.done', { count }), true);
     else isToastOpen = false;
@@ -747,6 +752,8 @@
         const newlyRead = [...new Set(ids)].filter((id) => !countedReadIds.has(id));
         for (const id of newlyRead) countedReadIds.add(id);
         for (const id of ids.filter((read) => arriving.has(read))) readWhileArriving.add(id);
+        // The row of the open detail stays beside it, also where the report was unread again.
+        if (activeReport && ids.includes(activeReport.id)) retainedReadIds[activeReport.id] = true;
         items = items.filter((i) => !ids.includes(i.id) || retainedReadIds[i.id]);
         unreadCount = Math.max(0, unreadCount - newlyRead.length);
         listEpoch++;
@@ -1073,13 +1080,16 @@
   async function markRead(item: ReportItem, retain = false, marking = 0) {
     // A report the runtime served as read (one opened by its address again) moves no count either.
     const alreadyRead = Boolean(retainedReadIds[item.id]) || Boolean(item.read_at);
-    // The event of this very read can come before its answer: only what was known before counts.
-    const readNow = alreadyRead || countedReadIds.has(item.id) ? [] : [item.id];
     holdPendingRead(item.id);
     if (retain) retainedReadIds[item.id] = true;
     try {
-      await apiClient.markReportRead(item.id);
-      if (marking > 0) offerUndo(marking, readNow, readNow.length);
+      const answer = await apiClient.markReportRead(item.id);
+      if (marking > 0) {
+        // The runtime says whether this act read it: another device can have read it before, and its
+        // event may not have come yet.
+        const read = answer.report_ids ?? (answer.marked_count === 1 ? [item.id] : []);
+        offerUndo(marking, read, answer.marked_count);
+      }
       listEpoch++;
       // The read event and this response report the same read. Whichever arrives first counts it,
       // and the other finds the marker and leaves the unread count alone. A row already read beside

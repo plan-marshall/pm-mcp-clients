@@ -405,6 +405,29 @@ describe('the attention store', () => {
     expect(get(attentionStore).leftSeq).toBe(1);
   });
 
+  it.each([
+    ['still short with one project more', ['pm-mcp-core', 'api-sheriff'], null],
+    ['short no longer, while another disk is', ['old-sandbox'], 'disk_short'],
+  ])('tells a short disk that is %s from one that has space again', async (_what, ids, notice) => {
+    const shortDisk = (projects: string[]): AttentionItem =>
+      itemOf('disk_short', {
+        link: '/api/v1/system',
+        disk: {
+          machine_store: false,
+          projects: projects.map((id) => ({ id, title: id })),
+          free_bytes: 3328599654,
+          short: true,
+          jobs_waiting: 4,
+        },
+      });
+    servePages(pageOf([shortDisk(['pm-mcp-core'])]), pageOf([shortDisk(ids)]));
+
+    await loadAttention();
+    await handleNeedsOperatorChanged();
+
+    expect(get(attentionStore).leftNotice).toBe(notice);
+  });
+
   it('names no departure when a new item only pushed the others down', async () => {
     servePages(
       pageOf([itemOf('cleanup_due'), itemOf('credential')], { has_older: true, total: 3 }),

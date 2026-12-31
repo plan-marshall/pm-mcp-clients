@@ -559,6 +559,25 @@ function diskIdentityOf(item: AttentionItem): string {
 }
 
 /**
+ * @param item a short disk that was in the list
+ * @param served the items the read served
+ * @returns whether one of them is the same disk: it holds the machine's store as well, or a project
+ *   of it. Which projects lie on a disk changes while it stays short
+ */
+function isStillShort(item: AttentionItem, served: AttentionItem[]): boolean {
+  const { disk } = item;
+  if (!disk) return false;
+  const projects = new Set(disk.projects.map((project) => project.id));
+  return served.some(
+    ({ kind, disk: other }) =>
+      kind === item.kind &&
+      Boolean(other) &&
+      ((disk.machine_store && other?.machine_store) ||
+        other?.projects.some((project) => projects.has(project.id))),
+  );
+}
+
+/**
  * @param item one item of the list
  * @returns the identity its row keeps — its kind, its link, the objects it belongs to and its since
  *   — so a neighbour never takes the key of the item that left, and two items of one kind without a
@@ -608,6 +627,7 @@ function leftOf(state: AttentionState, items: AttentionItem[]): AttentionKind | 
       remaining.set(identity, count - 1);
       continue;
     }
+    if (isStillShort(item, items)) continue;
     const decision = decisionPathIn(item.link);
     if (decision !== null && apiClient.takeLocalAnswer(decision)) {
       continue;
