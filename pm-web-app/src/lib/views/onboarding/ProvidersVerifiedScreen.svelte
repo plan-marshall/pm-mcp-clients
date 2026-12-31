@@ -6,8 +6,8 @@
 
   /**
    * The end of a provider check from the settings (`providers.verified`): each provider that was
-   * checked with its result, and the plans that waited for the token and go on now
-   * (machine-settings.adoc, A Token Rotated or Replaced).
+   * checked with its result, the plans that waited for the token and go on now, and the one act
+   * that leads back to the settings (machine-settings.adoc, A Token Rotated or Replaced).
    */
   let { view }: ScreenProps = $props();
 
@@ -25,6 +25,15 @@
   const plans = $derived(view.field('plans') ?? '');
 
   const planCount = $derived(plans.split(',').filter((name) => name.trim() !== '').length);
+
+  /**
+   * The acts of the screen. _Continue_ (`done`) leads to the machine settings, so the link that
+   * opens them (`settings`) is no second act beside it; it stays where the state offers no
+   * _Continue_, as the one way on.
+   */
+  const acts = $derived(
+    view.linkBy('done') ? view.links.filter((link) => link.id !== 'settings') : view.links,
+  );
 </script>
 
 <div class="state-card" data-testid="providers-verified">
@@ -57,5 +66,5 @@
       {/each}
     </dl>
   {/if}
-  <ScreenActs {view} />
+  <ScreenActs {view} links={acts} />
 </div>

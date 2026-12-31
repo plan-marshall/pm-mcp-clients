@@ -3,20 +3,20 @@
   import { t } from '../../i18n';
   import LaterRunRecorded from './LaterRunRecorded.svelte';
   import LaterRunUnread from './LaterRunUnread.svelte';
-  import { isLaterRunState, recordedList } from './laterRun';
+  import { recordedList } from './laterRun';
   import ScreenBack from './ScreenBack.svelte';
   import { ownActOf, ownActReasonKey, type ScreenProps } from './screens';
   import StateHeading from './StateHeading.svelte';
 
   /**
-   * What the machine works with (`providers.select`, `providers.reconfigure`): the providers the
+   * What the machine works with (`providers.select`, in the first run and in a later one): the providers the
    * operator leaves ticked, each with its variant, are the body of the act.
    */
   let { view }: ScreenProps = $props();
 
   const providers = $derived(view.arrayField<ProviderRow>('providers'));
 
-  const laterRun = $derived(isLaterRunState(view.state));
+  const laterRun = $derived(view.laterRun);
 
   /**
    * The providers a later run proposes as chosen: the ones the machine uses now (`use`, the ids

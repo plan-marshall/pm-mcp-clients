@@ -27,15 +27,18 @@ import {
  * state in any of those families is red until someone decides what it is.
  */
 
-/** The scenario's states, keyed by their id. */
+/** The scenario's states, by the key the file gives each. */
 const SCENARIO_STATES = (onboardingScenario as unknown as { states: Record<string, unknown> })
   .states;
 
 /**
- * @returns every id of the scenario, in the order the file lists them
+ * A later run's version of a state is keyed `<state id>@later…` and served under the state's id
+ * alone, as the mock does: the id a screen is asked for is the served one, and each is asked once.
+ *
+ * @returns every id the scenario's states are served under, in the order the file lists them
  */
 function scenarioStateIds(): string[] {
-  return Object.keys(SCENARIO_STATES);
+  return [...new Set(Object.keys(SCENARIO_STATES).map((key) => key.split('@')[0]))];
 }
 
 describe('the onboarding screen registry', () => {

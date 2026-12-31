@@ -11,8 +11,10 @@ package de.planmarshall.operator;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.io.IOException;
 import java.nio.file.Path;
@@ -119,6 +121,43 @@ class AspectRunSourceTest {
                             () -> assertTrue(bodies.size() >= 2, bodies.toString()),
                             () -> assertTrue(bodies.get(1).contains("\"link\":\"next\""), bodies.get(1)),
                             () -> assertTrue(bodies.get(1).contains("\"field\":\"v\""), bodies.get(1)));
+    }
+
+    @Test
+    @DisplayName("the providers are answered with the list that results, the body the web app sends")
+    void providersAreSentAsTheListThatResults() throws Exception {
+        // Each id has a prefix of its own, so the three differ whatever is generated.
+        var kept = "k" + Generators.letterStrings(4, 8).next();
+        var added = "a" + Generators.letterStrings(4, 8).next();
+        var dropped = "d" + Generators.letterStrings(4, 8).next();
+        fixture.start((request, response) -> {
+            if ("/api/v1/onboarding/state".equals(request.target())) {
+                response.json(200, settingsChoose());
+            } else if ("/api/v1/onboarding/step".equals(request.target())) {
+                bodies.add(request.bodyText());
+                if (bodies.size() == 1) {
+                    response.json(200, "{\"state\":{\"state_id\":\"providers.select\",\"kind\":\"operator_wait\"},"
+                                        + "\"facts\":{\"use\":\"" + kept + "," + dropped + "\",\"without\":\"\","
+                                        + "\"verify\":\"false\"},"
+                                        + "\"links\":[{\"id\":\"set\",\"rel\":\"submit\",\"preselected\":true}]}");
+                } else {
+                    response.json(200, settingsChoose());
+                }
+            } else {
+                response.send(404, null, "");
+            }
+        });
+        var context = context();
+
+        source(context, Map.of("use", added, "without", dropped, "verify", "true")).fetch();
+
+        assertAll(
+                            () -> assertTrue(bodies.size() >= 2, bodies.toString()),
+                            () -> assertTrue(bodies.get(1).contains(
+                                                "\"providers\":[\"" + kept + "\",\"" + added + "\"]"), bodies.get(1)),
+                            () -> assertTrue(bodies.get(1).contains("\"verify\":\"true\""), bodies.get(1)),
+                            () -> assertFalse(bodies.get(1).contains("\"use\""), bodies.get(1)),
+                            () -> assertFalse(bodies.get(1).contains("\"without\""), bodies.get(1)));
     }
 
     @Test

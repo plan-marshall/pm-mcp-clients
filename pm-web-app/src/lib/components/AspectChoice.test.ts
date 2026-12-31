@@ -640,3 +640,106 @@ describe('AspectChoice', () => {
     });
   });
 });
+
+describe('AspectChoice in a later run', () => {
+  beforeEach(() => {
+    currentLocale.set('en');
+    messagesStore.set(loadMessages('en'));
+  });
+
+  it('keeps a provider in use that is not available now, and sends it with the others', async () => {
+    const onRecord = vi.fn();
+    render(AspectChoice, {
+      kind: 'providers',
+      providers: PROVIDERS,
+      chosen: ['github', 'gitlab'],
+      onRecord,
+    });
+
+    const gitlab = screen.getByRole('checkbox', { name: 'GitLab' });
+    expect(gitlab).toBeChecked();
+    expect(gitlab).toBeEnabled();
+    expect(gitlab.closest('li')).toHaveTextContent('not available');
+
+    await fireEvent.click(screen.getByTestId('providers-record'));
+
+    expect(onRecord).toHaveBeenCalledWith([
+      { provider: 'github', variant: 'gh' },
+      { provider: 'gitlab' },
+    ]);
+  });
+
+  it('keeps a provider in use whose check fails while the screen is open', async () => {
+    const onRecord = vi.fn();
+    const { rerender } = render(AspectChoice, {
+      kind: 'providers',
+      providers: PROVIDERS,
+      chosen: ['github', 'sonar'],
+      onRecord,
+    });
+
+    await rerender({
+      providers: PROVIDERS.map((row) =>
+        row.provider === 'sonar' ? { ...row, available: false } : row,
+      ),
+    });
+    await fireEvent.click(screen.getByTestId('providers-record'));
+
+    expect(screen.getByRole('checkbox', { name: 'SonarCloud' })).toBeChecked();
+    expect(onRecord).toHaveBeenCalledWith([
+      { provider: 'github', variant: 'gh' },
+      { provider: 'sonar' },
+    ]);
+  });
+
+  it('leaves a provider in use unticked that the operator took out before its check passed', async () => {
+    const { rerender } = render(AspectChoice, {
+      kind: 'providers',
+      providers: PROVIDERS,
+      chosen: ['github', 'gitlab'],
+    });
+    await fireEvent.click(screen.getByRole('checkbox', { name: 'GitLab' }));
+    expect(screen.getByRole('checkbox', { name: 'GitLab' })).not.toBeChecked();
+
+    await rerender({
+      providers: PROVIDERS.map((row) =>
+        row.provider === 'gitlab' ? { ...row, available: true } : row,
+      ),
+    });
+
+    // The row could be unticked before: that its check passes now proposes nothing.
+    expect(screen.getByRole('checkbox', { name: 'GitLab' })).not.toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'GitHub' })).toBeChecked();
+  });
+
+  it('takes a provider in use out only where the operator unticks it', async () => {
+    const onRecord = vi.fn();
+    render(AspectChoice, {
+      kind: 'providers',
+      providers: PROVIDERS,
+      chosen: ['github', 'gitlab'],
+      onRecord,
+    });
+
+    await fireEvent.click(screen.getByRole('checkbox', { name: 'GitLab' }));
+    await fireEvent.click(screen.getByTestId('providers-record'));
+
+    expect(onRecord).toHaveBeenCalledWith([{ provider: 'github', variant: 'gh' }]);
+  });
+
+  it('does not offer an OS store that is not available where the state has no way to it', () => {
+    render(AspectChoice, {
+      kind: 'store',
+      stores: [
+        { kind: 'file', name: 'the file store', available: true },
+        { kind: 'os', name: 'the keychain', available: false },
+      ],
+      current: 'file',
+      unavailableOffered: false,
+    });
+
+    const keychain = screen.getByRole('radio', { name: 'the keychain' });
+    expect(keychain).toBeDisabled();
+    expect(keychain.closest('li')).toHaveTextContent('not available');
+  });
+});

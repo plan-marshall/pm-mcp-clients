@@ -25,6 +25,11 @@
   export let cancelLabel: string;
   /** The name the operator must type; absent where a click is enough. */
   export let typedName: string | undefined = undefined;
+  /**
+   * What the typed name confirms, where that can change while the dialog stands (the devices an
+   * act ends, by id). A name typed for one list is no confirmation of another: it is cleared.
+   */
+  export let typedFor: string | undefined = undefined;
   /** Whether the act is already running, which holds the dialog open. */
   export let busy = false;
   /** Whether the act is refused for a reason the dialog's body named, e.g. a missing reason. */
@@ -46,6 +51,16 @@
 
   // A reopened dialog starts from nothing: the name is a guard for this opening, not credit.
   $: if (!open) typed = '';
+  $: forgetTyped(typedFor);
+
+  /**
+   * Clears the typed name: what it was typed for is no longer what the dialog shows.
+   *
+   * @param _confirmed what a name typed from now on confirms
+   */
+  function forgetTyped(_confirmed: string | undefined): void {
+    typed = '';
+  }
 
   /** A typed name is only a guard where the act asks for one. */
   $: typedMatches = typedName === undefined || (typedName !== '' && typed === typedName);
@@ -66,7 +81,16 @@
   }
 </script>
 
-<Dialog {open} {title} danger {plainTitle} {consequences} onClose={close} {testid} {returnFocusElement}>
+<Dialog
+  {open}
+  {title}
+  danger
+  {plainTitle}
+  {consequences}
+  onClose={close}
+  {testid}
+  {returnFocusElement}
+>
   <slot />
 
   {#if typedName !== undefined}

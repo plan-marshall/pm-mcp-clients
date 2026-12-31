@@ -28,6 +28,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
+import de.planmarshall.api.MachineApiPaths;
 import de.planmarshall.api.config.AspectOwnedKeys;
 import de.planmarshall.api.config.ConfigCheckFinding;
 import de.planmarshall.api.config.ConfigCheckRequest;
@@ -146,6 +147,11 @@ public final class ConfigCommand implements Callable<Integer> {
     private static final String DOCUMENTS_LABEL = "operator.dialogue.label.documents";
     private static final String NO_EXPLANATION = "operator.dialogue.no_explanation";
     private static final String CONSENTS_NONE = "operator.consents.none";
+    private static final String CONSENTS_NEEDS_CHOICE = "operator.consents.needs_choice";
+    private static final String NO_CONSENT_ID = "common.consent.withdraw.no_id";
+    private static final String PROJECT_NAME = "project";
+    private static final String NEEDS_CHOICE = "operator.common.needs_choice";
+    private static final String OPTION = "option";
 
     /**
      * @param aspect an aspect of the machine onboarding
@@ -659,7 +665,7 @@ public final class ConfigCommand implements Callable<Integer> {
                 return showText(locale, CHANGE, Map.of(COMMAND, words.toString()));
             }
             words.append("<project_id>");
-            return showText(locale, CHANGE_AT, Map.of(COMMAND, words.toString(), LEVEL, "project"));
+            return showText(locale, CHANGE_AT, Map.of(COMMAND, words.toString(), LEVEL, PROJECT_NAME));
         }
 
         /**
@@ -1925,7 +1931,7 @@ public final class ConfigCommand implements Callable<Integer> {
             out.println();
             out.println(MessageCatalogue.format(locale, "operator.consents.asked_again", Map.of()));
             if (withdraw != null && !withdraw.isBlank()) {
-                return withdrawByKind(out, locale, settings, withdraw);
+                return withdrawByKind(out, locale, consents, withdraw);
             }
             if (context.isInteractiveTerminal() && !noInput) {
                 interact(out, locale, settings);
@@ -1936,18 +1942,42 @@ public final class ConfigCommand implements Callable<Integer> {
 
         private void printConsents(PrintWriter out, String locale, List<ConsentRecord> consents) {
             out.println(MessageCatalogue.format(locale, "operator.consents.title", Map.of()));
+            printRows(out, locale, consents);
+        }
+
+        private void printRows(PrintWriter out, String locale, List<ConsentRecord> consents) {
             int idx = 1;
             for (var consent : consents) {
                 out.println(MessageCatalogue.format(locale, "operator.consents.row", Map.of(
                                     INDEX, idx++, TITLE, consentTitle(locale, consent),
                                     "kind", TerminalSanitizer.sanitizeLine(consent.kind()))));
-                out.println(MessageCatalogue.format(locale, "operator.consents.row_detail", Map.of(
-                                    "when", grantedAt(consent, locale),
-                                    "where", consent.channel() != null
-                                                        ? TerminalSanitizer.sanitizeLine(consent.channel())
-                                                        : MessageCatalogue.format(locale, "operator.consents.channel_terminal",
-                                                        Map.of()))));
+                out.println(detailLine(locale, consent));
             }
+        }
+
+        /**
+         * @param locale  the interface locale
+         * @param consent a remembered consent
+         * @return the line below its title: the project of a kind that belongs to a project, the number
+         *         of scripts where the record names one, when it was given and where
+         */
+        private String detailLine(String locale, ConsentRecord consent) {
+            var arguments = new HashMap<String, Object>();
+            arguments.put("when", grantedAt(consent, locale));
+            arguments.put("where", consent.channel() != null
+                                ? TerminalSanitizer.sanitizeLine(consent.channel())
+                                : MessageCatalogue.format(locale, "operator.consents.channel_terminal", Map.of()));
+            var project = consent.project();
+            if (project == null) {
+                return MessageCatalogue.format(locale, "operator.consents.row_detail", arguments);
+            }
+            arguments.put(PROJECT_NAME, TerminalSanitizer.sanitizeLine(project));
+            var scripts = consent.scriptCount();
+            if (scripts == null) {
+                return MessageCatalogue.format(locale, "operator.consents.row_detail_project", arguments);
+            }
+            arguments.put(COUNT, scripts);
+            return MessageCatalogue.format(locale, "operator.consents.row_detail_scripts", arguments);
         }
 
         /**
@@ -1964,7 +1994,7 @@ public final class ConfigCommand implements Callable<Integer> {
             var project = consent.project();
             // A title that needs a project the consent does not name is no title: the wire name stands.
             return MessageCatalogue.formatIfComplete(locale, key,
-                                project != null ? Map.of("project", TerminalSanitizer.sanitizeLine(project)) : Map.of())
+                                project != null ? Map.of(PROJECT_NAME, TerminalSanitizer.sanitizeLine(project)) : Map.of())
                                 .orElseGet(() -> TerminalSanitizer.sanitizeLine(consent.kind()));
         }
 
@@ -1973,36 +2003,109 @@ public final class ConfigCommand implements Callable<Integer> {
             return moment == null ? "" : TerminalSanitizer.sanitizeLine(moment);
         }
 
-        private int withdrawByKind(PrintWriter out, String locale, MachineSettingsRecord settings, String kind)
+        /**
+         * Withdraws the consent of a kind ({@code --withdraw <kind>}). A kind is remembered once per
+         * project, so several entries can carry it: the withdrawal is the one entry's, never the
+         * kind's, and with several the operator says which.
+         *
+         * @param out      the output
+         * @param locale   the interface locale
+         * @param consents the remembered consents
+         * @param kind     the kind the operator named
+         * @return the exit code
+         * @throws IOException on I/O error
+         */
+        private int withdrawByKind(PrintWriter out, String locale, List<ConsentRecord> consents, String kind)
                             throws IOException {
             // The name as it is remembered wins; another case names a consent only where it fits one name
-            // alone. A kind remembered for several projects is one name: the runtime withdraws by kind.
-            var named = settings.consents().stream().filter(consent -> consent.kind().equals(kind)).toList();
-            if (named.isEmpty()) {
-                named = settings.consents().stream().filter(consent -> consent.kind().equalsIgnoreCase(kind))
+            // alone. A kind remembered for several projects is several entries: one of them is withdrawn.
+            var ofTheKind = consents.stream().filter(consent -> consent.kind().equals(kind)).toList();
+            if (ofTheKind.isEmpty()) {
+                var inAnotherCase = consents.stream().filter(consent -> consent.kind().equalsIgnoreCase(kind))
                                     .toList();
+                if (inAnotherCase.stream().map(ConsentRecord::kind).distinct().count() == 1) {
+                    ofTheKind = inAnotherCase;
+                }
             }
-            if (named.stream().map(ConsentRecord::kind).distinct().count() == 1) {
-                return withdraw(out, locale, settings, named.getFirst());
+            if (ofTheKind.isEmpty()) {
+                out.flush();
+                return refuse(spec.commandLine().getErr(),
+                                    MessageCatalogue.format(locale, CONSENTS_NONE, Map.of()));
             }
+            if (ofTheKind.size() == 1) {
+                return withdraw(out, locale, ofTheKind.getFirst());
+            }
+            if (noInput) {
+                // Nothing may be asked, and no option of the verb says which entry is meant: the run
+                // stops at the choice, with the entries it is among (03-dialogues.adoc#no-input).
+                printChoice(out, locale, ofTheKind, kind);
+                out.println(MessageCatalogue.format(locale, CONSENTS_NEEDS_CHOICE, Map.of()));
+                out.flush();
+                return StartPrompt.EXIT_NOT_FINISHED;
+            }
+            return withdraw(out, locale, chooseAmong(out, locale, ofTheKind, kind));
+        }
+
+        /**
+         * Asks which of several entries of one kind is meant, by its number among them.
+         *
+         * @param out       the output
+         * @param locale    the interface locale
+         * @param ofTheKind the entries of the kind, more than one
+         * @param kind      the kind the operator named
+         * @return the entry chosen
+         * @throws IOException                    on I/O error
+         * @throws StartPrompt.StartLeftException when the question was left: nothing is withdrawn, and
+         *                                        the run ends as one that was not finished
+         */
+        private ConsentRecord chooseAmong(PrintWriter out, String locale, List<ConsentRecord> ofTheKind,
+                            String kind) throws IOException {
+            printChoice(out, locale, ofTheKind, kind);
+            try (var lease = context.openTerminal()) {
+                var answer = StartPrompt.on(context, out, lease.terminal(), locale).askOnce(
+                                    PromptKeys.of(locale).numbers(ofTheKind.size(),
+                                                        MessageCatalogue.format(locale, "operator.consents.withdraw_prompt", Map.of())),
+                                    CONSENTS_LABEL,
+                                    MessageCatalogue.format(locale, "operator.consents.explain_withdraw", Map.of()));
+                return ofTheKind.get(Integer.parseInt(answer) - 1);
+            }
+        }
+
+        private void printChoice(PrintWriter out, String locale, List<ConsentRecord> ofTheKind, String kind) {
+            out.println();
+            out.println(MessageCatalogue.format(locale, "operator.consents.which",
+                                Map.of(COUNT, ofTheKind.size(), "kind", TerminalSanitizer.sanitizeLine(kind))));
+            printRows(out, locale, ofTheKind);
             out.flush();
-            return refuse(spec.commandLine().getErr(),
-                                MessageCatalogue.format(locale, CONSENTS_NONE, Map.of()));
         }
 
         /** Whether a consent was withdrawn in this run: leaving the list then owes nothing. */
         private boolean withdrawn;
 
-        private int withdraw(PrintWriter out, String locale, MachineSettingsRecord settings, ConsentRecord consent)
-                            throws IOException {
+        /**
+         * Withdraws one entry, by the id the runtime names it by
+         * ({@code DELETE /api/v1/machine/consents/{consent_id}}): the same kind remembered for another
+         * project stays. An entry the runtime names no id for cannot be addressed and is refused here,
+         * and so is one whose id fills no path segment of its own ({@link MachineApiPaths#isConsentId}).
+         *
+         * @param out     the output
+         * @param locale  the interface locale
+         * @param consent the entry
+         * @return the exit code
+         * @throws IOException on I/O error
+         */
+        private int withdraw(PrintWriter out, String locale, ConsentRecord consent) throws IOException {
+            var id = consent.consentId();
+            if (id == null || !MachineApiPaths.isConsentId(id)) {
+                out.flush();
+                return refuse(spec.commandLine().getErr(), MessageCatalogue.format(locale, NO_CONSENT_ID, Map.of()));
+            }
             var title = consentTitle(locale, consent);
             out.println(MessageCatalogue.format(locale, "operator.consents.withdraw_confirm", Map.of(TITLE, title)));
-            out.println(MessageCatalogue.format(locale, "operator.consents.withdraw_machine_wide", Map.of()));
-            var step = consentStep(locale, consent.knownKind());
+            var step = consentStep(locale, consent);
             if (step != null) {
                 out.println(MessageCatalogue.format(locale, "operator.consents.withdraw_explain", Map.of("step", step)));
             }
-            out.println(MessageCatalogue.format(locale, "operator.consents.withdraw_consequence", Map.of()));
             out.flush();
             if (!yes && noInput) {
                 // Nothing may be asked, and only --yes answers a confirmation (03-dialogues.adoc#no-input).
@@ -2011,33 +2114,34 @@ public final class ConfigCommand implements Callable<Integer> {
             if (!yes && context.isInteractiveTerminal() && !confirmWithdraw(out, locale)) {
                 return 0;
             }
-            var request = MachineSettingsUpdateRequest.withdrawConsent(consent.kind(), settings.revision());
-            var response = context.runtime(true).send(
-                                HttpRequest.json("PUT", MACHINE_SETTINGS_PATH, request.toJson()));
-            if (response.status() == 200) {
-                withdrawn = true;
-                out.println(MessageCatalogue.format(locale, "operator.consents.withdrawn", Map.of(COUNT, 1)));
+            var response = context.runtime(true).send(HttpRequest.delete(MachineApiPaths.consent(id)));
+            if (response.status() != 200) {
                 out.flush();
-                return 0;
+                throw new OperatorRefusedException(CONFIG_VERB, response);
             }
-            if (response.status() == 409) {
-                var current = "";
-                try {
-                    var result = MachineSettingsUpdateResult.fromJson(response.bodyText());
-                    current = result.currentValue() != null ? result.currentValue() : "";
-                } catch (IOException _) {
-                    // An unreadable conflict body names no value; the catalogue's fallback names it.
-                }
-                if (current.isBlank()) {
-                    current = MessageCatalogue.format(locale, "common.none", Map.of());
-                }
-                out.println(MessageCatalogue.format(locale, "operator.settings.kept",
-                                    Map.of(VALUE, TerminalSanitizer.sanitizeLine(current))));
-                out.flush();
-                return 0;
-            }
+            withdrawn = true;
+            out.println(MessageCatalogue.format(locale, "operator.consents.withdrawn", Map.of(COUNT, 1)));
             out.flush();
-            throw new OperatorRefusedException(CONFIG_VERB, response);
+            return 0;
+        }
+
+        /**
+         * @param locale  the interface locale
+         * @param consent the consent
+         * @return where the consent is asked again: the setup of its project for a kind of a project the
+         *         record names, otherwise the step its kind belongs to, or {@code null} for a kind no
+         *         step of the terminal asks, with or without a project
+         */
+        private static @Nullable String consentStep(String locale, ConsentRecord consent) {
+            // The kind decides whether a step asks it at all: a consent to update a project's skills
+            // names a project, and no setup asks it.
+            var step = consentStep(locale, consent.knownKind());
+            var project = consent.project();
+            if (step == null || project == null) {
+                return step;
+            }
+            return MessageCatalogue.format(locale, "operator.consents.step.project_named",
+                                Map.of(PROJECT_NAME, TerminalSanitizer.sanitizeLine(project)));
         }
 
         /**
@@ -2116,7 +2220,14 @@ public final class ConfigCommand implements Callable<Integer> {
                     if (answer == null) {
                         return;
                     }
-                    withdraw(out, locale, current, current.consents().get(Integer.parseInt(answer) - 1));
+                    var chosen = current.consents().get(Integer.parseInt(answer) - 1);
+                    if (!MachineApiPaths.isConsentId(chosen.consentId())) {
+                        // The runtime names no id for it, or none that addresses it: the list says so
+                        // and asks again.
+                        out.println(MessageCatalogue.format(locale, NO_CONSENT_ID, Map.of()));
+                        continue;
+                    }
+                    withdraw(out, locale, chosen);
                     current = new ConfigCommand(context).readSettings();
                 }
             }
@@ -2165,8 +2276,8 @@ public final class ConfigCommand implements Callable<Integer> {
             printChoice(out, locale, settings.documentsMode());
             if ((chosen == null || chosen.isBlank()) && noInput) {
                 // Nothing may be asked: the option that answers the choice is named (03-dialogues.adoc#no-input).
-                out.println(MessageCatalogue.format(locale, "operator.common.needs_choice",
-                                    Map.of("option", "--mode " + Stream.of(DocumentsMode.values())
+                out.println(MessageCatalogue.format(locale, NEEDS_CHOICE,
+                                    Map.of(OPTION, "--mode " + Stream.of(DocumentsMode.values())
                                                         .map(DocumentsMode::wireValue).collect(Collectors.joining("|")))));
                 out.flush();
                 return StartPrompt.EXIT_NOT_FINISHED;
@@ -2305,7 +2416,7 @@ public final class ConfigCommand implements Callable<Integer> {
      * @return the exit code of a run that stopped at a choice
      */
     private static int needsYes(PrintWriter out, String locale) {
-        out.println(MessageCatalogue.format(locale, "operator.common.needs_choice", Map.of("option", "--yes")));
+        out.println(MessageCatalogue.format(locale, NEEDS_CHOICE, Map.of(OPTION, "--yes")));
         out.flush();
         return StartPrompt.EXIT_NOT_FINISHED;
     }

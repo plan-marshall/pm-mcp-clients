@@ -112,10 +112,10 @@ describe('the sentence over the roles (WR2-197, WR2-199)', () => {
     arrange(scenarioState('roles.review'));
     render(OnboardingView);
 
-    expect(counts()).toHaveTextContent('The default assignment is applied to 2 of 4 roles.');
-    expect(counts()).toHaveTextContent('The steward proposes 1 departure: accept or reject it.');
+    expect(counts()).toHaveTextContent('The default assignment is applied to 2 of 5 roles.');
+    expect(counts()).toHaveTextContent('The steward proposes 2 departures: accept or reject each.');
     expect(counts()).toHaveTextContent('1 role is open.');
-    expect(counts()).not.toHaveTextContent('all 4 roles');
+    expect(counts()).not.toHaveTextContent('all 5 roles');
   });
 
   it('says all where every role runs on its default', () => {
@@ -133,13 +133,17 @@ describe('the sentence over the roles (WR2-197, WR2-199)', () => {
 
     await fireEvent.click(screen.getByTestId('role-departure-accept-qgate'));
     expect(counts()).toHaveTextContent('1 departure is accepted.');
+    expect(counts()).toHaveTextContent('The steward proposes 1 departure: accept or reject it.');
+
+    await fireEvent.click(screen.getByTestId('role-departure-accept-refine'));
+    expect(counts()).toHaveTextContent('2 departures are accepted.');
     expect(counts()).not.toHaveTextContent('The steward proposes');
 
     await fireEvent.click(screen.getByTestId('role-change-implement'));
     await fireEvent.change(screen.getByTestId('role-effort-implement'), {
       target: { value: 'high' },
     });
-    expect(counts()).toHaveTextContent('The default assignment is applied to 1 of 4 roles.');
+    expect(counts()).toHaveTextContent('The default assignment is applied to 1 of 5 roles.');
     expect(counts()).toHaveTextContent('1 role is changed.');
   });
 
@@ -151,7 +155,7 @@ describe('the sentence over the roles (WR2-197, WR2-199)', () => {
     await fireEvent.click(screen.getByTestId('role-departure-reject-qgate'));
 
     expect(row('qgate')).toHaveTextContent('Claude Code · sonnet-5.5');
-    expect(counts()).toHaveTextContent('The default assignment is applied to 3 of 4 roles.');
+    expect(counts()).toHaveTextContent('The default assignment is applied to 3 of 5 roles.');
   });
 
   it('counts in German', () => {
@@ -159,8 +163,8 @@ describe('the sentence over the roles (WR2-197, WR2-199)', () => {
     arrange(scenarioState('roles.review'));
     render(OnboardingView);
 
-    expect(counts()).toHaveTextContent('Die Vorgabezuweisung wird auf 2 von 4 Rollen angewendet.');
-    expect(counts()).toHaveTextContent('Der steward schlägt 1 Abweichung vor');
+    expect(counts()).toHaveTextContent('Die Vorgabezuweisung wird auf 2 von 5 Rollen angewendet.');
+    expect(counts()).toHaveTextContent('Der Steward schlägt 2 Abweichungen vor');
     expect(counts()).toHaveTextContent('1 Rolle ist offen.');
   });
 });
@@ -436,10 +440,277 @@ describe('the steward proposes (WR2-199)', () => {
     arrange(scenarioState('roles.review'));
     render(OnboardingView);
 
-    expect(counts()).toHaveTextContent('The steward proposes 1 departure: accept or reject it.');
+    expect(counts()).toHaveTextContent('The steward proposes 2 departures: accept or reject each.');
     expect(row('qgate')).toHaveTextContent('Departure from the steward');
     expect(row('qgate')).toHaveTextContent('reads only; a fast model suffices');
     expect(screen.getByTestId('role-departure-accept-qgate')).toBeInTheDocument();
     expect(screen.getByTestId('role-departure-reject-qgate')).toBeInTheDocument();
+    // The second departure the proposal names is marked like the first.
+    expect(row('refine')).toHaveTextContent('Departure from the steward');
+    expect(row('refine')).toHaveTextContent('refine loops back twice as often on sonnet-5.5.');
+    expect(screen.getByTestId('role-departure-accept-refine')).toBeInTheDocument();
+  });
+});
+
+describe('an edit of the roles that the state took in, or that was replaced, is forgotten (PLAN-UI3-27)', () => {
+  /** @param state the state a read finds */
+  function readFinds(state: OnboardingState): void {
+    runtimeStore.update((store) => ({
+      ...store,
+      onboarding: state,
+      currentState: state as never,
+    }));
+  }
+
+  /** @param effort the effort the one role holds @returns the roles state with it */
+  function planAt(effort: string, origin = 'default'): OnboardingState {
+    return scenarioState('roles.review', { roles: [{ ...defaultRole('plan'), effort, origin }] });
+  }
+
+  /** @param role the role of the row @returns the effort its row shows */
+  function effortOf(role: string): string {
+    return row(role).querySelector('.roles-row__effort')?.textContent?.trim() ?? '';
+  }
+
+  /** Sets the effort of the one role to high, by hand. */
+  async function setHigh(): Promise<void> {
+    await fireEvent.click(screen.getByTestId('role-change-plan'));
+    await fireEvent.change(screen.getByTestId('role-effort-plan'), { target: { value: 'high' } });
+    expect(row('plan')).toHaveTextContent('Changed');
+  }
+
+  it('shows the state’s value for a role that was saved and then set back elsewhere, and the next save does not name it', async () => {
+    arrange(planAt('medium'));
+    const step = vi
+      .spyOn(apiClient, 'stepOnboarding')
+      .mockResolvedValue(scenarioState('roles.validate'));
+    render(OnboardingView);
+    await setHigh();
+    await fireEvent.click(screen.getByTestId('roles-record'));
+    await waitFor(() =>
+      expect(step).toHaveBeenCalledWith('accept', {
+        roles: [{ role: 'plan', harness_id: 'claude', model_id: 'sonnet-5.5', effort: 'high' }],
+      }),
+    );
+    // The record went through: the runtime validates, and the list is gone from the page.
+    await waitFor(() => expect(screen.queryByTestId('roles-screen')).toBeNull());
+
+    // The terminal set the role back: the list returns with the value the edit started from.
+    readFinds(planAt('medium'));
+    await waitFor(() => expect(screen.getByTestId('roles-screen')).toBeInTheDocument());
+
+    expect(effortOf('plan')).toBe('medium');
+    expect(row('plan')).not.toHaveTextContent('Changed');
+    expect(counts()).toHaveTextContent('The default assignment is applied to all 1 roles.');
+    await fireEvent.click(screen.getByTestId('roles-record'));
+    await waitFor(() => expect(step).toHaveBeenLastCalledWith('accept', {}));
+    expect(step).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not bring an edit back when the state returns to the value it started from while the list is open', async () => {
+    arrange(planAt('medium'));
+    const step = vi
+      .spyOn(apiClient, 'stepOnboarding')
+      .mockResolvedValue(scenarioState('roles.validate'));
+    render(OnboardingView);
+    await setHigh();
+
+    // Recorded elsewhere as the edit has it, then set back: two reads, no act of this browser.
+    readFinds(planAt('high', 'changed'));
+    await waitFor(() => expect(row('plan')).not.toHaveTextContent('Default'));
+    expect(effortOf('plan')).toBe('high');
+    readFinds(planAt('medium'));
+    await waitFor(() => expect(row('plan')).toHaveTextContent('Default'));
+
+    expect(effortOf('plan')).toBe('medium');
+
+    expect(screen.getByTestId('role-effort-plan')).toHaveValue('medium');
+    expect(row('plan')).not.toHaveTextContent('Changed');
+    await fireEvent.click(screen.getByTestId('roles-record'));
+    await waitFor(() => expect(step).toHaveBeenCalledWith('accept', {}));
+  });
+
+  it('keeps the edits when the record comes back refused, with the row marked', async () => {
+    arrange(planAt('medium'));
+    vi.spyOn(apiClient, 'stepOnboarding').mockResolvedValue(scenarioState('roles.validate'));
+    render(OnboardingView);
+    await setHigh();
+    await fireEvent.click(screen.getByTestId('roles-record'));
+    await waitFor(() => expect(screen.queryByTestId('roles-screen')).toBeNull());
+
+    readFinds(
+      scenarioState('roles.review', {
+        roles: [{ ...defaultRole('plan'), validation: 'sonnet-5.5 takes no effort high' }],
+      }),
+    );
+    await waitFor(() => expect(screen.getByTestId('role-validation-plan')).toBeInTheDocument());
+
+    expect(effortOf('plan')).toBe('high');
+    expect(row('plan')).toHaveTextContent('Changed');
+  });
+
+  it('keeps the edits of a record the runtime refused when the list is left and opened again', async () => {
+    arrange(planAt('medium'));
+    vi.spyOn(apiClient, 'stepOnboarding').mockRejectedValue(new Error('validation_failed'));
+    render(OnboardingView);
+    await setHigh();
+    await fireEvent.click(screen.getByTestId('roles-record'));
+    await screen.findByTestId('onboarding-refusal');
+
+    // The runtime moves elsewhere and comes back to the list: nothing of the edit was recorded.
+    readFinds(scenarioState('roles.validate'));
+    await waitFor(() => expect(screen.queryByTestId('roles-screen')).toBeNull());
+    readFinds(planAt('medium'));
+    await waitFor(() => expect(screen.getByTestId('roles-screen')).toBeInTheDocument());
+
+    expect(effortOf('plan')).toBe('high');
+    expect(row('plan')).toHaveTextContent('Changed');
+  });
+
+  it('shows a proposal that was asked for twice as undecided, and records no decision on it', async () => {
+    // The scenario's list without its open role, so the record can be sent.
+    const assigned = (scenarioState('roles.review').roles as Array<{ role: string }>).filter(
+      (role) => role.role !== 'screener',
+    );
+    const proposed = (): OnboardingState => scenarioState('roles.review', { roles: assigned });
+    arrange(proposed());
+    const step = vi
+      .spyOn(apiClient, 'stepOnboarding')
+      .mockResolvedValue(scenarioState('roles.propose'));
+    render(OnboardingView);
+    await fireEvent.click(screen.getByTestId('role-departure-accept-qgate'));
+    expect(screen.getByTestId('role-departure-accept-qgate')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+
+    // The steward is asked again, and proposes the same departure.
+    await fireEvent.click(screen.getByTestId('roles-ask-steward'));
+    await waitFor(() => expect(step).toHaveBeenCalledWith('ask_steward', {}));
+    await waitFor(() => expect(screen.queryByTestId('roles-screen')).toBeNull());
+    readFinds(proposed());
+    await waitFor(() => expect(screen.getByTestId('roles-screen')).toBeInTheDocument());
+
+    expect(screen.getByTestId('role-departure-accept-qgate')).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+    expect(counts()).toHaveTextContent('The steward proposes');
+    expect(counts()).not.toHaveTextContent('accepted');
+    await fireEvent.click(screen.getByTestId('roles-record'));
+    await waitFor(() => expect(step).toHaveBeenLastCalledWith('accept', {}));
+  });
+
+  it('keeps the edit made by hand after a decision when the steward is asked again, and no decision', async () => {
+    const assigned = (scenarioState('roles.review').roles as Array<{ role: string }>).filter(
+      (role) => role.role !== 'screener',
+    );
+    const proposed = (): OnboardingState => scenarioState('roles.review', { roles: assigned });
+    arrange(proposed());
+    const step = vi
+      .spyOn(apiClient, 'stepOnboarding')
+      .mockResolvedValue(scenarioState('roles.propose'));
+    render(OnboardingView);
+    // The departure of refine is accepted (effort high), and its effort is then set to low by hand;
+    // the departure of qgate is accepted and left as it is.
+    await fireEvent.click(screen.getByTestId('role-departure-accept-refine'));
+    await fireEvent.click(screen.getByTestId('role-departure-accept-qgate'));
+    await fireEvent.click(screen.getByTestId('role-change-refine'));
+    await fireEvent.change(screen.getByTestId('role-effort-refine'), { target: { value: 'low' } });
+    expect(effortOf('refine')).toBe('low');
+
+    await fireEvent.click(screen.getByTestId('roles-ask-steward'));
+    await waitFor(() => expect(step).toHaveBeenCalledWith('ask_steward', {}));
+    await waitFor(() => expect(screen.queryByTestId('roles-screen')).toBeNull());
+    readFinds(proposed());
+    await waitFor(() => expect(screen.getByTestId('roles-screen')).toBeInTheDocument());
+
+    expect(effortOf('refine')).toBe('low');
+    expect(row('refine')).toHaveTextContent('Changed');
+    expect(screen.getByTestId('role-departure-accept-refine')).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+    // The accepted proposal nobody edited is a proposal again, not an edit by hand.
+    expect(row('qgate')).toHaveTextContent('Departure from the steward');
+    expect(row('qgate')).not.toHaveTextContent('Changed');
+  });
+
+  it('labels the way back from the dictation methods of a later run as a step back, not as the way to the settings', () => {
+    arrange(scenarioState('roles.speech'), true);
+
+    render(OnboardingView);
+
+    expect(screen.getByTestId('speech-back')).toHaveTextContent(/^Back$/);
+    expect(screen.queryByRole('button', { name: 'Back to the settings' })).toBeNull();
+  });
+
+  it('keeps a decision across the choice of the dictation methods', async () => {
+    arrange(scenarioState('roles.review'));
+    vi.spyOn(apiClient, 'stepOnboarding').mockResolvedValue(scenarioState('roles.speech'));
+    render(OnboardingView);
+    await fireEvent.click(screen.getByTestId('role-departure-accept-qgate'));
+
+    await fireEvent.click(screen.getByTestId('speech-choose'));
+    await waitFor(() => expect(screen.queryByTestId('roles-screen')).toBeNull());
+    readFinds(scenarioState('roles.review'));
+    await waitFor(() => expect(screen.getByTestId('roles-screen')).toBeInTheDocument());
+
+    expect(screen.getByTestId('role-departure-accept-qgate')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  });
+});
+
+describe('the record act of the roles says what it does (PLAN-UI3-27)', () => {
+  /**
+   * @param key the later run's state as the scenario keys it
+   * @param over members the case replaces
+   * @returns the state under the id the mock serves it by
+   */
+  function laterRun(key: string, over: Record<string, unknown> = {}): OnboardingState {
+    return scenarioState(key, { state: 'roles.review', ...over });
+  }
+
+  it('does not say Use the defaults in a later run whose roles are recorded as changed', async () => {
+    arrange(
+      laterRun('roles.review@later', {
+        roles: [
+          { ...defaultRole('plan'), effort: 'high', origin: 'changed' },
+          defaultRole('build'),
+        ],
+      }),
+      true,
+    );
+    const step = vi
+      .spyOn(apiClient, 'stepOnboarding')
+      .mockResolvedValue(scenarioState('roles.validate'));
+    render(OnboardingView);
+
+    const act = screen.getByTestId('roles-record');
+    expect(act).not.toHaveTextContent('Use the defaults');
+    expect(act).toHaveTextContent('Save 2 roles');
+    // The sentence over the list counts them, in a later run as in the first.
+    expect(counts()).toHaveTextContent('The default assignment is applied to 1 of 2 roles.');
+    expect(counts()).toHaveTextContent('1 role is changed.');
+    await fireEvent.click(act);
+    await waitFor(() => expect(step).toHaveBeenCalledWith('set', {}));
+  });
+
+  it('does not say Use the defaults while a departure of the steward stands open', () => {
+    arrange(laterRun('roles.review@later-proposed'), true);
+    render(OnboardingView);
+
+    expect(counts()).toHaveTextContent('The steward proposes 1 departure: accept or reject it.');
+    expect(screen.getByTestId('roles-record')).not.toHaveTextContent('Use the defaults');
+  });
+
+  it('says Use the defaults where every role runs on its default and nothing was changed', () => {
+    arrange(laterRun('roles.review@later', { roles: [defaultRole('plan')] }), true);
+    render(OnboardingView);
+
+    expect(counts()).toHaveTextContent('The default assignment is applied to all 1 roles.');
+    expect(screen.getByTestId('roles-record')).toHaveTextContent('Use the defaults');
   });
 });
