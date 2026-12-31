@@ -4886,6 +4886,16 @@ describe('PlanView tab set and column layout (PLAN-55 D2)', () => {
     reportBox(column, 719, 600);
     await tick();
     expect(host).toHaveAttribute('data-layout', 'stacked');
+
+    // Stacked, the route is not cut at a fixed share of the column: the stacked content scrolls
+    // while the route keeps its whole height (WR2-081).
+    const stylesheet = stylesheetOf(path.resolve(__dirname, 'PlanView.svelte'));
+    expect(ruleOf(stylesheet, ".plan-panel-host[data-layout='stacked'] .plan-content")).toMatch(
+      /overflow-y:\s*auto;/,
+    );
+    expect(stylesheet).toMatch(
+      /\.plan-panel-host\[data-layout='stacked'\] \.plan-tree-panel,\s*\.plan-panel-host\[data-layout='stacked'\] \.plan-detail-panel\s*\{[^}]*overflow:\s*visible;/,
+    );
   });
 
   it('observes the column once, also across a read of the process (WC-179)', async () => {

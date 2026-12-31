@@ -240,8 +240,7 @@
             {:else}
               {$t('intent.criteria.satisfied_by', { deliverables: '' })}
               {#each criterion.satisfies as criterionNumber, index (criterionNumber)}
-                {#if index > 0},
-                {/if}<Link
+                {index > 0 ? ', ' : ''}<Link
                   href={deliverableHref(criterionNumber)}
                   label={deliverableLabel(criterionNumber)}
                 />
@@ -273,6 +272,11 @@
     {/if}
 
     <h3 class="intent-panel__title">{$t('intent.choices.title')}</h3>
+    {#if deciders().length === 0}
+      <p class="intent-panel__none" data-testid="intent-choices-none">
+        {$t('intent.choices.none')}
+      </p>
+    {/if}
     {#each deciders() as decider (decider)}
       <div
         class="intent-choice-group"
@@ -324,24 +328,36 @@
     {/each}
 
     <h3 class="intent-panel__title">{$t('intent.open_questions.title')}</h3>
-    <ul class="intent-open-questions list-rows">
-      {#each record.open_questions as question, index (index)}
-        <li class="intent-open-question list-row">{safe(question)}</li>
-      {/each}
-    </ul>
+    {#if record.open_questions.length === 0}
+      <p class="intent-panel__none" data-testid="intent-open-questions-none">
+        {$t('intent.open_questions.none')}
+      </p>
+    {:else}
+      <ul class="intent-open-questions list-rows">
+        {#each record.open_questions as question, index (index)}
+          <li class="intent-open-question list-row">{safe(question)}</li>
+        {/each}
+      </ul>
+    {/if}
 
     <h3 class="intent-panel__title">{$t('intent.deferred.title')}</h3>
-    <ul class="intent-deferred list-rows">
-      {#each record.deferred as item (item.id)}
-        <li class="intent-deferred__item list-row" data-testid={`deferred-${item.id}`}>
-          <span class="intent-deferred__id">{item.id}</span>
-          <span class="intent-deferred__text">{safe(item.text)}</span>
-          <span class="intent-deferred__reason">
-            {$t('intent.deferred.reason', { reason: safe(item.reason) })}
-          </span>
-        </li>
-      {/each}
-    </ul>
+    {#if record.deferred.length === 0}
+      <p class="intent-panel__none" data-testid="intent-deferred-none">
+        {$t('intent.deferred.none')}
+      </p>
+    {:else}
+      <ul class="intent-deferred list-rows">
+        {#each record.deferred as item (item.id)}
+          <li class="intent-deferred__item list-row" data-testid={`deferred-${item.id}`}>
+            <span class="intent-deferred__id">{item.id}</span>
+            <span class="intent-deferred__text">{safe(item.text)}</span>
+            <span class="intent-deferred__reason">
+              {$t('intent.deferred.reason', { reason: safe(item.reason) })}
+            </span>
+          </li>
+        {/each}
+      </ul>
+    {/if}
   </section>
 {/if}
 
@@ -417,10 +433,22 @@
   }
 
   .intent-criterion {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) minmax(0, 14rem);
     align-items: baseline;
-    gap: var(--space-2);
+    gap: var(--space-1) var(--space-2);
+  }
+
+  .intent-criterion__verdict {
+    display: flex;
+    justify-content: flex-end;
+    grid-column: 3;
+    justify-self: end;
+  }
+
+  .intent-criterion__reason,
+  .intent-criterion__satisfied {
+    grid-column: 1 / -1;
   }
 
   .intent-criterion__id,

@@ -220,7 +220,7 @@ describe('FlowRail', () => {
     expect(node).toHaveTextContent('execute');
     expect(node).toHaveTextContent('running');
     expect(node).toHaveTextContent('25 min');
-    expect(screen.getByTestId('node-tasks-execute')).toHaveTextContent('2');
+    expect(screen.getByTestId('node-tasks-execute')).toHaveTextContent('2 tasks');
     const glyph = screen.getByTestId('node-state-icon-execute');
     expect(glyph.querySelector('[data-icon="act.start"]')).not.toBeNull();
     expect(screen.getByTestId('flow-rail-path')).toHaveTextContent('fix-relay › execute');
@@ -258,6 +258,13 @@ describe('FlowRail', () => {
     for (const element of Array.from(container.querySelectorAll('div[aria-label]'))) {
       expect(['', 'generic']).not.toContain(element.getAttribute('role') ?? '');
     }
+  });
+
+  it('keeps the rail node frames closed on the line side (WR2-367)', () => {
+    const stylesheet = stylesheetOf(path.resolve(__dirname, 'FlowRail.svelte'));
+    const node = ruleOf(stylesheet, '.flow-rail__node');
+    expect(node).toMatch(/border-inline-start-color:\s*var\(--color-border-strong\);/);
+    expect(node).not.toMatch(/border-inline-start-color:\s*transparent;/);
   });
 
   it('wraps a long unbroken dotted id in the label, call name, job name and outcome', () => {

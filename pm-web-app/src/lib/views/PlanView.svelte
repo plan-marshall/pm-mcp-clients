@@ -3741,7 +3741,7 @@
 
   .tool-name {
     font-weight: 600;
-    color: var(--color-brand);
+    color: var(--color-text-primary);
   }
 
   .tool-target {
@@ -3885,6 +3885,8 @@
 
   .plan-panel-host[data-layout='stacked'] .plan-content {
     flex-direction: column;
+    overflow-x: hidden;
+    overflow-y: auto;
   }
 
   .plan-panel-host[data-layout='side'] .plan-tree-panel {
@@ -3900,7 +3902,9 @@
 
   .plan-panel-host[data-layout='stacked'] .plan-tree-panel,
   .plan-panel-host[data-layout='stacked'] .plan-detail-panel {
+    flex: 0 0 auto;
     min-inline-size: 0;
+    overflow: visible;
     border-inline-end: none;
   }
 
