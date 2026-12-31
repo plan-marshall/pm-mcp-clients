@@ -29,7 +29,7 @@ Every finding of the web review and the agreed design of PLAN-43 is built in the
 | PLAN-UI3-27-setup-and-settings-do-what-they-say | shipped | What PLAN-UI3-10 left in the machine's setup and settings |
 | PLAN-UI3-28-plan-page-audit-and-changes-by-commit | staged | The page of a plan: the code audit's findings, and its changes by commit |
 | PLAN-UI3-30-chat-and-audit-of-lists-and-decisions | staged | The chat, and the code audit's findings in lists, reports and decisions |
-| PLAN-UI3-31-typed-text-stays-or-is-asked-about | staged | Back and Forward ask, what was typed stays, and a later run of the setup can be left |
+| PLAN-UI3-31-typed-text-stays-or-is-asked-about | running | Back and Forward ask, what was typed stays, and a later run of the setup can be left |
 | PLAN-UI3-37-designer-stop-and-cleanup-as-the-contract-says | staged | The designer, the stop and the cleanup do what the contract says |
 
 ## Sequencing and Surface Notes
