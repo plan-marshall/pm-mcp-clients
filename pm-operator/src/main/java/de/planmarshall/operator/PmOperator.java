@@ -262,16 +262,30 @@ public final class PmOperator implements Callable<Integer> {
     /**
      * @param context the process context
      * @param args    the command line as typed
-     * @return whether the line carries {@code --no-input} as the parser matched it; a line the
-     *         parser refuses is read by its tokens
+     * @return whether the line carries {@code --no-input} switched on, as the parser matched it; a
+     *         line the parser refuses is read by its tokens. {@code --no-input=false} is not given
+     *         ({@code 03-dialogues.adoc#no-input}), as {@link #handDownNoInput} takes it
      */
     static boolean noInput(OperatorContext context, String... args) {
         var parsed = parsedLine(context, args);
         if (parsed == null) {
-            return List.of(args).contains(NO_INPUT_OPTION);
+            return noInputAmongTokens(args);
         }
         for (var level = parsed; level != null; level = level.subcommand()) {
-            if (level.hasMatchedOption(NO_INPUT_OPTION)) {
+            var own = level.commandSpec().findOption(NO_INPUT_OPTION);
+            if (level.hasMatchedOption(NO_INPUT_OPTION) && (own == null || !Boolean.FALSE.equals(own.getValue()))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** @return whether a token is {@code --no-input}, alone or with a value other than {@code false} */
+    private static boolean noInputAmongTokens(String[] args) {
+        var withValue = NO_INPUT_OPTION + "=";
+        for (var arg : args) {
+            if (NO_INPUT_OPTION.equals(arg)
+                                || arg.startsWith(withValue) && !"false".equalsIgnoreCase(arg.substring(withValue.length()))) {
                 return true;
             }
         }
