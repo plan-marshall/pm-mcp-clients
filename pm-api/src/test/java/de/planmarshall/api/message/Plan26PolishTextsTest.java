@@ -109,9 +109,9 @@ class Plan26PolishTextsTest {
                         format("en", "operator.cleanup.kept_hint", Map.of("count", 2))),
                 () -> assertEquals("Dauerhaft behalten 2 (cleanup --kept)",
                         format("de", "operator.cleanup.kept_hint", Map.of("count", 2))),
-                () -> assertEquals("cleanup --kept lists them, cleanup --release gives them back.",
+                () -> assertEquals("cleanup --kept lists them, cleanup --release lets them go.",
                         format("en", "operator.cleanup.ignored_hint", Map.of())),
-                () -> assertEquals("cleanup --kept listet sie, cleanup --release gibt sie wieder frei.",
+                () -> assertEquals("cleanup --kept listet sie, cleanup --release lässt sie los.",
                         format("de", "operator.cleanup.ignored_hint", Map.of()))
         );
     }
