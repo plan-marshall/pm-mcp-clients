@@ -57,6 +57,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * The changes level through the real key handler and the live read: {@code d} opens it, {@code Enter}
@@ -239,6 +241,36 @@ class OverviewChangesKeysTest {
             assertAll(
                                 () -> assertEquals(TuiLevel.Kind.PLAN, level().kind()),
                                 () -> assertTrue(statusText().contains("does not exist"), statusText()));
+        }
+
+        @ParameterizedTest(name = "answered with {0}")
+        @ValueSource(strings = {"<html>", "[]"})
+        @DisplayName("a list that cannot be read is named as that on the status line, not as an unreachable runtime")
+        void unreadableList(String body) throws Exception {
+            open();
+            bodies.put(LIST_PATH, body);
+
+            keys.handle(TuiKeyAction.CHANGES);
+
+            assertAll(
+                                () -> assertEquals(TuiLevel.Kind.PLAN, level().kind()),
+                                () -> assertTrue(statusText().contains("The runtime's answer cannot be read"), statusText()));
+        }
+
+        @ParameterizedTest(name = "answered with {0}")
+        @ValueSource(strings = {"<html>", "[]"})
+        @DisplayName("a file that cannot be read is named as that on the status line, not as an unreachable runtime")
+        void unreadableFile(String body) throws Exception {
+            open();
+            keys.handle(TuiKeyAction.CHANGES);
+            bodies.put(FILE_PATH, body);
+            selectNaming("a/B.java");
+
+            keys.handle(TuiKeyAction.OPEN);
+
+            assertAll(
+                                () -> assertEquals(TuiLevel.Kind.PLAN_CHANGES, level().kind()),
+                                () -> assertTrue(statusText().contains("The runtime's answer cannot be read"), statusText()));
         }
 
         @Test
