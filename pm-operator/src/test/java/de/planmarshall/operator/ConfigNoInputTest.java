@@ -286,7 +286,7 @@ class ConfigNoInputTest {
                         providers     ; providers.select      ; verify,use,without,providers                      ; --verify|--use|--without|--yes
                         plan-defaults ; defaults.review       ; landing,method,asking,posture                     ; --landing|--method|--asking|--posture|--yes
                         """)
-    @DisplayName("an aspect stops at its own state and names the options of its verb that answer it, --yes only where the verb has it")
+    @DisplayName("an aspect stops at its own state and names the options of its verb that answer it")
     void aspectNamesTheOptionsItsVerbTakes(String aspect, String state, String fields, String options) throws Exception {
         var steps = new ArrayList<String>();
         var facts = Stream.of(fields.split(","))

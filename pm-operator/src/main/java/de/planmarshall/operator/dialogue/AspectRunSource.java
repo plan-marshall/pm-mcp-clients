@@ -95,6 +95,12 @@ public final class AspectRunSource implements StateDialogue.Source {
      * proposes the recorded values is the first that takes them.
      */
     private @Nullable String ownStateId;
+    /**
+     * Whether the verb's options answered the run's own state: they do it once. Where a later state offers
+     * the way back to it ({@code store.unavailable}, {@code harness.blocked}), the operator chose to choose
+     * again, and the same answer sent again would take the choice away.
+     */
+    private boolean ownStateAnswered;
 
     /**
      * The boolean answers a verb carries.
@@ -291,7 +297,11 @@ public final class AspectRunSource implements StateDialogue.Source {
         if (primary == null) {
             return ANY_CHOICE;
         }
-        if (flags.confirm() || YES.equals(primary.id()) || current.stateId().contains(CONFIRM_MARKER)) {
+        if (flags.confirm()) {
+            // Given, and no answer to this state: naming --yes once more could not be followed.
+            return options.getOrDefault(VERB_COMMAND, ANY_CHOICE);
+        }
+        if (YES.equals(primary.id()) || current.stateId().contains(CONFIRM_MARKER)) {
             return YES_OPTION;
         }
         if (isOwnState(current)) {
@@ -410,9 +420,14 @@ public final class AspectRunSource implements StateDialogue.Source {
         if (primary == null) {
             return null;
         }
-        if (flags.confirm() && (frame.stateId().contains(CONFIRM_MARKER) || isOwnState(frame))) {
-            usedAnswers.add("yes");
+        var ownState = isOwnState(frame);
+        if (ownState && ownStateAnswered) {
+            return null;
+        }
+        if (flags.confirm() && (ownState || frame.stateId().contains(CONFIRM_MARKER))) {
+            usedAnswers.add(YES_FLAG);
             markAnsweredFacts(frame);
+            ownStateAnswered |= ownState;
             return primary.id();
         }
         if (frame.stateId().contains(CONFIRM_MARKER)) {
@@ -420,7 +435,11 @@ public final class AspectRunSource implements StateDialogue.Source {
             // harness, say) is never a confirmation of the change it describes.
             return null;
         }
-        return markAnsweredFacts(frame) ? primary.id() : null;
+        if (!markAnsweredFacts(frame)) {
+            return null;
+        }
+        ownStateAnswered |= ownState;
+        return primary.id();
     }
 
     /**
