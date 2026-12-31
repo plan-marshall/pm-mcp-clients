@@ -27,7 +27,6 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 
-import de.planmarshall.api.resource.ErrorTexts;
 import de.planmarshall.api.testsupport.FakeRuntimeServer;
 import de.planmarshall.api.testsupport.RuntimeFixture;
 import de.planmarshall.operator.ClientEnvironment;
@@ -62,7 +61,7 @@ class OverviewReportsKeysTest {
 
     private static final String REPORTS_PATH = "/api/v1/reports";
     private static final String NOT_FOUND_REFUSAL =
-                        ErrorTexts.title("en", "not_found") + " " + ErrorTexts.cause("en", "not_found");
+                        "The runtime refused the request Its code is not_found (status 404); this client does not know it.";
 
     private final Clock clock = Clock.fixed(Instant.parse("2026-10-20T12:00:00Z"), ZoneOffset.UTC);
     private final List<String> calls = new CopyOnWriteArrayList<>();

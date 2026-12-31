@@ -291,8 +291,10 @@ public final class EpicCommand implements Callable<Integer> {
             return 0;
         }
         if (response.status() == 404) {
-            // The body decides what the 404 is, exactly as for plan <id>.
-            return PlanCommand.refuseRead(spec.commandLine().getErr(), context.locale(), KIND, response);
+            // The body decides what the 404 is, exactly as for plan <id>: an epic the runtime does
+            // not know is named, with the command that lists the epics.
+            throw new OperatorRefusedException(KIND, response).about("operator.epic.not_found",
+                                Map.of("id", epicId));
         }
         throw new OperatorRefusedException("epic " + epicId, response);
     }

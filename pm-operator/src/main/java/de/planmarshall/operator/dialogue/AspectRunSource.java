@@ -11,6 +11,7 @@ package de.planmarshall.operator.dialogue;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -61,6 +62,8 @@ public final class AspectRunSource implements StateDialogue.Source {
     private static final String FIELD_USE = "use";
     private static final String FIELD_WITHOUT = "without";
     private static final String FIELD_PROVIDERS = "providers";
+    private static final String YES_OPTION = "--yes";
+    private static final String ANY_CHOICE = "a choice";
     private static final int MAX_STEPS = 32;
 
     private final RuntimeClient runtime;
@@ -70,6 +73,7 @@ public final class AspectRunSource implements StateDialogue.Source {
     private final String scopePath;
     private final String stepScopePath;
     private final Map<String, String> facts;
+    private final Map<String, String> options;
     private final Set<String> consents;
     private final Flags flags;
     private final Set<String> usedAnswers = new LinkedHashSet<>();
@@ -102,8 +106,25 @@ public final class AspectRunSource implements StateDialogue.Source {
      * @param linkId  the id of the machine settings' link that calls the aspect again
      * @param locale  the interface locale a refusal is written in
      * @param project the project scope, or {@code null} for the machine level
+     * @param options the options the verb takes as they are typed, by the fact each one answers, in
+     *                the verb's order; {@code yes} is the fact of its confirmation
      */
-    public record Scope(String linkId, String locale, @Nullable String project) {
+    public record Scope(String linkId, String locale, @Nullable String project, Map<String, String> options) {
+
+        public Scope {
+            options = Collections.unmodifiableMap(new LinkedHashMap<>(Objects.requireNonNull(options, "options")));
+        }
+
+        /**
+         * The scope of a verb that names none of its options.
+         *
+         * @param linkId  the id of the machine settings' link that calls the aspect again
+         * @param locale  the interface locale a refusal is written in
+         * @param project the project scope, or {@code null} for the machine level
+         */
+        public Scope(String linkId, String locale, @Nullable String project) {
+            this(linkId, locale, project, Map.of());
+        }
     }
 
     /**
@@ -124,6 +145,7 @@ public final class AspectRunSource implements StateDialogue.Source {
         this.scopePath = OperatorUrlUtil.appendScope(STATE_PATH, scope.project(), null);
         this.stepScopePath = OperatorUrlUtil.appendScope(OnboardingSource.STEP_PATH, scope.project(), null);
         this.facts = Map.copyOf(Objects.requireNonNull(facts, "facts"));
+        this.options = scope.options();
         this.consents = Set.copyOf(Objects.requireNonNull(consents, "consents"));
         this.flags = Objects.requireNonNull(flags, "flags");
     }
@@ -248,7 +270,8 @@ public final class AspectRunSource implements StateDialogue.Source {
     /**
      * @param current the state the run stopped at
      * @return the option that answers the state's choice: the consent of a consent state, the
-     *         confirmation of a confirm state, or the primary link's own option
+     *         confirmation of a confirm state, the verb's own options of a later run's state, or the
+     *         primary link's own option
      */
     private String noInputNeed(StateDialogue.Frame current) {
         var kind = current.facts().get(KIND);
@@ -256,14 +279,41 @@ public final class AspectRunSource implements StateDialogue.Source {
             return "--consent " + consentKind;
         }
         var primary = current.primary();
-        if (primary != null) {
-            if (flags.confirm() || YES.equals(primary.id()) || current.stateId().contains(CONFIRM_MARKER)
-                                || isOwnState(current)) {
-                return "--yes";
-            }
-            return "--" + primary.id();
+        if (primary == null) {
+            return ANY_CHOICE;
         }
-        return "a choice";
+        if (flags.confirm() || YES.equals(primary.id()) || current.stateId().contains(CONFIRM_MARKER)) {
+            return YES_OPTION;
+        }
+        if (isOwnState(current)) {
+            return answeringOptions(current);
+        }
+        return "--" + primary.id();
+    }
+
+    /**
+     * A later run's own state is answered by an option of the verb whose fact the state reports, and
+     * by the confirmation of the displayed change where the verb has one: only options the verb
+     * takes are named, so the line can be followed.
+     *
+     * @param current the later run's state the run stopped at
+     * @return the verb's options that answer it, as alternatives
+     */
+    private String answeringOptions(StateDialogue.Frame current) {
+        var named = new LinkedHashSet<String>();
+        for (var field : current.facts().keySet()) {
+            var option = options.get(field);
+            if (option != null) {
+                named.add(option);
+            }
+        }
+        var confirmation = options.get(YES_FLAG);
+        if (confirmation != null) {
+            // Last, also where the state reports a fact of that name: the options of the choice come first.
+            named.remove(confirmation);
+            named.add(confirmation);
+        }
+        return named.isEmpty() ? ANY_CHOICE : String.join("|", named);
     }
 
     /**

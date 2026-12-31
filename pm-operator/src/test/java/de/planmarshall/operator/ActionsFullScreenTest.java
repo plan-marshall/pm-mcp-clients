@@ -409,7 +409,8 @@ class ActionsFullScreenTest {
                                                     && line.contains("Fix Relay Transport") && line.contains("execute")));
             virtual.typeUntil("\r", () -> ControlFixture.shows(virtual, "phase execute"));
             virtual.typeUntil("a", () -> ControlFixture.shows(virtual, "Pause\u2026"));
-            virtual.typeUntil("p", () -> ControlFixture.shows(virtual, "Where does fix-relay hold?"));
+            // --tui is `plans`: the dialogue is printed on the verb's output, as that verb prints it
+            virtual.typeUntil("p", () -> out.toString().contains("Where does fix-relay hold?"));
 
             var deadline = System.nanoTime() + 5_000_000_000L;
             while (thread.isAlive() && System.nanoTime() < deadline) {

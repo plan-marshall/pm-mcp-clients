@@ -137,6 +137,30 @@ class ConfigCommandTest {
     }
 
     @Test
+    @DisplayName("config --no-input prints the settings, asks for no entry and exits 0 (CR2-218)")
+    void bareConfigWithoutInputListsAndEnds() throws Exception {
+        fixture.start((request, response) -> {
+            if ("/api/v1/machine/settings".equals(request.target())) {
+                response.json(200, SETTINGS);
+            } else if ("/api/v1/config".equals(request.target())) {
+                response.json(200, "[" + PORT_VALUE + "," + FLAG_VALUE + "]");
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        int code = execute("config", "--no-input");
+
+        assertAll(
+                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertTrue(out.toString().contains("How this machine is set up"), out.toString()),
+                            () -> assertTrue(out.toString().contains("English, models English"), out.toString()),
+                            () -> assertEquals("", prompts()),
+                            () -> assertEquals("", err.toString())
+        );
+    }
+
+    @Test
     @DisplayName("bare config falls back to the effective values the runtime serves")
     void bareConfigFallsBackToTheEffectiveValues() throws Exception {
         fixture.start((request, response) -> {
@@ -640,7 +664,7 @@ class ConfigCommandTest {
 
         assertAll(
                             () -> assertEquals(PmOperator.EXIT_FAILURE, code, out.toString()),
-                            () -> assertTrue(err.toString().contains("✗ The runtime refused: refused"),
+                            () -> assertTrue(err.toString().contains("Its code is refused (status 500); this client does not know it."),
                                                 err.toString()),
                             () -> assertFalse(err.toString().contains("HTTP"), err.toString()),
                             () -> assertFalse(out.toString().contains("The runtime refused"), out.toString()),

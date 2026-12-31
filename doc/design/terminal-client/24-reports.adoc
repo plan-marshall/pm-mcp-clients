@@ -294,8 +294,10 @@ The texts of the reports are those of link:../shared/reports.adoc#texts[Reports,
 |alle gezeigten gelesen
 
 |`operator.reports.not_found`
-|{id} is no report of this machine; reports lists the unread ones.
-|{id} ist kein Bericht dieser Maschine; reports listet die ungelesenen.
+|{id} is no report of this machine; pm-operator reports lists the unread ones.
+|{id} ist kein Bericht dieser Maschine; pm-operator reports listet die ungelesenen.
+
+3+|Printed as a refusal, `✗` before it; inside the console without `pm-operator` (xref:03-dialogues.adoc#refusals[Refusals and Errors]).
 
 |`operator.reports.already_read`
 |{id} was already read.

@@ -27,6 +27,7 @@ import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.operator.dialogue.PromptKeys;
 
+import picocli.CommandLine;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Model.CommandSpec;
 import picocli.CommandLine.Option;
@@ -108,8 +109,10 @@ public final class CatalogueCommand implements Callable<Integer> {
             case UNSET -> unset(locale, out, err);
             case ENABLE -> switchRecord(locale, out, err, true);
             case DISABLE -> switchRecord(locale, out, err, false);
-            default -> throw new OperatorRefusedException(MessageCatalogue.format(locale,
-                                "operator.catalogue.unknown_action", Map.of(KEY_ACTION, action)));
+            // An action the verb does not have is a wrong value on the line: the usage exit code, 2.
+            default -> throw new CommandLine.ParameterException(spec.commandLine(), MessageCatalogue.format(locale,
+                                "operator.catalogue.unknown_action",
+                                Map.of(KEY_ACTION, TerminalSanitizer.sanitizeLine(action))));
         };
     }
 
@@ -132,7 +135,8 @@ public final class CatalogueCommand implements Callable<Integer> {
                             null);
         var response = context.runtime(true).send(HttpRequest.get(path));
         if (response.status() != 200) {
-            throw new OperatorRefusedException("catalogue show", response);
+            throw new OperatorRefusedException("catalogue show", response).about("operator.catalogue.not_found",
+                                Map.of("id", catalogue));
         }
         try {
             return parseShow(response.bodyText());
@@ -228,16 +232,16 @@ public final class CatalogueCommand implements Callable<Integer> {
         return 0;
     }
 
-    private void requireArgs(String locale, int expected, String actionName) throws IOException {
+    /** A wrong count of arguments is a usage error, refused before the operator is checked. */
+    private void requireArgs(String locale, int expected, String actionName) {
         if (args.size() != expected) {
-            throw new OperatorRefusedException(MessageCatalogue.format(locale,
-                                ARGUMENTS_KEY, Map.of(KEY_ACTION, actionName)));
+            throw Usage.refuse(spec, locale, ARGUMENTS_KEY, Map.of(KEY_ACTION, actionName));
         }
     }
 
     private int set(String locale, PrintWriter out, PrintWriter err) throws IOException {
-        context.gate().verify();
         requireArgs(locale, 3, SET);
+        context.gate().verify();
         var key = args.get(0);
         var member = args.get(1);
         var value = args.get(2);
@@ -271,8 +275,8 @@ public final class CatalogueCommand implements Callable<Integer> {
     }
 
     private int unset(String locale, PrintWriter out, PrintWriter err) throws IOException {
-        context.gate().verify();
         requireArgs(locale, 2, UNSET);
+        context.gate().verify();
         var key = args.get(0);
         var member = args.get(1);
         var current = fetchShow(catalogue, project);
@@ -291,8 +295,8 @@ public final class CatalogueCommand implements Callable<Integer> {
     }
 
     private int switchRecord(String locale, PrintWriter out, PrintWriter err, boolean enabled) throws IOException {
-        context.gate().verify();
         requireArgs(locale, 1, enabled ? ENABLE : DISABLE);
+        context.gate().verify();
         var key = args.get(0);
         var current = fetchShow(catalogue, project);
         var revision = current.recordFor(key).map(RecordView::revision).orElse(0L);

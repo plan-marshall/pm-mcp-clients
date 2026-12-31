@@ -132,7 +132,7 @@ class RefusalStreamTest {
         assertEquals(1, execute("plan", id));
         assertTrue(err.toString().contains("\u2717"), err.toString());
         assertTrue(TestText.plain(err.toString()).contains("No plan called " + id), err.toString());
-        assertTrue(TestText.plain(err.toString()).contains("list the plans with plans or needs"), err.toString());
+        assertTrue(TestText.plain(err.toString()).contains("list the plans with pm-operator plans or pm-operator needs"), err.toString());
         assertFalse(out.toString().contains("\u2717"), out.toString());
     }
 
@@ -143,7 +143,7 @@ class RefusalStreamTest {
         var id = Generators.letterStrings(4, 10).next();
         assertEquals(1, execute("epic", id));
         assertTrue(err.toString().contains("\u2717"), err.toString());
-        assertTrue(err.toString().contains("No plan, epic, decision, report or entry carries this id."), err.toString());
+        assertTrue(TestText.plain(err.toString()).contains("No epic called " + id), err.toString());
         assertFalse(out.toString().contains("\u2717"), out.toString());
     }
 

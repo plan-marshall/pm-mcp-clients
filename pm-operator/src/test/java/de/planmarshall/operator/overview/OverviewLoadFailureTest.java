@@ -136,7 +136,7 @@ class OverviewLoadFailureTest {
 
         var text = lines(app.stack().visibleRows());
         assertAll(
-                            () -> assertTrue(text.contains(ErrorTexts.cause("en", (String) null)),
+                            () -> assertTrue(text.contains("It is not running, or it is starting or stopping."),
                                                 "the cause is the catalogue's own: " + text),
                             () -> assertFalse(text.contains(socket),
                                                 "the raw, unlocalised failure message is never shown: " + text)
@@ -199,7 +199,7 @@ class OverviewLoadFailureTest {
         app.loadInitialData(context.runtime(true));
 
         assertEquals(TuiLevel.Kind.OVERVIEW, app.stack().level().kind());
-        assertEquals(ErrorTexts.title("en", "not_found") + " " + ErrorTexts.cause("en", "not_found"),
+        assertEquals("The runtime refused the request Its code is not_found (status 404); this client does not know it.",
                             app.buildScreen().status());
     }
 

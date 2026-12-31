@@ -25,11 +25,14 @@ import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.http.HttpResponse;
+import de.planmarshall.api.http.RuntimeUnreachableException;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.project.EnrolledProject;
 import de.planmarshall.api.project.ProjectReleaseRequest;
+import de.planmarshall.api.resource.ApiErrorCode;
 import de.planmarshall.api.resource.UnenrolRequest;
+import de.planmarshall.api.runtime.RuntimeUnavailableException;
 import de.planmarshall.operator.dialogue.ChoicePrompt;
 import de.planmarshall.operator.dialogue.LineReaders;
 import de.planmarshall.operator.dialogue.ProjectOnboardingSource;
@@ -84,6 +87,7 @@ public final class ProjectCommand implements Callable<Integer> {
 
     /** The exit code of a run that stopped before its done state (01-commands.adoc#exit-codes). */
     static final int EXIT_NEEDS_INPUT = 3;
+    private static final String PILOT_OPTION = "--pilot";
 
     private final OperatorContext context;
 
@@ -112,8 +116,8 @@ public final class ProjectCommand implements Callable<Integer> {
 
         if (response.status() == 404) {
             var safeProjectId = OutputSafety.stripControlSequences(projectId);
-            return refuseNotFound(spec.commandLine().getErr(), locale, "project " + safeProjectId, response,
-                                KEY_PROJECT_NOT_FOUND, Map.of(PARAM_PROJECT, safeProjectId));
+            return refuseNotFound(context, spec.commandLine().getErr(), "project " + safeProjectId, response,
+                                safeProjectId);
         }
 
         if (response.status() == 200) {
@@ -145,17 +149,32 @@ public final class ProjectCommand implements Callable<Integer> {
     }
 
     /**
-     * Renders a 404 by its body when the runtime named a code or message, or falls back to the
-     * verb's bare not-found line on an empty 404.
+     * A setup that meets no runtime is not a setup that cannot be read: the line says that the
+     * runtime is not running and names the command that starts it ({@code 25-system.adoc}).
+     *
+     * @return the exit code of a wrong state
      */
-    private static int refuseNotFound(PrintWriter err, String locale, String verb, HttpResponse response,
-                        String fallbackKey, Map<String, ?> fallbackArgs) {
-        var refusal = new OperatorRefusedException(verb, response);
-        if (refusal.rawCode() != null || refusal.serverMessage() != null) {
-            return PlanCommand.refuseRead(err, locale, verb, response);
-        }
-        err.println(MessageCatalogue.format(locale, fallbackKey, fallbackArgs));
+    private static int runtimeGone(OperatorContext context, PrintWriter err) {
+        err.println(CommandWords.here(context,
+                            MessageCatalogue.format(context.locale(), "operator.system.not_running", Map.of())));
         err.flush();
+        return PmOperator.EXIT_FAILURE;
+    }
+
+    /**
+     * Renders a 404 of a project: a body that names another code or a message is rendered as itself;
+     * a project the runtime does not know, and an empty 404, name the project and the verb that lists
+     * the projects.
+     */
+    private static int refuseNotFound(OperatorContext context, PrintWriter err, String verb, HttpResponse response,
+                        String project) {
+        var refusal = new OperatorRefusedException(verb, response);
+        var notFound = refusal.code() == ApiErrorCode.SCOPE_NOT_FOUND;
+        if (!notFound && (refusal.rawCode() != null || refusal.serverMessage() != null)) {
+            return PlanCommand.refuseRead(err, context.locale(), verb, response);
+        }
+        // The project is named, with the verb that lists the projects (03-dialogues.adoc#refusals).
+        RefusalRenderer.renderParts(err, context, KEY_PROJECT_NOT_FOUND, Map.of(PARAM_PROJECT, project));
         return 1;
     }
 
@@ -218,7 +237,7 @@ public final class ProjectCommand implements Callable<Integer> {
                             description = "Checkout path to enrol; the working directory by default")
         String path = ".";
 
-        @Option(names = "--pilot", description = "Enrol the project in pilot mode (the lifecycle gate)")
+        @Option(names = PILOT_OPTION, description = "Enrol the project in pilot mode (the lifecycle gate)")
         boolean pilot;
 
         @Option(names = "--no-input", description = HelpTexts.NO_INPUT)
@@ -237,7 +256,8 @@ public final class ProjectCommand implements Callable<Integer> {
             var locale = context.clientEnvironment().locale();
 
             if (noInput && !pilot) {
-                err.println(text(locale, "operator.project.add.pilot_required"));
+                err.println(MessageCatalogue.format(locale, "operator.common.needs_choice",
+                                    Map.of("option", PILOT_OPTION)));
                 err.flush();
                 return EXIT_NEEDS_INPUT;
             }
@@ -272,18 +292,20 @@ public final class ProjectCommand implements Callable<Integer> {
                 var finalFrame = dialogue.run();
                 if (pilot && !pilotUsed.get()) {
                     out.println(MessageCatalogue.format(locale, "operator.config.argument_unused",
-                                        Map.of("argument", "--pilot")));
+                                        Map.of("argument", PILOT_OPTION)));
                 }
                 out.flush();
                 return finalFrame.isFinal() ? 0 : EXIT_NEEDS_INPUT;
             } catch (StartPrompt.MissingInputException missing) {
                 if (pilot && !pilotUsed.get()) {
                     out.println(MessageCatalogue.format(locale, "operator.config.argument_unused",
-                                        Map.of("argument", "--pilot")));
+                                        Map.of("argument", PILOT_OPTION)));
                 }
                 return stopAtMissingInput(out, locale, missing, started);
             } catch (StartPrompt.StartLeftException left) {
                 return left.exitCode();
+            } catch (RuntimeUnreachableException | RuntimeUnavailableException _) {
+                return runtimeGone(context, err);
             } catch (IOException _) {
                 err.println(MessageCatalogue.format(locale, "project.setup.unreadable",
                                     Map.of(PARAM_PROJECT, safePath)));
@@ -453,7 +475,6 @@ public final class ProjectCommand implements Callable<Integer> {
             context.gate().verify();
             var out = spec.commandLine().getOut();
             var err = spec.commandLine().getErr();
-            var sanitizedId = OutputSafety.stripControlSequences(projectId);
             var locale = context.clientEnvironment().locale();
             var source = entry
                                 ? ProjectOnboardingSource.forEntry(context.runtime(true), context.gate(), projectId)
@@ -480,9 +501,11 @@ public final class ProjectCommand implements Callable<Integer> {
                 return EXIT_NEEDS_INPUT;
             } catch (StartPrompt.StartLeftException left) {
                 return left.exitCode();
+            } catch (RuntimeUnreachableException | RuntimeUnavailableException _) {
+                return runtimeGone(context, err);
             } catch (IOException _) {
                 err.println(MessageCatalogue.format(locale, "project.setup.unreadable",
-                                    Map.of(PARAM_PROJECT, sanitizedId)));
+                                    Map.of(PARAM_PROJECT, OutputSafety.stripControlSequences(projectId))));
                 err.flush();
                 return 1;
             }
@@ -597,8 +620,7 @@ public final class ProjectCommand implements Callable<Integer> {
                 return 0;
             }
             if (response.status() == 404) {
-                return refuseNotFound(err, locale, "release project " + sanitizedId, response,
-                                    KEY_PROJECT_NOT_FOUND, Map.of(PARAM_PROJECT, sanitizedId));
+                return refuseNotFound(context, err, "release project " + sanitizedId, response, sanitizedId);
             }
             if (response.status() == 409) {
                 err.println(MessageCatalogue.format(locale, "operator.project.release.pending",
@@ -777,8 +799,7 @@ public final class ProjectCommand implements Callable<Integer> {
                 return 0;
             }
             if (response.status() == 404) {
-                return refuseNotFound(err, locale, VERB_UNENROL + " " + sanitizedId, response,
-                                    "enrolment.unenrol.not_found", Map.of("id", sanitizedId));
+                return refuseNotFound(context, err, VERB_UNENROL + " " + sanitizedId, response, sanitizedId);
             }
             if (response.status() == 409) {
                 if (ERR_SCOPE_ACTIVE.equals(refusalReason(response.bodyText()))) {

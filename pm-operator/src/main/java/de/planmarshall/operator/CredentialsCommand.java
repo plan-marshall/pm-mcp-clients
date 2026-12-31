@@ -548,8 +548,8 @@ public final class CredentialsCommand implements Callable<Integer> {
                 return PmOperator.EXIT_FAILURE;
             }
             if (!isPresent(status)) {
-                return ConfigCommand.refuse(spec.commandLine().getErr(),
-                                    MessageCatalogue.format(command.locale(), NOT_PRESENT, Map.of(KEY, key)));
+                RefusalRenderer.local(spec.commandLine().getErr(), context, NOT_PRESENT, Map.of(KEY, key));
+                return PmOperator.EXIT_FAILURE;
             }
             command.printHeader(out, key, ROTATE, status);
             return command.store(out, spec.commandLine().getErr(), key, ROTATE, yes, status);
@@ -629,8 +629,8 @@ public final class CredentialsCommand implements Callable<Integer> {
                 return PmOperator.EXIT_FAILURE;
             }
             if (!isPresent(status)) {
-                return ConfigCommand.refuse(spec.commandLine().getErr(),
-                                    MessageCatalogue.format(command.locale(), NOT_PRESENT, Map.of(KEY, key)));
+                RefusalRenderer.local(spec.commandLine().getErr(), context, NOT_PRESENT, Map.of(KEY, key));
+                return PmOperator.EXIT_FAILURE;
             }
             out.println(MessageCatalogue.format(command.locale(), "operator.credentials.entry",
                                 Map.of()) + "  " + providerHint(status, command.locale()));
@@ -736,8 +736,8 @@ public final class CredentialsCommand implements Callable<Integer> {
                 return PmOperator.EXIT_FAILURE;
             }
             if (!isPresent(status)) {
-                return ConfigCommand.refuse(err,
-                                    MessageCatalogue.format(command.locale(), NOT_PRESENT, Map.of(KEY, key)));
+                RefusalRenderer.local(err, context, NOT_PRESENT, Map.of(KEY, key));
+                return PmOperator.EXIT_FAILURE;
             }
             try (var lease = context.openTerminal()) {
                 return command.verifyProviders(out, err, key, storeWire(status), command.projectScope,
