@@ -91,7 +91,7 @@ describe('the subject of a report, written by the client', () => {
         },
         catalogueOf('de'),
       ),
-    ).toBe('D-1 von fix-relay wurde in die Web-App (Firefox) beantwortet');
+    ).toBe('D-1 von fix-relay wurde über die Web-App (Firefox) beantwortet');
   });
 
   it('takes the outcomes it can write from the branches of the catalogue text, also one added later', () => {
