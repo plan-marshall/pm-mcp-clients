@@ -177,6 +177,39 @@ ol.steps-overview {
   color: var(--color-danger);
 }
 
+/* The check of the chosen harnesses: a block per harness, its checks as lines below its name. */
+.harness-checks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  list-style: none;
+}
+
+.harness-check__default {
+  margin-inline-start: var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}
+
+.harness-check__lines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: var(--space-2) 0 0;
+  padding: 0 0 0 var(--space-4);
+  list-style: none;
+}
+
+.harness-check__line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}
+
 /* A record the state reports as finished: the tick and its sentence, and no wait. */
 .working-recorded {
   display: flex;

@@ -4214,6 +4214,7 @@
           "level": "machine"
         },
         "facts": {
+          "aspect": "harness",
           "summary": "Look for harnesses on this machine again?",
           "kind": "scan_harnesses",
           "looks_for": "claude, opencode, codex, agy",
@@ -4538,6 +4539,7 @@
           "level": "machine"
         },
         "facts": {
+          "aspect": "roles",
           "summary": "May a model look at the role assignments?",
           "kind": "model_advice",
           "role": "steward",

@@ -11,6 +11,7 @@ package de.planmarshall.mock;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.net.URI;
@@ -79,6 +80,24 @@ class LaterRunRecordsScenarioTest {
                     () -> assertEquals(before.languageInterface(), after.languageInterface()),
                     () -> assertEquals(before.languageModel(), after.languageModel()),
                     () -> assertEquals(before.revision(), after.revision()));
+        }
+    }
+
+    @Test
+    @DisplayName("a path no route answers names the state of a later run by the catalogue's id, without the scenario's mark")
+    void shouldNameTheServedStateWhereNoRouteMatches() throws Exception {
+        try (var runtime = MockRuntime.start(StandardScenarios.ONBOARDING)) {
+            var client = new UnixSocketHttpClient(runtime.socketPath());
+            runtime.goToState(LANGUAGE_LATER);
+
+            var response = client.send(HttpRequest.get("/api/v1/no-such-route")
+                    .withHeader(AUTHORIZATION, "Bearer " + runtime.token()));
+
+            var body = new String(response.body(), StandardCharsets.UTF_8);
+            assertAll(
+                    () -> assertEquals(404, response.status()),
+                    () -> assertTrue(body.contains("in state 'language.choose'"), body),
+                    () -> assertFalse(body.contains("@"), body));
         }
     }
 

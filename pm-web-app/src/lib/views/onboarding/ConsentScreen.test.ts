@@ -72,6 +72,24 @@ describe('ConsentScreen', () => {
     expect(onLink).not.toHaveBeenCalledWith('no', expect.anything());
   });
 
+  it('offers the way back the state offers, also where the page does not know the later run', async () => {
+    const onLink = vi.fn();
+    const links = [
+      { id: 'yes', isPrimary: true },
+      { id: 'no', isPrimary: false },
+      { id: 'settings', isPrimary: false },
+    ];
+    // A page loaded again inside a change of the automatic run's result: `laterRun` is not set.
+    const { getByRole } = render(ConsentScreen, {
+      props: { view: viewFor(onLink, links, () => 'Yes', 'scan_harnesses') },
+    });
+
+    await fireEvent.click(getByRole('button', { name: 'back' }));
+
+    expect(onLink).toHaveBeenCalledTimes(1);
+    expect(onLink.mock.calls[0]?.[0]).toBe('settings');
+  });
+
   it('keeps the one-run and remembered choices for a consent that offers both', async () => {
     const onLink = vi.fn();
     const links = [
