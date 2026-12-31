@@ -1526,7 +1526,9 @@ describe('ProcessDesigner: the first change of a text (WC-038, WC-196)', () => {
     ['the project shown before', false, 'api-sheriff'],
     ['the project a text was pasted for', true, 'pm-mcp-clients'],
   ])('stands on %s when no project could be read yet', async (_what, pasted, project) => {
-    const read = vi.spyOn(apiClient, 'getWorkflows').mockRejectedValueOnce(new ClientError('timeout'));
+    const read = vi
+      .spyOn(apiClient, 'getWorkflows')
+      .mockRejectedValueOnce(new ClientError('timeout'));
     const { rerender } = render(ProcessDesigner, { props: { projectId: 'api-sheriff' } });
     await screen.findByText('The workflow units could not be loaded.');
     let fail: (error: Error) => void = () => {};
@@ -1909,6 +1911,7 @@ describe('ProcessDesigner: reading the units and the projects (WC-281)', () => {
   it('ends the skeleton when the first read fails', async () => {
     vi.spyOn(apiClient, 'getWorkflows').mockRejectedValue(new ClientError('timeout'));
     render(ProcessDesigner);
+    expect(within(screen.getByTestId('units-list')).getByTestId('skeleton')).toBeInTheDocument();
 
     expect(await screen.findByText('The workflow units could not be loaded.')).toBeInTheDocument();
     expect(screen.queryByTestId('skeleton')).toBeNull();
