@@ -4,6 +4,7 @@ import path from 'node:path';
 import { tick } from 'svelte';
 import ProcessDesigner from './ProcessDesigner.svelte';
 import { apiClient } from '../api/client';
+import { ClientError } from '../api/errors';
 import type { ProjectExplorer, WorkflowUnit, WorkflowValidationResult } from '../api/client';
 import { currentLocale, messagesStore } from '../i18n';
 import { loadMessages } from '../../test/catalogue-fixture';
@@ -575,6 +576,32 @@ async function editOneLine(): Promise<void> {
 }
 
 describe('ProcessDesigner: placing names its target and its effect (WR2-249, WR2-251, WR2-259)', () => {
+  it.each([
+    ['the reason the runtime names', 'the branch is protected', 'the branch is protected'],
+    ['the sentence of an act without a reason', undefined, 'Action failed'],
+  ])('says a landing that failed as failed, with %s', async (_case, reason, said) => {
+    vi.spyOn(apiClient, 'placeWorkflowUnit').mockResolvedValue({
+      unit: 'phase-6-finalize',
+      target: 'machine',
+      status: 'failed',
+      steps: ['written'],
+      reason,
+    });
+    render(ProcessDesigner);
+    await opened();
+    await editOneLine();
+    const draft = (screen.getByTestId('workflow-text') as HTMLTextAreaElement).value;
+    await openPlace();
+    await fireEvent.click(screen.getByTestId('place-compare'));
+    await fireEvent.click(await screen.findByTestId('place-confirm'));
+
+    const failed = await screen.findByTestId('designer-place-failed');
+    expect(failed).toHaveTextContent('The landing failed: ' + said);
+    expect(failed).toHaveTextContent('The unit is not in force.');
+    expect(screen.queryByTestId('designer-place-done')).toBeNull();
+    expect(screen.getByTestId('workflow-text')).toHaveValue(draft);
+  });
+
   it('says under a project that it writes the team’s file, and which copy is in force at the chosen target now', async () => {
     const inProject: WorkflowUnit = {
       ...finalize,
@@ -863,7 +890,7 @@ describe('ProcessDesigner: removing says what follows and that it happened (WR2-
 
     const line = await screen.findByTestId('designer-notice');
     expect(line).toHaveTextContent("Removed: this machine's copy of my-recipe.");
-    expect(line).toHaveAttribute('role', 'status');
+    expect(line.closest('[role="status"]')).not.toBeNull();
     expect(screen.getByTestId('workflow-text')).toHaveValue('');
     expect(screen.getByTestId('designer-unit')).toHaveTextContent('—');
     expect(screen.queryByTestId('unit-row-my-recipe')).toBeNull();
@@ -1302,5 +1329,441 @@ describe('ProcessDesigner: what the review of deliverables 5 and 6 found', () =>
     await fireEvent.click(await screen.findByTestId('confirm-dialog-confirm'));
     await waitFor(() => expect(screen.getByTestId('designer-unit')).toHaveTextContent('epic'));
     expect(screen.getByTestId('designer-file-name')).toHaveTextContent('No file chosen');
+  });
+});
+
+/**
+ * Types one text into the editor at a place, as a key press does: the value changes, the caret
+ * stands behind what was typed, and the input event fires.
+ *
+ * @param typed what is typed
+ * @param before the text of the editor the caret stands before
+ */
+async function typeBefore(typed: string, before: string): Promise<HTMLTextAreaElement> {
+  const editor = screen.getByTestId('workflow-text') as HTMLTextAreaElement;
+  editor.focus();
+  const at = editor.value.indexOf(before);
+  editor.value = `${editor.value.slice(0, at)}${typed}${editor.value.slice(at)}`;
+  editor.setSelectionRange(at + typed.length, at + typed.length);
+  await fireEvent.input(editor);
+  return editor;
+}
+
+describe('ProcessDesigner: the first change of a text (WC-038, WC-196)', () => {
+  const signedText = finalizeText.replace('---\nstate', 'signature: sha256:abc\n---\nstate');
+
+  it('keeps the caret behind the first typed character when the stamp changes the lines above it', async () => {
+    render(ProcessDesigner);
+    await opened();
+
+    const editor = await typeBefore('X', 'finalize.archive-plan');
+
+    await waitFor(() => expect(editor.value).toContain('modified: '));
+    expect(editor.value.slice(0, editor.selectionStart).endsWith('done -> X')).toBe(true);
+    expect(editor.selectionEnd).toBe(editor.selectionStart);
+    // The line shown is the caret's: two lines more than before the stamp.
+    expect(screen.getByText('11 / 12')).toBeInTheDocument();
+  });
+
+  it('stamps the text and drops the signature when a block is the first change', async () => {
+    vi.spyOn(apiClient, 'getWorkflows').mockResolvedValue([
+      { ...finalize, levels: [{ ...finalize.levels[0], text: signedText }] },
+    ]);
+    vi.spyOn(apiClient, 'getWorkflowCatalogue').mockResolvedValue({
+      scope: 'machine',
+      runtime_version: '0.9.0',
+      digest: 'sha256:cat',
+      blocks: [
+        {
+          kind: 'keyword',
+          name: 'state',
+          summary: 'A state.',
+          template: 'state new\n',
+          parameters: [],
+          constraints: [],
+          outcomes: [],
+          used_in: [],
+          compiled_only: false,
+        },
+      ],
+    });
+    render(ProcessDesigner);
+    const editor = screen.getByTestId('workflow-text') as HTMLTextAreaElement;
+    await waitFor(() => expect(editor).toHaveValue(signedText));
+    const at = signedText.indexOf('state finalize.review');
+    editor.setSelectionRange(at, at);
+
+    await fireEvent.click(screen.getByTestId('block-insert-state'));
+
+    expect(editor.value).not.toContain('signature:');
+    expect(editor.value).toContain(`modified: ${new Date().toISOString().slice(0, 10)}`);
+    expect(editor.value).toContain('release: 0.9.0');
+    expect(screen.getByText(/The signature was removed/)).toBeInTheDocument();
+    expect(editor.value).toContain('---\nstate new\nstate finalize.review');
+    await waitFor(() =>
+      expect(editor.value.slice(0, editor.selectionStart).endsWith('---\nstate new\n')).toBe(true),
+    );
+  });
+});
+
+describe('ProcessDesigner: what a placing is compared with (WC-040, WC-041)', () => {
+  const changedText = finalizeText.replace('name: Finalize', 'name: Changed elsewhere');
+  const changed: WorkflowUnit = {
+    ...finalize,
+    levels: [{ level: 'machine', text: changedText, revision: 5, digest: 'sha256:pf6-m5' }],
+  };
+  /** The finalize unit as a project with a copy of its own serves it. */
+  const ownCopy: WorkflowUnit = {
+    ...finalize,
+    level_in_force: 'project',
+    levels: [
+      { level: 'project', text: finalizeText, revision: 1, digest: 'sha256:pf6-p1' },
+      ...finalize.levels,
+    ],
+  };
+
+  it('compares with the unit as it now is after a conflict, and places against its digest', async () => {
+    const list = vi.spyOn(apiClient, 'getWorkflows').mockResolvedValue(units);
+    const place = vi
+      .spyOn(apiClient, 'placeWorkflowUnit')
+      .mockRejectedValueOnce(new Error('conflict'));
+    render(ProcessDesigner);
+    await opened();
+    await editOneLine();
+    await openPlace();
+    await fireEvent.click(screen.getByTestId('place-compare'));
+    await screen.findByTestId('place-confirm');
+    list.mockResolvedValue([changed, recipe, epic]);
+    await fireEvent.click(screen.getByTestId('place-confirm'));
+
+    expect(await screen.findByTestId('designer-conflict-diff')).toHaveTextContent(
+      'name: Changed elsewhere',
+    );
+    await fireEvent.click(screen.getByTestId('place-compare-again'));
+    await fireEvent.click(await screen.findByTestId('place-confirm'));
+
+    await screen.findByTestId('designer-place-done');
+    expect(place.mock.calls.map(([, , request]) => request.digest)).toEqual([
+      finalize.levels[0].digest,
+      'sha256:pf6-m5',
+    ]);
+  });
+
+  it('claims no difference where the unit cannot be read again after a conflict, and compares on Try again', async () => {
+    const list = vi.spyOn(apiClient, 'getWorkflows').mockResolvedValue(units);
+    const place = vi
+      .spyOn(apiClient, 'placeWorkflowUnit')
+      .mockRejectedValueOnce(new Error('conflict'));
+    render(ProcessDesigner);
+    await opened();
+    await editOneLine();
+    await openPlace();
+    await fireEvent.click(screen.getByTestId('place-compare'));
+    await screen.findByTestId('place-confirm');
+    list.mockRejectedValue(new ClientError('network_offline'));
+    await fireEvent.click(screen.getByTestId('place-confirm'));
+
+    expect(await screen.findByTestId('designer-place-failed')).toHaveTextContent(
+      /^The comparison failed: .*Nothing was placed\.$/,
+    );
+    expect(screen.queryByTestId('designer-conflict-diff')).toBeNull();
+
+    list.mockResolvedValue([changed, recipe, epic]);
+    await fireEvent.click(screen.getByTestId('place-retry'));
+    expect(await screen.findByTestId('designer-diff')).toHaveTextContent('name: Changed elsewhere');
+    expect(place).toHaveBeenCalledTimes(1);
+  });
+
+  /** Opens the confirmation of a changed text for this machine. */
+  async function confirmForMachine(): Promise<void> {
+    await opened();
+    await editOneLine();
+    await openPlace();
+    await fireEvent.click(screen.getByTestId('place-compare'));
+    await screen.findByTestId('designer-diff');
+  }
+
+  it.each([
+    {
+      which: 'one keeps its own',
+      own: ['api-sheriff'],
+      en: 'In force in pm-mcp-clients; API-Sheriff keeps its own copy.',
+      de: 'Gilt in pm-mcp-clients; API-Sheriff behält seine eigene Kopie.',
+    },
+    {
+      which: 'every one keeps its own',
+      own: ['pm-mcp-clients', 'api-sheriff'],
+      en: 'In force in no project: pm-mcp-clients, API-Sheriff keep their own copy.',
+      de: 'Gilt in keinem Projekt: pm-mcp-clients, API-Sheriff behalten ihre eigene Kopie.',
+    },
+  ])(
+    'names the projects this machine’s copy comes into force in, and those that keep theirs ($which)',
+    async ({ own, en, de }) => {
+      vi.spyOn(apiClient, 'getWorkflows').mockImplementation(async (project) =>
+        project && own.includes(project) ? [ownCopy] : units,
+      );
+      render(ProcessDesigner);
+      await confirmForMachine();
+
+      const line = await screen.findByTestId('place-projects');
+      expect(line.textContent?.trim()).toBe(en);
+      currentLocale.set('de');
+      messagesStore.set(loadMessages('de'));
+      await waitFor(() => expect(line.textContent?.trim()).toBe(de));
+    },
+  );
+
+  it('says nothing about copies while the projects’ units are read', async () => {
+    let answer: (value: WorkflowUnit[]) => void = () => {};
+    vi.spyOn(apiClient, 'getWorkflows').mockImplementation((project) =>
+      project === 'api-sheriff'
+        ? new Promise<WorkflowUnit[]>((resolve) => {
+            answer = resolve;
+          })
+        : Promise.resolve(units),
+    );
+    render(ProcessDesigner);
+    await confirmForMachine();
+
+    expect(screen.queryByTestId('place-projects')).toBeNull();
+    answer([ownCopy]);
+    expect(await screen.findByTestId('place-projects')).toHaveTextContent(
+      'API-Sheriff keeps its own copy.',
+    );
+  });
+
+  it('claims nothing about a project whose units cannot be read, and says which one it is', async () => {
+    vi.spyOn(apiClient, 'getWorkflows').mockImplementation(async (project) => {
+      if (project === 'api-sheriff') throw new ClientError('timeout');
+      return units;
+    });
+    render(ProcessDesigner);
+    await confirmForMachine();
+
+    expect((await screen.findByTestId('place-projects')).textContent?.trim()).toBe(
+      'In force in pm-mcp-clients.',
+    );
+    expect(screen.getByTestId('place-projects-unread')).toHaveTextContent(
+      'Not known for API-Sheriff: the units there could not be read.',
+    );
+  });
+
+  it('drops the projects read for an earlier comparison', async () => {
+    const answers: Array<(value: WorkflowUnit[]) => void> = [];
+    vi.spyOn(apiClient, 'getWorkflows').mockImplementation((project) =>
+      project === 'api-sheriff'
+        ? new Promise<WorkflowUnit[]>((resolve) => {
+            answers.push(resolve);
+          })
+        : Promise.resolve(units),
+    );
+    render(ProcessDesigner);
+    await confirmForMachine();
+    await fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await fireEvent.click(screen.getByTestId('place-button'));
+    await fireEvent.click(await screen.findByTestId('place-compare'));
+    await screen.findByTestId('designer-diff');
+    await waitFor(() => expect(answers).toHaveLength(2));
+
+    answers[1](units);
+    await screen.findByTestId('place-projects');
+    answers[0]([ownCopy]);
+    for (let turn = 0; turn < 5; turn += 1) await tick();
+
+    expect(screen.getByTestId('place-projects').textContent?.trim()).toBe(
+      'In force in pm-mcp-clients, API-Sheriff.',
+    );
+  });
+
+  it('says in the confirmation for a project when plans take the unit over, and nothing of it for this machine', async () => {
+    const adoption =
+      'New plans have it once it has landed; running plans adopt it at their next sync with the base only where their rule allows.';
+    render(ProcessDesigner);
+    await confirmForMachine();
+    expect(screen.getByTestId('place-dialog')).not.toHaveTextContent(adoption);
+    await fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    await fireEvent.click(screen.getByTestId('place-button'));
+    await screen.findByTestId('place-targets');
+    await chooseTarget(/API-Sheriff/);
+    await fireEvent.click(screen.getByTestId('place-compare'));
+    await screen.findByTestId('designer-diff');
+    expect(screen.getByTestId('place-dialog')).toHaveTextContent(adoption);
+  });
+
+  it.each([
+    { target: 'api-sheriff', radio: /API-Sheriff/, status: 'written', uncommitted: true },
+    { target: 'api-sheriff', radio: /API-Sheriff/, status: 'landed', uncommitted: false },
+    { target: 'machine', radio: /On this machine/, status: 'written', uncommitted: false },
+  ])(
+    'says with the result whether the file stays uncommitted in the checkout ($target, $status)',
+    async ({ target, radio, status, uncommitted }) => {
+      vi.spyOn(apiClient, 'placeWorkflowUnit').mockResolvedValue({
+        unit: 'phase-6-finalize',
+        target,
+        status,
+        steps: ['written'],
+        digest: 'sha256:placed',
+      });
+      render(ProcessDesigner);
+      await opened();
+      await editOneLine();
+      await openPlace();
+      await chooseTarget(radio);
+      await fireEvent.click(screen.getByTestId('place-compare'));
+      await fireEvent.click(await screen.findByTestId('place-confirm'));
+      await screen.findByTestId('designer-place-done');
+
+      const line = screen.queryByText(
+        "The project's landing hands changes back: it stays uncommitted in your checkout until you commit it.",
+      );
+      expect(line !== null).toBe(uncommitted);
+    },
+  );
+});
+
+describe('ProcessDesigner: reading the units and the projects (WC-281)', () => {
+  it('draws a skeleton in place of the units and the structure until the first read settles', async () => {
+    let answer: (value: WorkflowUnit[]) => void = () => {};
+    vi.spyOn(apiClient, 'getWorkflows').mockReturnValue(
+      new Promise<WorkflowUnit[]>((resolve) => {
+        answer = resolve;
+      }),
+    );
+    render(ProcessDesigner);
+    await tick();
+
+    const list = screen.getByTestId('units-list');
+    expect(within(list).getByRole('status', { name: 'Loading workflow units' })).toHaveClass(
+      'skeleton',
+    );
+    expect(screen.queryByTestId('unit-group-recipe')).toBeNull();
+    expect(screen.queryByTestId('structure-empty')).toBeNull();
+
+    answer(units);
+    await opened();
+    expect(screen.queryByTestId('skeleton')).toBeNull();
+    expect(screen.getByTestId('unit-group-recipe')).toBeInTheDocument();
+  });
+
+  it('ends the skeleton when the first read fails', async () => {
+    vi.spyOn(apiClient, 'getWorkflows').mockRejectedValue(new ClientError('timeout'));
+    render(ProcessDesigner);
+
+    expect(await screen.findByText('The workflow units could not be loaded.')).toBeInTheDocument();
+    expect(screen.queryByTestId('skeleton')).toBeNull();
+  });
+
+  const unread =
+    'The enrolled projects could not be read: the choice of the scope may be incomplete.';
+
+  it('says that the projects could not be read', async () => {
+    vi.spyOn(apiClient, 'getProjectExplorer').mockRejectedValue(new ClientError('timeout'));
+    render(ProcessDesigner);
+    await opened();
+
+    expect(screen.getByTestId('designer-projects-unread')).toHaveTextContent(unread);
+  });
+
+  it('keeps the projects it knows when a later read of them fails, until one succeeds', async () => {
+    const explorer = vi.spyOn(apiClient, 'getProjectExplorer');
+    render(ProcessDesigner);
+    await opened();
+    expect(screen.queryByTestId('designer-projects-unread')).toBeNull();
+
+    explorer.mockRejectedValue(new ClientError('timeout'));
+    await editOneLine();
+    await openPlace();
+    await fireEvent.click(screen.getByTestId('place-compare'));
+    await fireEvent.click(await screen.findByTestId('place-confirm'));
+
+    expect(await screen.findByTestId('designer-projects-unread')).toHaveTextContent(unread);
+    const select = screen.getByTestId('project-select');
+    expect(within(select).getByRole('option', { name: 'API-Sheriff' })).toBeInTheDocument();
+
+    explorer.mockResolvedValue(explorerOf(['pm-mcp-clients']));
+    await fireEvent.click(
+      within(screen.getByTestId('place-dialog')).getByRole('button', { name: 'Close' }),
+    );
+    await fireEvent.change(select, { target: { value: 'pm-mcp-clients' } });
+    await waitFor(() => expect(screen.queryByTestId('designer-projects-unread')).toBeNull());
+  });
+});
+
+describe('ProcessDesigner: what is announced, named and drawn (WC-204, WC-205, WC-209, WC-280)', () => {
+  it('announces the placing in a region of the dialogue that stands before it', async () => {
+    let answer: (value: Awaited<ReturnType<typeof apiClient.placeWorkflowUnit>>) => void = () => {};
+    vi.spyOn(apiClient, 'placeWorkflowUnit').mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    render(ProcessDesigner);
+    await opened();
+    await editOneLine();
+    await openPlace();
+    const region = within(screen.getByTestId('place-dialog')).getByRole('status');
+    expect(region.textContent?.trim()).toBe('');
+
+    await fireEvent.click(screen.getByTestId('place-compare'));
+    await fireEvent.click(await screen.findByTestId('place-confirm'));
+    expect(region).toHaveTextContent('The unit is written to the chosen target');
+
+    answer({
+      unit: 'phase-6-finalize',
+      target: 'machine',
+      status: 'landed',
+      steps: ['written'],
+      digest: 'sha256:placed',
+    });
+    await waitFor(() => expect(region).toHaveTextContent('Placed on this machine: Finalize'));
+    expect(region.isConnected).toBe(true);
+  });
+
+  it('announces the notes of the page in one region that stands before them', async () => {
+    render(ProcessDesigner);
+    const region = screen.getByTestId('designer-status');
+    expect(region).toHaveAttribute('role', 'status');
+    expect(region.textContent?.trim()).toBe('');
+    await opened();
+    await editOneLine();
+    await openPlace();
+    await fireEvent.click(screen.getByTestId('place-compare'));
+    await fireEvent.click(await screen.findByTestId('place-confirm'));
+    await screen.findByTestId('designer-place-done');
+    await fireEvent.click(
+      within(screen.getByTestId('place-dialog')).getByRole('button', { name: 'Close' }),
+    );
+
+    await waitFor(() => expect(region).toHaveTextContent('Placed on this machine: Finalize'));
+  });
+
+  it('puts the scope select back when the operator stays with the draft', async () => {
+    render(ProcessDesigner);
+    await opened();
+    await editOneLine();
+    const select = screen.getByTestId('project-select');
+    await fireEvent.change(select, { target: { value: 'api-sheriff' } });
+
+    await fireEvent.click(await screen.findByRole('button', { name: 'Stay' }));
+
+    await waitFor(() => expect(select).toHaveValue(''));
+  });
+
+  it('gives every group of the structure pane a name', async () => {
+    render(ProcessDesigner);
+    await opened();
+    await screen.findByTestId('rail-node-finalize.review');
+
+    for (const group of within(screen.getByTestId('structure-pane')).getAllByRole('group')) {
+      expect(group).toHaveAccessibleName();
+    }
+  });
+
+  it('takes its weights from the scale and leaves the ring of a unit to the app', () => {
+    for (const sheet of [designerSheet, bandSheet, paletteSheet]) {
+      expect(sheet).not.toMatch(/font-weight:\s*\d/);
+    }
+    expect(designerSheet).not.toContain(':global(.designer__unit-open):focus-visible');
   });
 });

@@ -360,4 +360,37 @@ describe('FlowRail', () => {
     expect(onOpenNode).toHaveBeenCalledTimes(1);
     expect(onOpenNode.mock.calls[0][0].id).toBe('execute');
   });
+
+  it('opens the first unit a node calls with O, and leaves a modified O to the switch (WC-195)', async () => {
+    const user = userEvent.setup();
+    const onOpenCall = vi.fn();
+    render(FlowRail, {
+      props: {
+        nodes: [
+          {
+            id: 'finalize.review',
+            label: 'finalize.review',
+            calls: [
+              { name: 'epic', iconId: 'unit.epic' },
+              { name: 'git.commit_and_push', iconId: 'unit.git' },
+            ],
+            selectTestid: 'select-review',
+          },
+          { id: 'finalize.done', label: 'finalize.done', selectTestid: 'select-done' },
+        ],
+        label: 'The flow of Finalize',
+        onSelect: vi.fn(),
+        onOpenCall,
+      },
+    });
+
+    screen.getByTestId('select-done').focus();
+    await user.keyboard('o');
+    screen.getByTestId('select-review').focus();
+    await user.keyboard('{Alt>}o{/Alt}');
+    expect(onOpenCall).not.toHaveBeenCalled();
+
+    await user.keyboard('o');
+    expect(onOpenCall).toHaveBeenCalledExactlyOnceWith('epic');
+  });
 });

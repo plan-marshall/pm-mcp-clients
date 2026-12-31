@@ -256,17 +256,27 @@ export function serialiseUnit(unit: ParsedUnit): string {
 }
 
 /**
- * Replaces a scalar field's line and drops the continuation lines it no longer owns.
+ * @param block lines of the frontmatter
+ * @param key a field's wire key
+ * @returns the index of the field's line, or -1 where the block has none
+ */
+function scalarLine(block: string[], key: string): number {
+  return block.findIndex((line) => {
+    const colon = line.indexOf(':');
+    return colon > 0 && line.slice(0, colon).trim() === key;
+  });
+}
+
+/**
+ * Replaces a scalar field's line. An indented line below it is not part of the value the panel
+ * read, so it stays in the text: whether it may stand there is a finding of the validation.
  *
  * @param block the frontmatter body, without delimiters
  * @param key the field's wire key
  * @param value its new value
  */
 function writeScalar(block: string[], key: string, value: string): void {
-  const index = block.findIndex((line) => {
-    const colon = line.indexOf(':');
-    return colon > 0 && line.slice(0, colon).trim() === key;
-  });
+  const index = scalarLine(block, key);
   if (index === -1) {
     if (value.length > 0) block.push(`${key}: ${value}`);
     return;
@@ -275,16 +285,7 @@ function writeScalar(block: string[], key: string, value: string): void {
     block.splice(index, 1);
     return;
   }
-  const [firstLine, ...continuation] = value.split('\n');
-  block[index] = firstLine.length > 0 ? `${key}: ${firstLine}` : `${key}:`;
-  let cursor = index + 1;
-  while (cursor < block.length && isContinuation(block[cursor])) {
-    block.splice(cursor, 1);
-  }
-  for (const line of continuation) {
-    block.splice(cursor, 0, `  ${line}`);
-    cursor++;
-  }
+  block[index] = value.length > 0 ? `${key}: ${value}` : `${key}:`;
 }
 
 /**
@@ -343,6 +344,8 @@ function writeInterface(block: string[], fields: FrontmatterFields): void {
  */
 function writeFields(block: string[], fields: FrontmatterFields, before: FrontmatterFields): void {
   for (const [field, key] of SCALAR_FIELDS) {
+    // An unchanged field keeps its line as it stands; a required one without a line is added.
+    if (fields[field] === before[field] && scalarLine(block, key) >= 0) continue;
     writeScalar(block, key, fields[field]);
   }
   const interfaceChanged =
@@ -404,4 +407,32 @@ export function touchFrontmatter(text: string, modified: string, release: string
     fields.release = release;
     fields.signature = '';
   });
+}
+
+/**
+ * Finds the caret's place again after the frontmatter was stamped. Below the frontmatter the caret
+ * keeps its distance to the end of the text; inside it, its line and its column, one line further
+ * up where the signature's line above it was dropped.
+ *
+ * @param before the text before the stamp
+ * @param after the text after the stamp
+ * @param offset the caret's offset in the text before the stamp
+ * @returns the caret's offset in the text after the stamp
+ */
+export function caretAfterStamp(before: string, after: string, offset: number): number {
+  const unit = parseUnit(before);
+  const toEnd = before.length - offset;
+  if (toEnd <= unit.body.join('\n').length) return Math.max(0, after.length - toEnd);
+
+  const above = before.slice(0, offset).split('\n');
+  let line = above.length - 1;
+  let column = above[line].length;
+  if (unit.fields.signature && !parseUnit(after).fields.signature) {
+    const signatureLine = 1 + unit.preface.length + scalarLine(unit.rawBlock ?? [], 'signature');
+    if (line === signatureLine) column = 0;
+    else if (line > signatureLine) line -= 1;
+  }
+  const lines = after.split('\n');
+  const start = lines.slice(0, line).reduce((length, text) => length + text.length + 1, 0);
+  return start + Math.min(column, (lines[line] ?? '').length);
 }

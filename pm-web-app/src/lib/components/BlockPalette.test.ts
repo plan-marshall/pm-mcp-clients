@@ -232,4 +232,42 @@ describe('BlockPalette component', () => {
     await user.keyboard('{ArrowUp}');
     expect(state).toHaveFocus();
   });
+
+  it('leaves every group as it was when a list is left with ArrowLeft during a search (WC-194)', async () => {
+    render(BlockPalette, { props: { catalogue } });
+    const search = screen.getByTestId('blocks-search');
+    await fireEvent.input(search, { target: { value: 'commit' } });
+
+    await fireEvent.keyDown(screen.getByTestId('block-select-git.commit_and_push'), {
+      key: 'ArrowLeft',
+    });
+    await waitFor(() =>
+      expect(screen.getByTestId('block-group-toggle-sub_workflow')).toHaveFocus(),
+    );
+    await fireEvent.input(search, { target: { value: '' } });
+
+    expect(screen.getByTestId('block-group-sub_workflow')).toHaveAttribute('data-expanded', 'true');
+  });
+
+  it('offers no toggle of a group while the search decides which are open (WC-194)', async () => {
+    render(BlockPalette, { props: { catalogue } });
+    const search = screen.getByTestId('blocks-search');
+    const toggle = screen.getByTestId('block-group-toggle-sub_workflow');
+    expect(toggle).not.toHaveAttribute('aria-disabled');
+
+    await fireEvent.input(search, { target: { value: 'commit' } });
+    expect(toggle).toHaveAttribute('aria-disabled', 'true');
+    await fireEvent.click(toggle);
+    await fireEvent.input(search, { target: { value: '' } });
+
+    expect(toggle).not.toHaveAttribute('aria-disabled');
+    expect(screen.getByTestId('block-group-sub_workflow')).toHaveAttribute('data-expanded', 'true');
+  });
+
+  it('lists a parameter that the catalogue names twice twice', () => {
+    const repeated = { ...commitBlock, parameters: ['mode enum', 'mode enum'] };
+    render(BlockPalette, { props: { catalogue, selected: repeated } });
+
+    expect(within(screen.getByTestId('block-detail')).getAllByText('mode enum')).toHaveLength(2);
+  });
 });

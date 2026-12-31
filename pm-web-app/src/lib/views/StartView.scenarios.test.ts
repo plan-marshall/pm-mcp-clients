@@ -1279,7 +1279,7 @@ describe('start-recipe: parameters, the derived id and its run', () => {
     expect(act).toHaveBeenCalledWith('ent-3f9a2c41', 'choose:code-review', {});
 
     const depth = await screen.findByTestId('parameter-depth');
-    expect(screen.getByTestId('proposed-depth')).toHaveTextContent('proposed');
+    expect(depth).toHaveAccessibleDescription('proposed');
     await fireEvent.change(depth, { target: { value: 'deep' } });
     await fireEvent.click(screen.getByTestId('recipe-continue'));
 

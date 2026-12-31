@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  caretAfterStamp,
   editFrontmatter,
   parseUnit,
   serialiseUnit,
@@ -146,5 +147,48 @@ describe('frontmatter', () => {
 
     expect(parseUnit(edited).fields.icon).toBe('workflow.default');
     expect(edited).toContain('icon: workflow.default');
+  });
+
+  it('keeps an indented line below a field, changed or not (WC-047)', () => {
+    const wrapped = unit
+      .replace(
+        'description: Settles the plan.',
+        'description: Settles the plan.\n  and lands its change',
+      )
+      .replace('modified: 2026-10-14', 'modified: 2026-10-14\n  # set by hand');
+
+    const touched = touchFrontmatter(wrapped, '2026-10-21', '0.10.0');
+
+    expect(touched).toContain('description: Settles the plan.\n  and lands its change\n');
+    expect(touched).toContain('modified: 2026-10-21\n  # set by hand\n');
+  });
+
+  describe('where the caret stands after the stamp (WC-038)', () => {
+    const stamped = touchFrontmatter(unit, '2026-10-21', '0.10.0');
+    /** Maps the caret before a mark of the text and returns what follows it after the stamp. */
+    function behindCaret(mark: string, offset = 0): string {
+      const caret = caretAfterStamp(unit, stamped, unit.indexOf(mark) + offset);
+      return stamped.slice(caret).split('\n', 1)[0];
+    }
+
+    it.each([
+      { place: 'in the body', mark: 'finalize.review', behind: 'finalize.review' },
+      { place: 'above the changed lines', mark: 'Finalize\n', behind: 'Finalize' },
+      { place: 'on a changed line', mark: '2026-10-14', behind: '2026-10-21' },
+      { place: 'below the dropped signature', mark: 'custom: kept', behind: 'custom: kept' },
+      { place: 'on the dropped signature', mark: 'sha256:abc', behind: 'custom: kept' },
+    ])('$place', ({ mark, behind }) => {
+      expect(behindCaret(mark)).toBe(behind);
+    });
+
+    it('keeps the end of the text at the end', () => {
+      expect(caretAfterStamp(unit, stamped, unit.length)).toBe(stamped.length);
+    });
+
+    it('stays inside a line that became shorter', () => {
+      const shorter = touchFrontmatter(unit, '2026', '1');
+      const caret = caretAfterStamp(unit, shorter, unit.indexOf('2026-10-14') + 10);
+      expect(shorter.slice(0, caret).endsWith('modified: 2026')).toBe(true);
+    });
   });
 });

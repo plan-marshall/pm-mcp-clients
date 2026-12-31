@@ -30,6 +30,7 @@
   import Dialog from '../components/Dialog.svelte';
   import ConfirmDialog from '../components/ConfirmDialog.svelte';
   import Field from '../components/Field.svelte';
+  import Skeleton from '../components/Skeleton.svelte';
   import SelectField, { type SelectOption } from '../components/SelectField.svelte';
   import TextField from '../components/TextField.svelte';
   import TextArea from '../components/TextArea.svelte';
@@ -39,6 +40,7 @@
     type BuildingBlock,
     type ProcessNode,
     type ProcessTree,
+    type ProjectExplorer,
     type WorkflowCatalogue,
     type WorkflowStructure,
     type WorkflowUnit,
@@ -64,6 +66,7 @@
   import { stripControlSequences } from '../utils/outputSafety';
   import { displayPruneReason } from '../display';
   import {
+    caretAfterStamp,
     editFrontmatter,
     parseUnit,
     touchFrontmatter,
@@ -103,25 +106,31 @@
     copied?: boolean;
   }
 
+  /** The names of the enrolled projects by what a placing on this machine means for each. */
+  interface PlaceReach {
+    /** Those without a copy of their own, in which the machine's copy comes into force. */
+    projects: string[];
+    /** Those that keep their own copy. */
+    kept: string[];
+    /** Those whose units could not be read. */
+    unread: string[];
+  }
+
   type IntakeMode = 'installed' | 'upload' | 'paste' | 'template';
   type PlaceStage = 'idle' | 'target' | 'diff' | 'progress' | 'failed' | 'conflict' | 'done';
 
   let projectId = $state<string | null>(null);
-  /** The project value bound to the project SelectField. */
-  let projectSelectValue = $state('');
-
-  $effect(() => {
-    projectSelectValue = projectId ?? '';
-  });
+  /** The project value bound to the project SelectField: the open one, or the choice just made. */
+  let projectSelectValue = $derived(projectId ?? '');
 
   /** The project the open units were loaded for, to restore on a cancelled change. */
   let loadedProjectId = $state<string | null>(null);
   /** Whether the loaded scope has committed a read, so its units and editor are real. */
   let scopeCommitted = false;
-  let projects = $state<Array<{ project_id: string; display_name: string }>>([]);
-  let units = $state<WorkflowUnit[]>([]);
-  let catalogue = $state<WorkflowCatalogue | null>(null);
-  let selectedBlock = $state<BuildingBlock | null>(null);
+  let projects = $state.raw<Array<{ project_id: string; display_name: string }>>([]);
+  let units = $state.raw<WorkflowUnit[]>([]);
+  let catalogue = $state.raw<WorkflowCatalogue | null>(null);
+  let selectedBlock = $state.raw<BuildingBlock | null>(null);
 
   const intakeOptions = $derived<SegmentedControlOption[]>([
     { id: 'installed', label: $t('designer.input.installed') },
@@ -148,10 +157,10 @@
   let text = $state('');
   let digest = $state<string | null>(null);
 
-  let result = $state<WorkflowValidationResult | null>(null);
+  let result = $state.raw<WorkflowValidationResult | null>(null);
   /** The latest validation answer (explicit or quiet) whose findings mark the gutter and the flow. */
-  let marksResult = $state<WorkflowValidationResult | null>(null);
-  let structure = $state<WorkflowStructure | null>(null);
+  let marksResult = $state.raw<WorkflowValidationResult | null>(null);
+  let structure = $state.raw<WorkflowStructure | null>(null);
   /** The line from which the text does not parse, while the structure keeps its last parse. */
   let structureStaleLine = $state<number | null>(null);
   /** Whether the read of the structure failed, so the empty pane says that instead of waiting. */
@@ -176,6 +185,14 @@
   let previewOpen = $state(false);
   /** Whether the explorer answered, so "no project is enrolled" is known and never guessed. */
   let projectsKnown = $state(false);
+  /** Whether the latest read of the projects failed, so the choice of the scope may be incomplete. */
+  let projectsUnread = $state(false);
+  /** How many loads of a scope run. */
+  let loadsRunning = $state(0);
+  /** Whether the units of a scope were read once. */
+  let unitsRead = $state(false);
+  /** Whether the first read still runs: nothing is known yet, so a skeleton stands in its place. */
+  let isFirstRead = $derived(!unitsRead && loadsRunning > 0);
   /** The project whose composed process the band shows while the unit is checked at machine scope. */
   let previewProject = $state<string | null>(null);
   /** The composed process of the chosen project, as the runtime composed it for that project. */
@@ -323,13 +340,13 @@
   let placeTargetProject = $state<string | null>(null);
   /** The wire level the difference is against, or empty where the target has no such unit at all. */
   let placeAgainstLevel = $state('');
-  let placeDiff = $state<LineDiff | null>(null);
+  let placeDiff = $state.raw<LineDiff | null>(null);
   /** The digest of the unit at the chosen level, which the placing replaces. */
   let placeDigest = $state<string | null>(null);
   /** Whether the target level holds a unit at the header's name, which the placing replaces. */
   let placeReplaces = $state(false);
-  let conflictDiff = $state<LineDiff | null>(null);
-  let landingSteps = $state<string[]>([]);
+  let conflictDiff = $state.raw<LineDiff | null>(null);
+  let landingSteps = $state.raw<string[]>([]);
   let landingError = $state('');
   /** Whether the failure left the placement's outcome unknown, so no claim about the unit is made. */
   let placeOutcomeUnknown = $state(false);
@@ -371,6 +388,10 @@
   let placeNowToken = 0;
   /** The comparison the open dialogue belongs to; a dismissal retires the answer in flight. */
   let placeCompareToken = 0;
+  /** Where a unit of this machine comes into force, or null while the projects are not read. */
+  let placeReach = $state.raw<PlaceReach | null>(null);
+  /** Whether the placed file stays uncommitted in the project's checkout. */
+  let placedUncommitted = $state(false);
   /** The target the shown difference was computed for; the placing uses that one. */
   let placeComparedTarget = $state<string | null>(null);
   /** The file the placing writes, as it was asked for: the text can change behind the dialogue. */
@@ -728,7 +749,6 @@
         projectAdoptionToken += 1;
         loadGeneration += 1;
         projectId = appliedRouteProjectId;
-        projectSelectValue = appliedRouteProjectId ?? '';
       });
     }
     if (returnedToAppliedProject && untrack(() => !scopeCommitted)) {
@@ -781,7 +801,6 @@
       mediaQuery.addEventListener('change', onMediaChange);
     }
     processView = initialFlowView(isPhone);
-    window.addEventListener('beforeunload', onBeforeUnload);
     void loadAll().then((loaded) => {
       // A restored draft names its own project; the route follows what the editor shows, so a
       // reload does not land on the project the draft overrode.
@@ -794,7 +813,6 @@
 
   onDestroy(() => {
     mediaQuery?.removeEventListener('change', onMediaChange);
-    window.removeEventListener('beforeunload', onBeforeUnload);
     cancelQuietValidation();
     // A read or placement that returns after the view closed owns no address, editor or draft.
     destroyed = true;
@@ -931,13 +949,25 @@
     if (generation !== loadGeneration || requestedProject !== projectId) return false;
     units = Array.isArray(unitList) ? unitList : [];
     catalogue = catalogueData;
-    projects = (projectData?.all_projects ?? []).map((project) => ({
+    unitsRead = true;
+    takeProjects(projectData);
+    selectedBlock = null;
+    return true;
+  }
+
+  /**
+   * Takes the enrolled projects of a read; a failed one keeps those that are known.
+   *
+   * @param explorer the explorer's answer, or null where its read failed
+   */
+  function takeProjects(explorer: ProjectExplorer | null): void {
+    projectsUnread = explorer === null;
+    if (!explorer) return;
+    projects = explorer.all_projects.map((project) => ({
       project_id: project.project_id,
       display_name: project.display_name,
     }));
-    projectsKnown = projectData !== null;
-    selectedBlock = null;
-    return true;
+    projectsKnown = true;
   }
 
   /** Refreshes the open scope's data without touching the editor's draft or selection. */
@@ -971,7 +1001,7 @@
     const previousCatalogue = catalogue;
     const previousProjects = projects;
     const previousSelectedBlock = selectedBlock;
-    if (scopeOverride === undefined) projectSelectValue = projectId ?? '';
+    loadsRunning += 1;
     try {
       const current = await fetchAllData(requestedProject, generation);
       if (!current) return false;
@@ -1045,6 +1075,8 @@
       notice = $t('designer.draft.restored_loading_failed');
       noticeNeutral = false;
       return false;
+    } finally {
+      loadsRunning -= 1;
     }
   }
 
@@ -1196,7 +1228,6 @@
     loadGeneration += 1;
     if ((projectId ?? null) !== loadedProjectId) {
       projectId = loadedProjectId;
-      projectSelectValue = loadedProjectId ?? '';
     }
   }
 
@@ -1239,6 +1270,7 @@
     pendingRouteKey = null;
     projectAdoptionToken += 1;
     projectId = loadedProjectId;
+    // The declined choice stands in the select while the project never changed.
     projectSelectValue = loadedProjectId ?? '';
     appliedRouteProjectId = loadedProjectId;
     replaceDesignerRoute(loadedProjectId, appliedRouteUnitId, appliedRouteLevel, 'replace');
@@ -1268,7 +1300,6 @@
     const token = ++projectAdoptionToken;
     const previousProjectId = loadedProjectId;
     projectId = next;
-    projectSelectValue = next ?? '';
     if (await loadAll()) {
       if (token !== projectAdoptionToken) return;
       replaceDesignerProject(loadedProjectId);
@@ -1276,32 +1307,60 @@
     }
     if (token !== projectAdoptionToken) return;
     projectId = previousProjectId;
-    projectSelectValue = previousProjectId ?? '';
     loadedProjectId = previousProjectId;
     appliedRouteProjectId = previousProjectId;
     replaceDesignerRoute(previousProjectId, appliedRouteUnitId, appliedRouteLevel, 'replace');
   }
 
-  function onTextEdited(): void {
-    if (!touched) {
-      touched = true;
-      const parsed = parseUnit(text);
-      if (parsed.hasFrontmatter) {
-        const signature = parsed.fields.signature;
-        text = touchFrontmatter(
-          text,
-          new Date().toISOString().slice(0, 10),
-          catalogue?.runtime_version ?? '',
-        );
-        if (savedAuthor) {
-          text = editFrontmatter(text, (fields) => {
-            if (!fields.author || fields.author === 'plan-marshall') {
-              fields.author = savedAuthor;
-            }
-          });
+  /**
+   * Stamps the frontmatter on the first change of the text, by whatever act: the day, the release
+   * and the remembered author are set, and a signature that no longer covers the text is dropped.
+   */
+  function stampFirstChange(): void {
+    if (touched) return;
+    touched = true;
+    const parsed = parseUnit(text);
+    if (!parsed.hasFrontmatter) return;
+    text = touchFrontmatter(
+      text,
+      new Date().toISOString().slice(0, 10),
+      catalogue?.runtime_version ?? '',
+    );
+    if (savedAuthor) {
+      text = editFrontmatter(text, (fields) => {
+        if (!fields.author || fields.author === 'plan-marshall') {
+          fields.author = savedAuthor;
         }
-        if (signature) signatureDropped = true;
-      }
+      });
+    }
+    if (parsed.fields.signature) signatureDropped = true;
+  }
+
+  /**
+   * Puts the selection back after the client changed the text itself: writing the textarea's value
+   * moves its caret, so it is set once the value is written.
+   *
+   * @param start where the selection starts
+   * @param end where it ends
+   */
+  function restoreSelection(start: number, end: number): void {
+    const scrolledTo = textareaElement?.scrollTop ?? 0;
+    void tick().then(() => {
+      if (!textareaElement) return;
+      textareaElement.setSelectionRange(start, end);
+      textareaElement.scrollTop = scrolledTo;
+      updateCursorFromTextarea();
+    });
+  }
+
+  /** Takes a change typed into the text; the caret stays where it was typed. */
+  function onTextEdited(): void {
+    const typed = text;
+    const start = textareaElement?.selectionStart ?? typed.length;
+    const end = textareaElement?.selectionEnd ?? start;
+    stampFirstChange();
+    if (text !== typed) {
+      restoreSelection(caretAfterStamp(typed, text, start), caretAfterStamp(typed, text, end));
     }
     afterEdit();
   }
@@ -1350,15 +1409,15 @@
       const start = textareaElement.selectionStart ?? text.length;
       const end = textareaElement.selectionEnd ?? start;
       const insertion = block.template;
-      text = `${text.slice(0, start)}${insertion}${text.slice(end)}`;
-      const caret = start + insertion.length;
-      void tick().then(() => {
-        textareaElement?.setSelectionRange(caret, caret);
-      });
+      const inserted = `${text.slice(0, start)}${insertion}${text.slice(end)}`;
+      text = inserted;
+      stampFirstChange();
+      const caret = caretAfterStamp(inserted, text, start + insertion.length);
+      restoreSelection(caret, caret);
     } else {
       text = `${text}${block.template}`;
+      stampFirstChange();
     }
-    if (!touched) touched = true;
     afterEdit();
   }
 
@@ -2197,11 +2256,39 @@
 
   /**
    * @param target the project the units are read for, or null for this machine's scope
-   * @returns the units of the level the operator chose to place into
+   * @returns the units of that scope as they are now, also for the open one: the list on screen was
+   *   read earlier, and another device or a landing may have changed the unit since
    */
-  async function placementUnits(target: string | null = placeTargetProject): Promise<WorkflowUnit[]> {
-    if ((target ?? null) === (projectId ?? null)) return units;
+  function placementUnits(target: string | null): Promise<WorkflowUnit[]> {
     return apiClient.getWorkflows(target);
+  }
+
+  /**
+   * Reads in which enrolled projects this machine's copy of a unit comes into force: in every one
+   * without a copy of its own. Nothing is said before every project answered.
+   *
+   * @param unit the name the unit is placed under
+   * @param token the comparison the answer belongs to; a later one drops it
+   */
+  async function readPlaceReach(unit: string, token: number): Promise<void> {
+    const reach: PlaceReach = { projects: [], kept: [], unread: [] };
+    const asked = projects;
+    const reads = await Promise.allSettled(
+      asked.map((project) => apiClient.getWorkflows(project.project_id)),
+    );
+    if (token !== placeCompareToken) return;
+    reads.forEach((read, index) => {
+      const name = asked[index].display_name;
+      if (read.status === 'rejected') {
+        reach.unread.push(name);
+        return;
+      }
+      const ownCopy = read.value
+        .find((entry) => entry.name === unit)
+        ?.levels.some((entry) => entry.level === 'project');
+      (ownCopy ? reach.kept : reach.projects).push(name);
+    });
+    placeReach = reach;
   }
 
   /** The levels a unit is in force from, the first that has it: the design's own order. */
@@ -2219,7 +2306,7 @@
    */
   function baselineOf(
     targetUnits: WorkflowUnit[],
-    target: string | null = placeTargetProject,
+    target: string | null,
   ): {
     text: string;
     level: string;
@@ -2266,6 +2353,7 @@
     isComparing = true;
     landingError = '';
     placeDiff = null;
+    placeReach = null;
     placeOutcomeUnknown = false;
     try {
       const validated = await apiClient.validateWorkflow({
@@ -2326,6 +2414,7 @@
     if (token !== placeCompareToken) return;
     conflictDiff = null;
     placeStage = 'diff';
+    if (target === null && projects.length > 0) void readPlaceReach(submittedName, token);
   }
 
   /** Retries the step that failed: the comparison when no difference was shown, else placing. */
@@ -2396,7 +2485,14 @@
         conflictDiff = null;
         return;
       }
+      if (placed.status === 'failed') {
+        // The runtime answered, and its answer is a landing that ended before the unit was in force.
+        landingError = placed.reason || $t('system.action.failed');
+        placeStage = 'failed';
+        return;
+      }
       landingSteps = placed.steps ?? [];
+      placedUncommitted = submittedTarget !== null && placed.status === 'written';
       // The result names the unit's display name, author, and modification date from what was
       // placed: the placed text's frontmatter, where the runtime's answer names no author.
       const placedFields = parseUnit(submittedText).fields;
@@ -2450,7 +2546,7 @@
       }
       // The refusal `conflict` opens the card; every other failure reads its sentence.
       if (errorCodeOf(err) === 'conflict') {
-        await showConflict(session);
+        await showConflict(session, submittedTarget);
       } else {
         placeStage = 'failed';
         placeOutcomeUnknown =
@@ -2463,29 +2559,33 @@
   }
 
   /**
-   * Shows the unit as it now is against the draft, after a placing conflicted.
+   * Shows the unit as it now is against the draft, after a placing conflicted. Where it cannot be
+   * read no difference is claimed: the failed comparison is said, and the retry compares again.
    *
    * @param session the editor session that submitted the placing
+   * @param target the target that refused it
    */
-  async function showConflict(session: number): Promise<void> {
+  async function showConflict(session: number, target: string | null): Promise<void> {
+    let targetUnits: WorkflowUnit[] | null = null;
+    let reason = '';
     try {
-      const targetUnits = await placementUnits();
-      if (session !== editorSession) {
-        placeStage = 'idle';
-        return;
-      }
-      conflictDiff = diffLines(baselineOf(targetUnits).text, text);
-    } catch {
-      if (session !== editorSession) {
-        placeStage = 'idle';
-        return;
-      }
-      conflictDiff = diffLines('', text);
+      targetUnits = await placementUnits(target);
+    } catch (err: unknown) {
+      reason = actFailureReason(err, $t('system.action.failed'));
     }
     if (session !== editorSession) {
       placeStage = 'idle';
       return;
     }
+    if (!targetUnits) {
+      placeDiff = null;
+      placeDigest = null;
+      placeFailure = 'compare';
+      landingError = reason;
+      placeStage = 'failed';
+      return;
+    }
+    conflictDiff = diffLines(baselineOf(targetUnits, target).text, text);
     placeStage = 'conflict';
   }
 
@@ -2609,7 +2709,7 @@
     const session = editorSession;
     let unitList: WorkflowUnit[];
     let catalogueData: typeof catalogue;
-    let projectData: Awaited<ReturnType<typeof apiClient.getProjectExplorer>> | null;
+    let projectData: ProjectExplorer | null;
     try {
       [unitList, catalogueData, projectData] = await Promise.all([
         apiClient.getWorkflows(target),
@@ -2633,16 +2733,9 @@
     projectAdoptionToken += 1;
     units = Array.isArray(unitList) ? unitList : [];
     catalogue = catalogueData;
-    if (projectData) {
-      projects = projectData.all_projects.map((project) => ({
-        project_id: project.project_id,
-        display_name: project.display_name,
-      }));
-      projectsKnown = true;
-    }
+    takeProjects(projectData);
     selectedBlock = null;
     projectId = target;
-    projectSelectValue = target ?? '';
     loadedProjectId = target;
     appliedRouteProjectId = target;
     return true;
@@ -2723,7 +2816,7 @@
 
 {#snippet diffTable(rows: DiffRow[], testId: string)}
   <div class="designer__diff" data-testid={testId}>
-    {#each rows as row}
+    {#each rows as row, index (index)}
       <div
         class="diff-row diff-row--{row.kind}"
         role="group"
@@ -3112,7 +3205,7 @@
         bind:this={gutterElement}
         data-testid="designer-gutter"
       >
-        {#each lines as _, index}
+        {#each lines as _, index (index)}
           <Button
             look="bare"
             class="gutter-line {cursorLine === index + 1 ? 'gutter-line--active' : ''} {findingLines[
@@ -3155,11 +3248,7 @@
     aria-label={$t('designer.pane.structure')}
     data-testid="structure-pane"
   >
-    <div
-      class="designer__flow"
-      role="group"
-      data-testid="designer-flow"
-    >
+    <div class="designer__flow" data-testid="designer-flow">
       <div class="designer__flow-head">
         <h2 class="designer__structure-title">{$t('designer.pane.structure')}</h2>
         <SegmentedControl
@@ -3201,6 +3290,8 @@
             onActivate={(row) => openCalledUnit(row.label)}
           />
         {/if}
+      {:else if isFirstRead}
+        <Skeleton shape="row" rows={4} />
       {:else if structureStaleLine === null}
         <p class="designer__structure-empty" data-testid="structure-empty">
           {$t(structureUnread ? 'designer.structure.unread' : 'designer.structure.empty')}
@@ -3259,7 +3350,7 @@
   </div>
 {/snippet}
 
-<svelte:window onclick={onDrawerWindowClick} />
+<svelte:window onclick={onDrawerWindowClick} onbeforeunload={onBeforeUnload} />
 
 <div class="designer" data-testid="process-designer">
   <header class="designer__head">
@@ -3318,26 +3409,29 @@
     </div>
   </header>
 
-  {#if notice}
-    <p
-      class={noticeNeutral
-        ? 'designer__note designer__note--neutral'
-        : 'designer__notice'}
-      role={noticeNeutral ? 'status' : 'alert'}
-      data-testid="designer-notice">{notice}</p
-    >
-  {/if}
-  {#if placeMessage && placeStage === 'idle'}
-    <!-- While the dialogue shows the result, it stands there alone; the page keeps it afterwards. -->
-    <p class="designer__placed" role="status" data-testid="designer-placed">{placeMessage}</p>
-  {/if}
-  {#if signatureDropped}
-    <p class="designer__note" role="status">{$t('designer.frontmatter.signature_dropped')}</p>
+  <!-- The region stands before its texts, so a reader hears each one that is added to it. -->
+  <div class="designer__status" role="status" aria-atomic="false" data-testid="designer-status">
+    {#if notice && noticeNeutral}
+      <p class="designer__note designer__note--neutral" data-testid="designer-notice">{notice}</p>
+    {/if}
+    {#if projectsUnread}
+      <p class="designer__note" data-testid="designer-projects-unread">
+        {$t('designer.open.projects_unread')}
+      </p>
+    {/if}
+    {#if placeMessage && placeStage === 'idle'}
+      <!-- While the dialogue shows the result, it stands there alone; the page keeps it afterwards. -->
+      <p class="designer__placed" data-testid="designer-placed">{placeMessage}</p>
+    {/if}
+    {#if signatureDropped}
+      <p class="designer__note">{$t('designer.frontmatter.signature_dropped')}</p>
+    {/if}
+  </div>
+  {#if notice && !noticeNeutral}
+    <p class="designer__notice" role="alert" data-testid="designer-notice">{notice}</p>
   {/if}
   {#if isPhone}
-    <p class="designer__note" role="status" data-testid="designer-phone-note">
-      {$t('designer.phone.note')}
-    </p>
+    <p class="designer__note" data-testid="designer-phone-note">{$t('designer.phone.note')}</p>
   {/if}
 
   {#if !isPhone}
@@ -3411,7 +3505,10 @@
           data-testid="units-list"
           onkeydown={onUnitsKeydown}
         >
-            {#each unitGroups as group (group.group)}
+            {#if isFirstRead}
+              <Skeleton shape="row" rows={6} label={$t('designer.units.loading')} />
+            {/if}
+            {#each isFirstRead ? [] : unitGroups as group (group.group)}
               <section class="designer__unit-group" data-testid={`unit-group-${group.group}`}>
                 <h3 class="designer__unit-group-title">
                   {#if hasMessage(`designer.units.group.${group.group}`)}
@@ -3425,7 +3522,7 @@
                   <Button
                     variant="ghost"
                     class="designer__new-recipe"
-                    on:click={startNewRecipe}
+                    onclick={startNewRecipe}
                     data-testid="unit-new-recipe"
                   >
                     {$t('designer.open.new_recipe')}
@@ -3676,25 +3773,41 @@
       <p class="designer__note" data-testid="place-creates">{$t('designer.place.creates')}</p>
     {/if}
     {@render diffTable(placeDiff.rows, 'designer-diff')}
-    <p class="text-muted text-sm" data-testid="place-projects">
-      {$t('designer.confirm.projects', {
-        projects:
-          projects
-            .filter(
-              (project) => !placeTargetProject || project.project_id === placeTargetProject,
-            )
-            .map((project) => project.display_name)
-            .join(', ') || $t('designer.level.machine'),
-        // How many keep a copy of their own is not served; a count nobody knows is left out.
-        others: 0,
-      })}
-    </p>
+    {#if placeComparedTarget}
+      <p class="text-muted text-sm" data-testid="place-projects">
+        {$t('designer.confirm.projects', {
+          projects: displayNameFor(placeComparedTarget),
+          others: 0,
+          kept: '',
+        })}
+      </p>
+      {#if placeDiff.added > 0 || placeDiff.removed > 0}
+        <p class="text-muted text-sm" data-testid="place-adopt">{$t('designer.confirm.adopt')}</p>
+      {/if}
+    {:else if placeReach}
+      {#if placeReach.projects.length > 0 || placeReach.kept.length > 0}
+        <p class="text-muted text-sm" data-testid="place-projects">
+          {$t(
+            placeReach.projects.length > 0
+              ? 'designer.confirm.projects'
+              : 'designer.confirm.projects_none',
+            {
+              projects: placeReach.projects.join(', '),
+              others: placeReach.kept.length,
+              kept: placeReach.kept.join(', '),
+            },
+          )}
+        </p>
+      {/if}
+      {#if placeReach.unread.length > 0}
+        <p class="text-muted text-sm" data-testid="place-projects-unread">
+          {$t('designer.confirm.projects_unread', { projects: placeReach.unread.join(', ') })}
+        </p>
+      {/if}
+    {/if}
     {#if placeDiff.added === 0 && placeDiff.removed === 0}
       <p class="designer__note">{$t('designer.place.unchanged')}</p>
     {/if}
-  {:else if placeStage === 'progress'}
-    <!-- The landing's steps arrive with the result, which ends this stage. -->
-    <p class="text-muted text-sm">{$t('designer.place.starting')}</p>
   {:else if placeStage === 'failed' && placeFailure !== ''}
     <p class="designer__notice" role="alert" data-testid="designer-place-failed">
       {#if placeFailure === 'compare'}
@@ -3714,7 +3827,7 @@
     </div>
   {:else if placeStage === 'done'}
     <ul class="designer__landing" data-testid="designer-landing">
-      {#each landingSteps as step}
+      {#each landingSteps as step, index (index)}
         <li class="designer__landing-step">
           <span aria-hidden="true"><Icon name="state.check" size={16} /></span>
           {$t('designer.place.step', {
@@ -3725,8 +3838,20 @@
         </li>
       {/each}
     </ul>
-    <p class="designer__placed" data-testid="designer-place-done">{placeMessage}</p>
   {/if}
+
+  <!-- One region for every stage: it stands before the placing, so its result is announced. -->
+  <div class="designer__place-status" role="status" data-testid="place-status">
+    {#if placeStage === 'progress'}
+      <!-- The landing's steps arrive with the result, which ends this stage. -->
+      <p class="text-muted text-sm">{$t('designer.place.starting')}</p>
+    {:else if placeStage === 'done'}
+      <p class="designer__placed" data-testid="designer-place-done">{placeMessage}</p>
+      {#if placedUncommitted}
+        <p class="designer__note">{$t('designer.confirm.uncommitted')}</p>
+      {/if}
+    {/if}
+  </div>
 
   <svelte:fragment slot="footer">
     {#if placeStage === 'target'}
@@ -3766,7 +3891,12 @@
       </Button>
     {:else if placeStage === 'conflict' && conflictDiff}
       <Button variant="secondary" onclick={closePlace}>{$t('common.action.close')}</Button>
-      <Button variant="primary" onclick={compareForPlacement} data-testid="place-compare-again">
+      <Button
+        variant="primary"
+        loading={isComparing}
+        onclick={compareForPlacement}
+        data-testid="place-compare-again"
+      >
         {$t('designer.place.compare')}
       </Button>
     {:else if placeStage === 'done'}
@@ -3818,7 +3948,7 @@
 
   .designer__title {
     font-size: var(--text-lg);
-    font-weight: 700;
+    font-weight: var(--weight-semibold);
   }
 
   .designer__unit-icon {
@@ -3865,7 +3995,7 @@
 
   .designer__head-right :global(.field) {
     width: auto;
-    min-width: 180px;
+    min-width: 11.25rem;
   }
 
   .designer__notice {
@@ -3896,6 +4026,16 @@
     color: var(--color-text-secondary);
   }
 
+  .designer__status {
+    flex: 0 0 auto;
+  }
+
+  /* The empty region takes no gap of the dialogue's body; it is never hidden, or it would not be
+     announced when it gets its text. */
+  .designer__place-status:empty {
+    margin-block-start: calc(-1 * var(--space-3));
+  }
+
   .designer__intake {
     display: flex;
     flex-direction: column;
@@ -3907,7 +4047,7 @@
 
   .designer__intake-title {
     font-size: var(--text-sm);
-    font-weight: 700;
+    font-weight: var(--weight-semibold);
     margin: 0;
   }
 
@@ -3920,7 +4060,7 @@
 
   .intake-panel :global(.field) {
     flex: 1;
-    min-width: 240px;
+    min-width: 15rem;
   }
 
   .intake-file-name {
@@ -4014,7 +4154,7 @@
   .designer__units-title,
   .designer__pane-title {
     font-size: var(--text-sm);
-    font-weight: 700;
+    font-weight: var(--weight-semibold);
     letter-spacing: 0.05em;
     color: var(--color-text-secondary);
   }
@@ -4042,12 +4182,12 @@
     padding-block-end: var(--space-1);
     border-block-end: 1px solid var(--color-border);
     font-size: var(--text-xs);
-    font-weight: 700;
+    font-weight: var(--weight-semibold);
     color: var(--color-text-secondary);
   }
 
   .designer__unit-group-count {
-    font-weight: 500;
+    font-weight: var(--weight-medium);
     color: var(--color-text-muted);
   }
 
@@ -4113,11 +4253,6 @@
     content: '';
     position: absolute;
     inset: 0;
-  }
-
-  :global(.designer__unit-open):focus-visible {
-    outline: 2px solid var(--color-brand);
-    outline-offset: 2px;
   }
 
   /* The row's acts lie above the stretched target by their own positioned box. */
@@ -4213,7 +4348,7 @@
 
   :global(.gutter-line--active) {
     color: var(--color-text-primary);
-    font-weight: 700;
+    font-weight: var(--weight-semibold);
   }
 
   :global(.gutter-line--finding) {
@@ -4250,7 +4385,7 @@
 
   .designer__structure-title {
     font-size: var(--text-sm);
-    font-weight: 700;
+    font-weight: var(--weight-semibold);
     letter-spacing: 0.05em;
     color: var(--color-text-secondary);
     margin-bottom: var(--space-2);
@@ -4361,7 +4496,7 @@
   .frontmatter__finding {
     color: var(--color-danger);
     font-size: var(--text-xs);
-    font-weight: 600;
+    font-weight: var(--weight-semibold);
   }
 
   .frontmatter__written {
@@ -4400,7 +4535,7 @@
 
   .designer__preview-title {
     font-size: var(--text-sm);
-    font-weight: 700;
+    font-weight: var(--weight-semibold);
   }
 
   .designer__preview-left-out {
@@ -4411,7 +4546,7 @@
 
   .designer__preview-subtitle {
     font-size: var(--text-xs);
-    font-weight: 600;
+    font-weight: var(--weight-semibold);
     color: var(--color-text-secondary);
     margin: 0 0 var(--space-1) 0;
   }
@@ -4448,7 +4583,7 @@
 
   .diff-kind {
     color: var(--color-text-secondary);
-    font-weight: 700;
+    font-weight: var(--weight-semibold);
     text-align: center;
   }
 

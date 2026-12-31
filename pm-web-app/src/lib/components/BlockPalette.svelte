@@ -65,6 +65,8 @@
    * @param open whether the group was open
    */
   function toggleGroup(kind: BlockKind, open: boolean): void {
+    // While a search runs, its matches decide which groups are open.
+    if (query) return;
     closedGroups = { ...closedGroups, [kind]: open };
   }
 
@@ -210,11 +212,12 @@
                 type="button"
                 class="palette__group-toggle"
                 aria-expanded={group.open}
+                aria-disabled={query ? 'true' : undefined}
                 tabindex={group.open ? -1 : 0}
                 data-group-toggle={group.kind}
                 data-testid={`block-group-toggle-${group.kind}`}
-                on:click={() => toggleGroup(group.kind, group.open)}
-                on:keydown={(event) => onGroupToggleKeydown(event, group.kind, group.open)}
+                onclick={() => toggleGroup(group.kind, group.open)}
+                onkeydown={(event) => onGroupToggleKeydown(event, group.kind, group.open)}
               >
                 {groupLabel(group.kind)}
                 <span class="palette__count">{group.items.length}</span>
@@ -223,7 +226,7 @@
             {#if group.open}
               <ul
                 class="palette__list list-rows"
-                on:keydown={(event) => onListKeydown(event, group.kind, group.items)}
+                onkeydown={(event) => onListKeydown(event, group.kind, group.items)}
               >
                 {#each group.items as block (block.name)}
                   <li
@@ -234,8 +237,8 @@
                     <button
                       type="button"
                       class="palette__name"
-                      on:click={() => onSelect(block)}
-                      on:focus={() => (activeName = { ...activeName, [group.kind]: block.name })}
+                      onclick={() => onSelect(block)}
+                      onfocus={() => (activeName = { ...activeName, [group.kind]: block.name })}
                       aria-pressed={selected?.name === block.name ? 'true' : 'false'}
                       tabindex={group.active === block.name ? 0 : -1}
                       data-block-select={block.name}
@@ -246,7 +249,7 @@
                     <Button
                       variant="ghost"
                       tabindex="-1"
-                      on:click={() => onInsert(block)}
+                      onclick={() => onInsert(block)}
                       aria-label={$t('designer.blocks.insert_named', { block: block.name })}
                       data-dsl-token="true"
                       data-testid={`block-insert-${block.name}`}
@@ -270,7 +273,7 @@
       {#if selected.parameters.length > 0}
         <h4 class="palette__detail-heading">{$t('designer.blocks.detail.parameters')}</h4>
         <ul class="palette__detail-list">
-          {#each selected.parameters as parameter}
+          {#each selected.parameters as parameter, index (`${index}:${parameter}`)}
             <li>{parameter}</li>
           {/each}
         </ul>
@@ -278,7 +281,7 @@
       {#if selected.outcomes.length > 0}
         <h4 class="palette__detail-heading">{$t('designer.blocks.detail.outcomes')}</h4>
         <ul class="palette__detail-list">
-          {#each selected.outcomes as outcome}
+          {#each selected.outcomes as outcome, index (`${index}:${outcome}`)}
             <li>{outcome}</li>
           {/each}
         </ul>
@@ -286,7 +289,7 @@
       {#if selected.constraints.length > 0}
         <h4 class="palette__detail-heading">{$t('designer.blocks.detail.needs')}</h4>
         <ul class="palette__detail-list">
-          {#each selected.constraints as constraint}
+          {#each selected.constraints as constraint, index (`${index}:${constraint}`)}
             <li>{constraint}</li>
           {/each}
         </ul>
@@ -294,7 +297,7 @@
       {#if selected.used_in.length > 0}
         <h4 class="palette__detail-heading">{$t('designer.blocks.detail.used_in')}</h4>
         <ul class="palette__detail-list">
-          {#each selected.used_in as used}
+          {#each selected.used_in as used, index (`${index}:${used}`)}
             <li>{used}</li>
           {/each}
         </ul>
@@ -303,7 +306,7 @@
       <pre class="palette__template" data-testid="block-template">{selected.template}</pre>
       <Button
         variant="secondary"
-        on:click={() => onInsert(selected)}
+        onclick={() => onInsert(selected)}
         aria-label={$t('designer.blocks.insert_named', { block: selected.name })}
         data-dsl-token="true"
         data-testid="block-detail-insert"
@@ -333,7 +336,7 @@
 
   .palette__title {
     font-size: var(--text-sm);
-    font-weight: 700;
+    font-weight: var(--weight-semibold);
     letter-spacing: 0.05em;
     color: var(--color-text-secondary);
   }
@@ -372,7 +375,7 @@
 
   .palette__group-title {
     font-size: var(--text-xs);
-    font-weight: 700;
+    font-weight: var(--weight-semibold);
     color: var(--color-text-secondary);
     margin: 0 0 var(--space-1) 0;
   }
@@ -390,13 +393,17 @@
     cursor: pointer;
   }
 
+  .palette__group-toggle[aria-disabled='true'] {
+    cursor: default;
+  }
+
   .palette__group-toggle:focus-visible {
     outline: 2px solid transparent;
     box-shadow: var(--focus-ring);
   }
 
   .palette__count {
-    font-weight: 500;
+    font-weight: var(--weight-medium);
     color: var(--color-text-muted);
   }
 
@@ -446,7 +453,7 @@
 
   .palette__detail-title {
     font-size: var(--text-sm);
-    font-weight: 700;
+    font-weight: var(--weight-semibold);
     margin: 0;
   }
 
@@ -458,7 +465,7 @@
 
   .palette__detail-heading {
     font-size: var(--text-xs);
-    font-weight: 700;
+    font-weight: var(--weight-semibold);
     color: var(--color-text-secondary);
     margin: var(--space-1) 0 0 0;
   }
