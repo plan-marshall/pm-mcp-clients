@@ -161,7 +161,7 @@ class NeedsItemCommandsTest {
     }
 
     @ParameterizedTest(name = "{0} prints a registered verb")
-    @EnumSource(NeedsOperatorKind.class)
+    @EnumSource(value = NeedsOperatorKind.class, mode = EnumSource.Mode.EXCLUDE, names = "KIT_REFUSED")
     @DisplayName("every kind, in every place, prints a verb the operator registers")
     void everyKindPrintsARegisteredVerb(NeedsOperatorKind kind) {
         var planId = Generators.letterStrings(4, 12).next();
@@ -185,6 +185,17 @@ class NeedsItemCommandsTest {
                                 kind + " prints " + command + ", and " + verb + " is no registered verb");
             assertFalse(command.contains("hold"), kind + " prints a hold verb: " + command);
         }
+    }
+
+    @Test
+    @DisplayName("a refused kit item prints the command of the design, whose verb is not built yet")
+    void refusedKitItemPrintsTheVerbToCome() {
+        var command = OverviewFormatting.formatNeedsItemCommand(
+                            item(NeedsOperatorKind.KIT_REFUSED, null, null, null, null, "nothing"));
+
+        assertEquals("kit", command);
+        assertFalse(OperatorVerbs.registered().contains("kit"),
+                            "kit is registered now: take KIT_REFUSED back into everyKindPrintsARegisteredVerb");
     }
 
     @Test

@@ -958,7 +958,7 @@ public final class OverviewFormatting {
      * printed by {@code needs} and the act {@code !} runs in the overview are both this command, so
      * what the operator reads is what {@code !} runs; the list shortens a decision's address to its id
      * where that is unique, the command that is run never does. Every command it can give is a registered verb
-     * that resolves, and none of them joins a store of its own: the decision id comes from the
+     * that resolves, but {@code kit}, which the design names and no client has built yet; none of them joins a store of its own: the decision id comes from the
      * item's own link, which the runtime fills ({@code doc/design/shared/needs-and-find.adoc#terminal}).
      *
      * @param item the needs-operator item
