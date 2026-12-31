@@ -171,7 +171,7 @@ final class ReviewCommand implements Callable<Integer> {
  */
 @Command(name = "instruct", description = "Shapes one staged plan and shows the read-back.")
 @OperatorVerb
-final class InstructCommand implements Callable<Integer> {
+final class InstructCommand implements Callable<Integer>, ChecksItsLine {
 
     @Spec
     CommandSpec spec = CommandSpec.create();
@@ -205,30 +205,38 @@ final class InstructCommand implements Callable<Integer> {
 
     @Override
     public Integer call() throws IOException {
-        var locale = context.clientEnvironment().locale();
-        // What the line itself lacks is a usage error, whatever the machine and the runtime are in:
-        // it is refused before the operator is checked (01-commands.adoc#exit-codes).
-        if (instruction == null || instruction.isBlank()) {
-            throw Usage.refuse(spec, locale, "decomposition.instruct.instruction_required", Map.of());
-        }
-        var resolvedAction = parseAction(action);
-        if (resolvedAction == InstructAction.EDIT && (plan == null || plan.isBlank())) {
-            throw Usage.refuse(spec, locale, "decomposition.instruct.plan_required", Map.of());
-        }
+        refuseTheLine();
         context.gate().verify();
+        var locale = context.clientEnvironment().locale();
         var out = spec.commandLine().getOut();
         var projectId = DecompositionSupport.project(context, project, epicId);
         var before = projectId != null ? DecompositionSupport.load(context, projectId, epicId) : null;
         if (projectId == null || before == null) {
             return DecompositionSupport.notFound(spec.commandLine().getErr(), locale, epicId);
         }
-        var requested = new DecompositionInstructRequest(plan, instruction, resolvedAction);
+        var requested = new DecompositionInstructRequest(plan, Objects.requireNonNullElse(instruction, ""),
+                            parseAction(action));
         var after = DecompositionSupport.instruct(context, projectId, epicId, requested);
         DecompositionSupport.printReadBack(out, locale, before, after, plan);
         out.println(MessageCatalogue.format(locale, "decomposition.draft_only",
                             Map.of("epic", OutputSafety.stripControlSequences(epicId))));
         out.flush();
         return 0;
+    }
+
+    /**
+     * Refuses a line without the words, and an edit that names no plan: the line itself lacks them,
+     * whatever the machine and the runtime are in ({@code 01-commands.adoc#exit-codes}).
+     */
+    @Override
+    public void refuseTheLine() {
+        var locale = context.clientEnvironment().locale();
+        if (instruction == null || instruction.isBlank()) {
+            throw Usage.refuse(spec, locale, "decomposition.instruct.instruction_required", Map.of());
+        }
+        if (parseAction(action) == InstructAction.EDIT && (plan == null || plan.isBlank())) {
+            throw Usage.refuse(spec, locale, "decomposition.instruct.plan_required", Map.of());
+        }
     }
 
     private static InstructAction parseAction(@Nullable String value) {

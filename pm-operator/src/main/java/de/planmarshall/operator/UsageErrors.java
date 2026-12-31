@@ -38,7 +38,6 @@ final class UsageErrors {
     private static final String VERB = "verb";
     private static final String HINT = "hint";
     private static final String OPTION = "option";
-    /** How the parser's own sentence for an option without its value begins. */
     /** How the parser's own sentence for a required option that is absent begins. */
     private static final String MISSING_OPTION = "Missing required option";
     private static final List<Class<?>> WHOLE_NUMBERS = List.of(int.class, Integer.class, long.class, Long.class);

@@ -67,7 +67,7 @@ import picocli.CommandLine.Spec;
  */
 @Command(name = "status", description = "Shows the runtime status; never starts the runtime.")
 @ReadVerb
-final class StatusCommand implements Callable<Integer> {
+final class StatusCommand implements Callable<Integer>, ChecksItsLine {
 
     /** The option path the refusals of the ended read name. */
     private static final String ENDED_READ = "status --ended";
@@ -135,14 +135,22 @@ final class StatusCommand implements Callable<Integer> {
         this.context = context;
     }
 
+    /**
+     * Refuses {@code --watch} beside {@code --json}: a watch is a stream of frames, never one
+     * document, so the two cannot both be asked for: a usage error, printed as the error document.
+     */
     @Override
-    public Integer call() throws IOException {
-        var out = spec.commandLine().getOut();
+    public void refuseTheLine() {
         if (json && watch) {
-            // A watch is a stream of frames, never one document: the two cannot both be asked for.
             throw Usage.refuseDocument(spec, context.clientEnvironment().locale(), "operator.json.watch_conflict",
                                 Map.of());
         }
+    }
+
+    @Override
+    public Integer call() throws IOException {
+        var out = spec.commandLine().getOut();
+        refuseTheLine();
         var runtimeRecord = RuntimeRecord.read(context.paths().runtimeRecord());
         if (runtimeRecord.isEmpty() || !runtimeRecord.get().processAlive()) {
             return notRunning();
