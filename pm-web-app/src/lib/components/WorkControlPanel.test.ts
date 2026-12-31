@@ -503,15 +503,17 @@ describe('WorkControlPanel component', () => {
     await fireEvent.click(pause);
     await fireEvent.click(screen.getByTestId('pause-confirm'));
 
-    // While the request runs the opener is disabled: it cannot take the focus yet.
+    // While the request runs the dialogue stays open, showing the act is on its way, and the
+    // opener is disabled: it cannot take the focus yet.
     await waitFor(() => {
-      expect(screen.queryByTestId('control-dialog-pause')).not.toBeInTheDocument();
+      expect(screen.getByTestId('control-dialog-pause')).toBeInTheDocument();
     });
     expect(document.activeElement).not.toBe(pause);
 
     settle(running);
 
     await waitFor(() => {
+      expect(screen.queryByTestId('control-dialog-pause')).not.toBeInTheDocument();
       expect(document.activeElement).toBe(pause);
     });
   });

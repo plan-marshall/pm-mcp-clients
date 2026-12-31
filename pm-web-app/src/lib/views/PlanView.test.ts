@@ -312,6 +312,12 @@ describe('PlanView component', () => {
     expect(screen.getByTestId('plan-pr-chip')).toHaveTextContent('PR #214');
 
     expect(screen.getByTestId('plan-tokens')).toHaveTextContent(/412 k/);
+    // The tokens line is not mono as a whole: only its figure is, and the switch keeps the baseline.
+    expect(screen.getByTestId('plan-tokens')).not.toHaveClass('mono');
+    expect(screen.getByTestId('plan-tokens').querySelector('.tokens-value')).toHaveClass('mono');
+    expect(ruleOf(stylesheetOf(path.resolve(__dirname, 'PlanView.svelte')), '.plan-tokens')).toMatch(
+      /align-items:\s*baseline;/,
+    );
   });
 
   it('folds the tokens and the change line behind one disclosure in the phone head', async () => {
@@ -885,6 +891,7 @@ describe('PlanView component', () => {
     expect(banner).toHaveTextContent('The plan has ended: merged');
     expect(banner).toHaveTextContent(`ended ${endedAt}`);
     expect(banner).toHaveTextContent('Reason: the fallback held');
+    expect(screen.getByTestId('plan-tokens')).not.toHaveTextContent('tokens so far');
 
     expect(screen.getByTestId('completion-report-link')).toHaveTextContent('Completion report');
     expect(screen.getByTestId('completion-report-link')).toHaveAttribute(
@@ -1223,7 +1230,8 @@ describe('PlanView component', () => {
 
     const feed = await screen.findByTestId('activity-feed');
     expect(screen.getByTestId('task-title')).toHaveTextContent('TASK-002');
-    expect(feed).toHaveTextContent('No activity entries yet.');
+    expect(feed).toHaveTextContent('No activity recorded.');
+    expect(feed).not.toHaveTextContent('No activity entries yet.');
     expect(screen.queryAllByTestId('activity-entry')).toHaveLength(0);
     expect(screen.queryByTestId('task-no-activity')).not.toBeInTheDocument();
   });
@@ -1265,7 +1273,7 @@ describe('PlanView component', () => {
     await fireEvent.click(screen.getByTestId('task-TASK-002'));
 
     const empty = await screen.findByTestId('task-no-activity');
-    expect(empty).toHaveTextContent('No activity entries yet.');
+    expect(empty).toHaveTextContent('No activity recorded.');
     expect(screen.queryByTestId('plan-error')).not.toBeInTheDocument();
   });
 
@@ -3584,7 +3592,13 @@ describe('PlanView head on the object page (PLAN-55 D1)', () => {
     render(PlanView);
     await screen.findByTestId('plan-title');
 
-    expect(screen.getByTestId('plan-off-track')).toHaveTextContent('off track: repeating');
+    const banner = screen.getByTestId('plan-off-track');
+    expect(banner).toHaveTextContent('off track: repeating');
+    expect(banner).toHaveTextContent('TASK-003');
+    expect(screen.getByTestId('plan-off-track-task')).toHaveAttribute(
+      'href',
+      '/plans/fix-relay/tasks/TASK-003',
+    );
   });
 
   it('shows the queued revision line when the plan reports one', async () => {

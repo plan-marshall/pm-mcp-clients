@@ -1142,9 +1142,9 @@
 
       <div slot="tabs" class="epic-tabstrip">
         {#if resource}
-          <div class="epic-tokens mono" data-testid="epic-tokens">
+          <div class="epic-tokens" data-testid="epic-tokens">
             <span class="tokens-label">{$t('overview.epic.tokens')}:</span>
-            <span class="tokens-value">{totalLine(resource.tokens.total)}</span>
+            <span class="tokens-value mono">{totalLine(resource.tokens.total)}</span>
             {#if resource.tokens.total.not_measured_tasks > 0}
               <span class="tokens-unmeasured" data-testid="epic-tokens-unmeasured">
                 {unmeasuredLine(resource.tokens.total.not_measured_tasks)}

@@ -153,15 +153,15 @@ export const PLAN_ACTS: Record<string, ActSpec[]> = {
       ...PRIMARY,
     },
     {
-      id: 'chat',
-      labelKey: 'control.plan.chat',
-      advisoryKey: 'control.plan.chat.title',
-      ...SECONDARY,
-    },
-    {
       id: 'pause',
       labelKey: 'control.plan.pause',
       advisoryKey: 'control.plan.pause.title',
+      ...SECONDARY,
+    },
+    {
+      id: 'chat',
+      labelKey: 'control.plan.chat',
+      advisoryKey: 'control.plan.chat.title',
       ...SECONDARY,
     },
     {

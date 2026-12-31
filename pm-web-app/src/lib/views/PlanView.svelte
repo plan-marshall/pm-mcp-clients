@@ -610,17 +610,21 @@
    * The plan-level off-track signal: the first off-track task's, found in the tree the process
    * resource already carries (the task-level banner stays in the inspector).
    */
-  const planOffTrack = $derived<OffTrackInfo | null>(firstOffTrack(plan?.nodes ?? []));
+  const planOffTrack = $derived<{ taskId: string; offTrack: OffTrackInfo } | null>(
+    firstOffTrack(plan?.nodes ?? []),
+  );
 
   /**
    * @param nodes the process tree
-   * @returns the first off-track task signal at any depth, or `null`
+   * @returns the first off-track task and its signal at any depth, or `null`
    */
-  function firstOffTrack(nodes: ProcessNode[]): OffTrackInfo | null {
+  function firstOffTrack(
+    nodes: ProcessNode[],
+  ): { taskId: string; offTrack: OffTrackInfo } | null {
     for (const node of nodes) {
       const task = (node.leaf_tasks ?? []).find((entry) => entry.off_track);
       if (task?.off_track) {
-        return task.off_track;
+        return { taskId: task.task_id, offTrack: task.off_track };
       }
       const found = firstOffTrack(node.sub_nodes ?? []);
       if (found) {
@@ -2697,7 +2701,9 @@
           {#if taskAtLevel.tokens_so_far > 0}
             <span class="task-meta mono"
               >{formatTokens(taskAtLevel.tokens_so_far, false, $currentLocale)}
-              {$t('plan.view.tokens')}</span
+              {$t(
+                taskAtLevel.status !== 'running' ? 'plan.view.tokens_ended' : 'plan.view.tokens',
+              )}</span
             >
           {/if}
         {/if}
@@ -2742,7 +2748,13 @@
           <!-- Activity Entries -->
           <div class="activity-entries">
             {#if activityEntries.length === 0}
-              <div class="activity-empty text-muted">{$t('plan.activity.empty')}</div>
+              <div class="activity-empty text-muted"
+                >{$t(
+                  taskAtLevel && taskAtLevel.status !== 'running'
+                    ? 'plan.activity.empty_ended'
+                    : 'plan.activity.empty',
+                )}</div
+              >
             {:else}
               {#each activityEntries as row, index (row.index)}
                 {@const entry = row.entry}
@@ -2836,7 +2848,13 @@
           </div>
         {:else}
           <div class="no-task-selected text-muted" data-testid="task-no-activity">
-            <p>{$t('plan.activity.empty')}</p>
+            <p
+              >{$t(
+                taskAtLevel && taskAtLevel.status !== 'running'
+                  ? 'plan.activity.empty_ended'
+                  : 'plan.activity.empty',
+              )}</p
+            >
           </div>
         {/if}
       </section>
@@ -3016,8 +3034,19 @@
                 <span class="warning-icon"><Icon name="state.alert" size={16} /></span>
                 <span class="off-track-msg">
                   {$t('plan.view.off_track', {
-                    signal: displayState('signal', planOffTrack.signal, $t),
+                    signal: displayState('signal', planOffTrack.offTrack.signal, $t),
                   })}
+                  <Link
+                    href={formatAddress({
+                      route: 'task',
+                      planId,
+                      taskId: planOffTrack.taskId,
+                    }) ?? '#'}
+                    label={planOffTrack.taskId}
+                    advisory={$t('plan.view.select_task.title')}
+                    testid="plan-off-track-task"
+                    onactivate={() => selectTask(planOffTrack.taskId)}
+                  />
                 </span>
               </div>
             {/if}
@@ -3085,9 +3114,11 @@
               id="plan-head-details"
             >
               <!-- Tokens So Far -->
-              <div class="plan-tokens mono" data-testid="plan-tokens">
-                <span class="tokens-label">{$t('plan.view.tokens')}</span>
-                <span class="tokens-value"
+              <div class="plan-tokens" data-testid="plan-tokens">
+                <span class="tokens-label"
+                  >{$t(ended ? 'plan.view.tokens_ended' : 'plan.view.tokens')}</span
+                >
+                <span class="tokens-value mono"
                   >{formatTokensLine(plan.tokens_so_far, $currentLocale)}</span
                 >
                 {#if !plan.tokens_so_far.none_yet}
@@ -3441,6 +3472,7 @@
     font-size: var(--text-xs);
     color: var(--color-text-secondary);
     display: flex;
+    align-items: baseline;
     gap: var(--space-2);
   }
 

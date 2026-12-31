@@ -536,26 +536,29 @@
       (from instanceof HTMLElement ? from : null);
   }
 
-  function confirmPause(): void {
-    void closeDialog();
-    void handleAction('pause', { point: pausePoint });
+  async function confirmPause(): Promise<void> {
+    const accepted = await handleAction('pause', { point: pausePoint });
+    if (accepted) await closeDialog();
   }
 
-  function confirmEnd(): void {
+  async function confirmEnd(): Promise<void> {
     if (!endReason.trim()) return;
     const act = endAct();
-    void closeDialog();
-    void handleAction(act, { reason: endReason.trim(), close_pr: closePullRequest });
+    const accepted = await handleAction(act, {
+      reason: endReason.trim(),
+      close_pr: closePullRequest,
+    });
+    if (accepted) await closeDialog();
   }
 
-  function confirmOverScope(): void {
-    void closeDialog();
-    void handleAction('next', { over_scope: true });
+  async function confirmOverScope(): Promise<void> {
+    const accepted = await handleAction('next', { over_scope: true });
+    if (accepted) await closeDialog();
   }
 
-  function confirmOverlap(): void {
-    void closeDialog();
-    void handleAction('common_files', { count: overlapCount });
+  async function confirmOverlap(): Promise<void> {
+    const accepted = await handleAction('common_files', { count: overlapCount });
+    if (accepted) await closeDialog();
   }
 
   // A new subject starts from nothing; the panel is reused when Overview switches rows.
@@ -981,6 +984,13 @@
   data-testid="work-control"
   aria-label={hideBar ? undefined : $t('control.actions.title', { subject: subjectId })}
 >
+  {#if notice}
+    <p class="work-control__notice" data-testid="control-notice" role="status">{notice}</p>
+  {/if}
+  {#if failure}
+    <p class="work-control__failure" data-testid="control-failure" role="alert">{failure}</p>
+  {/if}
+
   {#if subjectKind === 'plan' && holds.length > 0 && !compact && !hideBar}
     <ul class="control-holds" data-testid="control-holds">
       {#each holds as hold (hold.hold_id)}
@@ -1036,13 +1046,6 @@
     {:else}
       <p class="control-actions__empty" data-testid="control-actions-empty">…</p>
     {/if}
-  {/if}
-
-  {#if notice}
-    <p class="work-control__notice" data-testid="control-notice" role="status">{notice}</p>
-  {/if}
-  {#if failure}
-    <p class="work-control__failure" data-testid="control-failure" role="alert">{failure}</p>
   {/if}
 
   <Dialog
@@ -1282,8 +1285,10 @@
         disabledReason={archiveReason}
         loading={busy}
         on:click={() => {
-          void closeDialog();
-          void handleAction('archive');
+          void (async () => {
+            const accepted = await handleAction('archive');
+            if (accepted) await closeDialog();
+          })();
         }}
       >
         {$t('control.archive.action')}
@@ -1430,8 +1435,10 @@
   }
 
   .work-control__notice {
-    background-color: var(--color-brand-subtle);
-    color: var(--color-brand);
+    padding: 0;
+    background-color: transparent;
+    color: var(--color-text-secondary);
+    border-radius: 0;
   }
 
   .work-control__failure {

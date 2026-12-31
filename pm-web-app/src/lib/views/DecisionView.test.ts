@@ -510,7 +510,7 @@ describe('DecisionView component', () => {
       const row = rowOf('dec-101');
       expect(row).toHaveTextContent('Select merge strategy');
       expect(row).toHaveTextContent('plan fix-relay');
-      expect(row).toHaveTextContent('refine · outline');
+      expect(row).toHaveTextContent('refine · asked by outline');
       expect(row).toHaveTextContent('pm-mcp-clients › fix-relay');
       expect(row).toHaveTextContent('blocks the plan · can be undone');
       expect(row).toHaveTextContent('waiting since');
@@ -873,7 +873,7 @@ describe('DecisionView component', () => {
 
       expect(within(detail).getByText('Select merge strategy')).toBeInTheDocument();
       expect(within(detail).getByText('plan fix-relay')).toBeInTheDocument();
-      expect(detail).toHaveTextContent('refine · outline');
+      expect(detail).toHaveTextContent('refine · asked by outline');
       expect(within(detail).getByTestId('decision-path')).toHaveTextContent(
         'pm-mcp-clients › fix-relay',
       );
