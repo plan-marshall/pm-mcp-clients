@@ -1077,7 +1077,7 @@ public final class PlanCommand implements Callable<Integer> {
 
     @Command(name = "add", description = "Starts a plan from its sources.")
     @OperatorVerb
-    static final class AddCommand implements Callable<Integer> {
+    static final class AddCommand implements Callable<Integer>, ChecksItsLine {
         @Spec
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
@@ -1123,7 +1123,13 @@ public final class PlanCommand implements Callable<Integer> {
         }
 
         @Override
+        public void refuseTheLine() {
+            StartDialogue.refuseContradiction(context, spec, copy && move, byOthers, documents);
+        }
+
+        @Override
         public Integer call() throws IOException {
+            refuseTheLine();
             context.gate().verify();
             var answers = new StartAnswers()
                                 .withProject(common.project)
@@ -1887,7 +1893,11 @@ public final class PlanCommand implements Callable<Integer> {
 
         @Override
         public Integer call() throws IOException {
-            if (remove == null && set != null && set.indexOf('=') < 0) {
+            if (set != null && remove != null) {
+                // The runtime takes one aspect per write against one revision: two would be no single change.
+                throw Usage.refuse(spec, context.locale(), "operator.plan.settings.set_or_remove", Map.of());
+            }
+            if (set != null && set.indexOf('=') < 0) {
                 // The line itself shows it: a usage error before the operator is checked or the plan read.
                 throw Usage.refuse(spec, context.clientEnvironment().locale(),
                                     "operator.plan.settings.value_required", Map.of());

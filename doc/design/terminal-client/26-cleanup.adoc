@@ -203,8 +203,8 @@ Keep them? [Enter]   1-3) change a duration   d) drop the project's own duration
 ----
 
 * The list is the operator wait `settings.cleanup-durations` of the machine settings (link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#UC-ONB-10[UC-ONB-10]), one duration per kind and the postponement; `settings.record` records them. The values of the machine are kept in `machine-config.json` (`cleanup`); a project's own in its operator file. A value below the minimum is refused on its line (`At least 7 days, or never.`), and the line asks again.
-* `config cleanup --plans 60 --yes` answers as one shell command; `--project` with `--reports`, `--unenrolled`, or `--remind` is refused, since they are the machine's only (`operator.cleanup.machine_only`).
-* *Changed meanwhile*: refused with `conflict` and shown with its current value, as every setting of `config` (xref:08-transcripts-later.adoc#t-documents[The Documents Mode]).
+* `config cleanup --plans 60 --yes` answers as one shell command; `--project` with `--reports`, `--unenrolled`, or `--remind` is refused, since they are the machine's only (`operator.cleanup.machine_only`), and so is a value that is no number of days, a blank one among them: wrong lines, exit code `2`.
+* *Changed meanwhile*: refused with `conflict` and shown with its current value, as every setting of `config` (xref:08-transcripts-later.adoc#t-documents[The Documents Mode]). `--yes` applies the run's durations once more without the question; a second conflict is the runtime's refusal, exit code `1`.
 * The same durations are line `16` of `config` (xref:08-transcripts-later.adoc#t-settings[The Machine Settings]) and line `9` of a project's ④ Own settings (xref:17-projects.adoc#onboarding[Onboarding a Project]).
 
 [#t-sweep]

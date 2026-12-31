@@ -144,7 +144,7 @@ public final class LessonSourceCommand implements Callable<Integer> {
 
     @Command(name = "check", description = "Verifies a lesson's premise against the repository.")
     @OperatorVerb
-    static final class CheckCommand implements Callable<Integer> {
+    static final class CheckCommand implements Callable<Integer>, ChecksItsLine {
 
         @Spec
         CommandSpec spec = CommandSpec.create();
@@ -163,12 +163,17 @@ public final class LessonSourceCommand implements Callable<Integer> {
         }
 
         @Override
+        public void refuseTheLine() {
+            if (lesson.isBlank()) {
+                throw Usage.refuse(spec, context.locale(), "lesson_source.action.lesson_required", Map.of());
+            }
+        }
+
+        @Override
         public Integer call() throws IOException {
+            refuseTheLine();
             var out = spec.commandLine().getOut();
             var locale = context.clientEnvironment().locale();
-            if (lesson.isBlank()) {
-                throw Usage.refuse(spec, locale, "lesson_source.action.lesson_required", Map.of());
-            }
             var projectId = projectOf(context, spec, projectOption);
             if (projectId == null) {
                 return 1;

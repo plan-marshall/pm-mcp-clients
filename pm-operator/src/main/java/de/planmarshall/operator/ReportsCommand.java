@@ -315,6 +315,11 @@ public final class ReportsCommand implements Callable<Integer> {
                 throw Usage.refuse(spec, context.clientEnvironment().locale(), "operator.reports.ids_required",
                                     Map.of());
             }
+            if (all && !reportIds.isEmpty()) {
+                // The ids would be passed over: every unread report is more than the line names.
+                throw Usage.refuse(spec, context.clientEnvironment().locale(), "operator.reports.ids_or_all",
+                                    Map.of());
+            }
             context.gate().verify();
             var out = spec.commandLine().getOut();
             return all ? readAll(out) : readByIds(out);

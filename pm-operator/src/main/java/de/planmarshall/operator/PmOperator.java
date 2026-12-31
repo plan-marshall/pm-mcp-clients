@@ -198,10 +198,29 @@ public final class PmOperator implements Callable<Integer> {
     }
 
     /**
+     * Refuses what the parser and then the verb itself ({@link ChecksItsLine}) refuse in a line whose
+     * project or plan is still open; the value the selector supplies is no gap
+     * ({@link ProjectSelector#asAnswered}).
+     *
+     * @return the usage exit code, with the error printed, or {@code null} for a line the parser takes
+     */
+    private static @Nullable Integer refuseWrongLine(OperatorContext context, PrintWriter err, String[] args) {
+        try {
+            var parsed = rootCommandLine(context, err, err).parseArgs(ProjectSelector.asAnswered(args));
+            if (parsed.asCommandLineList().getLast().getCommandSpec().userObject() instanceof ChecksItsLine verb) {
+                verb.refuseTheLine();
+            }
+            return null;
+        } catch (CommandLine.ParameterException refusal) {
+            return handleParameterException(refusal, context);
+        }
+    }
+
+    /**
      * The verb of an act checks the operator itself, but the selector in front of it already asks the
      * runtime, and may start it, or refuses the line for want of a terminal: a caller whose act is
-     * refused reaches neither (PM-SEC-3). A line that names two levels is refused here as well: no
-     * project and no plan is asked for that the verb would refuse.
+     * refused reaches neither (PM-SEC-3). A line the parser refuses and one that names two levels are
+     * refused here as well: no project and no plan is asked for that the verb would refuse.
      *
      * @return the exit code of the refusal, which is printed, or {@code null} when the selector may run
      */
@@ -209,13 +228,19 @@ public final class PmOperator implements Callable<Integer> {
         if (!ProjectSelector.takesOver(args)) {
             return null;
         }
+        var wrongLine = refuseWrongLine(context, err, args);
+        if (wrongLine != null) {
+            return wrongLine;
+        }
         var parsed = readLine(context, List.of(args));
-        if (!OperatorActs.isAct(parsed)) {
-            return ConfigCommand.refuseTwoLevels(context, err, parsed, args);
+        // The line is read first: two levels are a usage error whatever the machine is in.
+        var refused = ConfigCommand.refuseTwoLevels(context, err, parsed, args);
+        if (refused != null || !OperatorActs.isAct(parsed)) {
+            return refused;
         }
         try {
             context.gate().verify();
-            return ConfigCommand.refuseTwoLevels(context, err, parsed, args);
+            return null;
         } catch (OperatorSecurityException refusal) {
             return renderOperatorChecks(refusal, commandPath(parsed.asCommandLineList().getLast()), context, err,
                                 machineReadable(args));

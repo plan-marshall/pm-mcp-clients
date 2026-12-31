@@ -25,6 +25,7 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.jline.reader.EndOfFileException;
 import org.jline.reader.LineReader;
 import org.jline.reader.UserInterruptException;
@@ -74,7 +75,7 @@ import picocli.CommandLine.Spec;
  */
 @Command(name = "answer", description = "Answers an open question or decision.")
 @OperatorVerb
-public final class AnswerCommand implements Callable<Integer> {
+public final class AnswerCommand implements Callable<Integer>, ChecksItsLine {
 
     private static final String ACTION_KEY = "action";
     private static final String REASON_KEY = "reason";
@@ -139,6 +140,9 @@ public final class AnswerCommand implements Callable<Integer> {
     private static final List<String> WAIVER_ACTIONS = List.of(ACTION_WAIVE, ACTION_DECLINE, ACTION_LATER);
     /** The acts a decision offers besides its options: later and none fits. */
     private static final List<String> DECISION_ACTIONS = List.of(ACTION_ANSWER, ACTION_LATER, ACTION_WITHDRAW);
+    /** Every act {@code --action} takes: what a decision and a waiver request offer between them. */
+    static final List<String> ACTIONS = Stream.concat(DECISION_ACTIONS.stream(), WAIVER_ACTIONS.stream())
+                        .distinct().toList();
 
     private static final String API_V1_PLANS = "/api/v1/plans/";
     private static final String PATH_ANSWER = "/answer";
@@ -236,6 +240,7 @@ public final class AnswerCommand implements Callable<Integer> {
 
     @Override
     public Integer call() throws IOException {
+        refuseTheLine();
         context.gate().verify();
         var out = new SanitizingPrintWriter(spec.commandLine().getOut());
         var runtime = context.runtime(true);
@@ -252,6 +257,21 @@ public final class AnswerCommand implements Callable<Integer> {
                                 Map.of(ID_KEY, TerminalSanitizer.sanitizeLine(questionId))));
             err.flush();
             return 1;
+        }
+    }
+
+    /**
+     * Refuses a line that answers twice: an option beside own words, or either beside another act. The
+     * line itself shows it, so it is a usage error before the operator is checked and anything is read.
+     */
+    @Override
+    public void refuseTheLine() {
+        if (option != null && words != null) {
+            throw Usage.refuse(spec, context.locale(), "operator.decision.option_or_words", Map.of());
+        }
+        if ((option != null || words != null) && action != null && !ACTION_ANSWER.equals(action)) {
+            throw Usage.refuse(spec, context.locale(), "operator.decision.option_or_action",
+                                Map.of(ACTION_KEY, TerminalSanitizer.sanitizeLine(action)));
         }
     }
 
@@ -682,13 +702,6 @@ public final class AnswerCommand implements Callable<Integer> {
             return unreadable(out, locale);
         }
         var effectiveAction = namedAction(envelope);
-        if (option != null && words != null) {
-            return refused(MessageCatalogue.format(locale, "operator.decision.option_or_words", Map.of()));
-        }
-        if ((option != null || words != null) && notBlank(action) && !ACTION_ANSWER.equals(effectiveAction)) {
-            return refused(MessageCatalogue.format(locale, "operator.decision.option_or_action",
-                                Map.of(ACTION_KEY, TerminalSanitizer.sanitizeLine(effectiveAction))));
-        }
         if (!isOffered(envelope, effectiveAction)) {
             return notOffered(envelope, effectiveAction, locale);
         }
