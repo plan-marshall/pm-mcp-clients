@@ -644,7 +644,7 @@ class OnboardingScenarioTest {
                         client.send(HttpRequest.get("/api/v1/machine/settings").withHeader("Authorization", auth)).body(),
                         StandardCharsets.UTF_8));
                 var harnesses = before.consents().stream()
-                        .filter(consent -> consent.kind() == ConsentKind.SCAN_HARNESSES).findFirst().orElseThrow();
+                        .filter(consent -> consent.knownKind() == ConsentKind.SCAN_HARNESSES).findFirst().orElseThrow();
 
                 var res = client.send(HttpRequest.delete(
                         MachineApiPaths.consent(Objects.requireNonNull(harnesses.consentId())))

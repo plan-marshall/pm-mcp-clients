@@ -3645,7 +3645,7 @@
                 ]
               }
             ],
-            "consents": [
+            "project_consents": [
               {
                 "kind": "inspect_checkout",
                 "project": "pm-mcp-clients",

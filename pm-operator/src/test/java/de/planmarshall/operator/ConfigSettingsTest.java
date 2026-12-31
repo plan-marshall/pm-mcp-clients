@@ -12,6 +12,7 @@ package de.planmarshall.operator;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.cuioss.test.generator.Generators;
@@ -25,6 +26,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.jline.terminal.impl.DumbTerminal;
 
@@ -251,6 +253,126 @@ class ConfigSettingsTest {
                             () -> assertEquals(PmOperator.EXIT_FAILURE, code),
                             () -> assertTrue(err.toString().contains("No consent is remembered."), err.toString()),
                             () -> assertFalse(out.toString().contains("No consent is remembered"), out.toString()));
+    }
+
+    @Test
+    @DisplayName("a kind remembered for two projects is two entries: its name alone withdraws neither, the question which one is asked")
+    void asksWhichOfAKindRememberedForTwoProjects() throws Exception {
+        var first = Generators.letterStrings(4, 12).next();
+        var second = first + Generators.letterStrings(1, 4).next();
+        var withConsents = SETTINGS.replace("\"consents\":[", "\"consents\":[{\"consent_id\":\"con-first\",\"kind\":\"update_project_skill\","
+                            + "\"status\":\"remembered\",\"remember\":true,\"project\":\"" + first + "\"},"
+                            + "{\"consent_id\":\"con-second\",\"kind\":\"update_project_skill\",\"status\":\"remembered\",\"remember\":true,"
+                            + "\"project\":\"" + second + "\"},");
+        var withdrawals = new ArrayList<String>();
+        fixture.start((request, response) -> {
+            if ("DELETE".equals(request.method()) && request.target().startsWith("/api/v1/machine/consents/")) {
+                // A consent is withdrawn by the id of its record, in a route of its own.
+                withdrawals.add(request.target());
+                response.json(200, "{\"applied\":true,\"conflict\":false,\"revision\":5}");
+            } else if ("/api/v1/machine/settings".equals(request.target()) && "GET".equals(request.method())) {
+                response.json(200, withConsents);
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        var left = run(context("q\n"), "config", "consents", "--withdraw", "update_project_skill", "--yes");
+        var chosen = run(context("2\n"), "config", "consents", "--withdraw", "update_project_skill", "--yes");
+
+        assertAll(
+                            () -> assertEquals(StartPrompt.EXIT_NOT_FINISHED, left, out + err.toString()),
+                            () -> assertEquals(0, chosen, out + err.toString()),
+                            () -> assertEquals(List.of("/api/v1/machine/consents/con-second"), withdrawals));
+    }
+
+    @Test
+    @DisplayName("of two consents whose names differ in case only, the one named exactly is withdrawn, and a name that fits both is refused")
+    void withdrawsTheConsentNamedExactly() throws Exception {
+        var lower = "kind_of_" + Generators.letterStrings(4, 12).next().toLowerCase(Locale.ROOT);
+        var upper = lower.toUpperCase(Locale.ROOT);
+        var mixed = lower.substring(0, 1).toUpperCase(Locale.ROOT) + lower.substring(1);
+        var withConsents = SETTINGS.replace("\"consents\":[", "\"consents\":[{\"consent_id\":\"con-lower\",\"kind\":\"" + lower
+                            + "\",\"status\":\"remembered\",\"remember\":true},{\"consent_id\":\"con-upper\",\"kind\":\"" + upper
+                            + "\",\"status\":\"remembered\",\"remember\":true},");
+        var withdrawals = new ArrayList<String>();
+        fixture.start((request, response) -> {
+            if ("DELETE".equals(request.method()) && request.target().startsWith("/api/v1/machine/consents/")) {
+                // A consent is withdrawn by the id of its record, in a route of its own.
+                withdrawals.add(request.target());
+                response.json(200, "{\"applied\":true,\"conflict\":false,\"revision\":5}");
+            } else if ("/api/v1/machine/settings".equals(request.target()) && "GET".equals(request.method())) {
+                response.json(200, withConsents);
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        var exact = run(context(""), "config", "consents", "--withdraw", upper, "--yes");
+        var ambiguous = run(context(""), "config", "consents", "--withdraw", mixed, "--yes");
+
+        assertAll(
+                            () -> assertEquals(0, exact, err.toString()),
+                            () -> assertNotEquals(0, ambiguous, "a name that fits two consents withdraws neither"),
+                            () -> assertEquals(List.of("/api/v1/machine/consents/con-upper"), withdrawals));
+    }
+
+    @Test
+    @DisplayName("a consent of a kind this client does not know is listed by its wire name and can be withdrawn, beside a consent to updates of a project")
+    void listsAndWithdrawsAConsentOfAnUnknownKind() throws Exception {
+        var wireName = "kind_of_" + Generators.letterStrings(4, 12).next().toLowerCase(Locale.ROOT);
+        var project = Generators.letterStrings(4, 12).next();
+        var withConsents = SETTINGS.replace("\"consents\":[", "\"consents\":[{\"consent_id\":\"con-unknown\",\"kind\":\"" + wireName
+                            + "\",\"status\":\"remembered\",\"remember\":true,\"channel\":\"terminal\"},"
+                            + "{\"kind\":\"update_project_skill\",\"status\":\"remembered\",\"remember\":true,"
+                            + "\"project\":\"" + project + "\"},");
+        var withdrawals = new ArrayList<String>();
+        fixture.start((request, response) -> {
+            if ("DELETE".equals(request.method()) && request.target().startsWith("/api/v1/machine/consents/")) {
+                // A consent is withdrawn by the id of its record, in a route of its own.
+                withdrawals.add(request.target());
+                response.json(200, "{\"applied\":true,\"conflict\":false,\"revision\":5}");
+            } else if ("/api/v1/machine/settings".equals(request.target()) && "GET".equals(request.method())) {
+                response.json(200, withConsents);
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        var code = run(context(""), "config", "consents", "--withdraw", wireName, "--yes");
+
+        var text = out.toString();
+        assertAll(
+                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertTrue(text.contains("1) " + wireName + "    " + wireName), text),
+                            () -> assertTrue(text.contains("2) update the skills of " + project + " without asking"), text),
+                            () -> assertTrue(text.contains("3) look for harnesses"), text),
+                            () -> assertTrue(text.contains("Withdraw \"" + wireName + "\"?"), text),
+                            () -> assertFalse(text.contains("Asked again in"),
+                                                "no step of the terminal asks a kind it does not know: " + text),
+                            () -> assertTrue(text.contains("1 consent withdrawn"), text),
+                            () -> assertEquals(List.of("/api/v1/machine/consents/con-unknown"), withdrawals));
+    }
+
+    @Test
+    @DisplayName("a consent to update a project's skills that names no project is listed by its wire name, never with a placeholder")
+    void listsAConsentOfAProjectWithoutItsProjectByItsWireName() throws Exception {
+        var withConsent = SETTINGS.replace("\"consents\":[", "\"consents\":[{\"kind\":\"update_project_skill\","
+                            + "\"status\":\"remembered\",\"remember\":true},");
+        fixture.start((request, response) -> {
+            if ("/api/v1/machine/settings".equals(request.target()) && "GET".equals(request.method())) {
+                response.json(200, withConsent);
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        run(context(""), "config", "consents");
+
+        var text = out.toString();
+        assertAll(
+                            () -> assertTrue(text.contains("1) update_project_skill"), text),
+                            () -> assertFalse(text.contains("{project}"), text));
     }
 
     @Test

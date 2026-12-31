@@ -136,6 +136,7 @@ import de.planmarshall.api.json.JsonFormatException;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.onboarding.ConsentKind;
+import de.planmarshall.api.onboarding.ConsentRecord;
 import de.planmarshall.api.onboarding.DocumentsMode;
 import de.planmarshall.api.onboarding.MachineOnboardingState;
 import de.planmarshall.api.onboarding.MachineSettingsUpdateRequest;
@@ -729,6 +730,11 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private static final String CONSENT_PREFIX = "consent:";
     private static final String KEY_CONSENT_ID = "consent_id";
     private static final String PATH_CONSENTS_SLASH = MachineApiPaths.CONSENTS + "/";
+    /**
+     * The consents of projects a state remembers beside the machine's own ({@code facts.runtime.project_consents}):
+     * they are added to the list, which {@code facts.runtime.consents} replaces.
+     */
+    private static final String FIXTURE_PROJECT_CONSENTS = "project_consents";
     /** The word for a consent that was remembered, in a summary and in a settings change. */
     private static final String VALUE_REMEMBERED = "remembered";
     private static final String CREDENTIAL_PREFIX = "credential:";
@@ -2054,7 +2060,11 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             narrowed.forEach((project, methods) -> configRoutes.seedProjectValue(project,
                     SpeechRole.CONFIG_KEY_METHODS, methods));
         }
-        seedSpeechConsents();
+        var start = startRuntimeFixture();
+        if (start == null || !start.containsKey(FIXTURE_CONSENTS)) {
+            // A state that declares its remembered consents says all of them (initDefaultOnboarding).
+            seedSpeechConsents();
+        }
     }
 
     /**
@@ -5177,6 +5187,9 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         }
         for (var report : fixtureObjects(fixture, FIXTURE_REPORTS)) {
             readFixture(() -> ReportItem.fromMap(report), "facts.runtime.reports");
+        }
+        for (var consent : fixtureObjects(fixture, FIXTURE_CONSENTS)) {
+            readFixture(() -> ConsentRecord.fromMap(consent), "facts.runtime.consents");
         }
         for (var report : fixtureObjects(fixture, FIXTURE_COMPLETION_REPORTS)) {
             readFixture(() -> PlanCompletionReport.fromMap(report), PATH_COMPLETION_REPORTS);
@@ -11078,11 +11091,23 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             machineCleanupDurations.put(KEY_UNENROLLED_AFTER_DAYS, 30);
             machineCleanupDurations.put(KEY_REMIND_AFTER_DAYS, 3);
             machineRememberedConsents.clear();
-            machineRememberedConsents.add(rememberedConsent(ConsentKind.SCAN_HARNESSES.wireValue(),
-                    KEY_TERMINAL, "2026-10-12T09:00:00Z"));
-            machineRememberedConsents.add(rememberedConsent(ConsentKind.PROBE_HARNESS_LOGIN.wireValue(),
-                    "Firefox", "2026-10-12T09:12:00Z"));
-            for (var seeded : fixtureObjects(startRuntimeFixture(), FIXTURE_CONSENTS)) {
+            var fixture = startRuntimeFixture();
+            if (fixture != null && fixture.containsKey(FIXTURE_CONSENTS)) {
+                // A state that declares its remembered consents says all of them, also one of a kind
+                // this contract does not know, which the clients list by its wire name. Each gets the
+                // id its withdrawal is addressed to, where the fixture names none.
+                for (var declared : fixtureObjects(fixture, FIXTURE_CONSENTS)) {
+                    var consent = new LinkedHashMap<>(declared);
+                    consent.computeIfAbsent(KEY_CONSENT_ID, _ -> nextConsentId());
+                    machineRememberedConsents.add(consent);
+                }
+            } else {
+                machineRememberedConsents.add(rememberedConsent(ConsentKind.SCAN_HARNESSES.wireValue(),
+                        KEY_TERMINAL, "2026-10-12T09:00:00Z"));
+                machineRememberedConsents.add(rememberedConsent(ConsentKind.PROBE_HARNESS_LOGIN.wireValue(),
+                        "Firefox", "2026-10-12T09:12:00Z"));
+            }
+            for (var seeded : fixtureObjects(fixture, FIXTURE_PROJECT_CONSENTS)) {
                 machineRememberedConsents.add(seededConsent(seeded));
             }
             machineCredentials.clear();
@@ -11184,6 +11209,11 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         return true;
     }
 
+    /** @return an id no other remembered consent of this run carries */
+    private String nextConsentId() {
+        return "con-%06d".formatted(consentSequence.incrementAndGet());
+    }
+
     /**
      * @param kind      the kind's wire value
      * @param channel   the channel that gave the consent
@@ -11193,7 +11223,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      */
     private Map<String, Object> rememberedConsent(String kind, String channel, String grantedAt) {
         var map = new LinkedHashMap<String, Object>();
-        map.put(KEY_CONSENT_ID, "con-%06d".formatted(consentSequence.incrementAndGet()));
+        map.put(KEY_CONSENT_ID, nextConsentId());
         map.put("kind", kind);
         map.put(KEY_STATUS, VALUE_REMEMBERED);
         map.put("remember", true);
@@ -11203,7 +11233,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     }
 
     /**
-     * @param seeded a remembered consent as a scenario's fixture names it ({@code facts.runtime.consents}):
+     * @param seeded a remembered consent as a scenario's fixture names it ({@code facts.runtime.project_consents}):
      *               its kind, when and where it was given, and for a kind of a project the project and
      *               the number of scripts it covers
      * @return the record the settings serve for it
@@ -11211,7 +11241,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private Map<String, Object> seededConsent(Map<String, Object> seeded) {
         var kind = ConsentKind.fromWire(JsonTree.string(seeded, KEY_KIND));
         if (kind == null) {
-            throw new IllegalStateException("facts.runtime.consents names no consent kind: " + seeded.get(KEY_KIND));
+            throw new IllegalStateException("facts.runtime.project_consents names no consent kind: " + seeded.get(KEY_KIND));
         }
         var consent = rememberedConsent(kind.wireValue(),
                 Objects.requireNonNullElse(JsonTree.string(seeded, KEY_CHANNEL), KEY_TERMINAL),
@@ -12136,7 +12166,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             body.put(KEY_DOCUMENTS_MODE, machineDocumentsMode);
             body.put(KEY_CLEANUP_DURATIONS, machineCleanupDurations);
             body.put(KEY_PLAN_DEFAULTS, machinePlanDefaults);
-            body.put("consents", machineRememberedConsents);
+            body.put(FIXTURE_CONSENTS, machineRememberedConsents);
             body.put("credentials", machineCredentials);
             return body;
         }
@@ -13877,7 +13907,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             return true;
         }
         if (METHOD_POST.equals(method) && "/api/v1/operator/runtime/upgrade".equals(path)) {
-            handlePostUpgradeRuntime(request, response);
+            handlePostUpgradeRuntime(request, response, isWeb);
             return true;
         }
         if (METHOD_DELETE.equals(method) && "/api/v1/operator/runtime/upgrade".equals(path)) {
@@ -14338,8 +14368,16 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 "detail", OperatorText.ofKey(key).toMap());
     }
 
-    private void handlePostUpgradeRuntime(MockHttpRequest request, MockHttpResponse response) throws IOException {
+    /**
+     * Starts the operator's upgrade. A request that carries {@code remember: true} remembers the consent
+     * {@code install_release} with the channel of the request
+     * (runtime-lifecycle/01-startup-recovery-drain.adoc#unattended-upgrade); without it nothing is
+     * remembered.
+     */
+    private void handlePostUpgradeRuntime(MockHttpRequest request, MockHttpResponse response, boolean isWeb)
+            throws IOException {
         String targetVersion = RUNTIME_VERSION;
+        var remember = false;
         if (request.body().length > 0) {
             try {
                 var parsed = JsonTree.asObject(JsonTree.parse(request.body()));
@@ -14348,11 +14386,16 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                     if (v != null && !v.isBlank()) {
                         targetVersion = v;
                     }
+                    remember = Boolean.TRUE.equals(JsonTree.bool(parsed, "remember"));
                 }
             }
             catch (IOException _) {
                 // A body the parser refuses leaves the defaults in place.
             }
+        }
+        if (remember) {
+            // Before the system lock and never under it: the consents are the onboarding lock's.
+            rememberConsent(ConsentKind.INSTALL_RELEASE, null, consentChannel(isWeb));
         }
         synchronized (systemLock) {
             lifecycleState = RuntimeLifecycleState.UPGRADING;

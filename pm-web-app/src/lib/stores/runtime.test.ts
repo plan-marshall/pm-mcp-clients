@@ -4412,6 +4412,24 @@ describe('the shared stream and the counts', () => {
     expect(get(runtimeStore).openDecisionsCount).toBe(3);
   });
 
+  it('announces a report with the subject the client writes from its kind and values', async () => {
+    vi.spyOn(apiClient, 'getReports').mockResolvedValue(EMPTY_REPORTS);
+    vi.spyOn(apiClient, 'getReport').mockResolvedValue({
+      id: 'rep-1',
+      from: {},
+      kind: 'kit.updated',
+      subject: 'served in the language of the runtime',
+      subject_params: { item: 'Fancy MCP', release: '1.04' },
+      created_at: '2026-10-15T03:00:00Z',
+    } as ReportItem);
+
+    handleRuntimeEvent('report.sent', { report_id: 'rep-1' });
+
+    await vi.waitFor(() =>
+      expect(get(runtimeStore).quietReportNotice).toBe('Fancy MCP updated to 1.04'),
+    );
+  });
+
   it('announces a report it cannot read without a subject', async () => {
     vi.spyOn(apiClient, 'getReports').mockResolvedValue(EMPTY_REPORTS);
     vi.spyOn(apiClient, 'getReport').mockRejectedValue(new Error('network_offline'));

@@ -43,8 +43,11 @@ public final class ReportRoles {
      */
     public static Style.@Nullable Role subjectRole(ReportItem item) {
         return switch (item.kind()) {
-            case PROJECT_ONBOARDED, PROJECT_RELEASED, PLAN_HOLD_RELEASED, EPIC_THROUGH, EPIC_RECUT_APPLIED ->
-                Style.Role.DONE;
+            case PROJECT_ONBOARDED, PROJECT_RELEASED, PLAN_HOLD_RELEASED, EPIC_THROUGH, EPIC_RECUT_APPLIED,
+                KIT_UPDATED -> Style.Role.DONE;
+            case SYSTEM_UPGRADED -> "failed".equals(item.subjectParams().get("result"))
+                                ? Style.Role.DANGER
+                                : Style.Role.DONE;
             case TASK_OFF_TRACK, SOURCE_FLAGGED, EPIC_WAITS_OVERLAP, DECISION_CLOSED_ELSEWHERE,
                 SYSTEM_CLEANUP_DUE -> Style.Role.ATTENTION;
             case PLAN_ENDED, EPIC_ENDED -> endedRole(item);
