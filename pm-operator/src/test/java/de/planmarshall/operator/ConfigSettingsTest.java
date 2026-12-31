@@ -307,7 +307,7 @@ class ConfigSettingsTest {
                             () -> assertEquals(PmOperator.EXIT_FAILURE, ambiguous,
                                                 "a name that fits two consents withdraws neither"),
                             () -> assertTrue(TestText.plain(err.toString()).replaceAll("\\s+", " ").contains(mixed
-                                                + " fits more than one remembered consent: " + lower + ", " + upper + "."),
+                                                                    + " fits more than one remembered consent: " + lower + ", " + upper + "."),
                                                 err.toString()),
                             () -> assertFalse(err.toString().contains("is remembered."), err.toString()),
                             () -> assertEquals(1, puts.size(), puts.toString()),

@@ -2081,7 +2081,7 @@ public final class ConfigCommand implements Callable<Integer> {
             // that it names no remembered consent, or several, is a state.
             var typed = TerminalSanitizer.sanitizeLine(kind);
             return refuse(spec.commandLine().getErr(), MessageCatalogue.format(locale, kinds.isEmpty()
-                                ? "operator.consents.not_remembered" : "operator.consents.ambiguous",
+                                                    ? "operator.consents.not_remembered" : "operator.consents.ambiguous",
                                 Map.of("kind", typed, "kinds", String.join(", ", kinds))));
         }
 
