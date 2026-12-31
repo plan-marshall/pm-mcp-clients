@@ -4100,7 +4100,7 @@ public final class OverviewFullScreenApp {
             // A file the held list does not name: the status line must say which file.
             setStatus(response.status() == 404
                                 ? MessageCatalogue.format(locale, "plan.changes.file_not_found",
-                                                    Map.of("path", OutputSafety.stripControlSequences(path)))
+                                Map.of("path", OutputSafety.stripControlSequences(path)))
                                 : refusalOf(response));
             return null;
         }
