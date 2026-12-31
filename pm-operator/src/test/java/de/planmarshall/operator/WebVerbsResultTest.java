@@ -442,6 +442,7 @@ class WebVerbsResultTest {
 
         private String paired = "[]";
         private boolean enabled;
+        private boolean notOpen;
 
         @Test
         @DisplayName("asks before it opens a closed listener, and Enter opens nothing")
@@ -489,6 +490,23 @@ class WebVerbsResultTest {
                                 () -> assertFalse(requests().contains(ISSUE), requests().toString()),
                                 () -> assertTrue(out.toString().contains("web open issues a pairing code for this browser."),
                                                     out.toString())
+            );
+        }
+
+        @Test
+        @DisplayName("a listener the status names enabled but not open is opened, as a closed one is")
+        void aListenerThatIsNotOpenIsOpened() throws Exception {
+            paired = "[{\"label\":\"%s\",\"paired_by\":\"open\"}]".formatted(Generators.letterStrings(4, 9).next());
+            enabled = true;
+            notOpen = true;
+            serveOpen();
+
+            var exit = run("", "web", "open", "--yes");
+
+            assertAll(
+                                () -> assertEquals(0, exit, err.toString()),
+                                () -> assertTrue(requests().contains(PUT_WEB), "the listener is opened: " + requests()),
+                                () -> assertTrue(requests().contains(ISSUE), "a listener that was not open pairs: " + requests())
             );
         }
 
@@ -562,7 +580,7 @@ class WebVerbsResultTest {
             server = fixture.start((request, response) -> {
                 if ("/api/v1/status".equals(request.target())) {
                     response.json(200, "{\"version\":\"0.1\",\"web\":{\"enabled\":%s,\"lan\":false,\"port\":%d,\"open\":%s}}"
-                                        .formatted(enabled, port, enabled));
+                                        .formatted(enabled, port, enabled && !notOpen));
                 } else if ("/api/v1/web/devices".equals(request.target())) {
                     response.json(200, paired);
                 } else if ("/api/v1/web/pairings".equals(request.target())) {

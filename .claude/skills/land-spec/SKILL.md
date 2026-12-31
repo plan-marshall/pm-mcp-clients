@@ -45,10 +45,13 @@ again.
 
 Every script call is `python3 .plan/execute-script.py <notation> …`, from the main checkout. A verb's flags: `--help`.
 Start every command with an explicit `cd`: the working directory of the shell moves between the main checkout and the
-worktree from one call to the next. A note of the harness that the working directory is now the worktree changes nothing
-of this: `resolve` and the cleanup of _After the merge_ run in the main checkout (`resolve`, run in the worktree, has
-answered `spec_outside_orchestrator`). The call that removes the worktree can end with an error about its directory
-although every step succeeded, and the command after it is then not run: read the output and issue that command again.
+worktree from one call to the next. Give every path argument of a script call as an absolute path for the same reason: a
+relative `--working-dir pm-web-app` of the npm call resolved against the main checkout, and `npm ci` and two test runs
+ran there instead of in the worktree. A note of the harness that the working directory is now the worktree changes
+nothing of this: `resolve` and the cleanup of _After the merge_ run in the main checkout (`resolve`, run in the
+worktree, has answered `spec_outside_orchestrator`). The call that removes the worktree can end with an error about its
+directory although every step succeeded, and the command after it is then not run: read the output and issue that
+command again.
 
 - CI and pull requests: `plan-marshall:tools-integration-ci:ci`, not raw `gh` commands (same merge queue). Bodies:
   `ci pr prepare-body` (`--for create|edit`) / `prepare-comment` (`--for reply|thread-reply`) with
@@ -81,8 +84,11 @@ although every step succeeded, and the command after it is then not run: read th
    deliverable, each part under the limit and gated on its own. Count again before you add anything to an open pull
    request, and count what it draws in, as an index or the documents that link to a file you delete; when that passes
    the limit, leave it to a follow-up and name it under Residue. Leave the first part room: the fixes of a review add
-   files, and a first part at 100 files has reached 108 after one review and needed a second split. A split runs like
-   this:
+   files, and a first part at 100 files has reached 108 after one review and needed a second split. Count once more
+   whenever work is added after the split is planned: after the findings of gate 2, after every round of review fixes
+   and after a message of the inbox that asks for more. A limit the spec names (as 90 files) replaces the 100. One plan
+   passed its limit twice that way, by review fixes and by a message, and landed in three pull requests with three
+   rounds of all gates. A split runs like this:
    - Do the whole work on the first branch. Then one commit returns the files of the second part to the state of
      `main`; keep their list and their diff in the progress directory.
    - Cut along commits, one per deliverable, and not along files when the parts share classes: parts cut by file did not
@@ -171,6 +177,13 @@ the other modules. Evidence is something you ran and read.
    - A rewrite of whitespace alone needs no further build: when `git diff -w` shows nothing and no changed line lies in
      a string literal, a text block or a resource file, commit it and go on, since the compiled code is the same. Most
      rewrites are of that kind, the indentation of a wrapped line.
+   - A browser test that fails in a gate run is read before the build runs again: the error, the line and the page in
+     its `error-context.md`. A timeout in a step the change cannot reach, as the wait for the pairing in a test's
+     setup, on a loaded machine (`uptime`, `build_server queue`) is no finding: run the gate again and name the test,
+     its line and the load in the pull request body and under Findings of the landing. The suite has failed in another
+     test on each of three runs of one head at a load of 13 to 33, each time with every other test green. The same
+     test twice, or a failure in what the change touches, has a cause to find first. Compare with the runs of other
+     worktrees before you call a test unstable: a test that fails in your worktree only is yours.
    - Look at rewritten comparisons of floating-point numbers: `!(x > 0.0)` became `x <= 0.0`, which lets NaN through, in
      two classes. Write `Double.isNaN(x) || x <= 0.0`, which keeps the meaning of the original, with a test for NaN.
    - Fetch and read `git log --oneline HEAD..origin/main` in a call of its own, merge it when it moved, and submit the
@@ -328,7 +341,11 @@ the other modules. Evidence is something you ran and read.
        `target/site/jacoco/jacoco.xml` of each module.
      - A file you touch later, a test file for the coverage included, brings its own findings into the pull request.
      - So does a fix: hold the lines you write for a review or a Sonar finding against the list below as well. Two new
-       findings, one of them of the type bug, came from such fixes and turned the quality gate red.
+       findings, one of them of the type bug, came from such fixes and turned the quality gate red. The two that
+       return most are `java:S1192`, when a fix repeats a text of a message a further time, and `java:S1845`, when a
+       new record component gets a constant of its name in capitals (`UNMEASURED` beside `unmeasured`; write
+       `FIELD_UNMEASURED`). Each cost a push and a round of the checks in one plan, the first of them at a head that
+       was ready to merge.
      - No local build shows these:
        - `java:S5778`, a lambda of `assertThrows` with more than one call that can throw: build the arguments before
          the lambda, so that it holds the one call.
@@ -416,6 +433,12 @@ the other modules. Evidence is something you ran and read.
      merge nothing outside `.plan/orchestrator/`, nor a change to a file of yours, until your pull request is merged.
      Say how long it takes, let an urgent change of theirs go first, and write to them when yours is merged. Three
      merges in one evening each cost a round of the gates.
+   - A message of another session reaches you only when a tool call returns, so during a wait of nine minutes it lies
+     unread. Answer it in the same turn, before the next wait. When your time changes, as after a failed gate run,
+     write the new one unasked, with the reason, and write when you enqueue, not only when it has merged. A session
+     that heard nothing for 20 minutes started a gate of its own, which the merge then made worthless.
+   - When two sessions are ready at about the same time, the one whose checks, review and Sonar are done goes first,
+     and the other merges `main` once after it. Agree that in one exchange; an order that is open costs both a round.
 7. This repository has no release workflow: the merge deploys SNAPSHOT versions to the organisation's registry.
    Never change the `release` block of `.github/project.yml`, a deployment target or the registry (`AGENTS.md`,
    _Publishing Only to the Organisation's Registry_).

@@ -60,6 +60,9 @@ class RuntimeVerbsResultTest {
     private static final String STOP_NOW_WAY = "runtime stop --now";
     private static final String WITHDRAW_WAY = "runtime stop --withdraw";
 
+    /** A process id no process of the machine has: its record names a runtime that does not run. */
+    private static final long NO_PROCESS = Integer.MAX_VALUE;
+
     @TempDir
     Path home;
 
@@ -70,6 +73,7 @@ class RuntimeVerbsResultTest {
     private String version;
     private String status;
     private String item;
+    private boolean statusUnread;
 
     @BeforeEach
     void setUp() throws IOException {
@@ -109,7 +113,9 @@ class RuntimeVerbsResultTest {
     /** Serves a runtime that accepts every act and answers the status of this test. */
     private void serve() throws IOException {
         server = fixture.start((request, response) -> {
-            if ("/api/v1/status".equals(request.target())) {
+            if ("/api/v1/status".equals(request.target()) && statusUnread) {
+                response.send(503, null, "");
+            } else if ("/api/v1/status".equals(request.target())) {
                 response.json(200, status);
             } else if ("GET".equals(request.method())) {
                 response.send(404, null, "");
@@ -132,6 +138,44 @@ class RuntimeVerbsResultTest {
                             () -> assertEquals("\u2713 Runtime pm-mcpd " + version + " already running since 14:13.",
                                                 printed().strip()),
                             () -> assertFalse(printed().contains("runtime   running"), printed())
+        );
+    }
+
+    @ParameterizedTest(name = "started {0}")
+    @CsvSource(delimiter = '|', value = {
+                        "2026-10-13T10:00:00Z | yesterday 10:00",
+                        "2026-10-05T10:00:00Z | 5 Oct, 10:00"})
+    @DisplayName("runtime start names the day of a runtime that runs since an earlier day, as the views do")
+    void startNamesTheDayOfAnEarlierStart(String startedAt, String moment) throws Exception {
+        status = "{\"version\":\"" + version + "\",\"pid\":42,\"started_at\":\"" + startedAt + "\"}";
+        serve();
+
+        var exit = run("en", "runtime", "start");
+
+        assertAll(
+                            () -> assertEquals(0, exit, err.toString()),
+                            () -> assertEquals("\u2713 Runtime pm-mcpd " + version + " already running since " + moment + ".",
+                                                printed().strip())
+        );
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '|', value = {
+                        "en | Starting the runtime \u2026 | running since 14:13.",
+                        "de | Starte die Runtime \u2026 | l\u00e4uft seit 14:13."})
+    @DisplayName("runtime start says since when the runtime it started runs, also where the plans cannot be read")
+    void aStartedRuntimeNamesItsMomentWithoutThePlans(String language, String starting, String running)
+                        throws Exception {
+        Files.writeString(fixture.paths().runtimeRecord(), "{\"pid\":" + NO_PROCESS + "}");
+        status = "{\"version\":\"" + version + "\",\"started_at\":\"2026-10-14T14:13:00Z\"}";
+        serve();
+
+        var exit = run(language, "runtime", "start");
+
+        assertAll(
+                            () -> assertEquals(0, exit, err.toString()),
+                            () -> assertEquals(List.of(starting, "\u2713 Runtime pm-mcpd " + version + " " + running),
+                                                printed().lines().toList())
         );
     }
 
@@ -165,6 +209,23 @@ class RuntimeVerbsResultTest {
                                                 lines.toString()),
                             () -> assertTrue(lines.contains("  pm-operator runtime stop --withdraw   keeps it running"), lines.toString()),
                             () -> assertFalse(printed().contains("runtime   draining"), printed())
+        );
+    }
+
+    @ParameterizedTest(name = "runtime {0}")
+    @CsvSource(delimiter = '|', value = {
+                        "stop | \u25d0 Stopping when what runs is done.",
+                        "restart | \u25d0 Restarting \u2026 the clients connect again by themselves."})
+    @DisplayName("where the status cannot be read after the act, no way on is offered: nothing says that one applies")
+    void anUnreadStatusOffersNoWayOn(String verb, String line) throws Exception {
+        statusUnread = true;
+        serve();
+
+        var exit = run("en", "runtime", verb, "--when-done");
+
+        assertAll(
+                            () -> assertEquals(0, exit, err.toString()),
+                            () -> assertEquals(line, printed().strip())
         );
     }
 
@@ -291,6 +352,22 @@ class RuntimeVerbsResultTest {
     }
 
     @Test
+    @DisplayName("an upgrade that waits and names no count says that it waits, without a count")
+    void anUpgradeThatWaitsWithoutACountNamesNone() throws Exception {
+        var target = "1.%d.0".formatted(Generators.integers(0, 99).next());
+        status = "{\"version\":\"" + version + "\",\"state\":\"upgrading\",\"upgrade_step\":\"draining\"}";
+        serve();
+
+        run("en", "runtime", "upgrade", target, "--when-done");
+
+        var lines = printed().lines().toList();
+        assertAll(
+                            () -> assertTrue(lines.contains("  \u25d0 waiting for what runs"), lines.toString()),
+                            () -> assertFalse(printed().contains(" left"), printed())
+        );
+    }
+
+    @Test
     @DisplayName("an upgrade that still fetches offers the withdrawal and not the upgrade now")
     void anUpgradeThatFetchesOffersTheWithdrawal() throws Exception {
         var target = "1.%d.0".formatted(Generators.integers(0, 99).next());
@@ -339,8 +416,9 @@ class RuntimeVerbsResultTest {
 
         assertAll(
                             () -> assertEquals(PmOperator.EXIT_FAILURE, exit, printed()),
-                            () -> assertFalse(err.toString().contains("is not running"),
-                                                "the verb did not try to start the runtime: " + err)
+                            () -> assertEquals("upgrade: The runtime executable does not exist or is not executable: "
+                                                + home.resolve("bin").resolve("pm-mcpd"), TestText.plain(err.toString()).strip(),
+                                                "the verb tried to start the runtime")
         );
     }
 }

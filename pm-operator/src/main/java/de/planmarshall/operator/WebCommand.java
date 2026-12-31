@@ -283,7 +283,9 @@ public final class WebCommand implements Callable<Integer> {
             var flow = new EntryFlow(context);
             // A closed listener pairs, as a browser of this machine that is not paired and --pair do
             // (01-cli-and-installer.adoc, web open).
-            var closed = !(status.get("web") instanceof Map<?, ?> web && Boolean.TRUE.equals(web.get(ENABLED)));
+            // The listener counts as open only where the status says both: enabled, and open.
+            var closed = !(status.get("web") instanceof Map<?, ?> web && Boolean.TRUE.equals(web.get(ENABLED))
+                                && Boolean.TRUE.equals(web.get("open")));
             var needsCode = pair || closed || flow.findPairedBrowser(runtime) == null;
             // Opening a closed listener or issuing a code asks when the verb runs as one shell command.
             if (needsCode && !yes && !context.isConsoleActive()) {
@@ -351,6 +353,10 @@ public final class WebCommand implements Callable<Integer> {
         private void nothingOpened(PrintWriter out) {
             out.println("  " + text(localeFor(context), "operator.web.enable_lan.nothing_opened"));
             out.flush();
+        }
+
+        private static String text(String locale, String key) {
+            return MessageCatalogue.format(locale, key, Map.of());
         }
     }
 
@@ -476,7 +482,8 @@ public final class WebCommand implements Callable<Integer> {
         /**
          * Refuses what the line itself shows to be wrong, before the operator is checked and before
          * anything is sent: an action outside the four, the two scopes together, a scope beside
-         * another action than {@code revoke}, and a rename or a revocation that names no device.
+         * another action than {@code revoke}, a device beside a scope, which would be read as the
+         * wider revoke, and a rename or a revocation that names no device.
          */
         private void requireGrammar() {
             var locale = context.clientEnvironment().locale();
@@ -490,6 +497,9 @@ public final class WebCommand implements Callable<Integer> {
             }
             if ((others || all) && !isRevoke()) {
                 throw usage(locale, "operator.devices.scope_revoke_only", Map.of());
+            }
+            if ((others || all) && deviceId != null) {
+                throw usage(locale, "operator.devices.scope_no_device", Map.of());
             }
             if (isRename() && (deviceId == null || newLabel == null)) {
                 throw usage(locale, "operator.devices.rename_usage", Map.of());
@@ -955,10 +965,6 @@ public final class WebCommand implements Callable<Integer> {
                             OperatorStyle.of(context)));
         err.flush();
         return PmOperator.EXIT_FAILURE;
-    }
-
-    private static String text(String locale, String key) {
-        return text(locale, key, Map.of());
     }
 
     private static String text(String locale, String key, Map<String, Object> params) {
