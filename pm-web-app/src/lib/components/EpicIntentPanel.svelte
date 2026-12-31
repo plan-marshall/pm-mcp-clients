@@ -5,9 +5,11 @@
   import { errorCodeOf } from '../api/errors';
   import { displayError } from '../display';
   import { stripControlSequences } from '../utils/outputSafety';
+  import { isPathLike } from '../utils/shortenMiddle';
   import { refreshesEpicIntentView, recordFingerprint, changedFingerprint } from './intentEvents';
   import Button from './Button.svelte';
   import ErrorState from './ErrorState.svelte';
+  import PathText from './PathText.svelte';
   import Spinner from './Spinner.svelte';
   import StatusLabel from './StatusLabel.svelte';
 
@@ -191,11 +193,17 @@
               <StatusLabel tone={TONES[check.verdict]} label={verdictWord(check.verdict)} />
             </span>
             {#each check.evidence as entry, entryIndex (entryIndex)}
+              {@const shown = safe(entry)}
               <span
                 class="epic-check__evidence"
                 data-testid={`epic-check-evidence-${index}-${entryIndex}`}
               >
-                {$t('intent.record.evidence', { evidence: safe(entry) })}
+                {$t('intent.record.evidence', { evidence: '' })}
+                {#if isPathLike(shown)}
+                  <PathText path={shown} />
+                {:else}
+                  {shown}
+                {/if}
               </span>
             {/each}
           </li>

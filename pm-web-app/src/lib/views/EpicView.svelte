@@ -709,20 +709,46 @@
   }
 
   /**
-   * @returns the titles of the epic's plans that are not yet ended, so an epic's end names them
+   * @returns why no plan can start now, one named row after another, for the disabled Next plan's
+   *   reason (`control.epic.next_none`)
    */
-  function affectedPlans(): string[] {
-    if (!resource) return [];
-    const endedStates = new Set(['shipped', 'cancelled', 'abandoned', 'returned', 'merged', 'completed', 'done']);
-    const plans: string[] = [];
+  function nextBlockedReasons(): string {
+    if (!resource) return '';
+    const parts: string[] = [];
     for (const workstream of resource.workstreams) {
       for (const row of workstream.rows) {
-        if (!endedStates.has(rowStatusKey(row.status))) {
-          plans.push(row.title || row.plan_id);
+        const status = rowStatusKey(row.status);
+        const wait = waitLabel(row);
+        parts.push(`${row.plan_id} ${wait || status}`);
+      }
+    }
+    return parts.join('; ');
+  }
+
+  /**
+   * @returns how many of the epic's plans that are not yet ended fall under an end, by state
+   */
+  function planStateCounts(): { status: string; count: number }[] {
+    if (!resource) return [];
+    const endedStates = new Set([
+      'shipped',
+      'cancelled',
+      'abandoned',
+      'returned',
+      'merged',
+      'completed',
+      'done',
+    ]);
+    const counts = new Map<string, number>();
+    for (const workstream of resource.workstreams) {
+      for (const row of workstream.rows) {
+        const key = rowStatusKey(row.status);
+        if (!endedStates.has(key)) {
+          counts.set(key, (counts.get(key) ?? 0) + 1);
         }
       }
     }
-    return plans;
+    return [...counts.entries()].map(([status, count]) => ({ status, count }));
   }
 
   /** Whether a workstream shows its rows: the operator's fold wins over the resource's default. */
@@ -1144,8 +1170,11 @@
           scopeKnown={resource !== null && resourceErrorCode === null}
           resourceFailed={resourceErrorCode !== null}
           running={resource?.running ?? null}
-          affectedPlans={resourceErrorCode === null ? affectedPlans() : []}
+          planStateCounts={resourceErrorCode === null ? planStateCounts() : []}
           nextPlan={resourceErrorCode === null ? nextPlanId() : ''}
+          nextBlockedReason={resourceErrorCode === null && nextPlanId() === ''
+            ? nextBlockedReasons()
+            : ''}
           autoStart={resource?.auto_start ?? null}
           epicTitle={epic.title}
           epicMark={shownMarks.mark}

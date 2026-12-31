@@ -449,6 +449,44 @@ export interface ProcessNode {
   links?: Record<string, string>;
 }
 
+/** What an open wait of a plan waits for (`WaitSubject` of `pm-api`). */
+export interface WaitSubject {
+  kind: string;
+  address?: string | null;
+  label?: string | null;
+}
+
+/** One open wait of a plan (`OpenWait` of `pm-api`, `time.now.waits[]`). */
+export interface OpenWait {
+  group: string;
+  reason: string;
+  since: string;
+  expected_seconds?: number | null;
+  last_change?: string | null;
+  subject?: WaitSubject | null;
+}
+
+/** Where a running plan stands and what it waits for (`TimeNow` of `pm-api`). */
+export interface PlanTimeNow {
+  node_id: string;
+  entered_at: string;
+  unmeasured: boolean;
+  waits: OpenWait[];
+}
+
+/** The plan's resource (`PlanResource` of `pm-api`): the plan and where its time goes. */
+export interface PlanResource {
+  plan_id: string;
+  title?: string | null;
+  current_phase?: string | null;
+  phase_state?: string | null;
+  time?: {
+    started_at?: string;
+    as_of?: string;
+    now?: PlanTimeNow | null;
+  } | null;
+}
+
 export interface ProcessTree {
   plan_id: string;
   title: string;
@@ -952,6 +990,8 @@ export interface WorkActions {
   auto_enabled?: boolean | null;
   /** How many files a plan may share with a running one, where the runtime reports it. */
   overlap_max_files?: number | null;
+  /** The plan the runtime started with Next plan, where it reports one. */
+  started_plan?: string | null;
   actions: ActionAvailability[];
 }
 
@@ -4698,6 +4738,17 @@ export class ApiClient {
 
   public async getPlanProcess(planId: string): Promise<ProcessTree> {
     return this.request<ProcessTree>('GET', `/api/v1/plans/${encodeURIComponent(planId)}/process`);
+  }
+
+  /**
+   * Reads a plan's resource: its state and, where the runtime serves it, the `time` whose
+   * `now.waits[]` names every open wait of the plan (`PlanResource` of `pm-api`).
+   *
+   * @param planId the plan
+   * @returns the plan's resource
+   */
+  public async getPlanResource(planId: string): Promise<PlanResource> {
+    return this.request<PlanResource>('GET', `/api/v1/plans/${encodeURIComponent(planId)}`);
   }
 
   /**

@@ -3,7 +3,7 @@ import path from 'node:path';
 import { render, screen, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import FlowRail, { type FlowRailNode, type FlowRailPill } from './FlowRail.svelte';
-import { ruleOf, stylesheetOf } from '../test/stylesheet';
+import { blockOf, ruleOf, stylesheetOf } from '../test/stylesheet';
 
 /**
  * The fixture is the designer's structure in the first step: two states in text order, the first
@@ -265,6 +265,17 @@ describe('FlowRail', () => {
     const node = ruleOf(stylesheet, '.flow-rail__node');
     expect(node).toMatch(/border-inline-start-color:\s*var\(--color-border-strong\);/);
     expect(node).not.toMatch(/border-inline-start-color:\s*transparent;/);
+  });
+
+  it('draws the open and back acts in the text colour, never brand violet (WR2-304)', () => {
+    const stylesheet = stylesheetOf(path.resolve(__dirname, 'FlowRail.svelte'));
+    expect(blockOf(stylesheet, '.flow-rail__open,')).toMatch(
+      /color:\s*var\(--color-text-secondary\);/,
+    );
+    expect(ruleOf(stylesheet, '.flow-rail__back')).toMatch(
+      /color:\s*var\(--color-text-secondary\);/,
+    );
+    expect(stylesheet).not.toMatch(/var\(--color-brand\)/);
   });
 
   it('wraps a long unbroken dotted id in the label, call name, job name and outcome', () => {

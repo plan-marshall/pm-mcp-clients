@@ -1,6 +1,7 @@
 <script lang="ts">
   import { hasMessage, t, currentLocale } from '../i18n';
-  import { formatDuration, formatTime } from '../display/format';
+  import { formatTime } from '../display/format';
+  import { awaitedText } from '../utils/holdAwaits';
   import type { HoldRecord, HoldResolutionResult } from '../api/client';
   import Dialog from './Dialog.svelte';
   import ConfirmDialog from './ConfirmDialog.svelte';
@@ -49,6 +50,8 @@
 
   const IRREVERSIBLE = new Set([
     'accept',
+    'accept_paths',
+    'rebaseline',
     'end_plan',
     'abort',
     'cancel_epic',
@@ -56,6 +59,8 @@
     'give_up_landing',
     'cancel_run',
   ]);
+
+
 
   let confirming: string | null = null;
   let reason = '';
@@ -87,6 +92,12 @@
     }
     if (act === 'give_up_removal') {
       return $t('control.hold.give_up_removal.explain');
+    }
+    if (act === 'give_up_landing') {
+      return $t('control.hold.give_up_landing.explain');
+    }
+    if (act === 'rebaseline') {
+      return $t('control.hold.rebaseline.explain');
     }
     if (act === 'cancel_epic') {
       return $t('control.cancel_epic.afterwards');
@@ -172,21 +183,9 @@
       });
     }
     if (hold.awaited) {
-      const awaited = hold.awaited;
       items.push({
         label: $t('control.hold.awaits'),
-        value: $t('control.hold.awaits.value', {
-          kind: awaited.kind,
-          id: awaited.id,
-          since: formatTime(awaited.since, 'short', $currentLocale),
-          duration:
-            typeof awaited.duration === 'number'
-              ? formatDuration(awaited.duration * 1000, $currentLocale)
-              : '',
-          lastChange: awaited.last_change
-            ? formatTime(awaited.last_change, 'short', $currentLocale)
-            : '',
-        }),
+        value: awaitedText(hold, $t, $currentLocale),
       });
     }
     if (hold.last_tried_at) {

@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import path from 'node:path';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/svelte';
 import WorkControlPanel from './WorkControlPanel.svelte';
-import { stylesheetOf } from '../test/stylesheet';
+import { ruleOf, stylesheetOf } from '../test/stylesheet';
 import { styleRulesOf } from '../../test/templateStyle';
 import {
   apiClient,
@@ -223,6 +223,190 @@ describe('WorkControlPanel component', () => {
     });
   });
 
+  it('names what ends and that the epic is told in the end dialogue (WR2-127)', async () => {
+    runtimeStore.update((state) => ({
+      ...state,
+      currentProcessTree: {
+        plan_id: 'fix-relay',
+        title: 'fix-relay',
+        epic: { epic_id: 'relay-hardening', title: 'Relay Hardening' },
+        nodes: [
+          {
+            node_id: 'execute',
+            title: 'execute',
+            kind: 'phase',
+            state: 'running',
+            run_count: 1,
+            current_run: 1,
+            duration_seconds: 60,
+            sub_nodes: [
+              {
+                node_id: 'execute.envelope',
+                title: 'execute.envelope',
+                kind: 'tasks',
+                state: 'running',
+                run_count: 1,
+                current_run: 1,
+                duration_seconds: 60,
+                sub_nodes: [],
+                leaf_tasks: [
+                  {
+                    task_id: 'TASK-1',
+                    role: 'implement',
+                    harness: 'claude',
+                    model: 'sonnet',
+                    attempt: 1,
+                    status: 'running',
+                    duration_seconds: 60,
+                    tokens_so_far: 0,
+                  },
+                  {
+                    task_id: 'TASK-2',
+                    role: 'implement',
+                    harness: 'claude',
+                    model: 'sonnet',
+                    attempt: 1,
+                    status: 'running',
+                    duration_seconds: 60,
+                    tokens_so_far: 0,
+                  },
+                ],
+                leaf_job: { job_id: 'j-1', kind: 'build', status: 'running', duration_seconds: 10, tokens_so_far: 0 },
+              },
+            ],
+            leaf_tasks: [],
+          },
+        ],
+      } as never,
+    }));
+    render(WorkControlPanel, { props: { subjectId: 'fix-relay', subjectKind: 'plan' } });
+
+    await openOverflow();
+    await fireEvent.click(screen.getByTestId('action-cancel'));
+
+    expect(await screen.findByTestId('control-end-what-ends')).toHaveTextContent(
+      'the running work: 1 job, 2 tasks',
+    );
+    expect(screen.getByTestId('control-end-epic-told')).toHaveTextContent(
+      'Relay Hardening is told',
+    );
+    runtimeStore.update((state) => ({ ...state, currentProcessTree: null }));
+  });
+
+  it('names no running work when a paused plan is abandoned (WR2-127)', async () => {
+    vi.spyOn(apiClient, 'getPlanActions').mockResolvedValue({
+      ...running,
+      state: 'paused',
+      actions: [{ action: 'abandon', available: true }],
+    });
+    render(WorkControlPanel, { props: { subjectId: 'fix-relay', subjectKind: 'plan' } });
+
+    await openOverflow();
+    await fireEvent.click(screen.getByTestId('action-abandon'));
+
+    expect(
+      await screen.findByRole('dialog', { name: 'Abandon fix-relay?' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByTestId('control-end-what-ends')).not.toBeInTheDocument();
+  });
+
+  it('disables Next plan with why no plan can start and says which one started (WR2-134)', async () => {
+    vi.spyOn(apiClient, 'getEpicActions').mockResolvedValue({
+      subject_id: 'relay-hardening',
+      subject_kind: 'epic',
+      state: 'running',
+      actions: [{ action: 'next', available: true }],
+    });
+    vi.spyOn(apiClient, 'applyEpicAction').mockResolvedValue({
+      ...running,
+      subject_kind: 'epic',
+      started_plan: 'relay-reconnect-metrics',
+    } as never);
+    const { unmount } = render(WorkControlPanel, {
+      props: {
+        subjectId: 'relay-hardening',
+        subjectKind: 'epic',
+        scopeKnown: true,
+        scope: 3,
+        running: 1,
+        nextPlan: '',
+        nextBlockedReason: 'relay-docs waits: overlap with relay-auth-v2',
+      },
+    });
+
+    const next = await screen.findByTestId('action-next');
+    expect(next).toHaveAttribute('aria-disabled', 'true');
+    expect(next).toHaveAttribute(
+      'title',
+      'No plan can start: relay-docs waits: overlap with relay-auth-v2',
+    );
+    unmount();
+
+    render(WorkControlPanel, {
+      props: {
+        subjectId: 'relay-hardening',
+        subjectKind: 'epic',
+        scopeKnown: true,
+        scope: 3,
+        running: 1,
+        nextPlan: 'relay-reconnect-metrics',
+      },
+    });
+    await fireEvent.click(await screen.findByTestId('action-next'));
+    expect(await screen.findByTestId('control-notice')).toHaveTextContent(
+      'started relay-reconnect-metrics (2 of 3 at once)',
+    );
+  });
+
+  it('draws a notice as a plain line of text, not a violet box that looks like a button (WR2-129)', async () => {
+    render(WorkControlPanel, {
+      props: { subjectId: 'fix-relay', subjectKind: 'plan' },
+    });
+    await openOverflow();
+    await fireEvent.click(screen.getByTestId('action-cancel'));
+    await fireEvent.input(screen.getByTestId('end-reason'), { target: { value: 'replaced' } });
+    await fireEvent.click(screen.getByTestId('confirm-dialog-confirm'));
+    const notice = await screen.findByTestId('control-notice');
+    expect(notice).toHaveClass('work-control__notice');
+    const sheet = stylesheetOf(path.resolve(__dirname, 'WorkControlPanel.svelte'));
+    const rule = ruleOf(sheet, '.work-control__notice');
+    expect(rule).toMatch(/background-color:\s*transparent;/);
+    expect(rule).toMatch(/color:\s*var\(--color-text-secondary\);/);
+    expect(rule).not.toMatch(/color-brand/);
+  });
+
+  it('words the common-files dialog without the doubled title and says no file for zero (WR2-323)', async () => {
+    vi.spyOn(apiClient, 'getEpicActions').mockResolvedValue({
+      subject_id: 'relay-hardening',
+      subject_kind: 'epic',
+      state: 'running',
+      overlap_max_files: 0,
+      actions: [{ action: 'common_files', available: true }],
+    } as never);
+    render(WorkControlPanel, {
+      props: {
+        subjectId: 'relay-hardening',
+        subjectKind: 'epic',
+        autoStart: true,
+        overlapMaxFiles: 0,
+        scope: 3,
+      },
+    });
+    await fireEvent.click(await screen.findByTestId('action-bar-overflow'));
+    await fireEvent.click(await screen.findByTestId('action-common_files'));
+
+    expect(
+      await screen.findByRole('dialog', { name: 'Change the common files allowed' }),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId('control-dialog-overlap')).toHaveTextContent(
+      'only while they share no file',
+    );
+    expect(screen.getByTestId('control-dialog-overlap')).not.toHaveTextContent('at most no file');
+    expect(screen.getByTestId('overlap-count').closest('label')).toHaveTextContent(
+      'Common files allowed: 0',
+    );
+  });
+
   it('names the abort of an integrity hold as the end act', async () => {
     vi.spyOn(apiClient, 'getPlanActions').mockResolvedValue({
       ...running,
@@ -268,7 +452,10 @@ describe('WorkControlPanel component', () => {
         subjectId: 'relay-hardening',
         subjectKind: 'epic',
         running: 2,
-        affectedPlans: ['Fix Relay Transport', 'Relay Metrics'],
+        planStateCounts: [
+          { status: 'running', count: 2 },
+          { status: 'paused', count: 1 },
+        ],
       },
     });
 
@@ -277,9 +464,7 @@ describe('WorkControlPanel component', () => {
     expect(await screen.findByTestId('confirm-dialog')).toHaveTextContent(
       'End relay-hardening?',
     );
-    const names = screen.getByTestId('epic-cancel-plan-names');
-    expect(names).toHaveTextContent('Fix Relay Transport');
-    expect(names).toHaveTextContent('Relay Metrics');
+    expect(screen.getByTestId('epic-cancel-plans')).toHaveTextContent('2 running · 1 paused');
     expect(apply).not.toHaveBeenCalled();
 
     await fireEvent.input(screen.getByTestId('epic-cancel-reason'), {
@@ -1210,7 +1395,9 @@ describe('WorkControlPanel component', () => {
     expect(screen.getByTestId('control-hold-H-0001')).toHaveTextContent(
       'the checks of #214 wait too long',
     );
-    expect(screen.getByTestId('hold-awaited-H-0001')).toHaveTextContent('Awaits: wait CI #214');
+    expect(screen.getByTestId('hold-awaited-H-0001')).toHaveTextContent(
+      'Awaits: the checks of #214 · no change for 0 s · expected 15 min',
+    );
     expect(screen.getByTestId('open-hold-H-0001')).toHaveTextContent('Unblock');
     expect(screen.queryByTestId('hold-modal')).not.toBeInTheDocument();
 

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { currentLocale, t } from '../i18n';
-  import type { LeafTask, ProcessNode, ProcessTree } from '../api/client';
-  import { formatDuration, formatTokens } from '../display/format';
+  import type { LeafTask, OpenWait, ProcessNode, ProcessTree } from '../api/client';
+  import { formatDuration, formatTime, formatTokens } from '../display/format';
   import { stripControlSequences } from '../utils/outputSafety';
   import {
     getNodeDisplayName,
@@ -21,11 +21,69 @@
   interface Props {
     node: ProcessNode;
     plan: ProcessTree;
+    /** The open waits the plan's time carries for this node (`time.now.waits[]`). */
+    waits?: OpenWait[];
+    /** The instant the waits' figures are of (`time.as_of`). */
+    asOf?: string | null;
     onSelectTask: (taskId: string) => void;
     onSelectNode: (nodeId: string) => void;
   }
 
-  let { node, plan, onSelectTask, onSelectNode }: Props = $props();
+  let { node, plan, waits = [], asOf = null, onSelectTask, onSelectNode }: Props = $props();
+
+  /**
+   * @param match the address match of a task id
+   * @param value the last path segment, when the address has none
+   * @returns the task id the address names, or the fallback
+   */
+  function taskOfAddress(match: RegExpExecArray | null, value: string): string {
+    return stripControlSequences(match?.[1] ?? value);
+  }
+
+  /**
+   * @param wait one open wait
+   * @returns what it waits for, named by its subject or by its reason's word
+   */
+  function waitWhat(wait: OpenWait): string {
+    const subject = wait.subject;
+    const label = subject?.label ? stripControlSequences(subject.label) : '';
+    const address = subject?.address ?? '';
+    const segment = address.split('/').filter(Boolean).at(-1) ?? '';
+    const number = /(\d+)/.exec(address)?.[1] ?? 'none';
+    if (wait.reason === 'review_bot_window' || subject?.kind === 'reviewer') {
+      return $t('common.time.wait.reviewer', { name: label || 'none' });
+    }
+    switch (wait.reason) {
+      case 'ci':
+        return label || $t('common.time.wait.ci', { number });
+      case 'analysis':
+        return label || $t('common.time.wait.analysis', { number });
+      case 'merge_queue':
+        return label || $t('common.time.wait.merge_queue', { number });
+      case 'provider_rate_limit':
+        return $t('common.time.wait.provider');
+      case 'build':
+        return $t('common.time.wait.build', { step: label || segment });
+      case 'prerequisite':
+        return $t('common.time.wait.other_plan', { plan: label || segment });
+      default:
+        if (label) return label;
+        return taskOfAddress(/\/tasks\/([^/]+)/.exec(address), segment) || $t('state.unknown');
+    }
+  }
+
+  /**
+   * @param since the instant the wait opened
+   * @returns how long it has been open, from the plan time's own `asOf` when present
+   */
+  function openFor(since: string): string {
+    const end = asOf ? Date.parse(asOf) : Number.NaN;
+    const start = Date.parse(since);
+    if (!Number.isNaN(end) && !Number.isNaN(start)) {
+      return formatDuration(Math.max(0, end - start), $currentLocale);
+    }
+    return formatTime(since, 'relative', $currentLocale);
+  }
 
   /**
    * Every task the node already carries, including the tasks of its sub-nodes.
@@ -135,7 +193,37 @@
         />
       </p>
     {/if}
-    {#if node.waits_for}
+    {#if waits.length > 0}
+      <section class="node-narrative__waits" data-testid="node-waits">
+        <h4 class="node-narrative__section-title">{$t('plan.node.waits_for')}</h4>
+        <ul class="node-narrative__wait-list list-rows">
+          {#each waits as wait, index (index)}
+            <li class="node-wait list-row" data-testid={`node-wait-${index}`}>
+              <span class="node-wait__what">{waitWhat(wait)}</span>
+              <span class="node-wait__fact node-wait__open" data-testid={`node-wait-open-${index}`}
+                >{$t('plan.node.open_for')}: {openFor(wait.since)}</span
+              >
+              {#if typeof wait.expected_seconds === 'number'}
+                <span
+                  class="node-wait__fact node-wait__expected"
+                  data-testid={`node-wait-expected-${index}`}
+                  >{$t('plan.node.expected')}:
+                  {formatDuration(wait.expected_seconds * 1000, $currentLocale)}</span
+                >
+              {/if}
+              {#if wait.last_change}
+                <span
+                  class="node-wait__fact node-wait__last-change"
+                  data-testid={`node-wait-last-change-${index}`}
+                  >{$t('plan.node.last_change')}:
+                  {formatTime(wait.last_change, 'short', $currentLocale)}</span
+                >
+              {/if}
+            </li>
+          {/each}
+        </ul>
+      </section>
+    {:else if node.waits_for}
       <p class="node-narrative__detail" data-testid="node-narrative-waits">
         <span class="node-narrative__label">{$t('plan.node.waits_for')}</span>
         <span>{stripControlSequences(node.waits_for)}</span>
@@ -149,7 +237,9 @@
     {/if}
   </header>
 
-  {#if childTasks.length === 0}
+  {#if node.state === 'not_in_plan'}
+    <!-- A part left out of the plan says only its reason (`plan-view-interaction.adoc`). -->
+  {:else if childTasks.length === 0}
     <div class="node-narrative__empty text-muted" data-testid="node-no-activity">
       <p>{$t('plan.node.no_activity')}</p>
     </div>
@@ -213,7 +303,7 @@
     </section>
   {/if}
 
-  {#if subNodes.length > 0}
+  {#if node.state !== 'not_in_plan' && subNodes.length > 0}
     <section class="node-narrative__section" data-testid="node-sub-nodes">
       <h4 class="node-narrative__section-title">{$t('plan.node.child_nodes')}</h4>
       <ul class="node-narrative__outline list-rows">
@@ -295,6 +385,37 @@
   .node-narrative__duration {
     margin-left: auto;
     color: var(--color-text-muted);
+  }
+
+  .node-narrative__waits {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+
+  .node-narrative__wait-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .node-wait {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-2);
+    font-size: var(--text-xs);
+  }
+
+  .node-wait__what {
+    font-weight: 500;
+  }
+
+  .node-wait__fact {
+    color: var(--color-text-secondary);
   }
 
   .node-narrative__detail {

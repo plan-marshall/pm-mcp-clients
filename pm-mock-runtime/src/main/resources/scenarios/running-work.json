@@ -919,6 +919,66 @@
         "duration_seconds": 7800
       }
     },
+    "GET /api/v1/plans/fix-relay": {
+      "representation": {
+        "plan_id": "fix-relay",
+        "title": "Fix Relay Transport",
+        "project_id": "pm-mcp-clients",
+        "epic_id": "relay-hardening",
+        "current_phase": "execute",
+        "phase_state": "running",
+        "created_at": "2026-10-16T13:00:00Z",
+        "phase_entered_at": "2026-10-16T15:13:00Z",
+        "time": {
+          "started_at": "2026-10-16T13:00:00Z",
+          "as_of": "2026-10-16T14:49:00Z",
+          "total_seconds": 6540,
+          "now": {
+            "node_id": "execute.envelope",
+            "entered_at": "2026-10-16T14:40:00Z",
+            "waits": [
+              {
+                "group": "external",
+                "reason": "ci",
+                "since": "2026-10-16T14:02:00Z",
+                "expected_seconds": 900,
+                "last_change": "2026-10-16T14:02:00Z",
+                "subject": {
+                  "kind": "pr",
+                  "address": "https://github.com/plan-marshall/pm-mcp-clients/pull/214",
+                  "label": "CI of #214"
+                }
+              },
+              {
+                "group": "external",
+                "reason": "review_bot_window",
+                "since": "2026-10-16T14:10:00Z",
+                "expected_seconds": 600,
+                "subject": {
+                  "kind": "reviewer",
+                  "label": "CodeRabbit"
+                }
+              },
+              {
+                "group": "external",
+                "reason": "prerequisite",
+                "since": "2026-10-16T14:20:00Z",
+                "subject": {
+                  "kind": "plan",
+                  "label": "relay-auth-v2"
+                }
+              }
+            ]
+          },
+          "split": [
+            { "group": "operator", "seconds": 1200 },
+            { "group": "models", "seconds": 5340 }
+          ],
+          "reasons": [],
+          "phases": []
+        }
+      }
+    },
     "GET /api/v1/plans/relay-cursor-order/process": {
       "representation": {
         "plan_id": "relay-cursor-order",

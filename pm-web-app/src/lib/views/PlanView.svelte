@@ -44,6 +44,7 @@
     type ActivityEntry,
     type ProcessTree,
     type ProcessNode,
+    type OpenWait,
     type LeafTask,
     type TaskActivity,
     type ProcessTokens,
@@ -976,6 +977,9 @@
    * load names none, and the fallback stands in so the narrative never opens at "select something"
    * while the rail or the outline shows an item (`plan-view-interaction.adoc#defaults`).
    */
+  /** A refused act of the plan's control panel, drawn below the head so the acts do not jump. */
+  let controlFailure = $state('');
+
   let fallbackNodeId = $state<string | null>(null);
   const selectedNodeId = $derived(
     nodeIdOfPath(plan?.nodes ?? [], $runtimeStore.phaseNode ?? null) ?? fallbackNodeId,
@@ -1169,6 +1173,11 @@
     }
   });
 
+  /** The node the plan's open waits belong to (`time.now.node_id`), and the waits themselves. */
+  let planWaitsNodeId = $state<string | null>(null);
+  let planWaits = $state<OpenWait[]>([]);
+  /** The instant the plan's wait figures are of (`time.as_of`). */
+  let planTimeAsOf = $state<string | null>(null);
   let processLoadGeneration = 0;
   /** Whether the view is gone: nothing is read for it then, so no late answer leaves a page. */
   let destroyed = false;
@@ -1194,8 +1203,18 @@
     }
     errorCode = null;
     try {
+      // The plan resource carries the open waits (`time.now.waits[]`); it is read beside the
+      // process and never holds the process back. A runtime that serves none leaves the narrative
+      // without a wait section.
+      const waitsRead = apiClient.getPlanResource(currentId).catch(() => null);
       const res = await apiClient.getPlanProcess(currentId);
       if (gen !== processLoadGeneration) return;
+      void waitsRead.then((resource) => {
+        if (gen !== processLoadGeneration || destroyed) return;
+        planWaitsNodeId = resource?.time?.now?.node_id ?? null;
+        planWaits = resource?.time?.now?.waits ?? [];
+        planTimeAsOf = resource?.time?.as_of ?? null;
+      });
       const first = initialReadPending;
       initialReadPending = false;
       const previousPlanId = plan?.plan_id ?? null;
@@ -1376,7 +1395,6 @@
   function findNode(nodes: ProcessNode[], nodeId: string | null): ProcessNode | null {
     if (!nodeId) return null;
     for (const node of nodes) {
-      if (node.state === 'not_in_plan') continue;
       if (node.node_id === nodeId) return node;
       const found = findNode(node.sub_nodes ?? [], nodeId);
       if (found) return found;
@@ -1501,7 +1519,6 @@
       let next: ProcessNode | null = null;
       let consumed = 0;
       for (const candidate of level) {
-        if (candidate.state === 'not_in_plan') continue;
         const idSegments = candidate.node_id.split('/').filter((segment) => segment.length > 0);
         if (idSegments.length === 0 || idSegments.length > segments.length) continue;
         if (idSegments.every((segment, index) => segment === segments[index])) {
@@ -1525,8 +1542,8 @@
    */
   function isNodeShown(nodes: ProcessNode[], nodeId: string | null): boolean {
     if (!nodeId) return false;
-    const node = findNode(nodes, nodeId);
-    return node !== null && node.state !== 'not_in_plan';
+    // A part left out of the plan can be selected and shows its reason (`plan-view-interaction.adoc`).
+    return findNode(nodes, nodeId) !== null;
   }
 
   /**
@@ -2115,7 +2132,6 @@
    */
   function ancestorIdsOf(nodes: ProcessNode[], nodeId: string): string[] | null {
     for (const node of nodes) {
-      if (node.state === 'not_in_plan') continue;
       if (node.node_id === nodeId) return [];
       const below = ancestorIdsOf(node.sub_nodes ?? [], nodeId);
       if (below !== null) return [node.node_id, ...below];
@@ -2491,6 +2507,9 @@
     taskLevelTaskId && plan ? findTask(plan.nodes, taskLevelTaskId) : null,
   );
 
+  /** The role the open task was asked of, or `''`. */
+  const taskLevelRole = $derived(taskAtLevel?.role ?? taskActivity?.role ?? '');
+
   /** The plan's own address: the level its head returns to from the open task. */
   const planLevelHref = $derived(
     formatAddress({
@@ -2614,18 +2633,11 @@
         />
       {/if}
 
-      <!-- Pruned / Not in plan section -->
+      <!-- Pruned / Not in plan section: each omitted part can be selected and shows its reason. -->
       {#if prunedNodes.length > 0}
         <div class="not-in-plan-box" data-testid="not-in-plan-box">
           <span class="not-in-plan-glyph">·</span>
-          <span class="not-in-plan-text">
-            {$t('plan.not_in_plan.group')}: {prunedNodes
-              .map((node) => stripControlSequences(node.title))
-              .join(', ')}
-            {#if prunedReasons.length > 0}
-              ({prunedReasons.map((reason) => displayPruneReason(reason, $t)).join(' · ')})
-            {/if}
-          </span>
+          <span class="not-in-plan-text">{$t('plan.not_in_plan.group')}: {#each prunedNodes as node, index (node.node_id)}<Button variant="ghost" size="sm" look="bare" class="not-in-plan-node" data-testid={`pruned-node-${node.node_id}`} aria-pressed={selectedNodeId === node.node_id} on:click={() => selectNode(node.node_id)}>{stripControlSequences(node.title)}{#if index < prunedNodes.length - 1},{' '}{/if}</Button>{/each}{#if prunedReasons.length > 0} ({prunedReasons.map((reason) => displayPruneReason(reason, $t)).join(' · ')}){/if}</span>
         </div>
       {/if}
     </div>
@@ -2678,7 +2690,9 @@
     <ObjectPage inColumn>
       <span slot="kind" data-testid="task-kind"><KindMark kind="task" /></span>
       <span slot="title" data-testid="task-title">{stripControlSequences(taskId)}</span>
-      <span slot="id" data-testid="task-role">{taskAtLevel?.role ?? taskActivity?.role ?? ''}</span>
+      <span slot="id" data-testid="task-role"
+        >{#if taskLevelRole}{$t('common.phase.role_label')} {taskLevelRole}{/if}</span
+      >
       <span slot="state" class="task-state-line" data-testid="task-state-line">
         {#if taskAtLevel}
           <span data-testid="task-state">
@@ -2950,7 +2964,10 @@
            column where the window has room (`plan-view-interaction.adoc#layout`). -->
         {@render taskColumn(taskLevelTaskId)}
       {:else}
-        <ObjectPage inColumn>
+        <ObjectPage inColumn notice={controlFailure !== ''}>
+          <div slot="notice" class="plan-control-failure" data-testid="plan-control-failure" role="alert">
+            {controlFailure}
+          </div>
           <span slot="kind" data-testid="plan-kind" bind:this={objectMark}><KindMark kind="plan" /></span>
           <span slot="title" data-testid="plan-title">{stripControlSequences(plan.title)}</span>
           <span slot="id" class="plan-id-chip" data-testid="plan-id-chip"
@@ -2982,7 +2999,8 @@
           </span>
 
           <div slot="primary" class="plan-acts" bind:this={ownActs}>
-            <!-- The plan's own actions, settings and holds; its chat is the page's side column -->
+            <!-- The plan's own actions, settings and holds; its chat is the page's side column.
+                 The way to the process designer is the last of the row of acts. -->
             <WorkControlPanel
               subjectId={plan.plan_id}
               subjectKind="plan"
@@ -2991,17 +3009,19 @@
               pullRequestNumber={plan.pull_request_number ?? null}
               onChat={openPlanChat}
               chatCount={chatHiddenReplies}
+              showInlineFailure={false}
+              onFailureChange={(message) => (controlFailure = message)}
               onChanged={() => void loadPlanProcess(false)}
             />
-          </div>
-
-          <div slot="secondary" class="plan-head-links">
             <Link
               href={designerHref}
               label={$t('designer.plan.open')}
               advisory={$t('designer.plan.open.title')}
               testid="design-process-link"
             />
+          </div>
+
+          <div slot="secondary" class="plan-head-links">
             {#if ended}
               <Link
                 href={completionHref}
@@ -3351,6 +3371,8 @@
                     <NodeNarrative
                       node={selectedNode}
                       {plan}
+                      waits={planWaitsNodeId === selectedNode.node_id ? planWaits : []}
+                      asOf={planTimeAsOf}
                       onSelectTask={selectTask}
                       onSelectNode={selectNode}
                     />
@@ -3779,6 +3801,29 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-2);
+  }
+
+  .plan-control-failure {
+    margin: 0;
+    padding: var(--space-2);
+    border-radius: var(--radius-sm);
+    background-color: var(--color-danger-subtle);
+    color: var(--color-danger);
+    font-size: var(--text-sm);
+  }
+
+  .not-in-plan-node {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-decoration: underline dotted;
+    cursor: pointer;
+  }
+
+  .not-in-plan-node[aria-pressed='true'] {
+    font-weight: var(--weight-semibold);
   }
 
   .plan-head-links {

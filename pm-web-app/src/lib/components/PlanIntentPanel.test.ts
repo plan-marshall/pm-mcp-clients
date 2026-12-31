@@ -251,6 +251,63 @@ describe('PlanIntentPanel', () => {
     expect(screen.queryAllByTestId(/^non-goal-/)).toEqual([]);
   });
 
+  it('says none stated in every other empty section too (WR2-088)', () => {
+    renderPanel(intent({ decisions: [], open_questions: [], deferred: [] }));
+
+    expect(screen.getByTestId('intent-choices-none')).toHaveTextContent('none stated');
+    expect(screen.getByTestId('intent-open-questions-none')).toHaveTextContent('none stated');
+    expect(screen.getByTestId('intent-deferred-none')).toHaveTextContent('none stated');
+  });
+
+  it('puts a comma and a space between the deliverables that satisfy a criterion (WR2-307)', () => {
+    renderPanel(
+      intent({
+        criteria: [
+          { id: 'AC-001', text: 'A criterion.', satisfies: [1, 2], status: 'met' },
+        ],
+      }),
+      {
+        deliverables: [
+          {
+            number: 1,
+            title: 'Reconnect the relay',
+            intent_gloss: 'gloss',
+            affected_files: [],
+            depends_on: [],
+            satisfies: ['AC-001'],
+          },
+          {
+            number: 2,
+            title: 'Keep the queue durable',
+            intent_gloss: 'gloss',
+            affected_files: [],
+            depends_on: [],
+            satisfies: ['AC-001'],
+          },
+        ],
+      },
+    );
+
+    expect(screen.getByTestId('criterion-deliverables-AC-001').textContent).toContain(
+      '1 · Reconnect the relay, 2 · Keep the queue durable',
+    );
+  });
+
+  it('aligns every criterion verdict to one right edge (WR2-306)', () => {
+    const stylesheet = stylesheetOf(path.resolve(__dirname, 'PlanIntentPanel.svelte'));
+    const criterion = styleRulesOf(stylesheet).find(
+      (rule) =>
+        rule.selector.split(',').map((part) => part.trim()).includes('.intent-criterion') &&
+        /grid-template-columns/.test(rule.body),
+    );
+    const verdict = styleRulesOf(stylesheet).find((rule) =>
+      rule.selector.split(',').map((part) => part.trim()).includes('.intent-criterion__verdict'),
+    );
+    expect(criterion?.body).toMatch(/grid-template-columns:\s*auto minmax\(0, 1fr\)/);
+    expect(verdict?.body).toMatch(/grid-column:\s*3;/);
+    expect(verdict?.body).toMatch(/justify-self:\s*end;/);
+  });
+
   it('groups the choices the operator and a quorum made first, the role calls apart', () => {
     const { container } = renderPanel(intent());
 
@@ -296,6 +353,19 @@ describe('PlanIntentPanel', () => {
       'evidence: pm-relay/src/main/java/de/planmarshall/relay/EventQueue.java',
     );
     expect(fact.querySelector('a')).toBeNull();
+  });
+
+  it('shortens an evidence path in its middle, at the slashes (WR2-307)', () => {
+    renderPanel(intent());
+
+    const evidence = screen.getByTestId('choice-DC-004').querySelector('.intent-choice__evidence');
+    const path = evidence?.querySelector('.path-text');
+    expect(path).not.toBeNull();
+    expect(path?.querySelector('.path-text__head')).toHaveTextContent(
+      'pm-relay/src/main/java/de/planmarshall/relay',
+    );
+    expect(path?.querySelector('.path-text__name')).toHaveTextContent('/EventQueue.java');
+    expect(evidence?.querySelector('a')).toBeNull();
   });
 
   it('renders control sequences and markup of a record text as text', () => {

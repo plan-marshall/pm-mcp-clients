@@ -3414,7 +3414,7 @@ function rememberedNodeOf(address: Address): string | null {
  */
 function nodePathIn(nodes: ProcessNode[], nodeId: string, parentPath = ''): string | null {
   for (const node of nodes) {
-    if (node.state === 'not_in_plan') continue;
+    // A part left out of the plan can be selected and addressed too (`plan-view-interaction.adoc`).
     // An engine's node id already carries the path of its ancestors (`phases.execute/execute.x`):
     // prepending the parent id again would duplicate it. A flat id (`execute`, `land`) still joins.
     const ownPath =

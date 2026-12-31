@@ -1,8 +1,10 @@
 import { describe, it, expect, vi } from 'vitest';
+import path from 'node:path';
 import { render, screen, fireEvent, within } from '@testing-library/svelte';
 import HoldResolutionModal from './HoldResolutionModal.svelte';
 import HoldResolutionModalOwnerFixture from '../../test/fixtures/HoldResolutionModalOwnerFixture.svelte';
 import { formatTime } from '../display/format';
+import { stylesheetOf } from '../test/stylesheet';
 import type { HoldRecord } from '../api/client';
 
 /** The instant the runtime sends for a hold's last attempt. */
@@ -82,27 +84,62 @@ describe('HoldResolutionModal component', () => {
     expect(facts).toHaveTextContent(`Tried 3 times, last ${formatTime(LAST_TRIED_AT, 'short', 'en')}`);
   });
 
-  it('shows what an overdue hold awaits', () => {
+  it('shows what an overdue hold awaits in the design’s sentence', () => {
     const overdueHold: HoldRecord = {
       ...conditionHold,
       kind: 'overdue',
+      since: '2026-10-16T14:49:00Z',
       acts: ['observe_now', 'cancel_run', 'end_plan'],
       awaited: {
         kind: 'wait',
         id: 'CI #214',
-        since: '2026-12-30T09:00:00Z',
+        since: '2026-10-16T13:30:00Z',
         duration: 900,
-        last_change: '2026-12-30T10:00:00Z',
+        last_change: '2026-10-16T14:02:00Z',
       },
     } as HoldRecord;
     render(HoldResolutionModal, { props: { hold: overdueHold, open: true } });
 
     const facts = screen.getByTestId('key-value-list');
     expect(facts).toHaveTextContent('Awaits');
-    expect(facts).toHaveTextContent('wait CI #214');
+    expect(facts).toHaveTextContent('the checks of #214 · no change for 47 min · expected 15 min');
     expect(screen.getByTestId('hold-act-observe_now')).toHaveTextContent('Check again now');
     expect(screen.getByTestId('hold-act-cancel_run')).toHaveTextContent('Cancel the CI run…');
     expect(screen.getByTestId('hold-act-end_plan')).toHaveTextContent('End the plan…');
+  });
+
+  it('puts Close last in the hold dialogue and wraps a long German act (WR2-378, WR2-321)', () => {
+    render(HoldResolutionModal, { props: { hold: conditionHold, open: true } });
+
+    const modal = screen.getByTestId('hold-modal');
+    const buttons = within(modal).getAllByRole('button');
+    expect(buttons.at(-1)).toHaveTextContent('Close');
+    const sheet = stylesheetOf(path.resolve(__dirname, 'HoldResolutionModal.svelte'));
+    expect(sheet).toMatch(/\.hold-modal__acts :global\(button\)\s*\{[^}]*max-inline-size:\s*100%;/);
+    expect(sheet).toMatch(/\.hold-modal__acts :global\(button\)\s*\{[^}]*overflow-wrap:\s*anywhere;/);
+  });
+
+  it('explains the baseline and landing give-up acts before confirming them (Settle first)', async () => {
+    const onResolve = vi.fn();
+    render(HoldResolutionModal, {
+      props: {
+        hold: { ...conditionHold, acts: ['rebaseline', 'give_up_landing'] },
+        open: true,
+        onResolve,
+      },
+    });
+
+    await fireEvent.click(screen.getByTestId('hold-act-rebaseline'));
+    expect(
+      screen.getByRole('dialog', { name: "Take it as the project's baseline" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('The git metadata counts as it is now, for every plan of the project.'),
+    ).toBeInTheDocument();
+    await fireEvent.click(screen.getByTestId('confirm-dialog-cancel'));
+
+    await fireEvent.click(screen.getByTestId('hold-act-give_up_landing'));
+    expect(screen.getByText("The setup's changes stay uncommitted in the checkout.")).toBeInTheDocument();
   });
 
   it('confirms the CI run cancel as irreversible (WR2-141)', async () => {

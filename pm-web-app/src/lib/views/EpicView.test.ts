@@ -1637,6 +1637,60 @@ describe('EpicView component', () => {
     );
   });
 
+  it('disables Next plan with why no plan can start, and the end counts every plan by state (WR2-134, WR2-133)', async () => {
+    const blocked: EpicResource = {
+      ...mockResource,
+      running: 1,
+      scope: 3,
+      workstreams: [
+        {
+          id: 'WS-1',
+          name: 'Reconnect',
+          open: true,
+          rows: [
+            { plan_id: 'relay-auth-v2', title: 'Relay auth', status: 'running' },
+            { plan_id: 'relay-paused', title: 'Relay paused', status: 'paused' },
+            {
+              plan_id: 'relay-docs',
+              title: 'Relay docs',
+              status: 'staged',
+              wait_reason: 'overlap',
+              wait_plan_id: 'relay-auth-v2',
+            },
+            { plan_id: 'relay-wait', title: 'Relay wait', status: 'waiting for you' },
+          ],
+        },
+      ],
+    };
+    vi.spyOn(apiClient, 'getEpicResource').mockResolvedValue(blocked);
+    vi.spyOn(apiClient, 'getEpicActions').mockResolvedValue({
+      subject_id: 'relay-hardening',
+      subject_kind: 'epic',
+      state: 'running',
+      actions: [
+        { action: 'next', available: true },
+        { action: 'cancel', available: true },
+        { action: 'chat', available: true },
+      ],
+    });
+    vi.spyOn(apiClient, 'getEpicArchiveCheck').mockRejectedValue(new Error('none'));
+    render(EpicView);
+    await screen.findByTestId('action-next');
+
+    const next = await screen.findByTestId('action-next');
+    expect(next).toHaveAttribute('aria-disabled', 'true');
+    expect(next).toHaveAttribute(
+      'title',
+      'No plan can start: relay-auth-v2 running; relay-paused paused; relay-docs waits: overlap with relay-auth-v2; relay-wait waiting',
+    );
+
+    await fireEvent.click(screen.getByTestId('action-bar-overflow'));
+    await fireEvent.click(await screen.findByTestId('action-cancel'));
+    expect(await screen.findByTestId('epic-cancel-plans')).toHaveTextContent(
+      '1 running · 1 paused · 1 staged · 1 waiting for you',
+    );
+  });
+
   it('names every tab panel after its own tab', async () => {
     vi.spyOn(apiClient, 'getEpicResource').mockResolvedValue(mockResource);
     render(EpicView);

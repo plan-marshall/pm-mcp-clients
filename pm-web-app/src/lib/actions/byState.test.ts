@@ -133,6 +133,14 @@ describe('actsFor', () => {
     ]);
 
     expect(acts.map((act) => act.id)).toEqual(['pause', 'chat', 'settings']);
+    // A plan that waits for a person keeps the same order of its acts: pause before chat (WR2-377).
+    expect(PLAN_ACTS.waiting_for_you.map((act) => act.id)).toEqual([
+      'decision',
+      'pause',
+      'chat',
+      'settings',
+      'cancel',
+    ]);
     const chat = acts.find((act) => act.id === 'chat');
     expect(chat?.disabled).toBe(true);
     expect(chat?.disabledReason).toBe('no configuration of replan qualifies yet');

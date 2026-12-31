@@ -15,11 +15,40 @@
     type ProjectDetailResponse,
     type ActivePlanSummary,
     type ActiveEpicSummary,
+    type EpicResource,
+    type EpicWorkRow,
     type IdentityMarkRecord,
   } from '../api/client';
   import { runtimeStore, openPlanView, openEpicView } from '../stores/runtime';
   import UpLink from './UpLink.svelte';
+  import WorkControlPanel from './WorkControlPanel.svelte';
   import { upOf, buildChain } from '../navigation/chain';
+
+  /** The closed vocabulary of an epic row's status, as `epic_view` carries its words. */
+  const ROW_STATUSES = [
+    'staged',
+    'running',
+    'pausing',
+    'paused',
+    'waiting',
+    'held',
+    'handed_back',
+    'cancelled',
+    'abandoned',
+    'shipped',
+    'ended',
+  ];
+
+  /**
+   * @param status the wire status of an epic row
+   * @returns its key in the closed vocabulary
+   */
+  function rowStatusKey(status: string): string {
+    if (status === 'waiting for you') return 'waiting';
+    if (status === 'handed back') return 'handed_back';
+    if (status === 'merged' || status === 'completed') return 'shipped';
+    return status;
+  }
 
   interface Props {
     projectId: string;
@@ -47,6 +76,10 @@
   let loadedProjectId: string | null = null;
   /** The column's own scroll box, so the row a view opens is brought into it. */
   let columnElement = $state<HTMLElement | null>(null);
+  /** The parent epic's resource, for the compact epic head and its plans grouped by workstream. */
+  let epicResource = $state<EpicResource | null>(null);
+  let epicLoadedFor: string | null = null;
+  let epicGeneration = 0;
 
   async function loadDetail(): Promise<void> {
     const currentId = projectId;
@@ -79,6 +112,33 @@
         void loadDetail();
       });
     }
+  });
+
+  async function loadEpic(id: string): Promise<void> {
+    const generation = ++epicGeneration;
+    try {
+      const res = await apiClient.getEpicResource(id);
+      if (generation !== epicGeneration || parentEpicId !== id) return;
+      epicResource = res;
+    } catch {
+      if (generation !== epicGeneration) return;
+      epicResource = null;
+    }
+  }
+
+  $effect(() => {
+    const id = parentEpicId;
+    if (!id) {
+      epicGeneration += 1;
+      epicResource = null;
+      epicLoadedFor = null;
+      return;
+    }
+    if (epicLoadedFor === id) return;
+    epicLoadedFor = id;
+    untrack(() => {
+      void loadEpic(id);
+    });
   });
 
   // The rows of the epics carry their marks, and only the read carries a mark: a changed mark of
@@ -159,6 +219,32 @@
     };
   }
 
+  /**
+   * @param status the wire status of an epic row
+   * @returns the row's catalogue word, from the closed status vocabulary
+   */
+  function rowStatusLabel(status: string): string {
+    const key = rowStatusKey(status);
+    return ROW_STATUSES.includes(key) ? $t(`epic.views.row.${key}`) : displayState('plan', status, $t);
+  }
+
+  /**
+   * @param row a row of the parent epic's workstream
+   * @returns the row as the column's item
+   */
+  function toEpicRowItem(row: EpicWorkRow): WorkRowItem {
+    const key = rowStatusKey(row.status);
+    return {
+      id: row.plan_id,
+      kind: 'plan',
+      title: row.title || row.plan_id,
+      href: `/plans/${row.plan_id}`,
+      isCurrent: currentPlanId === row.plan_id,
+      statusLabel: rowStatusLabel(row.status),
+      statusTone: stateTone(key),
+    };
+  }
+
   function toEpicItem(e: ActiveEpicSummary): WorkRowItem {
     // The epic's state and tone are the rows' own count (`runningPlanCount` over `epicPlans`),
     // never the server's `running_plans_count`: an epic whose rows run is running, whatever the
@@ -226,6 +312,16 @@
 
   const displayedItems = $derived<WorkRowItem[]>(
     pinnedPlan ? [pinnedPlan, ...items] : items,
+  );
+
+  /** The parent epic's workstreams, once read; the grouped form of the column. */
+  const epicWorkstreams = $derived(epicResource?.workstreams ?? []);
+  /** The opened plan pinned beside an epic whose workstreams do not name it. */
+  const pinnedOutsideEpic = $derived(
+    epicResource && pinnedPlan && epicWorkstreams.length > 0 &&
+      !epicWorkstreams.some((stream) => stream.rows.some((row) => row.plan_id === currentPlanId))
+      ? pinnedPlan
+      : null,
   );
 
   /**
@@ -320,10 +416,63 @@
   }
 </script>
 
+{#snippet workRow(item: WorkRowItem)}
+  <li
+    class="work-list-column__item"
+    class:work-list-column__item--pinned={Boolean(item.pinnedReason)}
+    data-testid="work-item-{item.id}"
+  >
+    <div class="work-list-column__row" role="presentation" onclick={(e) => onRowClick(e, item)}>
+      <RowLink href={item.href} title={item.title} current={item.isCurrent}>
+        {#snippet kind()}
+          {#if item.kind === 'epic'}
+            <SubjectMark kind="epic" mark={item.mark} projectMark={detail?.mark} decorative />
+          {:else}
+            <KindMark kind={item.kind} wordHidden />
+          {/if}
+        {/snippet}
+        {#snippet tags()}
+          {#if item.pinnedReason}
+            <span class="badge badge--meta work-list-pinned" data-testid="pinned-reason"
+              >{item.pinnedReason}</span
+            >
+          {:else}
+            <StatusLabel tone={item.statusTone} label={item.statusLabel} />
+          {/if}
+          {#if item.kind === 'plan' && item.tasksTotal && item.tasksTotal > 0}
+            <span class="badge badge--meta work-list-progress" data-testid="plan-progress">
+              {item.tasksDone ?? 0}/{item.tasksTotal}
+            </span>
+          {/if}
+        {/snippet}
+      </RowLink>
+    </div>
+  </li>
+{/snippet}
+
 <aside class="work-list-column" aria-label={$t('overview.running.title')}>
   <div class="work-list-column__scroll" data-testid="work-list-column" bind:this={columnElement}>
     <header class="work-list-column__head">
-      {#if upParent && upParent.kind && upParent.address}
+      {#if epicResource && parentEpicId && upParent && upParent.kind && upParent.address}
+        <!-- Beside a plan of an epic the column is the epic's compact head: one link up, its state
+             word and its main act as a secondary button (`epic-view.adoc#tabs`, `navigation.adoc`). -->
+        <div class="work-list-column__epic-head" data-testid="epic-list-head">
+          <div class="work-list-column__up" data-testid="work-list-head">
+            <UpLink kind={upParent.kind} title={upParent.title} address={upParent.address} />
+            <StatusLabel
+              tone={stateTone(epicResource.state)}
+              label={displayState('epic', epicResource.state, $t)}
+            />
+          </div>
+          <WorkControlPanel
+            subjectId={parentEpicId}
+            subjectKind="epic"
+            projectId={projectId}
+            compact
+            onChanged={() => void loadEpic(parentEpicId)}
+          />
+        </div>
+      {:else if upParent && upParent.kind && upParent.address}
         <!-- The parent object is the column's one compact head: its link is the way up. -->
         <div class="work-list-column__up" data-testid="work-list-head">
           <UpLink kind={upParent.kind} title={upParent.title} address={upParent.address} />
@@ -346,44 +495,28 @@
           onAct={() => void loadDetail()}
         />
       </div>
+    {:else if epicResource && epicWorkstreams.length > 0}
+      <div class="work-list-column__workstreams" data-testid="epic-workstreams">
+        {#if pinnedOutsideEpic}
+          <ul class="work-list-column__list">
+            {@render workRow(pinnedOutsideEpic)}
+          </ul>
+        {/if}
+        {#each epicWorkstreams as stream (stream.id)}
+          <section class="work-list-column__workstream" data-testid="workstream-{stream.id}">
+            <h3 class="work-list-column__workstream-name">{stream.name}</h3>
+            <ul class="work-list-column__list">
+              {#each stream.rows as row (row.plan_id)}
+                {@render workRow(toEpicRowItem(row))}
+              {/each}
+            </ul>
+          </section>
+        {/each}
+      </div>
     {:else}
       <ul class="work-list-column__list" data-testid="work-list-items">
         {#each displayedItems as item (item.id)}
-          <li
-            class="work-list-column__item"
-            class:work-list-column__item--pinned={Boolean(item.pinnedReason)}
-            data-testid="work-item-{item.id}"
-          >
-            <div
-              class="work-list-column__row"
-              role="presentation"
-              onclick={(e) => onRowClick(e, item)}
-            >
-              <RowLink href={item.href} title={item.title} current={item.isCurrent}>
-                {#snippet kind()}
-                  {#if item.kind === 'epic'}
-                    <SubjectMark kind="epic" mark={item.mark} projectMark={detail?.mark} decorative />
-                  {:else}
-                    <KindMark kind={item.kind} wordHidden />
-                  {/if}
-                {/snippet}
-                {#snippet tags()}
-                  {#if item.pinnedReason}
-                    <span class="badge badge--meta work-list-pinned" data-testid="pinned-reason"
-                      >{item.pinnedReason}</span
-                    >
-                  {:else}
-                    <StatusLabel tone={item.statusTone} label={item.statusLabel} />
-                  {/if}
-                  {#if item.kind === 'plan' && item.tasksTotal && item.tasksTotal > 0}
-                    <span class="badge badge--meta work-list-progress" data-testid="plan-progress">
-                      {item.tasksDone ?? 0}/{item.tasksTotal}
-                    </span>
-                  {/if}
-                {/snippet}
-              </RowLink>
-            </div>
-          </li>
+          {@render workRow(item)}
         {/each}
       </ul>
     {/if}
@@ -428,6 +561,25 @@
 
   .work-list-column__up {
     margin-block-end: var(--space-2);
+  }
+
+  .work-list-column__epic-head {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+
+  .work-list-column__workstreams {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+
+  .work-list-column__workstream-name {
+    margin: 0 0 var(--space-1);
+    font-size: var(--text-xs);
+    font-weight: var(--weight-semibold);
+    color: var(--color-text-secondary);
   }
 
   .work-list-column__title {

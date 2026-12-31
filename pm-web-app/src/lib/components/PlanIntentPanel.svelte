@@ -8,8 +8,10 @@
   } from '../api/client';
   import { formatAddress } from '../routes';
   import { stripControlSequences } from '../utils/outputSafety';
+  import { isPathLike } from '../utils/shortenMiddle';
   import Button from './Button.svelte';
   import Link from './Link.svelte';
+  import PathText from './PathText.svelte';
   import StatusLabel from './StatusLabel.svelte';
 
   /**
@@ -317,8 +319,14 @@
               {/if}
 
               {#if choice.evidence !== undefined}
+                {@const shown = safe(choice.evidence)}
                 <p class="intent-choice__evidence">
-                  {$t('intent.record.evidence', { evidence: safe(choice.evidence) })}
+                  {$t('intent.record.evidence', { evidence: '' })}
+                  {#if isPathLike(shown)}
+                    <PathText path={shown} />
+                  {:else}
+                    {shown}
+                  {/if}
                 </p>
               {/if}
             </li>

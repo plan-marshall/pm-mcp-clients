@@ -1,7 +1,8 @@
 <script lang="ts">
   import { tick } from 'svelte';
   import { currentLocale, t } from '../i18n';
-  import { formatDuration, formatTime } from '../display/format';
+  import { formatTime } from '../display/format';
+  import { awaitedText } from '../utils/holdAwaits';
   import ActionBar from './ActionBar.svelte';
   import Button from './Button.svelte';
   import ConfirmDialog from './ConfirmDialog.svelte';
@@ -50,8 +51,14 @@
     resourceFailed?: boolean;
     /** How many of the epic's plans run; `null` when the view does not know, and then the question says the count is unknown. */
     running?: number | null;
-    /** The plans an epic's end affects, named in its confirmation. */
-    affectedPlans?: string[];
+    /** How many plans an epic's end affects, by their state (`3 running · 1 paused`). */
+    planStateCounts?: { status: string; count: number }[];
+    /** Why no plan of an epic can start now, named in the disabled Next plan's reason. */
+    nextBlockedReason?: string;
+    /** Whether a refused act is drawn in the panel itself; a view with a notice region below the head says `false` and renders the message there. */
+    showInlineFailure?: boolean;
+    /** Receives the failure message, cleared to `''` when it goes, when the panel does not draw it inline. */
+    onFailureChange?: ((message: string) => void) | null;
     nextPlan?: string;
     pullRequestNumber?: number | null;
     /** Whether an epic starts its plans by itself, as the epic resource reports it. */
@@ -89,7 +96,10 @@
     scopeKnown = true,
     resourceFailed = false,
     running = null,
-    affectedPlans = [],
+    planStateCounts = [],
+    nextBlockedReason = '',
+    showInlineFailure = true,
+    onFailureChange = null,
     nextPlan = '',
     pullRequestNumber = null,
     autoStart = null,
@@ -118,6 +128,41 @@
   let busy = $state(false);
   let notice = $state('');
   let failure = $state('');
+
+  /** @param message the failure to show, or `''` to clear it */
+  function setFailure(message: string): void {
+    failure = message;
+    onFailureChange?.(message);
+  }
+
+  /** The process tree of this plan, when the store holds it; the end dialogue counts what ends from it. */
+  const endTree = $derived(
+    subjectKind === 'plan' && $runtimeStore.currentProcessTree?.plan_id === subjectId
+      ? $runtimeStore.currentProcessTree
+      : null,
+  );
+
+  /**
+   * @param tree a plan's process tree
+   * @returns how many of its jobs and tasks run now
+   */
+  function runningWork(tree: typeof endTree): { jobs: number; tasks: number } {
+    let jobs = 0;
+    let tasks = 0;
+    const visit = (node: NonNullable<typeof endTree>['nodes'][number]): void => {
+      if (node.state === 'not_in_plan') return;
+      if (node.leaf_job?.status === 'running') jobs++;
+      for (const task of node.leaf_tasks ?? []) {
+        if (task.status === 'running') tasks++;
+      }
+      for (const sub of node.sub_nodes ?? []) visit(sub);
+    };
+    for (const node of tree?.nodes ?? []) visit(node);
+    return { jobs, tasks };
+  }
+
+  /** The epic an ended plan tells, where the plan belongs to one. */
+  const endEpicTitle = $derived(endTree?.epic?.title || endTree?.epic?.epic_id || '');
 
   let settings = $state<PlanSettingsRecord | null>(null);
   let settingsOpen = $state(false);
@@ -244,18 +289,27 @@
    */
   function toBarAct(spec: ActSpec) {
     const waitingForEpic = subjectKind === 'epic' && !scopeKnown && spec.id === 'next';
+    const noNextPlan =
+      subjectKind === 'epic' &&
+      scopeKnown &&
+      spec.id === 'next' &&
+      nextPlan === '' &&
+      nextBlockedReason !== '';
+    const disabled = spec.disabled || waitingForEpic || noNextPlan;
     return {
       id: spec.id,
       label: label(spec.id),
       advisory: spec.advisoryKey ? $t(spec.advisoryKey) : undefined,
       role: spec.role,
       destructive: spec.destructive,
-      disabled: spec.disabled || waitingForEpic,
+      disabled,
       disabledReason: waitingForEpic
         ? $t(
             resourceFailed ? 'control.epic.next_unreadable' : 'control.epic.next_waiting',
           )
-        : actReasonOf(spec),
+        : noNextPlan
+          ? $t('control.epic.next_none', { reasons: nextBlockedReason })
+          : actReasonOf(spec),
       ...(spec.id === 'chat' && chatCount > 0
         ? {
             count: chatCount,
@@ -450,9 +504,11 @@
     if (subjectIdentity() !== subject) return;
     const offered = actions?.actions?.find((entry) => entry.action === id);
     if (offered && offered.available === false) {
-      failure = $t('control.action.failed', {
-        reason: offered.reason ?? $t('state.unknown'),
-      });
+      setFailure(
+        $t('control.action.failed', {
+          reason: offered.reason ?? $t('state.unknown'),
+        }),
+      );
       return;
     }
     chooseAct(id);
@@ -507,7 +563,7 @@
     }
     if (id === 'cancel') {
       // The dialogue is new: a refusal of the attempt before it must not stand in it.
-      failure = '';
+      setFailure('');
       cancelWithPlans = true;
       cancelReason = '';
       epicCancelOpen = true;
@@ -581,7 +637,7 @@
     overlapValue = null;
     overlapBaseline = undefined;
     notice = '';
-    failure = '';
+    setFailure('');
     settingsOpen = false;
     settingsConflict = null;
     settingsNotice = '';
@@ -599,7 +655,7 @@
   let loadPending = $state(false);
 
   async function load(): Promise<void> {
-    failure = '';
+    setFailure('');
     loadPending = true;
     const generation = ++loadGeneration;
     /** Whether this read is still the latest started for the panel. */
@@ -640,7 +696,7 @@
         archiveCheckFailed = true;
         archiveCheck = null;
       }
-      failure = $t('control.action.failed', { reason: reasonOf(err) });
+      setFailure($t('control.action.failed', { reason: reasonOf(err) }));
     } finally {
       // The newest read owns the flag: an earlier answer that lands late must not claim the panel
       // is idle while the read it started with is still running.
@@ -679,7 +735,7 @@
     payload: Record<string, unknown> = {},
   ): Promise<boolean> {
     notice = '';
-    failure = '';
+    setFailure('');
     if (action === 'settings') {
       if (subjectKind === 'epic') {
         if (offerEpicSettings) {
@@ -749,7 +805,7 @@
       onChanged();
       return true;
     } catch (err: unknown) {
-      failure = $t('control.action.failed', { reason: reasonOf(err) });
+      setFailure($t('control.action.failed', { reason: reasonOf(err) }));
       return false;
     } finally {
       busy = false;
@@ -785,6 +841,13 @@
     if (action === 'cancel' || action === 'abandon' || action === 'abort') {
       return $t('control.plan.ended_notice', { plan: subjectId });
     }
+    if (action === 'next' && response.started_plan) {
+      return $t('overview.epic.event.started', {
+        plan: response.started_plan,
+        running: running === null ? '?' : running + 1,
+        scope,
+      });
+    }
     return '';
   }
 
@@ -809,7 +872,7 @@
       settingsFormRevision = settings.revision;
       settingsOpen = true;
     } catch (err: unknown) {
-      failure = $t('control.action.failed', { reason: reasonOf(err) });
+      setFailure($t('control.action.failed', { reason: reasonOf(err) }));
     }
   }
 
@@ -946,7 +1009,7 @@
       }
       onChanged();
     } catch (err: unknown) {
-      failure = $t('control.hold.act_failed', { reason: reasonOf(err) });
+      setFailure($t('control.hold.act_failed', { reason: reasonOf(err) }));
     } finally {
       busy = false;
     }
@@ -971,7 +1034,7 @@
       try {
         holds = await apiClient.getPlanHolds(subjectId);
       } catch (err: unknown) {
-        failure = $t('control.hold.act_failed', { reason: reasonOf(err) });
+        setFailure($t('control.hold.act_failed', { reason: reasonOf(err) }));
         return;
       }
     }
@@ -993,7 +1056,7 @@
   {#if notice}
     <p class="work-control__notice" data-testid="control-notice" role="status">{notice}</p>
   {/if}
-  {#if failure}
+  {#if failure && showInlineFailure}
     <p class="work-control__failure" data-testid="control-failure" role="alert">{failure}</p>
   {/if}
 
@@ -1012,18 +1075,7 @@
             {/if}
             {#if hold.awaited}
               <span class="control-hold__awaited text-muted" data-testid={`hold-awaited-${hold.hold_id}`}
-                >{$t('control.hold.awaits')}: {$t('control.hold.awaits.value', {
-                  kind: hold.awaited.kind,
-                  id: hold.awaited.id,
-                  since: formatTime(hold.awaited.since, 'short', $currentLocale),
-                  duration:
-                    typeof hold.awaited.duration === 'number'
-                      ? formatDuration(hold.awaited.duration * 1000, $currentLocale)
-                      : '',
-                  lastChange: hold.awaited.last_change
-                    ? formatTime(hold.awaited.last_change, 'short', $currentLocale)
-                    : '',
-                })}</span
+                >{$t('control.hold.awaits')}: {awaitedText(hold, $t, $currentLocale)}</span
               >
             {/if}
           </div>
@@ -1126,6 +1178,19 @@
     onConfirm={confirmEnd}
     onClose={closeDialog}
   >
+    {#if endAct() !== 'abandon' && endTree}
+      {@const work = runningWork(endTree)}
+      <p class="control-body__line" data-testid="control-end-what-ends">
+        <span class="control-body__label">{$t('control.end.label.what_ends')}</span>
+        {$t('control.end.what_ends', { jobs: work.jobs, tasks: work.tasks })}
+      </p>
+    {/if}
+    {#if endEpicTitle}
+      <p class="control-body__line" data-testid="control-end-epic-told">
+        <span class="control-body__label">{$t('control.plan.label.epic')}</span>
+        {$t('control.plan.epic_told', { epic: endEpicTitle })}
+      </p>
+    {/if}
     {#if pullRequestNumber !== null}
       <p class="control-body__line">
         {$t('control.end.pr_open', { number: pullRequestNumber })}
@@ -1197,7 +1262,7 @@
       {$t('control.epic.overlap_means', { count: overlapCount })}
     </p>
     <label class="control-body__field">
-      {$t('control.epic.overlap')}
+      {$t('control.epic.overlap', { count: overlapCount })}
       <input type="number" min="0" data-testid="overlap-count" bind:value={overlapCount} />
     </label>
     <svelte:fragment slot="footer">
@@ -1315,12 +1380,12 @@
   onConfirm={confirmEpicCancel}
   onClose={() => (epicCancelOpen = false)}
 >
-  {#if affectedPlans.length > 0}
-    <ul class="control-body__plans" data-testid="epic-cancel-plan-names">
-      {#each affectedPlans as plan (plan)}
-        <li>{plan}</li>
-      {/each}
-    </ul>
+  {#if planStateCounts.length > 0}
+    <p class="control-body__line" data-testid="epic-cancel-plans">
+      {planStateCounts
+        .map(({ status, count }) => `${count} ${$t(`epic.views.row.${status}`)}`)
+        .join(' · ')}
+    </p>
   {:else if running !== null}
     <p class="control-body__line" data-testid="epic-cancel-plans">
       {$t('control.cancel_epic.plans_line', { count: running })}
@@ -1513,6 +1578,11 @@
     border-radius: var(--radius-sm);
     background-color: var(--color-bg-surface);
     color: var(--color-text-primary);
+  }
+
+  .control-body__label {
+    color: var(--color-text-secondary);
+    font-size: var(--text-xs);
   }
 
   .control-body__line {

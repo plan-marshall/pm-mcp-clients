@@ -9,7 +9,7 @@ import {
   afterAll,
   onTestFinished,
 } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/svelte';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import path from 'node:path';
 import WorkListColumn from './WorkListColumn.svelte';
@@ -834,6 +834,79 @@ describe('WorkListColumn component', () => {
     const upLink = screen.getByTestId('up-link');
     expect(upLink).toHaveTextContent('Relay Hardening');
     expect(upLink).toHaveAttribute('href', '/epics/relay-hardening');
+  });
+
+  it('shows the compact epic head and all its plans grouped by workstream beside a plan (WR2-080)', async () => {
+    vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue(mockDetail);
+    vi.spyOn(apiClient, 'getEpicResource').mockResolvedValue({
+      epic_id: 'relay-hardening',
+      project_id: 'pm-mcp-clients',
+      display_name: 'pm-mcp-clients',
+      state: 'running',
+      auto_start: true,
+      overlap_max_files: 0,
+      scope: 3,
+      running: 1,
+      workstreams: [
+        {
+          id: 'WS-1',
+          name: 'Transport',
+          open: true,
+          rows: [
+            { plan_id: 'fix-relay', title: 'Fix Relay Transport', status: 'running' },
+            { plan_id: 'relay-paused', title: 'Relay Paused', status: 'paused' },
+          ],
+        },
+        {
+          id: 'WS-2',
+          name: 'Docs',
+          open: true,
+          rows: [{ plan_id: 'relay-docs', title: 'Relay Docs', status: 'staged' }],
+        },
+      ],
+      sources: [],
+      landings: 0,
+      findings: { new: 0, open: 0, kept: 0 },
+      watches: { new: 0, open: 0, kept: 0 },
+      tokens: { total: 0, input: 0, output: 0, measured: true, floor: false, measured_tasks: 0, not_measured_tasks: 0 },
+      events: [],
+    } as never);
+    vi.spyOn(apiClient, 'getEpicActions').mockResolvedValue({
+      subject_id: 'relay-hardening',
+      subject_kind: 'epic',
+      state: 'running',
+      actions: [{ action: 'next', available: true }],
+    } as never);
+    vi.spyOn(apiClient, 'getEpicArchiveCheck').mockRejectedValue(new Error('none'));
+    runtime.openPlanView('fix-relay');
+    runtime.runtimeStore.update((s) => ({
+      ...s,
+      currentProcessTree: {
+        plan_id: 'fix-relay',
+        title: 'Fix Relay Transport',
+        project: { project_id: 'pm-mcp-clients', display_name: 'pm-mcp-clients', link: '' },
+        epic: { epic_id: 'relay-hardening', title: 'Relay Hardening', link: '' },
+      } as unknown as ProcessTree,
+    }));
+
+    render(WorkListColumn, {
+      projectId: 'pm-mcp-clients',
+      currentPlanId: 'fix-relay',
+      parentEpicId: 'relay-hardening',
+    });
+
+    const head = await screen.findByTestId('epic-list-head');
+    expect(within(head).getByTestId('work-list-head').querySelectorAll('a')).toHaveLength(1);
+    expect(head).toHaveTextContent('Relay Hardening');
+    expect(head).toHaveTextContent('running');
+    expect(within(head).getByTestId('action-next').tagName).toBe('BUTTON');
+
+    const transport = await screen.findByTestId('workstream-WS-1');
+    expect(transport).toHaveTextContent('Transport');
+    expect(transport).toHaveTextContent('Fix Relay Transport');
+    expect(transport).toHaveTextContent('Relay Paused');
+    expect(transport).toHaveTextContent('paused');
+    expect(screen.getByTestId('workstream-WS-2')).toHaveTextContent('Relay Docs');
   });
 
   it('leads Up from the plans list to the epic while a task of a plan is open (D1)', async () => {

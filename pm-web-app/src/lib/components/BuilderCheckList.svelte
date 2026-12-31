@@ -6,7 +6,6 @@
     type BuilderQuestionRecord,
   } from '../api/client';
   import { stripControlSequences } from '../utils/outputSafety';
-  import Marker from './Marker.svelte';
 
   /**
    * The builder check (design `intent-and-outline.adoc#builder`): the questions a builder reads the
@@ -14,11 +13,11 @@
    * answer it and each with its resolution.
    *
    * The check adds evidence and never holds a plan: a `not_run` check says so with the plan's own
-   * reason, as evidence and never as a pass or a hold. A question the builder marked carries the
-   * design system's `recommended` marker in its own sort group of this panel — the marker word names
-   * a property of the question, and the record carries no recommended answer, because its `answer`
-   * is the operator's and exists only once the question is answered. Nothing is preselected: the
-   * record carries no answer until the operator gives one.
+   * reason, as evidence and never as a pass or a hold. The operator's questions come first, because
+   * those are the ones that need a person. The contract marks a question with a recommendation as a
+   * boolean only — the recommended answer itself is not on the wire — so no bare `recommended`
+   * check mark is drawn; once the answer is served it shows as `recommended: <answer>`. Nothing is
+   * preselected: the record carries no answer until the operator gives one.
    */
   interface Props {
     /** The check the plan's intent carries. The caller draws the list only where there is one. */
@@ -27,8 +26,8 @@
 
   let { check }: Props = $props();
 
-  /** The sorts in the order the design lists them; the set is the contract's own. */
-  const SORT_ORDER = ['answered', 'minor', 'operator'] as const;
+  /** The sorts in the order the panel shows them: what needs the operator first. */
+  const SORT_ORDER = ['operator', 'answered', 'minor'] as const;
 
   /**
    * @param sort the sort of a question
@@ -75,9 +74,6 @@
         {#each questionsOf(sort) as question (question.id)}
           <li class="builder-check__question list-row" data-testid={`builder-question-${question.id}`}>
             <span class="builder-check__text">{safe(question.text)}</span>
-            {#if question.recommended}
-              <Marker kind="recommended" />
-            {/if}
             <span class="builder-check__resolution" data-testid={`builder-resolution-${question.id}`}>
               {#if question.state === 'answered'}
                 {$t('intent.builder.resolution.answered', { answer: safe(question.answer) })}
