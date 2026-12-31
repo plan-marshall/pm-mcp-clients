@@ -364,7 +364,7 @@ describe('the attention store', () => {
       ),
       'utf8',
     );
-    const wire = Array.from(source.matchAll(/^\s{4}[A-Z_]+\(['"]([a-z_]+)['"]\)/gm)).map(
+    const wire = Array.from(source.matchAll(/^\s{4}[A-Z0-9_]+\(['"]([a-z0-9_]+)['"]\)/gm)).map(
       (match) => match[1],
     );
 

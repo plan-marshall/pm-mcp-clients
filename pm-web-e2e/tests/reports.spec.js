@@ -269,10 +269,12 @@ test.describe('Reports & Completion Reports Flow (UC-PLN-6)', () => {
     await page.getByRole('button', { name: /Mark all shown read/i }).click();
     // The events can empty the lists before the answer opens the toast.
     await expect(page.getByText('5 reports marked read.')).toBeVisible();
-    // The scenario also announces a read of a report outside the page, so the lists are compared and
-    // not the heading's count.
+    // Older reports take the place of those that were marked, and the scenario also announces a read
+    // of a report outside the page: the marked ones are looked for, not a count.
     for (const one of [page, second]) {
-      await expect(one.locator('.report-card')).toHaveCount(0);
+      for (const id of shown) {
+        await expect(one.locator(`.report-card[data-report-id="${id}"]`)).toHaveCount(0);
+      }
     }
 
     // The act outlives its toast: it stands in the head of the list until the next marking.

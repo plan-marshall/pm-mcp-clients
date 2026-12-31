@@ -178,7 +178,7 @@ describe('ReasonBadge', () => {
       ),
       'utf8',
     );
-    const wire = Array.from(source.matchAll(/^\s{4}[A-Z_]+\(['"]([a-z_]+)['"]\)/gm))
+    const wire = Array.from(source.matchAll(/^\s{4}[A-Z0-9_]+\(['"]([a-z0-9_]+)['"]\)/gm))
       .map((match) => match[1])
       .filter((value) => value !== 'other');
 
