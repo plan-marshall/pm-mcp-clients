@@ -335,6 +335,9 @@ public enum EventName {
     /** Reports were read. */
     REPORT_READ("report.read", List.of("report_ids"), REPORTS),
 
+    /** The reading of reports was taken back. */
+    REPORT_UNREAD("report.unread", List.of("report_ids"), REPORTS),
+
     /** One entry of a task's activity journal. */
     ACTIVITY("activity", EventStream.ACTIVITY);
 

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import path from 'node:path';
+import { tick } from 'svelte';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/svelte';
 import SystemView from './SystemView.svelte';
 import { ruleOf, stylesheetOf } from '../test/stylesheet';
@@ -634,6 +635,215 @@ describe('the figures of the system view', () => {
     });
   });
 
+  describe('the window the figures are from (WC-030)', () => {
+    it('keeps the name of the window whose figures stand when the read of another one fails', async () => {
+      const read = vi.spyOn(apiClient, 'getSystemSnapshot').mockResolvedValueOnce(snapshotOf());
+      render(SystemView);
+      const heading = await screen.findByRole('heading', { level: 2, name: 'Models' });
+      read.mockRejectedValueOnce(new Error('HTTP 503'));
+
+      await fireEvent.click(screen.getByRole('radio', { name: '7 days' }));
+
+      await screen.findByTestId('system-stale');
+      expect(heading.parentElement).toHaveTextContent('Last hour');
+      // The control keeps what the operator chose, so the next read asks for it.
+      expect(screen.getByRole('radio', { name: '7 days' })).toHaveAttribute('aria-checked', 'true');
+    });
+  });
+
+  describe('reads that are answered out of order (WC-031)', () => {
+    type Read = { answer: (snapshot: SystemSnapshot) => void; fail: (err: Error) => void };
+    let reads: Read[];
+
+    /** @param uptime the hours that tell one answer from another @returns the figures with them */
+    const figures = (uptime: number, window: SystemSnapshot['window'] = 'hour') => ({
+      ...withRuntime({ uptime_seconds: uptime * 3600 }),
+      window,
+    });
+    const uptimeRow = () => screen.getByText('Running since').closest('.metric-row') as HTMLElement;
+
+    /** Shows the view with its first read answered and every later one left open. */
+    async function showOpen(): Promise<void> {
+      reads = [];
+      vi.spyOn(apiClient, 'getSystemSnapshot').mockImplementation(
+        () => new Promise((answer, fail) => reads.push({ answer, fail })),
+      );
+      render(SystemView);
+      reads[0].answer(figures(1));
+      await screen.findByRole('heading', { level: 2, name: 'Runtime' });
+    }
+
+    /** Waits until the view took up the end of a read. */
+    async function takenUp(index: number): Promise<void> {
+      await Promise.allSettled([vi.mocked(apiClient.getSystemSnapshot).mock.results[index].value]);
+      await tick();
+      await tick();
+    }
+
+    it('keeps the figures of the later read when an earlier one is answered after it', async () => {
+      await showOpen();
+      eventHandler?.('system.metrics', {});
+      eventHandler?.('system.metrics', {});
+      reads[2].answer(figures(3));
+      await waitFor(() => expect(uptimeRow()).toHaveTextContent('3 h'));
+
+      reads[1].answer(figures(2));
+      await takenUp(1);
+
+      expect(uptimeRow()).toHaveTextContent('3 h');
+    });
+
+    it('marks nothing as old when an earlier read fails after a later one was answered', async () => {
+      await showOpen();
+      eventHandler?.('system.metrics', {});
+      eventHandler?.('system.metrics', {});
+      reads[2].answer(figures(3));
+      await waitFor(() => expect(uptimeRow()).toHaveTextContent('3 h'));
+
+      reads[1].fail(new Error('HTTP 503'));
+      await takenUp(1);
+
+      expect(screen.queryByTestId('system-stale')).not.toBeInTheDocument();
+    });
+
+    it('takes up the earlier answer when the later read fails', async () => {
+      await showOpen();
+      eventHandler?.('system.metrics', {});
+      eventHandler?.('system.metrics', {});
+      reads[2].fail(new Error('HTTP 503'));
+      await screen.findByTestId('system-stale');
+
+      reads[1].answer(figures(2));
+
+      await waitFor(() => expect(uptimeRow()).toHaveTextContent('2 h'));
+      expect(screen.queryByTestId('system-stale')).not.toBeInTheDocument();
+    });
+
+    it('shows no figures of a window that is no longer chosen', async () => {
+      await showOpen();
+      eventHandler?.('system.metrics', {});
+      await fireEvent.click(screen.getByRole('radio', { name: '7 days' }));
+
+      reads[1].answer(figures(2));
+      await takenUp(1);
+      expect(uptimeRow()).toHaveTextContent('1 h');
+
+      reads[2].answer(figures(3, '7d'));
+      await waitFor(() => expect(uptimeRow()).toHaveTextContent('3 h'));
+      const models = screen.getByRole('heading', { level: 2, name: 'Models' }).parentElement;
+      expect(models).toHaveTextContent('7 days');
+    });
+
+    it('keeps saying that it loads while the read of the window chosen last still runs', async () => {
+      reads = [];
+      vi.spyOn(apiClient, 'getSystemSnapshot').mockImplementation(
+        () => new Promise((answer, fail) => reads.push({ answer, fail })),
+      );
+      const { container } = render(SystemView);
+      await fireEvent.click(screen.getByRole('radio', { name: '7 days' }));
+
+      reads[0].answer(figures(1));
+      await takenUp(0);
+
+      expect(container.querySelector('.system-loading')).not.toBeNull();
+      reads[1].answer(figures(2, '7d'));
+      expect(await screen.findByRole('heading', { level: 2, name: 'Runtime' })).toBeInTheDocument();
+    });
+
+    it('asks for the projects again after a refresh whose answer a later read overtook', async () => {
+      const explorer = vi.mocked(apiClient.getProjectExplorer);
+      const list = await explorer();
+      explorer.mockRejectedValueOnce(new Error('HTTP 503'));
+      explorer.mockResolvedValue(list);
+      await showOpen();
+      expect(screen.queryByRole('radiogroup', { name: 'Projects' })).not.toBeInTheDocument();
+      await fireEvent.click(screen.getByRole('button', { name: 'Refresh system view' }));
+      eventHandler?.('system.metrics', {});
+      reads[2].answer(figures(3));
+      await waitFor(() => expect(uptimeRow()).toHaveTextContent('3 h'));
+
+      reads[1].answer(figures(2));
+
+      expect(await screen.findByRole('radiogroup', { name: 'Projects' })).toBeInTheDocument();
+    });
+  });
+
+  describe('words and figures in the language (WC-168)', () => {
+    it.each([
+      ['en', '· build 2026-10-02 (a1b2c3d)', '9.5 %'],
+      ['de', '· Build 2026-10-02 (a1b2c3d)', '9,5 %'],
+    ] as const)(
+      'writes the build and the share of the processors (%s)',
+      async (locale, build, cpu) => {
+        useCatalogue(locale);
+        await show(withRuntime({ build_date: '2026-10-02 (a1b2c3d)', cpu_percent: 9.5 }));
+
+        const row = screen.getByText('Version').closest('.metric-row') as HTMLElement;
+        expect(row).toHaveTextContent(`pm-mcpd 0.9.1 ${build}`);
+        expect(screen.getByText('CPU').closest('.metric-row')).toHaveTextContent(cpu);
+      },
+    );
+
+    it('names the release alone where the runtime sends no build', async () => {
+      await show(withRuntime({ build_date: undefined }));
+
+      const row = screen.getByText('Version').closest('.metric-row') as HTMLElement;
+      expect(row).toHaveTextContent(/pm-mcpd 0\.9\.1$/);
+    });
+
+    it('names a model without a role by itself per role, as the terminal does', async () => {
+      const figure = {
+        calls_count: 2,
+        tokens_total: 10,
+        tokens_in: 8,
+        tokens_out: 2,
+        errors_count: 0,
+        retries_count: 0,
+      };
+      await show(
+        snapshotOf({
+          models: [
+            { id: 'claude:opus-4.5', role: 'planner', ...figure },
+            { id: 'claude:haiku-4.5', ...figure },
+          ],
+        }),
+      );
+
+      await fireEvent.click(screen.getByRole('radio', { name: 'Per role' }));
+
+      const table = screen.getByRole('table', { name: 'Models' });
+      expect(within(table).getByText('claude:haiku-4.5')).toBeInTheDocument();
+      expect(within(table).getByText('planner')).toBeInTheDocument();
+      expect(within(table).queryByText('unknown')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('when a newer version was looked for (WC-029)', () => {
+    it.each([
+      ['en', 'checked today 09:00', 'newer version not checked'],
+      ['de', 'geprüft heute 09:00', 'neuere Version nicht geprüft'],
+    ] as const)(
+      'says when it last checked where nothing newer is known (%s)',
+      async (locale, checked, unchecked) => {
+        useCatalogue(locale);
+        const at = new Date();
+        at.setHours(9, 0, 0, 0);
+        await show(withRuntime({ upgrade_checked_at: at.toISOString() }));
+
+        const row = screen.getByText('Update').closest('.metric-row') as HTMLElement;
+        expect(row).toHaveTextContent(checked);
+        expect(row).not.toHaveTextContent(unchecked);
+      },
+    );
+
+    it('says that it did not check only where the runtime names no check', async () => {
+      await show();
+
+      const row = screen.getByText('Update').closest('.metric-row') as HTMLElement;
+      expect(row).toHaveTextContent('newer version not checked');
+    });
+  });
+
   describe('the newer version (WR2-364)', () => {
     const NEWER = {
       upgrade_available_version: '0.10.0',
@@ -756,6 +966,12 @@ describe('the figures of the system view', () => {
   describe('the layout of the cards (WR2-365, WR2-236, WR2-027)', () => {
     const css = stylesheetOf(VIEW);
 
+    it('takes every weight from the scale and every side from the writing direction (WC-169)', () => {
+      expect(css).not.toMatch(/font-weight:\s*\d/);
+      expect(css).not.toMatch(/(?:^|[\s;{])(?:min-|max-)?(?:width|height):/);
+      expect(css).not.toMatch(/(?:margin|padding|border)-(?:top|right|bottom|left)/);
+    });
+
     it('gives the labels of one card one column, so every value starts on one line', () => {
       expect(ruleOf(css, '.metrics-list')).toMatch(
         /grid-template-columns:\s*max-content minmax\(0, 1fr\)/,
@@ -781,6 +997,101 @@ describe('the figures of the system view', () => {
 
       for (const table of screen.getAllByTestId('data-table')) {
         expect(table).toHaveAttribute('data-stack');
+      }
+    });
+  });
+
+  describe('the disks', () => {
+    const store = {
+      machine_store: true,
+      projects: [{ id: 'pm-mcp-clients', title: 'pm-mcp-clients' }],
+      free_bytes: 40802189312,
+      short: false,
+      jobs_waiting: 0,
+    };
+    const other = {
+      machine_store: false,
+      projects: [
+        { id: 'pm-mcp-core', title: 'pm-mcp-core' },
+        { id: 'plan-marshall', title: 'plan-marshall' },
+      ],
+      free_bytes: 3328599654,
+      short: true,
+      jobs_waiting: 4,
+    };
+
+    it.each([
+      [
+        'en',
+        'disk of pm-mcp-core, plan-marshall · 3.1 GB free · disk almost full · 4 jobs wait',
+        'Clean up',
+      ],
+      [
+        'de',
+        'Festplatte von pm-mcp-core, plan-marshall · 3,1 GB frei · Festplatte fast voll · 4 Jobs warten',
+        'Aufräumen',
+      ],
+    ] as const)(
+      'has a line for each other disk and the cleanup beside a short one (%s)',
+      async (locale, line, act) => {
+        useCatalogue(locale);
+        await show(withRuntime({ disks: [store, other] }));
+
+        const disks = document.getElementById('disks') as HTMLElement;
+        const lines = within(disks).getAllByTestId('system-disk');
+        expect(lines).toHaveLength(1);
+        expect(lines[0]).toHaveTextContent(line);
+        expect(within(disks).getAllByRole('button')).toHaveLength(1);
+
+        await fireEvent.click(within(lines[0]).getByRole('button', { name: act }));
+        expect(get(runtimeStore).currentRoute).toBe('cleanup');
+      },
+    );
+
+    it('offers no cleanup beside a disk that has space', async () => {
+      await show(withRuntime({ disks: [store, { ...other, short: false, jobs_waiting: 0 }] }));
+
+      const disks = document.getElementById('disks') as HTMLElement;
+      expect(within(disks).getByTestId('system-disk')).toHaveTextContent(
+        'disk of pm-mcp-core, plan-marshall · 3.1 GB free',
+      );
+      expect(disks).not.toHaveTextContent('almost full');
+      expect(within(disks).queryByRole('button')).toBeNull();
+    });
+
+    it('says of the disk of the machine store too how many jobs wait', async () => {
+      await show(withRuntime({ disks: [{ ...store, short: true, jobs_waiting: 1 }] }));
+
+      const disks = document.getElementById('disks') as HTMLElement;
+      expect(within(disks).queryByTestId('system-disk')).toBeNull();
+      expect(within(disks).getByTestId('system-store-short')).toHaveTextContent(
+        'disk almost full · 1 job waits',
+      );
+      expect(within(disks).getByRole('button', { name: 'Clean up' })).toBeVisible();
+    });
+
+    it('reads the disks again when what waits for the operator changes', async () => {
+      await show(withRuntime({ disks: [store, other] }));
+      expect(screen.getByTestId('system-disk')).toBeVisible();
+      vi.mocked(apiClient.getSystemSnapshot).mockResolvedValue(withRuntime({ disks: [store] }));
+
+      eventHandler?.('needs_operator.changed', {});
+
+      await waitFor(() => expect(screen.queryByTestId('system-disk')).toBeNull());
+    });
+
+    it('scrolls to the disks once they are read when the address names them', async () => {
+      const scrolled = vi.fn();
+      Element.prototype.scrollIntoView = scrolled;
+      window.location.hash = '#disks';
+      try {
+        await show(withRuntime({ disks: [store, other] }));
+
+        await waitFor(() => expect(scrolled).toHaveBeenCalledOnce());
+        expect(scrolled.mock.contexts[0]).toBe(document.getElementById('disks'));
+      } finally {
+        window.location.hash = '';
+        Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
       }
     });
   });

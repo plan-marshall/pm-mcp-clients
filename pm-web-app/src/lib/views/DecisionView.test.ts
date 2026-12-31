@@ -3848,6 +3848,18 @@ describe('DecisionView component', () => {
       expect(apiClient.answerDecision).not.toHaveBeenCalled();
       expect(apiClient.withdrawDecision).not.toHaveBeenCalled();
     });
+
+    it('moves the focus to the heading of the list, not to the page (WC-024)', async () => {
+      const detail = await renderOpen('dec-101');
+      const later = within(detail).getByRole('button', { name: 'Later' });
+      later.focus();
+      await fireEvent.click(later);
+
+      await waitFor(() => expect(screen.queryByTestId('decision-detail')).toBeNull());
+      await waitFor(() =>
+        expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 })),
+      );
+    });
   });
 
   describe('digit shortcut (UX-P-06, D5)', () => {

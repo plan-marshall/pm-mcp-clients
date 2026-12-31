@@ -46,6 +46,7 @@ import de.planmarshall.api.process.TokensChangedEvent;
 import de.planmarshall.api.project.ProjectChangedEvent;
 import de.planmarshall.api.report.ReportReadEvent;
 import de.planmarshall.api.report.ReportSentEvent;
+import de.planmarshall.api.report.ReportUnreadEvent;
 import de.planmarshall.api.system.CleanupDecidedEvent;
 import de.planmarshall.api.system.CleanupJobOpenedEvent;
 import de.planmarshall.api.system.RuntimeDrainingEvent;
@@ -94,6 +95,7 @@ class EventRecords {
         readers.put(ProjectChangedEvent.EVENT_NAME, ProjectChangedEvent::fromMap);
         readers.put(ReportReadEvent.EVENT_NAME, ReportReadEvent::fromMap);
         readers.put(ReportSentEvent.EVENT_NAME, ReportSentEvent::fromMap);
+        readers.put(ReportUnreadEvent.EVENT_NAME, ReportUnreadEvent::fromMap);
         readers.put(RuntimeDrainingEvent.EVENT_NAME, RuntimeDrainingEvent::fromMap);
         readers.put(StateEnteredEvent.EVENT_NAME, StateEnteredEvent::fromMap);
         readers.put(StateLeftEvent.EVENT_NAME, StateLeftEvent::fromMap);

@@ -97,7 +97,7 @@ class SystemCommandTest {
                             "today 08:14",
                             "/api/v1/system/release-notes?version=0.10.0",
                             true,
-                            null
+                            null, List.of()
         );
         var workMetrics = new WorkMetrics(
                             Map.of("running", 3, "waiting_for_you", 1, "held", 1, "paused", 2),
@@ -379,7 +379,7 @@ class SystemCommandTest {
                             null,
                             null,
                             false,
-                            "managed installation"
+                            "managed installation", List.of()
         );
         var workMetrics = new WorkMetrics(
                             Map.of(),

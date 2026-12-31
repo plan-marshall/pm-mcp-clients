@@ -95,7 +95,7 @@ describe('ReportsView component', () => {
     );
 
     vi.spyOn(apiClient, 'getReports').mockResolvedValue(mockPage);
-    vi.spyOn(apiClient, 'markReportRead').mockResolvedValue(undefined);
+    vi.spyOn(apiClient, 'markReportRead').mockResolvedValue({ marked_count: 1 });
     vi.spyOn(apiClient, 'markAllReportsRead').mockResolvedValue({ marked_count: 3 });
     eventHandler = null;
     window.innerWidth = 1440;
@@ -855,7 +855,7 @@ describe('ReportsView component', () => {
     expect(apiClient.markReportRead).toHaveBeenCalledWith('rep-0162');
   });
 
-  it('opens a cleanup report at the job and clears a stored preview', async () => {
+  it('opens a cleanup report at the job, with no item open beside it', async () => {
     const cleanupReport: ReportItem = {
       id: 'rep-0130',
       from: { project: 'pm-mcp-clients' },
@@ -872,7 +872,6 @@ describe('ReportsView component', () => {
       has_older: false,
       older_count: 0,
     });
-    runtimeStore.update((s) => ({ ...s, cleanupPreviewItemId: 'plan-1' }));
 
     render(ReportsView);
 
@@ -883,7 +882,7 @@ describe('ReportsView component', () => {
 
     expect(get(runtimeStore).currentRoute).toBe('cleanup');
     expect(get(runtimeStore).cleanupHighlightItemId).toBe('fix-relay');
-    expect(get(runtimeStore).cleanupPreviewItemId).toBeNull();
+    expect(get(runtimeStore).openObject).toBeNull();
   });
 
   it('announces a coalesced arrival politely and leaves the tab title alone', async () => {
@@ -1365,7 +1364,7 @@ describe('ReportsView component', () => {
       expect(screen.getByRole('alert')).toHaveTextContent('Failed to mark report read');
     });
 
-    read.mockResolvedValueOnce(undefined);
+    read.mockResolvedValueOnce({ marked_count: 1 });
     await fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
 
     await waitFor(() => {
@@ -1453,8 +1452,8 @@ describe('ReportsView component', () => {
     let resolveRead: (() => void) | undefined;
     vi.spyOn(apiClient, 'markReportRead').mockImplementation(
       () =>
-        new Promise<void>((resolve) => {
-          resolveRead = resolve;
+        new Promise<{ marked_count: number }>((resolve) => {
+          resolveRead = () => resolve({ marked_count: 1 });
         }),
     );
 
@@ -1509,7 +1508,7 @@ describe('ReportsView component', () => {
     let rejectRead: ((reason: Error) => void) | undefined;
     vi.spyOn(apiClient, 'markReportRead').mockImplementation(
       () =>
-        new Promise<void>((_resolve, reject) => {
+        new Promise<{ marked_count: number }>((_resolve, reject) => {
           rejectRead = reject;
         }),
     );
@@ -1651,8 +1650,8 @@ describe('ReportsView component', () => {
     let resolveRead: (() => void) | undefined;
     vi.spyOn(apiClient, 'markReportRead').mockImplementation(
       () =>
-        new Promise<void>((resolve) => {
-          resolveRead = resolve;
+        new Promise<{ marked_count: number }>((resolve) => {
+          resolveRead = () => resolve({ marked_count: 1 });
         }),
     );
     let rejectMarkAll: (error: Error) => void = () => {};
@@ -1749,7 +1748,7 @@ describe('ReportsView component', () => {
     let rejectRead: ((reason: Error) => void) | undefined;
     vi.spyOn(apiClient, 'markReportRead').mockImplementation(
       () =>
-        new Promise<void>((_resolve, reject) => {
+        new Promise<{ marked_count: number }>((_resolve, reject) => {
           rejectRead = reject;
         }),
     );
@@ -1786,8 +1785,8 @@ describe('ReportsView component', () => {
     let resolveRead: (() => void) | undefined;
     vi.spyOn(apiClient, 'markReportRead').mockImplementation(
       () =>
-        new Promise<void>((resolve) => {
-          resolveRead = resolve;
+        new Promise<{ marked_count: number }>((resolve) => {
+          resolveRead = () => resolve({ marked_count: 1 });
         }),
     );
 
@@ -1818,8 +1817,8 @@ describe('ReportsView component', () => {
     let resolveRead: (() => void) | undefined;
     vi.spyOn(apiClient, 'markReportRead').mockImplementation(
       () =>
-        new Promise<void>((resolve) => {
-          resolveRead = resolve;
+        new Promise<{ marked_count: number }>((resolve) => {
+          resolveRead = () => resolve({ marked_count: 1 });
         }),
     );
 
@@ -1850,8 +1849,8 @@ describe('ReportsView component', () => {
     let resolveRead: (() => void) | undefined;
     vi.spyOn(apiClient, 'markReportRead').mockImplementation(
       () =>
-        new Promise<void>((resolve) => {
-          resolveRead = resolve;
+        new Promise<{ marked_count: number }>((resolve) => {
+          resolveRead = () => resolve({ marked_count: 1 });
         }),
     );
 
@@ -1909,8 +1908,8 @@ describe('ReportsView component', () => {
     let resolveRead: (() => void) | undefined;
     vi.spyOn(apiClient, 'markReportRead').mockImplementation(
       () =>
-        new Promise<void>((resolve) => {
-          resolveRead = resolve;
+        new Promise<{ marked_count: number }>((resolve) => {
+          resolveRead = () => resolve({ marked_count: 1 });
         }),
     );
 
@@ -2168,7 +2167,7 @@ describe('ReportsView component', () => {
   });
 
   it('moves focus to the next report when one is marked read (D2b)', async () => {
-    vi.spyOn(apiClient, 'markReportRead').mockResolvedValue(undefined);
+    vi.spyOn(apiClient, 'markReportRead').mockResolvedValue({ marked_count: 1 });
     render(ReportsView);
     await screen.findByText('Ended: merged (#214)');
 
@@ -2204,7 +2203,7 @@ describe('ReportsView component', () => {
       has_older: false,
       older_count: 0,
     });
-    vi.spyOn(apiClient, 'markReportRead').mockResolvedValue(undefined);
+    vi.spyOn(apiClient, 'markReportRead').mockResolvedValue({ marked_count: 1 });
 
     render(ReportsView);
     await screen.findByText('Only report');
@@ -2243,6 +2242,7 @@ describe('ReportsView component', () => {
     vi.spyOn(apiClient, 'markReportRead').mockImplementation(async () => {
       const card2 = document.querySelector('[data-report-id="rep-02"]');
       card2?.remove();
+      return { marked_count: 1 };
     });
 
     render(ReportsView);
@@ -3497,7 +3497,7 @@ describe('ReportsView component', () => {
       let rejectAll: ((err: Error) => void) | undefined;
       vi.spyOn(apiClient, 'markReportRead').mockImplementation(
         () =>
-          new Promise<void>((_resolve, reject) => {
+          new Promise<{ marked_count: number }>((_resolve, reject) => {
             rejectSingle = reject;
           }),
       );
@@ -3988,6 +3988,782 @@ describe('ReportsView component', () => {
       } finally {
         unregister();
         resetLeaveGuards();
+      }
+    });
+  });
+
+  it('leads a report without a kind by the mark of a plan (WC-275)', async () => {
+    const { kind: _kind, ...withoutKind } = mockReports[0]!;
+    vi.spyOn(apiClient, 'getReports').mockResolvedValue({
+      items: [{ ...withoutKind, from: { project: 'pm-mcp-clients' } } as ReportItem],
+      unread_count: 1,
+      has_older: false,
+      older_count: 0,
+    });
+    render(ReportsView);
+    await waitFor(() =>
+      expect(document.querySelector('.report-card .kind-mark')).toHaveAttribute('data-kind', 'plan'),
+    );
+  });
+
+  it('takes the line height of a body from the token of its size (WC-164)', () => {
+    const sheet = stylesheetOf(path.resolve(__dirname, 'ReportsView.svelte'));
+    expect(ruleOf(sheet, '.report-card__body')).toMatch(/line-height:\s*var\(--line-height-xs\);/);
+  });
+
+  describe('a marking that is taken back (PLAN-UI3-12, deliverable 9)', () => {
+    /** The reports the runtime holds as unread, in the order of the list. */
+    let unread: ReportItem[] = [];
+
+    /** @returns the ids of the rows, in the order the list shows them */
+    const rows = (): (string | undefined)[] =>
+      [...document.querySelectorAll<HTMLElement>('.report-card')].map((row) => row.dataset.reportId);
+    /** @returns the act in the list's head, which stays when the toast is gone */
+    const headUndo = (): HTMLElement | null => screen.queryByTestId('reports-undo');
+    /** @returns the toast, which is empty while none is shown */
+    const toast = (): HTMLElement => document.querySelector('.toast') as HTMLElement;
+
+    /** @param ids the reports the runtime holds as read from now on */
+    function readByRuntime(ids: string[]): void {
+      unread = unread.filter((report) => !ids.includes(report.id));
+    }
+
+    /** @param ids the reports the runtime holds as unread again */
+    function unreadByRuntime(ids: string[]): void {
+      unread = [...unread, ...mockReports.filter((report) => ids.includes(report.id))].sort((a, b) =>
+        (b.created_at ?? '').localeCompare(a.created_at ?? ''),
+      );
+    }
+
+    /** The row of the first report, also where it stands beside its open detail. */
+    const row = (): HTMLElement | null => document.querySelector('[data-report-id="rep-0142"]');
+
+    /** Renders the list and marks the report of the first row read from its menu. */
+    async function markFirstRead(): Promise<void> {
+      await screen.findByText('Ended: merged (#214)');
+      await fireEvent.click(screen.getAllByTestId('report-row-menu')[0]!);
+      await fireEvent.click(await screen.findByRole('menuitem', { name: 'Mark read' }));
+      await waitFor(() => expect(headUndo()).not.toBeNull());
+    }
+
+    beforeEach(() => {
+      window.history.replaceState(null, '', '/reports');
+      unread = [...mockReports];
+      vi.spyOn(apiClient, 'getReports').mockImplementation(async () => ({
+        items: unread,
+        unread_count: unread.length,
+        has_older: false,
+        older_count: 0,
+      }));
+      vi.spyOn(apiClient, 'markReportRead').mockImplementation(async (id) => {
+        const read = unread.filter((report) => report.id === id).map((report) => report.id);
+        readByRuntime([id]);
+        return { marked_count: read.length, report_ids: read };
+      });
+      vi.spyOn(apiClient, 'markAllReportsRead').mockImplementation(async (ids) => {
+        readByRuntime(ids);
+        return { marked_count: ids.length, report_ids: ids };
+      });
+      vi.spyOn(apiClient, 'markReportsUnread').mockImplementation(async (ids) => {
+        unreadByRuntime(ids);
+        return ids;
+      });
+    });
+
+    it('takes back exactly the one report that was marked read, from the toast', async () => {
+      render(ReportsView);
+      await markFirstRead();
+      await waitFor(() => expect(toast()).toHaveTextContent('1 report marked read.'));
+      expect(rows()).toEqual(['rep-0139', 'rep-0131']);
+
+      await fireEvent.click(within(toast()).getByRole('button', { name: 'Undo' }));
+
+      expect(apiClient.markReportsUnread).toHaveBeenCalledWith(['rep-0142']);
+      await waitFor(() => expect(rows()).toEqual(['rep-0142', 'rep-0139', 'rep-0131']));
+      expect(screen.getByTestId('unread-count')).toHaveTextContent('3 unread reports');
+      await waitFor(() => expect(toast()).toHaveTextContent('1 report is unread again.'));
+      expect(within(toast()).queryByRole('button')).toBeNull();
+      expect(headUndo()).toBeNull();
+    });
+
+    it('keeps the act in the head when the toast is gone, until the next marking', async () => {
+      render(ReportsView);
+      await screen.findByText('Ended: merged (#214)');
+      vi.useFakeTimers();
+      try {
+        await fireEvent.click(screen.getAllByTestId('report-row-menu')[0]!);
+        await fireEvent.click(screen.getByRole('menuitem', { name: 'Mark read' }));
+        await vi.advanceTimersByTimeAsync(0);
+        expect(within(toast()).getByRole('button', { name: 'Undo' })).toBeInTheDocument();
+        await vi.advanceTimersByTimeAsync(4000);
+        expect(within(toast()).queryByRole('button')).toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
+      expect(headUndo()).toHaveAccessibleName('Undo');
+
+      await fireEvent.click(screen.getByRole('button', { name: 'Mark all shown read' }));
+      await waitFor(() => expect(toast()).toHaveTextContent('2 reports marked read.'));
+      await fireEvent.click(headUndo()!);
+
+      // The later marking is the one that is taken back.
+      expect(apiClient.markReportsUnread).toHaveBeenCalledTimes(1);
+      expect(apiClient.markReportsUnread).toHaveBeenCalledWith(['rep-0139', 'rep-0131']);
+    });
+
+    it('takes the act away with the list', async () => {
+      const { unmount } = render(ReportsView);
+      await markFirstRead();
+      unmount();
+
+      render(ReportsView);
+      await screen.findByText('Ended: no change');
+      expect(headUndo()).toBeNull();
+    });
+
+    it('leaves out what another device had read, and does not touch a report that arrived meanwhile', async () => {
+      const arrived: ReportItem = {
+        id: 'rep-0150',
+        from: { project: 'pm-mcp-core' },
+        kind: 'project.onboarded',
+        subject: 'Arrived meanwhile',
+        created_at: '2026-10-16T12:00:00Z',
+      };
+      vi.spyOn(apiClient, 'getReport').mockResolvedValue(arrived);
+      vi.spyOn(apiClient, 'markAllReportsRead').mockImplementation(async (ids) => {
+        readByRuntime(ids);
+        return { marked_count: 2, report_ids: ['rep-0142', 'rep-0131'] };
+      });
+      render(ReportsView);
+      await screen.findByText('Ended: merged (#214)');
+      await fireEvent.click(screen.getByRole('button', { name: 'Mark all shown read' }));
+      await waitFor(() => expect(toast()).toHaveTextContent('2 reports marked read.'));
+      unread = [arrived];
+      eventHandler?.('report.sent', { report_id: arrived.id });
+      await screen.findByText('Arrived meanwhile');
+
+      await fireEvent.click(headUndo()!);
+
+      expect(apiClient.markReportsUnread).toHaveBeenCalledWith(['rep-0142', 'rep-0131']);
+      await waitFor(() => expect(rows().toSorted()).toEqual(['rep-0131', 'rep-0142', 'rep-0150']));
+      expect(screen.getByTestId('unread-count')).toHaveTextContent('3 unread reports');
+    });
+
+    it.each([
+      ['names none, and marked them all', { marked_count: 3 }, true],
+      ['names none, and marked fewer', { marked_count: 2 }, false],
+      ['marked none', { marked_count: 0, report_ids: [] }, false],
+    ])('offers the act only for reports it knows: the runtime %s', async (_what, answer, offered) => {
+      vi.spyOn(apiClient, 'markAllReportsRead').mockImplementation(async (ids) => {
+        readByRuntime(ids);
+        return answer;
+      });
+      render(ReportsView);
+      await screen.findByText('Ended: merged (#214)');
+      await fireEvent.click(screen.getByRole('button', { name: 'Mark all shown read' }));
+
+      await screen.findByText('Nothing new');
+      expect(headUndo() !== null).toBe(offered);
+    });
+
+    it('offers nothing from a count alone when a shown report had been read before', async () => {
+      vi.spyOn(apiClient, 'getPlanCompletion').mockResolvedValue(fixRelayCompletion());
+      vi.spyOn(apiClient, 'markAllReportsRead').mockImplementation(async (ids) => {
+        readByRuntime(ids);
+        return { marked_count: 2 };
+      });
+      render(ReportsView);
+      await screen.findByText('Ended: merged (#214)');
+      await fireEvent.click(screen.getAllByTestId('report-details')[0]!);
+      await waitFor(() => expect(row()).toHaveAttribute('data-unread', 'false'));
+
+      await fireEvent.click(screen.getByRole('button', { name: 'Mark all shown read' }));
+
+      await waitFor(() => expect(toast()).toHaveTextContent('2 reports marked read.'));
+      expect(headUndo()).toBeNull();
+    });
+
+    it.each(['Mark read', 'Mark all shown read'])(
+      'offers no act for a report that was unread again before the answer to %s',
+      async (name) => {
+        let answer: () => void = () => {};
+        const held = new Promise<{ marked_count: number; report_ids: string[] }>((resolve) => {
+          answer = () => resolve({ marked_count: 1, report_ids: ['rep-0142'] });
+        });
+        vi.spyOn(apiClient, 'markReportRead').mockReturnValue(held);
+        vi.spyOn(apiClient, 'markAllReportsRead').mockReturnValue(held);
+        render(ReportsView);
+        await screen.findByText('Ended: merged (#214)');
+        if (name === 'Mark read') {
+          await fireEvent.click(screen.getAllByTestId('report-row-menu')[0]!);
+          await fireEvent.click(await screen.findByRole('menuitem', { name }));
+        } else {
+          await fireEvent.click(screen.getByRole('button', { name }));
+        }
+        eventHandler?.('report.read', { report_ids: ['rep-0142'] });
+        eventHandler?.('report.unread', { report_ids: ['rep-0142'] });
+
+        answer();
+
+        await waitFor(() => expect(toast()).toHaveTextContent('1 report marked read.'));
+        expect(headUndo()).toBeNull();
+        await waitFor(() => expect(rows()).toContain('rep-0142'));
+      },
+    );
+
+    it('says that all could not be marked read, also where the stream began anew meanwhile', async () => {
+      let fail: (error: Error) => void = () => {};
+      vi.spyOn(apiClient, 'markAllReportsRead').mockReturnValue(
+        new Promise((_resolve, reject) => {
+          fail = reject;
+        }),
+      );
+      render(ReportsView);
+      await screen.findByText('Ended: merged (#214)');
+      await fireEvent.click(screen.getByRole('button', { name: 'Mark all shown read' }));
+      const reads = vi.mocked(apiClient.getReports).mock.calls.length;
+      eventHandler?.('reset', {});
+      await waitFor(() => expect(apiClient.getReports).toHaveBeenCalledTimes(reads + 1));
+
+      fail(new ClientError('timeout'));
+
+      await waitFor(() => expect(apiClient.getReports).toHaveBeenCalledTimes(reads + 2));
+      await waitFor(() =>
+        expect(screen.getByTestId('reports-refreshing')).toHaveTextContent(/^$/),
+      );
+      expect(screen.getByRole('alert')).toBeInTheDocument();
+    });
+
+    it.each([
+      ['before the new list', true],
+      ['after the new list', false],
+    ])(
+      'offers no undo of a report the new list serves as unread, where the undo was lost %s',
+      async (_when, first) => {
+        let fail: (error: Error) => void = () => {};
+        vi.spyOn(apiClient, 'markReportsUnread').mockReturnValue(
+          new Promise<string[]>((_resolve, reject) => {
+            fail = reject;
+          }),
+        );
+        render(ReportsView);
+        await markFirstRead();
+        await fireEvent.click(headUndo()!);
+        unreadByRuntime(['rep-0142']);
+        if (first) {
+          fail(new ClientError('timeout'));
+          await screen.findByRole('alert');
+        }
+        eventHandler?.('reset', {});
+        await waitFor(() => expect(rows()).toContain('rep-0142'));
+        if (!first) {
+          fail(new ClientError('timeout'));
+          await tick();
+        }
+
+        await waitFor(() => expect(headUndo()).toBeNull());
+        expect(screen.queryByRole('alert')).toBeNull();
+      },
+    );
+
+    it('reads the list once more when a reading was under way as the stream began anew', async () => {
+      let answer: () => void = () => {};
+      vi.spyOn(apiClient, 'markReportRead').mockReturnValue(
+        new Promise((resolve) => {
+          answer = () => resolve({ marked_count: 1, report_ids: ['rep-0142'] });
+        }),
+      );
+      render(ReportsView);
+      await screen.findByText('Ended: merged (#214)');
+      await fireEvent.click(screen.getAllByTestId('report-row-menu')[0]!);
+      await fireEvent.click(await screen.findByRole('menuitem', { name: 'Mark read' }));
+      const reads = vi.mocked(apiClient.getReports).mock.calls.length;
+      // The lost events said that it was read and is unread again.
+      eventHandler?.('reset', {});
+      await waitFor(() => expect(apiClient.getReports).toHaveBeenCalledTimes(reads + 1));
+      await waitFor(() =>
+        expect(screen.getByTestId('reports-refreshing')).toHaveTextContent(/^$/),
+      );
+
+      answer();
+
+      await waitFor(() => expect(apiClient.getReports).toHaveBeenCalledTimes(reads + 2));
+      await waitFor(() => expect(rows()).toContain('rep-0142'));
+      expect(headUndo()).toBeNull();
+    });
+
+    it('offers the act also where the event of the own marking comes before its answer', async () => {
+      vi.spyOn(apiClient, 'markReportRead').mockImplementation(async (id) => {
+        readByRuntime([id]);
+        eventHandler?.('report.read', { report_ids: [id] });
+        return { marked_count: 1, report_ids: [id] };
+      });
+      render(ReportsView);
+      await markFirstRead();
+      await fireEvent.click(headUndo()!);
+
+      expect(apiClient.markReportsUnread).toHaveBeenCalledWith(['rep-0142']);
+    });
+
+    it('offers no act for a report its opened detail had read before', async () => {
+      vi.spyOn(apiClient, 'getPlanCompletion').mockResolvedValue(fixRelayCompletion());
+      render(ReportsView);
+      await screen.findByText('Ended: merged (#214)');
+      await fireEvent.click(screen.getAllByTestId('report-details')[0]!);
+      await waitFor(() =>
+        expect(screen.getByTestId('unread-count')).toHaveTextContent('2 unread reports'),
+      );
+      await fireEvent.click(screen.getAllByTestId('report-row-menu')[0]!);
+      await fireEvent.click(await screen.findByRole('menuitem', { name: 'Mark read' }));
+
+      await waitFor(() => expect(apiClient.markReportRead).toHaveBeenCalledTimes(2));
+      await tick();
+      expect(headUndo()).toBeNull();
+    });
+
+    it('offers no act for a report another device had read, whose event has not come yet', async () => {
+      vi.spyOn(apiClient, 'markReportRead').mockImplementation(async (id) => {
+        readByRuntime([id]);
+        return { marked_count: 0, report_ids: [] };
+      });
+      render(ReportsView);
+      await screen.findByText('Ended: merged (#214)');
+      await fireEvent.click(screen.getAllByTestId('report-row-menu')[0]!);
+      await fireEvent.click(await screen.findByRole('menuitem', { name: 'Mark read' }));
+
+      await waitFor(() => expect(rows()).toEqual(['rep-0139', 'rep-0131']));
+      expect(headUndo()).toBeNull();
+      expect(toast()).toHaveTextContent(/^$/);
+    });
+
+    it.each([
+      ['before another report is marked', false],
+      ['after another report was marked', true],
+    ])('repeats an undo that failed %s for its own reports', async (_when, late) => {
+      let fail: (error: Error) => void = () => {};
+      vi.spyOn(apiClient, 'markReportsUnread').mockReturnValueOnce(
+        new Promise<string[]>((_resolve, reject) => {
+          fail = reject;
+        }),
+      );
+      render(ReportsView);
+      await markFirstRead();
+      await fireEvent.click(headUndo()!);
+      if (!late) {
+        fail(new ClientError('timeout'));
+        await screen.findByRole('alert');
+      }
+      await fireEvent.click(screen.getAllByTestId('report-row-menu')[0]!);
+      await fireEvent.click(await screen.findByRole('menuitem', { name: 'Mark read' }));
+      await waitFor(() => expect(rows()).toEqual(['rep-0131']));
+      if (late) fail(new ClientError('timeout'));
+
+      const alert = await screen.findByRole('alert');
+      await fireEvent.click(within(alert).getByRole('button'));
+
+      await waitFor(() => expect(rows()).toEqual(['rep-0142', 'rep-0131']));
+      expect(vi.mocked(apiClient.markReportsUnread).mock.calls).toEqual([
+        [['rep-0142']],
+        [['rep-0142']],
+      ]);
+      // The later marking is still the one the head offers.
+      await fireEvent.click(headUndo()!);
+      expect(apiClient.markReportsUnread).toHaveBeenLastCalledWith(['rep-0139']);
+    });
+
+    it('leaves a report read that was read elsewhere while its undo was answered', async () => {
+      let answer: (ids: string[]) => void = () => {};
+      vi.spyOn(apiClient, 'getPlanCompletion').mockResolvedValue(fixRelayCompletion());
+      vi.spyOn(apiClient, 'markReportsUnread').mockReturnValue(
+        new Promise<string[]>((resolve) => {
+          answer = resolve;
+        }),
+      );
+      render(ReportsView);
+      await screen.findByText('Ended: merged (#214)');
+      await fireEvent.click(screen.getByRole('button', { name: 'Mark all shown read' }));
+      await waitFor(() => expect(headUndo()).not.toBeNull());
+      await fireEvent.click(headUndo()!);
+      unreadByRuntime(['rep-0142', 'rep-0139', 'rep-0131']);
+      eventHandler?.('report.unread', { report_ids: ['rep-0142', 'rep-0139', 'rep-0131'] });
+      await waitFor(() => expect(rows()).toHaveLength(3));
+      await fireEvent.click(screen.getAllByTestId('report-details')[0]!);
+      await waitFor(() => expect(row()).toHaveAttribute('data-unread', 'false'));
+      eventHandler?.('report.read', { report_ids: ['rep-0142'] });
+
+      answer(['rep-0142', 'rep-0139', 'rep-0131']);
+
+      await waitFor(() => expect(toast()).toHaveTextContent('unread again'));
+      expect(row()).toHaveAttribute('data-unread', 'false');
+    });
+
+    /** Marks the first report read and takes it back, which fails. */
+    async function failTheUndo(): Promise<HTMLElement> {
+      vi.spyOn(apiClient, 'markReportsUnread').mockRejectedValueOnce(new ClientError('timeout'));
+      render(ReportsView);
+      await markFirstRead();
+      await fireEvent.click(headUndo()!);
+      return screen.findByRole('alert');
+    }
+
+    it.each([
+      [
+        'all others are marked read',
+        async () => {
+          await fireEvent.click(screen.getByRole('button', { name: 'Mark all shown read' }));
+          await screen.findByText('Nothing new');
+        },
+      ],
+      [
+        'the stream began anew',
+        async () => {
+          const reads = vi.mocked(apiClient.getReports).mock.calls.length;
+          eventHandler?.('reset', {});
+          await waitFor(() => expect(apiClient.getReports).toHaveBeenCalledTimes(reads + 1));
+          await waitFor(() =>
+            expect(screen.getByTestId('reports-refreshing')).toHaveTextContent(/^$/),
+          );
+        },
+      ],
+    ])('keeps an undo that failed when %s', async (_what, act) => {
+      await failTheUndo();
+      await act();
+
+      await fireEvent.click(within(screen.getByRole('alert')).getByRole('button'));
+
+      expect(apiClient.markReportsUnread).toHaveBeenLastCalledWith(['rep-0142']);
+      await waitFor(() => expect(rows()).toContain('rep-0142'));
+      expect(screen.queryByRole('alert')).toBeNull();
+    });
+
+    it('repeats a failed undo only once the one under way is answered', async () => {
+      const alert = await failTheUndo();
+      let answer: (ids: string[]) => void = () => {};
+      await fireEvent.click(screen.getAllByTestId('report-row-menu')[0]!);
+      await fireEvent.click(await screen.findByRole('menuitem', { name: 'Mark read' }));
+      await waitFor(() => expect(rows()).toEqual(['rep-0131']));
+      vi.mocked(apiClient.markReportsUnread).mockReturnValueOnce(
+        new Promise<string[]>((resolve) => {
+          answer = resolve;
+        }),
+      );
+      await fireEvent.click(headUndo()!);
+      await fireEvent.click(within(alert).getByRole('button'));
+      expect(screen.getByRole('alert')).toBeInTheDocument();
+      unreadByRuntime(['rep-0139']);
+      answer(['rep-0139']);
+      await waitFor(() => expect(rows()).toEqual(['rep-0139', 'rep-0131']));
+
+      await fireEvent.click(within(screen.getByRole('alert')).getByRole('button'));
+      expect(apiClient.markReportsUnread).toHaveBeenLastCalledWith(['rep-0142']);
+    });
+
+    it('calls no undo failed whose reports the runtime says are unread again', async () => {
+      let fail: (error: Error) => void = () => {};
+      vi.spyOn(apiClient, 'markReportsUnread').mockReturnValue(
+        new Promise<string[]>((_resolve, reject) => {
+          fail = reject;
+        }),
+      );
+      render(ReportsView);
+      await markFirstRead();
+      await fireEvent.click(headUndo()!);
+      unreadByRuntime(['rep-0142']);
+      eventHandler?.('report.unread', { report_ids: ['rep-0142'] });
+      readByRuntime(['rep-0142']);
+      eventHandler?.('report.read', { report_ids: ['rep-0142'] });
+
+      fail(new ClientError('timeout'));
+
+      await waitFor(() => expect(rows()).toEqual(['rep-0139', 'rep-0131']));
+      await tick();
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(headUndo()).toBeNull();
+    });
+
+    it('shows the open row unread again when the lost stream had said so', async () => {
+      vi.spyOn(apiClient, 'getPlanCompletion').mockResolvedValue(fixRelayCompletion());
+      render(ReportsView);
+      await screen.findByText('Ended: merged (#214)');
+      await fireEvent.click(screen.getAllByTestId('report-details')[0]!);
+      await waitFor(() => expect(row()).toHaveAttribute('data-unread', 'false'));
+      await waitFor(() =>
+        expect(screen.getByTestId('unread-count')).toHaveTextContent('2 unread reports'),
+      );
+      unreadByRuntime(['rep-0142']);
+
+      eventHandler?.('reset', {});
+
+      await waitFor(() => expect(row()).toHaveAttribute('data-unread', 'true'));
+      expect(screen.getByTestId('unread-count')).toHaveTextContent('3 unread reports');
+    });
+
+    it('reads the list again after a stream that lost events', async () => {
+      render(ReportsView);
+      await screen.findByText('Ended: merged (#214)');
+      readByRuntime(['rep-0139']);
+
+      eventHandler?.('reset', {});
+
+      await waitFor(() => expect(rows()).toEqual(['rep-0142', 'rep-0131']));
+    });
+
+    it('keeps the row beside its open detail when it is read elsewhere a second time', async () => {
+      vi.spyOn(apiClient, 'getPlanCompletion').mockResolvedValue(fixRelayCompletion());
+      render(ReportsView);
+      await screen.findByText('Ended: merged (#214)');
+      await fireEvent.click(screen.getAllByTestId('report-details')[0]!);
+      await waitFor(() => expect(row()).toHaveAttribute('data-unread', 'false'));
+      unreadByRuntime(['rep-0142']);
+      eventHandler?.('report.unread', { report_ids: ['rep-0142'] });
+      await waitFor(() => expect(row()).toHaveAttribute('data-unread', 'true'));
+
+      readByRuntime(['rep-0142']);
+      eventHandler?.('report.read', { report_ids: ['rep-0142'] });
+
+      await waitFor(() =>
+        expect(screen.getByTestId('unread-count')).toHaveTextContent('2 unread reports'),
+      );
+      expect(row()).toHaveAttribute('data-unread', 'false');
+    });
+
+    it('offers no act of its own when a detail is opened', async () => {
+      vi.spyOn(apiClient, 'getPlanCompletion').mockResolvedValue(fixRelayCompletion());
+      render(ReportsView);
+      await screen.findByText('Ended: merged (#214)');
+      await fireEvent.click(screen.getAllByTestId('report-details')[0]!);
+      await waitFor(() => expect(document.querySelector('.report-title')).not.toBeNull());
+      await waitFor(() => expect(apiClient.markReportRead).toHaveBeenCalledWith('rep-0142'));
+      await tick();
+
+      expect(headUndo()).toBeNull();
+      expect(toast()).toHaveTextContent(/^$/);
+    });
+
+    it('keeps the act of the marking before when a detail is opened', async () => {
+      vi.spyOn(apiClient, 'getPlanCompletion').mockResolvedValue(fixRelayCompletion());
+      render(ReportsView);
+      await markFirstRead();
+      await fireEvent.click(screen.getAllByTestId('report-details')[0]!);
+      await waitFor(() => expect(apiClient.markReportRead).toHaveBeenCalledTimes(2));
+
+      await fireEvent.click(headUndo()!);
+      expect(apiClient.markReportsUnread).toHaveBeenCalledWith(['rep-0142']);
+    });
+
+    it('brings a report back that another client made unread: the list, the count and the open detail', async () => {
+      vi.spyOn(apiClient, 'getPlanCompletion').mockResolvedValue(fixRelayCompletion());
+      render(ReportsView);
+      await screen.findByText('Ended: merged (#214)');
+      await fireEvent.click(screen.getAllByTestId('report-details')[0]!);
+      await waitFor(() => expect(row()).toHaveAttribute('data-unread', 'false'));
+      await waitFor(() =>
+        expect(screen.getByTestId('unread-count')).toHaveTextContent('2 unread reports'),
+      );
+      readByRuntime(['rep-0131']);
+      eventHandler?.('report.read', { report_ids: ['rep-0131'] });
+      await waitFor(() => expect(rows()).toEqual(['rep-0142', 'rep-0139']));
+
+      unreadByRuntime(['rep-0142', 'rep-0131']);
+      eventHandler?.('report.unread', { report_ids: ['rep-0142', 'rep-0131'] });
+
+      await waitFor(() => expect(rows()).toEqual(['rep-0142', 'rep-0139', 'rep-0131']));
+      expect(row()).toHaveAttribute('data-unread', 'true');
+      expect(document.querySelector('.report-title')).not.toBeNull();
+      expect(screen.getByTestId('unread-count')).toHaveTextContent('3 unread reports');
+
+      // A later read of it counts again.
+      eventHandler?.('report.read', { report_ids: ['rep-0131'] });
+      await waitFor(() =>
+        expect(screen.getByTestId('unread-count')).toHaveTextContent('2 unread reports'),
+      );
+    });
+
+    it('keeps the row beside its open detail when the first page does not reach it', async () => {
+      vi.spyOn(apiClient, 'getPlanCompletion').mockResolvedValue(fixRelayCompletion());
+      render(ReportsView);
+      await screen.findByText('Ended: merged (#214)');
+      await fireEvent.click(screen.getAllByTestId('report-details')[0]!);
+      await waitFor(() => expect(rows()).toHaveLength(3));
+      readByRuntime(['rep-0142']);
+
+      eventHandler?.('report.unread', { report_ids: ['rep-0142'] });
+
+      await waitFor(() =>
+        expect(document.querySelector('[data-report-id="rep-0142"]')).toHaveAttribute(
+          'data-unread',
+          'true',
+        ),
+      );
+      await waitFor(() => expect(screen.getByTestId('reports-refreshing')).toHaveTextContent(/^$/));
+      expect(rows()).toContain('rep-0142');
+    });
+
+    it('says that taking back failed and keeps the act, which works when it is repeated', async () => {
+      vi.spyOn(apiClient, 'markReportsUnread').mockRejectedValueOnce(new ClientError('timeout'));
+      render(ReportsView);
+      await markFirstRead();
+      await fireEvent.click(headUndo()!);
+
+      const alert = await screen.findByRole('alert');
+      expect(alert).toHaveTextContent('Try again; if it keeps taking this long');
+      expect(headUndo()).toBeInTheDocument();
+
+      await fireEvent.click(within(alert).getByRole('button'));
+      await waitFor(() => expect(rows()).toContain('rep-0142'));
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(headUndo()).toBeNull();
+    });
+
+    it('says that a report the cleanup deleted meanwhile is not there, and drops the act', async () => {
+      vi.spyOn(apiClient, 'markReportsUnread').mockResolvedValue([]);
+      render(ReportsView);
+      await markFirstRead();
+      await fireEvent.click(headUndo()!);
+
+      await waitFor(() =>
+        expect(toast()).toHaveTextContent('None of these reports is there any more.'),
+      );
+      expect(headUndo()).toBeNull();
+      expect(rows()).not.toContain('rep-0142');
+    });
+
+    it('takes a lost answer back when the event says the reports are unread again', async () => {
+      vi.spyOn(apiClient, 'markReportsUnread').mockRejectedValueOnce(new ClientError('timeout'));
+      render(ReportsView);
+      await markFirstRead();
+      await fireEvent.click(headUndo()!);
+      await screen.findByRole('alert');
+
+      unreadByRuntime(['rep-0142']);
+      eventHandler?.('report.unread', { report_ids: ['rep-0142'] });
+
+      await waitFor(() => expect(rows()).toContain('rep-0142'));
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(headUndo()).toBeNull();
+    });
+
+    it('sends one request when Undo is pressed twice, and gives the focus to the list', async () => {
+      let answer: (ids: string[]) => void = () => {};
+      vi.spyOn(apiClient, 'markReportsUnread').mockReturnValue(
+        new Promise<string[]>((resolve) => {
+          answer = resolve;
+        }),
+      );
+      render(ReportsView);
+      await markFirstRead();
+      const undo = headUndo()!;
+      undo.focus();
+      await fireEvent.click(undo);
+      await fireEvent.click(undo);
+      expect(apiClient.markReportsUnread).toHaveBeenCalledTimes(1);
+
+      answer(['rep-0142']);
+      await waitFor(() =>
+        expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 })),
+      );
+    });
+
+    it('offers the marking made last, also where the one before it is answered later', async () => {
+      let answerFirst: () => void = () => {};
+      vi.spyOn(apiClient, 'markReportRead').mockReturnValueOnce(
+        new Promise<{ marked_count: number }>((resolve) => {
+          answerFirst = () => resolve({ marked_count: 1 });
+        }),
+      );
+      vi.spyOn(apiClient, 'markAllReportsRead').mockImplementation(async (ids) => {
+        readByRuntime(ids);
+        return { marked_count: 2, report_ids: ['rep-0139', 'rep-0131'] };
+      });
+      render(ReportsView);
+      await screen.findByText('Ended: merged (#214)');
+      await fireEvent.click(screen.getAllByTestId('report-row-menu')[0]!);
+      await fireEvent.click(await screen.findByRole('menuitem', { name: 'Mark read' }));
+      await fireEvent.click(screen.getByRole('button', { name: 'Mark all shown read' }));
+      await waitFor(() => expect(toast()).toHaveTextContent('2 reports marked read.'));
+
+      answerFirst();
+      await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 })));
+      await fireEvent.click(headUndo()!);
+
+      expect(apiClient.markReportsUnread).toHaveBeenCalledWith(['rep-0139', 'rep-0131']);
+    });
+
+    it('reads the list again after a read during which the report became unread elsewhere', async () => {
+      let answer: () => void = () => {};
+      vi.spyOn(apiClient, 'markReportRead').mockReturnValueOnce(
+        new Promise<{ marked_count: number }>((resolve) => {
+          answer = () => resolve({ marked_count: 1 });
+        }),
+      );
+      render(ReportsView);
+      await screen.findByText('Ended: merged (#214)');
+      await fireEvent.click(screen.getAllByTestId('report-row-menu')[0]!);
+      await fireEvent.click(await screen.findByRole('menuitem', { name: 'Mark read' }));
+      eventHandler?.('report.unread', { report_ids: ['rep-0142'] });
+      await waitFor(() => expect(apiClient.getReports).toHaveBeenCalledTimes(2));
+      await waitFor(() => expect(screen.getByTestId('reports-refreshing')).toHaveTextContent(/^$/));
+
+      answer();
+
+      // The runtime still holds it as unread: the answer of the read does not take its row away.
+      await waitFor(() => expect(apiClient.getReports).toHaveBeenCalledTimes(3));
+      await waitFor(() => expect(rows()).toContain('rep-0142'));
+      expect(screen.getByTestId('unread-count')).toHaveTextContent('3 unread reports');
+    });
+
+    it('keeps the row beside its open detail when it is read again from its menu, and offers the act', async () => {
+      vi.spyOn(apiClient, 'getPlanCompletion').mockResolvedValue(fixRelayCompletion());
+      render(ReportsView);
+      await screen.findByText('Ended: merged (#214)');
+      await fireEvent.click(screen.getAllByTestId('report-details')[0]!);
+      await waitFor(() =>
+        expect(screen.getByTestId('unread-count')).toHaveTextContent('2 unread reports'),
+      );
+      unreadByRuntime(['rep-0142']);
+      eventHandler?.('report.unread', { report_ids: ['rep-0142'] });
+      await waitFor(() =>
+        expect(screen.getByTestId('unread-count')).toHaveTextContent('3 unread reports'),
+      );
+
+      await markFirstRead();
+
+      expect(document.querySelector('[data-report-id="rep-0142"]')).toHaveAttribute(
+        'data-unread',
+        'false',
+      );
+    });
+
+    it('offers the act after a failed marking that was repeated', async () => {
+      vi.spyOn(apiClient, 'markReportRead').mockRejectedValueOnce(new ClientError('timeout'));
+      render(ReportsView);
+      await screen.findByText('Ended: merged (#214)');
+      await fireEvent.click(screen.getAllByTestId('report-row-menu')[0]!);
+      await fireEvent.click(await screen.findByRole('menuitem', { name: 'Mark read' }));
+      const alert = await screen.findByRole('alert');
+      expect(headUndo()).toBeNull();
+
+      vi.spyOn(apiClient, 'markReportRead').mockResolvedValue({ marked_count: 1 });
+      await fireEvent.click(within(alert).getByRole('button'));
+      await waitFor(() => expect(headUndo()).not.toBeNull());
+    });
+
+    it('names the act in German with the du form', async () => {
+      currentLocale.set('de');
+      messagesStore.set(loadMessages('de'));
+      try {
+        render(ReportsView);
+        await fireEvent.click(
+          await screen.findByRole('button', { name: 'Markiere alle gezeigten als gelesen' }),
+        );
+        await waitFor(() => expect(headUndo()).toHaveAccessibleName('Mach es rückgängig'));
+        await fireEvent.click(headUndo()!);
+        await waitFor(() =>
+          expect(toast()).toHaveTextContent('3 Berichte sind wieder ungelesen.'),
+        );
+      } finally {
+        currentLocale.set('en');
+        messagesStore.set(loadMessages('en'));
       }
     });
   });

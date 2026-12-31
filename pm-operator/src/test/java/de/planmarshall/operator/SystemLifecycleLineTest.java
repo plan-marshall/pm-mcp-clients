@@ -98,7 +98,7 @@ class SystemLifecycleLineTest {
         var sweepAt = Generators.letterStrings(4, 8).next();
         var runtime = new RuntimeMetrics(version, build, startedAt, uptimeSeconds, heapUsed,
                             heapMax, resident, cpuPercent, storeBytes, diskFree, measuredAt, true,
-                            "127.0.0.1:7420", "192.168.1.20:7421", 2, 0, null, null, null, null, null, false, null);
+                            "127.0.0.1:7420", "192.168.1.20:7421", 2, 0, null, null, null, null, null, false, null, List.of());
         var work = new WorkMetrics(Map.of("running", 3), Map.of(), 2, 0, 1, List.of());
         var workers = List.of(new WorkerMetric(plannerRole, harness, model, WorkerState.BUSY, planTitle));
         var jobs = Map.<String, Object>of("build", Map.of("slots_used", 1, "slots_total", 2, "queued", 0),

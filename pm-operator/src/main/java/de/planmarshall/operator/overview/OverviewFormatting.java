@@ -246,6 +246,8 @@ public final class OverviewFormatting {
             case KIND_SETUP -> "overview.needs.setup";
             case "credential" -> "overview.needs.credential";
             case "cleanup_due" -> "overview.needs.cleanup_due";
+            case "disk_short" -> "overview.needs.disk_short";
+            case "kit_refused" -> "overview.needs.kit_refused";
             case "other" -> "overview.needs.other";
             default -> null;
         };
@@ -956,8 +958,8 @@ public final class OverviewFormatting {
      * printed by {@code needs} and the act {@code !} runs in the overview are both this command, so
      * what the operator reads is what {@code !} runs; the list shortens a decision's address to its id
      * where that is unique, the command that is run never does. Every command it can give is a registered verb
-     * that resolves, and none of them joins a store of its own: the decision id comes from the
-     * item's own link, which the runtime fills ({@code doc/design/shared/needs-and-find.adoc#terminal}).
+     * that resolves, but {@code kit}, which the design names and no client has built yet; none of them joins
+     * a store of its own: the decision id comes from the item's own link, which the runtime fills ({@code doc/design/shared/needs-and-find.adoc#terminal}).
      *
      * @param item the needs-operator item
      * @return the verb and its arguments, never empty
@@ -973,6 +975,8 @@ public final class OverviewFormatting {
             case SETUP -> projId != null ? List.of(PROJECT, KIND_SETUP, projId) : List.of(PROJECT, KIND_SETUP);
             case CREDENTIAL -> List.of("credentials");
             case CLEANUP_DUE -> List.of("cleanup");
+            case DISK_SHORT -> List.of("system");
+            case KIT_REFUSED -> projId != null ? List.of("kit", "--project", projId) : List.of("kit");
             case HELD, LANDING_FAILED -> epicOrPlanCommand(planId, epicId);
             case CONDITION, STALLED, OVERDUE, INTEGRITY_HOLD, WAITS_FOR_YOU -> planOrEpicCommand(planId, epicId);
             case OTHER -> List.of(CMD_PLANS);

@@ -68,7 +68,7 @@ class EventEnvelopeTest {
                 "chat.turn.started", "chat.turn.delta", "chat.turn.progress", "chat.turn.completed",
                 "chat.proposal", "chat.ended",
                 // Reports & activity
-                "report.sent", "report.read", "activity");
+                "report.sent", "report.read", "report.unread", "activity");
 
         assertEquals(catalogue, EventName.wireValues());
         assertEquals(catalogue.size(), EventName.values().length);

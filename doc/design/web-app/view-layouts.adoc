@@ -95,6 +95,6 @@ body      Summary   12 plans · 2 epics · 40 logs · 1.9 GB        [Check all]
 
 * The summary and the details are two cards; each item is a checkbox with its kind, its duration, and its size. An unchecked item is kept for good and the line says so.
 * _Delete…_ stands on the page beside the other two acts as a plain button, never a primary and never a danger one (the operator's decision of 2026-12-27; link:components.adoc#hierarchy[Components, Hierarchy]); it opens the confirmation as a dialogue over the view, whose confirming button is the one filled danger control; the confirmation repeats what is freed and what stays (branches, pull requests, the remote, the checkout, the epic's ledger). _Back_ leaves everything as it is.
-* The items kept for good are the tab _Kept for good_ in the page's head, with the acts that let them go (open, WC-148, a later part: a separate list below the details). The technical residue is a read-only figure, never an item.
+* The items kept for good are a separate list, _Kept for good_, below the details, with the acts that let them go. The page has no tabs. The technical residue is a read-only figure, never an item.
 * An opened plan or epic is a column beside the job where the page is wide enough, and stands below it otherwise; the acts stay in the job's column.
 * Width: the dashboard template (at most `1440px`, link:view-density-and-filtering.adoc#templates[Page Templates]); the checklist becomes a list of labelled rows on the phone, and the acts stack at the foot of the body.

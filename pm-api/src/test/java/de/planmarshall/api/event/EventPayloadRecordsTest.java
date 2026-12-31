@@ -53,6 +53,7 @@ import de.planmarshall.api.process.TokensChangedEvent;
 import de.planmarshall.api.project.ProjectChangedEvent;
 import de.planmarshall.api.report.ReportReadEvent;
 import de.planmarshall.api.report.ReportSentEvent;
+import de.planmarshall.api.report.ReportUnreadEvent;
 import de.planmarshall.api.system.CleanupDecidedEvent;
 import de.planmarshall.api.system.CleanupJobOpenedEvent;
 import de.planmarshall.api.system.RuntimeDrainingEvent;
@@ -161,7 +162,9 @@ class EventPayloadRecordsTest {
                         payload("project_id", text(), "plan_id", text())),
                         (Codec) map -> ReportSentEvent.fromJson(ReportSentEvent.fromMap(map).toJson()).toMap()),
                 Arguments.of("report.read", payload("report_ids", List.of(text(), text())),
-                        (Codec) map -> ReportReadEvent.fromJson(ReportReadEvent.fromMap(map).toJson()).toMap()));
+                        (Codec) map -> ReportReadEvent.fromJson(ReportReadEvent.fromMap(map).toJson()).toMap()),
+                Arguments.of("report.unread", payload("report_ids", List.of(text(), text())),
+                        (Codec) map -> ReportUnreadEvent.fromJson(ReportUnreadEvent.fromMap(map).toJson()).toMap()));
     }
 
     @ParameterizedTest(name = "{0}")
@@ -289,6 +292,8 @@ class EventPayloadRecordsTest {
                             "report_ids", List.of("r-1", 2))),
                     () -> assertUnreadable(ReportReadEvent::fromMap, payload(
                             "report_ids", "r-1")),
+                    () -> assertUnreadable(ReportUnreadEvent::fromMap, payload(
+                            "report_ids", List.of("r-1", 2))),
                     () -> assertUnreadable(CleanupJobOpenedEvent::fromMap, payload(
                             "job_id", "j", "counts", Map.of("plans", "two"), "freed_bytes", 1L)),
                     () -> assertUnreadable(PlanWaitChangedEvent::fromMap, payload(

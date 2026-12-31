@@ -119,7 +119,7 @@ A notice is one line: `!`, the act verb the kind asks for, the id of a decision 
 |`cleanup`
 
 |`disk_short`
-|`! Show  machine · 3.1 GB free, 4 jobs wait  →  system`
+|`! Show  disk almost full  →  system` (`overview.needs.disk_short`): the event names the item and no disk, so the system view says which disk it is and how many jobs wait
 |`1 disk almost full` (`operator.console.badge.disk_short`)
 |`system`
 

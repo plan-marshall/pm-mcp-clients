@@ -11,6 +11,7 @@ import { loadMessages } from '../../test/catalogue-fixture';
 import {
   dayOf,
   formatBytes,
+  formatPercent,
   formatDay,
   formatDuration,
   formatLastUsed,
@@ -465,6 +466,19 @@ describe('the locale argument selects the catalogue', () => {
     expect(get(currentLocale)).toBe('en');
     expect(formatTime(at(10, 7, 12, 0), 'relative', 'de', NOW)).toBe('vor 9 T');
     expect(formatTime(at(10, 7, 12, 0), 'relative', 'en', NOW)).toBe('9 d ago');
+  });
+});
+
+describe('formatPercent', () => {
+  it.each([
+    [4, 'en', '4 %'],
+    [9.5, 'en', '9.5 %'],
+    [9.5, 'de', '9,5 %'],
+    [12.34, 'de', '12,3 %'],
+    [99.96, 'en', '100 %'],
+    [0, 'de', '0 %'],
+  ] as const)('renders the share %s in %s', (share, locale, expected) => {
+    expect(formatPercent(share, locale)).toBe(expected);
   });
 });
 

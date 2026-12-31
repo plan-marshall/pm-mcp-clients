@@ -31,6 +31,8 @@ public enum NeedsOperatorKind {
     SETUP("setup"),
     CREDENTIAL("credential"),
     CLEANUP_DUE("cleanup_due"),
+    DISK_SHORT("disk_short"),
+    KIT_REFUSED("kit_refused"),
 
     /**
      * The word for a reason this version does not know: a runtime that serves a kind added after

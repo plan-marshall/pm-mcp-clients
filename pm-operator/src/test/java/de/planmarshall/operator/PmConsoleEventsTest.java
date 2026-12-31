@@ -145,7 +145,7 @@ class PmConsoleEventsTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"decision.closed", "hold.cleared", "condition.cleared", "needs_operator.changed",
-                        "report.read"})
+                        "report.read", "report.unread"})
     @DisplayName("an event that can change what waits reads the badges again, even when it prints no notice")
     void aChangeOfWhatWaitsReadsTheBadges(String eventName) throws Exception {
         var statusReads = new AtomicInteger();

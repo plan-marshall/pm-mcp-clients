@@ -58,7 +58,7 @@ class SystemLevelTest {
                             "today 08:14",
                             "/api/v1/system/release-notes?version=0.10.0",
                             true,
-                            null);
+                            null, List.of());
         var work = new WorkMetrics(
                             Map.of("running", 3, "waiting_for_you", 1, "held", 1, "paused", 2),
                             Map.of("running", 1, "waiting_for_you", 1),
@@ -136,7 +136,7 @@ class SystemLevelTest {
     @DisplayName("a figure the runtime cannot measure says why instead of showing a zero")
     void namesAnUnavailableFigure() {
         var runtime = new RuntimeMetrics("0.9.1", "", "", 60L, 0L, 0L, 0L, null, 0L, 0L, "", false, "off", "off", 0,
-                            0, null, null, null, null, null, true, null);
+                            0, null, null, null, null, null, true, null, List.of());
         var snapshot = new SystemSnapshot(runtime, new WorkMetrics(Map.of(), Map.of(), 0, 0, 0, List.of()),
                             List.of(), Map.of(), List.of(),
                             new CleanupSummary(0, 0, 0, 0, 0, 0L, 0, "today 03:00", "tomorrow 03:00"),
@@ -160,7 +160,7 @@ class SystemLevelTest {
                             base.socketListener(), base.loopbackListener(), base.networkListener(),
                             base.pairedDevicesCount(), base.relaysBehindCount(), base.relaysBehindVersion(),
                             base.newerVersion(), base.newerVersionDate(), base.newerVersionCheckedAt(),
-                            base.releaseNotesLink(), base.upgradeSupported(), base.upgradeUnsupportedReason());
+                            base.releaseNotesLink(), base.upgradeSupported(), base.upgradeUnsupportedReason(), List.of());
         var snapshot = new SystemSnapshot(runtime, sampleSnapshot().work(), sampleSnapshot().workers(),
                             sampleSnapshot().jobs(), sampleSnapshot().models(), sampleSnapshot().cleanup(),
                             SystemWindow.HOUR, null);
@@ -294,7 +294,7 @@ class SystemLevelTest {
                             rt.loopbackListener(), rt.networkListener(), rt.pairedDevicesCount(),
                             rt.relaysBehindCount(), rt.relaysBehindVersion(), rt.newerVersion(),
                             rt.newerVersionDate(), rt.newerVersionCheckedAt(), rt.releaseNotesLink(),
-                            rt.upgradeSupported(), rt.upgradeUnsupportedReason());
+                            rt.upgradeSupported(), rt.upgradeUnsupportedReason(), List.of());
         var snap = new SystemSnapshot(twoDaysRuntime, base.work(), base.workers(), base.jobs(),
                             base.models(), base.cleanup(), base.window(), base.project());
         var lvl = SystemLevel.root(snap, SystemWindow.HOUR, "model", null);

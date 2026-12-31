@@ -476,6 +476,19 @@ describe('the app shell', () => {
   );
 
   it.each([
+    ['disk_short', 'There is space on the disk again; the entry left the list.'],
+    ['decision', 'resolved in another client'],
+  ] as const)('announces that %s left the list with its own words', async (kind, sentence) => {
+    await renderDraining({ drain_remaining_count: 1 });
+
+    attentionStore.update((state) => ({ ...state, leftNotice: kind, leftSeq: 1 }));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('arrival-notices')).toHaveTextContent(sentence),
+    );
+  });
+
+  it.each([
     ['operator', 'asked in a client'],
     ['signal', 'by a signal'],
     ['service_manager', 'by the service manager'],

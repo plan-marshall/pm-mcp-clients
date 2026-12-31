@@ -74,6 +74,10 @@ class ShortNeedKindTest {
                                             new CountCells("! 2 \u00b7 crede\u2026", "! 2 \u00b7 Zugang")),
                         Map.entry(NeedsOperatorKind.CLEANUP_DUE,
                                             new CountCells("! 2 \u00b7 clean\u2026", "! 2 \u00b7 Aufr\u00e4\u2026")),
+                        Map.entry(NeedsOperatorKind.DISK_SHORT,
+                                            new CountCells("! 2 \u00b7 disk", "! 2 \u00b7 Platte")),
+                        Map.entry(NeedsOperatorKind.KIT_REFUSED,
+                                            new CountCells("! 2 \u00b7 kit", "! 2 \u00b7 Kit")),
                         Map.entry(NeedsOperatorKind.OTHER,
                                             new CountCells("! 2 \u00b7 reason", "! 2 \u00b7 Grund")));
 
