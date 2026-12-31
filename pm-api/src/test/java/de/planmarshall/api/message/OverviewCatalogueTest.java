@@ -199,11 +199,11 @@ class OverviewCatalogueTest {
             var ends = MessageCatalogue.get(locale, "overview.ended.epic_end");
             assertAll(locale,
                     () -> assertEquals(List.of(), Arrays.stream(PlanOutcome.values()).map(PlanOutcome::value)
-                            .filter(value -> !outcomes.contains(" " + value + " {")).toList(),
+                                    .filter(value -> !outcomes.contains(" " + value + " {")).toList(),
                             "outcomes of a plan without a branch"),
                     () -> assertEquals(List.of(), Arrays.stream(EpicTerminalReason.values())
-                            .map(EpicTerminalReason::value)
-                            .filter(value -> !ends.contains(" " + value + " {")).toList(),
+                                    .map(EpicTerminalReason::value)
+                                    .filter(value -> !ends.contains(" " + value + " {")).toList(),
                             "ends of an epic without a branch"),
                     () -> assertTrue(outcomes.contains(" other {") && ends.contains(" other {"),
                             "both texts keep the general branch"));
