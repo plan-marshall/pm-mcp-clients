@@ -151,7 +151,8 @@ class PmOperatorProcessIT {
     void statusWithoutRuntime() throws Exception {
         try (var process = operator(environment(), "status")) {
             assertEquals(0, process.awaitExit(WAIT));
-            assertEquals("runtime   not running\n", new String(process.stdout(), StandardCharsets.UTF_8));
+            assertEquals("runtime   not running\nThe runtime is not running. pm-operator runtime start starts it.\n",
+                                new String(process.stdout(), StandardCharsets.UTF_8));
             assertTrue(Files.notExists(fixture.base()), "status created nothing below PM_MCP_BASE");
         }
     }

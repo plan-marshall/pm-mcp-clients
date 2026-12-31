@@ -473,8 +473,12 @@ The texts of the status block (`operator.console.status.*`), of the numbered lis
 |Zurück zu {step}.
 
 |`operator.console.connection.lost`
-|Lost the connection to the runtime ({reason}). Reconnecting …
-|Verbindung zur Runtime verloren ({reason}). Verbinde neu …
+|Lost the connection to the runtime ({reason}). Reconnecting … runtime start starts it if it has stopped.
+|Verbindung zur Runtime verloren ({reason}). Verbinde neu … runtime start startet sie, falls sie gestoppt ist.
+
+|`operator.console.needs_terminal`
+|The console needs an interactive terminal. pm-operator status prints the running work, pm-operator --help lists the verbs.
+|Die Konsole braucht ein interaktives Terminal. pm-operator status gibt die laufende Arbeit aus, pm-operator --help listet die Verben.
 
 |`operator.console.connection.back`
 |Reconnected: {version}, restarted at {time}. {questions, plural, =0 {No question open} one {# question open} other {# questions open}}, {plans, plural, one {# plan running} other {# plans running}}.

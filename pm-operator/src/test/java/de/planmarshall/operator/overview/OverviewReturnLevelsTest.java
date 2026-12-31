@@ -31,7 +31,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.jline.terminal.impl.DumbTerminal;
 
 import de.planmarshall.api.overview.ProjectDetailResponse;
-import de.planmarshall.api.resource.ErrorTexts;
 import de.planmarshall.api.testsupport.FakeRuntimeServer;
 import de.planmarshall.api.testsupport.RuntimeFixture;
 import de.planmarshall.operator.ClientEnvironment;
@@ -204,7 +203,7 @@ class OverviewReturnLevelsTest {
 
         assertEquals(TuiLevel.Kind.PROJECT_BY_PLAN, app.stack().level().kind());
         assertEquals(first, app.stack().level().id());
-        assertEquals(ErrorTexts.title("en", "not_found") + " " + ErrorTexts.cause("en", "not_found"),
+        assertEquals("The runtime refused the request Its code is not_found (status 404); this client does not know it.",
                             app.buildScreen().status());
     }
 
@@ -665,7 +664,7 @@ class OverviewReturnLevelsTest {
 
         assertEquals(TuiLevel.Kind.EPIC, app.stack().level().kind());
         assertEquals(epicLevel, app.stack().level().id());
-        assertEquals(ErrorTexts.title("en", "not_found") + " " + ErrorTexts.cause("en", "not_found"),
+        assertEquals("The runtime refused the request Its code is not_found (status 404); this client does not know it.",
                             app.buildScreen().status());
     }
 }

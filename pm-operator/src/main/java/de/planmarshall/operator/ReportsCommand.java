@@ -29,6 +29,7 @@ import de.planmarshall.api.report.ReadReportsRequest;
 import de.planmarshall.api.report.ReadReportsResponse;
 import de.planmarshall.api.report.ReportItem;
 import de.planmarshall.api.report.ReportsPage;
+import de.planmarshall.api.resource.ApiErrorCode;
 import de.planmarshall.operator.reports.ReportRoles;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.Style;
@@ -55,6 +56,7 @@ import picocli.CommandLine.Spec;
 public final class ReportsCommand implements Callable<Integer> {
 
     private static final String REPORTS_API = "/api/v1/reports/";
+    private static final String REPORT_NOT_FOUND = "operator.reports.not_found";
     private static final String READ_SUFFIX = "/read";
     private static final String EMPTY_JSON = "{}";
     private static final String GLYPH_CHECK = Glyphs.CHECK + " ";
@@ -404,10 +406,7 @@ public final class ReportsCommand implements Callable<Integer> {
                 var refusal = new OperatorRefusedException("reports read", response);
                 var style = OperatorStyle.of(context);
                 if (response.status() == 404 && refusal.rawCode() == null && refusal.serverMessage() == null) {
-                    err.println(style.paint(Style.Role.DANGER,
-                                        MessageCatalogue.format(locale, "operator.reports.not_found",
-                                                            Map.of("id", id))));
-                    err.flush();
+                    RefusalRenderer.local(err, context, REPORT_NOT_FOUND, Map.of("id", id));
                 } else {
                     RefusalRenderer.render(err, locale, refusal, style);
                 }
@@ -467,12 +466,13 @@ public final class ReportsCommand implements Callable<Integer> {
             }
             if (response.status() == 404) {
                 var refusal = new OperatorRefusedException(VERB_OPEN, response);
-                if (refusal.rawCode() != null || refusal.serverMessage() != null) {
+                var notFound = refusal.code() == ApiErrorCode.SCOPE_NOT_FOUND
+                                    || refusal.code() == ApiErrorCode.TARGET_NOT_FOUND;
+                if (!notFound && (refusal.rawCode() != null || refusal.serverMessage() != null)) {
                     return PlanCommand.refuseRead(err, locale, VERB_OPEN, response);
                 }
-                err.println(MessageCatalogue.format(locale, "operator.reports.not_found",
-                                    Map.of("id", reportId)));
-                err.flush();
+                // A report the runtime does not hold is named, with the verb that lists the reports.
+                RefusalRenderer.local(err, context, REPORT_NOT_FOUND, Map.of("id", reportId));
                 return 1;
             }
             throw new OperatorRefusedException("reports open " + reportId, response);

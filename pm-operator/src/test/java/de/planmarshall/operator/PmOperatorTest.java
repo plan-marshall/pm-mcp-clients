@@ -68,6 +68,10 @@ import picocli.CommandLine.Command;
 @ResourceLock(Resources.SYSTEM_PROPERTIES)
 class PmOperatorTest {
 
+    /** What status prints without a runtime: the state, and the command that starts one. */
+    private static final String NOT_RUNNING = "runtime   not running\n"
+                        + "The runtime is not running. pm-operator runtime start starts it.";
+
     static final String STATUS = "{\"version\":\"0.1\",\"pid\":42,\"listener\":\"unix\",\"socket_path\":\"/s\","
                         + "\"started_at\":\"2026-10-05T10:00:00Z\",\"web\":{\"enabled\":true,\"lan\":false,\"port\":7420,\"open\":true}}";
 
@@ -276,7 +280,7 @@ class PmOperatorTest {
         @DisplayName("reports not running without a runtime record, starting and writing nothing")
         void notRunning() {
             assertEquals(0, run("status"));
-            assertEquals("runtime   not running", out.toString().strip());
+            assertEquals(NOT_RUNNING, out.toString().strip());
             assertFalse(Files.exists(fixture.base()));
         }
 
@@ -298,7 +302,7 @@ class PmOperatorTest {
             fixture.writeToken(Generators.letterStrings(16, 32).next());
 
             assertEquals(0, run("status"));
-            assertEquals("runtime   not running", out.toString().strip());
+            assertEquals(NOT_RUNNING, out.toString().strip());
         }
 
         @Test
@@ -308,7 +312,7 @@ class PmOperatorTest {
             fixture.writeToken("t");
 
             assertEquals(0, run("status"));
-            assertEquals("runtime   not running", out.toString().strip());
+            assertEquals(NOT_RUNNING, out.toString().strip());
         }
 
         @Test

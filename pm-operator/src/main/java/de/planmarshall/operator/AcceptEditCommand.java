@@ -324,8 +324,7 @@ public final class AcceptEditCommand implements Callable<Integer> {
 
         var digestResponse = context.runtime(true).send(HttpRequest.get(target.digest()));
         if (digestResponse.status() == 404) {
-            err.println(MessageCatalogue.format(locale, "enrolment.accept.not_found", Map.of("path", shown)));
-            err.flush();
+            RefusalRenderer.local(err, context, "enrolment.accept.not_found", Map.of("path", shown));
             return PmOperator.EXIT_FAILURE;
         }
         if (digestResponse.status() != 200) {

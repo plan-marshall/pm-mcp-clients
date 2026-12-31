@@ -414,6 +414,25 @@ class ProjectsOverviewLevelTest {
     }
 
     @Test
+    @DisplayName("a runtime that answers neither read is said once, with the command that starts it (CR2-042)")
+    void unreachableRuntimeIsSaidOnce() {
+        var level = new ProjectsOverviewLevel(List.of(), null, LoadRefusal.unreachable("en", "projects"),
+                            LoadRefusal.unreachable("en", "needs"), List.of(), List.of());
+
+        var texts = level.rows("en", clock, 80, 24, Set.of()).stream()
+                            .map(row -> row.segments().stream().map(TuiSegment::text).reduce("", String::concat)).toList();
+
+        assertAll(
+                            () -> assertEquals(1, texts.stream().filter(text -> text.contains("The runtime does not answer"))
+                                                .count(), texts.toString()),
+                            () -> assertEquals(1, texts.stream().filter(text -> text.contains("pm-operator runtime start"))
+                                                .count(), texts.toString()),
+                            () -> assertTrue(texts.stream().noneMatch(text -> text.contains("refused")
+                                                || text.contains("Update the client")), texts.toString())
+        );
+    }
+
+    @Test
     @DisplayName("refusal rows are deducted from the body height the bands may use")
     void refusalRowsReduceBandBudget() {
         var plans = new ArrayList<ActivePlanSummary>();
