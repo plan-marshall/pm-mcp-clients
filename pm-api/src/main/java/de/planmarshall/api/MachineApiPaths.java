@@ -11,7 +11,6 @@ package de.planmarshall.api;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
-
 import org.jspecify.annotations.Nullable;
 
 /**

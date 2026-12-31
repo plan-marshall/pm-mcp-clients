@@ -599,7 +599,10 @@ test.describe('The one settings view', () => {
     await expect(page.getByTestId('device-row-dev-e2e-27')).toContainText('Firefox on Tablet');
 
     const closed = await request.post(`${MOCK_RUNTIME_URL}/mock/broadcast`, {
-      data: { event: 'listener.changed', data: { listener: 'lan', state: 'closed', port: 7420 } },
+      data: {
+        event: 'listener.changed',
+        data: { listener: 'lan', state: 'closed', port: Number(new URL(MOCK_RUNTIME_URL).port) },
+      },
     });
     expect(closed.ok()).toBeTruthy();
     await expect(page.getByTestId('listener-status')).toHaveText('Network listener: off.');
