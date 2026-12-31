@@ -360,13 +360,13 @@ The status of a package is `open`, `in progress`, `blocked`, `done` or `dropped`
 |`needs-and-find`
 |Everything that waits as one list, and finding work by name, in both clients; the badges of `credential` and `cleanup_due`
 |`done`
-|`overview-contract`; `overview-order-and-size`
+|`overview-contract`
 |Milestone 11
 
 |`web-moving-between-plans`
 |Web app: the work list beside a plan and an epic (the column chain of link:../design/web-app/navigation.adoc#levels[Navigation]), _Add a plan_ on a project's row, one notification for a burst and none after a reconnect
 |`done`
-|`overview-order-and-size`
+|`web-overview`; `web-plan-view`
 |Milestone 11
 
 |`relay-session-mode-removal`
@@ -382,9 +382,15 @@ The status of a package is `open`, `in progress`, `blocked`, `done` or `dropped`
 |client work
 
 |`operator-command-tree`
-|`pm-operator` registers the command tree of the design: the verbs it does not have folded into their design verbs or removed, a verb without a counterpart reported
+|`pm-operator` registers the interactive command tree of the design (the verbs needed by the client dialogues; the remaining open verbs deferred to `operator-open-verbs`)
 |`done`
 |`command-tree`; `operator-enrolment-verbs`
+|client work
+
+|link:operator-open-verbs.adoc[`operator-open-verbs`]
+|Decide per remaining open verb of the CLI specification (`waive`, `decline`, `unwaive`, `waivers`, `grant-access`, `decision-log export`, `discharge-owed`, `drop-capture`, `quality-report`, `audit verify`, `profile`, `epic-worktree`, `kit`) whether it is designed and registered in `pm-operator` or removed from the specification
+|`open`
+|`operator-command-tree`; `harness-decision-log-hold-names`
 |client work
 
 |`accept-edit-enrolment`
@@ -402,7 +408,7 @@ The status of a package is `open`, `in progress`, `blocked`, `done` or `dropped`
 |`harness-names-in-code`
 |The code says harness where the documents do: the detection's members, the operator gate, the relay's help and Javadoc
 |`done`
-|`harness-decision-log-hold-names`; `relay-session-mode-removal`
+|`relay-session-mode-removal`
 |client work
 
 |`console-notification-signal`
@@ -414,7 +420,7 @@ The status of a package is `open`, `in progress`, `blocked`, `done` or `dropped`
 |`plan-changes`
 |A plan's changes, file by file and hunk by hunk, read only in both clients, and a different model in a worker's activity
 |`done`
-|`overview-order-and-size`
+|`overview-contract`; `web-plan-view`
 |Milestone 10; client work
 
 |link:api-hidden-characters.adoc[`api-hidden-characters`]

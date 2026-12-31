@@ -769,7 +769,7 @@ public final class CredentialsCommand implements Callable<Integer> {
             context.gate().verify();
             var facts = new LinkedHashMap<String, String>();
             facts.put("current", store);
-            var answers = new ConfigAspectRun.Answers(facts, List.of(), false, false, false, noInput);
+            var answers = new ConfigAspectRun.Answers(facts, List.of(), false, false, false, noInput).offering(spec);
             var outcome = ConfigAspectRun.runFor(context, spec.commandLine().getOut(),
                                 spec.commandLine().getErr(), CREDENTIALS, answers);
             return outcome.exitCode();

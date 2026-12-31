@@ -53,6 +53,8 @@ public final class ProjectSelector {
 
     private static final String OPTION = "--project";
     private static final String OPTION_PREFIX = "--project=";
+    private static final String NO_INPUT = "--no-input";
+    private static final String NO_INPUT_PREFIX = "--no-input=";
     private static final String PLAN_OPTION = "--plan";
     private static final String PROJECT_LABEL = "project";
     private static final String PLAN_OPTION_PREFIX = "--plan=";
@@ -167,10 +169,25 @@ public final class ProjectSelector {
         return namesProject(args) || asksForPlan(args);
     }
 
+    /**
+     * @param args the arguments of the verb
+     * @return whether the line holds {@code --no-input} switched on: alone or with a value other than
+     *         {@code false}, as the verbs read it ({@code 03-dialogues.adoc#no-input})
+     */
+    private static boolean noInputGiven(String[] args) {
+        for (var arg : args) {
+            if (NO_INPUT.equals(arg)
+                                || arg.startsWith(NO_INPUT_PREFIX) && !"false".equalsIgnoreCase(arg.substring(NO_INPUT_PREFIX.length()))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** A machine-readable run, one without a terminal and one given {@code --no-input} are never asked. */
     private static boolean mayAsk(OperatorContext context, String[] args) {
         return !PmOperator.machineReadable(args) && context.isInteractiveTerminal()
-                            && !List.of(args).contains("--no-input");
+                            && !noInputGiven(args);
     }
 
     /**
@@ -318,7 +335,7 @@ public final class ProjectSelector {
 
     private static Outcome selectPlan(OperatorContext context, PrintWriter out, PrintWriter err, String[] args,
                         String locale, boolean machineReadable, @Nullable LineReader reader) {
-        if (machineReadable || !context.isInteractiveTerminal() || List.of(args).contains("--no-input")) {
+        if (machineReadable || !context.isInteractiveTerminal() || noInputGiven(args)) {
             err.println(MessageCatalogue.format(locale, "operator.plan.select.no_input", Map.of()));
             err.flush();
             return Outcome.stopping(NEEDS_INPUT_CODE);

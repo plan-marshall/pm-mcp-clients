@@ -2,10 +2,10 @@
   "id": "PLAN-UI3-26",
   "slug": "nothing-typed-is-lost-in-start-and-setup",
   "workstream": "WS-05",
-  "status": "running",
+  "status": "shipped",
   "lane": "plan-marshall",
   "plan_marshall_plan_id": "rb-ui3-26-nothing-typed-is-lost-in-start-and-setup",
-  "pr": "",
-  "landing": "",
+  "pr": "#1066",
+  "landing": "landings/PLAN-UI3-26.md",
   "seq": 27
 }

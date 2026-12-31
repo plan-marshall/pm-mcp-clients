@@ -75,6 +75,10 @@ The words of link:time.adoc#parts[the parts] are keys of the area `common`, one 
 |tries a step again
 |versucht einen Schritt noch einmal
 
+|`common.time.state.unrecorded`
+|waits, not recorded for what
+|wartet, worauf ist nicht aufgezeichnet
+
 |`common.time.expected`
 |expected {duration}
 |erwartet {duration}
