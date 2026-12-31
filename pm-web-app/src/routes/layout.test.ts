@@ -297,7 +297,6 @@ describe('the app shell', () => {
 
     const banner = await screen.findByTestId('draining-banner');
     expect(banner).toHaveTextContent('2 left: execute task of fix-relay, build of fix-relay');
-    expect(within(screen.getByTestId('draining-list')).getAllByRole('listitem')).toHaveLength(2);
 
     runtimeStore.update((state) => ({
       ...state,
@@ -311,7 +310,6 @@ describe('the app shell', () => {
     await waitFor(() => {
       expect(screen.getByTestId('draining-banner')).toHaveTextContent('1 left: build of fix-relay');
     });
-    expect(within(screen.getByTestId('draining-list')).getAllByRole('listitem')).toHaveLength(1);
   });
 
   /**
@@ -343,7 +341,7 @@ describe('the app shell', () => {
     vi.spyOn(apiClient, 'withdrawStop').mockRejectedValue(new Error('too late'));
     const banner = screen.getByTestId('draining-banner');
 
-    const act = within(banner).getByRole('button', { name: 'Withdraw the stop' });
+    const act = within(banner).getByRole('button', { name: 'Keep it running' });
     await fireEvent.click(act);
     const refusal = await screen.findByTestId('draining-failure');
 
@@ -352,6 +350,75 @@ describe('the app shell', () => {
     expect(status).not.toContainElement(act);
     expect(status).not.toContainElement(refusal);
     expect(refusal).toHaveAttribute('role', 'alert');
+  });
+
+  it.each([
+    ['signal', 'by a signal'],
+    ['service_manager', 'by the service manager'],
+  ])('offers no Keep it running for a drain asked %s, which could only be refused (WR2-028)', async (askedBy, sentence) => {
+    await renderDraining({ drain_remaining_count: 1 });
+
+    handleRuntimeEvent('runtime.draining', { asked_by: askedBy, withdrawable: false, then: 'exit' });
+
+    await waitFor(() => expect(screen.getByTestId('draining-asked')).toHaveTextContent(sentence));
+    const banner = screen.getByTestId('draining-banner');
+    expect(within(banner).queryByRole('button', { name: 'Keep it running' })).toBeNull();
+    expect(within(banner).getByRole('button', { name: 'Stop now' })).toBeInTheDocument();
+  });
+
+  it('offers Keep it running, under the name of the design, for a drain asked in a client (WR2-238)', async () => {
+    await renderDraining({ drain_remaining_count: 1 });
+
+    handleRuntimeEvent('runtime.draining', { asked_by: 'operator', withdrawable: true, then: 'exit' });
+
+    await waitFor(() => expect(screen.getByTestId('draining-asked')).toBeInTheDocument());
+    const banner = screen.getByTestId('draining-banner');
+    expect(within(banner).getByRole('button', { name: 'Keep it running' })).toBeInTheDocument();
+    expect(within(banner).queryByRole('button', { name: 'Withdraw the stop' })).toBeNull();
+  });
+
+  it('names what the drain still runs once, in its line (WR2-238)', async () => {
+    await renderDraining({ drain_remaining_items: ['execute task of fix-relay', 'build of fix-relay'] });
+
+    const banner = screen.getByTestId('draining-banner');
+    expect(banner.textContent?.split('build of fix-relay')).toHaveLength(2);
+    expect(screen.queryByTestId('draining-list')).toBeNull();
+  });
+
+  it('closes the confirmation of Stop now with Back, since Keep it running withdraws the stop (WR2-244)', async () => {
+    await renderDraining({ drain_remaining_items: ['build of fix-relay'] });
+
+    await fireEvent.click(
+      within(screen.getByTestId('draining-banner')).getByRole('button', { name: 'Stop now' }),
+    );
+
+    const dialog = screen.getByTestId('stop-now-confirm');
+    expect(within(dialog).getByRole('button', { name: 'Back' })).toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: 'Keep it running' })).toBeNull();
+  });
+
+  it('says that the stop was withdrawn where its line stood (WR2-280)', async () => {
+    await renderDraining({ drain_remaining_count: 1 });
+
+    handleRuntimeEvent('runtime.drain_withdrawn', {});
+
+    const note = await screen.findByTestId('drain-withdrawn');
+    expect(note).toHaveTextContent('The runtime keeps running; the stop was withdrawn.');
+    expect(note).toHaveAttribute('role', 'status');
+    expect(screen.queryByTestId('draining-banner')).toBeNull();
+  });
+
+  it('says so too when this browser withdrew the stop, and no longer once the runtime drains again', async () => {
+    await renderDraining({ drain_remaining_count: 1 });
+    vi.spyOn(apiClient, 'withdrawStop').mockResolvedValue(undefined as never);
+
+    await fireEvent.click(
+      within(screen.getByTestId('draining-banner')).getByRole('button', { name: 'Keep it running' }),
+    );
+
+    expect(await screen.findByTestId('drain-withdrawn')).toBeInTheDocument();
+    handleRuntimeEvent('runtime.draining', { asked_by: 'operator', withdrawable: true, then: 'exit' });
+    await waitFor(() => expect(screen.queryByTestId('drain-withdrawn')).toBeNull());
   });
 
   it.each([
@@ -409,7 +476,7 @@ describe('the app shell', () => {
       drain_remaining_count: 1,
     });
 
-    await fireEvent.click(screen.getByRole('button', { name: 'Withdraw the stop' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Keep it running' }));
 
     await waitFor(() =>
       expect(screen.getByTestId('draining-text')).toHaveTextContent('1 left: running work'),
@@ -453,7 +520,6 @@ describe('the app shell', () => {
     render(Layout);
 
     expect(await screen.findByTestId('draining-more')).toHaveTextContent('+2 more');
-    expect(within(screen.getByTestId('draining-list')).getAllByRole('listitem')).toHaveLength(3);
   });
 
   it('asks before Stop now and clears the drain when the runtime takes it', async () => {
@@ -561,8 +627,8 @@ describe('the app shell', () => {
 
     render(Layout);
     const banner = await screen.findByTestId('draining-banner');
-    await fireEvent.click(within(banner).getByRole('button', { name: 'Withdraw the stop' }));
-    await fireEvent.click(within(banner).getByRole('button', { name: 'Withdraw the stop' }));
+    await fireEvent.click(within(banner).getByRole('button', { name: 'Keep it running' }));
+    await fireEvent.click(within(banner).getByRole('button', { name: 'Keep it running' }));
     expect(withdraw).toHaveBeenCalledOnce();
 
     refuseWithdraw(new Error('too late'));
@@ -679,7 +745,7 @@ describe('the app shell', () => {
 
     render(Layout);
     const banner = await screen.findByTestId('draining-banner');
-    const withdrawAct = within(banner).getByRole('button', { name: 'Withdraw the stop' });
+    const withdrawAct = within(banner).getByRole('button', { name: 'Keep it running' });
     const stopAct = within(banner).getByRole('button', { name: 'Stop now' });
 
     await fireEvent.click(withdrawAct);
@@ -726,7 +792,7 @@ describe('the app shell', () => {
 
     render(Layout);
     const banner = await screen.findByTestId('draining-banner');
-    await fireEvent.click(within(banner).getByRole('button', { name: 'Withdraw the stop' }));
+    await fireEvent.click(within(banner).getByRole('button', { name: 'Keep it running' }));
 
     expect(await screen.findByTestId('draining-failure')).toHaveTextContent(
       'The withdrawal was sent but not confirmed; check the runtime state.',
@@ -765,7 +831,7 @@ describe('the app shell', () => {
 
     render(Layout);
     const banner = await screen.findByTestId('draining-banner');
-    await fireEvent.click(within(banner).getByRole('button', { name: 'Ziehe den Stopp zurück' }));
+    await fireEvent.click(within(banner).getByRole('button', { name: 'Lass sie laufen' }));
 
     expect(await screen.findByTestId('draining-failure')).toHaveTextContent(
       'Die Rücknahme wurde gesendet, aber nicht bestätigt; prüfe den Zustand der Runtime.',
@@ -797,7 +863,7 @@ describe('the app shell', () => {
 
     render(Layout);
     const banner = await screen.findByTestId('draining-banner');
-    await fireEvent.click(within(banner).getByRole('button', { name: 'Withdraw the stop' }));
+    await fireEvent.click(within(banner).getByRole('button', { name: 'Keep it running' }));
 
     expect(await screen.findByTestId('draining-failure')).toHaveTextContent(
       'The withdrawal was sent but not confirmed; check the runtime state.',
@@ -843,7 +909,7 @@ describe('the app shell', () => {
 
     render(Layout);
     const banner = await screen.findByTestId('draining-banner');
-    const withdrawBtn = within(banner).getByRole('button', { name: 'Withdraw the stop' });
+    const withdrawBtn = within(banner).getByRole('button', { name: 'Keep it running' });
 
     // First attempt times out -> outcomeUnknown -> starts refreshLifecycle() with staleStatusPromise
     await fireEvent.click(withdrawBtn);
@@ -1034,7 +1100,6 @@ describe('the app shell', () => {
         '2 left: execute task of fix-relay, build of fix-relay',
       );
     });
-    expect(within(screen.getByTestId('draining-list')).getAllByRole('listitem')).toHaveLength(2);
   });
 
   it('applies what the refresh read, including the daemon’s own state key', async () => {

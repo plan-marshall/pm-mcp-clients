@@ -86,6 +86,12 @@ class SystemScenarioTest {
 
             assertNotNull(snapshot.jobs());
             assertEquals(3, JsonTree.integer(snapshot.jobs(), "locks_held"));
+            // The locks with what holds each: a member only this mock serves, so the web app can
+            // show the list the design asks for (system.adoc, Jobs and Locks).
+            var locks = (List<?>) snapshot.jobs().get("locks");
+            assertEquals(3, locks.size());
+            assertEquals(Map.of("kind", "plan", "title", "fix-relay", "project", "pm-mcp-clients", "since", "today 13:58"),
+                    locks.getFirst());
 
             assertEquals(3, snapshot.models().size());
             var opus = snapshot.models().get(0);
@@ -310,12 +316,18 @@ class SystemScenarioTest {
             assertEquals("cln-0012", job.jobId());
             assertEquals(CleanupJobState.OPEN, job.state());
             assertEquals(3, job.projectItems().size());
+            // The resource carries the durations in force and the residue beside the open job.
+            var jobMap = JsonTree.asObject(JsonTree.parse(resJob.bodyText()));
+            assertNotNull(jobMap.get("durations"));
+            assertNotNull(jobMap.get("residue"));
 
             // 2. Kept items list and update
             var resKept = client.send(HttpRequest.get("/api/v1/system/cleanup/kept").withHeader("Authorization", auth));
             assertEquals(200, resKept.status());
             var keptList = JsonTree.asArray(JsonTree.parse(resKept.bodyText()));
             assertEquals(4, keptList.size());
+            // A kept item of a project names it (a member of the mock only).
+            assertEquals("pm-mcp-core", JsonTree.asObject(keptList.get(0)).get("project_id"));
 
             var putKeptBody = JsonTree.write(Map.of("item_ids", List.of("token-usage", "relay-auth")));
             var resPutKept = client.send(HttpRequest.put("/api/v1/system/cleanup/kept").withHeader("Authorization", auth).withBody(putKeptBody));

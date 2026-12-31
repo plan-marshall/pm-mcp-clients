@@ -12,6 +12,7 @@ import { ClientError } from '../api/errors';
 import { currentLocale, messagesStore } from '../i18n';
 import { loadMessages } from '../../test/catalogue-fixture';
 import { IDENTITY_MARK_EVENTS } from '../stores/refreshEvents';
+import { registerLeaveGuard } from '../forms';
 
 /**
  * @param locale the language the catalogue is loaded in
@@ -47,7 +48,8 @@ describe('CleanupView component', () => {
             title: 'fix-relay',
             ended_at: 'yesterday 14:00',
             freed_bytes: 100000000,
-            detail: 'plan kept until 2026-10-20',
+            outcome: 'merged',
+            logs_count: 6,
           },
           {
             id: 'logs-1',
@@ -55,7 +57,7 @@ describe('CleanupView component', () => {
             title: 'logs of relay-docs',
             ended_at: 'yesterday 15:00',
             freed_bytes: 73741824,
-            detail: 'logs of ended plan',
+            logs_count: 14,
           },
         ],
       },
@@ -65,7 +67,7 @@ describe('CleanupView component', () => {
         items: [
           {
             id: 'unenrolled-1',
-            kind: 'unenrolled',
+            kind: 'unenrolled_project',
             title: 'Unenrolled project legacy-service',
             ended_at: '2026-09-01',
             freed_bytes: 1758993459,
@@ -140,6 +142,23 @@ describe('CleanupView component', () => {
   afterEach(() => {
     vi.useRealTimers();
     useCatalogue('en');
+  });
+
+  it('sets the sentence that nothing is due as text, not as a heading (WR2-231)', async () => {
+    vi.spyOn(apiClient, 'getCleanupJob').mockResolvedValue({
+      next_check_at: 'tomorrow 03:00',
+    } as never);
+    vi.spyOn(apiClient, 'getKeptCleanup').mockResolvedValue({ items: [] });
+
+    render(CleanupView);
+
+    const sentence = await screen.findByTestId('cleanup-none');
+    expect(sentence.tagName).toBe('P');
+    expect(sentence).toHaveTextContent('tomorrow 03:00');
+    // The page keeps one heading for its name; the sentence adds none.
+    expect(screen.getAllByRole('heading').map((h) => h.textContent?.trim())).not.toContain(
+      sentence.textContent?.trim(),
+    );
   });
 
   it('draws the error pattern when the cleanup job cannot be read', async () => {
@@ -302,7 +321,7 @@ describe('CleanupView component', () => {
     );
     render(CleanupView);
     await waitFor(() => expect(screen.getByText('fix-relay')).toBeInTheDocument());
-    await fireEvent.click(screen.getByRole('button', { name: /Delete 1 plan/i }));
+    await fireEvent.click(screen.getByRole('button', { name: /Delete 12 plans/i }));
     await fireEvent.click(screen.getByRole('button', { name: /^Delete$/i }));
 
     // The delete runs: the event is remembered, and the delete then fails and starts no load.
@@ -375,7 +394,7 @@ describe('CleanupView component', () => {
     });
     expect(screen.getByText('fix-relay')).toBeInTheDocument();
     expect(screen.getByText('Unenrolled project legacy-service')).toBeInTheDocument();
-    expect(screen.getByText(/plans/i)).toBeInTheDocument();
+    expect(document.getElementById('cleanup-summary')).toHaveTextContent('12 plans');
     expect(screen.getByText(/frees 1\.8 GB/i)).toBeInTheDocument();
     // Every item is checked when the job opens.
     for (const checkbox of screen.getAllByRole('checkbox')) {
@@ -423,7 +442,7 @@ describe('CleanupView component', () => {
     expect(titles).toMatch(/gap:\s*var\(--space-\d\)/);
   });
 
-  it('keeps the primary delete label whole, without a trailing ellipsis', async () => {
+  it('draws Delete plain with the mark that a question follows, and only the confirmation red (WR2-232)', async () => {
     vi.spyOn(apiClient, 'getCleanupJob').mockResolvedValue(mockJob);
     vi.spyOn(apiClient, 'getKeptCleanup').mockResolvedValue({ items: mockKeptItems });
 
@@ -431,9 +450,68 @@ describe('CleanupView component', () => {
 
     await waitFor(() => expect(screen.getByText('fix-relay')).toBeInTheDocument());
 
-    const primary = screen.getByRole('button', { name: /^Delete 1 plan/ });
-    expect(primary.textContent?.trim()).toBe('Delete 1 plan · 1 log · 1 unenrolled project');
-    expect(primary.textContent).not.toContain('…');
+    const act = screen.getByRole('button', { name: /^Delete / });
+    expect(act.textContent?.trim()).toMatch(/…$/);
+    expect(act).toHaveClass('btn--secondary');
+    expect(document.querySelector('.cleanup-actions-bar .btn--primary')).toBeNull();
+    expect(document.querySelector('.cleanup-actions-bar .btn--danger')).toBeNull();
+
+    await fireEvent.click(act);
+    expect(screen.getByRole('button', { name: 'Delete' })).toHaveClass('btn--danger');
+  });
+
+  it('names every kind of the job on the button and in the question, and frees what the summary frees (WR2-026)', async () => {
+    vi.spyOn(apiClient, 'getCleanupJob').mockResolvedValue(mockJob);
+    vi.spyOn(apiClient, 'getKeptCleanup').mockResolvedValue({ items: mockKeptItems });
+
+    render(CleanupView);
+    await waitFor(() => expect(screen.getByText('fix-relay')).toBeInTheDocument());
+
+    // All is checked: the act deletes what the summary counts, read reports and the project too.
+    const summary = document.getElementById('cleanup-summary') as HTMLElement;
+    expect(summary).toHaveTextContent(
+      '12 plans · 2 epics · 40 logs · 5 read reports · 1 unenrolled project',
+    );
+    expect(summary).toHaveTextContent('frees 1.8 GB');
+    await fireEvent.click(screen.getByRole('button', { name: /^Delete 12 plans/ }));
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).toHaveTextContent(
+      'Delete 12 plans · 2 epics · 40 logs · 5 read reports · 1 unenrolled project?',
+    );
+    expect(dialog).toHaveTextContent('This frees 1.8 GB.');
+  });
+
+  it('takes an unchecked plan with its logs out of the counts and the space (WR2-026)', async () => {
+    vi.spyOn(apiClient, 'getCleanupJob').mockResolvedValue(mockJob);
+    vi.spyOn(apiClient, 'getKeptCleanup').mockResolvedValue({ items: mockKeptItems });
+
+    render(CleanupView);
+    await waitFor(() => expect(screen.getByText('fix-relay')).toBeInTheDocument());
+    await fireEvent.click(screen.getAllByRole('checkbox')[0]);
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Delete 11 plans · 2 epics · 34 logs · 5 read reports · 1 unenrolled project…',
+      }),
+    ).toBeInTheDocument();
+    // The summary stays that of the whole job; its space is what the checked items free.
+    expect(document.getElementById('cleanup-summary')).toHaveTextContent('frees 1.7 GB');
+  });
+
+  it('leaves a kind with none out of the summary and says how many of a kind are listed (WR2-026)', async () => {
+    vi.spyOn(apiClient, 'getCleanupJob').mockResolvedValue({
+      ...mockJob,
+      summary: { ...mockJob.summary, epics_count: 0, read_reports_count: 0 },
+    });
+    vi.spyOn(apiClient, 'getKeptCleanup').mockResolvedValue({ items: mockKeptItems });
+
+    render(CleanupView);
+    await waitFor(() => expect(screen.getByText('fix-relay')).toBeInTheDocument());
+
+    const summary = document.getElementById('cleanup-summary') as HTMLElement;
+    expect(summary).toHaveTextContent('12 plans · 40 logs · 1 unenrolled project');
+    expect(summary).not.toHaveTextContent('0 epics');
+    expect(screen.getByTestId('cleanup-partial')).toHaveTextContent('12 plans, 1 shown');
   });
 
   it('unchecking an item excludes it and updates freed bytes in delete button', async () => {
@@ -454,8 +532,8 @@ describe('CleanupView component', () => {
     await fireEvent.click(checkboxes[0]);
     expect(checkboxes[0]).not.toBeChecked();
 
-    // Delete button should now name the two kinds it still removes
-    expect(screen.getByRole('button', { name: /Delete 1 log/i })).toBeInTheDocument();
+    // Delete names what is still checked
+    expect(screen.getByRole('button', { name: /Delete 11 plans/i })).toBeInTheDocument();
   });
 
   it('uncheck all (None) unchecks every item of the job, and Check all checks them again', async () => {
@@ -520,13 +598,15 @@ describe('CleanupView component', () => {
     await fireEvent.click(checkboxes[0]);
 
     // Click Delete button
-    const deleteBtn = screen.getByRole('button', { name: /Delete 1 log/i });
+    const deleteBtn = screen.getByRole('button', { name: /Delete 11 plans/i });
     await fireEvent.click(deleteBtn);
 
     const dialog = screen.getByRole('dialog');
     expect(dialog).toBeInTheDocument();
     // The confirmation names the counts, the space and what stays.
-    expect(dialog).toHaveTextContent('Delete 1 log · 1 unenrolled project?');
+    expect(dialog).toHaveTextContent(
+      'Delete 11 plans · 2 epics · 34 logs · 5 read reports · 1 unenrolled project?',
+    );
     expect(dialog).toHaveTextContent('This frees 1.7 GB. It cannot be undone.');
     expect(dialog).toHaveTextContent('Branches, pull requests, the remote');
     expect(dialog).toHaveTextContent('1 unchecked item is kept for good.');
@@ -551,7 +631,7 @@ describe('CleanupView component', () => {
     render(CleanupView);
 
     await waitFor(() => expect(screen.getByText('fix-relay')).toBeInTheDocument());
-    await fireEvent.click(screen.getByRole('button', { name: /Delete 1 plan/i }));
+    await fireEvent.click(screen.getByRole('button', { name: /Delete 12 plans/i }));
     await fireEvent.click(screen.getByRole('button', { name: /^Delete$/i }));
 
     expect(
@@ -565,7 +645,7 @@ describe('CleanupView component', () => {
   it('handles remind and ignore action triggers', async () => {
     vi.spyOn(apiClient, 'getCleanupJob').mockResolvedValue(mockJob);
     vi.spyOn(apiClient, 'getKeptCleanup').mockResolvedValue({ items: mockKeptItems });
-    const remindSpy = vi.spyOn(apiClient, 'remindCleanup').mockResolvedValue();
+    const remindSpy = vi.spyOn(apiClient, 'remindCleanup').mockResolvedValue({});
     const ignoreSpy = vi.spyOn(apiClient, 'ignoreCleanup').mockResolvedValue();
 
     render(CleanupView);
@@ -577,10 +657,7 @@ describe('CleanupView component', () => {
     const remindBtn = screen.getByRole('button', { name: /Ask me again/i });
     await fireEvent.click(remindBtn);
     expect(remindSpy).toHaveBeenCalledWith('cln-0007');
-
-    const ignoreBtn = screen.getByRole('button', { name: 'Ignore' });
-    await fireEvent.click(ignoreBtn);
-    expect(ignoreSpy).toHaveBeenCalledWith('cln-0007');
+    expect(ignoreSpy).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -591,7 +668,7 @@ describe('CleanupView component', () => {
     vi.useFakeTimers();
     vi.spyOn(apiClient, 'getCleanupJob').mockResolvedValue(mockJob);
     vi.spyOn(apiClient, 'getKeptCleanup').mockResolvedValue({ items: mockKeptItems });
-    vi.spyOn(apiClient, 'remindCleanup').mockResolvedValue();
+    vi.spyOn(apiClient, 'remindCleanup').mockResolvedValue({});
     vi.spyOn(apiClient, 'ignoreCleanup').mockResolvedValue();
     const { unmount } = render(CleanupView);
     await vi.waitFor(() => expect(screen.getByRole('button', { name: /Ask me again/i })).toBeTruthy());
@@ -614,8 +691,8 @@ describe('CleanupView component', () => {
     let answerRemind!: () => void;
     vi.spyOn(apiClient, 'remindCleanup').mockImplementation(
       () =>
-        new Promise<void>((resolve) => {
-          answerRemind = resolve;
+        new Promise<{ remind_at?: string }>((resolve) => {
+          answerRemind = () => resolve({});
         }),
     );
     const { unmount } = render(CleanupView);
@@ -652,6 +729,8 @@ describe('CleanupView component', () => {
     expect(within(preview).getByTestId('key-value-list')).toBeInTheDocument();
     expect(preview.querySelector('.preview-facts')).toBeNull();
     expect(get(runtimeStore).cleanupPreviewItemId).toBe('plan-1');
+    // The plan opens beside the job: the list and its checks stay (WR2-255).
+    expect(screen.getAllByRole('checkbox')).toHaveLength(3);
 
     await fireEvent.click(screen.getByRole('button', { name: /Back to the job/i }));
 
@@ -692,10 +771,17 @@ describe('CleanupView component', () => {
     expect(screen.getByText('token-usage')).toBeInTheDocument();
     expect(screen.getByText('v1-migration')).toBeInTheDocument();
 
-    const releaseAllBtn = screen.getByRole('button', { name: 'Release all' });
-    await fireEvent.click(releaseAllBtn);
+    // One press asks first and gives nothing back (WR2-254).
+    await fireEvent.click(screen.getByRole('button', { name: 'Let all go' }));
+    expect(releaseSpy).not.toHaveBeenCalled();
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).toHaveTextContent('Give all 2 kept items back to the cleanup?');
 
+    await fireEvent.click(within(dialog).getByRole('button', { name: 'Let all go' }));
     expect(releaseSpy).toHaveBeenCalledWith([], true);
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      '2 items are no longer kept. The next check offers those that are old enough.',
+    );
   });
 
   it('names what a German delete removed from the catalogue, not an English items literal', async () => {
@@ -710,11 +796,13 @@ describe('CleanupView component', () => {
     render(CleanupView);
 
     await waitFor(() => expect(screen.getByText('fix-relay')).toBeInTheDocument());
-    await fireEvent.click(screen.getByRole('button', { name: /^Lösche 1 Plan/i }));
+    await fireEvent.click(screen.getByRole('button', { name: /^Lösche 12 Pläne/i }));
     await fireEvent.click(screen.getByRole('button', { name: 'Lösche' }));
 
     const notice = await screen.findByRole('status');
-    expect(notice).toHaveTextContent('1 Plan · 1 Protokoll · 1 ausgetragenes Projekt gelöscht');
+    expect(notice).toHaveTextContent(
+      '12 Pläne · 2 Epics · 40 Protokolle · 5 gelesene Berichte · 1 nicht mehr registriertes Projekt gelöscht; 1,7 GB freigegeben.',
+    );
     expect(notice).not.toHaveTextContent('items');
   });
 
@@ -728,13 +816,375 @@ describe('CleanupView component', () => {
 
     render(CleanupView);
     await waitFor(() => expect(screen.getByText('fix-relay')).toBeInTheDocument());
-    await fireEvent.click(screen.getByRole('button', { name: /Delete 1 plan/i }));
+    await fireEvent.click(screen.getByRole('button', { name: /Delete 12 plans/i }));
     await fireEvent.click(screen.getByRole('button', { name: /^Delete$/i }));
     await screen.findByRole('status');
 
     await waitFor(() =>
       expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 })),
     );
+  });
+
+  /** A job as the runtime sends it: instants, the kinds of the contract, and what goes with an item. */
+  const wireJob: CleanupJob = {
+    ...mockJob,
+    due_since: '2026-09-02T12:00:00Z',
+    projects: [
+      {
+        project_id: 'pm-mcp-clients',
+        display_name: 'pm-mcp-clients',
+        items: [
+          {
+            id: 'plan-1',
+            kind: 'plan',
+            title: 'fix-relay',
+            ended_at: '2026-09-12T12:00:00Z',
+            freed_bytes: 100000000,
+            outcome: 'merged',
+            logs_count: 6,
+          },
+          {
+            id: 'epic-1',
+            kind: 'epic',
+            title: 'relay-hardening',
+            ended_at: '2026-09-10T12:00:00Z',
+            freed_bytes: 12582912,
+            outcome: 'completed',
+          },
+          {
+            id: 'logs-1',
+            kind: 'logs',
+            title: 'logs of relay-docs',
+            freed_bytes: 73741824,
+            logs_count: 14,
+            kept_until: '2026-10-24T12:00:00Z',
+          },
+          {
+            id: 'reports-1',
+            kind: 'read_reports',
+            title: '3 read reports',
+            freed_bytes: 0,
+            read_reports_count: 3,
+            kept_until: '2026-09-13T12:00:00Z',
+          },
+        ],
+      },
+      {
+        project_id: 'unenrolled',
+        display_name: 'unenrolled',
+        items: [
+          {
+            id: 'legacy-portal',
+            kind: 'unenrolled_project',
+            title: 'legacy-portal',
+            freed_bytes: 1181116000,
+          },
+        ],
+      },
+    ],
+  };
+
+  /** The answer of the runtime while no job is open. */
+  const noJob: CleanupJob = {
+    job_id: '',
+    summary: { ...mockJob.summary, plans_count: 0, epics_count: 0, logs_count: 0 },
+    projects: [],
+    kept: [],
+    next_check_at: '2026-10-17T12:00:00Z',
+    durations: {
+      plans_days: 30,
+      epics_days: 30,
+      logs_days: 14,
+      reports_days: -1,
+      unenrolled_days: 30,
+      remind_days: 3,
+    },
+    residue: [
+      { step: 'temp', count: 214, bytes: 356515840, last_sweep: '2026-10-16T12:00:00Z' },
+      { step: 'locks', count: 3, bytes: 0, last_sweep: '2026-10-16T12:00:00Z' },
+      { step: 'lessons', count: 0, bytes: 0 },
+    ],
+  };
+
+  it('closes the job on the page after Ask me again and says when it comes back (WR2-029)', async () => {
+    const job = vi
+      .spyOn(apiClient, 'getCleanupJob')
+      .mockResolvedValueOnce(mockJob)
+      .mockResolvedValue(noJob);
+    vi.spyOn(apiClient, 'getKeptCleanup').mockResolvedValue({ items: mockKeptItems });
+    vi.spyOn(apiClient, 'remindCleanup').mockResolvedValue({ remind_at: '2026-10-19T12:00:00Z' });
+
+    render(CleanupView);
+    await fireEvent.click(await screen.findByRole('button', { name: 'Ask me again in 3 days' }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Nothing was deleted. The same items come back 19 Oct.',
+    );
+    await waitFor(() => expect(job).toHaveBeenCalledTimes(2));
+    // The job is closed: nothing of it can be decided a second time.
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: /^Delete/ })).not.toBeInTheDocument(),
+    );
+    expect(screen.queryByRole('button', { name: /Ask me again/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Ignore' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    expect(document.querySelector('.dashboard-page__head')).not.toHaveTextContent('due since');
+  });
+
+  it('closes the job on the page after Ignore and counts what is kept now (WR2-029)', async () => {
+    vi.spyOn(apiClient, 'getCleanupJob').mockResolvedValueOnce(mockJob).mockResolvedValue(noJob);
+    vi.spyOn(apiClient, 'getKeptCleanup')
+      .mockResolvedValueOnce({ items: mockKeptItems })
+      .mockResolvedValue({
+        items: [
+          ...mockKeptItems,
+          { item_id: 'plan-1', kind: 'plan', title: 'fix-relay', why: 'ignore', kept_at: '', who: '' },
+        ],
+      });
+    vi.spyOn(apiClient, 'ignoreCleanup').mockResolvedValue();
+
+    render(CleanupView);
+    await fireEvent.click(await screen.findByRole('button', { name: 'Ignore' }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent('3 items are kept for good');
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: /^Delete/ })).not.toBeInTheDocument(),
+    );
+    expect(screen.getByRole('tab', { name: /Kept for good/ })).toHaveTextContent('3');
+  });
+
+  it('asks the leaving guard before the timer leaves for the system view', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(apiClient, 'getCleanupJob').mockResolvedValue(mockJob);
+    vi.spyOn(apiClient, 'getKeptCleanup').mockResolvedValue({ items: mockKeptItems });
+    vi.spyOn(apiClient, 'ignoreCleanup').mockResolvedValue();
+    const asked = vi.fn(() => Promise.resolve(false));
+    const unregister = registerLeaveGuard({
+      guard: { shouldAsk: () => true, canLeave: asked },
+      asking: () => false,
+    });
+    render(CleanupView);
+    await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Ignore' })).toBeTruthy());
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Ignore' }));
+    await vi.advanceTimersByTimeAsync(2000);
+
+    expect(asked).toHaveBeenCalledTimes(1);
+    expect(get(runtimeStore).currentRoute).toBe('cleanup');
+    unregister();
+    vi.useRealTimers();
+  });
+
+  it('says in a row what goes with it, marks its kind before its name, and opens only a plan or an epic (WR2-233)', async () => {
+    vi.spyOn(apiClient, 'getCleanupJob').mockResolvedValue(wireJob);
+    vi.spyOn(apiClient, 'getKeptCleanup').mockResolvedValue({ items: [] });
+
+    render(CleanupView);
+    await waitFor(() => expect(screen.getByText('fix-relay')).toBeInTheDocument());
+
+    const plan = document.getElementById('cleanup-item-plan-1') as HTMLElement;
+    expect(plan).toHaveTextContent('6 logs');
+    const mark = plan.querySelector('.kind-mark') as HTMLElement;
+    const name = within(plan).getByText('fix-relay');
+    expect(mark.compareDocumentPosition(name) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(mark.closest('label')).toBe(name.closest('label'));
+    expect(
+      document.getElementById('cleanup-item-legacy-portal')?.querySelector('[data-kind="project"]'),
+    ).not.toBeNull();
+
+    expect(screen.getByRole('button', { name: 'Open fix-relay read-only' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Open relay-hardening read-only' }),
+    ).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /^Open .* read-only$/ })).toHaveLength(2);
+  });
+
+  it('shows the next check, the durations and what is removed by itself while no job is open (WR2-234)', async () => {
+    vi.spyOn(apiClient, 'getCleanupJob').mockResolvedValue(noJob);
+    vi.spyOn(apiClient, 'getKeptCleanup').mockResolvedValue({ items: mockKeptItems });
+
+    render(CleanupView);
+
+    const none = await screen.findByTestId('cleanup-none');
+    expect(none).toHaveTextContent(/Nothing is due/);
+    expect(none).not.toHaveTextContent('tomorrow 03:00');
+    expect(none).toHaveTextContent(/The next check is 17 Oct, \d{2}:\d{2}\./);
+
+    const durations = screen.getByRole('region', { name: 'Durations' });
+    const duration = (kind: string) => within(durations).getByText(kind).closest('div');
+    expect(duration('Archived plans')).toHaveTextContent('30 days');
+    expect(duration('Logs of ended work')).toHaveTextContent('14 days');
+    expect(duration('Read reports')).toHaveTextContent('never');
+    expect(duration('Ask me again after')).toHaveTextContent('3 days');
+    expect(within(durations).getByRole('link', { name: 'Change' })).toHaveAttribute(
+      'href',
+      '/settings?tab=retention',
+    );
+
+    const residue = screen.getByRole('region', { name: 'Removed by itself' });
+    expect(residue).toHaveAttribute('id', 'cleanup-residue');
+    const step = (name: string) => within(residue).getByText(name).closest('li');
+    expect(step('temporary files')).toHaveTextContent('214 · 340 MB');
+    expect(step('stale locks and leases, fenced generations')).toHaveTextContent(/3$/);
+    expect(step('retired lesson bodies')).toHaveTextContent('not run yet');
+    expect(residue).toHaveTextContent(/last sweep 16 Oct, \d{2}:\d{2}/);
+  });
+
+  it('names the project of a kept item, marks every kind the same way and opens a kept plan (WR2-235)', async () => {
+    vi.spyOn(apiClient, 'getCleanupJob').mockResolvedValue(mockJob);
+    vi.spyOn(apiClient, 'getKeptCleanup').mockResolvedValue({
+      items: [
+        { ...mockKeptItems[0], project_id: 'pm-mcp-core' },
+        {
+          item_id: 'reports-clients',
+          kind: 'read_reports',
+          title: '3 read reports',
+          why: 'ignore',
+          kept_at: '2026-10-02T12:00:00Z',
+          who: 'the web app (iPad)',
+          project_id: 'pm-mcp-clients',
+        },
+        {
+          item_id: 'old-sandbox',
+          kind: 'unenrolled_project',
+          title: 'old-sandbox',
+          why: 'ignore',
+          kept_at: '2026-10-02T12:00:00Z',
+          who: 'the web app (iPad)',
+        },
+      ],
+    });
+
+    render(CleanupView);
+    await fireEvent.click(await screen.findByRole('tab', { name: /Kept for good/ }));
+
+    const kept = document.getElementById('cleanup-kept') as HTMLElement;
+    expect(within(kept).getByText('pm-mcp-core › token-usage')).toBeInTheDocument();
+    expect(within(kept).getByText('pm-mcp-clients › 3 read reports')).toBeInTheDocument();
+    expect(within(kept).getByText('old-sandbox')).toBeInTheDocument();
+    // No row writes its kind as a word beside the name.
+    expect(kept).not.toHaveTextContent('Read reports');
+    expect(kept.querySelector('[data-kind="project"]')).not.toBeNull();
+    expect(kept).toHaveTextContent('ignored 2 Oct · the web app (iPad)');
+
+    // Nothing is selected: only the act over all is offered.
+    expect(screen.queryByRole('button', { name: /selected/ })).not.toBeInTheDocument();
+    await fireEvent.click(within(kept).getAllByRole('checkbox')[0]);
+    expect(screen.getByRole('button', { name: 'Let go of 1 selected' })).toBeInTheDocument();
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Open token-usage read-only' }));
+    const preview = screen.getByTestId('cleanup-preview');
+    expect(preview).toHaveTextContent('token-usage');
+    expect(preview).toHaveTextContent('left out of a delete');
+    expect(screen.queryByRole('button', { name: 'Open old-sandbox read-only' })).toBeNull();
+  });
+
+  it('sends the kept list as it is left when the selected items are let go', async () => {
+    vi.spyOn(apiClient, 'getCleanupJob').mockResolvedValue(mockJob);
+    vi.spyOn(apiClient, 'getKeptCleanup').mockResolvedValue({ items: mockKeptItems });
+    const put = vi.spyOn(apiClient, 'releaseKeptCleanup').mockResolvedValue({ released_count: 1 });
+
+    render(CleanupView);
+    await fireEvent.click(await screen.findByRole('tab', { name: /Kept for good/ }));
+    const kept = document.getElementById('cleanup-kept') as HTMLElement;
+    await fireEvent.click(within(kept).getAllByRole('checkbox')[0]);
+    await fireEvent.click(screen.getByRole('button', { name: 'Let go of 1 selected' }));
+
+    // `PUT …/kept` takes the list the operator leaves: what is no longer in it is let go.
+    expect(put).toHaveBeenCalledWith(['kept-2'], false);
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      '1 item is no longer kept. The next check offers it if it is old enough.',
+    );
+  });
+
+  it('opens a plan beside the list with what deleting it removes, and keeps the acts with the job (WR2-255)', async () => {
+    vi.spyOn(apiClient, 'getCleanupJob').mockResolvedValue(wireJob);
+    vi.spyOn(apiClient, 'getKeptCleanup').mockResolvedValue({ items: [] });
+
+    render(CleanupView);
+    await fireEvent.click(await screen.findByRole('button', { name: 'Open fix-relay read-only' }));
+
+    const preview = screen.getByTestId('cleanup-preview');
+    expect(preview.tagName).toBe('ASIDE');
+    expect(preview).toHaveTextContent('merged');
+    expect(preview).toHaveTextContent('6 logs');
+    expect(preview).toHaveTextContent(
+      'Deleting removes the archive entry of the plan with everything below it',
+    );
+    // The list stays, and the acts of the job stand in its column, not in the opened plan's.
+    const job = document.querySelector('.cleanup-job__list') as HTMLElement;
+    expect(within(job).getAllByRole('checkbox')).toHaveLength(5);
+    expect(within(job).getByRole('button', { name: /^Delete/ })).toBeInTheDocument();
+    expect(within(preview).queryByRole('button', { name: /^Delete/ })).toBeNull();
+
+    const sheet = stylesheetOf(path.resolve(__dirname, 'CleanupView.svelte'));
+    expect(ruleOf(sheet, '.cleanup-job--open')).toMatch(/grid-template-columns:[^;]*minmax/);
+    expect(ruleOf(sheet, '.preview-head')).toContain('align-items: baseline');
+  });
+
+  it('keeps the colours of a row without a check (WR2-256)', async () => {
+    vi.spyOn(apiClient, 'getCleanupJob').mockResolvedValue(mockJob);
+    vi.spyOn(apiClient, 'getKeptCleanup').mockResolvedValue({ items: mockKeptItems });
+
+    render(CleanupView);
+    await waitFor(() => expect(screen.getByText('fix-relay')).toBeInTheDocument());
+    await fireEvent.click(screen.getAllByRole('checkbox')[0]);
+
+    const row = document.getElementById('cleanup-item-plan-1') as HTMLElement;
+    expect(row.className).not.toContain('excluded');
+    const sheet = stylesheetOf(path.resolve(__dirname, 'CleanupView.svelte'));
+    expect(sheet).not.toMatch(/opacity\s*:/);
+    expect(sheet).not.toContain('.item-row--excluded');
+  });
+
+  it('writes a German job in German: instants, outcomes, rows, groups and sizes (WR2-230)', async () => {
+    useCatalogue('de');
+    vi.spyOn(apiClient, 'getCleanupJob').mockResolvedValue(wireJob);
+    vi.spyOn(apiClient, 'getKeptCleanup').mockResolvedValue({ items: [] });
+
+    render(CleanupView);
+    await waitFor(() => expect(screen.getByText('fix-relay')).toBeInTheDocument());
+
+    const head = document.querySelector('.dashboard-page__head') as HTMLElement;
+    expect(head).toHaveTextContent(/fällig seit 2\. Sep[^,]*, \d{2}:\d{2}/);
+    expect(head).not.toHaveTextContent('2026-09-02T');
+
+    const plan = document.getElementById('cleanup-item-plan-1') as HTMLElement;
+    expect(plan).toHaveTextContent('zusammengeführt');
+    expect(plan).toHaveTextContent(/beendet 12\. Sep/);
+    expect(plan).toHaveTextContent('6 Protokolle');
+    expect(plan).toHaveTextContent('95 MB');
+    expect(document.getElementById('cleanup-item-epic-1')).toHaveTextContent('abgeschlossen');
+    expect(document.getElementById('cleanup-item-logs-1')).toHaveTextContent(
+      /Plan bleibt bis 24\. Okt/,
+    );
+    const reports = document.getElementById('cleanup-item-reports-1') as HTMLElement;
+    expect(reports).toHaveTextContent('3 gelesene Berichte');
+    expect(reports).toHaveTextContent(/gelesen vor 13\. Sep/);
+    expect(reports).not.toHaveTextContent('read reports');
+    expect(
+      screen.getByRole('heading', { name: 'Nicht mehr registrierte Projekte' }),
+    ).toBeInTheDocument();
+    expect(document.getElementById('cleanup-item-legacy-portal')).toHaveTextContent('1,1 GB');
+    expect(document.getElementById('cleanup-summary')).toHaveTextContent('gibt 1,8 GB frei');
+    expect(
+      screen.getByRole('button', { name: /1 nicht mehr registriertes Projekt…$/ }),
+    ).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent('ausgetragen');
+  });
+
+  it('names the reminder of the durations in force on the act, not a number of its own', async () => {
+    vi.spyOn(apiClient, 'getCleanupJob').mockResolvedValue({
+      ...mockJob,
+      durations: { ...(mockJob.durations as NonNullable<CleanupJob['durations']>), remind_days: 5 },
+    });
+    vi.spyOn(apiClient, 'getKeptCleanup').mockResolvedValue({ items: [] });
+
+    render(CleanupView);
+
+    expect(
+      await screen.findByRole('button', { name: 'Ask me again in 5 days' }),
+    ).toBeInTheDocument();
   });
 
   it('offers the way back to the system view, which the delete flow came from', async () => {
@@ -753,7 +1203,7 @@ describe('CleanupView component', () => {
     render(CleanupView);
 
     await waitFor(() => {
-      expect(screen.getByRole('heading', { name: /Nothing is due/i })).toBeInTheDocument();
+      expect(screen.getByTestId('cleanup-none')).toHaveTextContent(/Nothing is due/i);
     });
 
     expect(screen.queryByRole('button', { name: /Back to System/i })).not.toBeInTheDocument();

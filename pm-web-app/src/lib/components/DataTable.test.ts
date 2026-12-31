@@ -3,7 +3,7 @@ import path from 'node:path';
 import { render, screen, within } from '@testing-library/svelte';
 import DataTable from './DataTable.svelte';
 import DataTableEmptyFixture from '../../test/fixtures/DataTableEmptyFixture.svelte';
-import { ruleOf, stylesheetOf } from '../test/stylesheet';
+import { blockOf, ruleOf, stylesheetOf } from '../test/stylesheet';
 
 /**
  * `DataTable` (VD-P-05, VD-S-04): the table of the design system. Every column carries the fixed
@@ -196,6 +196,37 @@ describe('DataTable', () => {
     );
     expect(ruleOf(stylesheet, '.data-table tbody td')).toContain(
       'border-block-end: 1px solid var(--color-border)',
+    );
+  });
+
+  it('lets a table that may stack turn each row into a block whose cells name their column', () => {
+    const { container } = render(DataTable, {
+      props: { columns: COLUMNS, rows: ROWS, label: LABEL, stack: true },
+    });
+    const stylesheet = stylesheetOf(path.resolve(__dirname, 'DataTable.svelte'));
+
+    expect(screen.getByRole('table')).toHaveAttribute('data-stack');
+    expect(container.querySelector('.data-table__scroll')).toHaveClass('data-table__scroll--stack');
+    const firstRow = container.querySelector('tbody tr') as HTMLElement;
+    expect([...firstRow.querySelectorAll('td')].map((cell) => cell.dataset.label)).toEqual(
+      COLUMNS.map((column) => column.header),
+    );
+    expect(ruleOf(stylesheet, '.data-table__scroll--stack')).toContain(
+      'container-type: inline-size',
+    );
+    const stacked = blockOf(stylesheet, '@container (width < 44rem)');
+    expect(stacked).toMatch(/\.data-table\[data-stack\] thead\s*\{\s*display: none/);
+    expect(stacked).toContain('content: attr(data-label)');
+  });
+
+  it('keeps a table that does not stack as it is', () => {
+    const { container } = render(DataTable, {
+      props: { columns: COLUMNS, rows: ROWS, label: LABEL },
+    });
+
+    expect(screen.getByRole('table')).not.toHaveAttribute('data-stack');
+    expect(container.querySelector('.data-table__scroll')).not.toHaveClass(
+      'data-table__scroll--stack',
     );
   });
 });

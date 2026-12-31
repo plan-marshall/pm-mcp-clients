@@ -11,9 +11,16 @@
     type SystemSnapshot,
     type WorkerMetric,
     type ModelMetric,
+    type WorkMetrics,
+    type SystemLock,
     type EnrolledProject,
   } from '../api/client';
-  import { runtimeStore, navigateTo, advanceLifecycleEpoch } from '../stores/runtime';
+  import {
+    runtimeStore,
+    navigateTo,
+    advanceLifecycleEpoch,
+    followOwnStop,
+  } from '../stores/runtime';
   import { setReloadDeferred } from '../stores/reloadDeferred';
   import { displayState, stateTone } from '../display';
   import {
@@ -21,11 +28,10 @@
     hasUnsentInputStore,
     startUnsentInputTracking,
   } from '../stores/unsentInput';
-  import { formatSplit, formatBytes, formatTime } from '../display/format';
+  import { formatSplit, formatBytes, formatDuration, formatTime } from '../display/format';
   import DashboardPage from '../templates/DashboardPage.svelte';
   import ActionBar from '../components/ActionBar.svelte';
   import SegmentedControl from '../components/SegmentedControl.svelte';
-  import SelectField from '../components/SelectField.svelte';
   import IconButton from '../components/IconButton.svelte';
   import StatusLabel from '../components/StatusLabel.svelte';
   import CountBadge from '../components/CountBadge.svelte';
@@ -40,19 +46,33 @@
   import ExternalLink from '../components/ExternalLink.svelte';
   import { actsFor } from '../actions/byState';
 
-  /** The browser's remembered filters: the window, the grouping, and the project. */
+  /** The browser's remembered filters: the window, the grouping, and all or per project. */
   const SYSTEM_FILTERS_KEY = 'pm_system_filters';
 
   let snapshot = $state<SystemSnapshot | null>(null);
   let projects = $state<EnrolledProject[]>([]);
   let isLoading = $state(true);
   let loadError = $state<string | null>(null);
+  /** Whether a read runs over figures that are shown: the quiet cue of a refresh. */
+  let isRefreshing = $state(false);
+  /** When the figures shown were read, so a read that fails can say how old they are. */
+  let snapshotAt = $state<Date | null>(null);
+  /** Whether the list of locks with their holders is open. */
+  let locksOpen = $state(false);
   let actionError = $state('');
   let actionSuccess = $state('');
 
   // Selected filters
   let selectedWindow = $state<'hour' | 'today' | '7d'>('hour');
-  let selectedProject = $state<string>('');
+  /** Whether the work is shown once per project with running work instead of together. */
+  let perProject = $state(false);
+  /**
+   * The work of each project with running work, as the runtime answered it per project; `null`
+   * where its read failed. The client never adds them up.
+   */
+  let projectWork = $state<{ id: string; name: string; work: WorkMetrics | null }[]>([]);
+  /** Counts the reads per project, so the answers of an older round are dropped. */
+  let projectWorkRead = 0;
   let selectedGroupBy = $state<'model' | 'role'>('model');
 
   /** The places of the check list an upgrade walks through. */
@@ -122,7 +142,7 @@
       const saved = JSON.parse(raw) as {
         window?: string;
         groupBy?: string;
-        project?: string;
+        perProject?: boolean;
       };
       if (saved.window === 'hour' || saved.window === 'today' || saved.window === '7d') {
         selectedWindow = saved.window;
@@ -130,8 +150,8 @@
       if (saved.groupBy === 'model' || saved.groupBy === 'role') {
         selectedGroupBy = saved.groupBy;
       }
-      if (typeof saved.project === 'string') {
-        selectedProject = saved.project;
+      if (saved.perProject === true) {
+        perProject = true;
       }
     } catch {
       // A disabled or unreadable storage keeps the defaults; the view still works.
@@ -146,7 +166,7 @@
         JSON.stringify({
           window: selectedWindow,
           groupBy: selectedGroupBy,
-          project: selectedProject,
+          perProject,
         }),
       );
     } catch {
@@ -166,13 +186,11 @@
       .then((response) => {
         if (!isMounted) return;
         projects = response.all_projects ?? [];
-        if (selectedProject && !projects.some((p) => p.project_id === selectedProject)) {
-          handleProjectChange('');
-        }
+        if (perProject) void loadProjectWork();
       })
       .catch(() => {
-        // Without the list the filter cannot be shown, so it must not apply either.
-        if (isMounted && selectedProject) handleProjectChange('');
+        // Without the list no project can be asked for, so the work is shown together.
+        if (isMounted && perProject) handleProjectsChoice('together');
       });
     void loadSnapshot(true);
   });
@@ -196,13 +214,22 @@
     }
   });
 
-  async function loadSnapshot(showSpinner = false) {
-    if (showSpinner) isLoading = true;
-    loadError = null;
+  /**
+   * Reads the figures. The first read draws the skeleton; a later one keeps the figures where they
+   * are and says quietly that it reads. A read that fails keeps them too, marked with their time.
+   *
+   * @param announce whether the operator asked for the read, so it is told while it runs
+   */
+  async function loadSnapshot(announce = false) {
+    if (announce && !snapshot) isLoading = true;
+    isRefreshing = announce && snapshot !== null;
     try {
-      const snap = await apiClient.getSystemSnapshot(selectedWindow, selectedProject || undefined);
+      const snap = await apiClient.getSystemSnapshot(selectedWindow);
       if (!isMounted) return;
       snapshot = snap;
+      snapshotAt = new Date();
+      loadError = null;
+      if (perProject) void loadProjectWork();
     } catch (err: unknown) {
       if (!isMounted) return;
       // The failure is a state, not a text: the code is read where it renders, so the words follow
@@ -212,8 +239,34 @@
         runtimeStore.update((s) => ({ ...s, isOffline: true }));
       }
     } finally {
-      if (isMounted) isLoading = false;
+      if (isMounted) {
+        isLoading = false;
+        isRefreshing = false;
+      }
     }
+  }
+
+  /**
+   * Reads the work once per project with running work. The runtime answers per project; a project
+   * whose read fails says so in its own lines, and the others stay.
+   */
+  async function loadProjectWork(): Promise<void> {
+    projectWorkRead += 1;
+    const read = projectWorkRead;
+    const active = projects.filter((p) => p.active_plans_count > 0 || p.active_epics_count > 0);
+    const answers = await Promise.all(
+      active.map(async (project) => {
+        const entry = { id: project.project_id, name: project.display_name };
+        try {
+          const answer = await apiClient.getSystemSnapshot(selectedWindow, project.project_id);
+          return { ...entry, work: answer.work };
+        } catch {
+          return { ...entry, work: null };
+        }
+      }),
+    );
+    if (!isMounted || read !== projectWorkRead) return;
+    projectWork = answers;
   }
 
   function handleWindowChange(win: 'hour' | 'today' | '7d') {
@@ -222,10 +275,11 @@
     void loadSnapshot(true);
   }
 
-  function handleProjectChange(prj: string) {
-    selectedProject = prj;
+  /** @param choice whether the work is shown together or once per project */
+  function handleProjectsChoice(choice: string): void {
+    perProject = choice === 'project';
     persistFilters();
-    void loadSnapshot(true);
+    if (perProject) void loadProjectWork();
   }
 
   function handleGroupChange(groupBy: 'model' | 'role') {
@@ -256,6 +310,13 @@
       event === 'runtime.drain_withdrawn'
     ) {
       void loadSnapshot(false);
+      return;
+    }
+    if (event === 'reset') {
+      // The runtime no longer holds the events this client missed: the figures are read again, and
+      // an upgrade whose steps were among them is asked for (`06-event-catalogue.adoc`, `reset`).
+      void loadSnapshot(false);
+      if (upgradePhase === 'progress') void readUpgradeAgain();
       return;
     }
     if (event === 'runtime.upgrading') {
@@ -298,7 +359,11 @@
       return;
     }
     if (event === 'runtime.upgrade_failed') {
-      const { version, reason, rolled_back: rolledBack } = (data ?? {}) as {
+      const {
+        version,
+        reason,
+        rolled_back: rolledBack,
+      } = (data ?? {}) as {
         version?: string;
         reason?: string;
         rolled_back?: boolean;
@@ -307,6 +372,26 @@
       upgradeInfo = { ...upgradeInfo, version: version ?? upgradeInfo.version, reason, rolledBack };
       return;
     }
+  }
+
+  /**
+   * Asks the runtime where an upgrade is whose events were lost: one that still runs keeps its
+   * progress, one that ended on the new release asks for the new app, and one that ended on the
+   * installed release gives the progress up, since its failure is told by a report.
+   */
+  async function readUpgradeAgain(): Promise<void> {
+    const status = await apiClient.getStatus().catch(() => null);
+    if (!isMounted || !status || upgradePhase !== 'progress') return;
+    const lifecycle = status.state ?? status.lifecycle_state;
+    if (lifecycle === 'upgrading' || lifecycle === 'draining' || lifecycle === 'stopped') return;
+    if (status.version && status.version === upgradeInfo.version) {
+      upgradePhase = 'reload';
+      reloadWaitsForInput = false;
+      maybeReloadAfterUpgrade();
+      return;
+    }
+    upgradePhase = 'idle';
+    upgradeInfo = {};
   }
 
   /**
@@ -396,12 +481,7 @@
     try {
       if (activeModal === 'stop') {
         await apiClient.stopRuntime(when);
-        advanceLifecycleEpoch();
-        if (when === 'drain') {
-          runtimeStore.update((s) => ({ ...s, isDraining: true }));
-        } else {
-          runtimeStore.update((s) => ({ ...s, isStopped: true }));
-        }
+        followOwnStop(when);
       } else {
         await apiClient.stopRuntime(when, 'restart');
         advanceLifecycleEpoch();
@@ -501,7 +581,7 @@
       ? 'draining'
       : upgradePhase !== 'idle'
         ? 'upgrading'
-        : snapshot?.runtime.upgrade_available_version && snapshot.runtime.upgrade_possible !== false
+        : snapshot?.runtime.upgrade_available_version
           ? 'update_available'
           : 'running',
   );
@@ -517,6 +597,15 @@
       advisory: spec.advisoryKey ? $t(spec.advisoryKey) : undefined,
       role: spec.role,
       destructive: spec.destructive,
+      // An installation the runtime cannot upgrade keeps the act in view, disabled with its reason.
+      ...(spec.id === 'upgrade' && snapshot?.runtime.upgrade_possible === false
+        ? {
+            disabled: true,
+            disabledReason: $t('system.upgrade.disabled', {
+              reason: snapshot.runtime.upgrade_disabled_reason ?? $t('system.figure.unavailable'),
+            }),
+          }
+        : {}),
     })),
   );
 
@@ -576,6 +665,22 @@
     return 'pending';
   }
 
+  /**
+   * The words of one step: what is done is written as done, what is under way or still to come as
+   * under way, so the mark and the word never say two things.
+   *
+   * @param step the upgrade step
+   * @param state its place in the check list
+   * @returns the step's text
+   */
+  function stepText(step: string, state: 'done' | 'running' | 'pending'): string {
+    return $t(state === 'done' ? 'system.upgrade.step' : 'system.upgrade.step_open', {
+      step,
+      installed: upgradeInfo.installed ?? snapshot?.runtime.version ?? '',
+      version: upgradeInfo.version ?? '',
+    });
+  }
+
   async function handleCheckUpgrade() {
     try {
       actionError = '';
@@ -598,8 +703,80 @@
    * @returns the text of the figure
    */
   function bytesFigure(bytes: number | undefined): string {
-    return bytes === undefined ? $t('system.figure.unavailable') : formatBytes(bytes);
+    return bytes === undefined
+      ? $t('system.figure.unavailable')
+      : formatBytes(bytes, $currentLocale);
   }
+
+  /**
+   * A moment the runtime names: an instant is written in the form of the language, and a text the
+   * runtime wrote for it is shown as it came. Only a moment that was not sent is not available.
+   *
+   * @param value the instant or the runtime's text
+   * @returns the moment, or an empty string where none was sent
+   */
+  function momentText(value: string | null | undefined): string {
+    return formatTime(value, 'short', $currentLocale) || (value ?? '').trim();
+  }
+
+  /** The jobs that run and those that wait for a slot, over every kind the runtime names. */
+  let jobCounts = $derived.by(() => {
+    // Every kind the runtime names carries its slots as an object; the locks are a count and a list.
+    const kinds = Object.values(snapshot?.jobs ?? {}).flatMap((kind) =>
+      kind !== null && typeof kind === 'object' && !Array.isArray(kind)
+        ? [kind as { slots_used?: number; queued?: number }]
+        : [],
+    );
+    return {
+      running: kinds.reduce((sum, kind) => sum + (kind?.slots_used ?? 0), 0),
+      queued: kinds.reduce((sum, kind) => sum + (kind?.queued ?? 0), 0),
+    };
+  });
+
+  /**
+   * @param lock one lock with what holds it
+   * @returns the holder, its project and since when it holds the lock, as far as the runtime says
+   */
+  function lockText(lock: SystemLock): string {
+    const since = momentText(lock.since);
+    return [
+      $t('system.jobs.lock', { kind: lock.kind, title: lock.title }),
+      lock.project ?? '',
+      since ? $t('common.time.since', { time: since }) : '',
+    ]
+      .filter((part) => part !== '')
+      .join(' · ');
+  }
+
+  /**
+   * What runs now, as the confirmation of a stop, a restart and an upgrade names it: the running
+   * plans and epics, the tasks worked, the running jobs and the workers with those that are busy;
+   * `null` where nothing runs (`system.adoc#stop`).
+   */
+  let runningNow = $derived.by(() => {
+    if (!snapshot) return null;
+    const plans = snapshot.work.plans_by_state?.running ?? 0;
+    const epics = snapshot.work.epics_by_state?.running ?? 0;
+    const tasks = snapshot.work.tasks_running ?? 0;
+    const jobs = jobCounts.running;
+    const workers = snapshot.workers.length;
+    const busy = snapshot.workers.filter((w) => w.state.toLowerCase() === 'busy').length;
+    if (plans + epics + tasks + jobs + busy === 0) return null;
+    const what =
+      $t('system.confirm.what', { plans, epics, tasks, jobs, workers }).replace(/^ · /, '') +
+      (workers > 0 ? $t('system.confirm.workers_busy', { busy }) : '');
+    return $t('system.confirm.running', { what });
+  });
+
+  /** Whether the open cleanup job has anything due. */
+  let isCleanupDue = $derived(
+    snapshot !== null &&
+      (snapshot.cleanup.plans_count > 0 ||
+        snapshot.cleanup.epics_count > 0 ||
+        snapshot.cleanup.logs_count > 0 ||
+        (snapshot.cleanup.read_reports_count ?? 0) > 0 ||
+        (snapshot.cleanup.unenrolled_projects_count ?? 0) > 0),
+  );
 
   // Derived filtered models
   let displayModels = $derived.by(() => {
@@ -666,13 +843,10 @@
     { id: 'role', label: $t('system.models.per_role') },
   ]);
 
-  /** The enrolled projects of the filter, with the answer that clears it. */
-  let projectOptions = $derived([
-    { value: '', label: $t('system.work.all') },
-    ...projects.map((project) => ({
-      value: project.project_id,
-      label: project.display_name,
-    })),
+  /** All work together, or the same lines once per project. */
+  let projectsChoice = $derived([
+    { id: 'together', label: $t('system.work.together') },
+    { id: 'project', label: $t('system.work.per_project') },
   ]);
 
   /** The choice of when a lifecycle act takes effect, drain preselected. */
@@ -680,7 +854,11 @@
     {
       value: 'drain',
       label: $t('system.confirm.drain'),
-      description: $t('system.confirm.drain_explain'),
+      description: $t(
+        activeModal === 'restart'
+          ? 'system.confirm.drain_explain_restart'
+          : 'system.confirm.drain_explain',
+      ),
     },
     {
       value: 'now',
@@ -715,12 +893,14 @@
   let modelColumns = $derived<DataTableColumn[]>([
     {
       id: 'model',
-      header: $t(selectedGroupBy === 'model' ? 'system.models.col.model' : 'system.models.col.role'),
-      width: '16rem',
+      header: $t(
+        selectedGroupBy === 'model' ? 'system.models.col.model' : 'system.models.col.role',
+      ),
+      width: '13rem',
     },
-    { id: 'calls', header: $t('system.models.col.calls'), width: '6rem', numeric: true },
-    { id: 'tokens', header: $t('system.models.col.tokens'), width: '22rem', numeric: true },
-    { id: 'status', header: $t('system.models.col.status'), width: '10rem' },
+    { id: 'calls', header: $t('system.models.col.calls'), width: '5rem', numeric: true },
+    { id: 'tokens', header: $t('system.models.col.tokens'), width: '17rem', numeric: true },
+    { id: 'status', header: $t('system.models.col.status'), width: '9rem' },
   ]);
 
   /**
@@ -731,7 +911,13 @@
     if (model.tokens_unmeasured && model.tokens_total === 0) {
       return $t('system.models.not_measured', { model: model.id.split(':')[0] || model.id });
     }
-    return formatSplit(model.tokens_total, model.tokens_in, model.tokens_out, false, $currentLocale);
+    return formatSplit(
+      model.tokens_total,
+      model.tokens_in,
+      model.tokens_out,
+      false,
+      $currentLocale,
+    );
   }
 
   /**
@@ -762,6 +948,99 @@
   );
 </script>
 
+<!-- The lines of the work: once for all of it, or once per project with running work. -->
+{#snippet workLines(work: WorkMetrics, withProjects: boolean)}
+  <div class="metrics-list list-rows">
+    <div class="metric-row list-row">
+      <span class="metric-label">{$t('system.work.field.plans')}</span>
+      <div class="metric-value tags-row">
+        {#if Object.values(work.plans_by_state ?? {}).some((count) => count > 0)}
+          {#each Object.entries(work.plans_by_state ?? {}) as [st, count] (st)}
+            {#if count > 0}
+              <Button
+                variant="ghost"
+                size="sm"
+                aria-label={`${count} ${displayState('plan', st, $t)} — ${$t(
+                  'system.work.link.plans',
+                  {
+                    state: displayState('plan', st, $t),
+                    count,
+                  },
+                )}`}
+                onclick={() => openOverview('plans')}
+              >
+                <CountBadge {count} />
+                <StatusLabel tone={stateTone(st)} label={displayState('plan', st, $t)} />
+              </Button>
+            {/if}
+          {/each}
+        {:else}
+          <span class="text-muted tags-row__plain">{$t('system.work.none_running')}</span>
+        {/if}
+      </div>
+    </div>
+
+    <div class="metric-row list-row">
+      <span class="metric-label">{$t('system.work.field.epics')}</span>
+      <div class="metric-value tags-row">
+        {#if Object.values(work.epics_by_state ?? {}).some((count) => count > 0)}
+          {#each Object.entries(work.epics_by_state ?? {}) as [st, count] (st)}
+            {#if count > 0}
+              <Button
+                variant="ghost"
+                size="sm"
+                aria-label={`${count} ${displayState('epic', st, $t)} — ${$t(
+                  'system.work.link.epics',
+                  {
+                    state: displayState('epic', st, $t),
+                    count,
+                  },
+                )}`}
+                onclick={() => openOverview('epics')}
+              >
+                <CountBadge {count} />
+                <StatusLabel tone={stateTone(st)} label={displayState('epic', st, $t)} />
+              </Button>
+            {/if}
+          {/each}
+        {:else}
+          <span class="text-muted tags-row__plain">{$t('system.work.none_running')}</span>
+        {/if}
+      </div>
+    </div>
+
+    <div class="metric-row list-row">
+      <span class="metric-label">{$t('system.work.field.tasks')}</span>
+      <span class="metric-value">
+        {$t('system.work.tasks', {
+          running: work.tasks_running || 0,
+          queued: work.tasks_queued || 0,
+        })}
+      </span>
+    </div>
+
+    {#if withProjects}
+      <div class="metric-row list-row">
+        <span class="metric-label">{$t('system.work.field.projects')}</span>
+        <span class="metric-value tags-row">
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-label={`${$t('system.work.projects', {
+              count: work.active_projects_count || 0,
+            })} — ${$t('system.work.link.projects', {
+              count: work.active_projects_count || 0,
+            })}`}
+            onclick={() => navigateTo('projects')}
+          >
+            {$t('system.work.projects', { count: work.active_projects_count || 0 })}
+          </Button>
+        </span>
+      </div>
+    {/if}
+  </div>
+{/snippet}
+
 <DashboardPage>
   <div slot="title" class="system-header__titles">
     <h1 class="system-title" tabindex="-1" bind:this={pageHeading}>{$t('system.view.title')}</h1>
@@ -774,15 +1053,12 @@
 
   <div slot="controls" class="system-header__controls">
     {#if projects.length > 0}
-      <div class="project-filter-field">
-        <SelectField
-          label={$t('system.work.per_project')}
-          testid="system-project-filter"
-          value={selectedProject}
-          options={projectOptions}
-          onchange={(value) => handleProjectChange(value)}
-        />
-      </div>
+      <SegmentedControl
+        label={$t('system.work.projects_choice')}
+        value={perProject ? 'project' : 'together'}
+        options={projectsChoice}
+        onChange={handleProjectsChoice}
+      />
     {/if}
 
     <SegmentedControl
@@ -813,50 +1089,6 @@
       </div>
     {/if}
 
-    {#if snapshot?.runtime.upgrade_available_version && upgradePhase === 'idle' && !$runtimeStore.isDraining && !$runtimeStore.isStopped}
-      <section class="upgrade-panel upgrade-panel--available" aria-labelledby="upgrade-available">
-        <div class="upgrade-panel__head">
-          <h2 id="upgrade-available" class="upgrade-panel__title">
-            {$t('system.upgrade.available_title', {
-              version: snapshot.runtime.upgrade_available_version,
-            })}
-          </h2>
-          <span class="text-muted text-sm">
-            {$t('system.upgrade.available_summary', {
-              installed: snapshot.runtime.version,
-              version: snapshot.runtime.upgrade_available_version,
-              date: snapshot.runtime.upgrade_available_date ?? $t('system.figure.unavailable'),
-            })}
-          </span>
-        </div>
-        {#if snapshot.runtime.upgrade_release_notes_summary}
-          <p class="upgrade-panel__notes">{snapshot.runtime.upgrade_release_notes_summary}</p>
-        {/if}
-        <div class="upgrade-panel__actions">
-          {#if snapshot.runtime.upgrade_release_notes_url}
-            <ExternalLink
-              href={releaseNotesHref(snapshot.runtime.upgrade_release_notes_url)}
-              label={$t('system.runtime.release_notes')}
-            />
-          {/if}
-          <Button
-            variant="primary"
-            disabled={snapshot.runtime.upgrade_possible === false}
-            onclick={openUpgradeConsent}
-          >
-            {$t('system.action.upgrade')}
-          </Button>
-        </div>
-        {#if snapshot.runtime.upgrade_possible === false}
-          <p class="text-muted text-sm">
-            {$t('system.upgrade.disabled', {
-              reason: snapshot.runtime.upgrade_disabled_reason ?? $t('system.figure.unavailable'),
-            })}
-          </p>
-        {/if}
-      </section>
-    {/if}
-
     {#if upgradePhase === 'progress'}
       <section class="upgrade-panel" aria-labelledby="upgrade-progress" role="status">
         <h2 id="upgrade-progress" class="upgrade-panel__title">
@@ -867,7 +1099,10 @@
         <ul class="upgrade-steps list-rows" data-testid="upgrade-steps">
           {#each UPGRADE_STEPS as step (step)}
             {@const state = stepState(step)}
-            <li class="upgrade-step list-row upgrade-step--{state}" data-testid={`upgrade-step-${step}`}>
+            <li
+              class="upgrade-step list-row upgrade-step--{state}"
+              data-testid={`upgrade-step-${step}`}
+            >
               <span class="upgrade-step__glyph" aria-hidden="true">
                 {#if state === 'done'}<Icon
                     name="state.check"
@@ -877,11 +1112,7 @@
                     size={16}
                   />{/if}
               </span>
-              {$t('system.upgrade.step', {
-                step,
-                installed: upgradeInfo.installed ?? snapshot?.runtime.version ?? '',
-                version: upgradeInfo.version ?? '',
-              })}
+              {stepText(step, state)}
             </li>
           {/each}
         </ul>
@@ -945,24 +1176,48 @@
         <Skeleton shape="card" rows={3} label={$t('system.view.loading')} />
       </div>
     {:else if loadError !== null && !snapshot}
-      <div class="notice-alert notice-alert--danger" data-testid="system-error">
+      <!-- The page's own first state, in the plain form every page tells it. -->
+      <div data-testid="system-error">
         <ErrorState
           code={loadError}
           actionLabel={$t('common.action.retry')}
           onAct={() => loadSnapshot(true)}
           titleLevel={2}
-          announce={snapshot !== null}
+          announce={false}
         />
       </div>
     {:else if snapshot}
-      <!-- Cleanup Banner if due items exist -->
-      {#if snapshot.cleanup && (snapshot.cleanup.plans_count > 0 || snapshot.cleanup.epics_count > 0 || snapshot.cleanup.logs_count > 0)}
-        <div class="cleanup-banner" role="region" aria-label={$t('system.cleanup.region')}>
-          <div class="cleanup-banner__info">
-            <span class="cleanup-banner__label"
-              ><Icon name="act.clean" size={16} /> {$t('system.cleanup.title')}</span
-            >
-            <span class="cleanup-banner__text">
+      {#if isRefreshing}
+        <p class="system-reading" role="status">{$t('system.view.reading')}</p>
+      {/if}
+      {#if loadError !== null}
+        <!-- A read that failed keeps the figures and says how old they are. -->
+        <div class="system-stale" data-testid="system-stale">
+          <ErrorState
+            code={loadError}
+            actionLabel={$t('common.action.retry')}
+            onAct={() => loadSnapshot(true)}
+            titleLevel={2}
+            compact
+          />
+          <p class="system-stale__time">
+            {$t('system.figure.as_of', {
+              time:
+                formatTime(snapshotAt?.toISOString(), 'short', $currentLocale) ||
+                $t('system.figure.unavailable'),
+            })}
+          </p>
+        </div>
+      {/if}
+
+      <!-- The one line of the cleanup, also while nothing is due (system.adoc, Cleanup). -->
+      <div class="cleanup-line" role="region" aria-label={$t('system.cleanup.title')}>
+        <div class="cleanup-line__info">
+          <span class="cleanup-line__label"
+            ><Icon name="act.clean" size={16} /> {$t('system.cleanup.title')}</span
+          >
+          <span class="cleanup-line__text">
+            {#if isCleanupDue}
               {$t('system.cleanup.line_due', {
                 what: $t('system.cleanup.summary.what', {
                   plans: snapshot.cleanup.plans_count,
@@ -971,15 +1226,28 @@
                   reports: snapshot.cleanup.read_reports_count ?? 0,
                   projects: snapshot.cleanup.unenrolled_projects_count ?? 0,
                 }),
-                size: formatBytes(snapshot.cleanup.freed_bytes),
+                size: formatBytes(snapshot.cleanup.freed_bytes, $currentLocale),
               })}
-            </span>
-          </div>
-          <Button variant="secondary" onclick={() => navigateTo('cleanup')}>
-            {$t('system.cleanup.review')}
-          </Button>
+            {:else}
+              {$t('system.cleanup.line_none', {
+                time: momentText(snapshot.cleanup.next_check_at) || $t('system.figure.unavailable'),
+              })}
+            {/if}
+          </span>
+          <span class="cleanup-line__kept">
+            {$t('system.cleanup.line_kept', {
+              count: snapshot.cleanup.kept_for_good_count,
+              time: momentText(snapshot.cleanup.last_sweep_at) || $t('system.figure.unavailable'),
+            })}
+          </span>
         </div>
-      {/if}
+        <Button
+          variant={isCleanupDue ? 'secondary' : 'ghost'}
+          onclick={() => navigateTo('cleanup')}
+        >
+          {isCleanupDue ? $t('system.cleanup.review') : $t('system.cleanup.open')}
+        </Button>
+      </div>
 
       <div class="system-grid">
         <!-- 1. Runtime Card -->
@@ -1007,36 +1275,44 @@
               </span>
             </div>
 
-            {#if snapshot.runtime.upgrade_available_version}
-              <div class="metric-row list-row metric-row--highlight">
-                <span class="metric-label">{$t('system.runtime.field.update')}</span>
-                <span class="metric-value">
+            <div class="metric-row list-row">
+              <span class="metric-label">{$t('system.runtime.field.update')}</span>
+              {#if snapshot.runtime.upgrade_available_version}
+                <span class="metric-value update-value">
                   <strong
                     >{$t('system.runtime.available', {
                       version: snapshot.runtime.upgrade_available_version,
                     })}</strong
                   >
+                  {#if snapshot.runtime.upgrade_available_date}
+                    <span class="text-muted">{snapshot.runtime.upgrade_available_date}</span>
+                  {/if}
                   {#if snapshot.runtime.upgrade_release_notes_url}
                     <ExternalLink
                       href={releaseNotesHref(snapshot.runtime.upgrade_release_notes_url)}
                       label={$t('system.runtime.release_notes')}
                     />
                   {/if}
+                  {#if snapshot.runtime.upgrade_release_notes_summary}
+                    <span class="update-value__line text-muted"
+                      >{snapshot.runtime.upgrade_release_notes_summary}</span
+                    >
+                  {/if}
                 </span>
-              </div>
-            {:else}
-              <div class="metric-row list-row">
-                <span class="metric-label">{$t('system.runtime.field.update')}</span>
+              {:else}
                 <span class="metric-value text-muted">{$t('system.runtime.not_checked')}</span>
-              </div>
-            {/if}
+              {/if}
+            </div>
 
-            {#if snapshot.runtime.uptime_formatted}
-              <div class="metric-row list-row">
-                <span class="metric-label">{$t('system.runtime.field.uptime')}</span>
-                <span class="metric-value">{snapshot.runtime.uptime_formatted}</span>
-              </div>
-            {/if}
+            <div class="metric-row list-row">
+              <span class="metric-label">{$t('system.runtime.field.uptime')}</span>
+              <span class="metric-value">
+                {momentText(snapshot.runtime.started_at) || $t('system.figure.unavailable')}
+                {#if snapshot.runtime.uptime_seconds !== undefined}
+                  · {formatDuration(snapshot.runtime.uptime_seconds * 1000, $currentLocale)}
+                {/if}
+              </span>
+            </div>
 
             <div class="metric-row list-row">
               <span class="metric-label">{$t('system.runtime.field.memory')}</span>
@@ -1067,7 +1343,7 @@
                   size: bytesFigure(snapshot.runtime.machine_store_bytes),
                   free: bytesFigure(snapshot.runtime.disk_free_bytes),
                   time:
-                    formatTime(snapshot.runtime.disk_measured_at, 'short', $currentLocale) ||
+                    momentText(snapshot.runtime.disk_measured_at) ||
                     $t('system.figure.unavailable'),
                 })}
               </span>
@@ -1099,93 +1375,22 @@
             {/if}
           </div>
 
-          <div class="metrics-list list-rows">
-            <div class="metric-row list-row">
-              <span class="metric-label">{$t('system.work.field.plans')}</span>
-              <div class="metric-value tags-row">
-                {#if snapshot.work.plans_by_state && Object.keys(snapshot.work.plans_by_state).length > 0}
-                  {#each Object.entries(snapshot.work.plans_by_state) as [st, count]}
-                    {#if count > 0}
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        aria-label={`${count} ${displayState('plan', st, $t)} — ${$t(
-                          'system.work.link.plans',
-                          {
-                            state: displayState('plan', st, $t),
-                            count,
-                          },
-                        )}`}
-                        onclick={() => openOverview('plans')}
-                      >
-                        <CountBadge count={count} />
-                        <StatusLabel tone={stateTone(st)} label={displayState('plan', st, $t)} />
-                      </Button>
-                    {/if}
-                  {/each}
+          {#if perProject}
+            {#each projectWork as project (project.id)}
+              <div class="project-work" role="group" aria-label={project.name}>
+                <h3 class="project-work__name">{project.name}</h3>
+                {#if project.work}
+                  {@render workLines(project.work, false)}
                 {:else}
-                  <span class="text-muted">{$t('system.work.none_running')}</span>
+                  <p class="text-muted text-sm">{$t('system.figure.unavailable')}</p>
                 {/if}
               </div>
-            </div>
-
-            <div class="metric-row list-row">
-              <span class="metric-label">{$t('system.work.field.epics')}</span>
-              <div class="metric-value tags-row">
-                {#if snapshot.work.epics_by_state && Object.keys(snapshot.work.epics_by_state).length > 0}
-                  {#each Object.entries(snapshot.work.epics_by_state) as [st, count]}
-                    {#if count > 0}
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        aria-label={`${count} ${displayState('epic', st, $t)} — ${$t(
-                          'system.work.link.epics',
-                          {
-                            state: displayState('epic', st, $t),
-                            count,
-                          },
-                        )}`}
-                        onclick={() => openOverview('epics')}
-                      >
-                        <CountBadge count={count} />
-                        <StatusLabel tone={stateTone(st)} label={displayState('epic', st, $t)} />
-                      </Button>
-                    {/if}
-                  {/each}
-                {:else}
-                  <span class="text-muted">{$t('system.work.none_running')}</span>
-                {/if}
-              </div>
-            </div>
-
-            <div class="metric-row list-row">
-              <span class="metric-label">{$t('system.work.field.tasks')}</span>
-              <span class="metric-value">
-                {$t('system.work.tasks', {
-                  running: snapshot.work.tasks_running || 0,
-                  queued: snapshot.work.tasks_queued || 0,
-                })}
-              </span>
-            </div>
-
-            <div class="metric-row list-row">
-              <span class="metric-label">{$t('system.work.field.projects')}</span>
-              <span class="metric-value">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  aria-label={`${$t('system.work.projects', {
-                    count: snapshot.work.active_projects_count || 0,
-                  })} — ${$t('system.work.link.projects', {
-                    count: snapshot.work.active_projects_count || 0,
-                  })}`}
-                  onclick={() => navigateTo('projects')}
-                >
-                  {$t('system.work.projects', { count: snapshot.work.active_projects_count || 0 })}
-                </Button>
-              </span>
-            </div>
-          </div>
+            {:else}
+              <p class="text-muted text-sm">{$t('system.work.none_running')}</p>
+            {/each}
+          {:else}
+            {@render workLines(snapshot.work, true)}
+          {/if}
         </section>
 
         <!-- 3. Workers Card -->
@@ -1207,6 +1412,7 @@
             rows={workerRows}
             label={$t('system.workers.title')}
             compact
+            stack
           >
             <svelte:fragment slot="empty">
               <span class="text-muted text-center">{$t('system.workers.none')}</span>
@@ -1219,8 +1425,8 @@
           <div class="card-header">
             <h2 id="heading-jobs" class="card-title">{$t('system.jobs.title')}</h2>
             <CountBadge
-              count={snapshot.jobs.locks_held || 0}
-              label={$t('system.jobs.locks', { count: snapshot.jobs.locks_held || 0 })}
+              count={jobCounts.running + jobCounts.queued}
+              label={$t('system.jobs.count', jobCounts)}
             />
           </div>
 
@@ -1249,9 +1455,36 @@
 
             <div class="metric-row list-row">
               <span class="metric-label">{$t('system.jobs.field.locks')}</span>
-              <span class="metric-value">
-                {$t('system.jobs.locks_held', { count: snapshot.jobs.locks_held || 0 })}
-              </span>
+              {#if snapshot.jobs.locks && snapshot.jobs.locks.length > 0}
+                <!-- The count is one step from the locks it counts (system.adoc, One Step). -->
+                <div class="metric-value tags-row locks">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    aria-expanded={locksOpen}
+                    aria-controls="system-locks"
+                    onclick={() => {
+                      locksOpen = !locksOpen;
+                    }}
+                  >
+                    {$t('system.jobs.locks_held', { count: snapshot.jobs.locks_held || 0 })}
+                  </Button>
+                  <ul
+                    id="system-locks"
+                    class="locks__list"
+                    aria-label={$t('system.jobs.field.locks')}
+                    hidden={!locksOpen}
+                  >
+                    {#each snapshot.jobs.locks as lock, index (`${lock.kind}:${lock.title}:${index}`)}
+                      <li>{lockText(lock)}</li>
+                    {/each}
+                  </ul>
+                </div>
+              {:else}
+                <span class="metric-value">
+                  {$t('system.jobs.locks_held', { count: snapshot.jobs.locks_held || 0 })}
+                </span>
+              {/if}
             </div>
           </div>
         </section>
@@ -1281,6 +1514,7 @@
             rows={modelRows}
             label={$t('system.models.title')}
             compact
+            stack
           >
             <svelte:fragment slot="empty">
               <span class="text-muted text-center">{$t('system.models.none')}</span>
@@ -1301,7 +1535,6 @@
         version: snapshot.runtime.upgrade_available_version ?? '',
       })
     : ''}
-  danger
   testid="upgrade-consent"
   returnFocusElement={pageHeading}
   onClose={() => {
@@ -1309,6 +1542,22 @@
   }}
 >
   {#if snapshot}
+    <p class="upgrade-summary text-sm">
+      <span>
+        {$t('system.upgrade.summary', {
+          installed: snapshot.runtime.version,
+          version: snapshot.runtime.upgrade_available_version ?? '',
+          date: snapshot.runtime.upgrade_available_date ?? 'none',
+        })}
+      </span>
+      {#if snapshot.runtime.upgrade_release_notes_url}
+        <ExternalLink
+          href={releaseNotesHref(snapshot.runtime.upgrade_release_notes_url)}
+          label={$t('system.runtime.release_notes')}
+        />
+      {/if}
+    </p>
+    <p class="text-sm">{runningNow ?? $t('system.confirm.nothing_runs')}</p>
     <p class="text-muted text-sm">
       {$t('system.upgrade.explain', {
         installed: snapshot.runtime.version,
@@ -1318,22 +1567,15 @@
 
     <h3 class="dialog-section-title">{$t('system.upgrade.check.title')}</h3>
     <ul class="upgrade-check-list list-rows" data-testid="upgrade-check-list">
-      <li class="upgrade-check list-row">
-        <span class="upgrade-step__glyph" aria-hidden="true"
-          ><Icon name="state.check" size={16} /></span
-        >
-        {$t('system.upgrade.check.running_workers', {
-          count: snapshot.workers.filter((w) => w.state.toLowerCase() === 'busy').length,
-        })}
-      </li>
-      <li class="upgrade-check list-row">
-        <span class="upgrade-step__glyph" aria-hidden="true"
-          ><Icon name="state.check" size={16} /></span
-        >
-        {$t('system.upgrade.check.active_builds', {
-          count: snapshot.jobs.build?.slots_used ?? 0,
-        })}
-      </li>
+      <!-- What is in the way is waited for: a clock, never the tick of a passed check. -->
+      {#each [{ key: 'running_workers', count: snapshot.workers.filter((w) => w.state.toLowerCase() === 'busy').length }, { key: 'active_builds', count: snapshot.jobs.build?.slots_used ?? 0 }] as check (check.key)}
+        <li class="upgrade-check list-row">
+          <span class="upgrade-step__glyph" aria-hidden="true"
+            ><Icon name={check.count > 0 ? 'state.clock' : 'state.check'} size={16} /></span
+          >
+          {$t(`system.upgrade.check.${check.key}`, { count: check.count })}
+        </li>
+      {/each}
       <li class="upgrade-check list-row">
         {#if snapshot.runtime.dirty_worktrees !== null && snapshot.runtime.dirty_worktrees !== undefined}
           <span class="upgrade-step__glyph" aria-hidden="true">
@@ -1383,7 +1625,7 @@
     >
       {$t('system.confirm.not_now')}
     </Button>
-    <Button variant="danger" loading={isExecutingAction} onclick={confirmUpgrade}>
+    <Button variant="primary" loading={isExecutingAction} onclick={confirmUpgrade}>
       {$t('system.confirm.do', { act: 'upgrade', when: modalWhen })}
     </Button>
   </svelte:fragment>
@@ -1397,28 +1639,31 @@
     version: snapshot?.runtime.upgrade_available_version || '',
   })}
   consequences={[
-    $t('system.confirm.running_what', {
-      tasks: snapshot?.work.tasks_running || 0,
-      projects: snapshot?.work.active_projects_count || 0,
-    }),
+    runningNow ?? $t('system.confirm.nothing_runs'),
     activeModal === 'stop' ? $t('system.confirm.stop_note') : $t('system.confirm.restart_note'),
   ]}
-  actionLabel={$t('system.confirm.do', { act: activeModal ?? '', when: modalWhen })}
-  cancelLabel={$t('system.confirm.keep')}
+  actionLabel={$t('system.confirm.do', {
+    act: activeModal ?? '',
+    when: runningNow === null ? 'none' : modalWhen,
+  })}
+  cancelLabel={activeModal === 'restart' ? $t('common.action.cancel') : $t('system.confirm.keep')}
   busy={isExecutingAction}
   testid="lifecycle-confirm"
   onConfirm={executeLifecycleAction}
   onClose={closeModal}
 >
-  <RadioGroup
-    legend={$t('system.confirm.when')}
-    name="modalWhen"
-    value={modalWhen}
-    options={whenOptions}
-    onchange={(value) => {
-      modalWhen = value as 'drain' | 'now';
-    }}
-  />
+  <!-- With nothing running there is nothing to wait for, so no choice of when is asked. -->
+  {#if runningNow !== null}
+    <RadioGroup
+      legend={$t('system.confirm.when')}
+      name="modalWhen"
+      value={modalWhen}
+      options={whenOptions}
+      onchange={(value) => {
+        modalWhen = value as 'drain' | 'now';
+      }}
+    />
+  {/if}
 </ConfirmDialog>
 
 <style>
@@ -1455,12 +1700,26 @@
     max-inline-size: 100%;
   }
 
-  /* The project filter carries its own label through SelectField. */
-  .project-filter-field {
-    min-inline-size: 12rem;
+  .system-reading,
+  .system-stale__time {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
   }
 
-  .cleanup-banner {
+  .system-reading {
+    margin-block-end: var(--space-3);
+  }
+
+  /* Old figures: the failure and their time stand above them, in the plain form of every page. */
+  .system-stale {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    margin-block-end: var(--space-4);
+  }
+
+  .cleanup-line {
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -1471,22 +1730,31 @@
     border: 1px solid var(--color-border);
     border-radius: var(--radius-lg);
     margin-bottom: var(--space-6);
+    min-inline-size: 0;
   }
 
-  .cleanup-banner__info {
+  .cleanup-line__info {
     display: flex;
-    align-items: center;
-    gap: var(--space-3);
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-3);
+    min-inline-size: 0;
   }
 
-  .cleanup-banner__label {
+  .cleanup-line__label {
     font-weight: 700;
     color: var(--color-text-primary);
   }
 
-  .cleanup-banner__text {
+  .cleanup-line__text {
     font-size: var(--text-sm);
     font-weight: 500;
+  }
+
+  .cleanup-line__kept {
+    flex-basis: 100%;
+    font-size: var(--text-sm);
+    color: var(--color-text-secondary);
   }
 
   .system-grid {
@@ -1539,17 +1807,20 @@
     gap: var(--space-2);
   }
 
+  /* One label column per card: the list sets the two columns and every row takes them over, so
+     the longest label of the card decides where all its values start. */
   .metrics-list {
-    display: flex;
-    flex-direction: column;
-    gap: 0;
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    /* The line separates the rows, so no gap between them; the label column keeps its distance. */
+    gap: 0 var(--space-4);
   }
 
   .metric-row {
     display: grid;
-    grid-template-columns: minmax(6rem, max-content) minmax(0, 1fr);
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
     align-items: start;
-    column-gap: var(--space-4);
     padding-block: var(--space-2);
     border-block-end: 1px solid var(--color-border);
     font-size: var(--text-sm);
@@ -1567,18 +1838,52 @@
     min-inline-size: 0;
   }
 
-  .metric-row--highlight {
-    background-color: var(--color-bg-subtle);
-    padding-inline: var(--space-2);
-    border-radius: var(--radius-sm);
-  }
-
   .tags-row {
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-2);
     justify-content: flex-start;
     align-items: center;
+    /* A chip's own inset is taken back, so its text starts on the line of the plain values. */
+    margin-inline-start: calc(-1 * var(--space-3));
+  }
+
+  .tags-row__plain {
+    margin-inline-start: var(--space-3);
+  }
+
+  .update-value {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-1) var(--space-3);
+  }
+
+  .update-value__line {
+    flex-basis: 100%;
+  }
+
+  .locks {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .locks__list {
+    margin: 0;
+    padding-inline-start: calc(var(--space-3) + 1.25rem);
+  }
+
+  .project-work {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+
+  .project-work__name {
+    margin: 0;
+    font-size: var(--text-sm);
+    font-weight: 600;
+    color: var(--color-text-primary);
   }
 
   /* The table fills its full-width card instead of stopping at the sum of its columns. */
@@ -1595,11 +1900,6 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
-  }
-
-  .upgrade-panel--available {
-    border-color: var(--color-border);
-    background-color: var(--color-bg-subtle);
   }
 
   .upgrade-panel--failed {
@@ -1669,6 +1969,14 @@
     font-weight: 700;
   }
 
+  .upgrade-summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-1) var(--space-3);
+    margin: 0;
+  }
+
   .dialog-section-title {
     font-size: var(--text-sm);
     font-weight: 700;
@@ -1693,7 +2001,7 @@
     color: var(--color-danger);
   }
 
-  @media (max-width: 767px) {
+  @media (max-width: 899px) {
     .system-grid {
       grid-template-columns: 1fr;
     }

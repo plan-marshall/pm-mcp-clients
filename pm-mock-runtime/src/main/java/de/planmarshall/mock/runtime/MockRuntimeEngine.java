@@ -987,6 +987,12 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private @Nullable Map<String, Object> systemSnapshotFixture;
     private @Nullable CleanupJob activeCleanupJob;
     private final List<CleanupKeptItem> keptItems = new ArrayList<>();
+    /**
+     * The project of a kept item, by the item's id; an item of the machine or an unenrolled project
+     * has none. The contract's kept item names no project: {@code project_id} is served by the mock
+     * only, so the kept list can name it ({@code cleanup.adoc#kept}).
+     */
+    private final Map<String, String> keptProjects = new LinkedHashMap<>();
     private CleanupDurations cleanupDurations = new CleanupDurations(30, 30, 30, 30, 30, 3);
     private final List<CleanupResidue> cleanupResidues = new ArrayList<>();
 
@@ -12331,6 +12337,10 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             dropBufferedDrainFrames();
 
             keptItems.clear();
+            keptProjects.clear();
+            keptProjects.put(ITEM_TOKEN_USAGE, CONST_PM_MCP_CORE);
+            keptProjects.put("relay-auth", CONST_PM_MCP_CLIENTS);
+            keptProjects.put("reports-pm-mcp-clients", CONST_PM_MCP_CLIENTS);
             // how is the wire value the catalogue selects on: ignore or exclude
             keptItems.add(new CleanupKeptItem(ITEM_TOKEN_USAGE, "plan", ITEM_TOKEN_USAGE, KEPT_EXCLUDE, "13 Oct", ACTOR_CONSOLE));
             keptItems.add(new CleanupKeptItem("relay-auth", "epic", "relay-auth", KEPT_IGNORE, KEPT_AT_2_OCT, ACTOR_IPAD_WEB_APP));
@@ -12339,11 +12349,11 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
 
             cleanupDurations = new CleanupDurations(30, 30, 30, 30, 30, 3);
             cleanupResidues.clear();
-            cleanupResidues.add(new CleanupResidue("temporary_files", 214, 356515840L, SWEEP_TODAY));
-            cleanupResidues.add(new CleanupResidue("worker_directories", 18, 1288490188L, SWEEP_TODAY));
-            cleanupResidues.add(new CleanupResidue("stale_locks", 3, 0L, SWEEP_TODAY));
-            cleanupResidues.add(new CleanupResidue("old_workspace_rows", 612, 0L, SWEEP_TODAY));
-            cleanupResidues.add(new CleanupResidue("retired_lessons", 4, 0L, SWEEP_TODAY));
+            cleanupResidues.add(new CleanupResidue("temp", 214, 356515840L, SWEEP_TODAY));
+            cleanupResidues.add(new CleanupResidue("workers", 18, 1288490188L, SWEEP_TODAY));
+            cleanupResidues.add(new CleanupResidue("locks", 3, 0L, SWEEP_TODAY));
+            cleanupResidues.add(new CleanupResidue("rows", 612, 0L, SWEEP_TODAY));
+            cleanupResidues.add(new CleanupResidue("lessons", 4, 0L, SWEEP_TODAY));
 
             var clientsEntries = List.of(
                     new CleanupItemEntry(CONST_FIX_RELAY, CLEANUP_KIND_PLAN, CONST_FIX_RELAY, "merged (#214)", "12 Sep", 88080384L, 6, 0, null),
@@ -12547,7 +12557,15 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         }
         if (kept != null) {
             keptItems.clear();
+            keptProjects.clear();
             keptItems.addAll(kept);
+            for (var entry : fixtureObjects(facts, FIXTURE_KEPT, PATH_FACTS + FIXTURE_KEPT)) {
+                var keptId = JsonTree.string(entry, "item_id");
+                var project = JsonTree.string(entry, KEY_PROJECT_ID);
+                if (keptId != null && project != null) {
+                    keptProjects.put(keptId, project);
+                }
+            }
         }
         if (residues != null) {
             cleanupResidues.clear();
@@ -13822,7 +13840,12 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         var jobs = Map.<String, Object>of(
                 "build", Map.of("slots_used", 1, "slots_total", 2, "queued", 1),
                 "test", Map.of("slots_used", 0, "slots_total", 1, "queued", 0),
-                "locks_held", 3
+                "locks_held", 3,
+                // Mock-only: the holders of the locks, which the specification of the runtime does not name yet.
+                "locks", List.of(
+                        Map.of("kind", "plan", "title", CONST_FIX_RELAY, "project", CONST_PM_MCP_CLIENTS, "since", "today 13:58"),
+                        Map.of("kind", "epic", "title", "relay-hardening", "project", CONST_PM_MCP_CLIENTS, "since", "today 12:10"),
+                        Map.of("kind", "workspace", "title", "pm-mcp-core", "since", "today 13:40"))
         );
 
         List<ModelMetric> models;
@@ -14219,7 +14242,13 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private void handleGetCleanup(MockHttpResponse response) throws IOException {
         synchronized (systemLock) {
             if (activeCleanupJob != null && activeCleanupJob.isOpen()) {
-                response.json(200, activeCleanupJob.toMap());
+                // The resource carries the durations in force, the kept count and the residue
+                // beside the open job as well (cleanup.adoc#requests).
+                var resp = new LinkedHashMap<>(activeCleanupJob.toMap());
+                resp.put(KEY_KEPT_COUNT, keptItems.size());
+                resp.put(FIXTURE_DURATIONS, cleanupDurations.toMap());
+                resp.put(FIXTURE_RESIDUE, cleanupResidues.stream().map(CleanupResidue::toMap).toList());
+                response.json(200, resp);
             } else {
                 var resp = new LinkedHashMap<String, Object>();
                 resp.put("open", false);
@@ -14321,6 +14350,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             if (entry != null) {
                 keptItems.add(new CleanupKeptItem(un, entry.kind(), entry.title(),
                         KEPT_EXCLUDE, "today", isWeb ? ACTOR_WEB_APP : ACTOR_CONSOLE));
+                rememberKeptProject(un);
             }
         }
     }
@@ -14417,6 +14447,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             for (var prj : activeCleanupJob.projectItems()) {
                 for (var entry : prj.items()) {
                     keptItems.add(new CleanupKeptItem(entry.id(), entry.kind(), entry.title(), KEPT_IGNORE, "today", isWeb ? ACTOR_WEB_APP : ACTOR_CONSOLE));
+                    rememberKeptProject(entry.id());
                 }
             }
 
@@ -14457,11 +14488,48 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         return null;
     }
 
+    /**
+     * Remembers the project a kept item of the open job belongs to; the group of the unenrolled
+     * projects is no project.
+     *
+     * @param id the id of the item that is kept
+     */
+    private void rememberKeptProject(String id) {
+        if (activeCleanupJob == null) {
+            return;
+        }
+        for (var projectItem : activeCleanupJob.projectItems()) {
+            if (CONST_UNENROLLED.equals(projectItem.projectId())) {
+                continue;
+            }
+            for (var entry : projectItem.items()) {
+                if (entry.id().equals(id)) {
+                    keptProjects.put(id, projectItem.projectId());
+                    return;
+                }
+            }
+        }
+    }
+
+    /**
+     * @param kept a kept item
+     * @return the item as the mock serves it: the contract's members and, where the item belongs to
+     *         a project, the mock's own {@code project_id}
+     */
+    private Map<String, Object> keptItemMap(CleanupKeptItem kept) {
+        var map = new LinkedHashMap<>(kept.toMap());
+        var project = keptProjects.get(kept.id());
+        if (project != null) {
+            map.put(KEY_PROJECT_ID, project);
+        }
+        return map;
+    }
+
     private void handleGetKeptCleanup(MockHttpResponse response) throws IOException {
         var list = new ArrayList<Map<String, Object>>();
         synchronized (systemLock) {
             for (var k : keptItems) {
-                list.add(k.toMap());
+                list.add(keptItemMap(k));
             }
         }
         response.json(200, list);
@@ -14485,8 +14553,9 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         var updatedList = new ArrayList<Map<String, Object>>();
         synchronized (systemLock) {
             keptItems.removeIf(item -> !retainedIds.contains(item.id()));
+            keptProjects.keySet().removeIf(id -> !retainedIds.contains(id));
             for (var k : keptItems) {
-                updatedList.add(k.toMap());
+                updatedList.add(keptItemMap(k));
             }
         }
         response.json(200, updatedList);

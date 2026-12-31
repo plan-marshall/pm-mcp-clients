@@ -1642,8 +1642,9 @@ export interface RuntimeMetrics {
   version: string;
   build_date?: string;
   git_commit?: string;
+  /** When the runtime started: an instant, or the text the runtime wrote for it. */
+  started_at?: string;
   uptime_seconds?: number;
-  uptime_formatted?: string;
   memory_used_bytes?: number;
   memory_max_bytes?: number;
   memory_resident_bytes?: number;
@@ -1712,6 +1713,18 @@ export interface CleanupSummary {
   next_check_at?: string;
 }
 
+/** One lock of the job runtime with what holds it. */
+export interface SystemLock {
+  /** What holds it: `plan`, `epic` or `workspace`; a later runtime may send more. */
+  kind: string;
+  /** The holder's name: the plan's or epic's title, or the project of a workspace. */
+  title: string;
+  /** The project of a plan or an epic. */
+  project?: string;
+  /** Since when it is held: an instant, or the text the runtime wrote for it. */
+  since?: string;
+}
+
 /** The windows the system view offers. */
 export type SystemWindow = 'hour' | 'today' | '7d';
 
@@ -1723,6 +1736,8 @@ export interface SystemSnapshot {
     build?: { slots_used: number; slots_total: number; queued?: number };
     test?: { slots_used: number; slots_total: number; queued?: number };
     locks_held?: number;
+    /** The locks with what holds each, where the runtime names the holders. */
+    locks?: SystemLock[];
   };
   models: ModelMetric[];
   cleanup: CleanupSummary;
@@ -1738,6 +1753,14 @@ export interface CleanupItemEntry {
   ended_at?: string;
   freed_bytes: number;
   detail?: string;
+  /** How a plan or an epic ended, as the runtime names it. */
+  outcome?: string;
+  /** Until when the plan of a row of logs is kept, or before when read reports were read. */
+  kept_until?: string;
+  /** The logs that go with the item: a plan's own, or those of a row of logs. */
+  logs_count?: number;
+  /** The read reports a row of reports stands for. */
+  read_reports_count?: number;
 }
 
 export interface CleanupProjectItem {
@@ -1756,6 +1779,8 @@ export interface CleanupKeptItem {
   why: string;
   kept_at: string;
   who: string;
+  /** The project the item belongs to; only the mock serves it, and an item of the machine has none. */
+  project_id?: string;
 }
 
 /** The kept list as the runtime sends it: a bare array or an `items` wrapper. */
@@ -1764,8 +1789,12 @@ type CleanupKeptResponse =
 
 export interface CleanupResidue {
   step: string;
-  last_sweep_at?: string;
-  items_removed?: number;
+  /** What the step removed when it last ran. */
+  count: number;
+  /** The space that freed; zero where the step frees none. */
+  bytes: number;
+  /** When the step last ran; absent for a step that has not run since the start. */
+  last_sweep?: string;
 }
 
 export interface CleanupDurations {
@@ -1784,7 +1813,10 @@ export interface CleanupJob {
   projects: CleanupProjectItem[];
   kept: CleanupKeptItem[];
   residue: CleanupResidue[];
-  durations: CleanupDurations;
+  /** The durations in force, or `null` where the runtime sent none with this answer. */
+  durations: CleanupDurations | null;
+  /** When the runtime checks next; it stands in the answer that carries no job. */
+  next_check_at?: string;
 }
 
 export interface MachineSettingsUpdateResult {
@@ -2405,8 +2437,8 @@ function normaliseRuntimeMetrics(raw: unknown): RuntimeMetrics {
     version: str('version') ?? '',
     build_date: str('build'),
     git_commit: str('git_commit'),
+    started_at: str('started_at'),
     uptime_seconds: num('uptime_seconds'),
-    uptime_formatted: str('uptime'),
     memory_used_bytes: num('heap_used_bytes'),
     memory_max_bytes: num('heap_max_bytes'),
     memory_resident_bytes: num('resident_memory_bytes'),
@@ -2535,6 +2567,10 @@ function normaliseCleanupItem(raw: unknown): CleanupItemEntry {
     ended_at: text('ended_at'),
     freed_bytes: number('freed_bytes', 'size_bytes'),
     detail: text('detail') ?? text('outcome') ?? text('kept_until') ?? undefined,
+    outcome: text('outcome'),
+    kept_until: text('kept_until'),
+    logs_count: number('logs_count'),
+    read_reports_count: number('read_reports_count'),
   };
 }
 
@@ -2561,6 +2597,7 @@ function normaliseKeptItem(raw: unknown): CleanupKeptItem {
     why: typeof item['why'] === 'string' ? item['why'] : textOf(item['how']),
     kept_at: textOf(item['kept_at']),
     who: textOf(item['who']),
+    project_id: textOf(item['project_id']) || undefined,
   };
 }
 
@@ -2582,6 +2619,41 @@ function normaliseCleanupProject(raw: unknown): CleanupProjectItem {
 }
 
 /**
+ * @param raw one sweep step as the runtime sent it
+ * @returns the step under the names the cleanup view reads
+ */
+function normaliseCleanupResidue(raw: unknown): CleanupResidue {
+  const residue = (raw ?? {}) as Record<string, unknown>;
+  const number = (key: string): number =>
+    typeof residue[key] === 'number' ? (residue[key] as number) : 0;
+  return {
+    step: textOf(residue['step']),
+    count: number('count'),
+    bytes: number('bytes'),
+    last_sweep: textOf(residue['last_sweep']) || undefined,
+  };
+}
+
+/**
+ * @param raw the durations as the runtime sent them
+ * @returns the durations in force, or `null` where the answer carries none
+ */
+function normaliseCleanupDurations(raw: unknown): CleanupDurations | null {
+  if (raw === null || typeof raw !== 'object') return null;
+  const durations = raw as Record<string, unknown>;
+  const days = (key: string): number =>
+    typeof durations[key] === 'number' ? (durations[key] as number) : 0;
+  return {
+    plans_days: days('plans_after_days'),
+    epics_days: days('epics_after_days'),
+    logs_days: days('logs_after_days'),
+    reports_days: days('reports_after_days'),
+    unenrolled_days: days('unenrolled_after_days'),
+    remind_days: days('remind_after_days'),
+  };
+}
+
+/**
  * Normalises a cleanup job from the runtime's wire names.
  *
  * @param raw the job as the runtime sent it
@@ -2597,15 +2669,9 @@ function normaliseCleanupJob(raw: CleanupJob): CleanupJob {
     summary: normaliseCleanupSummary(job['summary']),
     projects: projectItems.map(normaliseCleanupProject),
     kept: kept.map(normaliseKeptItem),
-    residue: Array.isArray(job['residue']) ? (job['residue'] as CleanupResidue[]) : [],
-    durations: (job['durations'] as CleanupDurations) ?? {
-      plans_days: 0,
-      epics_days: 0,
-      logs_days: 0,
-      reports_days: 0,
-      unenrolled_days: 0,
-      remind_days: 0,
-    },
+    residue: (Array.isArray(job['residue']) ? job['residue'] : []).map(normaliseCleanupResidue),
+    durations: normaliseCleanupDurations(job['durations']),
+    next_check_at: typeof job['next_check_at'] === 'string' ? job['next_check_at'] : undefined,
   };
 }
 
@@ -4449,8 +4515,17 @@ export class ApiClient {
     );
   }
 
-  public async remindCleanup(jobId: string): Promise<void> {
-    await this.send('POST', `/api/v1/system/cleanup/${encodeURIComponent(jobId)}/remind`, {});
+  /**
+   * @param jobId the job to ask about again later
+   * @returns when the runtime opens the job again, where its answer says so
+   */
+  public async remindCleanup(jobId: string): Promise<{ remind_at?: string }> {
+    const answer = await this.request<{ remind_at?: unknown } | null>(
+      'POST',
+      `/api/v1/system/cleanup/${encodeURIComponent(jobId)}/remind`,
+      {},
+    );
+    return typeof answer?.remind_at === 'string' ? { remind_at: answer.remind_at } : {};
   }
 
   public async ignoreCleanup(jobId: string): Promise<void> {

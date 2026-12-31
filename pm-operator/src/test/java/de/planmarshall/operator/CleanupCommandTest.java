@@ -399,7 +399,7 @@ class CleanupCommandTest {
         int code = execute("cleanup", "--release", "1");
         assertAll(
                             () -> assertEquals(0, code),
-                            () -> assertTrue(TestText.plain(out.toString()).contains("✓ 1 item goes back to the cleanup; due at the next check where past its duration."),
+                            () -> assertTrue(TestText.plain(out.toString()).contains("✓ 1 item is no longer kept. The next check offers it if it is old enough."),
                                                 out.toString())
         );
     }
@@ -739,7 +739,7 @@ class CleanupCommandTest {
 
         int code = execute("cleanup", "--release", "--all", "--yes");
         assertEquals(0, code);
-        assertTrue(TestText.plain(out.toString()).contains("✓ 1 item goes back to the cleanup; due at the next check where past its duration."),
+        assertTrue(TestText.plain(out.toString()).contains("✓ 1 item is no longer kept. The next check offers it if it is old enough."),
                             out.toString());
     }
 
@@ -774,7 +774,7 @@ class CleanupCommandTest {
                             () -> assertFalse(refusedOutput.contains("go back"), refusedOutput),
                             () -> assertEquals(0, accepted),
                             () -> assertEquals(1, puts.get()),
-                            () -> assertTrue(TestText.plain(out.toString()).contains("✓ 2 items go back to the cleanup"), out.toString())
+                            () -> assertTrue(TestText.plain(out.toString()).contains("✓ 2 items are no longer kept"), out.toString())
         );
     }
 

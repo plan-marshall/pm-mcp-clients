@@ -12,12 +12,12 @@ Status: `FINAL`. The texts of link:cleanup.adoc[Cleanup], shared by both clients
 [#texts]
 == Texts
 
-Keys of the area `system` (link:texts-and-languages.adoc#keys[Keys and Packs]). Sizes, dates, and times are arguments formatted by the client in the interface language; `{what}` is `system.cleanup.summary.what` with the counts concerned, the outcomes are `overview.ended.outcome` and `overview.ended.epic_end` (link:plan-overview.adoc#texts[Plan Overview, Texts]), and who decided is `system.by` (link:system-texts.adoc#texts-lifecycle[System, Texts]). The report's subject is `report.subject.system_cleanup_due` (link:reports.adoc#texts[Reports, Texts]); the terminal's own texts are in link:../terminal-client/26-cleanup.adoc#texts[Terminal Client, Cleanup].
+Keys of the area `system` (link:texts-and-languages.adoc#keys[Keys and Packs]). Sizes, dates, and times are arguments formatted by the client in the interface language; `{what}` is `system.cleanup.summary.what` with the counts concerned (the web app joins `system.cleanup.summary.plans`, `.epics`, `.logs`, `.read_reports` and `.unenrolled`, a kind with none left out), the outcomes are `overview.ended.outcome` and `overview.ended.epic_end` (link:plan-overview.adoc#texts[Plan Overview, Texts]), and who decided is `system.by` (link:system-texts.adoc#texts-lifecycle[System, Texts]). The report's subject is `report.subject.system_cleanup_due` (link:reports.adoc#texts[Reports, Texts]); the terminal's own texts are in link:../terminal-client/26-cleanup.adoc#texts[Terminal Client, Cleanup].
 
 [#texts-job]
 === The Job
 
-The keys `system.cleanup.title`, `system.cleanup.line_due`, `system.cleanup.line_none`, `system.cleanup.review`, `system.cleanup.due_since`, `system.cleanup.summary.*`, and `system.cleanup.details.*`.
+The keys `system.cleanup.title`, `system.cleanup.line_due`, `system.cleanup.line_none`, `system.cleanup.review`, `system.cleanup.due_since`, `system.cleanup.summary.*`, and `system.cleanup.details.*`. `system.cleanup.details.shown` says that the page lists fewer of a kind than the job holds. The client writes the rows: a read reports row is `system.cleanup.details.reports` with its count, the dates of a row are `.plan_kept_until` and `.read_before`, the group of the unenrolled projects is `.unenrolled_title`, and an unenrolled project is `nicht mehr registriertes Projekt` in German everywhere.
 
 The texts are in the packs
 link:../../../pm-api/src/main/resources/messages/system.en.properties[`system.en.properties`] and
@@ -27,7 +27,7 @@ source of these texts, and this design does not repeat them.
 [#texts-commands]
 === Delete, Ask Me Again, Ignore
 
-The keys `system.cleanup.action.*` and `system.cleanup.confirm.*`, and what became of the job: `system.cleanup.deleting`, `.deleted`, `.not_deleted`, `.reminded`, `.ignored`, `.none`, `.decided_elsewhere`, and `.logs_deleted`. `system.cleanup.item_deleted` names who deleted an item and when; no client prints it, because neither an event nor a resource names the two (xref:cleanup.adoc[Cleanup], _Open elsewhere_).
+The keys `system.cleanup.action.*` and `system.cleanup.confirm.*`, and what became of the job: `system.cleanup.deleting`, `.deleted`, `.not_deleted`, `.reminded`, `.ignored`, `.none`, `.nothing_due` (no next check is known), `.decided_elsewhere`, `.already_decided`, and `.logs_deleted`. `system.cleanup.action.delete` ends in `…`, because a confirmation follows; `system.cleanup.action.remind_later` stands in for `.remind` where the runtime named no days. `.decided_elsewhere` is the line for the event `cleanup.decided` and names nobody, since the event carries the decision alone; `.already_decided` is the refusal of a decision sent too late and names who took it. `system.cleanup.item_deleted` names who deleted an item and when; no client prints it, because neither an event nor a resource names the two (xref:cleanup.adoc[Cleanup], _Open elsewhere_).
 
 The texts are in the packs
 link:../../../pm-api/src/main/resources/messages/system.en.properties[`system.en.properties`] and
@@ -37,19 +37,9 @@ source of these texts, and this design does not repeat them.
 [#texts-kept]
 === Kept for Good, Durations, Removed by Itself
 
-The keys `system.cleanup.kept.*`, `system.cleanup.durations.*`, `system.cleanup.residue.*`, and `system.cleanup.preview.*`.
+The keys `system.cleanup.kept.*`, `system.cleanup.durations.*`, `system.cleanup.residue.*`, and `system.cleanup.preview.*`. A kept item is *let go* (`loslassen`), never released: `Let go of {count} selected`, `Let all go`, and the result `{count} items are no longer kept. The next check offers those that are old enough.`; _release_ stays the word for a project. `system.cleanup.preview.loses` says what deleting an opened plan or epic removes. The steps of `system.cleanup.residue.step` are `temp`, `workers`, `locks`, `tasks`, `rows`, `lessons` and `audit`; a step the catalogue does not name is shown as the runtime names it.
 
 The texts are in the packs
 link:../../../pm-api/src/main/resources/messages/system.en.properties[`system.en.properties`] and
 link:../../../pm-api/src/main/resources/messages/system.de.properties[`system.de.properties`]; the packs are the
 source of these texts, and this design does not repeat them.
-
-.Texts to add
-[cols="3,3,3",options="header"]
-|===
-|Key |English |German
-
-|`system.cleanup.residue.step`
-|{step, select, temp {temporary files} workers {worker directories of ended jobs} locks {stale locks and leases, fenced generations} tasks {ended task records} rows {old rows of the workspace} lessons {retired lesson bodies} audit {rotated audit files} other {{step}}}
-|{step, select, temp {temporäre Dateien} workers {Worker-Verzeichnisse beendeter Jobs} locks {veraltete Locks und Leases, abgegrenzte Generationen} tasks {Einträge beendeter Aufgaben} rows {alte Zeilen des Arbeitsbereichs} lessons {Inhalte zurückgezogener Lessons} audit {rotierte Audit-Dateien} other {{step}}}
-|===

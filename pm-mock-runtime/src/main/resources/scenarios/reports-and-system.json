@@ -3310,31 +3310,31 @@
           "kept_count": 4,
           "residue": [
             {
-              "step": "temporary_files",
+              "step": "temp",
               "count": 214,
               "bytes": 356515840,
               "last_run": "today 03:00"
             },
             {
-              "step": "worker_directories",
+              "step": "workers",
               "count": 18,
               "bytes": 1288490188,
               "last_run": "today 03:00"
             },
             {
-              "step": "stale_locks",
+              "step": "locks",
               "count": 3,
               "bytes": 0,
               "last_run": "today 03:00"
             },
             {
-              "step": "old_workspace_rows",
+              "step": "rows",
               "count": 612,
               "bytes": 0,
               "last_run": "today 03:00"
             },
             {
-              "step": "retired_lessons",
+              "step": "lessons",
               "count": 4,
               "bytes": 0,
               "last_run": "today 03:00"
@@ -3605,6 +3605,7 @@
           "kept": [
             {
               "item_id": "token-usage",
+              "project_id": "pm-mcp-core",
               "kind": "plan",
               "label": "token-usage",
               "reason": "exclude",
@@ -3613,6 +3614,7 @@
             },
             {
               "item_id": "relay-auth",
+              "project_id": "pm-mcp-clients",
               "kind": "epic",
               "label": "relay-auth",
               "reason": "ignore",
@@ -3621,6 +3623,7 @@
             },
             {
               "item_id": "reports-pm-mcp-clients",
+              "project_id": "pm-mcp-clients",
               "kind": "read_reports",
               "label": "3 read reports",
               "reason": "ignore",
@@ -3661,31 +3664,31 @@
         "facts": {
           "residue": [
             {
-              "step": "temporary_files",
+              "step": "temp",
               "count": 214,
               "bytes": 356515840,
               "last_run": "today 03:00"
             },
             {
-              "step": "worker_directories",
+              "step": "workers",
               "count": 18,
               "bytes": 1288490188,
               "last_run": "today 03:00"
             },
             {
-              "step": "stale_locks",
+              "step": "locks",
               "count": 3,
               "bytes": 0,
               "last_run": "today 03:00"
             },
             {
-              "step": "old_workspace_rows",
+              "step": "rows",
               "count": 612,
               "bytes": 0,
               "last_run": "today 03:00"
             },
             {
-              "step": "retired_lessons",
+              "step": "lessons",
               "count": 4,
               "bytes": 0,
               "last_run": "today 03:00"

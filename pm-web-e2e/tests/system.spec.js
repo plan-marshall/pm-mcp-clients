@@ -72,8 +72,8 @@ test.describe('System View, Runtime Lifecycle & Cleanup (UC-SYS-1..3)', () => {
     // 5. Models Card
     await expect(view.getByRole('heading', { name: 'Models' })).toBeVisible();
 
-    // 6. Cleanup banner
-    await expect(page.getByRole('region', { name: /Cleanup banner/i })).toBeVisible();
+    // 6. The line of the cleanup
+    await expect(page.getByRole('region', { name: 'Cleanup', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: /Review…/i })).toBeVisible();
   });
 
@@ -144,7 +144,8 @@ test.describe('System View, Runtime Lifecycle & Cleanup (UC-SYS-1..3)', () => {
     await checkboxes.first().click();
 
     // Delete button should name what is still checked
-    const deleteBtn = page.getByRole('button', { name: /Delete 2 plans/i });
+    // The checks act on the whole job: the act names the job less the plan that was unchecked.
+    const deleteBtn = page.getByRole('button', { name: /Delete 11 plans .*…$/i });
     await expect(deleteBtn).toBeVisible();
     await deleteBtn.click();
 
@@ -179,15 +180,60 @@ test.describe('System: figures, filters, upgrade, and cleanup preview (UC-SYS-1.
   test('remembers the window, the grouping, and the project across a reload', async ({ page }) => {
     await page.getByRole('radio', { name: 'Today', exact: true }).click();
     await page.getByRole('radio', { name: 'Per role' }).click();
-    await page.getByTestId('system-project-filter').selectOption('pm-mcp-clients');
+    await page.getByRole('radio', { name: 'Per project' }).click();
 
     await page.reload();
     await expect(page.getByTestId('system-view')).toBeVisible();
 
     await expect(page.getByRole('radio', { name: 'Today', exact: true })).toBeChecked();
     await expect(page.getByRole('radio', { name: 'Per role' })).toBeChecked();
-    await expect(page.getByTestId('system-project-filter')).toHaveValue('pm-mcp-clients');
+    await expect(page.getByRole('radio', { name: 'Per project' })).toBeChecked();
   });
+
+  test('opens the locks with what holds each, and counts the jobs beside the title', async ({
+    page,
+  }) => {
+    const view = page.getByTestId('system-view');
+    const locks = view.getByRole('button', { name: /3 held/ });
+    await expect(locks).toHaveAttribute('aria-expanded', 'false');
+
+    await locks.click();
+
+    await expect(locks).toHaveAttribute('aria-expanded', 'true');
+    const list = view.getByRole('list', { name: 'Locks' });
+    await expect(list.getByRole('listitem')).toHaveCount(3);
+    await expect(list.getByRole('listitem').first()).toContainText('fix-relay');
+  });
+
+  for (const width of [390, 768]) {
+    test(`stacks the tables of workers and models at ${width} px, with nothing cut off`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.reload();
+      const view = page.getByTestId('system-view');
+      await expect(view).toBeVisible();
+
+      // Each table keeps inside its card: no cell is wider than the page, and none scrolls sideways.
+      const tables = view.locator('table[data-stack]');
+      await expect(tables.first()).toBeVisible();
+      const widths = await tables.evaluateAll((all) =>
+        all.map((table) => ({
+          scroll: table.parentElement.scrollWidth,
+          client: table.parentElement.clientWidth,
+        })),
+      );
+      for (const { scroll, client } of widths) {
+        expect(scroll).toBeLessThanOrEqual(client + 1);
+      }
+      // The page itself does not scroll sideways either.
+      const page_ = await page.evaluate(() => ({
+        scroll: document.documentElement.scrollWidth,
+        client: document.documentElement.clientWidth,
+      }));
+      expect(page_.scroll).toBeLessThanOrEqual(page_.client + 1);
+    });
+  }
 
   test('links a work figure to what it counts', async ({ page }) => {
     await page
@@ -293,8 +339,9 @@ test.describe('System: figures, filters, upgrade, and cleanup preview (UC-SYS-1.
     await expect(banner.getByTestId('draining-text')).toContainText(
       '2 left: execute task of fix-relay, build of fix-relay',
     );
-    await expect(banner.getByTestId('draining-list').getByRole('listitem')).toHaveCount(2);
-    await expect(banner.getByRole('button', { name: 'Withdraw the stop' })).toBeVisible();
+    // The names stand once, in the line (system.adoc, While It Stops).
+    await expect(banner.getByTestId('draining-list')).toHaveCount(0);
+    await expect(banner.getByRole('button', { name: 'Keep it running' })).toBeVisible();
     await expect(banner.getByRole('button', { name: 'Stop now' })).toBeVisible();
 
     // The runtime reports the work that finished: the line and the list shrink with it. The
@@ -311,7 +358,6 @@ test.describe('System: figures, filters, upgrade, and cleanup preview (UC-SYS-1.
     await expect(banner.getByTestId('draining-text')).toContainText(
       '1 left: execute task of fix-relay',
     );
-    await expect(banner.getByTestId('draining-list').getByRole('listitem')).toHaveCount(1);
 
     // The drain's acts stand in the banner; the runtime card draws no bar of its own.
     await expect(banner.getByTestId('action-bar')).toHaveCount(1);

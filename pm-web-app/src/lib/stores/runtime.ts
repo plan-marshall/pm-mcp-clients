@@ -165,6 +165,11 @@ export interface RuntimeState {
     /** What still runs, where the runtime names the items; the count is then its length. */
     items?: string[];
   } | null;
+  /**
+   * Whether the last drain ended because its stop was withdrawn: the frame says so where the line
+   * stood, until the runtime drains or stops again.
+   */
+  stopWithdrawn?: boolean;
   isStopped: boolean;
   activeStep: number;
   /** The steps the runtime reports as done, 1-based. */
@@ -587,6 +592,7 @@ function subscribeToEvents(keepLive = false): void {
  * history is gone and the client reads the scope's resources again (`06-event-catalogue.adoc`).
  */
 function readAfterTheStreamCameBack(): void {
+  void readLifecycleAgain();
   void refreshReportsCount();
   void refreshDecisionsCount();
   void handleNeedsOperatorChanged();
@@ -1999,6 +2005,46 @@ async function readWhatTheDrainWaitsFor(epoch: number): Promise<void> {
   }));
 }
 
+/**
+ * Reads the lifecycle the stream may have missed: a drain that ended or began while it was away.
+ *
+ * Without it a drain that ended meanwhile keeps its line with _Stop now_, which would then stop a
+ * runtime that works. The drain can be another one by now, so who asked for it is not kept
+ * (`system.adoc#draining`). A lifecycle event that arrives during the read is newer than its answer,
+ * and a read that fails leaves what the store holds.
+ */
+async function readLifecycleAgain(): Promise<void> {
+  const epoch = lifecycleEpoch;
+  const status = await apiClient.getStatus().catch(() => null);
+  if (!status || epoch !== lifecycleEpoch) return;
+  runtimeStore.update((s) => ({ ...s, ...lifecycleFieldsOf(status) }));
+}
+
+/**
+ * Follows a stop this client asked for, once the runtime accepted it.
+ *
+ * The event `runtime.draining` can arrive before the answer; its read of what the drain waits for
+ * is then older than the answer and dropped. So the answer reads it itself, and the line never
+ * stays without its count and items.
+ *
+ * @param when whether the runtime drains first or stops now
+ */
+export function followOwnStop(when: 'drain' | 'now'): void {
+  const epoch = advanceLifecycleEpoch();
+  if (when === 'now') {
+    runtimeStore.update((s) => ({ ...s, isDraining: false, drainInfo: null, isStopped: true }));
+    return;
+  }
+  runtimeStore.update((s) => ({
+    ...s,
+    isDraining: true,
+    isStopped: false,
+    stopWithdrawn: false,
+    drainInfo: { ...s.drainInfo, askedBy: 'operator' },
+  }));
+  void readWhatTheDrainWaitsFor(epoch);
+}
+
 /** The runtime's lifecycle: a drain, a withdrawn drain, a restart, or a stop. */
 function handleLifecycleEvent(event: string, data: unknown): void {
   const epoch = advanceLifecycleEpoch();
@@ -2009,11 +2055,12 @@ function handleLifecycleEvent(event: string, data: unknown): void {
       ...s,
       isDraining: true,
       isStopped: false,
+      stopWithdrawn: false,
       drainInfo: { ...s.drainInfo, askedBy },
     }));
     void readWhatTheDrainWaitsFor(epoch);
   } else if (event === 'runtime.drain_withdrawn') {
-    runtimeStore.update((s) => ({ ...s, isDraining: false, drainInfo: null }));
+    runtimeStore.update((s) => ({ ...s, isDraining: false, drainInfo: null, stopWithdrawn: true }));
   } else if (isRestart(data)) {
     // A restart has its successor started on the same release: the drain ends, but the runtime
     // is not stopped, so no page tells the operator to start it on the machine.
@@ -2021,12 +2068,14 @@ function handleLifecycleEvent(event: string, data: unknown): void {
       ...s,
       isDraining: false,
       drainInfo: null,
+      stopWithdrawn: false,
       isStopped: false,
     }));
   } else {
     runtimeStore.update((s) => ({
       ...s,
       isDraining: false,
+      stopWithdrawn: false,
       isStopped: true,
     }));
   }
