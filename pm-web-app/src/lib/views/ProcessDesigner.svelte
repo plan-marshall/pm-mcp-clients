@@ -761,7 +761,7 @@
           pendingRouteKey = null;
           pendingAction = null;
         }
-        void loadAll();
+        void adoptProject(nextProject);
       });
       return;
     }
@@ -780,11 +780,9 @@
     // against the previous project's units).
     untrack(() =>
       guardRouteDraft(key, () => {
-        if (projectChanged) {
+        if (projectChanged || !scopeCommitted) {
+          // Where no units are read yet, the read that starts now opens the unit of the address.
           void adoptProject(nextProject);
-        } else if (!scopeCommitted) {
-          // No units are read yet: the read that starts now opens the unit of the address.
-          void loadAll();
         } else {
           adoptRouteUnit(nextUnit, nextLevel);
         }
@@ -806,10 +804,16 @@
       mediaQuery.addEventListener('change', onMediaChange);
     }
     processView = initialFlowView(isPhone);
+    const adoption = projectAdoptionToken;
     void loadAll().then((loaded) => {
       // A restored draft names its own project; the route follows what the editor shows, so a
-      // reload does not land on the project the draft overrode.
-      if (loaded && loadedProjectId !== (routeProjectId ?? null)) {
+      // reload does not land on the project the draft overrode. An address that was asked for
+      // meanwhile is not written over: its adoption or its question about the draft owns it.
+      if (
+        loaded &&
+        adoption === projectAdoptionToken &&
+        loadedProjectId !== (routeProjectId ?? null)
+      ) {
         appliedRouteProjectId = loadedProjectId;
         replaceDesignerRoute(loadedProjectId, appliedRouteUnitId, appliedRouteLevel, 'replace');
       }
@@ -979,7 +983,12 @@
   /** Refreshes the open scope's data without touching the editor's draft or selection. */
   async function fetchAll(): Promise<boolean> {
     const generation = ++loadGeneration;
-    return fetchAllData(projectId, generation);
+    loadsRunning += 1;
+    try {
+      return await fetchAllData(projectId, generation);
+    } finally {
+      loadsRunning -= 1;
+    }
   }
 
   /**
@@ -1307,17 +1316,16 @@
    *
    * The units load first, so a restored draft's project wins over the requested one and the URL
    * names the scope the designer actually shows. A failed load puts the project, the selector,
-   * and the route back on the scope that is still on screen. Both the route effect and the local
-   * selector adopt through here.
+   * and the route back on the scope that is still on screen; until the units of a scope were read
+   * there is none to go back to, and the page stands on the scope that was asked for last. Both
+   * the route effect and the local selector adopt through here.
    *
    * @param next the project to open, or `null` for machine scope
    */
   async function adoptProject(next: string | null): Promise<void> {
     const token = ++projectAdoptionToken;
     const committed = scopeCommitted;
-    // Before a scope was read, the one that was asked for last is what the page stands on.
-    const previousProjectId = committed ? loadedProjectId : (projectId ?? null);
-    const session = editorSession;
+    const previousProjectId = loadedProjectId;
     projectId = next;
     if (await loadAll()) {
       if (token !== projectAdoptionToken) return;
@@ -1325,10 +1333,14 @@
       return;
     }
     if (token !== projectAdoptionToken) return;
-    // A text opened meanwhile, with no scope read yet, was opened for the project asked for.
-    const stays = !committed && session !== editorSession;
-    projectId = stays ? next : previousProjectId;
-    if (committed) loadedProjectId = previousProjectId;
+    if (committed) {
+      projectId = previousProjectId;
+      loadedProjectId = previousProjectId;
+    } else if (text === '') {
+      // Nothing stands in the editor: the address keeps the unit it asks for, so a reload opens it.
+      appliedRouteUnitId = routeUnitId ?? null;
+      appliedRouteLevel = routeLevel ?? null;
+    }
     appliedRouteProjectId = projectId;
     replaceDesignerRoute(projectId, appliedRouteUnitId, appliedRouteLevel, 'replace');
   }
@@ -2549,7 +2561,12 @@
             scopeCommitted = true;
           }
         } catch {
-          // The placement already landed; a failed refresh leaves the placed text on screen.
+          // The placement already landed; a failed refresh leaves the placed text on screen. Where
+          // it took the place of the first read, no units are known, and that is said.
+          if (!unitsRead) {
+            notice = $t('designer.draft.restored_loading_failed');
+            noticeNeutral = false;
+          }
         }
       }
     } catch (err: unknown) {
@@ -2613,7 +2630,8 @@
 
   /** Closes the placement dialogue and returns to the editor. */
   function closePlace(): void {
-    if (isPlacing) return;
+    // Once the unit is placed only the lists are read again, which holds nobody in the dialogue.
+    if (isPlacing && placeStage !== 'done') return;
     retireComparison();
     placeStage = 'idle';
     landingError = '';

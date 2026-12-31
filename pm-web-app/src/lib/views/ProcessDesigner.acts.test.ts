@@ -1522,36 +1522,191 @@ describe('ProcessDesigner: the first change of a text (WC-038, WC-196)', () => {
     await waitFor(() => expect(apiClient.getWorkflows).toHaveBeenCalledTimes(reads + 1));
   });
 
-  it.each([
-    ['the project shown before', false, 'api-sheriff'],
-    ['the project a text was pasted for', true, 'pm-mcp-clients'],
-  ])('stands on %s when no project could be read yet', async (_what, pasted, project) => {
-    const read = vi
-      .spyOn(apiClient, 'getWorkflows')
-      .mockRejectedValueOnce(new ClientError('timeout'));
-    const { rerender } = render(ProcessDesigner, { props: { projectId: 'api-sheriff' } });
-    await screen.findByText('The workflow units could not be loaded.');
+  /** Makes the next read of the units fail when the returned function is called. */
+  function failTheNextReadLater(): () => void {
     let fail: (error: Error) => void = () => {};
-    read.mockReturnValueOnce(
+    vi.mocked(apiClient.getWorkflows).mockReturnValueOnce(
       new Promise<WorkflowUnit[]>((_resolve, reject) => {
         fail = reject;
       }),
     );
+    return () => fail(new ClientError('timeout'));
+  }
+
+  /** @returns the member of the address the designer wrote last */
+  function addressOf(member: string): string | null {
+    return new URLSearchParams(window.location.search).get(member);
+  }
+
+  /** @returns the project the stored draft names */
+  function draftProject(): unknown {
+    return JSON.parse(localStorage.getItem('pm_designer_draft') ?? '{}').projectId;
+  }
+
+  const unreadUnits = 'The workflow units could not be loaded.';
+
+  /** A draft as an earlier visit stored it for a project. */
+  function storeDraftFor(project: string): void {
+    localStorage.setItem(
+      'pm_designer_draft',
+      JSON.stringify({
+        text: finalizeText,
+        unitName: 'phase-6-finalize',
+        unitKind: 'subworkflow',
+        projectId: project,
+        savedAt: '2026-10-16T12:00:00Z',
+      }),
+    );
+  }
+
+  it.each([
+    ['nothing was opened', 'nothing'],
+    ['a text was pasted meanwhile', 'paste'],
+    ['a discarded text was typed into meanwhile', 'type'],
+  ])(
+    'stands on the project asked for last where %s and no project could be read',
+    async (_what, act) => {
+      const read = vi
+        .spyOn(apiClient, 'getWorkflows')
+        .mockRejectedValueOnce(new ClientError('timeout'));
+      const { rerender } = render(ProcessDesigner, { props: { projectId: 'api-sheriff' } });
+      await screen.findByText(unreadUnits);
+      if (act === 'type') await openPasted(finalizeText);
+      const fail = failTheNextReadLater();
+      const calls = read.mock.calls.length;
+      await rerender({ projectId: 'pm-mcp-clients' });
+      if (act === 'type') {
+        await fireEvent.click(await screen.findByRole('button', { name: 'Discard the draft' }));
+      }
+      await waitFor(() => expect(read).toHaveBeenCalledTimes(calls + 1));
+      expect(screen.queryByText(unreadUnits)).toBeNull();
+      if (act === 'paste') await openPasted(finalizeText);
+      if (act === 'type') await typeBefore('X', 'finalize.archive-plan');
+
+      fail();
+
+      await screen.findByText(unreadUnits);
+      await waitFor(() => expect(addressOf('project')).toBe('pm-mcp-clients'));
+      expect(screen.getByTestId('project-select')).toBeInTheDocument();
+      if (act === 'nothing') await openPasted(finalizeText);
+      expect(draftProject()).toBe('pm-mcp-clients');
+      await typeBefore('Y', 'finalize.archive-plan');
+      expect(draftProject()).toBe('pm-mcp-clients');
+    },
+  );
+
+  it('keeps a text in the project of the stored draft it was opened beside', async () => {
+    storeDraftFor('api-sheriff');
+    const read = vi
+      .spyOn(apiClient, 'getWorkflows')
+      .mockRejectedValueOnce(new ClientError('timeout'));
+    const { rerender } = render(ProcessDesigner);
+    await screen.findByText(unreadUnits);
+    const fail = failTheNextReadLater();
     const calls = read.mock.calls.length;
     await rerender({ projectId: 'pm-mcp-clients' });
     await waitFor(() => expect(read).toHaveBeenCalledTimes(calls + 1));
-    if (pasted) await openPasted(finalizeText);
+    await openPasted(finalizeText.replace('phase-6-finalize', 'pasted-unit'));
 
-    fail(new ClientError('timeout'));
+    fail();
 
-    await screen.findByText('The workflow units could not be loaded.');
-    if (!pasted) await openPasted(finalizeText);
-    await waitFor(() =>
-      expect(new URLSearchParams(window.location.search).get('project')).toBe(project),
-    );
+    await screen.findByText(unreadUnits);
+    await waitFor(() => expect(addressOf('project')).toBe('api-sheriff'));
     await typeBefore('X', 'finalize.archive-plan');
-    const draft = JSON.parse(localStorage.getItem('pm_designer_draft') ?? '{}');
-    expect(draft.projectId).toBe(project);
+    expect(draftProject()).toBe('api-sheriff');
+  });
+
+  it('closes the finished placing while the units are still read again', async () => {
+    render(ProcessDesigner);
+    await opened();
+    await editOneLine();
+    await openPlace();
+    await fireEvent.click(screen.getByTestId('place-compare'));
+    const confirm = await screen.findByTestId('place-confirm');
+    const fail = failTheNextReadLater();
+    await fireEvent.click(confirm);
+    await screen.findByTestId('designer-place-done');
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+
+    expect(screen.queryByTestId('designer-place-done')).toBeNull();
+    expect(screen.getByTestId('designer-placed')).toHaveTextContent('Placed on this machine');
+    fail();
+    await tick();
+    expect(screen.queryByText(unreadUnits)).toBeNull();
+  });
+
+  it('stands on the second project where the first read was left for it and it failed', async () => {
+    holdTheFirstRead();
+    const { rerender } = render(ProcessDesigner, { props: { projectId: 'api-sheriff' } });
+    await tick();
+    const fail = failTheNextReadLater();
+    await rerender({ projectId: 'pm-mcp-clients', unitId: epic.name });
+
+    fail();
+
+    await screen.findByText(unreadUnits);
+    await waitFor(() => expect(addressOf('project')).toBe('pm-mcp-clients'));
+    // A reload shall still open what was asked for: no text stands in its place.
+    expect(addressOf('unit')).toBe(epic.name);
+  });
+
+  it('names the text on screen in the address where the unit asked for could not be read', async () => {
+    const read = vi
+      .spyOn(apiClient, 'getWorkflows')
+      .mockRejectedValueOnce(new ClientError('timeout'));
+    const { rerender } = render(ProcessDesigner, { props: { projectId: 'api-sheriff' } });
+    await screen.findByText(unreadUnits);
+    await openPasted(finalizeText.replace('phase-6-finalize', 'pasted-unit'));
+    const fail = failTheNextReadLater();
+    await rerender({ projectId: 'api-sheriff', unitId: epic.name });
+    window.history.replaceState({}, '', `/designer?project=api-sheriff&unit=${epic.name}`);
+    const calls = read.mock.calls.length;
+    await fireEvent.click(await screen.findByRole('button', { name: 'Discard the draft' }));
+    await waitFor(() => expect(read).toHaveBeenCalledTimes(calls + 1));
+
+    fail();
+
+    await screen.findByText(unreadUnits);
+    await waitFor(() => expect(addressOf('unit')).toBe('pasted-unit'));
+    expect(addressOf('project')).toBe('api-sheriff');
+  });
+
+  it('keeps the question about the draft open when the first read ends under it', async () => {
+    const answer = holdTheFirstRead();
+    const { rerender } = render(ProcessDesigner, { props: { projectId: 'api-sheriff' } });
+    await tick();
+    await openPasted(finalizeText.replace('phase-6-finalize', 'pasted-unit'));
+    await rerender({ projectId: 'pm-mcp-clients' });
+    const discard = await screen.findByRole('button', { name: 'Discard the draft' });
+    window.history.replaceState({}, '', '/designer?project=pm-mcp-clients');
+
+    answer(units);
+
+    await screen.findByTestId('unit-group-recipe');
+    await tick();
+    expect(discard).toBeInTheDocument();
+    expect(addressOf('project')).toBe('pm-mcp-clients');
+  });
+
+  it('says that the units are not read where the refresh after a placing replaced the first read and failed', async () => {
+    holdTheFirstRead();
+    render(ProcessDesigner, { props: { projectId: 'api-sheriff' } });
+    await tick();
+    await openPasted(finalizeText.replace('finalize.archive-plan', 'finalize.done'));
+    await openPlace();
+    await fireEvent.click(screen.getByTestId('place-compare'));
+    const confirm = await screen.findByTestId('place-confirm');
+    const fail = failTheNextReadLater();
+    await fireEvent.click(confirm);
+    await screen.findByTestId('designer-place-done');
+    const list = screen.getByTestId('units-list');
+    expect(within(list).getByTestId('skeleton')).toBeInTheDocument();
+    expect(screen.queryByText(unreadUnits)).toBeNull();
+
+    fail();
+
+    expect(await screen.findByText(unreadUnits)).toBeInTheDocument();
   });
 
   it('goes back to the scope it followed a placing into, also where the first read had failed', async () => {
@@ -1563,8 +1718,10 @@ describe('ProcessDesigner: the first change of a text (WC-038, WC-196)', () => {
     await chooseTarget(/machine/i);
     await fireEvent.click(screen.getByTestId('place-compare'));
     await fireEvent.click(await screen.findByTestId('place-confirm'));
+    await screen.findByTestId('designer-place-done');
+    await waitFor(() => expect(screen.getByTestId('unit-menu-phase-6-finalize')).toBeVisible());
     const select = screen.getByTestId('project-select') as HTMLSelectElement;
-    await waitFor(() => expect(select.value).toBe(''));
+    expect(select.value).toBe('');
 
     holdTheFirstRead();
     await rerender({ projectId: 'pm-mcp-clients' });
