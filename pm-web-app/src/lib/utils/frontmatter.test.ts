@@ -163,6 +163,26 @@ describe('frontmatter', () => {
     expect(touched).toContain('modified: 2026-10-21\n  # set by hand\n');
   });
 
+  it('takes no indented line for a field, also where it begins like one (WC-047)', () => {
+    const described = unit
+      .replace(
+        'description: Settles the plan.',
+        'description: Settles the plan.\n  release: see the wiki',
+      )
+      .replace('  The execute phase ended.', '  signature: is checked here');
+
+    const touched = touchFrontmatter(described, '2026-10-21', '0.10.0');
+
+    expect(touched).toBe(
+      described
+        .replace('modified: 2026-10-14', 'modified: 2026-10-21')
+        .replace('release: 0.9.0', 'release: 0.10.0')
+        .replace('signature: sha256:abc\n', ''),
+    );
+    const before = described.indexOf('2026-10-14');
+    expect(touched.slice(caretAfterStamp(described, touched, before))).toMatch(/^2026-10-21\n/);
+  });
+
   describe('where the caret stands after the stamp (WC-038)', () => {
     const stamped = touchFrontmatter(unit, '2026-10-21', '0.10.0');
     /** Maps the caret before a mark of the text and returns what follows it after the stamp. */

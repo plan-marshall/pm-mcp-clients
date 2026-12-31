@@ -600,6 +600,15 @@ describe('ProcessDesigner: placing names its target and its effect (WR2-249, WR2
     expect(failed).toHaveTextContent('The unit is not in force.');
     expect(screen.queryByTestId('designer-place-done')).toBeNull();
     expect(screen.getByTestId('workflow-text')).toHaveValue(draft);
+    // The draft survives a reload, and the retry places the same text again.
+    expect(localStorage.getItem('pm_designer_draft')).toContain('finalize.done');
+    await fireEvent.click(
+      within(screen.getByTestId('place-dialog')).getByRole('button', { name: 'Try again' }),
+    );
+    await waitFor(() => expect(apiClient.placeWorkflowUnit).toHaveBeenCalledTimes(2));
+    expect(vi.mocked(apiClient.placeWorkflowUnit).mock.calls[1]).toEqual(
+      vi.mocked(apiClient.placeWorkflowUnit).mock.calls[0],
+    );
   });
 
   it('says under a project that it writes the team’s file, and which copy is in force at the chosen target now', async () => {
@@ -1351,6 +1360,103 @@ async function typeBefore(typed: string, before: string): Promise<HTMLTextAreaEl
 
 describe('ProcessDesigner: the first change of a text (WC-038, WC-196)', () => {
   const signedText = finalizeText.replace('---\nstate', 'signature: sha256:abc\n---\nstate');
+
+  /** Opens a text through the paste of the intake. */
+  async function openPasted(content: string): Promise<void> {
+    await fireEvent.click(screen.getByRole('radio', { name: 'Paste text' }));
+    await fireEvent.input(screen.getByTestId('designer-paste'), { target: { value: content } });
+    await fireEvent.click(screen.getByTestId('designer-paste-open'));
+  }
+
+  it('inserts a block where the caret stands in a file with Windows line ends', async () => {
+    vi.spyOn(apiClient, 'getWorkflowCatalogue').mockResolvedValue({
+      scope: 'machine',
+      runtime_version: '0.9.0',
+      digest: 'sha256:cat',
+      blocks: [
+        {
+          kind: 'keyword',
+          name: 'state',
+          summary: 'A state.',
+          template: 'state new\n',
+          parameters: [],
+          constraints: [],
+          outcomes: [],
+          used_in: [],
+          compiled_only: false,
+        },
+      ],
+    });
+    render(ProcessDesigner);
+    await opened();
+    await fireEvent.click(screen.getByRole('radio', { name: 'Upload a file' }));
+    const uploaded = finalizeText.replace('phase-6-finalize', 'uploaded-unit');
+    const input = screen.getByTestId('designer-file-input');
+    Object.defineProperty(input, 'files', {
+      value: [new File([uploaded.replaceAll('\n', '\r\n')], 'unit.pmwf', { type: 'text/plain' })],
+    });
+    await fireEvent.change(input);
+    const editor = screen.getByTestId('workflow-text') as HTMLTextAreaElement;
+    await waitFor(() => expect(editor).toHaveValue(uploaded));
+    const at = editor.value.indexOf('state finalize.review');
+    editor.setSelectionRange(at, at);
+
+    await fireEvent.click(screen.getByTestId('block-insert-state'));
+
+    expect(editor.value).toContain('---\nstate new\nstate finalize.review');
+  });
+
+  it('writes the remembered author when the first change is made in the panel', async () => {
+    localStorage.setItem('pm_designer_author', 'Ada Lovelace');
+    const delivered = finalizeText.replace(
+      'type: subworkflow',
+      'type: subworkflow\nauthor: plan-marshall',
+    );
+    vi.spyOn(apiClient, 'getWorkflows').mockResolvedValue([
+      { ...units[0], levels: [{ ...units[0].levels[0], text: delivered }] },
+    ]);
+    render(ProcessDesigner);
+    const editor = screen.getByTestId('workflow-text') as HTMLTextAreaElement;
+    await waitFor(() => expect(editor).toHaveValue(delivered));
+
+    await fireEvent.input(screen.getByTestId('frontmatter-description'), {
+      target: { value: 'Ends the plan.' },
+    });
+
+    expect(editor.value).toContain('description: Ends the plan.');
+    expect(editor.value).toContain('author: Ada Lovelace');
+  });
+
+  it('keeps the release of a text while the runtime has not named its own', async () => {
+    vi.spyOn(apiClient, 'getWorkflowCatalogue').mockRejectedValue(new ClientError('timeout'));
+    render(ProcessDesigner);
+    await screen.findByText('The workflow units could not be loaded.');
+    await openPasted(finalizeText.replace('---\nstate', 'release: 0.7.0\n---\nstate'));
+
+    const editor = await typeBefore('X', 'finalize.archive-plan');
+
+    expect(editor.value).toContain('release: 0.7.0');
+  });
+
+  it('lists the units and projects of a first read that ended after a text was pasted', async () => {
+    let answer: (value: WorkflowUnit[]) => void = () => {};
+    vi.spyOn(apiClient, 'getWorkflows').mockReturnValue(
+      new Promise<WorkflowUnit[]>((resolve) => {
+        answer = resolve;
+      }),
+    );
+    render(ProcessDesigner);
+    await tick();
+    const pasted = finalizeText.replace('phase-6-finalize', 'pasted-unit');
+    await openPasted(pasted);
+
+    answer(units);
+
+    const list = screen.getByTestId('units-list');
+    await waitFor(() => expect(list).toHaveTextContent('phase-6-finalize'));
+    expect(screen.getAllByRole('option', { name: 'API-Sheriff' }).length).toBeGreaterThan(0);
+    expect(screen.getByTestId('workflow-text')).toHaveValue(pasted);
+  });
 
   it('keeps the caret behind the first typed character when the stamp changes the lines above it', async () => {
     render(ProcessDesigner);

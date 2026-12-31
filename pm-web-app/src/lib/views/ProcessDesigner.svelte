@@ -71,6 +71,7 @@
     parseUnit,
     touchFrontmatter,
     unitNameOf,
+    withEditorLineEnds,
     type FrontmatterFields,
   } from '../utils/frontmatter';
 
@@ -999,18 +1000,25 @@
     const textAtStart = text;
     const previousUnits = units;
     const previousCatalogue = catalogue;
-    const previousProjects = projects;
     const previousSelectedBlock = selectedBlock;
     loadsRunning += 1;
     try {
       const current = await fetchAllData(requestedProject, generation);
       if (!current) return false;
       if (editorSession !== editorSessionAtStart || text !== textAtStart) {
-        // An edit arrived while the scope was loading: keep the edited draft and the scope it
-        // belongs to, and let the caller roll the requested scope back.
+        // A text opened while the first scope was read belongs to that scope: its units stand
+        // beside it, and nothing replaces the text.
+        if (!scopeCommitted) {
+          loadedProjectId = requestedProject;
+          appliedRouteProjectId = requestedProject;
+          scopeCommitted = true;
+          return true;
+        }
+        // An edit arrived while another scope was loading: keep the edited draft and the scope it
+        // belongs to, and let the caller roll the requested scope back. The enrolled projects
+        // belong to no scope, so those just read stay.
         units = previousUnits;
         catalogue = previousCatalogue;
-        projects = previousProjects;
         selectedBlock = previousSelectedBlock;
         return false;
       }
@@ -1023,7 +1031,7 @@
         editorSession += 1;
         unitName = draft.unitName;
         unitKind = draft.unitKind;
-        text = draft.text;
+        text = withEditorLineEnds(draft.text);
         digest = null;
         result = null;
         resultProject = null;
@@ -1147,7 +1155,7 @@
     chosenFileName = '';
     unitName = unit.name;
     unitKind = unit.frontmatter?.type || 'subworkflow';
-    text = level?.text ?? '';
+    text = withEditorLineEnds(level?.text ?? '');
     digest = level?.digest ?? null;
     result = null;
     resultProject = null;
@@ -1191,7 +1199,7 @@
     chosenFileName = '';
     unitName = unit.name;
     unitKind = unit.frontmatter?.type || 'subworkflow';
-    text = defaultLevel.text;
+    text = withEditorLineEnds(defaultLevel.text);
     digest = null;
     result = null;
     resultProject = null;
@@ -1324,7 +1332,7 @@
     text = touchFrontmatter(
       text,
       new Date().toISOString().slice(0, 10),
-      catalogue?.runtime_version ?? '',
+      catalogue?.runtime_version ?? parsed.fields.release,
     );
     if (savedAuthor) {
       text = editFrontmatter(text, (fields) => {
@@ -1428,19 +1436,9 @@
    * @param create whether the panel is adding a frontmatter
    */
   function applyFrontmatterEdit(edit: (fields: FrontmatterFields) => void): void {
-    // The first change stamps the date and the release, and drops the signature; the operator's
-    // own edit is applied after the stamp, so a first edit of the date or the release stands.
-    if (!touched) {
-      touched = true;
-      const modified = new Date().toISOString().slice(0, 10);
-      const signature = parseUnit(text).fields.signature;
-      text = editFrontmatter(text, (fields) => {
-        fields.modified = modified;
-        fields.release = catalogue?.runtime_version ?? fields.release;
-        fields.signature = '';
-      });
-      if (signature) signatureDropped = true;
-    }
+    // The operator's own edit is applied after the stamp, so a first edit of the date, the release
+    // or the author stands.
+    stampFirstChange();
     text = editFrontmatter(text, edit, true);
     afterEdit();
   }
@@ -1545,8 +1543,8 @@
     placeMessage = '';
     placeStage = 'idle';
     unitName = name;
-    unitKind = parseUnit(content).fields.type || 'subworkflow';
-    text = content;
+    unitKind = parseUnit(withEditorLineEnds(content)).fields.type || 'subworkflow';
+    text = withEditorLineEnds(content);
     digest = null;
     result = null;
     resultProject = null;

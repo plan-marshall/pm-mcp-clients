@@ -74,6 +74,15 @@ export function emptyFrontmatter(): FrontmatterFields {
   };
 }
 
+/**
+ * @param text a text from a file, a paste, a stored draft or the runtime
+ * @returns the text with the line ends the editor counts with, so a place in it is the same place in
+ *   the text
+ */
+export function withEditorLineEnds(text: string): string {
+  return text.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
+}
+
 /** @param text the unit's text @returns the unit name from its header, or null */
 export function unitNameOf(text: string): string | null {
   const header = text.split('\n', 1)[0] ?? '';
@@ -258,13 +267,11 @@ export function serialiseUnit(unit: ParsedUnit): string {
 /**
  * @param block lines of the frontmatter
  * @param key a field's wire key
- * @returns the index of the field's line, or -1 where the block has none
+ * @returns the index of the field's line, or -1 where the block has none; an indented line belongs to
+ *   the line above it and is no field, whatever it begins with
  */
 function scalarLine(block: string[], key: string): number {
-  return block.findIndex((line) => {
-    const colon = line.indexOf(':');
-    return colon > 0 && line.slice(0, colon).trim() === key;
-  });
+  return block.findIndex((line) => scalarKey(line) === key);
 }
 
 /**
@@ -357,7 +364,8 @@ function writeFields(block: string[], fields: FrontmatterFields, before: Frontma
 /**
  * Applies an edit to a unit's frontmatter and returns the new text.
  *
- * Only the lines of the fields the edit changed are rewritten; a comment, an unknown field, or a
+ * Only the lines of the fields the edit changed are rewritten, and a required field without a line
+ * gets one; a comment, an unknown field, or a
  * description the panel does not model stays in place.
  *
  * @param text the unit's text
