@@ -77,7 +77,7 @@ The title of the consent kind `check_updates` is `common.consent.kind.check_upda
 [#texts-figures-upgrade]
 === Work figures, the upgrade's checks, and the reload
 
-The keys `system.work.link.*`, `system.upgrade.available_title`, `system.upgrade.available_summary`, `system.upgrade.consent`, `system.upgrade.check.*`, `system.upgrade.withdraw_failed`, `system.upgrade.dismiss`, and `system.upgrade.reload.unsent`.
+The keys `system.work.link.*`, `system.work.together`, `system.work.projects_choice`, `system.jobs.count`, `system.jobs.lock`, `system.view.reading`, `system.figure.as_of`, `system.cleanup.line_kept`, `system.cleanup.open`, `system.confirm.workers_busy`, `system.confirm.drain_explain_restart`, `system.upgrade.summary`, `system.upgrade.step_open`, `system.upgrade.consent`, `system.upgrade.check.*`, `system.upgrade.withdraw_failed`, `system.upgrade.dismiss`, and `system.upgrade.reload.unsent`.
 
 The texts are in the packs
 link:../../../pm-api/src/main/resources/messages/system.en.properties[`system.en.properties`] and

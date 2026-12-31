@@ -1185,7 +1185,7 @@ class ConfigCommandTest {
                             body != null ? String.valueOf(body.get("value")) : "{}");
         assertAll(
                             () -> assertEquals(0, code, out.toString()),
-                            () -> assertTrue(out.toString().contains("Durations recorded"), out.toString()),
+                            () -> assertTrue(TestText.plain(out.toString()).contains("\u2713 Durations recorded"), out.toString()),
                             () -> assertEquals(60, recorded.plansAfterDays()),
                             () -> assertEquals(30, recorded.epicsAfterDays()),
                             () -> assertEquals(3, recorded.remindAfterDays()));
@@ -1216,7 +1216,9 @@ class ConfigCommandTest {
                             () -> assertEquals(0, code, out.toString()),
                             () -> assertTrue(target.get().contains("/project/cleanup.plans_after_days"),
                                                 target.get()),
-                            () -> assertTrue(written.get().contains("\"value\":60"), written.get()));
+                            () -> assertTrue(written.get().contains("\"value\":60"), written.get()),
+                            () -> assertTrue(TestText.plain(out.toString()).contains("\u2713 Durations recorded: Archived plans after 60 days."),
+                                                out.toString()));
     }
 
     @Test
@@ -1268,7 +1270,7 @@ class ConfigCommandTest {
                             () -> assertEquals(0, code, text),
                             () -> assertTrue(text.contains("Changed meanwhile: it is now 30. Yours was not applied."), text),
                             () -> assertFalse(text.contains("HTTP 409"), text),
-                            () -> assertTrue(text.contains("Durations recorded: Archived plans after 60 days."), text),
+                            () -> assertTrue(TestText.plain(text).contains("\u2713 Durations recorded: Archived plans after 60 days."), text),
                             () -> assertEquals(2, bodies.size(), bodies.toString()));
     }
 
@@ -1367,7 +1369,7 @@ class ConfigCommandTest {
         assertAll(
                             () -> assertEquals(0, code, err.toString()),
                             () -> assertTrue(out.toString().contains("At least 7 days, or never."), out.toString()),
-                            () -> assertTrue(out.toString().contains("Durations recorded: Archived plans after 60 days."),
+                            () -> assertTrue(TestText.plain(out.toString()).contains("\u2713 Durations recorded: Archived plans after 60 days."),
                                                 out.toString()));
     }
 
@@ -1483,7 +1485,7 @@ class ConfigCommandTest {
         assertAll(
                             () -> assertEquals(0, code, err.toString()),
                             () -> assertEquals(60, recorded.plansAfterDays()),
-                            () -> assertTrue(out.toString().contains("Durations recorded: Archived plans after 60 days."),
+                            () -> assertTrue(TestText.plain(out.toString()).contains("\u2713 Durations recorded: Archived plans after 60 days."),
                                                 out.toString()));
     }
 

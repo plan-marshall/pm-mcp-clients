@@ -201,7 +201,7 @@ class UsageLineTest {
 
             int code = execute(args.toArray(String[]::new));
 
-            assertUsage(code, "\u2717 --release takes the items to give back, or --all alone:"
+            assertUsage(code, "\u2717 --release takes the items to let go, or --all alone:"
                                 + " pm-operator cleanup --release <item>... or pm-operator cleanup --release --all.");
         }
 
@@ -432,7 +432,7 @@ class UsageLineTest {
         @ParameterizedTest(name = "{0}")
         @CsvSource(delimiter = '|', textBlock = """
                             cleanup --project . --delete --remind        | Give one of --delete, --remind, --ignore, --kept or --release.
-                            cleanup --project ? --all                    | --release takes the items to give back, or --all alone:
+                            cleanup --project ? --all                    | --release takes the items to let go, or --all alone:
                             config cleanup --project . --reports 60      | --reports is the machine's only
                             config cleanup --project ? --plans %s        | --plans needs a number of days
                             config roles --plan ? --defaults             | --plan cannot be combined with the other options of this verb.

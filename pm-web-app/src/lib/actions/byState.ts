@@ -624,7 +624,8 @@ export const RUNTIME_ACTS: Record<string, ActSpec[]> = {
       id: 'upgrade',
       labelKey: 'system.action.upgrade',
       advisoryKey: 'system.action.upgrade.title',
-      ...DESTRUCTIVE,
+      // An upgrade deletes nothing: it is the act of this state, not a destructive one.
+      ...PRIMARY,
     },
     {
       id: 'stop',

@@ -28,12 +28,14 @@ body      pm-mcp-clients
               • fix-relay   ended: merged (#214)    17 d ago  [Show the details] [⋯ Report actions]
               • docs-typo   ended: no change        17 d ago  [Show the details] [⋯ Report actions]
           This machine
-            • machine       Cleanup is due: 12 candidates from 3 projects
+            • machine       12 plans · 2 epics · 40 logs can be deleted
 ──────────────────────────────────────────────────────────────────────────
           [Show 12 older]
 ----
 
-* The subject is the report's own text from the catalogue with its parameters; the relative time is the only figure the client adds, and `--font-mono` is used only for the identifiers of the path.
+* The subject is the report's own text from the catalogue with its parameters; the relative time is the only figure the client adds, and `--font-mono` is used only for the identifiers of the path. The row of a plan or an epic that ended leads its subject with the name (link:../shared/reports.adoc#fields[Reports, What a Report Shows]).
+* The head is one line: the count is joined to the title by a middle dot and wraps with it, and _Mark all shown read_ stands at its end only while a report is unread. The filter's hint is the short one beside an opened report and below 640 px of the page's own width (link:../shared/reports.adoc#list[Reports, The List]).
+* The path below the subject is a paragraph of running text. The state, the time and the row menu do not wrap among themselves; _Show the text_ and _Show the details_ are small secondary buttons that start at the left, where the body starts.
 * An unread row leads with a dot and sets its subject in the semibold weight; a row read by opening its detail stays beside the detail until the detail closes, without the dot and in the normal weight, and names its state _read_ in words.
 * The row menu stands at the end of the row: an icon-only `⋯` (link:components.adoc#icon-button[Components, IconButton]), its accessible name _Report actions_ carrying the row's subject. It holds _Mark read_ for that one report; _Show the details_ opens the detail and marks the report read; _Mark all shown read_ acts on the list as shown.
 * A report of the machine (`system.*`) stands in the group _This machine_ of its own, whatever project the wire also names (link:../shared/reports.adoc#list[Reports, The List]).
@@ -55,7 +57,7 @@ body      Runtime   pm-mcpd 0.9.1 · build 2026-10-02 (a1b2c3d)   0.10.0 availab
                     listeners socket · loopback 127.0.0.1:7420 · network on
 ──────────────────────────────────────────────────────────────────────────
           Work      3 running · 1 waiting for you · 1 held · 2 paused
-                    [All] [Per project]
+                    [Together] [Per project]
 ──────────────────────────────────────────────────────────────────────────
           Workers   5 · 3 busy · 2 idle
           Jobs      build 1 of 2 slots · 1 queued · locks 3 held
@@ -66,7 +68,7 @@ body      Runtime   pm-mcpd 0.9.1 · build 2026-10-02 (a1b2c3d)   0.10.0 availab
 ----
 
 * The three acts are buttons in the context tier, not in the body; each opens its confirmation as a dialogue over the view. A figure that leads to what it counts is a link; a figure that is not measured says so and never shows a zero.
-* Grouping and window switches are each a `SegmentedControl` of the part they belong to (link:components.adoc#segmented-control[Components, SegmentedControl]: a radio group, the chosen option on `--color-brand-subtle`, never a solid brand fill), not a global filter.
+* Grouping and window switches are each a `SegmentedControl` (link:components.adoc#segmented-control[Components, SegmentedControl]: a radio group, the chosen option on `--color-brand-subtle`, never a solid brand fill), not a global filter: _Per model_ or _Per role_ stands in the card of the models, _Together_ or _Per project_ and the window stand in the head of the page beside the act that reads the figures again.
 * The stopped state is no part of this view: the frame shows one page in place of whichever view was open (link:../shared/system.adoc#stopped[System, Stopped, and Starting Again]).
 * Width: the dashboard template (at most `1440px`, link:view-density-and-filtering.adoc#templates[Page Templates]); the parts stack in the same order on the tablet and the phone, and a figure's unit stays with its number.
 
@@ -88,10 +90,11 @@ body      Summary   12 plans · 2 epics · 40 logs · 1.9 GB        [Check all]
                     [ ] Logs of ended work  14 days     0.1 GB
                     Unchecked items are kept for good.
 ──────────────────────────────────────────────────────────────────────────
-                                       [Ask me again in 3 days] [Ignore] [⋯]
+          [Delete 12 plans · 2 epics · 40 logs…] [Ask me again in 3 days] [Ignore]
 ----
 
 * The summary and the details are two cards; each item is a checkbox with its kind, its duration, and its size. An unchecked item is kept for good and the line says so.
-* _Delete…_ is an entry of the overflow menu `⋯`, in the danger text colour, never a visible danger button (link:components.adoc#hierarchy[Components, Hierarchy]); it opens the confirmation as a dialogue over the view, whose confirming button is the one filled danger control; the confirmation repeats what is freed and what stays (branches, pull requests, the remote, the checkout, the epic's ledger). _Back_ leaves everything as it is.
-* The items kept for good are a separate list below the details, with their release actions. The technical residue is a read-only figure, never an item.
-* Width: `1000px` on the desktop; the checklist becomes a list of labelled rows on the phone, and the acts stack at the foot of the body.
+* _Delete…_ stands on the page beside the other two acts as a plain button, never a primary and never a danger one (the operator's decision of 2026-12-27; link:components.adoc#hierarchy[Components, Hierarchy]); it opens the confirmation as a dialogue over the view, whose confirming button is the one filled danger control; the confirmation repeats what is freed and what stays (branches, pull requests, the remote, the checkout, the epic's ledger). _Back_ leaves everything as it is.
+* The items kept for good are the tab _Kept for good_ in the page's head, with the acts that let them go (open, WC-148, a later part: a separate list below the details). The technical residue is a read-only figure, never an item.
+* An opened plan or epic is a column beside the job where the page is wide enough, and stands below it otherwise; the acts stay in the job's column.
+* Width: the dashboard template (at most `1440px`, link:view-density-and-filtering.adoc#templates[Page Templates]); the checklist becomes a list of labelled rows on the phone, and the acts stack at the foot of the body.
