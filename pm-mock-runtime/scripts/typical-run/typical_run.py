@@ -42,8 +42,8 @@ STATES = {
     "ended.merged": "Ended after ten rounds of the landing, merged",
     HANDED_BACK: "Ended: a check stays red on the merged state and the operator took the change over",
     UNMEASURED: "The merged plan and a small one, without a record of what they waited for outside",
-    "time.unmeasured-running": "The eighth round waits for its checks, those before it have no record; "
-                               "the epic's first plan was deleted",
+    "time.unmeasured-running": "The eighth round waits for its checks and no writer records that wait: no wait "
+                               "names it, the state says unmeasured; the epic's first plan was deleted",
 }
 ENDS = frozenset(("ended.merged", HANDED_BACK, UNMEASURED))
 # What a cleanup deleted before a state, and when.

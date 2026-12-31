@@ -20,6 +20,7 @@ interface SentenceCase extends StateSentence {
   phase_state: string | null;
   wait: RowWait | null;
   decision_known: boolean;
+  unmeasured?: boolean;
 }
 
 const table = JSON.parse(fs.readFileSync(CASES_FILE, 'utf-8')) as {
@@ -40,7 +41,7 @@ describe('the sentence of a plan state', () => {
   });
 
   it.each(cases)('$name', (entry) => {
-    expect(stateSentenceOf(entry.phase_state, entry.wait, entry.decision_known)).toEqual({
+    expect(stateSentenceOf(entry.phase_state, entry.wait, entry.decision_known, entry.unmeasured)).toEqual({
       key: entry.key,
       pausing: entry.pausing,
       also_paused: entry.also_paused,

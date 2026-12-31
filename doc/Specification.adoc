@@ -18,7 +18,7 @@ shared specifications (the
 link:../../plan-marshall-documentation/doc/specification/module-structure.adoc[Module Structure Specification] among
 them) and the archetypes that span every specification
 (link:../../plan-marshall-documentation/doc/implementation-watch/cross-cutting.adoc[`cross-cutting.adoc`]). The
-specifications the daemon implements stay in `plan-marshall-documentation` until they move into `plan-marshall-mcp`. The watch items of the specifications here are
+specifications the daemon implements live in `plan-marshall-documentation`. The watch items of the specifications here are
 collected in the link:ImplementationWatch.adoc[Implementation Watch of `pm-mcp-clients`]; what each implemented
 requirement is implemented by, verified by and documented in is recorded in link:Traceability.adoc[Traceability]. How
 the specification relates to the design of the two clients is ADR
@@ -39,10 +39,9 @@ The links between the documents of this tree are relative; a link into `plan-mar
 Four families are split across two repositories at a heading, and each holds a family index here that lists the parts
 of this repository alone: `cli-and-security`, `runtime-model`, `harness-integration` and `job-runtime`. A section lives
 in the repository whose code implements it; a section both repositories implement, with no heading between the two
-halves, stays where it is and is named as shared (ADR link:adr/001-specifications-of-the-clients.adoc[001]). For
-`cli-and-security` and `runtime-model`, a family's `Overview`, `Traceability`, `Status` and the daemon's `Modules` rows
-stay with the family index of `plan-marshall-documentation` until the daemon's parts move into `plan-marshall-mcp`; for
-`job-runtime` they stay with the family index of `pm-mcp-core`; `harness-integration` keeps only its `Bundle Content
+halves, stays where it is and is named as shared (ADR link:adr/001-specifications-of-the-clients.adoc[001]). For `cli-and-security` and `runtime-model`, a family's `Overview`, `Traceability`, `Status` and the daemon's `Modules` rows
+are in the family index of `plan-marshall-documentation`; for
+`job-runtime` they are in the family index of `pm-mcp-core`; `harness-integration` keeps only its `Bundle Content
 per Harness` section with the model-facing content there, so its index here carries the family's `Overview`,
 `Traceability` and `Status`.
 

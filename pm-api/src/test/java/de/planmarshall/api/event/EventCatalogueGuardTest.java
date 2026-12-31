@@ -155,7 +155,7 @@ class EventCatalogueGuardTest {
         row("scope.started", "R E", "kind", "id", "project_id", "epic_id", "title");
         row("scope.ended", "R E", "kind", "id", "outcome", "terminal_reason", "reason");
         row("phase.changed", "R P E", "plan_id", "phase", "phase_entered_at");
-        row("plan.wait_changed", "R P E", "plan_id", "state_entered_at", "wait");
+        row("plan.wait_changed", "R P E", "plan_id", "state_entered_at", "wait", "unmeasured");
         row("activity.changed", "R P E", "plan_id", "activity", "point");
         row("plan.revision_queued", "R P E", "plan_id", "queued_revision");
         row("needs_operator.changed", "R P E W", "kind", "id", "needs_operator");
@@ -241,7 +241,7 @@ class EventCatalogueGuardTest {
                     () -> new PhaseChangedEvent("plan-1", "execute", AT).toMap()),
             exact(PlanWaitChangedEvent.class, EventName.PLAN_WAIT_CHANGED,
                     () -> new PlanWaitChangedEvent("plan-1", AT,
-                            Map.of("group", "operator", "reason", "decision", "since", AT.toString())).toMap()),
+                            Map.of("group", "operator", "reason", "decision", "since", AT.toString()), true).toMap()),
             exact(ActivityChangedEvent.class, EventName.ACTIVITY_CHANGED,
                     () -> new ActivityChangedEvent("plan-1", "pausing", "task").toMap()),
             subset(PlanRevisionQueuedEvent.class, EventName.PLAN_REVISION_QUEUED,

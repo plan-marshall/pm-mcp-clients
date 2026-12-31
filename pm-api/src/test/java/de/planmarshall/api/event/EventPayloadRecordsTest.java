@@ -117,7 +117,8 @@ class EventPayloadRecordsTest {
                         instant().toString()),
                         (Codec) map -> PhaseChangedEvent.fromJson(PhaseChangedEvent.fromMap(map).toJson()).toMap()),
                 Arguments.of("plan.wait_changed", payload("plan_id", text(), "state_entered_at", instant().toString(),
-                        "wait", Map.of("group", "operator", "reason", "decision", "since", instant().toString())),
+                        "wait", Map.of("group", "operator", "reason", "decision", "since", instant().toString()),
+                        "unmeasured", true),
                         (Codec) map -> PlanWaitChangedEvent.fromJson(PlanWaitChangedEvent.fromMap(map).toJson()).toMap()),
                 Arguments.of("activity.changed", payload("plan_id", text(), "activity", "pausing", "point", "task"),
                         (Codec) map -> ActivityChangedEvent.fromJson(ActivityChangedEvent.fromMap(map).toJson()).toMap()),
@@ -292,6 +293,8 @@ class EventPayloadRecordsTest {
                             "job_id", "j", "counts", Map.of("plans", "two"), "freed_bytes", 1L)),
                     () -> assertUnreadable(PlanWaitChangedEvent::fromMap, payload(
                             "plan_id", "p", "state_entered_at", "2026-03-01T08:30:00Z", "wait", "none")),
+                    () -> assertUnreadable(PlanWaitChangedEvent::fromMap, payload(
+                            "plan_id", "p", "state_entered_at", "2026-03-01T08:30:00Z", "unmeasured", "yes")),
                     () -> assertUnreadable(ProjectChangedEvent::fromMap, payload(
                             "project_id", "p", "released", "yes")),
                     () -> assertUnreadable(ProjectChangedEvent::fromMap, payload(

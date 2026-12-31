@@ -23,8 +23,10 @@ import org.jspecify.annotations.Nullable;
  *
  * @param seconds the time, to the millisecond
  * @param reasons the wait reasons whose record is missing, as the runtime wrote them
+ * @param nodes   the {@code node_id} of every state whose unmeasured wait has no known reason ({@code nodes}); empty
+ *                where there is none, and without seconds per state
  */
-public record Unmeasured(Duration seconds, List<String> reasons) {
+public record Unmeasured(Duration seconds, List<String> reasons, List<String> nodes) {
 
     /** The sign of what was not measured. */
     public static final String SIGN = "?";
@@ -38,6 +40,7 @@ public record Unmeasured(Duration seconds, List<String> reasons) {
     private static final String TYPE = "Unmeasured";
     private static final String FIELD_SECONDS = "seconds";
     private static final String FIELD_REASONS = "reasons";
+    private static final String FIELD_NODES = "nodes";
 
     /**
      * @throws NullPointerException if a member is {@code null}
@@ -45,6 +48,7 @@ public record Unmeasured(Duration seconds, List<String> reasons) {
     public Unmeasured {
         Objects.requireNonNull(seconds, FIELD_SECONDS);
         reasons = List.copyOf(reasons);
+        nodes = List.copyOf(nodes);
     }
 
     /**
@@ -54,17 +58,21 @@ public record Unmeasured(Duration seconds, List<String> reasons) {
         var map = new LinkedHashMap<String, Object>();
         map.put(FIELD_SECONDS, TimeJson.write(seconds));
         map.put(FIELD_REASONS, reasons);
+        if (!nodes.isEmpty()) {
+            map.put(FIELD_NODES, nodes);
+        }
         return map;
     }
 
     /**
      * @param map the JSON object
      * @return the record
-     * @throws IOException if the time is missing or malformed, or a reason is no text
+     * @throws IOException if the time is missing or malformed, or a reason or a node is no text
      */
     public static Unmeasured fromMap(Map<String, Object> map) throws IOException {
         Objects.requireNonNull(map, "map");
-        return new Unmeasured(TimeJson.seconds(map, FIELD_SECONDS, TYPE), TimeJson.texts(map, FIELD_REASONS, TYPE));
+        return new Unmeasured(TimeJson.seconds(map, FIELD_SECONDS, TYPE), TimeJson.texts(map, FIELD_REASONS, TYPE),
+                TimeJson.texts(map, FIELD_NODES, TYPE));
     }
 
     /**
