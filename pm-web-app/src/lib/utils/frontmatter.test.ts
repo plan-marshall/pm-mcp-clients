@@ -195,6 +195,17 @@ describe('frontmatter', () => {
     expect(edited).toBe(described.replace('The execute phase ended.', 'It starts here.'));
   });
 
+  it('replaces a description with the lines behind a blank one', () => {
+    const text = 'workflow u version 1 format 1\n---\nname: U\nexit merged\n  A\n\n  B\nrelease: 1\n---\n';
+
+    const edited = editFrontmatter(text, (fields) => {
+      fields.exits[0]!.description = `${fields.exits[0]!.description}!`;
+    });
+
+    expect(edited.match(/^ {2}B/gm)).toHaveLength(1);
+    expect(edited).toContain('  B!');
+  });
+
   it('drops a signature with its second line, which would become an exit’s description', () => {
     const wrapped = unit
       .replace('exit merged\n', '')

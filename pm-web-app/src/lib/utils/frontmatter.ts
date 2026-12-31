@@ -328,9 +328,7 @@ function withoutInterfaceLines(block: string[]): { kept: string[]; first: number
       continue;
     }
     if (first < 0) first = kept.length;
-    index++;
-    while (index < block.length && isContinuation(block[index])) index++;
-    index--;
+    index += linesOf(block, index) - 1;
   }
   return { kept, first };
 }

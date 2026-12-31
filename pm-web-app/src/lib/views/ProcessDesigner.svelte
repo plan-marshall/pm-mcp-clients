@@ -1314,7 +1314,10 @@
    */
   async function adoptProject(next: string | null): Promise<void> {
     const token = ++projectAdoptionToken;
-    const previousProjectId = loadedProjectId;
+    const committed = scopeCommitted;
+    // Before a scope was read, the one that was asked for last is what the page stands on.
+    const previousProjectId = committed ? loadedProjectId : (projectId ?? null);
+    const session = editorSession;
     projectId = next;
     if (await loadAll()) {
       if (token !== projectAdoptionToken) return;
@@ -1322,10 +1325,12 @@
       return;
     }
     if (token !== projectAdoptionToken) return;
-    projectId = previousProjectId;
-    loadedProjectId = previousProjectId;
-    appliedRouteProjectId = previousProjectId;
-    replaceDesignerRoute(previousProjectId, appliedRouteUnitId, appliedRouteLevel, 'replace');
+    // A text opened meanwhile, with no scope read yet, was opened for the project asked for.
+    const stays = !committed && session !== editorSession;
+    projectId = stays ? next : previousProjectId;
+    if (committed) loadedProjectId = previousProjectId;
+    appliedRouteProjectId = projectId;
+    replaceDesignerRoute(projectId, appliedRouteUnitId, appliedRouteLevel, 'replace');
   }
 
   /**
@@ -2535,11 +2540,14 @@
         appliedRouteLevel = designerLevelOfWireLevel(openedLevel);
         replaceDesignerRoute(projectId, appliedRouteUnitId, appliedRouteLevel, 'replace');
       }
-      if (!otherScope && projectId === loadedProjectId) {
+      if (!otherScope && (!scopeCommitted || projectId === loadedProjectId)) {
         try {
           // Refresh the installed units of the scope still on screen, without superseding a
-          // scope adoption that may now be pending.
-          await fetchAll();
+          // scope adoption that may now be pending. Where its first read had failed, this is it.
+          if ((await fetchAll()) && !scopeCommitted) {
+            loadedProjectId = projectId;
+            scopeCommitted = true;
+          }
         } catch {
           // The placement already landed; a failed refresh leaves the placed text on screen.
         }

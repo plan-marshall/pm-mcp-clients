@@ -1501,6 +1501,57 @@ describe('ProcessDesigner: the first change of a text (WC-038, WC-196)', () => {
     expect(draft).toMatchObject({ projectId: 'api-sheriff', text: finalizeText });
   });
 
+  it('reads the units again after a removal, where the first read had failed before the placing', async () => {
+    vi.spyOn(apiClient, 'getWorkflows').mockRejectedValueOnce(new ClientError('timeout'));
+    render(ProcessDesigner);
+    await screen.findByText('The workflow units could not be loaded.');
+    await openPasted(finalizeText.replace('finalize.archive-plan', 'finalize.done'));
+    await openPlace();
+    await fireEvent.click(screen.getByTestId('place-compare'));
+    await fireEvent.click(await screen.findByTestId('place-confirm'));
+    await screen.findByTestId('designer-place-done');
+    await fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.getByTestId('unit-menu-phase-6-finalize')).toBeVisible());
+    const reads = vi.mocked(apiClient.getWorkflows).mock.calls.length;
+
+    await fireEvent.click(await screen.findByTestId('unit-menu-phase-6-finalize'));
+    await fireEvent.click(await screen.findByRole('menuitem', { name: /Remove/ }));
+    await fireEvent.click(await screen.findByTestId('confirm-dialog-confirm'));
+
+    await waitFor(() => expect(apiClient.removeWorkflowUnit).toHaveBeenCalled());
+    await waitFor(() => expect(apiClient.getWorkflows).toHaveBeenCalledTimes(reads + 1));
+  });
+
+  it.each([
+    ['the project shown before', false, 'api-sheriff'],
+    ['the project a text was pasted for', true, 'pm-mcp-clients'],
+  ])('stands on %s when no project could be read yet', async (_what, pasted, project) => {
+    const read = vi.spyOn(apiClient, 'getWorkflows').mockRejectedValueOnce(new ClientError('timeout'));
+    const { rerender } = render(ProcessDesigner, { props: { projectId: 'api-sheriff' } });
+    await screen.findByText('The workflow units could not be loaded.');
+    let fail: (error: Error) => void = () => {};
+    read.mockReturnValueOnce(
+      new Promise<WorkflowUnit[]>((_resolve, reject) => {
+        fail = reject;
+      }),
+    );
+    const calls = read.mock.calls.length;
+    await rerender({ projectId: 'pm-mcp-clients' });
+    await waitFor(() => expect(read).toHaveBeenCalledTimes(calls + 1));
+    if (pasted) await openPasted(finalizeText);
+
+    fail(new ClientError('timeout'));
+
+    await screen.findByText('The workflow units could not be loaded.');
+    if (!pasted) await openPasted(finalizeText);
+    await waitFor(() =>
+      expect(new URLSearchParams(window.location.search).get('project')).toBe(project),
+    );
+    await typeBefore('X', 'finalize.archive-plan');
+    const draft = JSON.parse(localStorage.getItem('pm_designer_draft') ?? '{}');
+    expect(draft.projectId).toBe(project);
+  });
+
   it('goes back to the scope it followed a placing into, also where the first read had failed', async () => {
     vi.spyOn(apiClient, 'getWorkflows').mockRejectedValueOnce(new ClientError('timeout'));
     const { rerender } = render(ProcessDesigner, { props: { projectId: 'api-sheriff' } });
