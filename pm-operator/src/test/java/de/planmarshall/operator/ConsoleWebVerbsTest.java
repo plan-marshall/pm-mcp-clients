@@ -321,7 +321,7 @@ class ConsoleWebVerbsTest {
 
             var url = first(PAIRING_URL, output);
             assertAll(
-                                () -> assertTrue(output.lines().noneMatch(row -> drawn(row)), "no row of a code: " + output),
+                                () -> assertTrue(output.lines().noneMatch(OnAPlainTerminal::drawn), "no row of a code: " + output),
                                 () -> assertEquals(2, ConsoleSession.count(TestText.unwrapped(output), "it is left out."),
                                                     "the line that names the window, once for each verb: " + output),
                                 () -> assertEquals(2, output.lines().filter(row -> row.strip().equals(url)).count(),

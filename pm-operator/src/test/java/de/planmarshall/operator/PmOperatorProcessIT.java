@@ -300,6 +300,8 @@ class PmOperatorProcessIT {
         var staged = StagedDaemon.stage(fixture.base().getParent());
         var environment = environment();
         environment.putAll(staged.environment());
+        // The line names the moment the status carries in the zone of the process: a fixed one here.
+        environment.put("TZ", "UTC");
         try (var process = operator(environment, "runtime", "start")) {
             var started = staged.awaitStart(WAIT);
             assertNotNull(started, "pm-mcpd was not started; stderr: " + process.stderr());
@@ -313,7 +315,7 @@ class PmOperatorProcessIT {
 
             assertEquals(0, process.awaitExit(WAIT), process.stderr());
             try {
-                assertEquals(STARTING + "\u2713 Runtime pm-mcpd 0.1 running.\n",
+                assertEquals(STARTING + "\u2713 Runtime pm-mcpd 0.1 running since 5 Oct, 10:00.\n",
                                     new String(process.stdout(), StandardCharsets.UTF_8));
                 assertEquals(started[0], started[1], "pm-mcpd leads its own process group (setsid)");
                 assertNotEquals(ProcessHandle.current().pid(), started[1]);

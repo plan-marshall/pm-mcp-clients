@@ -45,6 +45,7 @@ import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /**
@@ -187,8 +188,9 @@ class WebVerbsResultTest {
                                 () -> assertEquals(0, exit, err.toString()),
                                 () -> assertFalse(text.contains("##"), text),
                                 // 29 modules and the zone, two characters each, behind two blanks; 37 rows, the
-                                // three lines below them and the line of the prompt.
-                                () -> assertTrue(text.contains("- The QR code needs a window of 76 columns and 41 rows;"
+                                // lines below them, of which the note on the loopback address takes two rows
+                                // at 80 columns, and the line of the prompt.
+                                () -> assertTrue(text.contains("- The QR code needs a window of 76 columns and 42 rows;"
                                                     + " it is left out."), text),
                                 () -> assertTrue(text.contains("  " + pairingUrl()), text),
                                 () -> assertTrue(text.contains("  Code " + code + ", valid until 10:22"), text)
@@ -210,6 +212,21 @@ class WebVerbsResultTest {
                                 () -> assertTrue(text.contains("##"), text),
                                 () -> assertFalse(text.contains("left out"), text)
             );
+        }
+
+        @ParameterizedTest(name = "{0} rows")
+        @CsvSource({"23, false", "24, true"})
+        @DisplayName("a line below the code that takes two rows counts as two: the code is drawn where the screen"
+                            + " holds every row (R3-m2)")
+        void aLineBelowThatWrapsCountsItsRows(int rows, boolean fits) throws Exception {
+            servePairing();
+            extra.put("COLUMNS", "80");
+            extra.put("LINES", String.valueOf(rows));
+
+            run("", "web", "pair");
+
+            var text = TestText.plain(out.toString());
+            assertEquals(fits, text.lines().anyMatch(WebVerbsResultTest::drawn), text);
         }
 
         @Test
@@ -378,6 +395,7 @@ class WebVerbsResultTest {
 
         private String paired = "[]";
         private boolean enabled;
+        private boolean notOpen;
 
         @Test
         @DisplayName("asks before it opens a closed listener, and Enter opens nothing")
@@ -429,6 +447,23 @@ class WebVerbsResultTest {
         }
 
         @Test
+        @DisplayName("a listener the status names enabled but not open is opened, as a closed one is")
+        void aListenerThatIsNotOpenIsOpened() throws Exception {
+            paired = "[{\"label\":\"%s\",\"paired_by\":\"open\"}]".formatted(Generators.letterStrings(4, 9).next());
+            enabled = true;
+            notOpen = true;
+            serveOpen();
+
+            var exit = run("", "web", "open", "--yes");
+
+            assertAll(
+                                () -> assertEquals(0, exit, err.toString()),
+                                () -> assertTrue(requests().contains(PUT_WEB), "the listener is opened: " + requests()),
+                                () -> assertTrue(requests().contains(ISSUE), "a listener that was not open pairs: " + requests())
+            );
+        }
+
+        @Test
         @DisplayName("--yes answers the question")
         void yesAnswersTheQuestion() throws Exception {
             serveOpen();
@@ -462,7 +497,7 @@ class WebVerbsResultTest {
             server = fixture.start((request, response) -> {
                 if ("/api/v1/status".equals(request.target())) {
                     response.json(200, "{\"version\":\"0.1\",\"web\":{\"enabled\":%s,\"lan\":false,\"port\":%d,\"open\":%s}}"
-                                        .formatted(enabled, port, enabled));
+                                        .formatted(enabled, port, enabled && !notOpen));
                 } else if ("/api/v1/web/devices".equals(request.target())) {
                     response.json(200, paired);
                 } else if ("/api/v1/web/pairings".equals(request.target())) {

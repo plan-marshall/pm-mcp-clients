@@ -3,7 +3,7 @@
 epic: ui-improvements-3
 workstream: WS-06
 
-> Staged plan spec for `/land-spec`, cut on 2026-12-27 on the operator's word ("yes" to cutting and staging the web and terminal plans).
+> Staged plan spec for the runbook lane, cut on 2026-12-27 on the operator's word ("yes" to cutting and staging the web and terminal plans).
 > Sources: the two reviews in `.plan/archived-orchestrators/ui-improvements-2/reviews/`, the agreed design in `doc/design/`, the decisions in `.plan/orchestrator/ui-improvements-3/epic.md`. Where each finding sits in the code: `.plan/orchestrator/ui-improvements-3/located/`.
 
 ## Objective
@@ -74,7 +74,6 @@ The prompt a person lives in: Tab lists what fits here with its title, the histo
    - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
    - Persona: plan-marshall:persona-implementer
    - Done when: each finding above has a test that fails before its repair and passes after it, or one line in the landing that says why none can or that the finding is not true; the documents of the design say what the client shows (evidence order: `test-first`).
-
 6. **What the code audit found in these files**
    - What: findings of `/ui-audit cli code full` (2026-12-27, read at `fbf90c2ef`), given to this plan because it changes these files anyway. Each one in full, with lines, reason and expected behaviour: `.plan/orchestrator/ui-improvements-3/reviews/2026-12-27-cli-code/findings.md`. Blockers and majors passed a second look; minor and polish were read once.
    - Findings:
@@ -100,16 +99,6 @@ The prompt a person lives in: Tab lists what fits here with its title, the histo
    - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
    - Persona: plan-marshall:persona-implementer
    - Done when: each blocker, major and minor finding with a visible or reachable effect has a test that fails before its repair and passes after it; one of pure form is repaired where the plan changes the file; each one not repaired stands in the landing with its reason (evidence order: `test-first`).
-7. **The console replaces a stream that fell silent**
-   - What: Follow-up 1 of the T3 Code comparison (#1028), the console's half: `03-web-app.adoc`, _Live updates_, last sentence, by the same bound as the web app. The keep-alive of the mock and its silent scenario come from PLAN-UI3-9.
-   - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
-   - Persona: plan-marshall:persona-implementer
-   - Done when: with a fixed clock a stream without a byte is replaced after the bound with its last event id, and one with comment lines only is not; no notice is shown twice after it (evidence order: `test-first`).
-8. **Three tests that can fail by chance**
-   - What: Met by the landing of PLAN-UI3-10, read at `0210c599f`, not run. `PmConsoleBehaviourTest.java:774` (`aLockedRefreshGivesUpWithinTheBound`) needs the first status read within 300 ms, and would stay green over a blocking `lock()`: a bound of its own, and an assertion tight enough to see it. `StartDialogueTest.java:327` types before the prompt stands: it types after it is shown. `AnswerLosesNothingTest.java:564`, `:573` demand that no thread of the whole JVM has a name other classes use at the same time: they look at their own threads only.
-   - Skills: pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
-   - Persona: plan-marshall:persona-implementer
-   - Done when: the first test fails when `tryLock` is replaced by `lock`, shown once and put back; none of the three depends on the load of the machine or on another class (evidence order: `test-first`).
 
 ### Settle first
 
@@ -120,8 +109,10 @@ The prompt a person lives in: Tab lists what fits here with its title, the histo
 
 ## Standing Constraints
 
-- **Runner:** `/land-spec`; `.claude/skills/land-spec/SKILL.md` governs setup, builds, gates, reviews, merge and landing.
-- **At most 90 changed files** in a pull request; the estimate is 55, and about 73 with deliverables 6 and 7. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
+- **Runner (the operator, 2026-12-30):** the runbook lane, `/plan-marshall:runbook-lane`; its contract governs setup, builds, gates, reviews, merge and landing. It does not say two things, so they stand here:
+  - **More than one pull request.** Where this spec names several, or the count passes the limit below, each part is a pull request of its own that builds alone and passes every gate before it merges. The next one is a new branch from the `origin/main` that holds the one before, in the same worktree. The landing message is filed once, after the last part, and names every pull request. How to cut: `.claude/skills/land-spec/SKILL.md`, _Setup_, the passage on the limit of files.
+  - **The browser suite.** Where `pm-web-app` or `pm-web-e2e` changed, `verify -Pe2e -pl pm-web-e2e -am` is a gate too, with the ports of this spec as goals (`-Dpm.mock.webPort=… -Dpm.web.port=…`): the build server drops environment variables.
+- **At most 90 changed files** in a pull request; the estimate is 65, one pull request. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
 - **The located lines are leads.** They were read at `a279b859f`, before other plans of this epic landed: read each place again, and look at the screen in both languages before repairing what was only read. A finding that is already repaired is named in the landing with the line that proves it.
 - **A decision wins over a finding's proposal:** _The collected questions, answered_ and _From the landing of PLAN-43_ in `epic.md`. What the design does not say is a question to the operator, not a choice of the run.
 - **The client writes the words,** the runtime serves a key with its values. Where only the mock was changed because a real runtime does not serve it yet, the landing lists the member as an ask to core or the daemon; nothing is filed there without the operator's word.
@@ -136,7 +127,7 @@ The prompt a person lives in: Tab lists what fits here with its title, the histo
 
 - OBSERVED: each finding was seen on a screen by the review of 2026-12-26 — read in `findings.md` of the review
 - HYPOTHESIS: the cause and the files of each finding — read by sub-agents at `a279b859f`, not run; confirm at the lines in `located/` (verify-at-outline)
-- HYPOTHESIS: the pull request stays at about 55 files — confirm by counting at the setup (verify-at-outline)
+- HYPOTHESIS: the size is as the Standing Constraints estimate it: about 65 files — confirm by counting at the setup (verify-at-outline)
 
 ## Expected Surface
 
@@ -159,8 +150,6 @@ The unit test beside each named part belongs to it. New files are named in the d
 - HYPOTHESIS: `pm-operator/src/test/java/de/planmarshall/operator/ConsoleCompleterTest.java`
 - HYPOTHESIS: `pm-operator/src/test/java/de/planmarshall/operator/PmConsoleTest.java`
 - HYPOTHESIS: `pm-operator/src/test/java/de/planmarshall/operator/PmConsoleBehaviourTest.java`
-- OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/StartDialogueTest.java`
-- OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/AnswerLosesNothingTest.java`
 - HYPOTHESIS: `pm-operator/src/test/java/de/planmarshall/operator/ConsoleNoticeTest.java`
 - HYPOTHESIS: `pm-operator/src/test/java/de/planmarshall/operator/tui/TuiKeyRegistryTest.java`
 - HYPOTHESIS: `pm-operator/src/test/java/de/planmarshall/operator/tui/TuiLayoutTest.java`
@@ -195,17 +184,16 @@ The unit test beside each named part belongs to it. New files are named in the d
 - HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/SecretReader.java`
 - HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/StatusCommand.java`
 - HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/TerminalTitle.java`
-- OBSERVED: `pm-api/src/main/java/de/planmarshall/api/http/SseReader.java`
 
 ## Dependencies and Sequencing
 
-- Depends on: PLAN-UI3-9, PLAN-UI3-17
-- PLAN-UI3-9 brings the keep-alive of the mock and the scenario that falls silent (its deliverable 8).
+- Depends on: PLAN-UI3-17
+- The silent stream of the console is in PLAN-UI3-33, which follows; the three tests that can fail by chance are in PLAN-UI3-32.
 
 ## Hand-Off Command
 
 ```text
-/land-spec .plan/orchestrator/ui-improvements-3/plans/PLAN-UI3-20-console-tab-history-and-help.md
+/plan-marshall:runbook-lane plan=.plan/orchestrator/ui-improvements-3/plans/PLAN-UI3-20-console-tab-history-and-help.md
 ```
 
 ## Write-Boundary
