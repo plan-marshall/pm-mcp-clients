@@ -3897,6 +3897,34 @@ describe('ReportsView component', () => {
       expect(screen.getByTestId('unread-count')).toHaveTextContent('2 unread reports');
     });
 
+    it('opens the report selected while the first address is still being read', async () => {
+      vi.spyOn(apiClient, 'getPlanCompletion').mockResolvedValue(fixRelayCompletion());
+      let endFirst: (report: ReportItem) => void = () => {};
+      const byId = vi.spyOn(apiClient, 'getReport').mockImplementation(
+        () =>
+          new Promise<ReportItem>((resolve) => {
+            endFirst = resolve;
+          }),
+      );
+      window.history.replaceState(null, '', '/reports/rep-0001');
+      runtimeStore.update((s) => ({ ...s, currentRoute: 'report', selectedReportId: 'rep-0001' }));
+
+      render(ReportsView);
+      await waitFor(() => expect(byId).toHaveBeenCalledWith('rep-0001'));
+      runtimeStore.update((s) => ({ ...s, selectedReportId: 'rep-0142' }));
+      await tick();
+      endFirst({ ...mockReports[0]!, id: 'rep-0001' });
+
+      await waitFor(() => {
+        expect(document.querySelector('.report-title')).not.toBeNull();
+      });
+      expect(document.querySelector('.report-card--active')).toHaveAttribute(
+        'data-report-id',
+        'rep-0142',
+      );
+      expect(window.location.pathname).toBe('/reports/rep-0142');
+    });
+
     it('neither reads a report nor marks its cleanup item while a changed form holds the page (PLAN-UI3-11 leftover)', async () => {
       const cleanupReport: ReportItem = {
         id: 'rep-0130',

@@ -15,7 +15,13 @@
     type SystemLock,
     type EnrolledProject,
   } from '../api/client';
-  import { runtimeStore, navigateTo, lifecycleEpochOf, followOwnStop } from '../stores/runtime';
+  import {
+    runtimeStore,
+    navigateTo,
+    openProjectInExplorer,
+    lifecycleEpochOf,
+    followOwnStop,
+  } from '../stores/runtime';
   import { setReloadDeferred } from '../stores/reloadDeferred';
   import { displayState, stateTone } from '../display';
   import {
@@ -44,6 +50,9 @@
   /** The browser's remembered filters: the window, the grouping, and all or per project. */
   const SYSTEM_FILTERS_KEY = 'pm_system_filters';
 
+  /** A project whose work is shown on lines of its own. */
+  type WorkProject = { id: string; name: string };
+
   let snapshot = $state<SystemSnapshot | null>(null);
   let projects = $state<EnrolledProject[]>([]);
   let isLoading = $state(true);
@@ -54,6 +63,8 @@
   let isRefreshing = $derived(announcedReads > 0);
   /** Whether a `reset` came while an act on the upgrade was not answered: its read is owed. */
   let upgradeReadOwed = false;
+  /** Counts what is newer than a read of the upgrade: its events and each later read. */
+  let upgradeEpoch = 0;
   /** When the figures shown were read, so a read that fails can say how old they are. */
   let snapshotAt = $state<Date | null>(null);
   /** Whether the list of locks with their holders is open. */
@@ -76,8 +87,7 @@
    * The work of each project with running work, as the runtime answered it per project; `null`
    * where its read failed. The client never adds them up.
    */
-  let projectWork = $state<{ id: string; name: string; work: WorkMetrics | null }[]>([]);
-  /** Counts the reads per project, so the answers of an older round are dropped. */
+  let projectWork = $state<(WorkProject & { work: WorkMetrics | null })[]>([]);
   /** Whether a round of reads per project still runs, and whether another is owed after it. */
   let projectWorkRunning = false;
   let projectWorkOwed = false;
@@ -97,6 +107,14 @@
 
   /** The steps of `runtime.upgrading` before the links are switched: a failure there changes nothing. */
   const STEPS_BEFORE_SWITCH: ReadonlySet<string> = new Set(['fetching', 'verifying', 'unpacking']);
+
+  /** The events that say where the upgrade is. */
+  const UPGRADE_EVENTS: ReadonlySet<string> = new Set([
+    'runtime.upgrading',
+    'runtime.stopping',
+    'runtime.upgraded',
+    'runtime.upgrade_failed',
+  ]);
 
   /** Where the upgrade is: offered, consented to, running, failed, or waiting to reload. */
   type UpgradePhase = 'idle' | 'consent' | 'progress' | 'withdrawn' | 'failed' | 'reload';
@@ -189,7 +207,7 @@
     unsubscribeEvents = apiClient.subscribeEvents((event, data) => {
       handleSystemEvent(event, data);
     });
-    void readProjects();
+    refreshProjects();
     void loadSnapshot(true);
   });
 
@@ -244,7 +262,12 @@
       if (isMounted) isLoading = false;
     }
     // The list of projects that could not be read is asked for again with the figures.
-    if (told && isMounted && projectsUnread) void readProjects();
+    if (told && isMounted && projectsUnread) refreshProjects();
+  }
+
+  /** Reads the list of projects, with the work of each where it is shown per project. */
+  function refreshProjects(): void {
+    void (perProject ? loadProjectWork() : readProjects());
   }
 
   /**
@@ -257,17 +280,16 @@
       if (!isMounted) return;
       projects = response.all_projects ?? [];
       projectsUnread = false;
-      if (perProject) void loadProjectWork();
     } catch {
       // The projects known from an earlier read stay; without any, none can be asked for.
       if (isMounted && projects.length === 0) projectsUnread = true;
-      else if (isMounted && perProject) void loadProjectWork();
     }
   }
 
   /**
    * Reads the work once per project with running work. The runtime answers per project; a project
-   * whose read fails says so in its own lines, and the others stay.
+   * whose read fails says so in its own lines, and the others stay. Each round reads the list of
+   * projects first: one that started work since belongs to the lines, one that ended does not.
    */
   async function loadProjectWork(): Promise<void> {
     // The runtime sends changed figures up to once a second: a round that still runs is not
@@ -277,6 +299,7 @@
       return;
     }
     projectWorkRunning = true;
+    await readProjects();
     const active = projects.filter((p) => p.active_plans_count > 0 || p.active_epics_count > 0);
     const answers = await Promise.all(
       active.map(async (project) => {
@@ -308,8 +331,7 @@
   function handleProjectsChoice(choice: string): void {
     perProject = choice === 'project';
     persistFilters();
-    // A project can have started work since the list was read.
-    if (perProject) void readProjects();
+    if (perProject) void loadProjectWork();
   }
 
   function handleGroupChange(groupBy: 'model' | 'role') {
@@ -325,6 +347,31 @@
   function openOverview(focus: 'plans' | 'epics'): void {
     runtimeStore.update((s) => ({ ...s, overviewFocus: focus }));
     navigateTo('overview');
+  }
+
+  /** @returns what the link of a figure of work says of where it leads, see {@link openWork} */
+  function workLinkText(
+    project: WorkProject | null,
+    focus: 'plans' | 'epics',
+    state: string,
+    count: number,
+  ): string {
+    if (project) return $t('system.work.link.project', { project: project.name });
+    return focus === 'plans'
+      ? $t('system.work.link.plans', { state: displayState('plan', state, $t), count })
+      : $t('system.work.link.epics', { state: displayState('epic', state, $t), count });
+  }
+
+  /**
+   * Opens what a figure of work leads to: the project's own view where the figure is one project's,
+   * otherwise the overview (`system.adoc#one-step`).
+   *
+   * @param project the project whose figure it is; `null` for the work of all
+   * @param focus whether the plans or the epics are shown in the overview
+   */
+  function openWork(project: WorkProject | null, focus: 'plans' | 'epics'): void {
+    if (project) openProjectInExplorer(project.id);
+    else openOverview(focus);
   }
 
   /**
@@ -354,6 +401,8 @@
       }
       return;
     }
+    // What an event of the upgrade says is newer than the answer of a read that still runs.
+    if (UPGRADE_EVENTS.has(event)) upgradeEpoch += 1;
     if (event === 'runtime.upgrading') {
       const { version, step, withdrawable } = (data ?? {}) as {
         version?: string;
@@ -412,11 +461,18 @@
   /**
    * Asks the runtime where an upgrade is whose events were lost: one that still runs keeps its
    * progress, one that ended on the new release asks for the new app, and one that ended on the
-   * installed release gives the progress up, since its failure is told by a report.
+   * installed release gives the progress up, since its failure is told by a report. An event of the
+   * upgrade or a later read is newer than the answer; an act that is not answered owes the read.
    */
   async function readUpgradeAgain(): Promise<void> {
+    upgradeEpoch += 1;
+    const epoch = upgradeEpoch;
     const status = await apiClient.getStatus().catch(() => null);
-    if (!isMounted || !status || upgradePhase !== 'progress') return;
+    if (!isMounted || !status || upgradePhase !== 'progress' || epoch !== upgradeEpoch) return;
+    if (isExecutingAction) {
+      upgradeReadOwed = true;
+      return;
+    }
     const lifecycle = status.state ?? status.lifecycle_state;
     if (lifecycle === 'upgrading' || lifecycle === 'draining' || lifecycle === 'stopped') return;
     if (status.version && status.version === upgradeInfo.version) {
@@ -1002,7 +1058,7 @@
 </script>
 
 <!-- The lines of the work: once for all of it, or once per project with running work. -->
-{#snippet workLines(work: WorkMetrics, withProjects: boolean)}
+{#snippet workLines(work: WorkMetrics, project: WorkProject | null)}
   <div class="metrics-list list-rows">
     <div class="metric-row list-row">
       <span class="metric-label">{$t('system.work.field.plans')}</span>
@@ -1013,14 +1069,13 @@
               <Button
                 variant="ghost"
                 size="sm"
-                aria-label={`${count} ${displayState('plan', st, $t)} — ${$t(
-                  'system.work.link.plans',
-                  {
-                    state: displayState('plan', st, $t),
-                    count,
-                  },
+                aria-label={`${count} ${displayState('plan', st, $t)} — ${workLinkText(
+                  project,
+                  'plans',
+                  st,
+                  count,
                 )}`}
-                onclick={() => openOverview('plans')}
+                onclick={() => openWork(project, 'plans')}
               >
                 <CountBadge {count} />
                 <StatusLabel tone={stateTone(st)} label={displayState('plan', st, $t)} />
@@ -1042,14 +1097,13 @@
               <Button
                 variant="ghost"
                 size="sm"
-                aria-label={`${count} ${displayState('epic', st, $t)} — ${$t(
-                  'system.work.link.epics',
-                  {
-                    state: displayState('epic', st, $t),
-                    count,
-                  },
+                aria-label={`${count} ${displayState('epic', st, $t)} — ${workLinkText(
+                  project,
+                  'epics',
+                  st,
+                  count,
                 )}`}
-                onclick={() => openOverview('epics')}
+                onclick={() => openWork(project, 'epics')}
               >
                 <CountBadge {count} />
                 <StatusLabel tone={stateTone(st)} label={displayState('epic', st, $t)} />
@@ -1072,7 +1126,7 @@
       </span>
     </div>
 
-    {#if withProjects}
+    {#if !project}
       <div class="metric-row list-row">
         <span class="metric-label">{$t('system.work.field.projects')}</span>
         <span class="metric-value tags-row">
@@ -1433,7 +1487,7 @@
               <div class="project-work" role="group" aria-label={project.name}>
                 <h3 class="project-work__name">{project.name}</h3>
                 {#if project.work}
-                  {@render workLines(project.work, false)}
+                  {@render workLines(project.work, project)}
                 {:else}
                   <p class="text-muted text-sm">{$t('system.figure.unavailable')}</p>
                 {/if}
@@ -1442,7 +1496,7 @@
               <p class="text-muted text-sm">{$t('system.work.none_running')}</p>
             {/each}
           {:else}
-            {@render workLines(snapshot.work, true)}
+            {@render workLines(snapshot.work, null)}
           {/if}
         </section>
 

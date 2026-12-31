@@ -346,8 +346,8 @@ Keys of the area `designer`, which only the web app loads (link:../shared/texts-
 |Im Projekt {project}
 
 |`designer.place.project_hint`
-|{landing, select, files {the team's file .marshall/config/{file}, written and left uncommitted in your checkout} other {the team's file .marshall/config/{file}, committed and landed as the project lands}}
-|{landing, select, files {die Datei des Teams .marshall/config/{file}, geschrieben und nicht committet in deinem Checkout} other {die Datei des Teams .marshall/config/{file}, committet und gelandet, wie das Projekt landet}}
+|the team's file {path}, written in the project's checkout; whether it is committed follows the project's landing
+|die Datei des Teams {path}, geschrieben im Checkout des Projekts; ob sie committet wird, bestimmt die Landung des Projekts
 
 |`designer.place.now`
 |{target, select, machine {Now in force on this machine: {level}.} other {Now in force in {project}: {level}.}}
@@ -585,8 +585,8 @@ Keys of the area `designer`, which only the web app loads (link:../shared/texts-
 |Platziere {unit}
 
 |`designer.place.starting`
-|The landing is written, committed, and landed.
-|Die Landung wird geschrieben, festgeschrieben und gelandet.
+|The unit is written to the chosen target; the result names each step.
+|Die Einheit wird an das gewählte Ziel geschrieben; das Ergebnis nennt jeden Schritt.
 
 |`designer.remove.failed`
 |The removal was refused.

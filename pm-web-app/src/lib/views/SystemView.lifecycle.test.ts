@@ -363,12 +363,15 @@ describe('acting on the runtime from the system view', () => {
       await fireEvent.click(await screen.findByRole('button', { name: 'Upgrade when done' }));
       const status = vi.mocked(apiClient.getStatus);
       const before = status.mock.calls.length;
+      const figures = vi.mocked(apiClient.getSystemSnapshot);
+      const readsBefore = figures.mock.calls.length;
 
       eventHandler?.('reset', {});
 
       // The runtime has not said yet that it upgrades: nothing it answers now ends the progress.
-      await waitFor(() => expect(apiClient.getSystemSnapshot).toHaveBeenCalled());
+      await waitFor(() => expect(figures.mock.calls).toHaveLength(readsBefore + 1));
       expect(status.mock.calls).toHaveLength(before);
+      expect(screen.getByTestId('upgrade-steps')).toBeInTheDocument();
     });
   });
 
@@ -440,6 +443,29 @@ describe('acting on the runtime from the system view', () => {
 
       await waitFor(() => expect(screen.queryByTestId('upgrade-steps')).not.toBeInTheDocument());
       expect(screen.queryByTestId('upgrade-reload')).not.toBeInTheDocument();
+    });
+
+    it('keeps the progress of an upgrade another client started while the runtime was asked (review)', async () => {
+      const answers: Array<(status: typeof STATUS) => void> = [];
+      vi.spyOn(apiClient, 'getStatus').mockImplementation(
+        () => new Promise((resolve) => answers.push(resolve as never)),
+      );
+      render(SystemView);
+      await screen.findByRole('heading', { level: 2, name: 'Runtime' });
+      eventHandler?.('runtime.upgrading', { version: '0.10.0', step: 'fetching' });
+      await screen.findByTestId('upgrade-steps');
+      eventHandler?.('reset', {});
+      await waitFor(() => expect(answers).toHaveLength(1));
+
+      eventHandler?.('runtime.upgrading', { version: '0.10.0', step: 'verifying' });
+      answers[0](STATUS);
+      // A second reset is answered after the first: its own read says what counts.
+      eventHandler?.('reset', {});
+      await waitFor(() => expect(answers).toHaveLength(2));
+
+      expect(screen.getByTestId('upgrade-steps')).toBeInTheDocument();
+      answers[1](STATUS);
+      await waitFor(() => expect(screen.queryByTestId('upgrade-steps')).not.toBeInTheDocument());
     });
 
     it('keeps the progress of an upgrade that still runs', async () => {

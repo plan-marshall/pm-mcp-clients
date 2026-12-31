@@ -523,8 +523,11 @@
 
   /** The report whose address this view has opened or is opening; `null` at the list. */
   let openedReportId: string | null = null;
-  /** Whether the address the view was mounted with is resolved: later ones are the history's. */
-  let hasResolvedFirstAddress = false;
+  /**
+   * Whether the address the view was mounted with is resolved: later ones are the history's. It is
+   * reactive, so a report selected while the first one was still read opens once that has ended.
+   */
+  let hasResolvedFirstAddress = $state(false);
 
   /**
    * Opens the report an address names: from the list, from the older reports, or read by its id.

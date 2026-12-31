@@ -26,6 +26,7 @@
   import { changesIdentityMark } from '../stores/refreshEvents';
   import { formatBytes, formatDay, formatTime } from '../display/format';
   import { displayState } from '../display';
+  import { namedBranches } from '../utils/reportSubject';
 
   let job = $state.raw<CleanupJob | null>(null);
   let keptItems = $state.raw<CleanupKeptItem[]>([]);
@@ -343,21 +344,11 @@
     return Boolean(value) && formatDay(value, $currentLocale) !== '';
   }
 
-  /** The ways a plan ends that `overview.ended.outcome` names. */
-  const PLAN_OUTCOMES = new Set([
-    'completed',
-    'merged',
-    'no_change',
-    'handed_back',
-    'returned',
-    'cancelled',
-    'abandoned',
-    'released',
-    'aborted',
-  ]);
+  /** The ways a plan ends that the catalogue names: read without values, the text shows them. */
+  let planOutcomes = $derived(new Set(namedBranches($t('overview.ended.outcome'), 'outcome')));
 
-  /** The ways an epic ends that `overview.ended.epic_end` names. */
-  const EPIC_ENDS = new Set(['completed', 'cancelled', 'released']);
+  /** The ways an epic ends that the catalogue names. */
+  let epicEnds = $derived(new Set(namedBranches($t('overview.ended.epic_end'), 'end')));
 
   /**
    * @param item a plan or an epic of the job
@@ -365,10 +356,10 @@
    */
   function outcomeText(item: CleanupItemEntry): string {
     const outcome = item.outcome ?? '';
-    if (item.kind === 'plan' && PLAN_OUTCOMES.has(outcome)) {
+    if (item.kind === 'plan' && planOutcomes.has(outcome)) {
       return $t('overview.ended.outcome', { outcome });
     }
-    if (item.kind === 'epic' && EPIC_ENDS.has(outcome)) {
+    if (item.kind === 'epic' && epicEnds.has(outcome)) {
       return $t('overview.ended.epic_end', { end: outcome });
     }
     return outcome;
@@ -382,11 +373,8 @@
     return kind === 'plan' || kind === 'epic';
   }
 
-  /** The facts of the read-only preview, in the shared key-value layout. */
+  /** The facts of the job's open item, in the shared key-value layout. */
   let previewFacts = $derived.by<KeyValueItem[]>(() => {
-    if (previewKept) {
-      return [{ label: keptWhy(previewKept), value: '' }];
-    }
     if (!previewItem) return [];
     const items: KeyValueItem[] = [];
     const outcome = outcomeText(previewItem);
@@ -549,6 +537,17 @@
       );
     }
     return parts;
+  });
+
+  /**
+   * Whether the page lists every item of the job: what its rows count reaches the summary in each
+   * kind, not only in plans and epics.
+   */
+  let isWholeJob = $derived.by<boolean>(() => {
+    const listed = allItems.map(countsOfItem);
+    return (Object.keys(jobCounts) as (keyof KindCounts)[]).every(
+      (kind) => listed.reduce((sum, counts) => sum + counts[kind], 0) >= jobCounts[kind],
+    );
   });
 
   /** The days after which a postponed job comes back, or `null` where the runtime named none. */
@@ -738,7 +737,7 @@
     actionError = '';
     // The rows are counted only where they are the whole job: a client never counts the rows it
     // has loaded as the job (`cleanup.adoc#summary`).
-    const count = partialParts.length === 0 ? allItems.length : null;
+    const count = isWholeJob ? allItems.length : null;
     const jobId = job.job_id;
     ownDecisions.set(jobId, 'pending');
     try {
@@ -770,9 +769,10 @@
     isLetAllGoOpen = false;
     if (isLettingGo) return;
     isLettingGo = true;
+    // What was selected at the press: the checks stay usable while the requests run.
+    const pressed = new Set(all ? keptItems.map((kept) => kept.item_id) : selectedKept);
     try {
       actionError = '';
-      const gone = all ? keptItems.length : selectedKept.length;
       let res: { released_count?: number } | undefined;
       if (all) {
         res = await apiClient.releaseKeptCleanup([], true);
@@ -781,14 +781,17 @@
         // go. The list is read right before, so an item another client kept meanwhile stays.
         const fresh = await apiClient.getKeptCleanup();
         const stays = fresh.items
-          .filter((kept) => !selectedKeptIds[kept.item_id])
+          .filter((kept) => !pressed.has(kept.item_id))
           .map((kept) => kept.item_id);
         res = await apiClient.releaseKeptCleanup(stays, false);
       }
       actionSuccess = $t('system.cleanup.kept.released', {
-        count: typeof res?.released_count === 'number' ? res.released_count : gone,
+        count: typeof res?.released_count === 'number' ? res.released_count : pressed.size,
       });
-      selectedKeptIds = {};
+      // What was selected meanwhile was not let go, so it stays selected.
+      selectedKeptIds = Object.fromEntries(
+        Object.entries(selectedKeptIds).filter(([id]) => !pressed.has(id)),
+      );
       previewKeptId = null;
       void loadData();
     } catch (err: unknown) {
@@ -887,7 +890,11 @@
     }
   }
 
-  /** The kinds the cleanup knows, so only a kind of a later runtime is written as a word. */
+  /**
+   * The kinds the cleanup knows, so only a kind of a later runtime is written as a word. The list
+   * is the page's own: the served catalogue names a later kind too, which the page still has no
+   * mark and no count for. A test holds it against `CleanupKind` of the contract.
+   */
   const KNOWN_KINDS = new Set(['plan', 'epic', 'logs', 'read_reports', 'unenrolled_project']);
 
   /**
@@ -964,7 +971,13 @@
   {/if}
 {/snippet}
 
-{#snippet preview(title: string, kind: string, loses: string, close: () => void)}
+{#snippet preview(
+  title: string,
+  kind: string,
+  facts: KeyValueItem[],
+  loses: string,
+  close: () => void,
+)}
   <aside class="card preview-card" aria-labelledby="heading-preview" data-testid="cleanup-preview">
     <div class="preview-head">
       {@render kindMark(kind)}
@@ -974,7 +987,7 @@
       </Button>
     </div>
     <p class="text-muted text-sm">{$t('system.cleanup.preview.readonly')}</p>
-    <KeyValueList items={previewFacts} />
+    <KeyValueList items={facts} />
     {#if loses}
       <p class="preview-loses text-sm">{loses}</p>
     {/if}
@@ -1185,6 +1198,7 @@
           {@render preview(
             previewItem.title,
             previewItem.kind,
+            previewFacts,
             $t('system.cleanup.preview.loses', { kind: previewItem.kind }),
             closePreview,
           )}
@@ -1302,9 +1316,15 @@
       </section>
 
       {#if previewKept}
-        {@render preview(previewKept.title, previewKept.kind, '', () => {
-          previewKeptId = null;
-        })}
+        {@render preview(
+          previewKept.title,
+          previewKept.kind,
+          [{ label: keptWhy(previewKept), value: '' }],
+          '',
+          () => {
+            previewKeptId = null;
+          },
+        )}
       {/if}
     </div>
   {/if}

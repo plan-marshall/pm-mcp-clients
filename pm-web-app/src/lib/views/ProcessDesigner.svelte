@@ -353,11 +353,10 @@
     ...projects.map((project) => ({
       value: project.project_id,
       label: $t('designer.place.project', { project: project.display_name }),
-      // The explorer does not say how a project lands, so the hint is the one of a landing that
-      // commits; the confirmation and the result say what happened.
+      // The explorer does not say how a project lands, so the hint promises no commit; the result
+      // names the steps that happened.
       description: $t('designer.place.project_hint', {
-        landing: 'commit',
-        file: `${placedName}.pmwf`,
+        path: placedPath(project.project_id),
       }),
       disabled: isComparing,
     })),
@@ -415,6 +414,8 @@
   /** The frontmatter as the text currently has it. */
   let frontmatter = $derived<FrontmatterFields>(parseUnit(text).fields);
   let hasFrontmatter = $derived(parseUnit(text).hasFrontmatter);
+  /** The kind the text's frontmatter gives; a text without one keeps the opened unit's kind. */
+  let placedKind = $derived((hasFrontmatter && frontmatter.type) || unitKind);
   /** The 1-based line where the frontmatter opens and closes in the text. */
   let frontmatterRange = $derived.by<{ from: number; to: number } | null>(() => {
     const lines = text.split('\n');
@@ -2336,11 +2337,15 @@
     }
   }
 
-  /** @returns the path a placing writes, for the progress lines */
-  function targetPath(): string {
-    return placeComparedTarget
-      ? `.marshall/config/${placedName}.pmwf`
-      : `workflows/${placedName}.pmwf`;
+  /**
+   * @param target the project the unit is placed in, or null for this machine
+   * @returns the file a placing writes there: a recipe's lies beside the recipes, every other
+   *   unit's with the project's configuration or the machine's workflows
+   */
+  function placedPath(target: string | null): string {
+    const file = `${placedName}.pmwf`;
+    if (placedKind === 'recipe') return target ? `.marshall/recipes/${file}` : `recipes/${file}`;
+    return target ? `.marshall/config/${file}` : `workflows/${file}`;
   }
 
   /**
@@ -3709,7 +3714,7 @@
           <span aria-hidden="true"><Icon name="state.check" size={16} /></span>
           {$t('designer.place.step', {
             step,
-            path: targetPath(),
+            path: placedPath(placeComparedTarget),
             commit: '',
           })}
         </li>

@@ -142,6 +142,29 @@ describe('the subject of a report, written by the client', () => {
     expect(reportSubject(nothing, catalogueOf('de'))).toBe('Cleanup is due');
   });
 
+  it('takes the counts of a cleanup from the catalogue text, also one added later', () => {
+    const texts: Record<string, string> = {
+      'report.subject.system_cleanup_due': '{what} can be deleted',
+      'system.cleanup.summary.what':
+        '{plans, plural, =0 {} one {# plan} other {# plans}}{caches, plural, =0 {} one { · # cache} other { · # caches}}',
+    };
+    const catalogue: SubjectCatalogue = {
+      t: (key, params) => formatString(texts[key] ?? key, params),
+      has: (key) => key in texts,
+    };
+
+    expect(
+      reportSubject(
+        {
+          kind: 'system.cleanup_due',
+          subject: 'served',
+          subject_params: { plans: 2, caches: 3 },
+        },
+        catalogue,
+      ),
+    ).toBe('2 plans · 3 caches can be deleted');
+  });
+
   it('takes the outcomes it can write from the branches of the catalogue text, also one added later', () => {
     const texts: Record<string, string> = {
       'report.subject.plan_ended': 'ended: {outcome}',

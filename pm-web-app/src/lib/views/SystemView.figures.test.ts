@@ -349,6 +349,42 @@ describe('the figures of the system view', () => {
       expect(await screen.findByRole('group', { name: 'pm-mcp-core' })).toBeInTheDocument();
     });
 
+    it('shows a project that started work since, once the runtime sends changed figures (review)', async () => {
+      const explorer = vi.mocked(apiClient.getProjectExplorer);
+      const later = await explorer();
+      explorer.mockResolvedValue({ ...later, all_projects: later.all_projects.slice(0, 1) });
+      await show();
+      const choice = await screen.findByRole('radiogroup', { name: 'Projects' });
+      await fireEvent.click(within(choice).getByRole('radio', { name: 'Per project' }));
+      await screen.findByRole('group', { name: 'pm-mcp-clients' });
+      expect(screen.queryByRole('group', { name: 'pm-mcp-core' })).not.toBeInTheDocument();
+      explorer.mockResolvedValue(later);
+
+      eventHandler?.('system.metrics', {});
+
+      expect(await screen.findByRole('group', { name: 'pm-mcp-core' })).toBeInTheDocument();
+    });
+
+    it.each(['plans', 'epics'])(
+      'leads from the %s of one project to that project (review)',
+      async (kind) => {
+        await show();
+        const choice = await screen.findByRole('radiogroup', { name: 'Projects' });
+        await fireEvent.click(within(choice).getByRole('radio', { name: 'Per project' }));
+        const core = await screen.findByRole('group', { name: 'pm-mcp-core' });
+
+        const links = within(core).getAllByRole('button', {
+          name: /Show the project pm-mcp-core$/,
+        });
+        await fireEvent.click(kind === 'plans' ? links[0] : links[links.length - 1]);
+
+        expect(get(runtimeStore)).toMatchObject({
+          currentRoute: 'project',
+          selectedProjectId: 'pm-mcp-core',
+        });
+      },
+    );
+
     it('starts no second round of reads per project while one is still running (review)', async () => {
       const whole = snapshotOf();
       const pending: Array<(snapshot: SystemSnapshot) => void> = [];

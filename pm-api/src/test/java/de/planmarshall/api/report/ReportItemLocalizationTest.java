@@ -16,6 +16,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -244,6 +245,26 @@ class ReportItemLocalizationTest {
                 () -> assertEquals("1 log can be deleted", logsOnly.localizedSubject("en")),
                 () -> assertEquals(plans + " plans can be deleted", served.localizedSubject("en")),
                 () -> assertEquals(fallback, uncounted.localizedSubject("en")));
+    }
+
+    @Test
+    @DisplayName("the counts of a cleanup are read from the catalogue text, so one added there is written")
+    void countNamesComeFromTheText() {
+        var first = Generators.letterStrings(4, 8).next();
+        var added = first + Generators.letterStrings(2, 4).next();
+        var template = "{" + first + ", plural, =0 {} one {# item} other {# items}}{" + added
+                + ", plural, =0 {} one { \u00b7 # more} other { \u00b7 # more}} of {" + first + "}";
+        int reports = Generators.integers(2, 99).next();
+        int projects = Generators.integers(2, 99).next();
+        var counted = item("project-" + first, ReportKind.SYSTEM_CLEANUP_DUE, "subject-" + first,
+                Map.of("reports", reports, "projects", projects), NOW.minus(Duration.ofDays(3)), null, null, null);
+
+        assertAll(
+                () -> assertEquals(List.of(first, added), ReportItem.countNames(template)),
+                () -> assertEquals(reports + " read reports \u00b7 " + projects + " unenrolled projects can be deleted",
+                        counted.localizedSubject("en")),
+                () -> assertEquals("L\u00f6schbar: " + reports + " gelesene Berichte \u00b7 " + projects
+                        + " nicht mehr registrierte Projekte", counted.localizedSubject("de")));
     }
 
     private static ReportItem item(String project, ReportKind kind, String subject,

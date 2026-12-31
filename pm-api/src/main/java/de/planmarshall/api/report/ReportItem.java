@@ -211,15 +211,23 @@ public record ReportItem(
             return;
         }
         var counts = new LinkedHashMap<String, Object>();
-        for (var name : CLEANUP_COUNTS) {
+        for (var name : countNames(MessageCatalogue.get(locale, CLEANUP_WHAT))) {
             counts.put(name, params.get(name) instanceof Number count ? count : 0);
         }
         // A count of none is left out; the separator of the one that then leads goes with it.
         var what = LEADING_SEPARATOR.matcher(
-                MessageCatalogue.format(locale, "system.cleanup.summary.what", counts)).replaceFirst("");
+                MessageCatalogue.format(locale, CLEANUP_WHAT, counts)).replaceFirst("");
         if (!what.isEmpty()) {
             params.put("what", what);
         }
+    }
+
+    /**
+     * @param template a catalogue text as the pack holds it, its plurals unevaluated
+     * @return the names of the counts the text writes, in its order
+     */
+    static List<String> countNames(String template) {
+        return PLURAL.matcher(template).results().map(count -> count.group(1)).toList();
     }
 
     private void localizeOutcome(String locale, Map<String, Object> params) {
@@ -265,8 +273,11 @@ public record ReportItem(
         return Display.time(locale, instant, clock);
     }
 
-    /** The counts the text of what a cleanup can delete takes. */
-    private static final List<String> CLEANUP_COUNTS = List.of("plans", "epics", "logs", "reports", "projects");
+    /** The text of what a cleanup can delete; the counts it takes are read from it. */
+    private static final String CLEANUP_WHAT = "system.cleanup.summary.what";
+
+    /** A count a text writes: <code>{name, plural,</code>. */
+    private static final Pattern PLURAL = Pattern.compile("\\{\\s*(\\w+)\\s*,\\s*plural\\s*,");
 
     /** The separator and the space a left-out count leaves before the one that then leads. */
     private static final Pattern LEADING_SEPARATOR = Pattern.compile("^[\\s\u00b7]+");

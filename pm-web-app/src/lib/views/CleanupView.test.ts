@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import fs from 'node:fs';
 import path from 'node:path';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/svelte';
 import CleanupView from './CleanupView.svelte';
@@ -20,6 +21,18 @@ import { registerLeaveGuard } from '../forms';
 function useCatalogue(locale: 'de' | 'en'): void {
   currentLocale.set(locale);
   messagesStore.set(loadMessages(locale));
+}
+
+/** @returns the wire names of the closed `CleanupKind` of the contract */
+function cleanupKinds(): string[] {
+  const source = fs.readFileSync(
+    path.resolve(
+      __dirname,
+      '../../../../pm-api/src/main/java/de/planmarshall/api/system/CleanupKind.java',
+    ),
+    'utf-8',
+  );
+  return [...source.matchAll(/^\s*[A-Z][A-Z0-9_]*\("([^"]+)"\)[,;]/gm)].map(([, wire]) => wire);
 }
 
 describe('CleanupView component', () => {
@@ -1402,12 +1415,165 @@ describe('CleanupView component', () => {
     await waitFor(() => expect(put).toHaveBeenCalledWith(['kept-2', 'kept-3'], false));
   });
 
+  /** A job whose summary counts exactly the rows it lists. */
+  const wholeJob: CleanupJob = {
+    ...mockJob,
+    summary: {
+      ...mockJob.summary,
+      plans_count: 1,
+      epics_count: 0,
+      logs_count: 20,
+      read_reports_count: 0,
+      unenrolled_projects_count: 1,
+    },
+  };
+
+  it.each([
+    ['a plan', { plans_count: 2 }],
+    ['an epic', { epics_count: 1 }],
+    ['logs', { logs_count: 21 }],
+    ['read reports', { read_reports_count: 5 }],
+    ['an unenrolled project', { unenrolled_projects_count: 2 }],
+  ])('counts nothing after Ignore where %s of the job is not listed', async (_which, more) => {
+    vi.spyOn(apiClient, 'getCleanupJob')
+      .mockResolvedValueOnce({ ...wholeJob, summary: { ...wholeJob.summary, ...more } })
+      .mockResolvedValue(noJob);
+    vi.spyOn(apiClient, 'getKeptCleanup').mockResolvedValue({ items: mockKeptItems });
+    vi.spyOn(apiClient, 'ignoreCleanup').mockResolvedValue();
+
+    render(CleanupView);
+    await fireEvent.click(await screen.findByRole('button', { name: 'Ignore' }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Everything of the job is kept for good',
+    );
+  });
+
+  it('writes an outcome in the words of the catalogue, also one added later, and any other as sent', async () => {
+    const texts = loadMessages('en');
+    const withBranch = (key: string, branch: string): string =>
+      texts[key].replace(' other {', ` ${branch} other {`);
+    messagesStore.set({
+      ...texts,
+      'overview.ended.outcome': withBranch('overview.ended.outcome', 'superseded {replaced by another plan}'),
+      'overview.ended.epic_end': withBranch('overview.ended.epic_end', 'dissolved {split into plans}'),
+    });
+    const ended = (id: string, kind: string, outcome: string) => ({
+      id,
+      kind,
+      title: id,
+      freed_bytes: 1,
+      outcome,
+    });
+    vi.spyOn(apiClient, 'getCleanupJob').mockResolvedValue({
+      ...mockJob,
+      projects: [
+        {
+          project_id: 'pm-mcp-clients',
+          display_name: 'pm-mcp-clients',
+          items: [
+            ended('p-new', 'plan', 'superseded'),
+            ended('e-new', 'epic', 'dissolved'),
+            ended('p-raw', 'plan', 'merged (#214)'),
+            ended('p-other', 'plan', 'other'),
+          ],
+        },
+      ],
+    });
+    vi.spyOn(apiClient, 'getKeptCleanup').mockResolvedValue({ items: [] });
+
+    render(CleanupView);
+    await screen.findByText('p-new');
+
+    const outcomeOf = (id: string) =>
+      document.querySelector(`#cleanup-item-${id} .check-field__description`)?.textContent;
+    expect(outcomeOf('p-new')).toBe('replaced by another plan');
+    expect(outcomeOf('e-new')).toBe('split into plans');
+    expect(outcomeOf('p-raw')).toBe('merged (#214)');
+    expect(outcomeOf('p-other')).toBe('other');
+  });
+
+  it('knows every kind of the contract, and writes only a kind of a later runtime as a word', async () => {
+    const kinds = cleanupKinds();
+    expect(kinds).toContain('plan');
+    vi.spyOn(apiClient, 'getCleanupJob').mockResolvedValue({
+      ...mockJob,
+      projects: [
+        {
+          project_id: 'pm-mcp-clients',
+          display_name: 'pm-mcp-clients',
+          items: [...kinds, 'later_kind'].map((kind) => ({
+            id: kind,
+            kind,
+            title: `the ${kind}`,
+            freed_bytes: 1,
+          })),
+        },
+      ],
+    });
+    vi.spyOn(apiClient, 'getKeptCleanup').mockResolvedValue({ items: [] });
+
+    render(CleanupView);
+    await screen.findByText('the later_kind');
+
+    const written = [...kinds, 'later_kind'].filter((kind) =>
+      document.querySelector(`#cleanup-item-${kind} .check-field__description`),
+    );
+    expect(written).toEqual(['later_kind']);
+  });
+
+  it('shows the facts of the item that is open in the job, not those of a kept item opened before', async () => {
+    vi.spyOn(apiClient, 'getCleanupJob').mockResolvedValue(wireJob);
+    vi.spyOn(apiClient, 'getKeptCleanup').mockResolvedValue({ items: mockKeptItems });
+
+    render(CleanupView);
+    await fireEvent.click(await screen.findByRole('tab', { name: /Kept for good/ }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Open token-usage read-only' }));
+    expect(screen.getByTestId('cleanup-preview')).toHaveTextContent('left out of a delete');
+
+    await fireEvent.click(screen.getByRole('tab', { name: /^Cleanup/ }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Open fix-relay read-only' }));
+
+    const preview = screen.getByTestId('cleanup-preview');
+    expect(preview).toHaveTextContent('6 logs');
+    expect(preview).not.toHaveTextContent('left out of a delete');
+    // The kept item is still open in its own tab, with its own facts.
+    await fireEvent.click(screen.getByRole('tab', { name: /Kept for good/ }));
+    expect(screen.getByTestId('cleanup-preview')).toHaveTextContent('left out of a delete');
+  });
+
+  it('lets go of the items selected at the press, whatever is selected while the list is read', async () => {
+    vi.spyOn(apiClient, 'getCleanupJob').mockResolvedValue(mockJob);
+    const list = vi.spyOn(apiClient, 'getKeptCleanup').mockResolvedValue({ items: mockKeptItems });
+    const put = vi.spyOn(apiClient, 'releaseKeptCleanup').mockResolvedValue({ released_count: 1 });
+
+    render(CleanupView);
+    await fireEvent.click(await screen.findByRole('tab', { name: /Kept for good/ }));
+    const boxOf = (title: string) =>
+      screen.getByRole('checkbox', { name: (name) => name.includes(title) });
+    await fireEvent.click(boxOf('token-usage'));
+    let endRead: (kept: { items: CleanupKeptItem[] }) => void = () => {};
+    list.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          endRead = resolve;
+        }),
+    );
+    list.mockResolvedValue({ items: mockKeptItems.slice(1) });
+    await fireEvent.click(screen.getByRole('button', { name: 'Let go of 1 selected' }));
+    await fireEvent.click(boxOf('token-usage'));
+    await fireEvent.click(boxOf('v1-migration'));
+    endRead({ items: mockKeptItems });
+
+    await waitFor(() => expect(put).toHaveBeenCalledWith(['kept-2'], false));
+    // What was selected meanwhile is still selected: it was not let go.
+    await waitFor(() => expect(screen.queryByText('token-usage')).toBeNull());
+    expect(boxOf('v1-migration')).toBeChecked();
+  });
+
   it('counts what Ignore keeps only where the page lists the whole job', async () => {
     vi.spyOn(apiClient, 'getCleanupJob')
-      .mockResolvedValueOnce({
-        ...mockJob,
-        summary: { ...mockJob.summary, plans_count: 1, epics_count: 0 },
-      })
+      .mockResolvedValueOnce(wholeJob)
       .mockResolvedValue(noJob);
     vi.spyOn(apiClient, 'getKeptCleanup').mockResolvedValue({ items: mockKeptItems });
     vi.spyOn(apiClient, 'ignoreCleanup').mockResolvedValue();

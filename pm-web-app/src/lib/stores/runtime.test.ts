@@ -822,7 +822,10 @@ describe('the remembered place at the start', () => {
 
       await initRuntime();
 
-      expect(get(runtimeStore)).toMatchObject({ currentRoute: 'plan', selectedPlanId: 'add-login' });
+      expect(get(runtimeStore)).toMatchObject({
+        currentRoute: 'plan',
+        selectedPlanId: 'add-login',
+      });
       expect(window.location.pathname).toBe('/plans/add-login');
     },
   );
@@ -2147,7 +2150,9 @@ describe('the pairing state the store keeps', () => {
       .spyOn(apiClient, 'pair')
       .mockReturnValue(new Promise((_resolve, reject) => (refuse = reject)));
     runtimeStore.set(makeRuntimeState({ isInitialized: true, isOffline: true }));
-    apiClient.setOnRevoked((info) => endPairing(typeof info === 'object' ? info : { reason: info }));
+    apiClient.setOnRevoked((info) =>
+      endPairing(typeof info === 'object' ? info : { reason: info }),
+    );
 
     const changed = checkUrlHashForCode();
     await vi.waitFor(() => expect(pair).toHaveBeenCalled());
@@ -3361,31 +3366,34 @@ describe('the decision announcer', () => {
       },
       ['one asks a decision'],
     ],
-  ])('waits with what a returned stream replays for the list, which %s', async (_case, list, titles) => {
-    const read = Promise.withResolvers<void>();
-    const view = createDecisionAnnouncer({
-      permission: () => 'granted',
-      visible: () => false,
-      openDecisions: async () => {
-        await read.promise;
-        return await list();
-      },
-      notify: (notification) => shown.push(notification),
-      openList,
-      openDecision: (id) => opened.push(id),
-      setTimer: (callback, ms) => setTimeout(callback, ms),
-      clearTimer: (timer) => clearTimeout(timer),
-    });
-    const primed = view.prime();
+  ])(
+    'waits with what a returned stream replays for the list, which %s',
+    async (_case, list, titles) => {
+      const read = Promise.withResolvers<void>();
+      const view = createDecisionAnnouncer({
+        permission: () => 'granted',
+        visible: () => false,
+        openDecisions: async () => {
+          await read.promise;
+          return await list();
+        },
+        notify: (notification) => shown.push(notification),
+        openList,
+        openDecision: (id) => opened.push(id),
+        setTimer: (callback, ms) => setTimeout(callback, ms),
+        clearTimer: (timer) => clearTimeout(timer),
+      });
+      const primed = view.prime();
 
-    view.decisionOpened({ id: 'dec-1', subject: 'plan one' });
-    vi.advanceTimersByTime(DECISION_BURST_MS);
-    expect(shown).toEqual([]);
-    read.resolve();
-    await primed;
+      view.decisionOpened({ id: 'dec-1', subject: 'plan one' });
+      vi.advanceTimersByTime(DECISION_BURST_MS);
+      expect(shown).toEqual([]);
+      read.resolve();
+      await primed;
 
-    expect(shown.map((notification) => notification.title)).toEqual(titles);
-  });
+      expect(shown.map((notification) => notification.title)).toEqual(titles);
+    },
+  );
 
   it('keeps an arrival of before the prime, whatever its list holds', async () => {
     const view = announcer('granted', [{ id: 'dec-1' }]);
@@ -4288,6 +4296,28 @@ describe('the shared stream and the counts', () => {
     expect(get(runtimeStore).drainInfo).toBeNull();
   });
 
+  it('keeps the later answer when an earlier read of the lifecycle is answered after it (review)', async () => {
+    serveRuntime();
+    await initRuntime();
+    const answers: Array<(status: unknown) => void> = [];
+    vi.spyOn(apiClient, 'getStatus').mockImplementation(
+      () => new Promise((resolve) => answers.push(resolve as never)),
+    );
+    for (let i = 0; i < 2; i += 1) {
+      onState?.('reconnecting');
+      onState?.('connected');
+      await vi.waitFor(() => expect(answers).toHaveLength(i + 1));
+    }
+
+    answers[1]({ ...PAIRED_STATUS, lifecycle_state: 'running' });
+    answers[0]({ ...PAIRED_STATUS, lifecycle_state: 'draining', drain_remaining_items: ['a'] });
+    // Both answers are taken up before the check.
+    await Promise.all(vi.mocked(apiClient.getStatus).mock.results.map((read) => read.value));
+    await Promise.resolve();
+
+    expect(get(runtimeStore).isDraining).toBe(false);
+  });
+
   it('shows a drain that began while the stream was away, without who asked for it', async () => {
     serveRuntime();
     await initRuntime();
@@ -4703,7 +4733,10 @@ describe('the shared stream and the counts', () => {
       handleRuntimeEvent('decision.opened', decisionEvent('Q-after'));
       await endTheBurst();
 
-      expect(get(runtimeStore)).toMatchObject({ quietReportNotice: null, quietDecisionNotice: null });
+      expect(get(runtimeStore)).toMatchObject({
+        quietReportNotice: null,
+        quietDecisionNotice: null,
+      });
       expect(shown).toEqual([]);
     });
 
@@ -4732,7 +4765,10 @@ describe('the shared stream and the counts', () => {
       endPairing({ reason: 'device_revoked' });
       await endTheBurst();
 
-      expect(get(runtimeStore)).toMatchObject({ quietReportNotice: null, quietDecisionNotice: null });
+      expect(get(runtimeStore)).toMatchObject({
+        quietReportNotice: null,
+        quietDecisionNotice: null,
+      });
       expect(shown).toEqual([]);
     });
   });

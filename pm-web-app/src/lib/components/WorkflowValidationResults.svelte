@@ -86,6 +86,15 @@
     await tick();
     toggleButton?.focus();
   }
+
+  /** Opens the band, or closes it the one way there is, so Details leaves nothing open behind it. */
+  function toggle(): void {
+    if (open) {
+      void close();
+    } else {
+      open = true;
+    }
+  }
 </script>
 
 <div class="validation" data-testid="validation-results">
@@ -137,7 +146,7 @@
       <Button
         variant="ghost"
         size="sm"
-        onclick={() => (open = !open)}
+        onclick={toggle}
         aria-expanded={open}
         aria-controls="validation-body"
         bind:buttonElement={toggleButton}

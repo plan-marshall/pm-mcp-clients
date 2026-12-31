@@ -771,7 +771,7 @@ class CleanupCommandTest {
         assertAll(
                             () -> assertEquals(0, refused),
                             () -> assertTrue(refusedOutput.contains("Let go of all 2 kept items?"), refusedOutput),
-                            () -> assertFalse(refusedOutput.contains("go back"), refusedOutput),
+                            () -> assertFalse(refusedOutput.contains("no longer kept"), refusedOutput),
                             () -> assertEquals(0, accepted),
                             () -> assertEquals(1, puts.get()),
                             () -> assertTrue(TestText.plain(out.toString()).contains("✓ 2 items are no longer kept"), out.toString())

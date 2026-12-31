@@ -353,6 +353,24 @@ describe('ProcessDesigner: one band for the results (WR2-258, WR2-250, WR2-257)'
     expect(screen.queryByTestId('composed-preview')).toBeNull();
   });
 
+  it('hides the composed process when Details collapses the band, as Close does', async () => {
+    render(ProcessDesigner, { props: { projectId: 'pm-mcp-clients' } });
+    await opened();
+    await validated();
+    const details = screen.getByTestId('validation-toggle');
+    await fireEvent.click(details);
+    await fireEvent.click(screen.getByTestId('preview-button'));
+    await screen.findByTestId('composed-preview');
+
+    await fireEvent.click(details);
+    expect(details).toHaveAttribute('aria-expanded', 'false');
+    await fireEvent.click(details);
+
+    expect(screen.queryByTestId('composed-preview')).toBeNull();
+    expect(screen.getByTestId('preview-button')).toHaveTextContent('Show the composed process');
+    expect(screen.getByTestId('preview-button')).toHaveAttribute('aria-expanded', 'false');
+  });
+
   it('limits the band to half of the height and lets it scroll', () => {
     const band = blockOf(bandSheet, '.validation ');
     expect(band).toMatch(/max-block-size:\s*50%/);
@@ -544,10 +562,7 @@ describe('ProcessDesigner: placing names its target and its effect (WR2-249, WR2
 
     const dialog = screen.getByTestId('place-dialog');
     expect(dialog).toHaveTextContent(
-      'the team’s file .marshall/config/phase-6-finalize.pmwf, committed and landed as the project lands'.replace(
-        '’',
-        "'",
-      ),
+      "the team's file .marshall/config/phase-6-finalize.pmwf, written in the project's checkout; whether it is committed follows the project's landing",
     );
     await waitFor(() =>
       expect(screen.getByTestId('place-now')).toHaveTextContent(
@@ -607,6 +622,87 @@ describe('ProcessDesigner: placing names its target and its effect (WR2-249, WR2
     expect(against).toHaveTextContent(/\+3 Zeilen, −1 Zeile$/);
     expect(screen.getByTestId('place-creates')).toBeInTheDocument();
   });
+
+  it.each([
+    {
+      locale: 'en' as const,
+      hint: "the team's file .marshall/config/phase-6-finalize.pmwf, written in the project's checkout; whether it is committed follows the project's landing",
+      progress: 'The unit is written to the chosen target; the result names each step.',
+      promise: /committed and landed|written, committed/,
+    },
+    {
+      locale: 'de' as const,
+      hint: 'die Datei des Teams .marshall/config/phase-6-finalize.pmwf, geschrieben im Checkout des Projekts; ob sie committet wird, bestimmt die Landung des Projekts',
+      progress:
+        'Die Einheit wird an das gewählte Ziel geschrieben; das Ergebnis nennt jeden Schritt.',
+      promise: /committet und gelandet|festgeschrieben/,
+    },
+  ])(
+    'promises no commit before the placing, since the way the project lands is not served ($locale)',
+    async ({ locale, hint, progress, promise }) => {
+      // The placing stays unanswered, so the dialogue keeps the text it shows while it runs.
+      vi.spyOn(apiClient, 'placeWorkflowUnit').mockReturnValue(new Promise(() => {}));
+      currentLocale.set(locale);
+      messagesStore.set(loadMessages(locale));
+      render(ProcessDesigner);
+      await opened();
+      await editOneLine();
+      await openPlace();
+      const dialog = screen.getByTestId('place-dialog');
+      expect(dialog).toHaveTextContent(hint);
+      expect(dialog).not.toHaveTextContent(promise);
+
+      await chooseTarget(/API-Sheriff/);
+      await fireEvent.click(screen.getByTestId('place-compare'));
+      await fireEvent.click(await screen.findByTestId('place-confirm'));
+
+      await waitFor(() => expect(dialog).toHaveTextContent(progress));
+      expect(dialog).not.toHaveTextContent(promise);
+    },
+  );
+
+  it.each([
+    {
+      target: 'api-sheriff',
+      radio: /API-Sheriff/,
+      steps: ['written', 'committed', 'landed'],
+      written: 'written to .marshall/recipes/my-recipe.pmwf',
+    },
+    {
+      target: 'machine',
+      radio: /On this machine/,
+      steps: ['written'],
+      written: 'written to recipes/my-recipe.pmwf',
+    },
+  ])(
+    'names the file of a recipe beside the recipes, in the hint and in the result ($target)',
+    async ({ target, radio, steps, written }) => {
+      vi.spyOn(apiClient, 'placeWorkflowUnit').mockResolvedValue({
+        unit: 'my-recipe',
+        target,
+        status: 'landed',
+        steps,
+        digest: 'sha256:placed',
+      });
+      render(ProcessDesigner, { props: { unitId: 'my-recipe' } });
+      await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(recipeText));
+      await fireEvent.input(screen.getByTestId('workflow-text'), {
+        target: { value: recipeText.replace('done -> done', 'done -> finished') },
+      });
+      await openPlace();
+      const dialog = screen.getByTestId('place-dialog');
+      // Soft, so a wrong hint does not hide a wrong result.
+      expect.soft(dialog).toHaveTextContent("the team's file .marshall/recipes/my-recipe.pmwf");
+      expect.soft(dialog).not.toHaveTextContent('.marshall/config/');
+
+      await chooseTarget(radio);
+      await fireEvent.click(screen.getByTestId('place-compare'));
+      await fireEvent.click(await screen.findByTestId('place-confirm'));
+
+      const landing = await screen.findByTestId('designer-landing');
+      expect(landing.querySelector('li')?.textContent?.trim()).toBe(written);
+    },
+  );
 
   it('titles the finished placing as placed and says the result once: in the dialogue, then on the page', async () => {
     render(ProcessDesigner);

@@ -45,6 +45,7 @@ import de.planmarshall.api.onboarding.ConsentRecord;
 import de.planmarshall.api.onboarding.MachineSettingsRecord;
 import de.planmarshall.api.onboarding.MachineSettingsUpdateRequest;
 import de.planmarshall.api.report.ReportsPage;
+import de.planmarshall.api.system.CleanupDurations;
 import de.planmarshall.api.system.CleanupJob;
 import de.planmarshall.api.system.CleanupJobState;
 import de.planmarshall.api.system.RuntimeLifecycleState;
@@ -493,6 +494,39 @@ class SystemScenarioTest {
     private static final String SETTINGS = "/api/v1/machine/settings";
     private static final String UPGRADE = "/api/v1/operator/runtime/upgrade";
     private static final String UPDATES_STATE = StandardScenarios.REPORTS_AND_SYSTEM + "#system.updates";
+
+    @Test
+    @DisplayName("the open cleanup job serves the durations saved in the settings, and a reminder counts by them")
+    void shouldServeTheSavedDurationsWithTheOpenJob() throws Exception {
+        try (var runtime = MockRuntime.start(StandardScenarios.SYSTEM)) {
+            var client = new UnixSocketHttpClient(runtime.socketPath());
+            var auth = "Bearer " + runtime.token();
+            var days = Generators.integers(CleanupDurations.MINIMUM_RETENTION_DAYS, 90);
+            // One more than the default, so a job that still serves the default is told apart.
+            var saved = new CleanupDurations(days.next(), days.next(), days.next(), days.next(), days.next(),
+                    CleanupDurations.DEFAULT_REMIND_DAYS + Generators.integers(1, 9).next());
+            var revision = MachineSettingsRecord.fromJson(
+                    client.send(HttpRequest.get(SETTINGS).withHeader("Authorization", auth)).bodyText()).revision();
+
+            var save = client.send(HttpRequest.json("PUT", SETTINGS,
+                    new MachineSettingsUpdateRequest("cleanup_durations", saved.toJson(), revision).toJson())
+                    .withHeader("Authorization", auth));
+            var open = JsonTree.asObject(JsonTree.parse(client.send(
+                    HttpRequest.get("/api/v1/system/cleanup").withHeader("Authorization", auth)).bodyText()));
+            var settings = MachineSettingsRecord.fromJson(
+                    client.send(HttpRequest.get(SETTINGS).withHeader("Authorization", auth)).bodyText());
+            var remind = JsonTree.asObject(JsonTree.parse(client.send(
+                    HttpRequest.post("/api/v1/system/cleanup/cln-0012/remind").withHeader("Authorization", auth))
+                    .bodyText()));
+
+            assertAll(
+                    () -> assertEquals(200, save.status(), save.bodyText()),
+                    () -> assertEquals("cln-0012", open.get("job_id")),
+                    () -> assertEquals(saved, CleanupDurations.fromMap(JsonTree.object(open, "durations"))),
+                    () -> assertEquals(saved, settings.cleanupDurations()),
+                    () -> assertEquals(saved.remindAfterDays(), JsonTree.integer(remind, "remind_after_days")));
+        }
+    }
 
     private static List<String> consentKinds(UnixSocketHttpClient client, String auth) throws IOException {
         var res = client.send(HttpRequest.get(SETTINGS).withHeader("Authorization", auth));

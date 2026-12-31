@@ -140,7 +140,7 @@ The counts per kind (plans, epics, logs, read reports, unenrolled projects) and 
 * *The mark of the kind* stands before the name, between the check and the title; a row of logs has none.
 * *Paged*: the runtime pages the details per project; a client never loads every item of a large job at once. The summary is always the whole job. Where the page lists fewer plans or epics than the job holds, a line under the head of the details says so (`12 plans, 3 shown`, `system.cleanup.details.shown`).
 * *An unchecked row keeps its colours*: it is an item that is kept, not one that is unavailable; the empty box says it.
-* *Checks*: every item is checked when the job opens. An unchecked item is left out of _Delete_ and kept for good, as _Ignore_ keeps it (<<kept>>); _Check all_ and _None_ act on the rows the client has loaded. An item it has not loaded stays checked: _Delete_ sends the ids of the unchecked items only, and no client can name a row it has not loaded. With every loaded row unchecked _Delete_ is refused, also where the job holds more, so _None_ never deletes what is not on the page. Acting on every item of the job, loaded or not, is not built: it is an ask to the runtime, a way to uncheck the whole job. The checks are the client's until _Delete_ sends them; another client opening the same job starts with all checked.
+* *Checks*: every item is checked when the job opens. An unchecked item is left out of _Delete_ and kept for good, as _Ignore_ keeps it (<<kept>>); _Check all_ and _None_ act on the rows the client has loaded. An item it has not loaded stays checked: _Delete_ sends the ids of the unchecked items only, and no client can name a row it has not loaded. In the web app _Delete_ is refused with every loaded row unchecked, also where the job holds more, so _None_ never deletes what is not on the page. The terminal client has no such guard yet: with every listed item left out it still asks, and a confirmed delete removes the items it did not list. Acting on every item of the job, loaded or not, is not built: it is an ask to the runtime, a way to uncheck the whole job. The checks are the client's until _Delete_ sends them; another client opening the same job starts with all checked.
 
 [#commands]
 === Delete, Ask Me Again, Ignore
@@ -150,13 +150,13 @@ The counts per kind (plans, epics, logs, read reports, unenrolled projects) and 
 |Command |What it does
 
 |*Delete…*
-|opens one confirmation (`cleanup.confirm`) naming the counts, the space it frees, what stays, and how many unchecked items are kept for good; it cannot be undone. In the web app the button stands on the page beside the other two, plain, with `…` because a question follows; only the confirmation's own _Delete_ is red. Confirmed, the runtime deletes the checked items (`cleanup.delete`) and keeps the unchecked ones for good. Disabled while nothing is checked, with the reason `Nothing is checked; Ignore keeps everything listed.`
+|opens one confirmation (`cleanup.confirm`) naming the counts, the space it frees, what stays, and how many unchecked items are kept for good; it cannot be undone. In the web app the button stands on the page beside the other two, plain, with `…` because a question follows; only the confirmation's own _Delete_ is red. Confirmed, the runtime deletes the checked items (`cleanup.delete`) and keeps the unchecked ones for good. In the web app it is disabled while nothing is checked, with the reason `Nothing is checked; Ignore keeps everything listed.`; the terminal client has no such guard yet (<<details>>).
 
 |*Ask me again in 3 days*
 |deletes nothing and keeps nothing (`cleanup.remind`): the job is `postponed`, and after `cleanup.remind_after_days` it opens again with the same items and a new report; what became due meanwhile still waits for the next job. The checks are not kept. The button names the setting's days (`Ask me again later` where the runtime named none); the result names the day the job comes back, and says `The same items come back later.` where neither the answer nor the durations name one.
 
 |*Ignore*
-|deletes nothing (`cleanup.keep`): every item of the job is kept for good and never offered again, whatever its check; the result names where they are (_Kept for good_) and that they can be let go there. It counts the items only where the page lists the whole job, and says `Everything of the job is kept for good` otherwise. It asks no confirmation, since letting them go undoes it.
+|deletes nothing (`cleanup.keep`): every item of the job is kept for good and never offered again, whatever its check; the result names where they are (_Kept for good_) and that they can be let go there. It counts the items only where the page lists the whole job, every kind of it, and says `Everything of the job is kept for good` otherwise. It asks no confirmation, since letting them go undoes it.
 |===
 
 ----

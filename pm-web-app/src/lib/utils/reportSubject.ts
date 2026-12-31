@@ -88,6 +88,18 @@ function afterBraces(template: string, open: number): number {
 }
 
 /**
+ * @param template a text of the catalogue, as it stands before its values are filled in
+ * @param param the value it chooses its wording by
+ * @returns the values the text has a wording of its own for; `other` stands for every value it
+ *          does not name and is none of them
+ */
+export function namedBranches(template: string, param: string): string[] {
+  const choice = [...template.matchAll(SELECT)].find(([, name]) => name === param);
+  if (!choice) return [];
+  return branchNames(template, choice.index + choice[0].length).filter((name) => name !== OTHER);
+}
+
+/**
  * @param template the catalogue text that writes a value, before its values are filled in
  * @param param the value it chooses its wording by
  * @param also phrases of the wire the text has no branch of its own for, with the branch each takes
@@ -99,11 +111,10 @@ function spokenBranches(
   param: string,
   also: ReadonlyArray<[string, string]>,
 ): Array<[string, string]> {
-  const choice = [...template.matchAll(SELECT)].find(([, name]) => name === param);
-  const named = choice
-    ? branchNames(template, choice.index + choice[0].length).filter((name) => name !== OTHER)
-    : [];
-  const spoken = named.map((token): [string, string] => [token.replaceAll('_', ' '), token]);
+  const spoken = namedBranches(template, param).map((token): [string, string] => [
+    token.replaceAll('_', ' '),
+    token,
+  ]);
   const known = new Set(spoken.map(([phrase]) => phrase));
   return [...spoken, ...also.filter(([phrase]) => !known.has(phrase))].sort(
     ([left], [right]) => right.length - left.length,
@@ -179,9 +190,11 @@ function defaultDevice(kind: string, params: Record<string, string | number>): v
   }
 }
 
-/** The text that counts what a cleanup can delete, and the counts it takes. */
+/** The text that counts what a cleanup can delete; the counts it takes are read from it. */
 const CLEANUP_WHAT = 'system.cleanup.summary.what';
-const CLEANUP_COUNTS = ['plans', 'epics', 'logs', 'reports', 'projects'] as const;
+
+/** A count a text writes: `{name, plural,`. */
+const PLURAL = /\{\s*(\w+)\s*,\s*plural\s*,/g;
 
 /**
  * @param kind the report's kind
@@ -195,7 +208,8 @@ function localizeCleanupCounts(
 ): void {
   if (kind !== 'system.cleanup_due' || 'what' in params || !catalogue.has(CLEANUP_WHAT)) return;
   const counts: Record<string, number> = {};
-  for (const name of CLEANUP_COUNTS) {
+  // Read without values, the text shows the counts it takes.
+  for (const [, name] of catalogue.t(CLEANUP_WHAT).matchAll(PLURAL)) {
     const count = params[name];
     counts[name] = typeof count === 'number' ? count : 0;
   }

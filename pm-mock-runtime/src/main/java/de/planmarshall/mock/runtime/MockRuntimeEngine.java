@@ -43,6 +43,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Pattern;
+import java.util.stream.IntStream;
 
 
 import org.jspecify.annotations.Nullable;
@@ -569,13 +570,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private static final String LANGUAGE_CODE_SAME = "same";
     private static final String KEY_CLEANUP_DURATIONS = "cleanup_durations";
     private static final String KEY_PLAN_DEFAULTS = "plan_defaults";
-    private static final String KEY_PLANS_AFTER_DAYS = "plans_after_days";
-    private static final String KEY_EPICS_AFTER_DAYS = "epics_after_days";
     /** The epic a plan belongs to, as the plan view reads it. */
     private static final String KEY_EPIC_ID = "epic_id";
-    private static final String KEY_LOGS_AFTER_DAYS = "logs_after_days";
-    private static final String KEY_REPORTS_AFTER_DAYS = "reports_after_days";
-    private static final String KEY_UNENROLLED_AFTER_DAYS = "unenrolled_after_days";
     private static final String KEY_REMIND_AFTER_DAYS = "remind_after_days";
     private static final String STATE_ONBOARD_COMPLETED = "onboard.completed";
     private static final String PROJECT_SETUP_IDENTITY = "project.identity";
@@ -720,8 +716,6 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     /** The provider key the mock's fixtures record a credential for. */
     private static final String CONST_GITHUB = "github";
     private static final String CONST_SONNET = "sonnet-4.5";
-    private static final List<String> CLEANUP_DAY_KEYS = List.of(KEY_PLANS_AFTER_DAYS,
-            KEY_EPICS_AFTER_DAYS, KEY_LOGS_AFTER_DAYS, KEY_REPORTS_AFTER_DAYS, KEY_UNENROLLED_AFTER_DAYS);
     private static final String PREFIX_PROJECTS = "/api/v1/projects/";
     private static final String PATH_RECIPES = "/api/v1/recipes";
     private static final String PATH_INTAKE_DRAFT = "/api/v1/intake/draft";
@@ -995,7 +989,12 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      * only, so the kept list can name it ({@code cleanup.adoc#kept}).
      */
     private final Map<String, String> keptProjects = new LinkedHashMap<>();
-    private CleanupDurations cleanupDurations = new CleanupDurations(30, 30, 30, 30, 30, 3);
+    /**
+     * The durations in force: the one value the machine settings save, the cleanup resource serves
+     * and a reminder counts by.
+     */
+    private final AtomicReference<CleanupDurations> cleanupDurations =
+            new AtomicReference<>(CleanupDurations.defaults());
     private final List<CleanupResidue> cleanupResidues = new ArrayList<>();
 
     /** The build environment the terminal client last sent with a project onboarding. */
@@ -1061,7 +1060,6 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private String machineLanguageInterface = LANGUAGE_CODE_ENGLISH;
     private String machineLanguageModel = LANGUAGE_CODE_ENGLISH;
     private Map<String, Object> machinePlanDefaults = new LinkedHashMap<>();
-    private Map<String, Object> machineCleanupDurations = new LinkedHashMap<>();
     private final List<Map<String, Object>> machineRememberedConsents = new ArrayList<>();
     private final List<Map<String, Object>> machineCredentials = new ArrayList<>();
     private volatile boolean onboardingAuto;
@@ -11068,13 +11066,6 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             machinePlanDefaults.put(KEY_LANDING, PlanDefaults.LANDING_PULL_REQUEST);
             machinePlanDefaults.put(KEY_METHOD, PlanDefaults.METHOD_TEST_FIRST);
             machinePlanDefaults.put(KEY_ASKING, PlanDefaults.ASK_KEY_POINTS);
-            machineCleanupDurations = new LinkedHashMap<>();
-            machineCleanupDurations.put(KEY_PLANS_AFTER_DAYS, 30);
-            machineCleanupDurations.put(KEY_EPICS_AFTER_DAYS, 30);
-            machineCleanupDurations.put(KEY_LOGS_AFTER_DAYS, 30);
-            machineCleanupDurations.put(KEY_REPORTS_AFTER_DAYS, 30);
-            machineCleanupDurations.put(KEY_UNENROLLED_AFTER_DAYS, 30);
-            machineCleanupDurations.put(KEY_REMIND_AFTER_DAYS, 3);
             machineRememberedConsents.clear();
             var fixture = startRuntimeFixture();
             if (fixture != null && fixture.containsKey(FIXTURE_CONSENTS)) {
@@ -11984,7 +11975,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             values.put("language.model", machineLanguageModel);
             values.put("sources.documents_mode", machineDocumentsMode);
             machinePlanDefaults.forEach((key, value) -> values.put("plan_defaults." + key, value));
-            machineCleanupDurations.forEach((key, value) -> values.put("cleanup." + key, value));
+            cleanupDurations.get().toMap().forEach((key, value) -> values.put("cleanup." + key, value));
             values.put("harness.default", machineHarnessDefault != null ? machineHarnessDefault : CONST_CLAUDE);
             if (!machineHarnesses.isEmpty()) {
                 values.put("harness.enrolled", String.join(", ", machineHarnesses));
@@ -12021,7 +12012,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             body.put(KEY_LANGUAGE_INTERFACE, machineLanguageInterface);
             body.put(KEY_LANGUAGE_MODEL, machineLanguageModel);
             body.put(KEY_DOCUMENTS_MODE, machineDocumentsMode);
-            body.put(KEY_CLEANUP_DURATIONS, machineCleanupDurations);
+            body.put(KEY_CLEANUP_DURATIONS, cleanupDurations.get().toMap());
             body.put(KEY_PLAN_DEFAULTS, machinePlanDefaults);
             body.put(FIXTURE_CONSENTS, machineRememberedConsents);
             body.put("credentials", machineCredentials);
@@ -12225,10 +12216,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 if (!hasContractDurations(durations)) {
                     return false;
                 }
-                // One entry per field of the record: a field added there is stored here too.
-                for (var entry : durations.toMap().entrySet()) {
-                    machineCleanupDurations.put(entry.getKey(), entry.getValue());
-                }
+                cleanupDurations.set(durations);
                 return true;
             } catch (IOException _) {
                 return false;
@@ -12239,9 +12227,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             if (!hasContractDays(days)) {
                 return false;
             }
-            for (var field : CLEANUP_DAY_KEYS) {
-                machineCleanupDurations.put(field, days);
-            }
+            cleanupDurations.updateAndGet(
+                    current -> new CleanupDurations(days, days, days, days, days, current.remindAfterDays()));
             return true;
         } catch (NumberFormatException _) {
             return false;
@@ -12257,14 +12244,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      *     refused instead of stored
      */
     private static boolean hasContractDurations(CleanupDurations durations) {
-        return CLEANUP_DAY_KEYS.stream()
-                .map(key -> switch (key) {
-                    case KEY_PLANS_AFTER_DAYS -> durations.plansAfterDays();
-                    case KEY_EPICS_AFTER_DAYS -> durations.epicsAfterDays();
-                    case KEY_LOGS_AFTER_DAYS -> durations.logsAfterDays();
-                    case KEY_REPORTS_AFTER_DAYS -> durations.reportsAfterDays();
-                    default -> durations.unenrolledAfterDays();
-                })
+        return IntStream.of(durations.plansAfterDays(), durations.epicsAfterDays(), durations.logsAfterDays(),
+                        durations.reportsAfterDays(), durations.unenrolledAfterDays())
                 .allMatch(MockRuntimeEngine::hasContractDays)
                 && durations.remindAfterDays() >= CleanupDurations.MINIMUM_REMIND_DAYS;
     }
@@ -12304,7 +12285,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         }
         if (KEY_CLEANUP_DURATIONS.equals(key)) {
             // The record the clients send back, so a conflict names a value they can compare.
-            return JsonTree.write(machineCleanupDurations);
+            return cleanupDurations.get().toJson();
         }
         if (key.startsWith(CREDENTIAL_PREFIX)) {
             return currentCredentialKind(key.substring(CREDENTIAL_PREFIX.length()));
@@ -12396,7 +12377,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             keptItems.add(new CleanupKeptItem("reports-pm-mcp-clients", KIND_READ_REPORTS, "3 read reports", KEPT_IGNORE, KEPT_AT_2_OCT, ACTOR_IPAD_WEB_APP));
             keptItems.add(new CleanupKeptItem("old-sandbox", "unenrolled_project", "old-sandbox", KEPT_IGNORE, KEPT_AT_2_OCT, ACTOR_IPAD_WEB_APP));
 
-            cleanupDurations = new CleanupDurations(30, 30, 30, 30, 30, 3);
+            cleanupDurations.set(CleanupDurations.defaults());
             cleanupResidues.clear();
             cleanupResidues.add(new CleanupResidue("temp", 214, 356515840L, SWEEP_TODAY));
             cleanupResidues.add(new CleanupResidue("workers", 18, 1288490188L, SWEEP_TODAY));
@@ -12603,7 +12584,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                     running.summary(), running.projectItems(), running.links());
         }
         if (parsedDurations != null) {
-            cleanupDurations = parsedDurations;
+            cleanupDurations.set(parsedDurations);
         }
         if (kept != null) {
             seedKeptItems(kept, fixtureObjects(facts, FIXTURE_KEPT, PATH_FACTS + FIXTURE_KEPT));
@@ -14309,7 +14290,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 // beside the open job as well (cleanup.adoc#requests).
                 var resp = new LinkedHashMap<>(activeCleanupJob.toMap());
                 resp.put(KEY_KEPT_COUNT, keptItems.size());
-                resp.put(FIXTURE_DURATIONS, cleanupDurations.toMap());
+                resp.put(FIXTURE_DURATIONS, cleanupDurations.get().toMap());
                 resp.put(FIXTURE_RESIDUE, cleanupResidues.stream().map(CleanupResidue::toMap).toList());
                 response.json(200, resp);
             } else {
@@ -14317,7 +14298,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 resp.put("open", false);
                 resp.put("next_check_at", SWEEP_TOMORROW);
                 resp.put(KEY_KEPT_COUNT, keptItems.size());
-                resp.put(FIXTURE_DURATIONS, cleanupDurations.toMap());
+                resp.put(FIXTURE_DURATIONS, cleanupDurations.get().toMap());
                 resp.put(FIXTURE_RESIDUE, cleanupResidues.stream().map(CleanupResidue::toMap).toList());
                 response.json(200, resp);
             }
@@ -14463,7 +14444,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                         KEY_STATUS, "postponed",
                         KEY_JOB_ID, jobId,
                         CONST_DECISION, LINK_REMIND,
-                        KEY_REMIND_AFTER_DAYS, machineCleanupDurations.get(KEY_REMIND_AFTER_DAYS),
+                        KEY_REMIND_AFTER_DAYS, cleanupDurations.get().remindAfterDays(),
                         "remind_at", CLEANUP_REMIND_AT
                 ));
                 return;
@@ -14485,7 +14466,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                     KEY_STATUS, "postponed",
                     KEY_JOB_ID, jobId,
                     CONST_DECISION, LINK_REMIND,
-                    KEY_REMIND_AFTER_DAYS, machineCleanupDurations.get(KEY_REMIND_AFTER_DAYS),
+                    KEY_REMIND_AFTER_DAYS, cleanupDurations.get().remindAfterDays(),
                     "remind_at", CLEANUP_REMIND_AT
             ));
         }
@@ -14645,9 +14626,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
 
     /** @return current cleanup durations */
     public CleanupDurations cleanupDurations() {
-        synchronized (systemLock) {
-            return cleanupDurations;
-        }
+        return cleanupDurations.get();
     }
 
     /** @return current cleanup residue figures */
