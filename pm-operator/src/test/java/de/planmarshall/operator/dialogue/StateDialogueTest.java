@@ -1066,9 +1066,9 @@ class StateDialogueTest {
 
     @ParameterizedTest(name = "{0} draws {3} until {2} leads to {4}")
     @CsvSource(delimiter = ';', value = {
-            "change:language;language.choose;set;Change the languages again;auto.result",
-            "change:store;store.choose;set;Change the credential store again;auto.result",
-            "change:defaults;defaults.review;back;Change how plans run;settings.choose"})
+                        "change:language;language.choose;set;Change the languages again;auto.result",
+                        "change:store;store.choose;set;Change the credential store again;auto.result",
+                        "change:defaults;defaults.review;back;Change how plans run;settings.choose"})
     @DisplayName("a change opened from the automatic run's result draws the later run's title until the run returns from it")
     void aChangeOfTheResultDrawsTheLaterTitle(String change, String entered, String leaving, String title,
                         String left, @TempDir Path home) throws Exception {

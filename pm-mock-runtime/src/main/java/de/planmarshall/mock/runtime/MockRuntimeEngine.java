@@ -2556,7 +2556,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         return state != null && state.representation() instanceof Map<?, ?> representation
                 && representation.get(KEY_LINKS) instanceof List<?> links
                 && links.stream().anyMatch(link -> link instanceof Map<?, ?> declared
-                        && REL_SUBMIT.equals(declared.get("rel")));
+                && REL_SUBMIT.equals(declared.get("rel")));
     }
 
     private static Map<String, Object> progressOf(String stateId, int step, boolean completed) {

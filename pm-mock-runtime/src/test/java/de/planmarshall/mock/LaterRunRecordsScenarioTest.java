@@ -275,7 +275,7 @@ class LaterRunRecordsScenarioTest {
     @DisplayName("a browser that pairs again is answered and announced with the label its device was given, not the first one")
     void shouldAnswerAPairingAgainWithTheRecordedLabel() throws Exception {
         try (var runtime = MockRuntime.start(MockRuntimeConfig.builder().scenario(StandardScenarios.WEB_PAIRING)
-                .webPort(0).timing(MockTiming.ORDERED).build())) {
+                     .webPort(0).timing(MockTiming.ORDERED).build())) {
             var client = new UnixSocketHttpClient(runtime.socketPath());
             var auth = "Bearer " + runtime.token();
             var first = pair(runtime);
