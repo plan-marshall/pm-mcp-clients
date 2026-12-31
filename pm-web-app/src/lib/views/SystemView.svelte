@@ -36,6 +36,7 @@
   import Dialog from '../components/Dialog.svelte';
   import ConfirmDialog from '../components/ConfirmDialog.svelte';
   import RadioGroup from '../components/RadioGroup.svelte';
+  import CheckField from '../components/CheckField.svelte';
   import ExternalLink from '../components/ExternalLink.svelte';
   import { actsFor } from '../actions/byState';
 
@@ -95,6 +96,16 @@
   // Confirmation modal state for lifecycle actions
   let activeModal = $state<'stop' | 'restart' | null>(null);
   let modalWhen = $state<'drain' | 'now'>('drain');
+  /** The remember choice of the upgrade's confirmation: unchecked each time it opens. */
+  let rememberUpgrade = $state(false);
+  /**
+   * Whether the machine remembers the consent `check_updates`; `null` until its settings are read
+   * or where they cannot be read. Without that consent no newer version is known, so the remember
+   * choice says what it needs.
+   */
+  let checksForUpdates = $state<boolean | null>(null);
+  /** Counts the reads of the settings, so the answer of an older one is dropped. */
+  let checksRead = 0;
   let isExecutingAction = $state(false);
   let isWithdrawingUpgrade = $state(false);
 
@@ -345,8 +356,29 @@
       withdrawable: true,
     };
     modalWhen = 'drain';
+    rememberUpgrade = false;
     actionError = '';
     actionSuccess = '';
+    void readChecksForUpdates();
+  }
+
+  /** Reads whether the machine remembers the consent to look for a newer version. */
+  async function readChecksForUpdates(): Promise<void> {
+    const read = ++checksRead;
+    // What an earlier confirmation read says nothing of this one.
+    checksForUpdates = null;
+    let checks: boolean | null;
+    try {
+      const settings = await apiClient.getMachineSettings();
+      checks = (settings.consents ?? []).some((consent) => consent.kind === 'check_updates');
+    } catch {
+      // Settings that cannot be read leave the choice open: the runtime decides the upgrade.
+      checks = null;
+    }
+    if (read !== checksRead) return;
+    checksForUpdates = checks;
+    // A choice taken before the answer does not stand beside the reason it cannot be taken.
+    if (checks === false) rememberUpgrade = false;
   }
 
   function closeModal() {
@@ -399,7 +431,11 @@
     };
     upgradePhase = 'progress';
     try {
-      await apiClient.upgradeRuntime(version, modalWhen);
+      await apiClient.upgradeRuntime(
+        version,
+        modalWhen,
+        rememberUpgrade && checksForUpdates !== false,
+      );
       void loadSnapshot(false);
     } catch (err: unknown) {
       upgradePhase = 'failed';
@@ -1326,6 +1362,15 @@
       onchange={(value) => {
         modalWhen = value as 'drain' | 'now';
       }}
+    />
+
+    <!-- The one remember choice of the confirmation, unchecked (system.adoc, upgrade-remember). -->
+    <CheckField
+      bind:checked={rememberUpgrade}
+      label={$t('system.upgrade.remember')}
+      disabled={checksForUpdates === false}
+      disabledReason={$t('system.upgrade.remember_needs_check')}
+      testid="upgrade-remember"
     />
   {/if}
 

@@ -15,7 +15,6 @@ import java.util.List;
 import java.util.Locale;
 
 import de.planmarshall.api.decomposition.InstructAction;
-import de.planmarshall.api.onboarding.ConsentKind;
 import de.planmarshall.api.onboarding.DocumentsMode;
 
 import picocli.CommandLine.ITypeConverter;
@@ -119,13 +118,6 @@ abstract class ClosedSet implements ITypeConverter<String>, Iterable<String> {
     static final class OnOff extends ClosedSet {
         OnOff() {
             super("on", "off");
-        }
-    }
-
-    /** {@code --withdraw} of {@code config consents}. */
-    static final class ConsentKinds extends ClosedSet {
-        ConsentKinds() {
-            super(Arrays.stream(ConsentKind.values()).map(ConsentKind::wireValue).toArray(String[]::new));
         }
     }
 }

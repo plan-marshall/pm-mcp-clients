@@ -207,7 +207,7 @@ final class LanListenerOpening {
                                 .at(listener.url());
             out.println();
             // The fingerprint stands below the code: the screen must hold its lines too.
-            QrCodePrinter.print(context, out, pairing, 1 + fingerprintLines(fingerprint).size());
+            QrCodePrinter.print(context, out, pairing, fingerprintBlock(fingerprint));
             printFingerprint(out, fingerprint);
             out.flush();
         } catch (IOException failure) {
@@ -244,10 +244,15 @@ final class LanListenerOpening {
      * browser shows, on as many lines as keep each within 80 columns.
      */
     private void printFingerprint(PrintWriter out, String fingerprint) {
-        out.println("  " + text("entry.listener.fingerprint"));
-        for (var line : fingerprintLines(fingerprint)) {
-            out.println("    " + line);
-        }
+        fingerprintBlock(fingerprint).forEach(out::println);
+    }
+
+    /** @return the lines of the fingerprint as they are printed: its title and its bytes below it */
+    private List<String> fingerprintBlock(String fingerprint) {
+        var block = new ArrayList<String>();
+        block.add("  " + text("entry.listener.fingerprint"));
+        fingerprintLines(fingerprint).forEach(line -> block.add("    " + line));
+        return block;
     }
 
     /**

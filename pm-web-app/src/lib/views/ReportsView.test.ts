@@ -19,6 +19,8 @@ import {
 } from '../api/client';
 import { scenario } from '../test/scenarioMockFetch';
 import { IDENTITY_MARK_EVENTS } from '../stores/refreshEvents';
+import { currentLocale, messagesStore } from '../i18n';
+import { loadMessages } from '../../test/catalogue-fixture';
 
 /** @returns the reports the mock runtime answers in its scenario `fully-onboarded` */
 function mockedReports(): ReportItem[] {
@@ -764,6 +766,91 @@ describe('ReportsView component', () => {
     expect(detail).not.toBeDisabled();
     expect(detail).toHaveAttribute('aria-disabled', 'true');
     expect(screen.getByText(/relay-docs was deleted by the cleanup/)).toBeInTheDocument();
+  });
+
+  /** @returns the reports of updates the runtime made without a question */
+  function updateReports(): ReportItem[] {
+    return [
+      {
+        id: 'rep-0162',
+        from: {},
+        kind: 'system.upgraded',
+        subject: 'The upgrade to 0.10.0 failed: the release is not attested',
+        subject_params: {
+          result: 'failed',
+          version: '0.10.0',
+          reason: 'the release is not attested',
+        },
+        created_at: '2026-10-16T12:10:00Z',
+        detail: '/api/v1/system',
+      },
+      {
+        id: 'rep-0161',
+        from: {},
+        kind: 'system.upgraded',
+        subject: 'PM-MCP upgraded to 0.9.1',
+        subject_params: { result: 'upgraded', version: '0.9.1' },
+        created_at: '2026-10-16T08:14:00Z',
+        detail: '/api/v1/system',
+      },
+      {
+        id: 'rep-0160',
+        from: {},
+        kind: 'kit.updated',
+        subject: 'Fancy MCP updated to 1.04',
+        subject_params: { item: 'Fancy MCP', release: '1.04' },
+        created_at: '2026-10-15T03:00:00Z',
+      },
+    ] as ReportItem[];
+  }
+
+  it('writes the subjects of an update, an upgrade and a failed upgrade in the chosen language', async () => {
+    vi.spyOn(apiClient, 'getReports').mockResolvedValue({
+      items: updateReports(),
+      unread_count: 3,
+      has_older: false,
+      older_count: 0,
+    });
+    messagesStore.set(loadMessages('de'));
+    currentLocale.set('de');
+
+    try {
+      render(ReportsView);
+
+      expect(await screen.findByText('Fancy MCP auf 1.04 aktualisiert')).toBeInTheDocument();
+      expect(screen.getByText('PM-MCP auf 0.9.1 aktualisiert')).toBeInTheDocument();
+      expect(
+        screen.getByText('Das Upgrade auf 0.10.0 ist fehlgeschlagen: the release is not attested'),
+      ).toBeInTheDocument();
+    } finally {
+      messagesStore.set(loadMessages('en'));
+      currentLocale.set('en');
+    }
+  });
+
+  it('opens the system view from a report of an upgrade, and offers no detail for an update of the kit', async () => {
+    vi.spyOn(apiClient, 'getReports').mockResolvedValue({
+      items: updateReports(),
+      unread_count: 3,
+      has_older: false,
+      older_count: 0,
+    });
+
+    render(ReportsView);
+
+    const kit = (await screen.findByText('Fancy MCP updated to 1.04')).closest('.report-card');
+    expect(
+      within(kit as HTMLElement).queryByRole('button', { name: /Show the details/i }),
+    ).toBeNull();
+    const failed = screen
+      .getByText('The upgrade to 0.10.0 failed: the release is not attested')
+      .closest('.report-card');
+    await fireEvent.click(
+      within(failed as HTMLElement).getByRole('button', { name: /Show the details/i }),
+    );
+
+    expect(get(runtimeStore).currentRoute).toBe('system');
+    expect(apiClient.markReportRead).toHaveBeenCalledWith('rep-0162');
   });
 
   it('opens a cleanup report at the job and clears a stored preview', async () => {

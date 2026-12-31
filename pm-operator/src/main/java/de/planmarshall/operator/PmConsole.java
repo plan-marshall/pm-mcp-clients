@@ -1111,12 +1111,36 @@ public final class PmConsole {
      */
     private void handleWebCommand(String line, PrintWriter out, String[] parts, LineReader reader,
                         Terminal terminal) {
-        if (parts.length == 1) {
-            webVerbs.showWaysIn(out);
-            return;
-        }
-        if (!webVerbs.run(line, out, terminal)) {
+        if (!runOwnWebVerb(line, out, parts, terminal)) {
             runOperatorVerb(line, out, reader, terminal);
+        }
+    }
+
+    /**
+     * Runs the console's own {@code web} commands with the console's terminal lent to the context, as
+     * a delegated verb runs: what they print is fitted to the size the terminal has now, its rows
+     * included, and not to the one the environment named when the process started.
+     *
+     * @return whether the line was one of the console's own
+     */
+    private boolean runOwnWebVerb(String line, PrintWriter out, String[] parts, Terminal terminal) {
+        context.useTerminal(terminal);
+        try {
+            if (parts.length == 1) {
+                webVerbs.showWaysIn(out);
+                return true;
+            }
+            return webVerbs.run(line, out, terminal);
+        } finally {
+            withdraw(terminal);
+        }
+    }
+
+    private void withdraw(Terminal terminal) {
+        try {
+            context.clearTerminal(terminal);
+        } catch (IllegalStateException _) {
+            // The scope was withdrawn already.
         }
     }
 

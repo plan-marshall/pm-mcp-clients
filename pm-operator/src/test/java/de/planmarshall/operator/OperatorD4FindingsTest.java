@@ -148,7 +148,7 @@ class OperatorD4FindingsTest {
             } else if ("POST".equals(request.method()) && request.target().contains("/runtime/upgrade")) {
                 response.json(202, "{}");
             } else if ("/api/v1/status".equals(request.target())) {
-                response.json(200, "{\"version\":\"0.9.1\",\"state\":\"stopping\"}");
+                response.json(200, "{\"version\":\"0.9.1\",\"state\":\"draining\"}");
             } else {
                 response.send(404, null, "");
             }
