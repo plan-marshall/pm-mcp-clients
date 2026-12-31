@@ -3991,7 +3991,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         var offeredLinks = state != null ? new ArrayList<>(state.links().keySet()) : List.<String>of();
         var errorBody = new LinkedHashMap<String, Object>();
         errorBody.put(KEY_ERROR, "mock_no_route");
-        errorBody.put(KEY_MESSAGE, "No route matched for " + request.method() + " " + request.path() + " in state '" + activeStateId + "'");
+        errorBody.put(KEY_MESSAGE, "No route matched for " + request.method() + " " + request.path() + " in state '"
+                + servedStateId(activeStateId) + "'");
         errorBody.put(KEY_STATE, servedStateId(activeStateId));
         errorBody.put("offered_links", offeredLinks);
 

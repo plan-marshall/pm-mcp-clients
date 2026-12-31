@@ -657,6 +657,9 @@ describe('the lines of a harness check that names one check twice (PLAN-UI3-27)'
 
     const lines = within(screen.getByTestId('harness-check')).getAllByTestId('harness-check-line');
     expect(lines.map((line) => line.getAttribute('data-mark'))).toEqual(['ok', 'failed']);
+    // Both lines read "the version check": the mark says which passed, for a screen reader as well.
+    expect(within(lines[0]).getByRole('img', { name: 'passed' })).toBeInTheDocument();
+    expect(within(lines[1]).getByRole('img', { name: 'failed' })).toBeInTheDocument();
   });
 });
 
@@ -1289,6 +1292,8 @@ describe('the check of the chosen harnesses, a block per harness (harness.probe,
     expect(within(block).getByTestId('harness-check-state')).toHaveTextContent('not ready');
     expect(within(block).getByTestId('harness-check-line')).toHaveTextContent('not logged in');
     expect(within(block).getByTestId('harness-check-line')).toHaveAttribute('data-mark', 'failed');
+    // The line says the result in words already: the mark beside it is not announced a second time.
+    expect(within(block).queryByRole('img')).toBeNull();
   });
 
   it('draws no block where the state names no harness', () => {

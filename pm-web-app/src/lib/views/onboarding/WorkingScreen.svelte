@@ -140,7 +140,11 @@
                     {#if line.mark === 'running'}
                       <Spinner size="1rem" label={$t('onboard.harness.probe.checking')} />
                     {:else}
-                      <Icon name={line.mark === 'ok' ? 'state.check' : 'state.error'} size={16} />
+                      <Icon
+                        name={line.mark === 'ok' ? 'state.check' : 'state.error'}
+                        size={16}
+                        label={line.result}
+                      />
                     {/if}
                     <span>{line.text}</span>
                   </li>

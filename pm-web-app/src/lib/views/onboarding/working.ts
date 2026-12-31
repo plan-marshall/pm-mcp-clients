@@ -110,6 +110,11 @@ export interface HarnessCheckLine {
   mark: WorkingMark;
   /** The check, or what it found, in words. */
   text: string;
+  /**
+   * The result in one word, for a check that has ended and whose text is only its name: the mark
+   * beside it is then the one place that says the result, and is named by it.
+   */
+  result?: string;
 }
 
 /** One harness the check runs for, with its checks. */
@@ -127,6 +132,29 @@ const CHECK_RESULT_KEYS: Readonly<Record<string, Partial<Record<WorkingMark, str
     failed: 'onboard.harness.probe.not_logged_in',
   },
 };
+
+/** The result of a check that has ended, in one word. */
+const CHECK_ENDED_KEYS: Readonly<Partial<Record<WorkingMark, string>>> = {
+  ok: 'onboard.harness.verify.result.passed',
+  failed: 'onboard.harness.verify.result.failed',
+};
+
+/**
+ * @param checkId the check's id
+ * @param mark how far it is
+ * @param catalogue the catalogue
+ * @returns the check's result in one word, or `undefined` while it runs and where its text says it
+ */
+function checkResult(
+  checkId: string,
+  mark: WorkingMark,
+  catalogue: WorkingCatalogue,
+): string | undefined {
+  const key = CHECK_ENDED_KEYS[mark];
+  return key === undefined || CHECK_RESULT_KEYS[checkId]?.[mark] !== undefined
+    ? undefined
+    : catalogue.t(key);
+}
 
 /**
  * @param result the result a check reports (`pass`, `fail`), as the event `check.result` names it
@@ -176,7 +204,12 @@ export function harnessCheckItems(
       const checkId = recordOf(check)?.check_id;
       if (typeof checkId !== 'string' || checkId === '') continue;
       const mark = checkMarkOf(recordOf(check)?.result);
-      lines.push({ id: checkId, mark, text: checkText(checkId, mark, catalogue) });
+      lines.push({
+        id: checkId,
+        mark,
+        text: checkText(checkId, mark, catalogue),
+        result: checkResult(checkId, mark, catalogue),
+      });
     }
     const mark = markOf(harness?.ready);
     items.push({
