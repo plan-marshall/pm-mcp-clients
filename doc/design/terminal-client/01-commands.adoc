@@ -83,6 +83,8 @@ pm-operator epic instruct <epic_id> --instruction <text> [--plan <plan_id>] [--a
                                                           [op]  shape one staged plan and show the read-back (19-actions)
 pm-operator epic cancel <epic_id> [--reason <text>] [--with-plans|--without-plans]
                                                           [op]  act on an epic, or chat; `findings` and `watches` read the review without the checks (19-actions)
+pm-operator web                                                 the ways into the web app, with the commands one to a line; in the console
+                                                                also the line of the entry and the code it holds
 pm-operator web enable [--lan [-y|--yes]]                  [op]  open the loopback listener, or with --lan the LAN listener beside it, which asks
                                                                 first (--yes answers it)
 pm-operator web disable                                   [op]  close both
@@ -161,8 +163,7 @@ In the console and as direct verbs:
                               marked; a choice in a terminal, prints with --print (UC-PLN-8)
 
 In the console only:
-  web [qr|copy [ssh]]         the ways into the web app as the entry showed them, with the commands one to a line;
-                              the code's QR code again; copy the URL or the ssh command
+  web qr|copy [ssh]           the code's QR code again; copy the URL or the ssh command
                               (a new code is the verb web pair, other devices the verb web enable --lan);
                               in the shell web qr shows no code and says so: the console holds the open
                               code, the runtime only its digest
