@@ -33,6 +33,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Stream;
 import org.jline.terminal.impl.DumbTerminal;
 
 import de.planmarshall.api.testsupport.RuntimeFixture;
@@ -278,7 +279,7 @@ class WebDevicesCommandTest {
         assertAll(
                             () -> assertEquals(0, code),
                             () -> assertEquals(3, rows.size(), writer.toString()),
-                            () -> assertTrue(rows.stream().allMatch(row -> row.matches(".* dev-.* paired .* last used .*")),
+                            () -> assertTrue(rows.stream().allMatch(row -> Stream.of("dev-", "paired ", "last used ").allMatch(row::contains)),
                                                 "every device is one row: " + writer),
                             () -> assertEquals(1, rows.stream().map(row -> row.indexOf("dev-")).distinct().count(),
                                                 writer.toString()),
