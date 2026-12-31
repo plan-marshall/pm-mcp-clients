@@ -195,7 +195,7 @@ class CleanupCommandTest {
         PmOperatorTest.writeLiveRecord(fixture);
         int kept = Generators.integers(1, 99).next();
         int temp = Generators.integers(100, 999).next();
-        int rows = Generators.integers(100, 999).next();
+        int rows = Generators.integers(1, 9).next();
         var noJob = Map.<String, Object>of(
                             "open", false,
                             "next_check_at", "tomorrow 03:00",
@@ -754,7 +754,7 @@ class CleanupCommandTest {
     }
 
     @Test
-    @DisplayName("cleanup --release --all on a terminal asks once: n sends nothing, y gives every item back")
+    @DisplayName("cleanup --release --all on a terminal asks once: n sends nothing, y lets every item go")
     void cleanupReleaseAllAsksOnce() throws Exception {
         PmOperatorTest.writeLiveRecord(fixture);
         var keptJson = """
@@ -1199,7 +1199,7 @@ class CleanupCommandTest {
     }
 
     @Test
-    @DisplayName("cleanup --release by kind word gives the named kept item back")
+    @DisplayName("cleanup --release by kind word lets the named kept item go")
     void cleanupReleaseByKindWord() throws Exception {
         PmOperatorTest.writeLiveRecord(fixture);
         var keptJson = """
