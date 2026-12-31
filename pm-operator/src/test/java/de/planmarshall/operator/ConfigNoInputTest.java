@@ -248,7 +248,7 @@ class ConfigNoInputTest {
 
         assertAll(
                             () -> assertEquals(0, code, text() + err),
-                            () -> assertTrue(text().contains("Changed meanwhile: it is now copy"), text()),
+                            () -> assertTrue(text().contains("Changed meanwhile: it is now Copy"), text()),
                             () -> assertEquals("", questions()),
                             () -> assertEquals(2, writes.size(), writes.toString()),
                             () -> assertEquals(List.of(revision, revision + 1), writes.stream()
