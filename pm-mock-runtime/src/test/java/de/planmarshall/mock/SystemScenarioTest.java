@@ -14,10 +14,12 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
@@ -28,6 +30,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
@@ -44,6 +48,9 @@ import de.planmarshall.api.system.CleanupJob;
 import de.planmarshall.api.system.CleanupJobState;
 import de.planmarshall.api.system.RuntimeLifecycleState;
 import de.planmarshall.api.system.SystemSnapshot;
+import de.planmarshall.mock.runtime.MockTiming;
+import de.planmarshall.mock.scenario.ScenarioLoader;
+import de.planmarshall.mock.scenario.ScenarioRegistry;
 
 @DisplayName("SystemScenario")
 @EnabledOnOs({OS.MAC, OS.LINUX})
@@ -483,6 +490,71 @@ class SystemScenarioTest {
             assertEquals(List.of("check_updates", "update_kit_skill", "update_project_skill"),
                     consentKinds(client, auth));
         }
+    }
+
+    @Test
+    @DisplayName("a state that declares its remembered consents says all of them: the allowed speech methods add none")
+    void shouldKeepTheDeclaredConsentsBesideAnAllowedSpeechMethod() throws Exception {
+        var registry = new ScenarioRegistry();
+        var channel = Generators.letterStrings(4, 12).next();
+        var name = consentsScenario(registry, "[{\"kind\":\"transcribe_browser\",\"status\":\"remembered\","
+                + "\"remember\":true,\"channel\":\"" + channel + "\"}]", "\"speech\": {\"allowed\": [\"browser\"]},");
+        try (var runtime = MockRuntime.start(MockRuntimeConfig.builder().registry(registry).scenario(name)
+                .timing(MockTiming.ORDERED).build())) {
+            var client = new UnixSocketHttpClient(runtime.socketPath());
+
+            var res = client.send(HttpRequest.get(SETTINGS).withHeader("Authorization", "Bearer " + runtime.token()));
+
+            var consents = MachineSettingsRecord.fromJson(res.bodyText()).consents();
+            assertEquals(List.of("transcribe_browser"), consents.stream().map(ConsentRecord::kind).toList());
+            assertEquals(channel, consents.getFirst().channel());
+        }
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @DisplayName("a scenario whose declared consents cannot be read is refused before it replaces the running one")
+    @CsvSource(delimiter = '|', value = {
+            "no array | {}",
+            "a consent without a kind | [{\"status\":\"remembered\"}]",
+            "an entry that is no object | [7]"})
+    void shouldRefuseAScenarioWithUnreadableConsents(String what, String consents) throws Exception {
+        var registry = new ScenarioRegistry();
+        var broken = consentsScenario(registry, consents, "");
+        try (var runtime = MockRuntime.start(MockRuntimeConfig.builder().registry(registry)
+                .scenario("reports-and-system").timing(MockTiming.ORDERED).build())) {
+            var client = new UnixSocketHttpClient(runtime.socketPath());
+            var auth = "Bearer " + runtime.token();
+            var before = consentKinds(client, auth);
+            var engine = runtime.engine();
+
+            var failure = assertThrows(IllegalStateException.class, () -> engine.switchScenario(broken), what);
+
+            assertTrue(failure.getMessage().contains("facts.runtime.consents"), failure.getMessage());
+            assertEquals("reports-and-system", runtime.currentScenarioName(), "the refused switch keeps the scenario");
+            assertEquals(before, consentKinds(client, auth), "and its remembered consents");
+        }
+    }
+
+    private static String consentsScenario(ScenarioRegistry registry, String consents, String otherFacts) {
+        var name = "consents-" + Generators.letterStrings(4, 10).next().toLowerCase(Locale.ROOT);
+        registry.register(ScenarioLoader.load("""
+                {
+                  "format_version": 1,
+                  "name": "%1$s",
+                  "start": "roles.speech",
+                  "states": {
+                    "roles.speech": {
+                      "representation": {
+                        "scope": { "kind": "machine" },
+                        "state": { "state_id": "roles.speech" },
+                        "facts": { "runtime": { %3$s "consents": %2$s } },
+                        "links": []
+                      }
+                    }
+                  }
+                }
+                """.formatted(name, consents, otherFacts), name));
+        return name;
     }
 
     @Test

@@ -1,35 +1,14 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, it, expect } from 'vitest';
 import { formatString } from '../i18n';
-import { reportSubject, type SubjectCatalogue } from './reportSubject';
+import { loadMessages } from '../../test/catalogue-fixture';
+import { EPIC_ENDS, PLAN_OUTCOMES, reportSubject, type SubjectCatalogue } from './reportSubject';
 
-/** The texts of the catalogue the tests read, as the packs of the contract write them. */
+/** The texts of both languages, read from the packs of the contract. */
 const TEXTS: Record<'en' | 'de', Record<string, string>> = {
-  en: {
-    'report.subject.kit_updated': '{item} updated to {release}',
-    'report.subject.system_upgraded':
-      '{result, select, failed {The upgrade to {version} failed: {reason}} other {PM-MCP upgraded to {version}}}',
-    'report.subject.plan_ended': 'ended: {outcome}',
-    'report.subject.epic_ended': 'ended: {end}',
-    'report.subject.decision_closed_elsewhere': '{id} of {item} was answered in {channel}',
-    'overview.ended.outcome':
-      '{outcome, select, merged {merged} no_change {no change} other {ended}}',
-    'overview.ended.epic_end': '{end, select, completed {completed} other {ended}}',
-    'decision.channel.web': 'the web app',
-    'report.subject.project_released':
-      '{project} was released: {plans, plural, one {# plan} other {# plans}} ended',
-  },
-  de: {
-    'report.subject.kit_updated': '{item} auf {release} aktualisiert',
-    'report.subject.system_upgraded':
-      '{result, select, failed {Das Upgrade auf {version} ist fehlgeschlagen: {reason}} other {PM-MCP auf {version} aktualisiert}}',
-    'report.subject.plan_ended': 'beendet: {outcome}',
-    'report.subject.epic_ended': 'beendet: {end}',
-    'report.subject.decision_closed_elsewhere': '{id} von {item} wurde in {channel} beantwortet',
-    'overview.ended.outcome':
-      '{outcome, select, merged {zusammengeführt} no_change {ohne Änderung} other {beendet}}',
-    'overview.ended.epic_end': '{end, select, completed {abgeschlossen} other {beendet}}',
-    'decision.channel.web': 'der Web-App',
-  },
+  en: loadMessages('en'),
+  de: loadMessages('de'),
 };
 
 /**
@@ -87,7 +66,9 @@ describe('the subject of a report, written by the client', () => {
       subject_params: { outcome: 'no change (nothing to do)' },
     };
 
-    expect(reportSubject(report, catalogueOf('de'))).toBe('beendet: ohne Änderung (nothing to do)');
+    expect(reportSubject(report, catalogueOf('de'))).toBe(
+      'ist beendet: ohne Änderung (nothing to do)',
+    );
   });
 
   it('writes the end of an epic and the channel of a decision in the language', () => {
@@ -96,17 +77,23 @@ describe('the subject of a report, written by the client', () => {
         { kind: 'epic.ended', subject: 'ended: completed', subject_params: { end: 'completed' } },
         catalogueOf('de'),
       ),
-    ).toBe('beendet: abgeschlossen');
+    ).toBe('ist beendet: abgeschlossen');
     expect(
       reportSubject(
         {
           kind: 'decision.closed_elsewhere',
           subject: 'D-1 of fix-relay was answered in the web app',
-          subject_params: { id: 'D-1', item: 'fix-relay', channel: 'web' },
+          subject_params: {
+            id: 'D-1',
+            item: 'fix-relay',
+            how: 'answered',
+            channel: 'web',
+            device: 'Firefox',
+          },
         },
         catalogueOf('de'),
       ),
-    ).toBe('D-1 von fix-relay wurde in der Web-App beantwortet');
+    ).toBe('D-1 von fix-relay wurde in die Web-App (Firefox) beantwortet');
   });
 
   it('keeps the served subject where a value is missing', () => {
@@ -154,6 +141,31 @@ describe('the subject of a report, written by the client', () => {
       subject_params: { end: 'aborted by an integrity hold' },
     };
 
-    expect(reportSubject(report, catalogueOf('de'))).toBe('beendet: beendet by an integrity hold');
+    expect(reportSubject(report, catalogueOf('de'))).toBe(
+      'ist beendet: beendet by an integrity hold',
+    );
+  });
+});
+
+/**
+ * @param name the simple name of an enumeration of the contract's package `control`
+ * @returns the wire values its constants declare, in their order
+ */
+function wireValuesOf(name: string): string[] {
+  const source = fs.readFileSync(
+    path.resolve(
+      __dirname,
+      `../../../../pm-api/src/main/java/de/planmarshall/api/control/${name}.java`,
+    ),
+    'utf8',
+  );
+  return [...source.matchAll(/^\s+[A-Z][A-Z_]*\("([a-z_]+)"\)[,;]/gm)].map((match) => match[1]);
+}
+
+describe('the ends a subject is written from', () => {
+  it('are the outcomes of a plan and the ends of an epic the contract declares', () => {
+    expect(wireValuesOf('PlanOutcome')).toEqual([...PLAN_OUTCOMES]);
+    expect(wireValuesOf('EpicTerminalReason')).toEqual([...EPIC_ENDS]);
+    expect(PLAN_OUTCOMES.length).toBeGreaterThan(0);
   });
 });

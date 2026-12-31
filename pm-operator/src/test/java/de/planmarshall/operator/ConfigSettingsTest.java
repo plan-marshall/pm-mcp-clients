@@ -12,6 +12,7 @@ package de.planmarshall.operator;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.cuioss.test.generator.Generators;
@@ -249,6 +250,67 @@ class ConfigSettingsTest {
                             () -> assertEquals(PmOperator.EXIT_FAILURE, code),
                             () -> assertTrue(err.toString().contains("No consent is remembered."), err.toString()),
                             () -> assertFalse(out.toString().contains("No consent is remembered"), out.toString()));
+    }
+
+    @Test
+    @DisplayName("a kind remembered for two projects is withdrawn by its name, as the runtime withdraws by kind")
+    void withdrawsAKindRememberedForTwoProjects() throws Exception {
+        var first = Generators.letterStrings(4, 12).next();
+        var second = first + Generators.letterStrings(1, 4).next();
+        var withConsents = SETTINGS.replace("\"consents\":[", "\"consents\":[{\"kind\":\"update_project_skill\","
+                            + "\"status\":\"remembered\",\"remember\":true,\"project\":\"" + first + "\"},"
+                            + "{\"kind\":\"update_project_skill\",\"status\":\"remembered\",\"remember\":true,"
+                            + "\"project\":\"" + second + "\"},");
+        var puts = new ArrayList<String>();
+        fixture.start((request, response) -> {
+            if (!"/api/v1/machine/settings".equals(request.target())) {
+                response.send(404, null, "");
+            } else if ("GET".equals(request.method())) {
+                response.json(200, withConsents);
+            } else {
+                puts.add(request.bodyText());
+                response.json(200, "{\"applied\":true,\"conflict\":false,\"revision\":5}");
+            }
+        });
+
+        var code = run(context(""), "config", "consents", "--withdraw", "update_project_skill", "--yes");
+
+        assertAll(
+                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertEquals(1, puts.size(), puts.toString()),
+                            () -> assertTrue(puts.getFirst().contains("\"consent:update_project_skill\""),
+                                                puts.toString()));
+    }
+
+    @Test
+    @DisplayName("of two consents whose names differ in case only, the one named exactly is withdrawn, and a name that fits both is refused")
+    void withdrawsTheConsentNamedExactly() throws Exception {
+        var lower = "kind_of_" + Generators.letterStrings(4, 12).next().toLowerCase(Locale.ROOT);
+        var upper = lower.toUpperCase(Locale.ROOT);
+        var mixed = lower.substring(0, 1).toUpperCase(Locale.ROOT) + lower.substring(1);
+        var withConsents = SETTINGS.replace("\"consents\":[", "\"consents\":[{\"kind\":\"" + lower
+                            + "\",\"status\":\"remembered\",\"remember\":true},{\"kind\":\"" + upper
+                            + "\",\"status\":\"remembered\",\"remember\":true},");
+        var puts = new ArrayList<String>();
+        fixture.start((request, response) -> {
+            if (!"/api/v1/machine/settings".equals(request.target())) {
+                response.send(404, null, "");
+            } else if ("GET".equals(request.method())) {
+                response.json(200, withConsents);
+            } else {
+                puts.add(request.bodyText());
+                response.json(200, "{\"applied\":true,\"conflict\":false,\"revision\":5}");
+            }
+        });
+
+        var exact = run(context(""), "config", "consents", "--withdraw", upper, "--yes");
+        var ambiguous = run(context(""), "config", "consents", "--withdraw", mixed, "--yes");
+
+        assertAll(
+                            () -> assertEquals(0, exact, err.toString()),
+                            () -> assertNotEquals(0, ambiguous, "a name that fits two consents withdraws neither"),
+                            () -> assertEquals(1, puts.size(), puts.toString()),
+                            () -> assertTrue(puts.getFirst().contains("\"consent:" + upper + "\""), puts.toString()));
     }
 
     @Test

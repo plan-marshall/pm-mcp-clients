@@ -35,9 +35,8 @@ export interface SubjectSource {
   subject_params?: Record<string, unknown>;
 }
 
-/** The spoken phrases of a plan's outcome on the wire and the catalogue branch each selects. */
-const OUTCOME_SPOKEN = spokenTokens([
-  'completed',
+/** How a plan ends on the wire: `PlanOutcome` of the contract, which a test compares with this list. */
+export const PLAN_OUTCOMES: readonly string[] = [
   'merged',
   'no_change',
   'handed_back',
@@ -46,11 +45,21 @@ const OUTCOME_SPOKEN = spokenTokens([
   'abandoned',
   'released',
   'aborted',
+];
+
+/** How an epic ends on the wire: `EpicTerminalReason` of the contract, compared by the same test. */
+export const EPIC_ENDS: readonly string[] = ['completed', 'cancelled', 'released'];
+
+/** The spoken phrases of a plan's outcome on the wire and the catalogue branch each selects. */
+const OUTCOME_SPOKEN = spokenTokens([
+  // The runtime still reports this legacy phrase for an ended plan.
+  'completed',
+  ...PLAN_OUTCOMES,
 ]);
 
 /** The spoken phrases of an epic's end on the wire and the catalogue branch each selects. */
 const END_SPOKEN: ReadonlyArray<[string, string]> = [
-  ...spokenTokens(['completed', 'cancelled', 'released']),
+  ...spokenTokens([...EPIC_ENDS]),
   // The wire names an abort by an integrity hold; the catalogue has no branch of its own for it.
   ['aborted', 'other'],
 ];

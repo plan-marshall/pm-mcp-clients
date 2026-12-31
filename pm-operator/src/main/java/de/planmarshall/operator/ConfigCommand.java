@@ -1946,10 +1946,15 @@ public final class ConfigCommand implements Callable<Integer> {
 
         private int withdrawByKind(PrintWriter out, String locale, MachineSettingsRecord settings, String kind)
                             throws IOException {
-            for (var consent : settings.consents()) {
-                if (consent.kind().equalsIgnoreCase(kind)) {
-                    return withdraw(out, locale, settings, consent);
-                }
+            // The name as it is remembered wins; another case names a consent only where it fits one name
+            // alone. A kind remembered for several projects is one name: the runtime withdraws by kind.
+            var named = settings.consents().stream().filter(consent -> consent.kind().equals(kind)).toList();
+            if (named.isEmpty()) {
+                named = settings.consents().stream().filter(consent -> consent.kind().equalsIgnoreCase(kind))
+                                    .toList();
+            }
+            if (named.stream().map(ConsentRecord::kind).distinct().count() == 1) {
+                return withdraw(out, locale, settings, named.getFirst());
             }
             out.flush();
             return refuse(spec.commandLine().getErr(),

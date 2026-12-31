@@ -136,6 +136,7 @@ import de.planmarshall.api.json.JsonFormatException;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.onboarding.ConsentKind;
+import de.planmarshall.api.onboarding.ConsentRecord;
 import de.planmarshall.api.onboarding.DocumentsMode;
 import de.planmarshall.api.onboarding.MachineOnboardingState;
 import de.planmarshall.api.onboarding.MachineSettingsUpdateRequest;
@@ -2031,7 +2032,11 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             narrowed.forEach((project, methods) -> configRoutes.seedProjectValue(project,
                     SpeechRole.CONFIG_KEY_METHODS, methods));
         }
-        seedSpeechConsents();
+        var start = startRuntimeFixture();
+        if (start == null || !start.containsKey(FIXTURE_CONSENTS)) {
+            // A state that declares its remembered consents says all of them (initDefaultOnboarding).
+            seedSpeechConsents();
+        }
     }
 
     /**
@@ -5115,6 +5120,9 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         }
         for (var report : fixtureObjects(fixture, FIXTURE_REPORTS)) {
             readFixture(() -> ReportItem.fromMap(report), "facts.runtime.reports");
+        }
+        for (var consent : fixtureObjects(fixture, FIXTURE_CONSENTS)) {
+            readFixture(() -> ConsentRecord.fromMap(consent), "facts.runtime.consents");
         }
         for (var report : fixtureObjects(fixture, FIXTURE_COMPLETION_REPORTS)) {
             readFixture(() -> PlanCompletionReport.fromMap(report), PATH_COMPLETION_REPORTS);
@@ -11962,7 +11970,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             body.put(KEY_DOCUMENTS_MODE, machineDocumentsMode);
             body.put(KEY_CLEANUP_DURATIONS, machineCleanupDurations);
             body.put(KEY_PLAN_DEFAULTS, machinePlanDefaults);
-            body.put("consents", machineRememberedConsents);
+            body.put(FIXTURE_CONSENTS, machineRememberedConsents);
             body.put("credentials", machineCredentials);
             return body;
         }
