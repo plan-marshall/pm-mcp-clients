@@ -4211,6 +4211,61 @@ describe('ReportsView component', () => {
       },
     );
 
+    it('says that all could not be marked read, also where the stream began anew meanwhile', async () => {
+      let fail: (error: Error) => void = () => {};
+      vi.spyOn(apiClient, 'markAllReportsRead').mockReturnValue(
+        new Promise((_resolve, reject) => {
+          fail = reject;
+        }),
+      );
+      render(ReportsView);
+      await screen.findByText('Ended: merged (#214)');
+      await fireEvent.click(screen.getByRole('button', { name: 'Mark all shown read' }));
+      const reads = vi.mocked(apiClient.getReports).mock.calls.length;
+      eventHandler?.('reset', {});
+      await waitFor(() => expect(apiClient.getReports).toHaveBeenCalledTimes(reads + 1));
+
+      fail(new ClientError('timeout'));
+
+      await waitFor(() => expect(apiClient.getReports).toHaveBeenCalledTimes(reads + 2));
+      await waitFor(() =>
+        expect(screen.getByTestId('reports-refreshing')).toHaveTextContent(/^$/),
+      );
+      expect(screen.getByRole('alert')).toBeInTheDocument();
+    });
+
+    it.each([
+      ['before the new list', true],
+      ['after the new list', false],
+    ])(
+      'offers no undo of a report the new list serves as unread, where the undo was lost %s',
+      async (_when, first) => {
+        let fail: (error: Error) => void = () => {};
+        vi.spyOn(apiClient, 'markReportsUnread').mockReturnValue(
+          new Promise<string[]>((_resolve, reject) => {
+            fail = reject;
+          }),
+        );
+        render(ReportsView);
+        await markFirstRead();
+        await fireEvent.click(headUndo()!);
+        unreadByRuntime(['rep-0142']);
+        if (first) {
+          fail(new ClientError('timeout'));
+          await screen.findByRole('alert');
+        }
+        eventHandler?.('reset', {});
+        await waitFor(() => expect(rows()).toContain('rep-0142'));
+        if (!first) {
+          fail(new ClientError('timeout'));
+          await tick();
+        }
+
+        await waitFor(() => expect(headUndo()).toBeNull());
+        expect(screen.queryByRole('alert')).toBeNull();
+      },
+    );
+
     it('reads the list once more when a reading was under way as the stream began anew', async () => {
       let answer: () => void = () => {};
       vi.spyOn(apiClient, 'markReportRead').mockReturnValue(
@@ -4234,6 +4289,7 @@ describe('ReportsView component', () => {
 
       await waitFor(() => expect(apiClient.getReports).toHaveBeenCalledTimes(reads + 2));
       await waitFor(() => expect(rows()).toContain('rep-0142'));
+      expect(headUndo()).toBeNull();
     });
 
     it('offers the act also where the event of the own marking comes before its answer', async () => {

@@ -304,6 +304,14 @@
     }
   }
 
+  /** @param again reports that are unread again: no act offers to take their reading back */
+  function withdrawUndo(again: Set<string>): void {
+    undoable = without(undoable, again);
+    if (failedUndo === null) return;
+    failedUndo = without(failedUndo, again);
+    if (failedUndo === null) actionError = '';
+  }
+
   /**
    * Takes over that reports are unread again, by this client's act or by another's: they count
    * again, nothing is left to take back for them, and the list is read for their rows.
@@ -318,11 +326,7 @@
       Object.entries(retainedReadIds).filter(([id]) => !again.has(id)),
     );
     items = items.map((item) => (again.has(item.id) ? { ...item, read_at: undefined } : item));
-    undoable = without(undoable, again);
-    if (failedUndo !== null) {
-      failedUndo = without(failedUndo, again);
-      if (failedUndo === null) actionError = '';
-    }
+    withdrawUndo(again);
     listEpoch++;
     void loadReports();
   }
@@ -930,6 +934,13 @@
     );
   }
 
+  /** @param reports reports a list served as unread, also where the event that said so was lost */
+  function leaveNothingToTakeBack(reports: ReportItem[]): void {
+    const again = new Set(reports.map((report) => report.id));
+    if (isUndoing) for (const id of again) unreadWhileUndoing.add(id);
+    withdrawUndo(again);
+  }
+
   async function loadReports() {
     const generation = ++loadGeneration;
     const epochAtStart = listEpoch;
@@ -965,6 +976,10 @@
         delete retainedReadIds[id];
         countedReadIds.delete(id);
       }
+      // Nor is there anything left to take back for it.
+      leaveNothingToTakeBack(
+        served.filter((fresh) => !fresh.read_at && !pendingReadIds.has(fresh.id)),
+      );
       // A row read beside its open detail stays in the list even when a reload no longer serves it:
       // the runtime has marked it read, and the detail still shows it. Only closing the detail (or
       // opening another one) drops it ({@link flushRetainedReads}). Each retained row keeps its
@@ -1248,6 +1263,7 @@
     }
 
     let failed = false;
+    let failure: unknown;
     try {
       const answer = await apiClient.markAllReportsRead(shownIds);
       // Another client may have read some of them before. Where the runtime does not name those this
@@ -1281,9 +1297,13 @@
       await loadReports();
     } catch (err: unknown) {
       failed = true;
-      sayFailed(actFailureText(err, $t('report.list.mark_all_failed')), markAllShownRead);
+      failure = err;
     } finally {
       for (const id of shownIds) releasePendingRead(id);
+      // After the release, which can read the list again: a read takes the failure said before away.
+      if (failed) {
+        sayFailed(actFailureText(failure, $t('report.list.mark_all_failed')), markAllShownRead);
+      }
       if (failed) {
         // Clear any unconfirmed retention marker once the last hold on it settles on failure,
         // keeping markers for reads already confirmed by the runtime or still held by another act.
