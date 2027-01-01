@@ -155,7 +155,7 @@ class ProjectSetupChangeTest {
                             () -> assertEquals(3, outcome.code(), text),
                             () -> assertTrue(text.contains(READY + " · Einrichtung · Was möchtest du ändern?"), text),
                             () -> assertTrue(text.contains("Tippe die Nummer dessen"), text),
-                            () -> assertTrue(text.contains(READY + " · Einrichtung verlassen. Es wurde nichts gesendet"), text));
+                            () -> assertTrue(text.contains("Verlassen: " + READY + " · Einrichtung. Es wurde nichts gesendet"), text));
     }
 
     @Test

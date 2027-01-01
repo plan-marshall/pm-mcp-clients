@@ -37,7 +37,8 @@ final class RoleAnswers {
     private static final String ORIGIN = "origin";
     private static final List<String> ASSIGNMENT = List.of("harness_id", "model_id", "effort");
 
-    private final Map<String, String> decisions = new LinkedHashMap<>();
+    /** The roles whose departure was decided, each as it is assigned since. */
+    private final Map<String, Map<String, Object>> decisions = new LinkedHashMap<>();
     private final Map<String, Map<String, Object>> assignments = new LinkedHashMap<>();
 
     /** Forgets every answer. */
@@ -79,12 +80,15 @@ final class RoleAnswers {
     /**
      * Records the decisions and the changed roles of an answer.
      *
-     * @param body the body of the step
+     * @param facts the facts of the overview that was answered
+     * @param body  the body of the step
      */
-    synchronized void record(Map<String, Object> body) {
+    synchronized void record(@Nullable Map<String, Object> facts, Map<String, Object> body) {
         for (var row : rows(body, DEPARTURES)) {
-            decisions.put(Objects.requireNonNull(JsonTree.string(row, ROLE)),
-                    Objects.requireNonNull(JsonTree.string(row, DECISION)));
+            var role = JsonTree.string(row, ROLE);
+            var accepted = ACCEPT.equals(JsonTree.string(row, DECISION));
+            rows(facts, ROLES).stream().filter(served -> Objects.equals(role, JsonTree.string(served, ROLE)))
+                    .findFirst().ifPresent(served -> decisions.put(role, decided(served, accepted)));
         }
         for (var row : rows(body, ROLES)) {
             var role = JsonTree.string(row, ROLE);
@@ -115,17 +119,20 @@ final class RoleAnswers {
         representation.put(OperatorStateResource.FIELD_FACTS, served);
     }
 
+    private static Map<String, Object> decided(Map<String, Object> served, boolean accepted) {
+        var decided = new LinkedHashMap<String, Object>();
+        take(Objects.requireNonNullElse(JsonTree.asObject(served.get(accepted ? DEPARTURE : "default")), served), decided);
+        decided.put(ORIGIN, accepted ? "accepted" : "default");
+        return decided;
+    }
+
     private Map<String, Object> answered(Map<String, Object> served) {
         var row = new LinkedHashMap<String, Object>(served);
         var role = JsonTree.string(row, ROLE);
         var decision = decisions.get(role);
         if (decision != null) {
             row.remove(DEPARTURE);
-            row.put(ORIGIN, ACCEPT.equals(decision) ? "accepted" : "default");
-            var replaced = JsonTree.asObject(row.get("default"));
-            if (!ACCEPT.equals(decision) && replaced != null) {
-                take(replaced, row);
-            }
+            row.putAll(decision);
         }
         var assigned = assignments.get(role);
         if (assigned != null) {

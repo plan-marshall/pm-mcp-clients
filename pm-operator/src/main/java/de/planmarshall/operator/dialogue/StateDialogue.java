@@ -909,17 +909,7 @@ public final class StateDialogue {
     private Chosen askMarked(ChoicePrompt prompt, Frame frame, MarkedChoices choices) {
         var primary = Objects.requireNonNull(frame.primary(), "the choices are those of the primary link");
         while (true) {
-            var keys = PromptKeys.of(locale).accepting(choices::takes);
-            if (choices.complete()) {
-                keys.enter(label(frame, primary.id()));
-            }
-            keys.values(choices.count(), format(choices.does(), Map.of("range", PromptKeys.rangeOf(choices.count()))));
-            for (var link : frame.links()) {
-                if (!link.equals(primary)) {
-                    keys.key(keyOf(frame, link), answer(frame, link));
-                }
-            }
-            var typed = prompt.askKeys(keys, label(frame, primary.id()));
+            var typed = prompt.askKeys(markedKeys(frame, primary, choices), label(frame, primary.id()));
             if (choices.takes(typed)) {
                 var changed = choices.take(typed);
                 if (!choices.answeredByOneNumber()) {
@@ -937,6 +927,20 @@ public final class StateDialogue {
                                 .findFirst().orElseThrow();
             return new Chosen(link, readValues(prompt, link, frame));
         }
+    }
+
+    private PromptKeys markedKeys(Frame frame, Link primary, MarkedChoices choices) {
+        var keys = PromptKeys.of(locale).accepting(choices::takes);
+        if (choices.complete()) {
+            keys.enter(label(frame, primary.id()));
+        }
+        keys.values(choices.count(), format(choices.does(), Map.of("range", PromptKeys.rangeOf(choices.count()))));
+        for (var link : frame.links()) {
+            if (!link.equals(primary)) {
+                keys.key(keyOf(frame, link), answer(frame, link));
+            }
+        }
+        return keys;
     }
 
     private Map<String, Object> markedValues(ChoicePrompt prompt, Link link, Frame frame, MarkedChoices choices) {
@@ -1053,14 +1057,7 @@ public final class StateDialogue {
      */
     private Chosen askRoles(ChoicePrompt prompt, Frame frame, RolesReview review) {
         while (true) {
-            var keys = review.keys(PromptKeys.of(locale), label(frame, review.recording().id()));
-            for (var link : frame.links()) {
-                var key = linkKey(link);
-                if (!link.equals(review.recording()) && key != null) {
-                    keys.key(key, answer(frame, link));
-                }
-            }
-            var typed = prompt.askKeys(keys, review.need(label(frame, review.recording().id())));
+            var typed = prompt.askKeys(rolesKeys(frame, review), review.need(label(frame, review.recording().id())));
             if (PromptKeys.BY_ENTER.equals(typed)) {
                 return new Chosen(review.recording(), review.answer());
             }
@@ -1071,13 +1068,21 @@ public final class StateDialogue {
             } else if (typed.equals(review.adjustKey())) {
                 adjustRoles(prompt, review);
             } else {
-                for (var link : frame.links()) {
-                    if (typed.equals(linkKey(link))) {
-                        return new Chosen(link, readValues(prompt, link, frame));
-                    }
-                }
+                var link = frame.links().stream().filter(other -> typed.equals(linkKey(other))).findFirst().orElseThrow();
+                return new Chosen(link, readValues(prompt, link, frame));
             }
         }
+    }
+
+    private PromptKeys rolesKeys(Frame frame, RolesReview review) {
+        var keys = review.keys(PromptKeys.of(locale), label(frame, review.recording().id()));
+        for (var link : frame.links()) {
+            var key = linkKey(link);
+            if (!link.equals(review.recording()) && key != null) {
+                keys.key(key, answer(frame, link));
+            }
+        }
+        return keys;
     }
 
     private void adjustRoles(ChoicePrompt prompt, RolesReview review) {

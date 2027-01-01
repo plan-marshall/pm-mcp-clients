@@ -12133,7 +12133,12 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             return;
         }
         if (RoleAnswers.records(state, linkName)) {
-            roleAnswers.record(body);
+            roleAnswers.record(stateFacts(state), body);
+        }
+        // A state that asks several consents names the ones to remember by their kind.
+        if (body.get("remember") instanceof List<?> kinds) {
+            Arrays.stream(ConsentKind.values()).filter(kind -> kinds.contains(kind.wireValue()))
+                    .forEach(kind -> rememberConsent(kind, null, channel));
         }
         if (STATE_SETTINGS_CHOOSE.equals(state) && LINK_VERIFY_PROVIDERS.equals(linkName)) {
             verifiedCredential = JsonTree.string(body, "key");
@@ -12161,11 +12166,6 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      */
     private void recordAspectAnswer(String state, @Nullable String linkName, Map<String, Object> body,
             String channel) {
-        // A state that asks several consents names the ones to remember by their kind.
-        if (body.get("remember") instanceof List<?> kinds) {
-            Arrays.stream(ConsentKind.values()).filter(kind -> kinds.contains(kind.wireValue()))
-                    .forEach(kind -> rememberConsent(kind, null, channel));
-        }
         if (state.startsWith(STATE_VERIFY_PROVIDERS)) {
             if ("yes".equals(linkName) || LINK_SET.equals(linkName) || linkName == null) {
                 machineProvidersVerified = providerCheckSucceeds(state);

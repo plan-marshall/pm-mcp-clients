@@ -232,7 +232,7 @@ class AspectRunSourceTest {
         var role = "role-" + Generators.letterStrings(4, 8).next();
         fixture.start((request, response) -> {
             if ("/api/v1/onboarding/state".equals(request.target())) {
-                response.json(200, settingsChoose());
+                response.json(200, settingsChoose().replace("reconfigure:language", "reconfigure:roles"));
             } else if ("/api/v1/onboarding/step".equals(request.target())) {
                 bodies.add(request.bodyText());
                 response.json(200, """

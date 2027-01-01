@@ -227,7 +227,7 @@ class SetupChoicesTest {
                     keys.add(matcher.group(1));
                 }
                 var numbers = keys.stream().filter(key -> key.matches("\\d.*")).toList();
-                if (!numbers.isEmpty() && !(id.equals("store.choose") && numbers.equals(List.of("2")))) {
+                if (!numbers.isEmpty() && !picksFromAList(id)) {
                     wrong.add(id + " numbers " + numbers);
                 }
                 if (keys.stream().distinct().count() != keys.size() || keys.stream().anyMatch(key -> key.length() > 1 && !numbers.contains(key))) {
@@ -236,6 +236,12 @@ class SetupChoicesTest {
             }
 
             assertEquals(List.of(), wrong);
+        }
+
+        /** The default harness, the roles with a departure and the stores are rows that carry numbers. */
+        private static boolean picksFromAList(String id) {
+            return id.startsWith("harness.choose") || "harness.not-logged-in".equals(id)
+                                || id.startsWith("roles.review") || "roles.speech".equals(id) || "store.choose".equals(id);
         }
 
         @ParameterizedTest
@@ -259,7 +265,8 @@ class SetupChoicesTest {
                 }
                 var matcher = ANSWER.matcher(prompt(id, locale));
                 while (matcher.find()) {
-                    if (Character.isUpperCase(matcher.group(2).charAt(0))) {
+                    // What a number picks is a name and keeps its capital.
+                    if (!matcher.group(1).matches("\\d.*") && Character.isUpperCase(matcher.group(2).charAt(0))) {
                         wrong.add(id + ": " + matcher.group());
                     }
                 }
@@ -396,7 +403,8 @@ class SetupChoicesTest {
             for (var id : states().keySet()) {
                 var source = new SetupScreens.Served(state(id));
                 source.later = id.contains("@later");
-                if (state(id).links().isEmpty()) {
+                if (state(id).links().isEmpty() || "onboard.completed".equals(id)) {
+                    // The end of the setup asks nothing, so nothing is left there.
                     continue;
                 }
                 var left = run(source, locale, "de".equals(locale) ? "v\n" : "q\n").lines().toList().getLast();

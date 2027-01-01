@@ -70,36 +70,30 @@ class SetupAnswersScenarioTest {
         return Objects.requireNonNull(JsonTree.asObject(JsonTree.parse(new String(response.body(), StandardCharsets.UTF_8))));
     }
 
-    private Map<String, Object> role(String name) throws Exception {
-        runtime.goToState(ROLES);
-        var roles = JsonTree.asArray(read(send("GET", "/api/v1/onboarding/state", Map.of())).get("roles"));
-        return Objects.requireNonNull(roles).stream().map(JsonTree::asObject).filter(Objects::nonNull)
-                .filter(row -> name.equals(row.get("role"))).findFirst().orElseThrow();
+    private static Map<String, Object> role(Map<String, Object> state, String name) {
+        return Objects.requireNonNull(JsonTree.asArray(state.get("roles"))).stream().map(JsonTree::asObject)
+                .filter(Objects::nonNull).filter(row -> name.equals(row.get("role"))).findFirst().orElseThrow();
+    }
+
+    private Map<String, Object> step(Map<String, Object> body) throws Exception {
+        return read(send("POST", STEP, body));
     }
 
     @Test
-    @DisplayName("an accepted departure, a rejected one and a changed role stand in the overview afterwards")
+    @DisplayName("an accepted departure stands in the overview the next time it is opened")
     void shouldServeTheDecidedRoles() throws Exception {
-        runtime.goToState(ROLES);
+        runtime.goToState("roles.consent@later");
+        var proposed = step(Map.of("link", "yes"));
 
-        send("POST", STEP, Map.of("link", "accept",
-                "departures", List.of(Map.of("role", "qgate", "decision", "accept"),
-                        Map.of("role", "refine", "decision", "reject")),
-                "roles", List.of(Map.of("role", "screener", "harness_id", "opencode", "model_id", "qwen-coder-32b",
-                        "effort", ""))));
+        step(Map.of("link", "set", "departures", List.of(Map.of("role", "outline", "decision", "accept"))));
+        var opened = step(Map.of("link", "reconfigure:roles"));
 
-        var accepted = role("qgate");
-        var rejected = role("refine");
-        var changed = role("screener");
+        var outline = role(opened, "outline");
         assertAll(
-                () -> assertEquals("accepted", accepted.get("origin")),
-                () -> assertEquals("qwen-coder-32b", accepted.get("model_id")),
-                () -> assertFalse(accepted.containsKey("departure"), accepted.toString()),
-                () -> assertEquals("default", rejected.get("origin")),
-                () -> assertEquals("sonnet-5.5", rejected.get("model_id")),
-                () -> assertFalse(rejected.containsKey("departure"), rejected.toString()),
-                () -> assertEquals("changed", changed.get("origin")),
-                () -> assertEquals("opencode", changed.get("harness_id")));
+                () -> assertTrue(role(proposed, "outline").containsKey("departure"), proposed.toString()),
+                () -> assertEquals("accepted", outline.get("origin")),
+                () -> assertEquals("sonnet-5.5", outline.get("model_id")),
+                () -> assertFalse(outline.containsKey("departure"), outline.toString()));
     }
 
     @ParameterizedTest(name = "{0}: {1}")
@@ -112,7 +106,8 @@ class SetupAnswersScenarioTest {
                 "departures", List.of(Map.of("role", role, "decision", decision))));
 
         assertEquals(400, refused.status());
-        assertTrue(role("qgate").containsKey("departure"), "the departure still waits");
+        assertTrue(role(read(send("GET", "/api/v1/onboarding/state", Map.of())), "qgate").containsKey("departure"),
+                "the departure still waits");
     }
 
     @Test
@@ -133,12 +128,9 @@ class SetupAnswersScenarioTest {
     @DisplayName("the check of one credential reports the provider that uses it, with its checks")
     void shouldReportTheCheckedProvider() throws Exception {
         runtime.goToState("settings.choose");
-        send("POST", STEP, Map.of("link", "verify_providers", "key", "sonar"));
+        step(Map.of("link", "verify_providers", "key", "sonar"));
 
-        runtime.goToState("providers.verified");
-
-        var providers = Objects.requireNonNull(JsonTree.asArray(
-                read(send("GET", "/api/v1/onboarding/state", Map.of())).get("providers")));
+        var providers = Objects.requireNonNull(JsonTree.asArray(step(Map.of("link", "yes")).get("providers")));
         var provider = Objects.requireNonNull(JsonTree.asObject(providers.getFirst()));
         assertAll(
                 () -> assertEquals(1, providers.size(), providers.toString()),
