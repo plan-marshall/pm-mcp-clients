@@ -649,7 +649,8 @@ before it starts a `LineReader` dialogue, and re-enters it when the dialogue ret
 * What the dialogue printed stays on the screen until a key is pressed, and `Press any key to return to
   the view.` (`operator.tui.press_key`) says so below it: an answer, a list or a refusal is read before the
   view covers it. That key does nothing else; `Ctrl+C` there leaves the view. An act that is refused before
-  it prints anything returns at once, and its refusal stands in the status row.
+  it prints anything returns at once, and its refusal stands in the status row; so does a question whose answer
+  the view carries out itself, as the one before an onboarding is abandoned.
 
 * After that key the view enters the alternate screen again, reads a fresh snapshot
   (because the dialogue may have changed what it shows), and redraws the same level with the same

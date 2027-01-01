@@ -1361,6 +1361,15 @@ public final class OverviewFullScreenApp {
     }
 
     private void runDialogue(DialogueTask task) {
+        runDialogue(task, true);
+    }
+
+    /**
+     * @param task   the dialogue
+     * @param prints whether it prints something to read, which then stays until a key is pressed; a
+     *               question alone does not, because its answer is carried out at once
+     */
+    private void runDialogue(DialogueTask task, boolean prints) {
         BooleanSupplier guarded = () -> {
             try {
                 if (task.run() == StartPrompt.EXIT_INTERRUPTED) {
@@ -1370,7 +1379,7 @@ public final class OverviewFullScreenApp {
                         runningDriver.stop();
                     }
                 }
-                return true;
+                return prints;
             } catch (IOException refused) {
                 statusMessage = OutputSafety.stripControlSequences(OperatorRefusedException.screenText(refused, locale));
                 return false;
@@ -5207,7 +5216,7 @@ public final class OverviewFullScreenApp {
             runDialogue(() -> {
                 confirmed[0] = askYes(prompt);
                 return 0;
-            });
+            }, false);
             if (!confirmed[0]) {
                 return;
             }

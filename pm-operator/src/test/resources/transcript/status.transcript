@@ -4,9 +4,9 @@ Runtime pm-mcpd 0.9.1, running since 08:14 · 2 workers
 Needs you · 18
  1 Review         epic    Relay Hardening  64 d 8 h epic findings
  relay-hardening
- 2 Retry          plan    Drop the legacy endpoints  64 d 8 h epic
- relay-hardening
- 3 Release        plan    Fix Relay Transport  64 d 8 h epic relay-hardening
+ 2 Retry          plan    Drop the legacy endpoints  64 d 8 h plan
+ drop-legacy-api
+ 3 Release        plan    Fix Relay Transport  64 d 8 h plan fix-relay
  4 Fix            plan    Session log and generations  64 d 8 h plan session-log
  5 Restart        plan    Profile loader  64 d 8 h plan profile-loader
  6 Accept         plan    Relay metrics   64 d 8 h plan relay-metrics
