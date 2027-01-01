@@ -321,6 +321,7 @@ public final class StateDialogue {
     private String locale;
     private boolean suppressEntryIntro;
     private Style style = new Style(false, false);
+    private @Nullable Frame initialFrame;
 
     /**
      * Creates a dialogue that waits on a working state without a time limit.
@@ -462,13 +463,25 @@ public final class StateDialogue {
     }
 
     /**
+     * Starts the dialogue with a frame the caller already received instead of reading the state
+     * again, so a step that was just chosen is not overtaken by another client.
+     *
+     * @param frame the first frame to show
+     * @return this dialogue
+     */
+    public StateDialogue initialFrame(Frame frame) {
+        this.initialFrame = Objects.requireNonNull(frame, "frame");
+        return this;
+    }
+
+    /**
      * Runs the dialogue until the state is final or the operator leaves it.
      *
      * @return the final state
      * @throws IOException on transport failure
      */
     public Frame run() throws IOException {
-        var frame = source.fetch();
+        var frame = initialFrame != null ? initialFrame : source.fetch();
         var display = new DisplayState();
         var working = new WorkingState();
         var pollDelayNanos = INITIAL_POLL_NANOS;
@@ -847,17 +860,20 @@ public final class StateDialogue {
         var project = projectName(frame);
         if (frame.totalSteps() == 1) {
             var name = stepName(frame);
-            var label = name.isEmpty() ? title(frame) : name;
-            return project == null ? label : label + " of " + project;
+            return withProject(name.isEmpty() ? title(frame) : name, project);
         }
         if (frame.step() >= 1 && frame.totalSteps() >= 1) {
             var name = stepName(frame);
             if (!name.isEmpty()) {
-                var label = "[" + frame.step() + "/" + frame.totalSteps() + "] " + name;
-                return project == null ? label : label + " of " + project;
+                return withProject("[" + frame.step() + "/" + frame.totalSteps() + "] " + name, project);
             }
         }
         return title(frame);
+    }
+
+    private String withProject(String label, @Nullable String project) {
+        return project == null ? label
+                            : format("project.setup.leave_label", Map.of(STATE, label, PROJECT_FIELD, project));
     }
 
     private Link linkById(Frame frame, String id) {
@@ -1798,7 +1814,7 @@ public final class StateDialogue {
             state = format("onboard.harness.choose.usage_partial_missing",
                                 Map.of(FIGURES, figureNames(missing)));
         }
-        return state;
+        return TerminalSanitizer.sanitizeLine(state);
     }
 
     private void addHarnessFlags(List<String> parts, Map<?, ?> map) {
@@ -1918,7 +1934,7 @@ public final class StateDialogue {
 
     private String effortText(String effort) {
         var key = "onboard.roles.effort." + effort;
-        return MessageCatalogue.hasKey(locale, key) ? format(key, Map.of()) : effort;
+        return TerminalSanitizer.sanitizeLine(MessageCatalogue.hasKey(locale, key) ? format(key, Map.of()) : effort);
     }
 
     private String assignment(Frame frame, @Nullable String harness, @Nullable String model,
@@ -1994,8 +2010,8 @@ public final class StateDialogue {
     }
 
     private void addVerificationStage(List<String> lines, String stage, String result) {
-        var name = catalogueOr("onboard.harness.verify.stage." + stage, stage);
-        var resultText = catalogueOr("onboard.harness.verify.result." + result, result);
+        var name = TerminalSanitizer.sanitizeLine(catalogueOr("onboard.harness.verify.stage." + stage, stage));
+        var resultText = TerminalSanitizer.sanitizeLine(catalogueOr("onboard.harness.verify.result." + result, result));
         lines.add(format("onboard.state.check_line",
                             Map.of("mark", verificationMark(result), NAME, name, RESULT, resultText)));
     }

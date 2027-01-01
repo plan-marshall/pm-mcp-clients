@@ -2424,7 +2424,7 @@ public final class ConfigCommand implements Callable<Integer> {
                 // --mode answers the mode, not its confirmation: only --yes does (03-dialogues.adoc#no-input).
                 return needsYes(out, locale);
             }
-            if (!chosen.equals(settings.documentsMode().wireValue())) {
+            if (chosen != null && !chosen.isBlank()) {
                 printChoice(out, locale, settings.documentsMode(), chosen);
             }
             if (!yes && context.isInteractiveTerminal() && !confirmApply(out, locale, chosen)) {

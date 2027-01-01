@@ -555,6 +555,7 @@ public final class ProjectCommand implements Callable<Integer> {
                                             "project.setup.step_unavailable",
                                             Map.of("step", OutputSafety.stripControlSequences(step))));
                     }
+                    dialogue.initialFrame(opened);
                 }
                 // A project setup that ends without reaching its final state did not complete: the
                 // exit-code table's 3, the same code the onboarding run leaves with.

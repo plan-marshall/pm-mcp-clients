@@ -1242,11 +1242,12 @@ class ProjectCommandTest {
 
         int code = execute("project", "add", "/git/cui-parent", "--pilot");
 
-        var text = TestText.plain(out.toString());
+        var text = TestText.plain(out.toString()).replaceAll("\\s+", " ");
         assertAll(
                             () -> assertEquals(0, code, err.toString()),
-                            () -> assertTrue(text.contains("Run plans in this project"), text),
-                            () -> assertTrue(text.lines().anyMatch(line -> "yes".equals(line.strip())), text),
+                            () -> assertTrue(text.contains(
+                                                "Run plans in this project (this version runs plans only in pilot projects): yes"),
+                                                text),
                             () -> assertEquals(Boolean.TRUE, JsonTree.bool(JsonTree.asObject(JsonTree.parse(sent.get())),
                                                 "pilot"), sent.get()));
     }
@@ -1254,8 +1255,10 @@ class ProjectCommandTest {
     @Test
     @DisplayName("CR2-025: a named project setup step opens the dialogue instead of a check mark")
     void projectSetupStepOpensDialogue() throws Exception {
+        var selected = new AtomicReference<String>("");
         fixture.start((request, response) -> {
             if ("/api/v1/projects/cui-parent/setup".equals(request.target())) {
+                selected.set(request.bodyText());
                 response.json(200, """
                                     {"project_id":"cui-parent","state":"project.identity","step":2,
                                      "total_steps":10,"id":"cui-parent","name":"cui-parent","pilot":false,
@@ -1270,6 +1273,7 @@ class ProjectCommandTest {
 
         var text = out.toString();
         assertAll(
+                            () -> assertTrue(selected.get().contains("\"link\":\"identity\""), selected.get()),
                             () -> assertTrue(text.contains("Record this choice? [Enter]"), text),
                             () -> assertFalse(text.contains("(step identity)"), text));
     }

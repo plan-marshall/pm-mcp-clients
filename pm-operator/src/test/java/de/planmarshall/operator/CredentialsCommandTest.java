@@ -531,6 +531,7 @@ class CredentialsCommandTest {
                             () -> assertEquals(0, code, text + err),
                             () -> assertTrue(text.contains("github"), text),
                             () -> assertTrue(text.contains("GitHub"), text),
+                            () -> assertTrue(text.contains("fine-grained"), text),
                             () -> assertTrue(text.contains("stored"), text),
                             () -> assertTrue(text.contains("system keychain"), text),
                             () -> assertTrue(text.contains("expires in " + expiry + " days"), text),

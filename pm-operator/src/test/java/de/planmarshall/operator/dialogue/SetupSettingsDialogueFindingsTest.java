@@ -22,6 +22,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import de.cuioss.test.generator.Generators;
+import de.cuioss.test.generator.junit.EnableGeneratorController;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -29,6 +32,7 @@ import org.junit.jupiter.api.Test;
  * Findings of PLAN-UI3-18 about what a setup state shows, its choices, keys and help, and the step
  * line: each test checks the repaired behaviour on the state dialogue.
  */
+@EnableGeneratorController
 @DisplayName("PLAN-UI3-18 setup and settings dialogues")
 class SetupSettingsDialogueFindingsTest {
 
@@ -129,10 +133,8 @@ class SetupSettingsDialogueFindingsTest {
         var content = content(frame);
 
         assertAll(
-                            () -> assertTrue(content.contains("identity"), content),
-                            () -> assertTrue(content.contains("passed"), content),
-                            () -> assertTrue(content.contains("usage"), content),
-                            () -> assertTrue(content.contains("failed"), content),
+                            () -> assertTrue(content.contains("\u2713  identity  passed"), content),
+                            () -> assertTrue(content.contains("\u2717  usage  failed"), content),
                             () -> assertTrue(content.contains("no cache figures were reported"), content),
                             () -> assertTrue(content.contains("name the field that carries the cache figures"), content));
     }
@@ -140,8 +142,9 @@ class SetupSettingsDialogueFindingsTest {
     @Test
     @DisplayName("CR2-220, CR2-229: harness rows carry named marks, the default harness its name and token facts")
     void harnessRowsUseNamedColumnsAndDefaultName() {
+        var pathSuffix = Generators.letterStrings(4, 10).next();
         var harnesses = List.of(
-                            map("harness_id", "claude", "name", "Claude Code", "path", "/Users/oliver/.local/bin/claude",
+                            map("harness_id", "claude", "name", "Claude Code", "path", "/tmp/" + pathSuffix,
                                                 "version", "2.4.1", "found", true, "supported", true,
                                                 "worker_eligible", true, "token_usage", "complete", "default", true),
                             map("harness_id", "codex", "name", "Codex", "path", "", "version", "0.31.2",
@@ -156,6 +159,7 @@ class SetupSettingsDialogueFindingsTest {
         assertAll(
                             () -> assertTrue(content.contains("Default: Claude Code"), content),
                             () -> assertTrue(content.contains("Claude Code"), content),
+                            () -> assertTrue(content.contains(pathSuffix), content),
                             () -> assertTrue(content.contains("\u2713 supported"), content),
                             () -> assertTrue(content.contains("can run workers"), content),
                             () -> assertTrue(content.contains("Tokens: complete"), content),
@@ -276,7 +280,8 @@ class SetupSettingsDialogueFindingsTest {
             // leaving is the expected end of the run
         }
 
-        assertTrue(writer.toString().contains("Identity of cui-parent"), writer.toString());
+        assertTrue(writer.toString().contains("Left [2/10] Identity of cui-parent. Nothing was sent."),
+                            writer.toString());
     }
 
     @Test

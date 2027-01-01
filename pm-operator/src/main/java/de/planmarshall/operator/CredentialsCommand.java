@@ -288,7 +288,8 @@ public final class CredentialsCommand implements Callable<Integer> {
 
     private static String kindOf(@Nullable Map<String, Object> status, String locale) {
         var kind = status != null ? JsonTree.string(status, KIND) : null;
-        return kind != null && !kind.isBlank() ? kind : MessageCatalogue.format(locale, "common.none", Map.of());
+        return TerminalSanitizer.sanitizeLine(kind != null && !kind.isBlank() ? kind
+                            : MessageCatalogue.format(locale, "common.none", Map.of()));
     }
 
     private String expiryOf(@Nullable Map<String, Object> status, String locale) {
@@ -334,12 +335,12 @@ public final class CredentialsCommand implements Callable<Integer> {
     private static String providerHint(@Nullable Map<String, Object> status, String locale) {
         var provider = status != null ? JsonTree.string(status, PROVIDER_FIELD) : null;
         if (provider != null && !provider.isBlank()) {
-            return provider;
+            return TerminalSanitizer.sanitizeLine(provider);
         }
         var tokenPath = status != null ? JsonTree.string(status, "token_path") : null;
-        return tokenPath != null && !tokenPath.isBlank()
+        return TerminalSanitizer.sanitizeLine(tokenPath != null && !tokenPath.isBlank()
                             ? tokenPath
-                            : MessageCatalogue.format(locale, "common.none", Map.of());
+                            : MessageCatalogue.format(locale, "common.none", Map.of()));
     }
 
     private static String storeWire(@Nullable Map<String, Object> status) {
@@ -352,7 +353,7 @@ public final class CredentialsCommand implements Callable<Integer> {
         if ("os".equalsIgnoreCase(wire)) {
             return MessageCatalogue.format(locale, "operator.credentials.store_os", Map.of());
         }
-        return wire;
+        return TerminalSanitizer.sanitizeLine(wire);
     }
 
     private int store(PrintWriter out, PrintWriter err, String key, String mode, boolean yes,
