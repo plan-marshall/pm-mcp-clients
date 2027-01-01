@@ -3166,9 +3166,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 || STATE_ENDED.equals(controlPlanStates.get(planId));
         if (!terminal || STATE_ENDED.equals(activity)) {
             planActivities.put(planId, activity);
-            if (controlPlanOverrides.containsKey(planId)) {
-                controlPlanOverrides.put(planId, activity);
-            }
+            controlPlanOverrides.replace(planId, activity);
             if (STATE_ENDED.equals(activity)) {
                 controlPlanStates.put(planId, STATE_ENDED);
                 controlPlanPausePoints.remove(planId);
@@ -9256,28 +9254,36 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         // reaches here as a read (handleProjectOverviewRoutes serves it) and lists items, not plans.
         if (path.startsWith(PREFIX_PROJECTS) && !path.endsWith(SEGMENT_ENDED)
                 && (map.get(KEY_PLANS) instanceof List<?> || map.get(KEY_EPICS) instanceof List<?>)) {
-            var copy = orderedMap(map);
-            copy.put(KEY_PLANS, withQueuedRevisions(orderedActiveWork(rowsOf(copy, KEY_PLANS))));
-            var epics = new ArrayList<Object>();
-            for (var epicRow : rowsOf(copy, KEY_EPICS)) {
-                if (epicRow instanceof Map<?, ?> epicMap && epicMap.get(KEY_PLANS) instanceof List<?> epicPlans) {
-                    var epicCopy = orderedMap(epicMap);
-                    var orderedPlans = withQueuedRevisions(orderedActiveWork(epicPlans));
-                    epicCopy.put(KEY_PLANS, orderedPlans);
-                    if (!epicCopy.containsKey("running_plans_count")) {
-                        epicCopy.put("running_plans_count", runningPlanCount(orderedPlans));
-                    }
-                    epics.add(epicCopy);
-                } else {
-                    epics.add(epicRow);
-                }
-            }
-            epics.addAll(startedEpicRows(path.substring(PREFIX_PROJECTS.length()), epics));
-            copy.put(KEY_EPICS, orderedActiveWork(epics));
-            response.json(route.status(), copy);
+            answerProjectDetail(route, path, map, response);
             return;
         }
         response.json(route.status(), rep);
+    }
+
+    private void answerProjectDetail(RouteDefinition route, String path, Map<?, ?> map, MockHttpResponse response)
+            throws IOException {
+        var copy = orderedMap(map);
+        copy.put(KEY_PLANS, withQueuedRevisions(orderedActiveWork(rowsOf(copy, KEY_PLANS))));
+        var epics = new ArrayList<Object>();
+        for (var epicRow : rowsOf(copy, KEY_EPICS)) {
+            epics.add(epicWithPlans(epicRow));
+        }
+        epics.addAll(startedEpicRows(path.substring(PREFIX_PROJECTS.length()), epics));
+        copy.put(KEY_EPICS, orderedActiveWork(epics));
+        response.json(route.status(), copy);
+    }
+
+    private Object epicWithPlans(Object epicRow) {
+        if (!(epicRow instanceof Map<?, ?> epicMap) || !(epicMap.get(KEY_PLANS) instanceof List<?> epicPlans)) {
+            return epicRow;
+        }
+        var epicCopy = orderedMap(epicMap);
+        var orderedPlans = withQueuedRevisions(orderedActiveWork(epicPlans));
+        epicCopy.put(KEY_PLANS, orderedPlans);
+        if (!epicCopy.containsKey("running_plans_count")) {
+            epicCopy.put("running_plans_count", runningPlanCount(orderedPlans));
+        }
+        return epicCopy;
     }
 
     /**
@@ -15998,19 +16004,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 return summary;
             }
         }
-        for (var entry : mergedRoutes().entrySet()) {
-            if (!isProjectDetailRoute(entry.getKey())) {
-                continue;
-            }
-            var detail = JsonTree.asObject(entry.getValue().representation());
-            if (detail == null) {
-                continue;
-            }
-            var projectId = JsonTree.string(detail, KEY_PROJECT_ID);
-            if (projectId == null) {
-                continue;
-            }
-            var summary = planInProject(projectId, readProjectWork(detail), planId);
+        for (var detail : routeProjectDetails()) {
+            var summary = planInProject(detail.projectId(), detail.work(), planId);
             if (summary != null) {
                 return summary;
             }
@@ -16070,32 +16065,44 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      */
     private @Nullable ListedEpic listedEpic(String epicId) {
         for (var work : projectWork.entrySet()) {
-            for (var epic : work.getValue().epics()) {
-                if (epicId.equals(JsonTree.string(epic, KEY_EPIC_ID))) {
-                    return new ListedEpic(work.getKey(), epic, plansOfEpic(work.getValue(), epic, epicId));
-                }
+            var epic = listedEpicIn(work.getKey(), work.getValue(), epicId);
+            if (epic != null) {
+                return epic;
             }
         }
-        for (var entry : mergedRoutes().entrySet()) {
-            if (!isProjectDetailRoute(entry.getKey())) {
-                continue;
-            }
-            var detail = JsonTree.asObject(entry.getValue().representation());
-            if (detail == null) {
-                continue;
-            }
-            var projectId = JsonTree.string(detail, KEY_PROJECT_ID);
-            if (projectId == null) {
-                continue;
-            }
-            var work = readProjectWork(detail);
-            for (var epic : work.epics()) {
-                if (epicId.equals(JsonTree.string(epic, KEY_EPIC_ID))) {
-                    return new ListedEpic(projectId, epic, plansOfEpic(work, epic, epicId));
-                }
+        for (var detail : routeProjectDetails()) {
+            var epic = listedEpicIn(detail.projectId(), detail.work(), epicId);
+            if (epic != null) {
+                return epic;
             }
         }
         return null;
+    }
+
+    private static @Nullable ListedEpic listedEpicIn(String projectId, ProjectWork work, String epicId) {
+        for (var epic : work.epics()) {
+            if (epicId.equals(JsonTree.string(epic, KEY_EPIC_ID))) {
+                return new ListedEpic(projectId, epic, plansOfEpic(work, epic, epicId));
+            }
+        }
+        return null;
+    }
+
+    private record RouteProjectDetail(String projectId, ProjectWork work) {
+    }
+
+    private List<RouteProjectDetail> routeProjectDetails() {
+        var details = new ArrayList<RouteProjectDetail>();
+        for (var entry : mergedRoutes().entrySet()) {
+            if (isProjectDetailRoute(entry.getKey())) {
+                var detail = JsonTree.asObject(entry.getValue().representation());
+                var projectId = detail != null ? JsonTree.string(detail, KEY_PROJECT_ID) : null;
+                if (projectId != null) {
+                    details.add(new RouteProjectDetail(projectId, readProjectWork(detail)));
+                }
+            }
+        }
+        return details;
     }
 
     private static List<Map<String, Object>> plansOfEpic(ProjectWork work, Map<String, Object> epic, String epicId) {
