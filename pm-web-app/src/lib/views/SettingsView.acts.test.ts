@@ -502,6 +502,48 @@ describe('what an act of the settings page touches (PLAN-UI3-27)', () => {
       await waitFor(() => expect(update).toHaveBeenCalledWith('documents_mode', 'move', 4));
     });
 
+    it('aims the documents Save at a retention changed elsewhere: each form compares its own value', async () => {
+      const update = vi.spyOn(apiClient, 'updateMachineSetting').mockResolvedValue(APPLIED);
+      show('setup');
+      await screen.findByTestId('save-documents');
+
+      runtimeStore.update((s) => ({
+        ...s,
+        machineSettings: {
+          ...settings,
+          revision: 5,
+          cleanup_durations: { ...settings.cleanup_durations, plans_after_days: 60 },
+        },
+      }));
+      await fireEvent.click(screen.getByLabelText(/^Move/));
+      await fireEvent.click(screen.getByTestId('save-documents'));
+
+      // The documents mode did not change: its save takes the new revision and is no conflict.
+      await waitFor(() => expect(update).toHaveBeenCalledWith('documents_mode', 'move', 5));
+    });
+
+    it('aims the retention Save at a documents mode changed elsewhere: each form compares its own value', async () => {
+      const update = vi.spyOn(apiClient, 'updateMachineSetting').mockResolvedValue(APPLIED);
+      show('retention');
+      const field = await screen.findByTestId('cleanup-days');
+
+      runtimeStore.update((s) => ({
+        ...s,
+        machineSettings: { ...settings, revision: 5, documents_mode: 'copy' },
+      }));
+      await fireEvent.input(field, { target: { value: '45' } });
+      await fireEvent.click(screen.getByTestId('save-cleanup'));
+
+      // The retention did not change up there: its save takes the new revision and is no conflict.
+      await waitFor(() =>
+        expect(update).toHaveBeenCalledWith(
+          'cleanup_durations',
+          expect.stringContaining('"plans_after_days":45'),
+          5,
+        ),
+      );
+    });
+
     it('shows a conflict of the retention in its form, and on no other tab', async () => {
       vi.spyOn(apiClient, 'updateMachineSetting').mockResolvedValue({
         applied: false,

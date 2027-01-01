@@ -28,7 +28,7 @@
   const REMEMBER_LINKS = ['remember', 'yes_remember'];
 
   /** The ways back a state may offer beside its answers: to the settings, on a later run. */
-  const BACK_LINKS = ['settings', 'back'];
+  const BACK_LINKS = ['settings', 'step_out', 'back'];
 
   /**
    * The links that decline, the one that goes on without the advice and the ways back: none of
@@ -80,6 +80,12 @@
   /** Why the consent cannot be given, as a catalogue key: the state offers no link that accepts. */
   const acceptNotOffered = $derived(onceLink || rememberLink ? undefined : ACT_NOT_OFFERED);
 
+  /** The link that declines, the one the words of _Not now_ name. */
+  const declineLink = $derived(view.linkBy('no', 'decline'));
+
+  /** Why the consent cannot be declined: the state offers no link that declines. */
+  const declineNotOffered = $derived(declineLink ? undefined : ACT_NOT_OFFERED);
+
   /** The consent kind the runtime reports; it decides the primary label. */
   const consentKind = $derived(view.field('kind') ?? '');
 
@@ -99,25 +105,11 @@
   const rememberedOnly = $derived(canRemember && (sendsSpeech || onceLink === undefined));
 
   /**
-   * Takes the decline link.
-   *
-   * A state that offers no `no`/`decline` link answers with its first link that is neither the
-   * primary act nor an acceptance of it (`yes`, `remember`, `yes_remember`) nor the consent's
-   * separate "without advice" act nor a way back: the refusal must never accept what it declines,
-   * and never leaves the run.
+   * Takes the decline link its words name (`no`, else `decline`). A state that offers neither is
+   * not offered the decline, so no other link of the state stands in for one.
    */
   function decline(): void {
-    const target =
-      view.linkBy('no', 'decline') ??
-      view.links.find(
-        (link) =>
-          !link.isPrimary &&
-          link.id !== 'yes' &&
-          link.id !== 'remember' &&
-          link.id !== 'yes_remember' &&
-          link.id !== 'no_advice' &&
-          !BACK_LINKS.includes(link.id),
-      );
+    const target = declineLink;
     if (!target) return;
     answers += 1;
     view.onDecline(target.id, { remember: false, ...answered });
@@ -324,10 +316,11 @@
     {nothingDone}
     busy={view.busy}
     acceptNotOffered={acceptNotOffered ? translator.current(acceptNotOffered) : undefined}
+    declineNotOffered={declineNotOffered ? translator.current(declineNotOffered) : undefined}
     {primaryLabel}
     declineWithoutAdviceLabel={noAdvice && !adviceIsItem ? view.linkLabel(noAdvice.id) : undefined}
     onDeclineWithoutAdvice={noAdvice && !adviceIsItem ? () => view.onLink(noAdvice.id) : undefined}
-    backLabel={wayBack ? view.linkLabel('back') : undefined}
+    backLabel={wayBack ? view.linkLabel(wayBack.id) : undefined}
     onBack={wayBack ? () => view.onLink(wayBack.id) : undefined}
     onAccept={accept}
     onDecline={decline}

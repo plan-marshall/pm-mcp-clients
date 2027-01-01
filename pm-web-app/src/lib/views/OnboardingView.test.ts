@@ -682,7 +682,7 @@ describe('OnboardingView component', () => {
       expect(step).toHaveBeenCalledWith('no', { remember: false });
     });
 
-    it('accepts through the preselected link and declines through the other, under their labels (WC-181)', async () => {
+    it('accepts through the preselected link, and offers no decline where the state has neither no nor decline (WC-181)', async () => {
       // The preselected link stands first: its place in the list says nothing about it.
       const step = arrange({
         state: 'store.check-consent',
@@ -695,8 +695,12 @@ describe('OnboardingView component', () => {
       await fireEvent.click(await screen.findByRole('button', { name: 'Continue' }));
       expect(step).toHaveBeenLastCalledWith('default', { remember: false });
 
-      await fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
-      expect(step).toHaveBeenLastCalledWith('later', { remember: false });
+      // No other link of the state stands in for a decline: the act is disabled with its reason.
+      const decline = screen.getByTestId('consent-decline');
+      expect(decline).toHaveAttribute('aria-disabled', 'true');
+      expect(decline).toHaveAttribute('title', 'The runtime does not offer this in the state it is in.');
+      await fireEvent.click(decline);
+      expect(step).toHaveBeenLastCalledWith('default', { remember: false });
     });
 
     it('offers to go on without the advice while the steward works', async () => {

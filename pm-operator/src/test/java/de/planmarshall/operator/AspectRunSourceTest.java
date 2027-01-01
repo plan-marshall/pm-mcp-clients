@@ -23,6 +23,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
+import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.testsupport.RuntimeFixture;
 import de.planmarshall.operator.dialogue.AspectRunSource;
 
@@ -127,12 +128,17 @@ class AspectRunSourceTest {
     }
 
     @Test
-    @DisplayName("the providers are answered with the list that results, the body the web app sends")
+    @DisplayName("the providers are answered with rows carrying their variant, the body the web app sends")
     void providersAreSentAsTheListThatResults() throws Exception {
         // Each id has a prefix of its own, so the three differ whatever is generated.
         var kept = "k" + Generators.letterStrings(4, 8).next();
         var added = "a" + Generators.letterStrings(4, 8).next();
         var dropped = "d" + Generators.letterStrings(4, 8).next();
+        var offered = "[{\"provider\":\"" + kept + "\",\"name\":\"Kept\",\"available\":true,"
+                            + "\"variant\":\"gh\",\"variants\":[\"native\",\"gh\"]},"
+                            + "{\"provider\":\"" + added + "\",\"name\":\"Added\",\"available\":true,"
+                            + "\"variants\":[\"native\"]},"
+                            + "{\"provider\":\"" + dropped + "\",\"name\":\"Dropped\",\"available\":true}]";
         fixture.start((request, response) -> {
             if ("/api/v1/onboarding/state".equals(request.target())) {
                 response.json(200, settingsChoose());
@@ -141,7 +147,7 @@ class AspectRunSourceTest {
                 if (bodies.size() == 1) {
                     response.json(200, "{\"state\":{\"state_id\":\"providers.select\",\"kind\":\"operator_wait\"},"
                                         + "\"facts\":{\"use\":\"" + kept + "," + dropped + "\",\"without\":\"\","
-                                        + "\"verify\":\"false\"},"
+                                        + "\"verify\":\"false\",\"providers\":" + offered + "},"
                                         + "\"links\":[{\"id\":\"set\",\"rel\":\"submit\",\"preselected\":true}]}");
                 } else {
                     response.json(200, settingsChoose());
@@ -154,13 +160,95 @@ class AspectRunSourceTest {
 
         source(context, Map.of("use", added, "without", dropped, "verify", "true")).fetch();
 
+        var body = JsonTree.asObject(JsonTree.parse(bodies.get(1)));
+        var rows = JsonTree.asArray(body == null ? null : body.get("providers")).stream()
+                            .map(JsonTree::asObject)
+                            .toList();
         assertAll(
                             () -> assertTrue(bodies.size() >= 2, bodies.toString()),
-                            () -> assertTrue(bodies.get(1).contains(
-                                                "\"providers\":[\"" + kept + "\",\"" + added + "\"]"), bodies.get(1)),
+                            () -> assertEquals(List.of(
+                                                                    Map.of("provider", kept, "variant", "gh"),
+                                                                    Map.of("provider", added, "variant", "native")),
+                                                rows, bodies.get(1)),
                             () -> assertTrue(bodies.get(1).contains("\"verify\":\"true\""), bodies.get(1)),
                             () -> assertFalse(bodies.get(1).contains("\"use\""), bodies.get(1)),
                             () -> assertFalse(bodies.get(1).contains("\"without\""), bodies.get(1)));
+    }
+
+    @Test
+    @DisplayName("a later run's step_out returns to the settings with the client's fixed reason")
+    void stepOutLeavesTheLaterRunForTheSettings() throws Exception {
+        fixture.start((request, response) -> {
+            if ("/api/v1/onboarding/state".equals(request.target())) {
+                response.json(200, settingsChoose());
+            } else if ("/api/v1/onboarding/step".equals(request.target())) {
+                bodies.add(request.bodyText());
+                if (bodies.size() == 1) {
+                    response.json(200, "{\"state\":{\"state_id\":\"language.choose\",\"kind\":\"operator_wait\"},"
+                                        + "\"facts\":{\"interface\":\"en\",\"model\":\"same\",\"aspect\":\"language\"},"
+                                        + "\"links\":[{\"id\":\"step_out\",\"rel\":\"abort\","
+                                        + "\"params\":{\"reason\":\"text[1..2000]\"}},"
+                                        + "{\"id\":\"set\",\"rel\":\"submit\",\"preselected\":true}]}");
+                } else {
+                    response.json(200, settingsChoose());
+                }
+            } else {
+                response.send(404, null, "");
+            }
+        });
+        var context = context();
+        var source = source(context, Map.of());
+
+        var stopped = source.fetch();
+        var after = source.choose("step_out");
+
+        assertAll(
+                            () -> assertEquals("language.choose", stopped.stateId(), bodies.toString()),
+                            () -> assertEquals("settings.choose", after.stateId(), bodies.toString()),
+                            () -> assertTrue(source.returnedToSettings()),
+                            () -> assertEquals(2, bodies.size(), bodies.toString()),
+                            () -> assertTrue(bodies.get(1).contains("\"link\":\"step_out\""), bodies.get(1)),
+                            () -> assertTrue(bodies.get(1).contains(
+                                                "\"reason\":\"Left the settings without a change\""), bodies.get(1)));
+    }
+
+    @Test
+    @DisplayName("another aspect's later run is left by its step_out on the way to the aspect asked for")
+    void enterTakesStepOutFromAnotherAspectsLaterRun() throws Exception {
+        fixture.start((request, response) -> {
+            if ("/api/v1/onboarding/state".equals(request.target())) {
+                response.json(200, "{\"state\":{\"state_id\":\"roles.review\",\"kind\":\"operator_wait\"},"
+                                    + "\"facts\":{\"aspect\":\"roles\"},"
+                                    + "\"links\":[{\"id\":\"step_out\",\"rel\":\"abort\"},"
+                                    + "{\"id\":\"set\",\"rel\":\"submit\",\"preselected\":true}]}");
+            } else if ("/api/v1/onboarding/step".equals(request.target())) {
+                bodies.add(request.bodyText());
+                if (bodies.size() == 1) {
+                    response.json(200, settingsChoose());
+                } else {
+                    response.json(200, "{\"state\":{\"state_id\":\"language.choose\",\"kind\":\"operator_wait\"},"
+                                        + "\"facts\":{\"interface\":\"en\",\"model\":\"same\",\"aspect\":\"language\"},"
+                                        + "\"links\":[{\"id\":\"step_out\",\"rel\":\"abort\"},"
+                                        + "{\"id\":\"set\",\"rel\":\"submit\",\"preselected\":true}]}");
+                }
+            } else {
+                response.send(404, null, "");
+            }
+        });
+        var context = context();
+        var source = source(context, Map.of());
+
+        var frame = source.fetch();
+
+        assertAll(
+                            () -> assertEquals("language.choose", frame.stateId(), bodies.toString()),
+                            () -> assertEquals(2, bodies.size(), bodies.toString()),
+                            () -> assertTrue(bodies.getFirst().contains("\"link\":\"step_out\""),
+                                                bodies.getFirst()),
+                            () -> assertTrue(bodies.getFirst().contains("\"reason\":\"Left the settings without a change\""),
+                                                bodies.getFirst()),
+                            () -> assertTrue(bodies.get(1).contains("\"link\":\"reconfigure:language\""),
+                                                bodies.get(1)));
     }
 
     /** Serves a run whose own state leads to a state that offers the way back to it. */

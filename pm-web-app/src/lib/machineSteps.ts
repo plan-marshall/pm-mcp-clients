@@ -187,6 +187,14 @@ export function reconfigureNamesOf(aspect: string): string[] {
 }
 
 /**
+ * @param aspect the aspect as the settings record or its link names it
+ * @returns the family of the aspect's states, e.g. {@code harness} for {@code harnesses}
+ */
+export function familyOfAspect(aspect: string): string {
+  return aspectNamed(aspect)?.family ?? aspect;
+}
+
+/**
  * Whether a state is of the later run of one aspect. The engine has no state of a later run's own:
  * `reconfigure:<aspect>` calls the aspect's sub-workflow again (`onboard_run: reconfigure`), so the
  * run stands in the states of the aspect's family (`language.choose`, `harness.consent`,
@@ -231,8 +239,8 @@ export function isLaterRunAnsweredFor(
  * Whether a state of a step says itself that it is a later run's own: it serves the aspect it runs
  * again (`aspect`), which the first run's state of the same id does not. A page that was loaded
  * again inside a step opened from the automatic run's result has nothing else to know it by: the
- * machine is not set up there, and the mark of the Change lived in memory. A state on the way to
- * the run's own, as a consent, serves no such member.
+ * machine is not set up there, and the mark of the Change lived in memory. The states of the later
+ * run serve that member on the way to the run's own as well, a consent included.
  *
  * @param state the state the runtime reports
  * @returns whether the state serves the aspect of a later run

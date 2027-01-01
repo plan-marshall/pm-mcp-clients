@@ -565,9 +565,9 @@ describe('OnboardingView against the mock runtime states', () => {
 
     render(OnboardingView);
 
-    // The state carries no `name` for the title's placeholder (the mock reports `harness`, the
-    // id), so the title without the name is the heading; the rows below name the harness.
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('A harness is not ready');
+    // The state carries no `name` for the title's placeholder, only `harness` (the id), so the id
+    // stands in the heading; the rows below name the harness.
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('opencode is not ready');
     expect(screen.getByText('not logged in')).toBeInTheDocument();
     expect(screen.getByText('opencode auth login')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /leave it out/i })).toBeInTheDocument();
@@ -1536,7 +1536,7 @@ describe('OnboardingView against the mock runtime states', () => {
           interface: 'en',
           model: 'same',
           links: {
-            back: { href: '/api/v1/onboarding/settings', next: 'settings.choose' },
+            step_out: { href: '/api/v1/onboarding/step', next: 'settings.choose' },
             set: { href: '/api/v1/onboarding/language/set', next: 'auto.result' },
           },
         }),
@@ -1609,7 +1609,7 @@ describe('OnboardingView against the mock runtime states', () => {
       await waitFor(() => expect(screen.getByTestId('auto-result')).toBeInTheDocument());
     });
 
-    it('returns from a declined harness Change to the choice of its later run', async () => {
+    it('stays at the declined consent of a harness Change, as the catalogue keeps the scope in the state', async () => {
       const result = scenarioState('auto.result');
       arrange(result);
       const stepSpy = vi
@@ -1626,7 +1626,10 @@ describe('OnboardingView against the mock runtime states', () => {
       await fireEvent.click(await screen.findByRole('button', { name: 'Not now' }));
 
       await waitFor(() => expect(stepSpy).toHaveBeenNthCalledWith(2, 'no', { remember: false }));
-      await waitFor(() => expect(screen.getByTestId('harness-choose-screen')).toBeInTheDocument());
+      await waitFor(() =>
+        expect(screen.getByRole('heading', { name: 'Look for harnesses on this machine again?' })).toBeInTheDocument(),
+      );
+      expect(screen.queryByTestId('harness-choose-screen')).toBeNull();
     });
 
     it('leaves a harness Change by Back to the settings state the scenario names', async () => {
@@ -1638,7 +1641,7 @@ describe('OnboardingView against the mock runtime states', () => {
         .spyOn(apiClient, 'stepOnboarding')
         .mockResolvedValueOnce(scenarioState(scenarioNext('auto.result', 'change:harness')))
         .mockResolvedValueOnce(scenarioState(scenarioNext('harness.consent@later', 'yes')))
-        .mockResolvedValueOnce(scenarioState(scenarioNext('harness.choose@later', 'back')));
+        .mockResolvedValueOnce(scenarioState(scenarioNext('harness.choose@later', 'step_out')));
 
       render(OnboardingView);
       await waitFor(() => expect(apiClient.getOnboardingState).toHaveBeenCalled());
@@ -1654,13 +1657,44 @@ describe('OnboardingView against the mock runtime states', () => {
       const replaced = vi.spyOn(window.history, 'replaceState');
       await fireEvent.click(await screen.findByRole('button', { name: 'Back to the settings' }));
 
-      await waitFor(() => expect(stepSpy).toHaveBeenNthCalledWith(3, 'back', {}));
+      await waitFor(() =>
+        expect(stepSpy).toHaveBeenNthCalledWith(
+          3,
+          'step_out',
+          expect.objectContaining({ reason: expect.any(String) }),
+        ),
+      );
       await waitFor(() => expect(get(runtimeStore).currentRoute).toBe('settings'));
       expect(pushed).not.toHaveBeenCalled();
       expect(replaced).toHaveBeenCalled();
       expect(get(runtimeStore).isOnboarded).toBe(true);
       expect(screen.queryByTestId('missing-screen')).toBeNull();
       expect(document.querySelector('[role="alert"]')).toBeNull();
+    });
+
+    it('leaves an unreadable harness choice by its step_out, with nothing recorded', async () => {
+      const state = scenarioState('harness.choose@later');
+      const rows = state.harnesses as Array<Record<string, unknown>>;
+      const unread = rows.map(({ enrolled: _enrolled, ...row }) => row);
+      arrange(onSetUpMachine({ ...state, harnesses: unread }));
+      const stepSpy = vi
+        .spyOn(apiClient, 'stepOnboarding')
+        .mockResolvedValueOnce(scenarioState('settings.choose'));
+
+      render(OnboardingView);
+
+      expect(screen.getByTestId('later-run-unread')).toHaveTextContent(
+        'The recorded values could not be read.',
+      );
+      await fireEvent.click(screen.getByRole('button', { name: 'Back to the settings' }));
+
+      await waitFor(() =>
+        expect(stepSpy).toHaveBeenCalledWith(
+          'step_out',
+          expect.objectContaining({ reason: expect.any(String) }),
+        ),
+      );
+      await waitFor(() => expect(get(runtimeStore).currentRoute).toBe('settings'));
     });
 
     it('runs a store Change from the result through its set', async () => {
@@ -1692,7 +1726,7 @@ describe('OnboardingView against the mock runtime states', () => {
       const stepSpy = vi
         .spyOn(apiClient, 'stepOnboarding')
         .mockResolvedValueOnce(scenarioState(scenarioNext('auto.result', 'change:store')))
-        .mockResolvedValueOnce(scenarioState(scenarioNext('store.choose@later', 'back')));
+        .mockResolvedValueOnce(scenarioState(scenarioNext('store.choose@later', 'step_out')));
 
       render(OnboardingView);
       await waitFor(() => expect(apiClient.getOnboardingState).toHaveBeenCalled());
@@ -1702,7 +1736,13 @@ describe('OnboardingView against the mock runtime states', () => {
       );
       await fireEvent.click(await screen.findByRole('button', { name: 'Back to the settings' }));
 
-      await waitFor(() => expect(stepSpy).toHaveBeenNthCalledWith(2, 'back', {}));
+      await waitFor(() =>
+        expect(stepSpy).toHaveBeenNthCalledWith(
+          2,
+          'step_out',
+          expect.objectContaining({ reason: expect.any(String) }),
+        ),
+      );
       await waitFor(() => expect(get(runtimeStore).currentRoute).toBe('settings'));
       expect(screen.queryByTestId('missing-screen')).toBeNull();
       expect(document.querySelector('[role="alert"]')).toBeNull();
@@ -1714,7 +1754,7 @@ describe('OnboardingView against the mock runtime states', () => {
       const stepSpy = vi
         .spyOn(apiClient, 'stepOnboarding')
         .mockResolvedValueOnce(scenarioState(scenarioNext('auto.result', 'change:language')))
-        .mockResolvedValueOnce(scenarioState(scenarioNext('language.choose@later', 'back')));
+        .mockResolvedValueOnce(scenarioState(scenarioNext('language.choose@later', 'step_out')));
 
       render(OnboardingView);
       await waitFor(() => expect(apiClient.getOnboardingState).toHaveBeenCalled());
@@ -1724,7 +1764,13 @@ describe('OnboardingView against the mock runtime states', () => {
       );
       await fireEvent.click(await screen.findByRole('button', { name: 'Back to the settings' }));
 
-      await waitFor(() => expect(stepSpy).toHaveBeenNthCalledWith(2, 'back', {}));
+      await waitFor(() =>
+        expect(stepSpy).toHaveBeenNthCalledWith(
+          2,
+          'step_out',
+          expect.objectContaining({ reason: expect.any(String) }),
+        ),
+      );
       await waitFor(() => expect(get(runtimeStore).currentRoute).toBe('settings'));
       expect(screen.queryByTestId('missing-screen')).toBeNull();
       expect(document.querySelector('[role="alert"]')).toBeNull();
@@ -1756,7 +1802,7 @@ describe('OnboardingView against the mock runtime states', () => {
             summary: 'The credential store runs again',
             stores: [{ kind: 'os', name: 'macOS Keychain', available: false }],
             links: {
-              back: { href: '/api/v1/onboarding/settings', next: 'settings.choose' },
+              step_out: { href: '/api/v1/onboarding/step', next: 'settings.choose' },
               set: { href: '/api/v1/onboarding/store/set', next: 'settings.store-credential' },
             },
           }),
@@ -1783,8 +1829,11 @@ describe('OnboardingView against the mock runtime states', () => {
       'store.choose@later',
       'providers.select@later',
       'defaults.review@later',
-    ])('sets the way back and the act of %s on one row (WR2-350)', async (stateId) => {
+    ])('sets the way back and the act of %s on one row (WR2-350), and leaves by step_out', async (stateId) => {
       arrange(scenarioState(stateId));
+      const stepSpy = vi
+        .spyOn(apiClient, 'stepOnboarding')
+        .mockResolvedValueOnce(scenarioState('settings.choose'));
 
       render(OnboardingView);
 
@@ -1799,6 +1848,15 @@ describe('OnboardingView against the mock runtime states', () => {
       expect(
         card.querySelectorAll('[data-testid="wizard-page-footer"]:not([hidden])'),
       ).toHaveLength(1);
+
+      await fireEvent.click(back);
+      await waitFor(() =>
+        expect(stepSpy).toHaveBeenCalledWith(
+          'step_out',
+          expect.objectContaining({ reason: expect.any(String) }),
+        ),
+      );
+      await waitFor(() => expect(get(runtimeStore).currentRoute).toBe('settings'));
     });
 
     it('draws the Back of a catalogue Change, and it returns to the settings', async () => {
@@ -1810,7 +1868,12 @@ describe('OnboardingView against the mock runtime states', () => {
       render(OnboardingView);
       await fireEvent.click(await screen.findByRole('button', { name: 'Back to the settings' }));
 
-      await waitFor(() => expect(stepSpy).toHaveBeenCalledWith('back', {}));
+      await waitFor(() =>
+        expect(stepSpy).toHaveBeenCalledWith(
+          'step_out',
+          expect.objectContaining({ reason: expect.any(String) }),
+        ),
+      );
       await waitFor(() => expect(get(runtimeStore).currentRoute).toBe('settings'));
       expect(screen.queryByTestId('missing-screen')).toBeNull();
     });
@@ -1837,7 +1900,12 @@ describe('OnboardingView against the mock runtime states', () => {
       render(OnboardingView);
       await fireEvent.click(await screen.findByRole('button', { name: 'Back to the settings' }));
 
-      await waitFor(() => expect(stepSpy).toHaveBeenCalledWith('back', {}));
+      await waitFor(() =>
+        expect(stepSpy).toHaveBeenCalledWith(
+          'step_out',
+          expect.objectContaining({ reason: expect.any(String) }),
+        ),
+      );
       await waitFor(() => expect(get(runtimeStore).currentRoute).toBe('settings'));
       expect(screen.queryByTestId('missing-screen')).toBeNull();
     });
@@ -1850,7 +1918,7 @@ describe('OnboardingView against the mock runtime states', () => {
             stores: [{ kind: 'file', name: 'File store', available: true, recommended: true }],
             links: {
               set: { href: '/api/v1/onboarding/store/set', next: 'settings.choose' },
-              back: { href: '/api/v1/onboarding/store/back', next: 'settings.choose' },
+              step_out: { href: '/api/v1/onboarding/step', next: 'settings.choose' },
             },
           } as Partial<OnboardingState>),
         ),
@@ -1877,7 +1945,7 @@ describe('OnboardingView against the mock runtime states', () => {
               { kind: 'file', name: 'Files in ~/.plan-marshall-mcp/credentials/', available: true },
             ],
             links: {
-              back: { href: '/api/v1/onboarding/settings', next: 'settings.choose' },
+              step_out: { href: '/api/v1/onboarding/step', next: 'settings.choose' },
               set: { href: '/api/v1/onboarding/store/set', next: 'settings.store-credential' },
             },
           }),
@@ -1910,7 +1978,7 @@ describe('OnboardingView against the mock runtime states', () => {
               { kind: 'file', name: 'Files in ~/.plan-marshall-mcp/credentials/', available: true },
             ],
             links: {
-              back: { href: '/api/v1/onboarding/settings', next: 'settings.choose' },
+              step_out: { href: '/api/v1/onboarding/step', next: 'settings.choose' },
               set: { href: '/api/v1/onboarding/store/set', next: 'settings.store-credential' },
             },
           }),
@@ -1924,7 +1992,12 @@ describe('OnboardingView against the mock runtime states', () => {
       // The stores[] branch draws the Back its state offers, beside the choice.
       await fireEvent.click(await screen.findByRole('button', { name: 'Back to the settings' }));
 
-      await waitFor(() => expect(stepSpy).toHaveBeenCalledWith('back', {}));
+      await waitFor(() =>
+        expect(stepSpy).toHaveBeenCalledWith(
+          'step_out',
+          expect.objectContaining({ reason: expect.any(String) }),
+        ),
+      );
       await waitFor(() => expect(get(runtimeStore).currentRoute).toBe('settings'));
       expect(screen.queryByTestId('missing-screen')).toBeNull();
     });
