@@ -71,7 +71,7 @@ The actions of the plan's state (`plan.actions`):
                                                        [Keep it running]  [Pause]
 ----
 
-Each point carries one fixed line of what it means, the same for every plan: the dialogue shows no figures of the plan (how many tasks and jobs a point withdraws, how long a running task still takes), because the actions resource carries no per-point data and the three points are the closed set of `PausePoint`. What still runs is shown once the plan is pausing.
+Each point carries one fixed line of what it means, the same for every plan (`control.pause.now.explain`, `control.pause.after_task.explain`, `control.pause.after_phase.explain`): the dialogue shows no figures of the plan (how many tasks and jobs a point withdraws, how long a running task still takes), because the actions resource carries no per-point data and the three points are the closed set of `PausePoint`. What still runs is shown once the plan is pausing.
 
 While it is pausing (`plan.pausing`), its row says where it will hold and what still runs (`pausing after the task · build · 2 min`); once it holds, it is `paused` (`plan.paused`).
 
@@ -92,7 +92,7 @@ While it is pausing (`plan.pausing`), its row says where it will hold and what s
                                                     [Keep it running]  [End the plan]
 ----
 
-* The dialogue is `plan.confirm-end`; confirmed, the plan ends (`plan.end`) and is archived with its outcome and the reason (`plan.archived`).
+* The dialogue is `plan.confirm-end`; confirmed, the plan ends (`plan.end`) and is archived with its outcome and the reason (`plan.archived`). After the act the plan's view shows the notice that it ended and where to find it (`control.plan.ended_notice`).
 * The reason is required; it goes to the plan's archive, to the epic, and to the pull request's closing comment. `#214` is a link to the pull request at the provider.
 * _Abandon_ is the same dialogue for a paused plan, without _What ends_, with _Keep it paused_ and _Abandon the plan_.
 * _Abort_ is the same dialogue for a plan held by an integrity hold (`Abort fix-relay?`), with _Keep it held_ and _Abort the plan_; afterwards the plan is archived as aborted.
@@ -309,11 +309,11 @@ The dialogue is `epic.confirm-cancel`. It requires a reason, as the plan's end d
 A plan, an epic, or a landing that does not go on without a decision being asked shows its hold where the decision would be: on its row as the marker of what needs the operator, and first in its view. A hold is one of exactly six kinds: `stalled`, `overdue`, `condition`, `integrity_hold`, `held`, `landing_failed`. A paused plan is no hold: pausing is the operator's own choice, and the plan shows it by its state.
 
 ----
-  fix-relay holds: a condition                                         since 14:02
+  fix-relay: the plan reads cui-http, which this project may not read    since 14:02
   ─────────────────────────────────────────────────────────────────────────────
-  Cause        the plan reads cui-http, which this project may not read
+  Kind         a condition
   Tried        3 times, last 14:10
-  Resolve      [Grant read access to cui-http…]   [Retry]   [End the plan…]
+  Unblock      [Grant read access to cui-http…]   [Retry]   [End the plan…]
 ----
 
 [cols="1,3",options="header"]
@@ -339,9 +339,10 @@ A plan, an epic, or a landing that does not go on without a decision being asked
 |_Retry now_, _Show the pull request_ (by its number, with a link), for a move's removal _Give up the removal…_, and for a project's setup changes _Give up the landing…_; for an epic's, _End the epic…_
 |===
 
+* *Several holds*: a plan with several holds lists each on a line of its own with its cause as the title, since when it stands and what it awaits, each with its _Unblock_ act (`control.hold.resolve_title`); a hold's dialogue opens only from that act, never on its own, and its title is the hold's cause.
 * *After the act* (`hold.apply`): released (`hold.released`), the plan, the epic, or the landing goes on, and the view says so (`fix-relay goes on`); still held, the hold is shown again (`hold.show`) with what still holds and its cause (`Still held: the plan reads cui-http, which this project may not read`), its acts offered again.
 * Every act is offered in both clients; a hold that clears by itself (a provider is back) leaves with a line in the events (`the provider answered again`).
-* *What it awaits*: a hold whose scope waits for something names it below its cause, as the hold record gives it: the kind and the job, task, wait, or lease, since when, its bound or expected duration, and its last observed change (`Awaits   the checks of #214 · no change for 47 min · expected 15 min`); the client computes no duration of its own.
+* *What it awaits*: a hold whose scope waits for something names it below its cause, as the hold record gives it: the kind and the job, task, wait, or lease, since when, its bound or expected duration, and its last observed change (`Awaits   the checks of #214 · no change for 47 min · expected 15 min`). The client derives these spans from the record's own instants — the web app against the hold's `since`, the hold record carrying no separate `as_of` — and adds no duration of its own.
 * *An overdue plan* still waits for its CI run: nothing is decided by time and its route stays as it is; the hold clears by itself at the next observed change of the checks (`the checks of #214 changed`); a CI wait whose checks keep changing but never end is held `overdue` as running far too long (`running for 2 h 40 min · expected 15 min`), and that hold stays until the wait ends. None of its acts runs without the operator. _Check again now_ reads the checks at once; _Cancel the CI run…_ cancels the run on the provider, and the wait observes that as its next change and takes the route of a failed run.
 * *What happened before*: every hold leads in one step to the plan's timeline, opened at the hold's `since` (link:plan-view.adoc#timeline[Plan View, The Timeline]), so that what was tried and what waited stand in their order.
 * *An integrity hold* shows no diff and offers no restore, since the prior content is not kept: the hold names the tampered file (`plan fix-relay · references.json`) with its recorded and current size and SHA-256 digest; _Accept the change…_ accepts it as it is, after a confirmation that shows the same facts, and the runtime verifies again before the plan goes on; the other way out is _Abort the plan…_ (an epic's _End the epic…_).

@@ -149,6 +149,49 @@ class ControlScenarioTest {
         }
 
         @Test
+        @DisplayName("a later activity event replaces the pause override in the plan's process")
+        void laterActivityReplacesControlOverride() throws Exception {
+            try (var runtime = MockRuntime.start(READY)) {
+                assertEquals(200, post(runtime, "/api/v1/plans/relay-metrics/actions/start", "{}").status());
+                assertEquals(200, post(runtime, "/api/v1/plans/relay-metrics/actions/pause",
+                        JsonTree.write(Map.of("point", "task"))).status());
+                var before = JsonTree.asObject(JsonTree.parse(
+                        get(runtime, "/api/v1/plans/relay-metrics/process").body()));
+                assertEquals("pausing", before.get("phase_state"));
+
+                runtime.engine().broadcast("activity.changed",
+                        Map.of("plan_id", "relay-metrics", "activity", "paused"));
+
+                var after = JsonTree.asObject(JsonTree.parse(
+                        get(runtime, "/api/v1/plans/relay-metrics/process").body()));
+                assertAll(
+                        () -> assertEquals("paused", after.get("phase_state")),
+                        () -> assertEquals("paused", after.get("activity")));
+            }
+        }
+
+        @Test
+        @DisplayName("a late pause publication does not overwrite a newer start")
+        void latePausePublicationDoesNotOverwriteLaterStart() throws Exception {
+            try (var runtime = MockRuntime.start(READY)) {
+                assertEquals(200, post(runtime, "/api/v1/plans/relay-metrics/actions/start", "{}").status());
+                assertEquals(200, post(runtime, "/api/v1/plans/relay-metrics/actions/pause",
+                        JsonTree.write(Map.of("point", "task"))).status());
+                assertEquals(200, post(runtime, "/api/v1/plans/relay-metrics/actions/start", "{}").status());
+
+                runtime.engine().broadcast("activity.changed",
+                        Map.of("plan_id", "relay-metrics", "activity", "pausing", "point", "task"),
+                        Map.of("$action_seq", 2));
+
+                var process = JsonTree.asObject(JsonTree.parse(
+                        get(runtime, "/api/v1/plans/relay-metrics/process").body()));
+                assertAll(
+                        () -> assertEquals("running", process.get("phase_state")),
+                        () -> assertEquals("running", process.get("activity")));
+            }
+        }
+
+        @Test
         @DisplayName("cancels a plan with its reason, abandons a paused one, and ends a held one")
         void ending() throws Exception {
             try (var runtime = MockRuntime.start(READY)) {
@@ -540,8 +583,15 @@ class ControlScenarioTest {
                 var auth = "Bearer " + runtime.token();
                 try (var stream = client.open(HttpRequest.get("/api/v1/plans/relay-cursor-order/events")
                              .withHeader(AUTH_HEADER, auth))) {
+                    // A pause before the epic ends leaves an override that the end must win over,
+                    // also on fix-relay's static process route.
+                    var paused = post(runtime, "/api/v1/plans/fix-relay/actions/pause",
+                            JsonTree.write(Map.of("point", "task")));
+                    assertEquals(200, paused.status());
                     var cancelled = post(runtime, "/api/v1/epics/relay-hardening/actions/cancel",
                             JsonTree.write(Map.of("reason", reason, "with_plans", true)));
+                    var endedProcess = JsonTree.asObject(
+                            JsonTree.parse(get(runtime, "/api/v1/plans/fix-relay/process").body()));
 
                     var event = stream.events().next();
                     assertNotNull(event, "the stream ended");
@@ -559,6 +609,7 @@ class ControlScenarioTest {
                             () -> assertEquals(6, statuses.stream().filter("cancelled"::equals).count()),
                             () -> assertEquals("ended", actions(runtime, "relay-cursor-order").state()),
                             () -> assertEquals("ended", actions(runtime, "relay-docs").state()),
+                            () -> assertEquals("ended", endedProcess.get("phase_state")),
                             () -> assertEquals("ended", actions(runtime, "fix-relay").state(),
                                     "a plan the epic names without a row of its own ends too"));
                 }

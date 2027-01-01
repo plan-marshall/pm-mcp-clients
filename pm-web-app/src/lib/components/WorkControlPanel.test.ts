@@ -1,12 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import path from 'node:path';
+import { tick } from 'svelte';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/svelte';
 import WorkControlPanel from './WorkControlPanel.svelte';
-import { stylesheetOf } from '../test/stylesheet';
+import { ruleOf, stylesheetOf } from '../test/stylesheet';
 import { styleRulesOf } from '../../test/templateStyle';
 import {
   apiClient,
   type ArchiveCheck,
+  type HoldRecord,
   type PlanSettingsRecord,
   type WorkActions,
 } from '../api/client';
@@ -69,6 +71,7 @@ describe('WorkControlPanel component', () => {
         note: '2',
         action: 'review-findings',
       },
+      { label: 'control.archive.carried', passed: true, note: '3 kept findings · 5 watches' },
     ],
     carried_findings: 3,
     carried_watches: 5,
@@ -111,8 +114,8 @@ describe('WorkControlPanel component', () => {
 
     const menu = await openOverflow();
     expect(within(menu).getByTestId('action-settings')).toBeInTheDocument();
-    expect(within(menu).getByTestId('action-settings')).toHaveTextContent('Plan settings');
-    expect(within(menu).getByTestId('action-cancel')).toBeInTheDocument();
+    expect(within(menu).getByTestId('action-settings')).toHaveTextContent('Plan settings…');
+    expect(within(menu).getByTestId('action-cancel')).toHaveTextContent('End the plan…');
   });
 
   it('applies the pause the dialogue asked for and tells the view', async () => {
@@ -136,7 +139,11 @@ describe('WorkControlPanel component', () => {
     render(WorkControlPanel, { props: { subjectId: 'fix-relay', subjectKind: 'plan' } });
 
     await fireEvent.click(await screen.findByTestId('action-pause'));
-    expect(await screen.findByRole('dialog', { name: 'Pause fix-relay?' })).toBeInTheDocument();
+    const pauseDialog = await screen.findByRole('dialog', { name: 'Pause fix-relay?' });
+    expect(pauseDialog).toBeInTheDocument();
+    expect(pauseDialog).toHaveTextContent('the task finishes; nothing new starts');
+    expect(pauseDialog).toHaveTextContent('what runs is withdrawn; it runs again when the plan starts');
+    expect(pauseDialog).toHaveTextContent('the phase runs to its end');
     await fireEvent.click(screen.getByLabelText('After the current phase'));
     await fireEvent.click(screen.getByTestId('pause-confirm'));
 
@@ -159,7 +166,7 @@ describe('WorkControlPanel component', () => {
     await openOverflow();
     await fireEvent.click(screen.getByTestId('action-cancel'));
     expect(
-      await screen.findByRole('dialog', { name: 'Cancel fix-relay?' }),
+      await screen.findByRole('dialog', { name: 'End fix-relay?' }),
     ).toBeInTheDocument();
     expect(screen.getByTestId('confirm-dialog-confirm')).toHaveAttribute('aria-disabled', 'true');
     expect(
@@ -184,6 +191,9 @@ describe('WorkControlPanel component', () => {
         close_pr: true,
       });
     });
+    expect(await screen.findByTestId('control-notice')).toHaveTextContent(
+      'fix-relay has ended. Find it under Ended work.',
+    );
   });
 
   it('confirms an abandon of a paused plan', async () => {
@@ -214,6 +224,190 @@ describe('WorkControlPanel component', () => {
         close_pr: false,
       });
     });
+  });
+
+  it('names what ends and that the epic is told in the end dialogue (WR2-127)', async () => {
+    runtimeStore.update((state) => ({
+      ...state,
+      currentProcessTree: {
+        plan_id: 'fix-relay',
+        title: 'fix-relay',
+        epic: { epic_id: 'relay-hardening', title: 'Relay Hardening' },
+        nodes: [
+          {
+            node_id: 'execute',
+            title: 'execute',
+            kind: 'phase',
+            state: 'running',
+            run_count: 1,
+            current_run: 1,
+            duration_seconds: 60,
+            sub_nodes: [
+              {
+                node_id: 'execute.envelope',
+                title: 'execute.envelope',
+                kind: 'tasks',
+                state: 'running',
+                run_count: 1,
+                current_run: 1,
+                duration_seconds: 60,
+                sub_nodes: [],
+                leaf_tasks: [
+                  {
+                    task_id: 'TASK-1',
+                    role: 'implement',
+                    harness: 'claude',
+                    model: 'sonnet',
+                    attempt: 1,
+                    status: 'running',
+                    duration_seconds: 60,
+                    tokens_so_far: 0,
+                  },
+                  {
+                    task_id: 'TASK-2',
+                    role: 'implement',
+                    harness: 'claude',
+                    model: 'sonnet',
+                    attempt: 1,
+                    status: 'running',
+                    duration_seconds: 60,
+                    tokens_so_far: 0,
+                  },
+                ],
+                leaf_job: { job_id: 'j-1', kind: 'build', status: 'running', duration_seconds: 10, tokens_so_far: 0 },
+              },
+            ],
+            leaf_tasks: [],
+          },
+        ],
+      } as never,
+    }));
+    render(WorkControlPanel, { props: { subjectId: 'fix-relay', subjectKind: 'plan' } });
+
+    await openOverflow();
+    await fireEvent.click(screen.getByTestId('action-cancel'));
+
+    expect(await screen.findByTestId('control-end-what-ends')).toHaveTextContent(
+      'the running work: 1 job, 2 tasks',
+    );
+    expect(screen.getByTestId('control-end-epic-told')).toHaveTextContent(
+      'Relay Hardening is told',
+    );
+    runtimeStore.update((state) => ({ ...state, currentProcessTree: null }));
+  });
+
+  it('names no running work when a paused plan is abandoned (WR2-127)', async () => {
+    vi.spyOn(apiClient, 'getPlanActions').mockResolvedValue({
+      ...running,
+      state: 'paused',
+      actions: [{ action: 'abandon', available: true }],
+    });
+    render(WorkControlPanel, { props: { subjectId: 'fix-relay', subjectKind: 'plan' } });
+
+    await openOverflow();
+    await fireEvent.click(screen.getByTestId('action-abandon'));
+
+    expect(
+      await screen.findByRole('dialog', { name: 'Abandon fix-relay?' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByTestId('control-end-what-ends')).not.toBeInTheDocument();
+  });
+
+  it('disables Next plan with why no plan can start and says which one started (WR2-134)', async () => {
+    vi.spyOn(apiClient, 'getEpicActions').mockResolvedValue({
+      subject_id: 'relay-hardening',
+      subject_kind: 'epic',
+      state: 'running',
+      actions: [{ action: 'next', available: true }],
+    });
+    vi.spyOn(apiClient, 'applyEpicAction').mockResolvedValue({
+      ...running,
+      subject_kind: 'epic',
+      started_plan: 'relay-reconnect-metrics',
+    } as never);
+    const { unmount } = render(WorkControlPanel, {
+      props: {
+        subjectId: 'relay-hardening',
+        subjectKind: 'epic',
+        scopeKnown: true,
+        scope: 3,
+        running: 1,
+        nextPlan: '',
+        nextBlockedReason: 'relay-docs waits: overlap with relay-auth-v2',
+      },
+    });
+
+    const next = await screen.findByTestId('action-next');
+    expect(next).toHaveAttribute('aria-disabled', 'true');
+    expect(next).toHaveAttribute(
+      'title',
+      'No plan can start: relay-docs waits: overlap with relay-auth-v2',
+    );
+    unmount();
+
+    render(WorkControlPanel, {
+      props: {
+        subjectId: 'relay-hardening',
+        subjectKind: 'epic',
+        scopeKnown: true,
+        scope: 3,
+        running: 1,
+        nextPlan: 'relay-reconnect-metrics',
+      },
+    });
+    await fireEvent.click(await screen.findByTestId('action-next'));
+    expect(await screen.findByTestId('control-notice')).toHaveTextContent(
+      'started relay-reconnect-metrics (2 of 3 at once)',
+    );
+  });
+
+  it('draws a notice as a plain line of text, not a violet box that looks like a button (WR2-129)', async () => {
+    render(WorkControlPanel, {
+      props: { subjectId: 'fix-relay', subjectKind: 'plan' },
+    });
+    await openOverflow();
+    await fireEvent.click(screen.getByTestId('action-cancel'));
+    await fireEvent.input(screen.getByTestId('end-reason'), { target: { value: 'replaced' } });
+    await fireEvent.click(screen.getByTestId('confirm-dialog-confirm'));
+    const notice = await screen.findByTestId('control-notice');
+    expect(notice).toHaveClass('work-control__notice');
+    const sheet = stylesheetOf(path.resolve(__dirname, 'WorkControlPanel.svelte'));
+    const rule = ruleOf(sheet, '.work-control__notice');
+    expect(rule).toMatch(/background-color:\s*transparent;/);
+    expect(rule).toMatch(/color:\s*var\(--color-text-secondary\);/);
+    expect(rule).not.toMatch(/color-brand/);
+  });
+
+  it('words the common-files dialog without the doubled title and says no file for zero (WR2-323)', async () => {
+    vi.spyOn(apiClient, 'getEpicActions').mockResolvedValue({
+      subject_id: 'relay-hardening',
+      subject_kind: 'epic',
+      state: 'running',
+      overlap_max_files: 0,
+      actions: [{ action: 'common_files', available: true }],
+    } as never);
+    render(WorkControlPanel, {
+      props: {
+        subjectId: 'relay-hardening',
+        subjectKind: 'epic',
+        autoStart: true,
+        overlapMaxFiles: 0,
+        scope: 3,
+      },
+    });
+    await fireEvent.click(await screen.findByTestId('action-bar-overflow'));
+    await fireEvent.click(await screen.findByTestId('action-common_files'));
+
+    expect(
+      await screen.findByRole('dialog', { name: 'Change the common files allowed' }),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId('control-dialog-overlap')).toHaveTextContent(
+      'only while they share no file',
+    );
+    expect(screen.getByTestId('control-dialog-overlap')).not.toHaveTextContent('at most no file');
+    expect(screen.getByTestId('overlap-count').closest('label')).toHaveTextContent(
+      'Common files allowed: 0',
+    );
   });
 
   it('names the abort of an integrity hold as the end act', async () => {
@@ -257,15 +451,23 @@ describe('WorkControlPanel component', () => {
     });
     const apply = vi.spyOn(apiClient, 'applyEpicAction').mockResolvedValue(running);
     render(WorkControlPanel, {
-      props: { subjectId: 'relay-hardening', subjectKind: 'epic', running: 2 },
+      props: {
+        subjectId: 'relay-hardening',
+        subjectKind: 'epic',
+        running: 2,
+        planStateCounts: [
+          { status: 'running', count: 2 },
+          { status: 'paused', count: 1 },
+        ],
+      },
     });
 
     await openOverflow();
     await fireEvent.click(screen.getByTestId('action-cancel'));
     expect(await screen.findByTestId('confirm-dialog')).toHaveTextContent(
-      'Cancel relay-hardening?',
+      'End relay-hardening?',
     );
-    expect(screen.getByTestId('epic-cancel-plans')).toHaveTextContent('2 plans run');
+    expect(screen.getByTestId('epic-cancel-plans')).toHaveTextContent('2 running · 1 paused');
     expect(apply).not.toHaveBeenCalled();
 
     await fireEvent.input(screen.getByTestId('epic-cancel-reason'), {
@@ -280,6 +482,40 @@ describe('WorkControlPanel component', () => {
         reason: 'superseded by the next epic',
       });
     });
+  });
+
+  it('keeps an epic cancel notice when the epic ends after the successful act (WR2-266)', async () => {
+    const epicActions = {
+      subject_id: 'relay-hardening',
+      subject_kind: 'epic' as const,
+      state: 'running',
+      actions: [{ action: 'cancel', available: true }],
+    };
+    vi.spyOn(apiClient, 'getEpicActions').mockResolvedValue(epicActions);
+    vi.spyOn(apiClient, 'applyEpicAction').mockResolvedValue({
+      ...epicActions,
+      state: 'ended',
+      actions: [],
+    });
+    vi.spyOn(apiClient, 'getEpicArchiveCheck').mockRejectedValue(new Error('none'));
+    const { rerender } = render(WorkControlPanel, {
+      props: { subjectId: 'relay-hardening', subjectKind: 'epic' },
+    });
+    await openOverflow();
+    await fireEvent.click(screen.getByTestId('action-cancel'));
+    await screen.findByTestId('confirm-dialog');
+    await fireEvent.input(screen.getByTestId('epic-cancel-reason'), {
+      target: { value: 'replaced' },
+    });
+    await fireEvent.click(screen.getByTestId('confirm-dialog-confirm'));
+    await waitFor(() => expect(screen.getByTestId('control-notice')).toBeInTheDocument());
+
+    await rerender({
+      subjectId: 'relay-hardening',
+      subjectKind: 'epic',
+      ended: true,
+    });
+    expect(screen.getByTestId('control-notice')).toBeInTheDocument();
   });
 
   it('keeps the epic cancel dialogue open when the runtime refuses it, and clears it with the subject', async () => {
@@ -456,10 +692,9 @@ describe('WorkControlPanel component', () => {
 
     render(WorkControlPanel, { props: { subjectId: 'fix-relay', subjectKind: 'plan' } });
 
-    // The load opens the hold once; the operator closes it.
-    await screen.findByTestId('hold-modal');
-    await fireEvent.click(screen.getByTestId('hold-close-button'));
-    await waitFor(() => expect(screen.queryByTestId('hold-modal')).not.toBeInTheDocument());
+    // The hold is listed, never opened on its own.
+    expect(await screen.findByTestId('control-hold-H-0001')).toBeInTheDocument();
+    expect(screen.queryByTestId('hold-modal')).not.toBeInTheDocument();
 
     // Act: the fresh read fails, so the dialogue would show a hold nobody confirmed any more.
     await fireEvent.click(await screen.findByTestId('action-resolve_hold'));
@@ -468,6 +703,61 @@ describe('WorkControlPanel component', () => {
       'The act did not go through: Update the client and try again; if the refusal stays, look at the details.',
     );
     expect(screen.queryByTestId('hold-modal')).not.toBeInTheDocument();
+  });
+
+  it('ignores an earlier hold read that settles after the subject changed', async () => {
+    const holdA: HoldRecord = {
+      hold_id: 'H-0001',
+      subject_id: 'fix-relay',
+      subject_kind: 'plan',
+      kind: 'condition',
+      cause: 'held for the old plan',
+      attempts: 1,
+      acts: ['retry'],
+    };
+    const holdB: HoldRecord = {
+      hold_id: 'H-0002',
+      subject_id: 'relay-metrics',
+      subject_kind: 'plan',
+      kind: 'condition',
+      cause: 'held for the new plan',
+      attempts: 1,
+      acts: ['retry'],
+    };
+    let settleA: (holds: HoldRecord[]) => void = () => {};
+    const pendingA = new Promise<HoldRecord[]>((resolve) => {
+      settleA = resolve;
+    });
+    let fixReads = 0;
+    vi.spyOn(apiClient, 'getPlanActions').mockImplementation(async (id) => ({
+      ...running,
+      subject_id: id,
+      state: 'held',
+      actions: [{ action: 'resolve_hold', available: true }],
+    }));
+    vi.spyOn(apiClient, 'getPlanHolds').mockImplementation((id) => {
+      if (id === 'fix-relay') {
+        fixReads += 1;
+        return fixReads === 1 ? Promise.resolve([holdA]) : pendingA;
+      }
+      return Promise.resolve([holdB]);
+    });
+    const { rerender } = render(WorkControlPanel, {
+      props: { subjectId: 'fix-relay', subjectKind: 'plan' },
+    });
+
+    await screen.findByTestId('control-hold-H-0001');
+    await fireEvent.click(await screen.findByTestId('action-resolve_hold'));
+    await rerender({ subjectId: 'relay-metrics', subjectKind: 'plan' });
+    await waitFor(() => expect(apiClient.getPlanActions).toHaveBeenLastCalledWith('relay-metrics'));
+    await fireEvent.click(await screen.findByTestId('action-resolve_hold'));
+    expect(await screen.findByTestId('hold-modal')).toHaveTextContent('held for the new plan');
+
+    settleA([holdA]);
+    await tick();
+    expect(screen.getByTestId('hold-modal')).toHaveTextContent('held for the new plan');
+    expect(screen.queryByTestId('control-hold-H-0001')).not.toBeInTheDocument();
+    expect(screen.getByTestId('control-hold-H-0002')).toBeInTheDocument();
   });
 
   it('draws no act the panel cannot run, and posts none', async () => {
@@ -488,6 +778,68 @@ describe('WorkControlPanel component', () => {
     expect(apply).not.toHaveBeenCalled();
   });
 
+  it('counts the started plan in the Next notice from the count before the action (WR2-134)', async () => {
+    let settle: (actions: WorkActions) => void = () => {};
+    const pending = new Promise<WorkActions>((resolve) => {
+      settle = resolve;
+    });
+    const epicRunning = {
+      subject_id: 'relay-hardening',
+      subject_kind: 'epic' as const,
+      state: 'running',
+      actions: [{ action: 'next', available: true }],
+    };
+    vi.spyOn(apiClient, 'getEpicActions').mockResolvedValue(epicRunning);
+    vi.spyOn(apiClient, 'getEpicArchiveCheck').mockRejectedValue(new Error('none'));
+    vi.spyOn(apiClient, 'applyEpicAction').mockReturnValue(pending);
+    const { rerender } = render(WorkControlPanel, {
+      props: { subjectId: 'relay-hardening', subjectKind: 'epic', running: 1, scope: 3 },
+    });
+    await fireEvent.click(await screen.findByTestId('action-next'));
+    // An event refresh moves the prop to two while the action response is still in flight.
+    await rerender({
+      subjectId: 'relay-hardening',
+      subjectKind: 'epic',
+      running: 2,
+      scope: 3,
+    });
+    settle({
+      ...epicRunning,
+      started_plan: 'relay-token-store',
+      actions: [],
+    });
+    await waitFor(() =>
+      expect(screen.getByTestId('control-notice')).toHaveTextContent('2 of 3 at once'),
+    );
+  });
+
+  it('keeps a reopened dialogue when an earlier opening’s completion lands', async () => {
+    let settle: (actions: WorkActions) => void = () => {};
+    const pending = new Promise<WorkActions>((resolve) => {
+      settle = resolve;
+    });
+    const onChanged = vi.fn();
+    vi.spyOn(apiClient, 'applyPlanAction').mockReturnValue(pending);
+    const rendered = render(WorkControlPanel, {
+      props: { subjectId: 'fix-relay', subjectKind: 'plan', onChanged },
+    });
+
+    await fireEvent.click(await screen.findByTestId('action-pause'));
+    await fireEvent.click(screen.getByTestId('pause-confirm'));
+    await fireEvent.click(screen.getByTestId('pause-keep'));
+    await waitFor(() =>
+      expect(screen.queryByTestId('control-dialog-pause')).not.toBeInTheDocument(),
+    );
+
+    // The row menu opens the same plan's pause again while the first request still runs.
+    await rendered.component.runAct('pause');
+    await waitFor(() => expect(screen.getByTestId('control-dialog-pause')).toBeInTheDocument());
+
+    settle(running);
+    await waitFor(() => expect(onChanged).toHaveBeenCalled());
+    expect(screen.getByTestId('control-dialog-pause')).toBeInTheDocument();
+  });
+
   it('gives the focus back to the opener once the confirmed act settles', async () => {
     let settle: (actions: WorkActions) => void = () => {};
     const pending = new Promise<WorkActions>((resolve) => {
@@ -500,15 +852,17 @@ describe('WorkControlPanel component', () => {
     await fireEvent.click(pause);
     await fireEvent.click(screen.getByTestId('pause-confirm'));
 
-    // While the request runs the opener is disabled: it cannot take the focus yet.
+    // While the request runs the dialogue stays open, showing the act is on its way, and the
+    // opener is disabled: it cannot take the focus yet.
     await waitFor(() => {
-      expect(screen.queryByTestId('control-dialog-pause')).not.toBeInTheDocument();
+      expect(screen.getByTestId('control-dialog-pause')).toBeInTheDocument();
     });
     expect(document.activeElement).not.toBe(pause);
 
     settle(running);
 
     await waitFor(() => {
+      expect(screen.queryByTestId('control-dialog-pause')).not.toBeInTheDocument();
       expect(document.activeElement).toBe(pause);
     });
   });
@@ -658,9 +1012,7 @@ describe('WorkControlPanel component', () => {
     const apply = vi.spyOn(apiClient, 'applyPlanAction').mockResolvedValue(running);
     render(WorkControlPanel, { props: { subjectId: 'fix-relay', subjectKind: 'plan' } });
 
-    // The modal opens with the load; close it so only the act can open it again.
-    await fireEvent.click(await screen.findByTestId('hold-close-button'));
-    await waitFor(() => expect(screen.queryByTestId('hold-modal')).not.toBeInTheDocument());
+    expect(await screen.findByTestId('control-hold-H-0001')).toBeInTheDocument();
 
     await fireEvent.click(await screen.findByTestId('action-resolve_hold'));
 
@@ -940,6 +1292,8 @@ describe('WorkControlPanel component', () => {
         ?.getAttribute('aria-label'),
     ).toBe('passed');
     expect(screen.getByTestId('archive-carried')).toHaveTextContent('3 kept findings');
+    expect(screen.queryByTestId('archive-line-control.archive.carried')).not.toBeInTheDocument();
+    expect(screen.getByTestId('control-dialog-archive')).not.toHaveTextContent('{findings');
     expect(screen.getByTestId('archive-confirm')).toHaveAttribute('aria-disabled', 'true');
     expect(
       document.getElementById(
@@ -1136,7 +1490,10 @@ describe('WorkControlPanel component', () => {
       attempts: 3,
       acts: ['retry', 'end_plan'],
     };
-    vi.spyOn(apiClient, 'getPlanHolds').mockResolvedValueOnce([hold]).mockResolvedValue([]);
+    vi.spyOn(apiClient, 'getPlanHolds')
+      .mockResolvedValueOnce([hold])
+      .mockResolvedValueOnce([hold])
+      .mockResolvedValue([]);
     vi.spyOn(apiClient, 'resolveHold').mockResolvedValue({
       hold_id: 'H-0001',
       released: true,
@@ -1145,12 +1502,84 @@ describe('WorkControlPanel component', () => {
 
     render(WorkControlPanel, { props: { subjectId: 'fix-relay', subjectKind: 'plan' } });
 
+    expect(await screen.findByTestId('control-hold-H-0001')).toBeInTheDocument();
+    expect(screen.queryByTestId('hold-modal')).not.toBeInTheDocument();
+    await fireEvent.click(screen.getByTestId('open-hold-H-0001'));
     expect(await screen.findByTestId('hold-modal')).toBeInTheDocument();
     await fireEvent.click(screen.getByTestId('hold-act-retry'));
 
     await waitFor(() => {
       expect(apiClient.resolveHold).toHaveBeenCalledWith('fix-relay', 'H-0001', 'retry', undefined);
     });
+  });
+
+  it('lists every hold with its cause, since when and what it awaits, and opens no dialogue on its own (WR2-121, WR2-122, WR2-123, WR2-142)', async () => {
+    const holds = [
+      {
+        hold_id: 'H-0001',
+        subject_id: 'fix-relay',
+        subject_kind: 'plan',
+        kind: 'overdue',
+        cause: 'the checks of #214 wait too long',
+        since: '2026-12-30T10:00:00Z',
+        attempts: 0,
+        acts: ['observe_now', 'cancel_run', 'end_plan'],
+        awaited: {
+          kind: 'wait',
+          id: 'CI #214',
+          since: '2026-12-30T09:00:00Z',
+          duration: 900,
+          last_change: '2026-12-30T09:15:00Z',
+        },
+      },
+      {
+        hold_id: 'H-0003',
+        subject_id: 'fix-relay',
+        subject_kind: 'plan',
+        kind: 'condition',
+        cause: 'the build job waits',
+        since: '2026-12-30T10:00:00Z',
+        attempts: 0,
+        acts: ['retry'],
+        awaited: {
+          kind: 'job',
+          id: 'build-17',
+          since: '2026-12-30T09:00:00Z',
+          duration: 600,
+        },
+      },
+      {
+        hold_id: 'H-0002',
+        subject_id: 'fix-relay',
+        subject_kind: 'plan',
+        kind: 'condition',
+        cause: 'the plan reads cui-http, which this project may not read',
+        attempts: 1,
+        acts: ['retry', 'end_plan'],
+      },
+    ];
+    vi.spyOn(apiClient, 'getPlanHolds').mockResolvedValue(holds as never);
+    render(WorkControlPanel, { props: { subjectId: 'fix-relay', subjectKind: 'plan' } });
+
+    const list = await screen.findByTestId('control-holds');
+    expect(list).toContainElement(screen.getByTestId('control-hold-H-0001'));
+    expect(list).toContainElement(screen.getByTestId('control-hold-H-0002'));
+    expect(screen.getByTestId('control-hold-H-0001')).toHaveTextContent(
+      'the checks of #214 wait too long',
+    );
+    expect(screen.getByTestId('hold-awaited-H-0001')).toHaveTextContent(
+      'Awaits: the checks of #214 · no change for 45 min · expected 15 min',
+    );
+    expect(screen.getByTestId('hold-awaited-H-0003')).toHaveTextContent(
+      /Awaits: job build-17 · since .* · expected 10 min/,
+    );
+    expect(screen.getByTestId('open-hold-H-0001')).toHaveTextContent('Unblock');
+    expect(screen.queryByTestId('hold-modal')).not.toBeInTheDocument();
+
+    await fireEvent.click(screen.getByTestId('open-hold-H-0002'));
+    expect(await screen.findByTestId('hold-modal')).toHaveTextContent(
+      'the plan reads cui-http, which this project may not read',
+    );
   });
 
   describe('the chat act', () => {

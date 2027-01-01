@@ -142,6 +142,7 @@ test.describe('Work list column and navigation (PLAN-144 D5)', () => {
     }
     // The table of components-tags.adoc, StatusLabel: the expectation, so it is written out.
     const tones = {
+      shipped: 'status-label--success',
       running: 'status-label--running',
       pausing: 'status-label--running',
       'waiting for you': 'status-label--attention',

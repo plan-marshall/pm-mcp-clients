@@ -4100,6 +4100,63 @@ describe('the node of the plan’s process in the address', () => {
     expect(get(runtimeStore).phaseNode).toBe('execute/land');
   });
 
+  it('writes an engine id that carries the path slashes once, never the parent prefix twice', () => {
+    runtimeStore.update((s) => ({
+      ...s,
+      currentProcessTree: {
+        plan_id: 'fix-relay',
+        title: 'fix-relay',
+        project: { project_id: 'pm-mcp-clients', display_name: 'pm-mcp-clients' },
+        current_phase: 'execute',
+        phase_state: 'running',
+        needs_operator: false,
+        instance_version: 1,
+        duration_seconds: 60,
+        current_position_path: [],
+        tokens_so_far: {
+          total: 0,
+          input: 0,
+          output: 0,
+          floor: false,
+          tasks_total: 0,
+          tasks_measured: 0,
+          none_yet: true,
+          not_measured: false,
+        },
+        nodes: [
+          {
+            node_id: 'phases.execute',
+            title: 'execute',
+            kind: 'phase',
+            state: 'running',
+            run_count: 1,
+            current_run: 1,
+            duration_seconds: 60,
+            leaf_tasks: [],
+            sub_nodes: [
+              {
+                node_id: 'phases.execute/execute.land',
+                title: 'land',
+                kind: 'sub_workflow',
+                state: 'running',
+                run_count: 1,
+                current_run: 1,
+                duration_seconds: 30,
+                leaf_tasks: [],
+                sub_nodes: [],
+              },
+            ],
+          },
+        ],
+      },
+    }));
+
+    selectPlanNode('phases.execute/execute.land');
+
+    expect(nodeInAddress()).toBe('phases.execute/execute.land');
+    expect(get(runtimeStore).phaseNode).toBe('phases.execute/execute.land');
+  });
+
   it('records the node without leaving the tab it is asked to keep', () => {
     window.history.replaceState({}, '', '/plans/fix-relay?tab=intent');
     const replace = vi.spyOn(window.history, 'replaceState');

@@ -73,24 +73,25 @@ describe('BuilderCheckList', () => {
     vi.restoreAllMocks();
   });
 
-  it('groups the questions by who can answer them, in the design order', () => {
+  it('puts the questions that need the operator first, then the other groups', () => {
     const { container } = render(BuilderCheckList, { props: { check: check() } });
 
     const groups = within(container)
       .getAllByTestId(/^builder-sort-/)
       .map((group) => group.getAttribute('data-sort'));
 
-    expect(groups).toEqual(['answered', 'minor', 'operator']);
+    expect(groups).toEqual(['operator', 'answered', 'minor']);
     expect(screen.getByTestId('builder-sort-answered')).toHaveTextContent('answered by the record');
     expect(screen.getByTestId('builder-sort-minor')).toHaveTextContent("the builder's call");
     expect(screen.getByTestId('builder-sort-operator')).toHaveTextContent('needs you');
   });
 
-  it('marks the recommendation as a property of the question and preselects nothing', () => {
+  it('draws no bare recommended check mark while the contract serves no recommended answer (WR2-089)', () => {
     const { container } = render(BuilderCheckList, { props: { check: check() } });
 
     const question = screen.getByTestId('builder-question-BQ-001');
-    expect(question).toHaveTextContent('recommended');
+    expect(question).not.toHaveTextContent('recommended');
+    expect(question.querySelector('.marker')).toBeNull();
     expect(container.querySelector('input')).toBeNull();
     expect(container.querySelector('[aria-checked]')).toBeNull();
     expect(container.querySelector('[aria-selected]')).toBeNull();
