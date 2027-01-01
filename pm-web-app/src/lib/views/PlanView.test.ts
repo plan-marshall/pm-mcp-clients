@@ -1515,6 +1515,47 @@ describe('PlanView component', () => {
     expect(screen.getByTestId('node-wait-1')).toHaveTextContent('reviewer CodeRabbit');
   });
 
+  it('refreshes its waits on plan.wait_changed and advances an open wait with the clock', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+    vi.setSystemTime(new Date('2026-10-16T14:49:00Z'));
+    let onEvent: ((event: string, data?: unknown) => void) | undefined;
+    vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
+      onEvent = callback;
+      return () => {};
+    });
+    const resource = (asOf: string, waits: unknown[]) => ({
+      plan_id: 'fix-relay',
+      time: { as_of: asOf, now: { node_id: 'execute', waits } },
+    });
+    const wait = {
+      group: 'external',
+      reason: 'ci',
+      since: '2026-10-16T14:02:00Z',
+      expected_seconds: 900,
+      last_change: '2026-10-16T14:02:00Z',
+      subject: { kind: 'pr', label: 'CI of #214' },
+    };
+    const readResource = vi
+      .spyOn(apiClient, 'getPlanResource')
+      .mockResolvedValueOnce(resource('2026-10-16T14:49:00Z', [wait]))
+      .mockResolvedValueOnce(resource('2026-10-16T15:04:00Z', []));
+    render(PlanView);
+    await screen.findByTestId('plan-title');
+
+    await waitFor(() =>
+      expect(screen.getByTestId('node-wait-open-0')).toHaveTextContent('Open for: 47 min'),
+    );
+    vi.setSystemTime(new Date('2026-10-16T15:19:00Z'));
+    await vi.advanceTimersByTimeAsync(30_000);
+    await waitFor(() =>
+      expect(screen.getByTestId('node-wait-open-0')).toHaveTextContent('Open for: 1 h 17 min'),
+    );
+
+    onEvent?.('plan.wait_changed', { plan_id: 'fix-relay' });
+    await waitFor(() => expect(readResource).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.queryByTestId('node-waits')).not.toBeInTheDocument());
+  });
+
   it('labels the role of an open task as the one who asked it (WR2-320)', async () => {
     openTaskLevelInStore('TASK-003');
     render(PlanView);

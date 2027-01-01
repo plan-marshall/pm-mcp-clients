@@ -25,6 +25,7 @@
   import Tabs, { type TabItem } from '../components/Tabs.svelte';
   import ObjectPage from '../templates/ObjectPage.svelte';
   import { displayState, stateTone } from '../display';
+  import { isEndedRowStatus, rowStatusKey } from '../display/rowStatus';
   import { EPIC_TABS, formatAddress, type EpicTab } from '../routes';
   import { stripControlSequences } from '../utils/outputSafety';
   import {
@@ -226,26 +227,6 @@
 
   /** The status line an act of the epic leaves, shown in the page's notice region above the view. */
   let controlNotice = $state('');
-
-  /**
-   * The closed row statuses of plans that already ended: the `PlanOutcome` wire values
-   * (`merged`, `no_change`, `handed_back`, `returned`, `cancelled`, `abandoned`, `released`,
-   * `aborted`) plus the row aliases of the catalogue (`shipped`, `completed`, `done`, `ended`).
-   */
-  const ENDED_ROW_STATES = new Set([
-    'merged',
-    'no_change',
-    'handed_back',
-    'returned',
-    'cancelled',
-    'abandoned',
-    'released',
-    'aborted',
-    'shipped',
-    'completed',
-    'done',
-    'ended',
-  ]);
 
   /** Whether the tokens line shows its plan-by-plan disclosure. */
   let tokensOpen = $state(false);
@@ -745,7 +726,7 @@
     const parts: string[] = [];
     for (const workstream of resource.workstreams) {
       for (const row of workstream.rows) {
-        if (ENDED_ROW_STATES.has(rowStatusKey(row.status))) continue;
+        if (isEndedRowStatus(row.status)) continue;
         const wait = waitLabel(row);
         parts.push(`${row.plan_id} ${wait || rowStatus(row.status)}`);
       }
@@ -762,7 +743,7 @@
     for (const workstream of resource.workstreams) {
       for (const row of workstream.rows) {
         const key = rowStatusKey(row.status);
-        if (!ENDED_ROW_STATES.has(key)) {
+        if (!isEndedRowStatus(row.status)) {
           counts.set(key, (counts.get(key) ?? 0) + 1);
         }
       }
@@ -805,16 +786,6 @@
       }
     }
     return parts.join(' · ');
-  }
-
-  /** The closed status vocabulary's key for a row's wire status. */
-  function rowStatusKey(status: string): string {
-    // The queue writes the two two-word statuses with a space; the vocabulary keys them with `_`.
-    if (status === 'waiting for you') return 'waiting';
-    if (status === 'handed back') return 'handed_back';
-    // A row the queue reports as `merged` or `completed` has shipped (`epic-view.adoc#layout`).
-    if (status === 'merged' || status === 'completed') return 'shipped';
-    return status;
   }
 
   /**

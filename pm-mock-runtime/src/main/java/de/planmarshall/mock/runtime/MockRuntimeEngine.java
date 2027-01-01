@@ -3166,6 +3166,9 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 || STATE_ENDED.equals(controlPlanStates.get(planId));
         if (!terminal || STATE_ENDED.equals(activity)) {
             planActivities.put(planId, activity);
+            if (controlPlanOverrides.containsKey(planId)) {
+                controlPlanOverrides.put(planId, activity);
+            }
             if (STATE_ENDED.equals(activity)) {
                 controlPlanStates.put(planId, STATE_ENDED);
                 controlPlanPausePoints.remove(planId);
@@ -15990,13 +15993,38 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      */
     private @Nullable Map<String, Object> planListedByAProject(String planId) {
         for (var work : projectWork.entrySet()) {
-            var rows = new ArrayList<Object>(work.getValue().plans());
-            work.getValue().epics().forEach(epic -> rows.addAll(rowsOf(epic, KEY_PLANS)));
-            for (var element : rows) {
-                var row = JsonTree.asObject(element);
-                if (row != null && planId.equals(JsonTree.string(row, KEY_PLAN_ID))) {
-                    return projectRowSummary(work.getKey(), row, planId);
-                }
+            var summary = planInProject(work.getKey(), work.getValue(), planId);
+            if (summary != null) {
+                return summary;
+            }
+        }
+        for (var entry : mergedRoutes().entrySet()) {
+            if (!isProjectDetailRoute(entry.getKey())) {
+                continue;
+            }
+            var detail = JsonTree.asObject(entry.getValue().representation());
+            if (detail == null) {
+                continue;
+            }
+            var projectId = JsonTree.string(detail, KEY_PROJECT_ID);
+            if (projectId == null) {
+                continue;
+            }
+            var summary = planInProject(projectId, readProjectWork(detail), planId);
+            if (summary != null) {
+                return summary;
+            }
+        }
+        return null;
+    }
+
+    private static @Nullable Map<String, Object> planInProject(String projectId, ProjectWork work, String planId) {
+        var rows = new ArrayList<Object>(work.plans());
+        work.epics().forEach(epic -> rows.addAll(rowsOf(epic, KEY_PLANS)));
+        for (var element : rows) {
+            var row = JsonTree.asObject(element);
+            if (row != null && planId.equals(JsonTree.string(row, KEY_PLAN_ID))) {
+                return projectRowSummary(projectId, row, planId);
             }
         }
         return null;

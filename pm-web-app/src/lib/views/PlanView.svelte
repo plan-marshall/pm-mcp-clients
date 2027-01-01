@@ -1196,6 +1196,14 @@
   let planWaits = $state<OpenWait[]>([]);
   /** The instant the plan's wait figures are of (`time.as_of`). */
   let planTimeAsOf = $state<string | null>(null);
+  /** The browser's clock when that `time.as_of` arrived, so an open wait keeps advancing. */
+  let planTimeAsOfReceivedAt = $state<number | null>(null);
+  const planTimeAsOfLive = $derived.by(() => {
+    if (!planTimeAsOf) return null;
+    const base = Date.parse(planTimeAsOf);
+    if (Number.isNaN(base) || planTimeAsOfReceivedAt === null) return planTimeAsOf;
+    return new Date(base + Math.max(0, clock - planTimeAsOfReceivedAt)).toISOString();
+  });
   let processLoadGeneration = 0;
   /** Whether the view is gone: nothing is read for it then, so no late answer leaves a page. */
   let destroyed = false;
@@ -1233,6 +1241,7 @@
         planWaitsNodeId = resource?.time?.now?.node_id ?? null;
         planWaits = resource?.time?.now?.waits ?? [];
         planTimeAsOf = resource?.time?.as_of ?? null;
+        planTimeAsOfReceivedAt = planTimeAsOf ? Date.now() : null;
       });
       const first = initialReadPending;
       initialReadPending = false;
@@ -3421,7 +3430,7 @@
                       planWaitsNodeId === selectedNode.node_id
                         ? planWaits
                         : []}
-                      asOf={planTimeAsOf}
+                      asOf={planTimeAsOfLive}
                       onSelectTask={selectTask}
                       onSelectNode={selectNode}
                     />

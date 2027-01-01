@@ -9,6 +9,7 @@
   import Skeleton from './Skeleton.svelte';
   import ErrorState from './ErrorState.svelte';
   import { displayState, stateTone, type StateTone } from '../display';
+  import { isEndedRowStatus, rowStatusKey } from '../display/rowStatus';
   import { epicPlans, planBelongsToEpic, runningPlanCount } from '../display/projectCounts';
   import {
     apiClient,
@@ -23,17 +24,6 @@
   import UpLink from './UpLink.svelte';
   import WorkControlPanel from './WorkControlPanel.svelte';
   import { upOf, buildChain } from '../navigation/chain';
-
-  /**
-   * @param status the wire status of an epic row
-   * @returns its key in the closed vocabulary
-   */
-  function rowStatusKey(status: string): string {
-    if (status === 'waiting for you') return 'waiting';
-    if (status === 'handed back') return 'handed_back';
-    if (status === 'merged' || status === 'completed') return 'shipped';
-    return status;
-  }
 
   interface Props {
     projectId: string;
@@ -359,27 +349,12 @@
     }
   }
 
-  const ENDED_ROW_STATES = new Set([
-    'merged',
-    'no_change',
-    'handed_back',
-    'returned',
-    'cancelled',
-    'abandoned',
-    'released',
-    'aborted',
-    'shipped',
-    'completed',
-    'done',
-    'ended',
-  ]);
-
   /** Why the compact head's Next plan cannot start when no candidate exists, as `EpicView` gives it. */
   const epicNextBlockedReason = $derived.by(() => {
     if (!epicResource || epicNextPlan) return '';
     const parts = epicWorkstreams
       .flatMap((stream) => stream.rows)
-      .filter((row) => !ENDED_ROW_STATES.has(rowStatusKey(row.status)))
+      .filter((row) => !isEndedRowStatus(row.status))
       .map((row) => `${row.plan_id} ${rowWaitLabel(row) || rowStatusLabel(row.status)}`);
     return parts.length > 0 ? parts.join('; ') : $t('epic.plans.none');
   });

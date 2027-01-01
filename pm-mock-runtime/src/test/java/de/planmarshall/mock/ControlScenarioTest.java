@@ -149,6 +149,28 @@ class ControlScenarioTest {
         }
 
         @Test
+        @DisplayName("a later activity event replaces the pause override in the plan's process")
+        void laterActivityReplacesControlOverride() throws Exception {
+            try (var runtime = MockRuntime.start(READY)) {
+                assertEquals(200, post(runtime, "/api/v1/plans/relay-metrics/actions/start", "{}").status());
+                assertEquals(200, post(runtime, "/api/v1/plans/relay-metrics/actions/pause",
+                        JsonTree.write(Map.of("point", "task"))).status());
+                var before = JsonTree.asObject(JsonTree.parse(
+                        get(runtime, "/api/v1/plans/relay-metrics/process").body()));
+                assertEquals("pausing", before.get("phase_state"));
+
+                runtime.engine().broadcast("activity.changed",
+                        Map.of("plan_id", "relay-metrics", "activity", "paused"));
+
+                var after = JsonTree.asObject(JsonTree.parse(
+                        get(runtime, "/api/v1/plans/relay-metrics/process").body()));
+                assertAll(
+                        () -> assertEquals("paused", after.get("phase_state")),
+                        () -> assertEquals("paused", after.get("activity")));
+            }
+        }
+
+        @Test
         @DisplayName("cancels a plan with its reason, abandons a paused one, and ends a held one")
         void ending() throws Exception {
             try (var runtime = MockRuntime.start(READY)) {

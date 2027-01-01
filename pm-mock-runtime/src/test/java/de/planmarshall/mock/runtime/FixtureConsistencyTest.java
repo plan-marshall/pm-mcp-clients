@@ -218,6 +218,7 @@ class FixtureConsistencyTest {
                         .findFirst()
                         .orElseThrow(() -> new AssertionError("project detail omits relay-hardening"));
                 var resource = EpicResource.fromJson(body(engine, "/api/v1/epics/relay-hardening"));
+                var planProcess = JsonTree.asObject(JsonTree.parse(body(engine, "/api/v1/plans/long-plan-01/process")));
                 var rows = resource.workstreams().stream()
                         .flatMap(stream -> stream.rows().stream())
                         .toList();
@@ -228,7 +229,9 @@ class FixtureConsistencyTest {
                         () -> assertEquals(runningRows, (long) listedEpic.runningPlansCount(),
                                 "overview running count"),
                         () -> assertEquals(30, rows.size(), "long-list rows"),
-                        () -> assertEquals(25L, runningRows, "long-list running rows"));
+                        () -> assertEquals(25L, runningRows, "long-list running rows"),
+                        () -> assertEquals("long-plan-01", JsonTree.string(planProcess, "plan_id"),
+                                "the listed plan resolves to its process"));
             }
         }
 
