@@ -618,53 +618,109 @@ function takePendingBrowserStep(): void {
 export function passesBrowserStep(event: PopStateEvent, adopt: () => void): boolean {
   const target = positionOfState(event.state);
   const origin = currentHistoryPosition();
+  if (restoringTo !== null && target === restoringTo) return finishRestore();
+  if (takingStep) return adoptBrowserStep(target, adopt);
+  if (restoringTo !== null) return continueRestore(event, target, origin, adopt);
+  return passesNewBrowserStep(target, origin, adopt);
+}
+
+/** Ends a restore that reached its origin, replaying a Leave the operator confirmed meanwhile. */
+function finishRestore(): boolean {
+  restoringTo = null;
+  if (replayAfterRestore) {
+    replayAfterRestore = false;
+    takePendingBrowserStep();
+  }
+  return false;
+}
+
+/**
+ * @param target the entry the browser reached
+ * @param adopt takes its address into the app
+ * @returns `true` for the adopted entry
+ */
+function adoptBrowserStep(target: number | null, adopt: () => void): boolean {
+  takingStep = false;
+  adoptHistoryPosition(target);
+  adopt();
+  return true;
+}
+
+/**
+ * @param target the entry the browser reached
+ * @param origin the position of the entry the restore returns to
+ */
+function rememberDestination(target: number | null, origin: number | null): void {
+  if (target === null) return;
+  if (
+    pendingStepTarget === null ||
+    origin === null ||
+    Math.abs(target - origin) > Math.abs(pendingStepTarget - origin)
+  ) {
+    pendingStepTarget = target;
+  }
+}
+
+/**
+ * Continues a restore that passes an entry, or a further press of the operator during it.
+ *
+ * @param event the popstate event
+ * @param target the position of the entry it reached, or `null`
+ * @param origin the position of the entry the restore returns to
+ * @param adopt takes the address into the app when no way back can be computed
+ * @returns `true` when the entry was adopted
+ */
+function continueRestore(
+  event: PopStateEvent,
+  target: number | null,
+  origin: number | null,
+  adopt: () => void,
+): boolean {
+  rememberDestination(target, origin);
   const originIndex = currentHistoryIndex() ?? origin;
   const targetIndex = indexOfState(event.state) ?? target;
-  // A restore of a step taken back is never adopted, even when it arrives after confirmation.
-  if (restoringTo !== null && target === restoringTo) {
+  const back = originIndex !== null && targetIndex !== null ? originIndex - targetIndex : null;
+  if (back === null) {
+    // The restore cannot compute a way back from this entry: adopt the entry the browser shows
+    // instead, so nothing waits for a restore that cannot arrive.
     restoringTo = null;
-    if (replayAfterRestore) {
-      replayAfterRestore = false;
-      takePendingBrowserStep();
-    }
-    return false;
+    pendingStepTarget = null;
+    replayAfterRestore = false;
+    return adoptBrowserStep(target, adopt);
   }
-  if (takingStep) {
-    takingStep = false;
-    adoptHistoryPosition(target);
-    adopt();
-    return true;
-  }
-  // While a restore runs, a popstate is either an entry it passes or a further press of the
-  // operator. The destination stays the one furthest from the origin; the restore goes on.
-  if (restoringTo !== null) {
-    if (target !== null) {
-      if (
-        pendingStepTarget === null ||
-        origin === null ||
-        Math.abs(target - origin) > Math.abs(pendingStepTarget - origin)
-      ) {
-        pendingStepTarget = target;
-      }
-    }
-    const back = originIndex !== null && targetIndex !== null ? originIndex - targetIndex : null;
-    if (back === null) {
-      // The restore cannot compute a way back from this entry: adopt the entry the browser shows
-      // instead, so nothing waits for a restore that cannot arrive.
-      restoringTo = null;
-      pendingStepTarget = null;
-      replayAfterRestore = false;
-      adoptHistoryPosition(target);
-      adopt();
-      return true;
-    }
-    if (back !== 0) window.history.go(back);
-    return false;
-  }
+  if (back !== 0) window.history.go(back);
+  return false;
+}
+
+/**
+ * Holds a browser step the guards asked about, taking it back to the entry the step left.
+ *
+ * @param target the position of the entry the step led to
+ * @param origin the position of the entry the step left
+ * @returns `false`, the step is held
+ */
+function holdBrowserStep(target: number, origin: number): boolean {
+  pendingStepTarget = target;
+  restoringTo = origin;
+  window.history.go(origin - target);
+  return false;
+}
+
+/**
+ * Handles a browser step no restore is running for.
+ *
+ * @param target the position of the entry the browser moved to, or `null`
+ * @param origin the position of the entry it left, or `null`
+ * @param adopt takes the address into the app
+ * @returns `true` when the address was adopted
+ */
+function passesNewBrowserStep(
+  target: number | null,
+  origin: number | null,
+  adopt: () => void,
+): boolean {
   if (origin === null || target === null || target === origin) {
-    adoptHistoryPosition(target);
-    adopt();
-    return true;
+    return adoptBrowserStep(target, adopt);
   }
   if (pendingStepTarget !== null) {
     pendingStepTarget = target;
@@ -683,13 +739,6 @@ export function passesBrowserStep(event: PopStateEvent, adopt: () => void): bool
     if (!passesLeaveGuards(repeatBrowserStep)) return;
     takePendingBrowserStep();
   };
-  if (passesLeaveGuards(repeatBrowserStep)) {
-    adoptHistoryPosition(target);
-    adopt();
-    return true;
-  }
-  pendingStepTarget = target;
-  restoringTo = origin;
-  window.history.go(origin - target);
-  return false;
+  if (passesLeaveGuards(repeatBrowserStep)) return adoptBrowserStep(target, adopt);
+  return holdBrowserStep(target, origin);
 }
