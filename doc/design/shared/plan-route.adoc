@@ -151,7 +151,7 @@ So one run of `finalize` can hold more than one round. A plan that lands at once
 |—
 |===
 
-What the operator opens or folds stays as they left it while the view is open. When a new round begins, the one before it folds to its line, unless the operator had opened it. The place where the plan is stays marked, and one key or one click leads back to it.
+What the operator opens or folds stays as they left it while the view is open, in both clients: *a fold stays* until the operator opens it again or the plan moves into another node, whose way is then open. When a new round begins, the one before it folds to its line, unless the operator had opened it. The place where the plan is stays marked, and one key or one click leads back to it.
 
 [#steps]
 == All Steps
