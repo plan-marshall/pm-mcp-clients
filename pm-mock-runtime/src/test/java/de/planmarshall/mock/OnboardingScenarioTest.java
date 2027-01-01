@@ -1176,7 +1176,7 @@ class OnboardingScenarioTest {
                             linkIds(scenario, "providers.verify-consent")),
                     () -> assertEquals(List.of("yes", "yes_remember", "no"),
                             linkIds(scenario, "roles.consent")),
-                    () -> assertEquals(List.of("yes", "yes_remember", "no"),
+                    () -> assertEquals(List.of("yes", "yes_remember", "no", "step_out"),
                             linkIds(scenario, "roles.speech-consent")),
                     () -> assertEquals(List.of("yes", "yes_remember", "no"),
                             linkIds(scenario, "harness.consent")),
@@ -1739,7 +1739,9 @@ class OnboardingScenarioTest {
 
     private static Map<String, Object> step(UnixSocketHttpClient client, Map<String, String> auth, String link)
             throws Exception {
-        return stepBody(client, auth, Map.of("link", link));
+        return stepBody(client, auth, "step_out".equals(link)
+                ? Map.of("link", link, "reason", Generators.nonBlankStrings().next())
+                : Map.of("link", link));
     }
 
     private static Map<String, Object> stepBody(UnixSocketHttpClient client, Map<String, String> auth,

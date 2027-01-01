@@ -332,7 +332,9 @@ class ConfigRoutesTest {
      */
     private static String stepTo(MockRuntime runtime, String link) throws Exception {
         var response = client(runtime).send(authorized(HttpRequest.json("POST", "/api/v1/onboarding/step",
-                "{\"link\":\"" + link + "\"}"), runtime));
+                JsonTree.write("step_out".equals(link)
+                        ? Map.of("link", link, "reason", Generators.nonBlankStrings().next())
+                        : Map.of("link", link))), runtime));
         assertEquals(200, response.status(), response.bodyText());
         return JsonTree.string(JsonTree.asObject(JsonTree.parse(response.bodyText())), "state");
     }

@@ -22,13 +22,13 @@
    * confirmed passes every form of the page. The app changes most of its routes itself, without
    * a navigation of SvelteKit (`pushRoute` of the runtime store): the mounted guard registers
    * itself, and such a change asks it the same way and is repeated on _Leave_. The browser's Back
-   * and Forward over an entry the app wrote ask the same mounted guards through their positions
+   * and Forward over an entry the app showed ask the same mounted guards through their positions
    * (`passesBrowserStep` in `forms/index.ts`): the step is taken back by the difference of the
    * positions, the question asks, _Stay_ leaves page, address, text and history as they were and
-   * _Leave_ takes the same step once. A step to an entry the app did not write (no position) is
-   * never asked. An entry SvelteKit made itself (the first load, a plain link) runs a navigation
-   * of type `popstate` in SvelteKit too, which this guard lets pass. A guard unmounted while its question is on screen closes the question as _Stay_: nobody
-   * chose to leave. A question whose form is saved, or its text dropped, while it stands closes and
+   * _Leave_ takes the same step once. A step to an entry the app never showed (no position) is
+   * never asked. SvelteKit runs a navigation of type `popstate` for an entry it made itself (the
+   * first load, a plain link), which this guard lets pass: the position asks there too. A guard
+   * unmounted while its question is on screen closes the question as _Stay_: nobody chose to leave. A question whose form is saved, or its text dropped, while it stands closes and
    * the change it held goes on: nothing is left to ask about. Closing a form that is no route of its own (a dialog, a
    * step of the same view) asks through `canLeave`, and the question then names what is left
    * (`closes`), not a page. A reload, a closed tab or a link that unloads the
@@ -102,7 +102,7 @@
     // prompt, which the window's `onbeforeunload` below raises.
     if (navigation.willUnload || !navigation.to) return;
     // A popstate navigation of SvelteKit is an entry SvelteKit made itself (the first load, a plain
-    // link), which carries no position; the app's own Back and Forward ask through passesBrowserStep.
+    // link); every Back and Forward asks once, through its position in passesBrowserStep.
     if (navigation.type === 'popstate') return;
     // A leave the operator confirmed, in this form or in another of the page, is not asked again.
     if (takesConfirmedLeave(navigation.to.url)) {

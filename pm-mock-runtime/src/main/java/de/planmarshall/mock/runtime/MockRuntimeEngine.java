@@ -43,6 +43,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 
@@ -506,10 +507,14 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private static final String STORE_OS = "os";
     private static final String STATE_PROVIDERS_LATER = STATE_PROVIDERS_SELECT + LATER_RUN_MARK;
     private static final String STATE_HARNESS_CHOOSE_LATER = "harness.choose" + LATER_RUN_MARK;
+    private static final String STATE_MODELS_LATER = "catalogue.select" + LATER_RUN_MARK;
+    private static final String STATE_ROLES_LATER = "roles.review" + LATER_RUN_MARK;
     private static final String STATE_STORE_CHOOSE_LATER = "store.choose" + LATER_RUN_MARK;
     private static final String STATE_DEFAULTS_REVIEW_LATER = "defaults.review" + LATER_RUN_MARK;
     /** The implicit link of a later run's operator wait that returns to the settings. */
     private static final String LINK_STEP_OUT = "step_out";
+    /** The most characters the reason of a {@code step_out} has: its link declares {@code text[1..2000]}. */
+    private static final int STEP_OUT_REASON_LENGTH = 2000;
     /** The relation of the link a state sends its values through, as the scenario declares it. */
     private static final String REL_SUBMIT = "submit";
     private static final String KEY_VALUE_NAME = "name";
@@ -604,6 +609,11 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private static final String KEY_EPIC_ID = "epic_id";
     private static final String KEY_REMIND_AFTER_DAYS = "remind_after_days";
     private static final String STATE_ONBOARD_COMPLETED = "onboard.completed";
+    /** The step of a project's setup that chooses its identity, and the one that enrols it. */
+    private static final int IDENTITY_STEP = 2;
+    private static final int ENROLMENT_STEP = 3;
+    private static final String LINK_ENROL = "enrol";
+    private static final String LINK_BACK = "back";
     private static final String PROJECT_SETUP_IDENTITY = "project.identity";
     private static final String PROJECT_SETUP_COMPLETED = "project.completed";
     private static final String PROJECT_SETUP_READY_SUFFIX = " is ready";
@@ -1138,8 +1148,13 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private final Set<String> machineHarnesses = new LinkedHashSet<>();
     /** The harness a harness step made the default; {@code null} until one answers. */
     private @Nullable String machineHarnessDefault;
-    /** Whether the providers' later run verified them. */
-    private volatile boolean machineProvidersVerified;
+    /**
+     * The providers a check found ready, each in the variant it was checked in, guarded by
+     * {@code onboardingLock}: another provider beside one, or another variant, is not verified by it.
+     */
+    private final Set<ProviderChoice> machineVerifiedProviders = new HashSet<>();
+    /** The models and roles the later runs recorded. */
+    private final RecordedChoices recordedChoices = new RecordedChoices();
 
     /** One provider the machine uses with the variant chosen for it, where one was named. */
     private record ProviderChoice(String provider, @Nullable String variant) {
@@ -2629,7 +2644,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      * @param stateId a state as the scenario keys it, may be {@code null}
      * @return whether the state belongs to a later run of an aspect
      */
-    private static boolean isLaterRun(@Nullable String stateId) {
+    static boolean isLaterRun(@Nullable String stateId) {
         return stateId != null && stateId.contains(LATER_RUN_MARK);
     }
 
@@ -2673,11 +2688,11 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     /**
      * @param stateId a state as the scenario keys it, may be {@code null}
      * @return whether the state belongs to a later run on a machine that is set up: one opened from
-     *         the settings. A change opened from the automatic run's result stands in the same states
+     *         the settings, with the speech role's walk it opened. A change opened from the automatic run's result stands in the same states
      *         before {@code done} accepted that result, so the machine is not set up there
      */
     private boolean isLaterRunOfTheSettings(@Nullable String stateId) {
-        return isLaterRun(stateId) && !onboardingChangeFromResult;
+        return (isLaterRun(stateId) || speechRegistry.isWalkOfLaterRun(stateId)) && !onboardingChangeFromResult;
     }
 
     /**
@@ -3994,7 +4009,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         var answerBody = answer != null ? answer : Map.<String, Object>of();
         Object served;
         synchronized (this) {
-            if (refusedAsLeft(activeStateId, response)) {
+            if (refusedAsLeft(activeStateId, response)
+                    || refusedReason(activeStateId, linkName, answerBody, response)) {
                 return true;
             }
             // The speech role takes the step here as on the step route, so a caller that follows a
@@ -6531,22 +6547,30 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 return false;
             }
             if ("GET".equals(request.method()) && act == null) {
-                boolean isLater = being.stepNumber() > 2;
-                String stateId = isLater ? "project.team" : PROJECT_SETUP_IDENTITY;
                 var body = new LinkedHashMap<String, Object>();
-                body.put(KEY_STATE, stateId);
+                body.put(KEY_STATE, entryStateId(being));
                 body.put(KEY_STEP, being.stepNumber());
                 body.put(KEY_TOTAL_STEPS, being.totalSteps());
                 body.put("id", entryIdentity(being));
                 body.put("name", entryIdentity(being));
                 body.put(KEY_PILOT, false);
                 body.put("build_environment", entryBuildEnvironment(entryId));
-                body.put(KEY_LINKS, Map.of("set", Map.of(KEY_HREF,
-                        PATH_ENTRIES_PREFIX + entryId + SEGMENT_LINKS + "set", KEY_METHOD, METHOD_POST)));
+                body.put(KEY_LINKS, entryLinks(being, entryId));
                 response.json(200, body);
                 return true;
             }
-            if (METHOD_POST.equals(request.method()) && "set".equals(act)) {
+            if (!METHOD_POST.equals(request.method()) || act == null
+                    || !entryLinks(being, entryId).containsKey(act)) {
+                return false;
+            }
+            if (LINK_BACK.equals(act)) {
+                beingAddedProjects.set(beingAddedProjects.indexOf(being), new BeingAddedProject(
+                        being.checkoutPath(), STEP_IDENTITY, IDENTITY_STEP, being.totalSteps(),
+                        being.continueLink(), being.abandonLink(), being.mark()));
+                response.json(200, projectOnboardingEntryState(entryId, false));
+                return true;
+            }
+            if (LINK_SET.equals(act) || LINK_ENROL.equals(act)) {
                 var checkoutName = being.checkoutPath().contains("/")
                         ? being.checkoutPath().substring(being.checkoutPath().lastIndexOf('/') + 1)
                         : being.checkoutPath();
@@ -6587,6 +6611,34 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             }
         }
         return false;
+    }
+
+    /**
+     * @param being a run before its enrolment
+     * @return the state its entry stands in, by the step it reached
+     */
+    private static String entryStateId(BeingAddedProject being) {
+        if (being.stepNumber() <= IDENTITY_STEP) {
+            return PROJECT_SETUP_IDENTITY;
+        }
+        return being.stepNumber() == ENROLMENT_STEP ? "project.enrolment" : "project.team";
+    }
+
+    /**
+     * The links of a run's entry. The enrolment alone leads back: its {@code back} returns to the
+     * identity (State Catalogue, {@code project.enrolment}).
+     *
+     * @param being   a run before its enrolment
+     * @param entryId the entry id
+     * @return the links, by id
+     */
+    private static Map<String, Object> entryLinks(BeingAddedProject being, String entryId) {
+        var links = new LinkedHashMap<String, Object>();
+        for (var link : being.stepNumber() == ENROLMENT_STEP ? List.of(LINK_ENROL, LINK_BACK) : List.of(LINK_SET)) {
+            links.put(link, Map.of(KEY_HREF, PATH_ENTRIES_PREFIX + entryId + SEGMENT_LINKS + link,
+                    KEY_METHOD, METHOD_POST));
+        }
+        return links;
     }
 
     /**
@@ -11406,7 +11458,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             storeMoveFrom = STORE_OS;
             storeMoveTo = STORE_OS;
             verifiedCredential = null;
-            machineProvidersVerified = false;
+            machineVerifiedProviders.clear();
+            recordedChoices.clear();
             machineProviders = List.of(new ProviderChoice(CONST_GITHUB, "gh"));
             machineProvidersChosen = false;
             machineDefaultsChosen = false;
@@ -11682,6 +11735,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             proposeRecordedHarnesses(stateId, rep);
             proposeRecordedProviders(stateId, rep);
             proposeRecordedDefaults(stateId, rep);
+            proposeRecordedChoices(stateId, rep);
             completed(stateId, rep);
             copyOperatorFacts(rep, body);
             copyOperatorScope(rep, body);
@@ -11754,6 +11808,27 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         }
         if (defaultId != null && !defaultId.isBlank()) {
             facts.put(KEY_DEFAULT_HARNESS, defaultId);
+        }
+        representation.put(OperatorStateResource.FIELD_FACTS, facts);
+    }
+
+    /**
+     * A later run of the models and of the roles proposes what an earlier one recorded, and the
+     * harnesses say how many roles use each of them, which a harness in use cannot be removed from.
+     *
+     * @param stateId        the state that is served
+     * @param representation the representation to serve, completed in place
+     */
+    private void proposeRecordedChoices(@Nullable String stateId, Map<Object, Object> representation) {
+        var facts = factsWithDeclared(representation);
+        if (STATE_MODELS_LATER.equals(stateId)) {
+            recordedChoices.proposeModels(facts);
+        } else if (STATE_ROLES_LATER.equals(stateId)) {
+            recordedChoices.proposeRoles(facts);
+        } else if (STATE_HARNESS_CHOOSE_LATER.equals(stateId)) {
+            recordedChoices.countRoles(facts, stateFacts(STATE_ROLES_LATER));
+        } else {
+            return;
         }
         representation.put(OperatorStateResource.FIELD_FACTS, facts);
     }
@@ -12013,6 +12088,32 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     }
 
     /**
+     * Refuses a {@code step_out} whose reason is not the text its link declares
+     * ({@code text[1..2000]}), whichever address the step came to.
+     *
+     * @param stateId  the state the step leaves
+     * @param linkName the link taken
+     * @param body     the step's body
+     * @param response the response a refusal is written to
+     * @return whether the step was refused
+     * @throws IOException on write failure
+     */
+    private static boolean refusedReason(@Nullable String stateId, @Nullable String linkName,
+            Map<String, Object> body, MockHttpResponse response) throws IOException {
+        if (!LINK_STEP_OUT.equals(linkName)) {
+            return false;
+        }
+        if (body.get(KEY_REASON) instanceof String reason && !reason.isEmpty()
+                && reason.codePointCount(0, reason.length()) <= STEP_OUT_REASON_LENGTH) {
+            return false;
+        }
+        response.json(400, Map.of(KEY_ERROR, ERR_INVALID_ARGUMENTS,
+                KEY_MESSAGE, "step_out needs its reason, a text of 1 to " + STEP_OUT_REASON_LENGTH + " characters",
+                KEY_STATE, stateId == null ? "" : servedStateId(stateId)));
+        return true;
+    }
+
+    /**
      * Lets the speech role take a step of the onboarding, whichever address the step came to: the
      * step route or the link's own.
      *
@@ -12072,7 +12173,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             // The check, what the step records and the transition are one step: a step another client
             // overtook is refused and changes nothing. Its answer belongs to it too: a state left by an
             // automatic move takes its facts along.
-            if (refusedAsLeft(previousState, response)) {
+            if (refusedAsLeft(previousState, response)
+                    || refusedReason(previousState, chosen.getKey(), body, response)) {
                 return;
             }
             var scenarioNext = speechTarget(previousState, chosen.getKey(), body, link.next(), isWeb, response);
@@ -12345,7 +12447,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
 
     /**
      * Records what a later run submitted at its own state: a plan default, the credential store, the
-     * provider check, or nothing the aspect keeps. A run that leaves through {@code step_out}
+     * providers and their check, the models, or the roles. A run that leaves through {@code step_out}
      * recorded nothing, so it changes nothing.
      *
      * @param state    the reconfigure state the step left
@@ -12357,7 +12459,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             String channel) {
         if (state.startsWith(STATE_VERIFY_PROVIDERS)) {
             if ("yes".equals(linkName) || LINK_SET.equals(linkName) || linkName == null) {
-                machineProvidersVerified = providerCheckSucceeds(state);
+                recordProviderCheck(state, verifiedCredential);
             }
             return;
         }
@@ -12373,14 +12475,18 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             return;
         }
         if (STATE_PROVIDERS_LATER.equals(state)) {
-            var changed = recordProviders(body, state, channel);
-            var verify = Boolean.parseBoolean(JsonTree.string(body, KEY_VERIFY));
-            if (verify) {
-                machineProvidersVerified = providerCheckSucceeds(state);
-            } else if (changed) {
-                // A provider that changed is no longer verified; an unchanged one keeps its state.
-                machineProvidersVerified = false;
+            recordProviders(body, state, channel);
+            if (Boolean.parseBoolean(JsonTree.string(body, KEY_VERIFY))) {
+                recordProviderCheck(state, null);
             }
+            return;
+        }
+        if (STATE_MODELS_LATER.equals(state)) {
+            recordedChoices.recordModels(body);
+            return;
+        }
+        if (state.startsWith(STATE_ROLES_LATER)) {
+            recordedChoices.recordRoles(body, stateFacts(state));
         }
     }
 
@@ -12410,11 +12516,10 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      * @param body    the step's request body
      * @param state   the reconfigure state the step left
      * @param channel the channel of the client that took the step
-     * @return whether the recorded providers changed
      */
-    private boolean recordProviders(Map<String, Object> body, String state, String channel) {
+    private void recordProviders(Map<String, Object> body, String state, String channel) {
         if (!(body.get(KEY_PROVIDERS) instanceof List<?> chosen)) {
-            return false;
+            return;
         }
         var facts = stateFacts(state);
         var rows = facts == null ? null : facts.get(KEY_PROVIDERS);
@@ -12441,7 +12546,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 machineSettingsRevision++;
                 broadcastMachineSetting(KEY_PROVIDERS, channel);
             }
-            return changed;
+            // A provider keeps its verification while it is used in the variant that was checked.
+            machineVerifiedProviders.retainAll(snapshot);
         }
     }
 
@@ -12631,18 +12737,41 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     }
 
     /**
-     * @param stateId optional state id to look up facts for, or {@code null} to use the current state
-     * @return whether the scenario declares its providers ready, so a verify that found no ready
-     *         provider records the failure instead of trusting the request's flag
+     * Records the outcome of a check for each provider it covers.
+     *
+     * @param stateId    the state that made the check
+     * @param credential the credential the check was asked for, or {@code null} for every provider
      */
-    private boolean providerCheckSucceeds(@Nullable String stateId) {
-        var id = stateId != null ? stateId : currentStateId.get();
-        var facts = id != null ? stateFacts(id) : null;
+    private void recordProviderCheck(String stateId, @Nullable String credential) {
+        synchronized (onboardingLock) {
+            for (var choice : machineProviders) {
+                if (credential != null && !credential.equals(choice.provider())) {
+                    continue;
+                }
+                // The check of one credential other than GitHub's is served as ready (completeProviderCheck).
+                if (credential != null && !CONST_GITHUB.equals(credential)
+                        || providerCheckSucceeds(stateId, choice.provider())) {
+                    machineVerifiedProviders.add(choice);
+                } else {
+                    machineVerifiedProviders.remove(choice);
+                }
+            }
+        }
+    }
+
+    /**
+     * @param stateId  the state that made the check
+     * @param provider the provider that was checked
+     * @return whether the scenario declares the provider ready, so a verify that found it not ready
+     *         records the failure instead of trusting the request's flag
+     */
+    private boolean providerCheckSucceeds(String stateId, String provider) {
+        var facts = stateFacts(stateId);
         if (facts != null) {
             var providers = facts.get(KEY_PROVIDERS);
             if (providers instanceof List<?> list) {
                 // An explicit list is the scenario's whole answer, an empty one included.
-                return anyProviderReady(list);
+                return isListedReady(list, provider);
             }
             if (facts.containsKey(KEY_READY)) {
                 return isReady(facts.get(KEY_READY));
@@ -12651,9 +12780,9 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         return isStatusProviderReady();
     }
 
-    private static boolean anyProviderReady(List<?> list) {
+    private static boolean isListedReady(List<?> list, String provider) {
         for (var item : list) {
-            if (item instanceof Map<?, ?> m && isReady(m.get(KEY_READY))) {
+            if (item instanceof Map<?, ?> m && provider.equals(m.get(KEY_PROVIDER)) && isReady(m.get(KEY_READY))) {
                 return true;
             }
         }
@@ -12771,12 +12900,10 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             values.put("models.allowed", "4");
             values.put("roles.assigned", "31");
             values.put("credentials.store", machineCredentialStore);
-            String enabled;
-            synchronized (onboardingLock) {
-                enabled = String.join(", ", providerIdsOf(machineProviders));
-            }
-            values.put("providers.enabled", machineProvidersVerified && !enabled.isEmpty()
-                    ? enabled + " (verified)" : enabled);
+            values.put("providers.enabled", machineProviders.stream()
+                    .map(choice -> machineVerifiedProviders.contains(choice)
+                            ? choice.provider() + " (verified)" : choice.provider())
+                    .collect(Collectors.joining(", ")));
         }
         return values;
     }

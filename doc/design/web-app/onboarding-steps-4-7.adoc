@@ -418,7 +418,7 @@ The consent lists everything the run does, in the form of xref:onboarding.adoc#c
 [#auto-run]
 === The Run (`auto.run`)
 
-The run shows the step bar moving and each step's check lines as they report. The bar marks the step of the first line of the run that is neither ✓ nor open, here ⑦, and ticks the steps before it; a state of the run that serves no lines marks none (xref:onboarding.adoc#frame[Frame], Step bar):
+The run shows the step bar moving and each step's check lines as they report. The bar marks the step of the first line of the run that is neither ✓ nor open, here ⑦, and ticks the steps whose line is ✓, so a step the run left open before it stays unticked; a state of the run that serves no lines marks none (xref:onboarding.adoc#frame[Frame], Step bar):
 
 [source,text]
 ----

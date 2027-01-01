@@ -198,6 +198,9 @@ class SetupStatesCatalogueTest {
     void shouldOfferNoStepOutOnAFirstRunState(String name) {
         var firstRunWithStepOut = ScenarioLoader.load(name).states().entrySet().stream()
                 .filter(entry -> !entry.getKey().contains("@later"))
+                // The walk of the speech role has one definition for both runs: what it offers depends
+                // on the overview it was opened from, which LaterRunRecordsScenarioTest holds.
+                .filter(entry -> !entry.getKey().startsWith("roles.speech"))
                 .filter(entry -> {
                     var representation = JsonTree.asObject(entry.getValue().representation());
                     var links = JsonTree.asArray(representation == null ? null : representation.get("links"));

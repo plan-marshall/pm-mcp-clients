@@ -12,16 +12,19 @@ package de.planmarshall.mock;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 
 import org.junit.jupiter.api.DisplayName;
@@ -29,7 +32,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import de.cuioss.test.generator.Generators;
@@ -59,6 +64,10 @@ class LaterRunRecordsScenarioTest {
     private static final String LANGUAGE_LATER = "language.choose@later";
     private static final String PROVIDERS_LATER = "providers.select@later";
     private static final String AUTO_RESULT = "auto.result";
+    private static final Map<String, Object> OPUS =
+            Map.of("harness_id", "claude", "model_id", "opus-5.5", "source", "probe");
+    private static final Map<String, Object> OUTLINE_ON_OPENCODE = Map.of("role", "outline",
+            "harness_id", "opencode", "model_id", "qwen-coder-32b", "effort", "high");
 
     @Test
     @DisplayName("a later run of the languages records nothing of a body in the first run's spelling")
@@ -459,6 +468,297 @@ class LaterRunRecordsScenarioTest {
                                 Objects.requireNonNull(JsonTree.asObject(JsonTree.parse(event.data()))), "label")));
             }
         }
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("aspectsWithAnAnswer")
+    @DisplayName("leaving a later run records nothing of what its set would record")
+    void shouldRecordNothingWhenALaterRunIsLeft(String link, String state, Map<String, Object> answer)
+            throws Exception {
+        try (var runtime = MockRuntime.start(StandardScenarios.ONBOARDING)) {
+            var client = new UnixSocketHttpClient(runtime.socketPath());
+            var auth = "Bearer " + runtime.token();
+            runtime.goToState("settings.choose");
+            var opened = open(client, auth, link);
+            var before = recorded(client, auth);
+            var leave = new LinkedHashMap<>(answer);
+            leave.put("link", "step_out");
+            leave.put("reason", Generators.nonBlankStrings().next());
+
+            var left = client.send(HttpRequest.json("POST", STEP, JsonTree.write(leave)).withHeader(AUTHORIZATION, auth));
+
+            var after = recorded(client, auth);
+            var openedAgain = open(client, auth, link);
+            var set = new LinkedHashMap<>(answer);
+            set.put("link", "set");
+            client.send(HttpRequest.json("POST", STEP, JsonTree.write(set)).withHeader(AUTHORIZATION, auth));
+            if ("credentials".equals(link)) {
+                // Another store is recorded once the move of the tokens is confirmed.
+                client.send(HttpRequest.json("POST", STEP, "{\"link\":\"move\"}").withHeader(AUTHORIZATION, auth));
+                OperatorInteractionScenarioTest.waitForState(runtime, "settings.choose");
+            }
+            var openedAfterSet = open(client, auth, link);
+            assertAll(
+                    () -> assertEquals(state, JsonTree.string(opened, "state"), opened.toString()),
+                    () -> assertEquals(200, left.status(), left.bodyText()),
+                    () -> assertEquals("settings.choose", JsonTree.string(object(left), "state"), left.bodyText()),
+                    () -> assertEquals(before, after, "the settings and the configuration of the machine"),
+                    () -> assertEquals(opened.get("operator"), openedAgain.get("operator"), "what the run proposes"),
+                    () -> assertNotEquals(opened.get("operator"), openedAfterSet.get("operator"),
+                            "the same answer is recorded by its set, so leaving could have recorded it"));
+        }
+    }
+
+    static Stream<Arguments> aspectsWithAnAnswer() {
+        return Stream.of(
+                Arguments.of("language", "language.choose", Map.of("interface", "de", "model", "de")),
+                Arguments.of("harnesses", "harness.choose",
+                        Map.of("harnesses", List.of("claude", "codex"), "default", "codex")),
+                Arguments.of("models", "catalogue.select", Map.of("models", List.of(OPUS))),
+                Arguments.of("roles", "roles.review", Map.of("roles", List.of(OUTLINE_ON_OPENCODE))),
+                Arguments.of("credentials", "store.choose", Map.of("current", "file")),
+                Arguments.of("providers", "providers.select", Map.of("providers", List.of("github", "sonar"))),
+                Arguments.of("plan-defaults", "defaults.review", Map.of("landing", "landing.files")));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"without a reason", "with an empty reason", "with a reason above 2000 characters"})
+    @DisplayName("a step_out whose reason is not the text[1..2000] its link declares is refused, by either address")
+    void shouldRefuseAStepOutWithoutAValidReason(String wrong) throws Exception {
+        try (var runtime = MockRuntime.start(StandardScenarios.ONBOARDING)) {
+            var client = new UnixSocketHttpClient(runtime.socketPath());
+            var auth = "Bearer " + runtime.token();
+            runtime.goToState(LANGUAGE_LATER);
+            var body = new LinkedHashMap<String, Object>();
+            body.put("link", "step_out");
+            if (wrong.contains("empty")) {
+                body.put("reason", "");
+            } else if (wrong.contains("above")) {
+                body.put("reason", Generators.letterStrings(2001, 2100).next());
+            }
+
+            var byStep = client.send(HttpRequest.json("POST", STEP, JsonTree.write(body))
+                    .withHeader(AUTHORIZATION, auth));
+            var byLink = client.send(HttpRequest.json("POST", "/api/v1/onboarding/settings", JsonTree.write(body))
+                    .withHeader(AUTHORIZATION, auth));
+            var stateAfter = state(client, auth);
+            body.put("reason", Generators.letterStrings(2000, 2000).next());
+            var longest = client.send(HttpRequest.json("POST", STEP, JsonTree.write(body))
+                    .withHeader(AUTHORIZATION, auth));
+
+            assertAll(
+                    () -> assertEquals(400, byStep.status(), byStep.bodyText()),
+                    () -> assertEquals("invalid_arguments", JsonTree.string(object(byStep), "error")),
+                    () -> assertEquals("language.choose", JsonTree.string(object(byStep), "state")),
+                    () -> assertEquals(400, byLink.status(), byLink.bodyText()),
+                    () -> assertEquals("language.choose", JsonTree.string(stateAfter, "state"), "nothing was left"),
+                    () -> assertEquals(200, longest.status(), longest.bodyText()));
+        }
+    }
+
+    @ParameterizedTest(name = "in {0}")
+    @ValueSource(strings = {StandardScenarios.ONBOARDING, StandardScenarios.FULLY_ONBOARDED})
+    @DisplayName("the speech role opened from a later run of the roles offers step_out on both its questions, on a machine that stays set up")
+    void shouldOfferStepOutInTheSpeechWalkOfALaterRun(String scenario) throws Exception {
+        try (var runtime = MockRuntime.start(scenario)) {
+            var client = new UnixSocketHttpClient(runtime.socketPath());
+            var auth = "Bearer " + runtime.token();
+            runtime.goToState("roles.review@later");
+
+            var choose = step(client, auth, Map.of("link", "speech"));
+            var consent = step(client, auth, Map.of("link", "allow", "methods", List.of("browser")));
+            var left = step(client, auth, Map.of("link", "step_out", "reason", Generators.nonBlankStrings().next()));
+
+            assertAll(
+                    () -> assertEquals("roles.speech", JsonTree.string(choose, "state")),
+                    () -> assertEquals(Map.of("reason", "text[1..2000]"), stepOutParams(choose), choose.toString()),
+                    () -> assertEquals(8, JsonTree.integer(choose, "completed_steps"),
+                            "the walk belongs to the later run of a machine that is set up"),
+                    () -> assertEquals("roles.speech-consent", JsonTree.string(consent, "state")),
+                    () -> assertEquals(Map.of("reason", "text[1..2000]"), stepOutParams(consent), consent.toString()),
+                    () -> assertEquals("settings.choose", JsonTree.string(left, "state")));
+        }
+    }
+
+    @Test
+    @DisplayName("the speech role opened from the first run offers no step_out, and refuses one that is sent")
+    void shouldOfferNoStepOutInTheSpeechWalkOfTheFirstRun() throws Exception {
+        try (var runtime = MockRuntime.start(StandardScenarios.ONBOARDING)) {
+            var client = new UnixSocketHttpClient(runtime.socketPath());
+            var auth = "Bearer " + runtime.token();
+            runtime.goToState("roles.review");
+
+            var choose = step(client, auth, Map.of("link", "speech"));
+            var consent = step(client, auth, Map.of("link", "allow", "methods", List.of("browser")));
+            var refused = client.send(HttpRequest.json("POST", STEP, JsonTree.write(
+                    Map.of("link", "step_out", "reason", Generators.nonBlankStrings().next())))
+                    .withHeader(AUTHORIZATION, auth));
+
+            assertAll(
+                    () -> assertEquals(Map.of(), stepOutParams(choose), choose.toString()),
+                    () -> assertFalse(Objects.requireNonNull(JsonTree.asObject(choose.get("links")))
+                            .containsKey("step_out"), choose.toString()),
+                    () -> assertEquals(Map.of(), stepOutParams(consent), consent.toString()),
+                    () -> assertEquals(409, refused.status(), refused.bodyText()),
+                    () -> assertEquals("act_not_available", JsonTree.string(object(refused), "error")),
+                    () -> assertEquals("roles.speech-consent", JsonTree.string(state(client, auth), "state")));
+        }
+    }
+
+    @ParameterizedTest(name = "then {0}")
+    @CsvSource(delimiter = ';', value = {
+            "[{\"provider\":\"github\",\"variant\":\"gh\"},{\"provider\":\"sonar\"}];github (verified), sonar",
+            "[{\"provider\":\"sonar\"},{\"provider\":\"github\",\"variant\":\"gh\"}];sonar, github (verified)",
+            "[{\"provider\":\"github\",\"variant\":\"native\"}];github",
+            "[{\"provider\":\"sonar\"}];sonar"})
+    @DisplayName("a save without a check keeps each provider verified that is still used in the same variant")
+    void shouldKeepTheVerificationOfEachProvider(String providers, String enabled) throws Exception {
+        try (var runtime = MockRuntime.start(StandardScenarios.ONBOARDING)) {
+            var client = new UnixSocketHttpClient(runtime.socketPath());
+            var auth = "Bearer " + runtime.token();
+            runtime.goToState(PROVIDERS_LATER);
+            step(client, auth, Map.of("link", "set", "verify", "true",
+                    "providers", List.of(Map.of("provider", "github", "variant", "gh"))));
+            step(client, auth, Map.of("link", "reconfigure:providers"));
+
+            step(client, auth, Map.of("link", "set", "verify", "false", "providers", JsonTree.parse(providers)));
+
+            var config = client.send(HttpRequest.get("/api/v1/config").withHeader(AUTHORIZATION, auth)).bodyText();
+            var recorded = Objects.requireNonNull(JsonTree.asArray(JsonTree.parse(config))).stream()
+                    .map(value -> Objects.requireNonNull(JsonTree.asObject(value)))
+                    .filter(value -> "providers.enabled".equals(value.get("key")))
+                    .findFirst().orElseThrow();
+            assertEquals(enabled, recorded.get("value"), config);
+        }
+    }
+
+    @ParameterizedTest(name = "recorded as {0}")
+    @ValueSource(strings = {"{\"models\":[{\"harness_id\":\"claude\",\"model_id\":\"opus-5.5\",\"source\":\"probe\"},"
+            + "{\"harness_id\":\"opencode\",\"model_id\":\"typed-1\",\"source\":\"operator\"}]}",
+            "{\"allow\":\"claude:opus-5.5,opencode:typed-1\"}"})
+    @DisplayName("a second later run of the models proposes the models the first allowed, and keeps them over a set that names none")
+    void shouldProposeTheRecordedModels(String answer) throws Exception {
+        try (var runtime = MockRuntime.start(StandardScenarios.ONBOARDING)) {
+            var client = new UnixSocketHttpClient(runtime.socketPath());
+            var auth = "Bearer " + runtime.token();
+            runtime.goToState("catalogue.select@later");
+            var body = new LinkedHashMap<String, Object>(JsonTree.asObject(JsonTree.parse(answer)));
+            body.put("link", "set");
+            step(client, auth, body);
+
+            var second = step(client, auth, Map.of("link", "reconfigure:models"));
+            step(client, auth, Map.of("link", "set"));
+            var third = step(client, auth, Map.of("link", "reconfigure:models"));
+
+            var recorded = List.of(OPUS,
+                    Map.of("harness_id", "opencode", "model_id", "typed-1", "source", "operator"));
+            assertAll(
+                    () -> assertEquals(recorded, second.get("models")),
+                    () -> assertEquals("claude:opus-5.5,opencode:typed-1", second.get("allow")),
+                    () -> assertEquals(recorded, third.get("models")));
+        }
+    }
+
+    @ParameterizedTest(name = "recorded as {0}")
+    @ValueSource(strings = {
+            "{\"roles\":[{\"role\":\"outline\",\"harness_id\":\"opencode\",\"model_id\":\"qwen-coder-32b\",\"effort\":\"low\"}]}",
+            "{\"set\":\"outline=opencode:qwen-coder-32b:low\"}"})
+    @DisplayName("a second later run of the roles proposes the assignment the first recorded, and the harnesses count it")
+    void shouldProposeTheRecordedRoles(String answer) throws Exception {
+        try (var runtime = MockRuntime.start(StandardScenarios.ONBOARDING)) {
+            var client = new UnixSocketHttpClient(runtime.socketPath());
+            var auth = "Bearer " + runtime.token();
+            runtime.goToState("settings.choose");
+            var countsBefore = usedByRoles(open(client, auth, "harnesses"));
+            step(client, auth, Map.of("link", "step_out", "reason", Generators.nonBlankStrings().next()));
+            open(client, auth, "roles");
+            var body = new LinkedHashMap<String, Object>(JsonTree.asObject(JsonTree.parse(answer)));
+            body.put("link", "set");
+            step(client, auth, body);
+
+            var row = firstRow(open(client, auth, "roles"), "roles");
+            step(client, auth, Map.of("link", "step_out", "reason", Generators.nonBlankStrings().next()));
+            var countsAfter = usedByRoles(open(client, auth, "harnesses"));
+            step(client, auth, Map.of("link", "step_out", "reason", Generators.nonBlankStrings().next()));
+            open(client, auth, "roles");
+            step(client, auth, Map.of("link", "set", "reset_all", "true"));
+            var resetRow = firstRow(open(client, auth, "roles"), "roles");
+
+            assertAll(
+                    () -> assertEquals(Map.of("claude", 1, "opencode", 0, "codex", 0), countsBefore),
+                    () -> assertEquals("opencode", row.get("harness_id")),
+                    () -> assertEquals("qwen-coder-32b", row.get("model_id")),
+                    () -> assertEquals("low", row.get("effort")),
+                    () -> assertEquals("changed", row.get("origin")),
+                    () -> assertEquals(Map.of("claude", 0, "opencode", 1, "codex", 0), countsAfter),
+                    () -> assertEquals("claude", resetRow.get("harness_id")));
+        }
+    }
+
+    @ParameterizedTest(name = "{0} leads to {1}")
+    @CsvSource({"accept,sonnet-5.5", "reject,opus-5.5"})
+    @DisplayName("a departure of the steward is proposed again as it was decided")
+    void shouldProposeADecidedDeparture(String decision, String model) throws Exception {
+        try (var runtime = MockRuntime.start(StandardScenarios.ONBOARDING)) {
+            var client = new UnixSocketHttpClient(runtime.socketPath());
+            var auth = "Bearer " + runtime.token();
+            runtime.goToState("roles.review@later-proposed");
+
+            step(client, auth, Map.of("link", "set", "departures",
+                    List.of(Map.of("role", "outline", "decision", decision))));
+
+            assertEquals(model, firstRow(open(client, auth, "roles"), "roles").get("model_id"));
+        }
+    }
+
+    /** Opens a later run from the settings, past the consent of the scan where it asks one. */
+    private static Map<String, Object> open(UnixSocketHttpClient client, String auth, String link) throws Exception {
+        var entered = step(client, auth, Map.of("link", "reconfigure:" + link));
+        return "harness.consent".equals(JsonTree.string(entered, "state"))
+                ? step(client, auth, Map.of("link", "yes")) : entered;
+    }
+
+    private static Map<String, Object> step(UnixSocketHttpClient client, String auth, Map<String, Object> body)
+            throws Exception {
+        var answer = client.send(HttpRequest.json("POST", STEP, JsonTree.write(body)).withHeader(AUTHORIZATION, auth));
+        assertEquals(200, answer.status(), answer.bodyText());
+        return object(answer);
+    }
+
+    private static Map<String, Object> state(UnixSocketHttpClient client, String auth) throws Exception {
+        return object(client.send(HttpRequest.get("/api/v1/onboarding/state").withHeader(AUTHORIZATION, auth)));
+    }
+
+    private static Map<String, Object> object(de.planmarshall.api.http.HttpResponse answer) throws Exception {
+        return Objects.requireNonNull(JsonTree.asObject(JsonTree.parse(answer.bodyText())), answer.bodyText());
+    }
+
+    /** What the machine has recorded: its settings and its configuration. */
+    private static List<String> recorded(UnixSocketHttpClient client, String auth) throws Exception {
+        return List.of(client.send(HttpRequest.get(SETTINGS).withHeader(AUTHORIZATION, auth)).bodyText(),
+                client.send(HttpRequest.get("/api/v1/config").withHeader(AUTHORIZATION, auth)).bodyText());
+    }
+
+    private static Map<String, Object> firstRow(Map<String, Object> state, String member) {
+        return Objects.requireNonNull(JsonTree.asObject(
+                Objects.requireNonNull(JsonTree.asArray(state.get(member)), member).getFirst()));
+    }
+
+    private static Map<Object, Object> usedByRoles(Map<String, Object> state) {
+        return Objects.requireNonNull(JsonTree.asArray(state.get("harnesses"))).stream()
+                .map(row -> Objects.requireNonNull(JsonTree.asObject(row)))
+                .collect(Collectors.toMap(row -> row.get("harness_id"),
+                        row -> Objects.requireNonNull(JsonTree.integer(row, "used_by_roles"), row.toString())));
+    }
+
+    /** The parameters the state's {@code step_out} declares; empty where the state offers none. */
+    private static Map<String, Object> stepOutParams(Map<String, Object> state) {
+        var operator = Objects.requireNonNull(JsonTree.asObject(state.get("operator")));
+        return Objects.requireNonNull(JsonTree.asArray(operator.get("links"))).stream()
+                .map(link -> Objects.requireNonNull(JsonTree.asObject(link)))
+                .filter(link -> "step_out".equals(link.get("id")))
+                .map(link -> Objects.requireNonNull(JsonTree.asObject(link.get("params"))))
+                .findFirst().orElse(Map.of());
     }
 
     /**
