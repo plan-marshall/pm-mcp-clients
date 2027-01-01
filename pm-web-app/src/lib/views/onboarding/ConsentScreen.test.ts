@@ -84,7 +84,7 @@ describe('ConsentScreen', () => {
       props: { view: viewFor(onLink, links, () => 'Yes', 'scan_harnesses') },
     });
 
-    await fireEvent.click(getByRole('button', { name: 'back' }));
+    await fireEvent.click(getByRole('button', { name: 'settings' }));
 
     expect(onLink).toHaveBeenCalledTimes(1);
     expect(onLink.mock.calls[0]?.[0]).toBe('settings');
@@ -188,6 +188,40 @@ describe('ConsentScreen', () => {
 
       expect(getByTestId('consent-accept')).toHaveAttribute('aria-disabled', 'true');
       expect(onLink).not.toHaveBeenCalled();
+    });
+
+    it('offers no Not now where the state has no link that declines, and never sends another link for it (PLAN-UI3-31)', async () => {
+      const onLink = vi.fn();
+      const links = [
+        { id: 'yes', isPrimary: true },
+        { id: 'continue_without', isPrimary: false },
+      ];
+      const { getByRole } = render(ConsentScreen, {
+        props: { view: viewFor(onLink, links, wordsOf as () => string, 'scan_harnesses') },
+      });
+      const act = getByRole('button', { name: 'Not now' });
+
+      expect(act).toHaveAttribute('aria-disabled', 'true');
+      expect(act).toHaveAccessibleDescription(
+        'The runtime does not offer this in the state it is in.',
+      );
+      await fireEvent.click(act);
+      expect(onLink).not.toHaveBeenCalled();
+    });
+
+    it('sends the decline link where the state names it decline', async () => {
+      const onLink = vi.fn();
+      const links = [
+        { id: 'yes', isPrimary: true },
+        { id: 'decline', isPrimary: false },
+      ];
+      const { getByRole } = render(ConsentScreen, {
+        props: { view: viewFor(onLink, links, wordsOf as () => string, 'scan_harnesses') },
+      });
+
+      await fireEvent.click(getByRole('button', { name: 'Not now' }));
+
+      expect(onLink).toHaveBeenCalledWith('decline', { remember: false });
     });
 
     it('takes the link the runtime preselects where the state names its acceptance otherwise', async () => {

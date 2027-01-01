@@ -149,15 +149,17 @@
    * The label of a link, from the catalogue. A link id the catalogue does not know reads as words,
    * never as the raw id: the id is the wire's, and no wire token belongs on screen.
    *
-   * A later run's `back` is the design's *Back to the settings*, not a generic step back, where it
-   * leaves the run. The way back of a screen inside the run, as the dictation methods' to the
-   * roles, stays a step back.
+   * A later run's implicit `step_out` (and a `back` that leaves the run) is the design's *Back to
+   * the settings*, not a generic step back. The way back of a screen inside the run, as the
+   * dictation methods' to the roles, stays a step back.
    *
    * @param id the link's id
    * @returns its label
    */
   function linkLabel(id: string): string {
-    if (id === 'back' && laterRunScreen && leavesTheRun(id)) return $t('web.settings.back');
+    if ((id === 'step_out' || id === 'back') && laterRunScreen && leavesTheRun(id)) {
+      return $t('web.settings.back');
+    }
     const key = `onboard.link.${id}`;
     const label = $t(key);
     return label === key ? humanizeKey(id) : label;

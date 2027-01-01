@@ -68,7 +68,7 @@
   import { hasMessage, t } from '../../i18n';
   import WizardFooter from '../../templates/WizardFooter.svelte';
   import { listRole } from './listRole';
-  import { ownActOf, ownActReasonKey, type ScreenProps } from './screens';
+  import { isWayBackId, ownActOf, ownActReasonKey, type ScreenProps } from './screens';
   import { speechRoleOf } from './speech';
   import SpeechLine from './SpeechLine.svelte';
   import StateHeading from './StateHeading.svelte';
@@ -800,11 +800,11 @@
   <WizardFooter class="state-card__actions">
     {#snippet back()}
       {#each otherLinks as link (link.id)}
-        {#if link.id === 'back'}{@render linkAct(link)}{/if}
+        {#if isWayBackId(link.id)}{@render linkAct(link)}{/if}
       {/each}
     {/snippet}
     {#each otherLinks as link (link.id)}
-      {#if link.id !== 'back'}{@render linkAct(link)}{/if}
+      {#if !isWayBackId(link.id)}{@render linkAct(link)}{/if}
     {/each}
     {#if view.linkBy('ask_steward')}
       <Button

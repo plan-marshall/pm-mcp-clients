@@ -387,8 +387,7 @@ describe('the consent of a later run of the harnesses (WR2-209)', () => {
 describe('the consent of a later run on a page loaded again (PLAN-UI3-27)', () => {
   it.each([
     ['harness.consent@later', 'Look for harnesses on this machine again?', 1],
-    // The steward's consent offers no way back beside its No, which leads to the settings.
-    ['roles.consent@later', 'Ask the steward about the role assignments?', 0],
+    ['roles.consent@later', 'Ask the steward about the role assignments?', 1],
   ] as const)('%s keeps its title and the way back it offers', (key, title, waysBack) => {
     // Opened by a Change of the automatic run's result: the machine is not set up yet, and what this
     // browser remembered of the Change is gone, so only the served aspect says it is a later run.
@@ -518,7 +517,12 @@ describe('the way back from a later run’s consent (PLAN-UI3-27)', () => {
     expect(row?.querySelector('button')).toBe(back);
     await fireEvent.click(back);
 
-    await waitFor(() => expect(step).toHaveBeenCalledWith('settings', {}));
+    await waitFor(() =>
+      expect(step).toHaveBeenCalledWith(
+        'step_out',
+        expect.objectContaining({ reason: expect.any(String) }),
+      ),
+    );
     expect(step).toHaveBeenCalledTimes(1);
   });
 
@@ -528,7 +532,8 @@ describe('the way back from a later run’s consent (PLAN-UI3-27)', () => {
     expect(screen.queryByRole('button', { name: 'Back to the settings' })).toBeNull();
     first.unmount();
 
-    arrange(scenarioState('roles.consent@later'), true);
+    const withoutWay = { ...scenarioState('roles.consent@later'), links: {} };
+    arrange(withoutWay, true);
     render(OnboardingView);
     expect(screen.getByTestId('consent-box')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Back to the settings' })).toBeNull();

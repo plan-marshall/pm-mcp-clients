@@ -13,14 +13,21 @@
    *
    * The state names the harness by its id (`harness`); the heading and the act that checks it again
    * name it by the name the scan listed for that id (`view.harnessNames`), as the other screens of
-   * the step do. A state that serves the name itself, and one whose harness no scan of this page
-   * named, keep the heading of every state: the catalogue's title, else its form without a name.
+   * the step do, and without a name by the id itself. A state that serves the name itself uses it,
+   * and a state that serves no harness at all keeps the heading of every state: the catalogue's
+   * title, else its form without a name.
    */
   let { view }: ScreenProps = $props();
 
-  /** The name of the blocked harness, where the state names none and the scan listed its id. */
+  /** The id of the blocked harness, where the state names one. */
+  const harnessId = $derived(view.field('harness'));
+
+  /**
+   * The name of the blocked harness: as the state names it, else as the scan listed its id, else
+   * the id itself, so a reload or another device still names the harness.
+   */
   const name = $derived(
-    view.field('name') === undefined ? view.harnessNames[view.field('harness') ?? ''] : undefined,
+    view.field('name') ?? (harnessId ? (view.harnessNames[harnessId] ?? harnessId) : undefined),
   );
 
   /**

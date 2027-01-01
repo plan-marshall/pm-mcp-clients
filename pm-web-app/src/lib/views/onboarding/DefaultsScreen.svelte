@@ -3,7 +3,7 @@
   import RadioGroup, { type RadioOption } from '../../components/RadioGroup.svelte';
   import { t } from '../../i18n';
   import WizardFooter from '../../templates/WizardFooter.svelte';
-  import { ownActOf, ownActReasonKey, type ScreenProps } from './screens';
+  import { isWayBackId, ownActOf, ownActReasonKey, type ScreenProps } from './screens';
   import StateHeading from './StateHeading.svelte';
 
   /**
@@ -256,7 +256,7 @@
   <WizardFooter class="state-card__actions">
     {#snippet back()}
       {#each otherLinks as link (link.id)}
-        {#if link.id === 'back'}{@render linkAct(link)}{/if}
+        {#if isWayBackId(link.id)}{@render linkAct(link)}{/if}
       {/each}
     {/snippet}
     {#if blockedAxis}
@@ -265,7 +265,7 @@
       </p>
     {/if}
     {#each otherLinks as link (link.id)}
-      {#if link.id !== 'back'}{@render linkAct(link)}{/if}
+      {#if !isWayBackId(link.id)}{@render linkAct(link)}{/if}
     {/each}
     <Button
       variant="primary"

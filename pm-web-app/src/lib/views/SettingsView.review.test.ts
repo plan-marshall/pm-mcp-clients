@@ -1,9 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { tick } from 'svelte';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/svelte';
 import SettingsView from './SettingsView.svelte';
 import { runtimeStore } from '../stores/runtime';
 import { makeRuntimeState } from '../test/runtimeState';
 import { apiClient, type MachineSettingsRecord, type PairedDevice } from '../api/client';
+import { ClientError } from '../api/errors';
 import { currentLocale, messagesStore } from '../i18n';
 import { loadMessages } from '../../test/catalogue-fixture';
 
@@ -285,6 +287,64 @@ describe('the findings of the reviews in the settings page (PLAN-UI3-27)', () =>
     });
   });
 
+  describe('the devices are read before an act (PLAN-UI3-31)', () => {
+    it('offers no Revoke all others over a list that was not read, and lists both devices once it is read', async () => {
+      const read = vi
+        .spyOn(apiClient, 'getDevices')
+        .mockRejectedValueOnce(new ClientError('timeout'))
+        .mockResolvedValue([...devices, { ...devices[1], ...PAIRED }]);
+      show('access');
+      const section = await screen.findByTestId('paired-devices-section');
+      await within(section).findByText('The request took too long');
+
+      deliver('device.paired', PAIRED);
+      await tick();
+
+      // The event added a row, but the list was never read: no act may revoke others over it.
+      expect(within(section).queryByTestId('devices-section-acts')).toBeNull();
+
+      await fireEvent.click(within(section).getByRole('button', { name: 'Try again' }));
+
+      expect(await screen.findByTestId('device-row-dev-3')).toHaveTextContent('Chrome on Pixel');
+      expect(screen.getByTestId('device-row-dev-2')).toBeInTheDocument();
+      expect(screen.getByTestId('devices-section-acts')).toBeInTheDocument();
+      expect(read).toHaveBeenCalledTimes(2);
+    });
+
+    it('reads again when an event arrives while Try again is reading, keeping the whole list', async () => {
+      const retry = held<PairedDevice[]>();
+      const full = [...devices, { ...devices[1], ...PAIRED }];
+      const read = vi
+        .spyOn(apiClient, 'getDevices')
+        .mockResolvedValueOnce(devices)
+        .mockRejectedValueOnce(new ClientError('timeout'))
+        .mockReturnValueOnce(retry.promise)
+        .mockResolvedValue(full);
+      vi.spyOn(apiClient, 'revokeDevice').mockRejectedValue(new ClientError('timeout'));
+      show('access');
+      await screen.findByTestId('device-row-dev-2');
+
+      // A revoke that lost its answer reads the list again, and that read fails.
+      const row = screen.getByTestId('device-row-dev-2');
+      await fireEvent.click(within(row).getByTestId('action-bar-overflow'));
+      await fireEvent.click(await within(row).findByTestId('action-revoke'));
+      await fireEvent.click(await screen.findByTestId('confirm-dialog-confirm'));
+      const section = screen.getByTestId('paired-devices-section');
+      await within(section).findByText('The request took too long');
+      await fireEvent.click(screen.getByTestId('confirm-dialog-cancel'));
+
+      // Try again is under way when a device pairs: the answer is taken and read once more.
+      await fireEvent.click(within(section).getByRole('button', { name: 'Try again' }));
+      await waitFor(() => expect(read).toHaveBeenCalledTimes(3));
+      deliver('device.paired', PAIRED);
+      retry.resolve(full);
+
+      await waitFor(() => expect(read).toHaveBeenCalledTimes(4));
+      expect(await screen.findByTestId('device-row-dev-2')).toBeInTheDocument();
+      expect(screen.getByTestId('device-row-dev-3')).toBeInTheDocument();
+    });
+  });
+
   describe('a name opened in another row while the first is saved', () => {
     /** Saves another name for the iPad with a request the test answers, and opens this device's. */
     async function saveOneOpenAnother(): Promise<{
@@ -355,6 +415,27 @@ describe('the findings of the reviews in the settings page (PLAN-UI3-27)', () =>
         expect(withdrawn).not.toHaveBeenCalled();
       },
     );
+
+    it('reads again and shows as withdrawn a consent the runtime no longer holds (404)', async () => {
+      vi.spyOn(apiClient, 'withdrawConsent').mockRejectedValue(
+        Object.assign(new Error('target_not_found'), { status: 404 }),
+      );
+      const read = vi
+        .spyOn(apiClient, 'getMachineSettings')
+        .mockResolvedValueOnce(settings)
+        .mockResolvedValue({
+          ...settings,
+          revision: 5,
+          consents: settings.consents.slice(0, 2),
+        });
+      show('consents');
+      const core = await consentRow('inspect_checkout', 'pm-mcp-core');
+      await fireEvent.click(within(core).getByRole('button', { name: 'Withdraw' }));
+      await fireEvent.click(within(core).getByRole('button', { name: 'Withdraw' }));
+
+      await waitFor(() => expect(core).toHaveTextContent('Withdrawn'));
+      expect(read).toHaveBeenCalledTimes(2);
+    });
 
     it('asks for the one record of two that share kind and project', async () => {
       const withdrawn = vi.spyOn(apiClient, 'withdrawConsent').mockResolvedValue(undefined);
