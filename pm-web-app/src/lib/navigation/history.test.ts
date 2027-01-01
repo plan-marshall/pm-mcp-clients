@@ -5,6 +5,7 @@ import {
   APP_MARK,
   APP_POSITION,
   addressOf,
+  adoptHistoryPosition,
   carriesAppMark,
   currentAddress,
   currentHistoryPosition,
@@ -319,7 +320,7 @@ describe('the position of an entry', () => {
     expect(currentHistoryPosition()).toBeNull();
   });
 
-  it('follows an entry the framework made without a position and numbers the next push above the earlier ones', () => {
+  it('follows an entry the framework made without a position, and an app entry written there carries one', () => {
     writeAddress(OVERVIEW, 'replace');
     writeAddress(PLAN, 'push');
     expect(positionOfState()).toBe(1);
@@ -330,8 +331,22 @@ describe('the position of an entry', () => {
     expect(currentHistoryPosition()).toBeNull();
     expect(positionOfState()).toBeNull();
 
-    // A push from it starts above the entries behind it, never again at 0.
     writeAddress({ route: 'decisions' }, 'push');
+    expect(positionOfState()).toBe(0);
+    expect(currentHistoryPosition()).toBe(0);
+  });
+
+  it('numbers a push after a step back right after the entry it leaves, keeping positions adjacent', () => {
+    writeAddress(OVERVIEW, 'replace');
+    writeAddress(PLAN, 'push');
+    writeAddress({ route: 'task', planId: 'fix-relay', taskId: 'TASK-4' }, 'push');
+    expect(positionOfState()).toBe(2);
+
+    // The browser stepped back to the plan: the task entry and its position went away on the push.
+    window.history.replaceState({ path: '/plans/fix-relay', [APP_MARK]: true, [APP_POSITION]: 1 }, '', '/plans/fix-relay');
+    adoptHistoryPosition(1);
+    writeAddress({ route: 'decisions' }, 'push');
+
     expect(positionOfState()).toBe(2);
     expect(currentHistoryPosition()).toBe(2);
   });

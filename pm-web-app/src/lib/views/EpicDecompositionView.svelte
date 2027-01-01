@@ -552,7 +552,8 @@
     instructPlanId = asked.planId;
     instructAction = asked.action;
     instruction = asked.words;
-    lateWords = '';
+    // Words dictated while an instruction is still on its way belong to it, not to this dialog.
+    if (instructSent === null) lateWords = '';
     dialogError = failure;
     instructAsked += 1;
     instructOpen = true;
