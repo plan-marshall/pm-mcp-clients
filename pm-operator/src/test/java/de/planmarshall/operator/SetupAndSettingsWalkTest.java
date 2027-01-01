@@ -101,8 +101,8 @@ class SetupAndSettingsWalkTest {
                                                     .shows("No setting changed.").without("Tokens moved", "already kept"),
                                 Walk.of("a run left at the confirmation returns to the settings and changed nothing", SETTINGS, 0,
                                                     "credentials", "migrate", "file")
-                                                    .at("Move 2 tokens? [Enter]", "1")
-                                                    .shows("b) Back", "1) Back to the settings", "No setting changed.")
+                                                    .at("Move 2 tokens? [Enter]", "s")
+                                                    .shows("b) Back", "s) Back to the settings", "No setting changed.")
                                                     .without("Tokens moved", "already kept", "Reason"));
         }
 

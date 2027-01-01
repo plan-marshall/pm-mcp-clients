@@ -973,10 +973,11 @@ public final class StateDialogue {
             if (openRoles && "set".equals(link.id())) {
                 continue;
             }
-            var key = linkKey(link);
-            if ("Enter".equalsIgnoreCase(key) && !link.preselected() || STEP_OUT.equals(link.id()) && hasBack) {
-                // Enter always takes the primary link, and the key of the way back the state's own link; the
-                // other link carries its number.
+            // Beside a way back of the state's own, the way out of a later run goes by the key of the settings.
+            var key = STEP_OUT.equals(link.id()) && hasBack
+                                ? MessageCatalogue.format(locale, "operator.key.settings", Map.of()) : linkKey(link);
+            if ("Enter".equalsIgnoreCase(key) && !link.preselected()) {
+                // Enter always takes the primary link; a second link carries its number.
                 key = null;
             }
             choices.add(new ChoicePrompt.StateChoice(link.id(), label(frame, link.id()),
