@@ -781,7 +781,8 @@ public final class TuiLayout {
     }
 
     private static TuiSegment inRoleOf(TuiSegment segment, String text) {
-        return segment.role() == null ? TuiSegment.plain(text) : TuiSegment.styled(text, segment.role());
+        var role = segment.role();
+        return role == null ? TuiSegment.plain(text) : TuiSegment.styled(text, role);
     }
 
     /**
