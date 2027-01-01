@@ -327,7 +327,10 @@
   // operator's edits while the step stays the one on screen.
   $effect(() => {
     const shown = `${run?.onboarding_id ?? ''}|${run?.checkout_path ?? ''}`;
-    const key = `${activeProjectId ?? ''}|${currentStep}|${shown}`;
+    // An in-progress step is not part of the key: another client advancing the run keeps the
+    // operator's unsaved identity draft and its guard instead of discarding them silently. A
+    // completed run proposes the recorded identity, never a draft left on the way there.
+    const key = `${activeProjectId ?? ''}|${shown}|${isComplete ? 'complete' : ''}`;
     if (key === identityKey) return;
     identityKey = key;
     identityDraft = identityProposal(run);
@@ -594,7 +597,7 @@
    * and did not record yet.
    */
   const identityChanged = $derived.by(() => {
-    if (currentStep !== 2 || !run || isComplete || identityDraft === null) return false;
+    if (!run || identityDraft === null) return false;
     const proposed = identityProposal(run);
     return (
       identityDraft.id !== proposed.id ||
@@ -615,7 +618,7 @@
       goneRun === null &&
       ((isNewRun && checkoutTyped && checkoutDraft.trim() !== '') ||
         identityChanged ||
-        (markTouched && currentStep === 2) ||
+        markTouched ||
         chatDraft.trim() !== ''),
   );
 
@@ -679,13 +682,15 @@
         const answer = await apiClient.actByHref<ProjectOnboardingState | null>(setHref, payload);
         if (!isShown()) return;
         if (answer?.state === COMPLETED_STATE) {
+          identityDraft = null;
           takeAnswer(completedRunOf(answer, sent));
           beingAdded = null;
           shownBeingAdded = null;
           return;
         }
-        // The mark was recorded with the identity: it is no unsent change any more.
+        // The mark and the identity were recorded: neither is an unsent change any more.
         markTouched = false;
+        identityDraft = null;
         // The reload selects the same being-added run this screen shows, by its checkout, so a run
         // started from the checkout form (which has no `onboardingId`) stays on screen.
         await load(run?.checkout_path ?? undefined);
@@ -1049,8 +1054,11 @@
         };
         return;
       }
-      // A mark that was recorded with the step's values is no unsent change any more.
-      if (step === SET_ACT) markTouched = false;
+      // A mark and an identity that were recorded with the step's values are no unsent change any more.
+      if (step === SET_ACT) {
+        markTouched = false;
+        identityDraft = null;
+      }
       takeAnswer(result);
     } catch (err: unknown) {
       if (isShown()) error = actFailureText(err, $t('project.settings.update_failed'));

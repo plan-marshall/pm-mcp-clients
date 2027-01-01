@@ -920,6 +920,39 @@ describe('ProjectOnboardingView component', () => {
       await waitFor(() => expect(leavingAsks()).toBe(true));
     });
 
+    it('keeps a changed identity and its guard when another client advances the run', async () => {
+      let onEvent: ((event: string) => void) | undefined;
+      vi.mocked(apiClient.subscribeEntryEvents).mockImplementation((_id, callback) => {
+        onEvent = callback as (event: string) => void;
+        return () => {};
+      });
+      vi.spyOn(apiClient, 'getProjectExplorer').mockResolvedValue(BEING_ADDED);
+      render(ProjectOnboardingView, { onboardingId: 'ent-cui' });
+      const name = await screen.findByTestId('project-identity-name');
+      await fireEvent.input(name, { target: { value: 'CUI Parent' } });
+      await waitFor(() => expect(leavingAsks()).toBe(true));
+
+      vi.mocked(apiClient.getProjectExplorer).mockResolvedValue({
+        ...EMPTY_EXPLORER,
+        being_added: [
+          { ...BEING_ADDED.being_added[0]!, current_step: 'Enrolment', step_number: 3 },
+        ],
+      });
+      vi.mocked(apiClient.getEntry).mockResolvedValue({
+        state: 'project.enrolment',
+        step: 3,
+        total_steps: 10,
+        links: {},
+      } as never);
+      onEvent?.('state.entered');
+
+      await waitFor(() =>
+        expect(screen.getByTestId('project-step-3')).toHaveAttribute('aria-current', 'step'),
+      );
+      // The typed identity belongs to the still-mounted guard and is not discarded silently.
+      expect(leavingAsks()).toBe(true);
+    });
+
     it('asks before a typed question is lost', async () => {
       vi.spyOn(apiClient, 'getProjectOnboarding').mockResolvedValue(RUN);
       render(ProjectOnboardingView, { projectId: 'pm-mcp-clients' });
