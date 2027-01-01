@@ -84,7 +84,7 @@ class ProjectWorkLevelTest {
 
         assertAll(
                             () -> assertEquals(List.of("No plan runs in Project Alpha.",
-                                                "\u2192 plan add starts one; E opens its ended work."),
+                                                                    "\u2192 plan add starts one; E opens its ended work."),
                                                 rows.stream().map(TuiRow::line).toList()),
                             () -> assertTrue(rows.stream().noneMatch(TuiRow::selectable), rows.toString()));
     }

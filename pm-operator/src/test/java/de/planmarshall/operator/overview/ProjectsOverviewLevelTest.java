@@ -39,8 +39,8 @@ import de.planmarshall.api.overview.ProjectSummary;
 import de.planmarshall.api.overview.WorkLocation;
 import de.planmarshall.operator.LoadRefusal;
 import de.planmarshall.operator.tui.Glyphs;
-import de.planmarshall.operator.tui.Style;
 import de.planmarshall.operator.tui.RowLayout;
+import de.planmarshall.operator.tui.Style;
 import de.planmarshall.operator.tui.TuiLayout;
 import de.planmarshall.operator.tui.TuiLevel;
 import de.planmarshall.operator.tui.TuiRow;
@@ -778,8 +778,8 @@ class ProjectsOverviewLevelTest {
         stack.filter(subject);
 
         assertEquals(List.of(ProjectsOverviewLevel.bandRowId(ProjectsOverviewLevel.BAND_NEEDS),
-                            ProjectsOverviewLevel.SUBHEAD_PREFIX + "decide__",
-                            ProjectsOverviewLevel.rowIdOf(decisionItem("Q-1", subject, 60))),
+                                                ProjectsOverviewLevel.SUBHEAD_PREFIX + "decide__",
+                                                ProjectsOverviewLevel.rowIdOf(decisionItem("Q-1", subject, 60))),
                             stack.visibleRows().stream().map(TuiRow::id).toList());
     }
 
@@ -886,8 +886,8 @@ class ProjectsOverviewLevelTest {
                             .findFirst().orElseThrow(() -> new AssertionError("no group row: " + rows));
 
         assertTrue(group.segments().stream()
-                            .anyMatch(segment -> segment.text().contains("Decide")
-                                                && segment.role() == Style.Role.PLACE),
+                                                .anyMatch(segment -> segment.text().contains("Decide")
+                                                                    && segment.role() == Style.Role.PLACE),
                             group.line() + " segments: " + group.segments());
     }
 
@@ -939,10 +939,10 @@ class ProjectsOverviewLevelTest {
         var rows = level.rows("en", clock, 120, 30, Set.of());
 
         assertAll(
-                            () -> assertTrue(rows.stream().anyMatch(row -> row.id().equals("plan-wait")
+                            () -> assertTrue(rows.stream().anyMatch(row -> "plan-wait".equals(row.id())
                                                 && row.line().contains("Wait Alone")), rows.toString()),
                             () -> assertTrue(rows.stream().anyMatch(row -> row.id()
-                                                .equals(ProjectsOverviewLevel.bandRowId(ProjectsOverviewLevel.BAND_WAITS))),
+                                                                    .equals(ProjectsOverviewLevel.bandRowId(ProjectsOverviewLevel.BAND_WAITS))),
                                                 rows.toString()),
                             () -> assertEquals(1, OverviewFullScreenApp.overviewHeaderCounts(level)[2],
                                                 "the header counts what the band holds"));

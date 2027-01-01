@@ -443,10 +443,10 @@ List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
         long enrolled = projects.stream().filter(project -> !project.released()).count();
         if (enrolled == 0) {
             return List.of(
-                    TuiRow.message(EMPTY_ROW_ID, MessageCatalogue.format(locale,
-                                        "operator.overview.empty.no_projects", Map.of())),
-                    TuiRow.message(EMPTY_ROW_ID + ".fix", MessageCatalogue.format(locale,
-                                        "operator.overview.empty.no_projects.fix", Map.of())));
+                                TuiRow.message(EMPTY_ROW_ID, MessageCatalogue.format(locale,
+                                                    "operator.overview.empty.no_projects", Map.of())),
+                                TuiRow.message(EMPTY_ROW_ID + ".fix", MessageCatalogue.format(locale,
+                                                    "operator.overview.empty.no_projects.fix", Map.of())));
         }
         var emptyText = MessageCatalogue.format(locale, "operator.overview.empty", Map.of());
         var fixText = MessageCatalogue.format(locale, "operator.overview.empty.fix",
@@ -828,7 +828,7 @@ List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
                 // A plan that waits for the operator and is in no item of the list still has a band (CR2-215).
                 var text = OverviewFormatting.stateGlyph(plan.phaseState()) + " "
                                     + OverviewFormatting.formatPhaseState(locale, plan.phaseState(),
-                                                        plan.pausingPoint());
+                                    plan.pausingPoint());
                 var duration = Display.duration(locale, plan.runningSince(), clock);
                 if (!duration.isBlank()) {
                     text += Glyphs.SEP + duration;

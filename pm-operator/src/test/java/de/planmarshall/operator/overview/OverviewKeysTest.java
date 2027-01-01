@@ -542,7 +542,7 @@ class OverviewKeysTest {
                             () -> assertTrue(visible.stream().anyMatch(row -> row.line().contains("Need 30")),
                                                 visible.toString()),
                             () -> assertTrue(visible.stream().anyMatch(row -> row.id()
-                                                .equals(ProjectsOverviewLevel.bandRowId(ProjectsOverviewLevel.BAND_NEEDS))),
+                                                                    .equals(ProjectsOverviewLevel.bandRowId(ProjectsOverviewLevel.BAND_NEEDS))),
                                                 "the band heading of the matching row stays: " + visible));
     }
 

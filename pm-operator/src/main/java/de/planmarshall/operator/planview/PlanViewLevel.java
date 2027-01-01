@@ -774,7 +774,7 @@ public final class PlanViewLevel {
         return task.offTrack() == null
                             ? ""
                             : MessageCatalogue.format(locale, "operator.plan.tree.off_track",
-                                                Map.of("signal", PlanViewFormatting.signal(locale, task.offTrack().signal())));
+                            Map.of("signal", PlanViewFormatting.signal(locale, task.offTrack().signal())));
     }
 
     private static String taskFacts(String locale, LeafTask task) {

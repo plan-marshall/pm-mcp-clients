@@ -16,6 +16,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -79,7 +82,7 @@ class TuiLayoutTest {
                             () -> assertTrue(editingLines.stream().anyMatch(line -> line.contains("\u258f")),
                                                 editingLines.toString()),
                             () -> assertTrue(editingLines.stream()
-                                                .anyMatch(line -> line.contains("Enter apply") && line.contains("Esc clear")),
+                                                                    .anyMatch(line -> line.contains("Enter apply") && line.contains("Esc clear")),
                                                 editingLines.toString()),
                             () -> assertFalse(appliedLines.stream().anyMatch(line -> line.contains("Enter apply")),
                                                 appliedLines.toString()),
@@ -105,8 +108,8 @@ class TuiLayoutTest {
     @DisplayName("a view that holds a message alone has no selection and offers no Enter (CR2-352)")
     void messageOnlyViewHasNoSelection() {
         var level = new ProjectsOverviewLevel(List.of());
-        var rows = level.rows("en", java.time.Clock.fixed(java.time.Instant.parse("2026-10-20T12:00:00Z"),
-                            java.time.ZoneOffset.UTC));
+        var rows = level.rows("en", Clock.fixed(Instant.parse("2026-10-20T12:00:00Z"),
+                            ZoneOffset.UTC));
         var stack = new TuiViewStack();
         stack.push(TuiLevel.root(TuiLevel.Kind.OVERVIEW, "Overview"), rows, null);
         var screen = new TuiScreen("Overview", TuiLevel.Kind.OVERVIEW, stack.visibleRows(), -1, "", false, true, 0);
