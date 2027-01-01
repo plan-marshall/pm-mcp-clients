@@ -32,7 +32,6 @@ import de.planmarshall.operator.ChatRevisionText;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.RowLayout;
 import de.planmarshall.operator.tui.Style;
-import de.planmarshall.operator.tui.TuiLayout;
 import de.planmarshall.operator.tui.TuiRow;
 
 /**
@@ -707,8 +706,7 @@ public final class PlanViewLevel {
                                     RowLayout.builder()
                                                         .state(taskState, taskRole(task.status()))
                                                         .title(childIndent + PlanViewFormatting.taskLine(locale, task))
-                                                        .facts(taskFacts(locale, task))
-                                                        .factsReserve(TuiLayout.displayWidth(offTrackFact(locale, task)))
+                                                        .factsLedBy(offTrackFact(locale, task), taskFacts(locale, task))
                                                         .build(),
                                     null));
             }

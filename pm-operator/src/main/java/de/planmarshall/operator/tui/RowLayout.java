@@ -1229,6 +1229,19 @@ public final class RowLayout {
         }
 
         /**
+         * Sets the facts and keeps the first of them whole at every width, the cut behind it included.
+         *
+         * @param lead  the fact that is never cut, or an empty text to reserve nothing
+         * @param facts all facts of the row, the lead first
+         * @return this builder
+         */
+        public Builder factsLedBy(String lead, String facts) {
+            int width = TuiLayout.displayWidth(lead);
+            boolean alone = lead.isEmpty() || lead.equals(facts);
+            return facts(facts).factsReserve(alone ? width : width + ASCII_SUFFIX.length());
+        }
+
+        /**
          * Reserves columns for the leading facts: the title takes at most the room those columns
          * leave, and the reserved leading facts are never cut. A row that declines to reserve
          * nothing keeps the whole room for the title.

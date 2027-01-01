@@ -154,7 +154,8 @@ class OverviewExplorerKeysTest {
         } else if (path.startsWith("/api/v1/entries/") || path.startsWith("/api/v1/project-onboardings/")) {
             response.send(204, null, "");
         } else if (path.endsWith("/ended?page=1")) {
-            response.json(200, "{\"project_id\":\"" + released + "\",\"page\":1,\"total_pages\":1,"
+            var id = path.substring(PROJECTS_PATH.length() + 1, path.length() - "/ended?page=1".length());
+            response.json(200, "{\"project_id\":\"" + id + "\",\"page\":1,\"total_pages\":1,"
                                 + "\"has_newer\":false,\"has_older\":false,\"items\":[]}");
         } else if (path.startsWith(PROJECTS_PATH + "/")) {
             var id = path.substring(PROJECTS_PATH.length() + 1);

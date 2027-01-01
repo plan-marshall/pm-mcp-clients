@@ -41,7 +41,6 @@ import de.planmarshall.operator.planview.PlanViewFormatting;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.RowLayout;
 import de.planmarshall.operator.tui.Style;
-import de.planmarshall.operator.tui.TuiLayout;
 import de.planmarshall.operator.tui.TuiLevel;
 import de.planmarshall.operator.tui.TuiRow;
 import de.planmarshall.operator.tui.TuiSegment;
@@ -764,8 +763,7 @@ List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
                             RowLayout.builder()
                                                 .title(OverviewFormatting.marked(projectMark,
                                                                     OverviewFormatting.clean(plan.title())))
-                                                .facts(String.join(Glyphs.SEP, facts))
-                                                .factsReserve(TuiLayout.displayWidth(offTrack))
+                                                .factsLedBy(offTrack, String.join(Glyphs.SEP, facts))
                                                 .build(),
                             null, false, true);
     }
