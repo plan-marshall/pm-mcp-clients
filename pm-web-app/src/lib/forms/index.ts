@@ -453,6 +453,10 @@ let takingStep = false;
 let replayAfterRestore = false;
 /** Whether a relative restore step this guard queued is still on its way through the browser. */
 let restoreGoPending = false;
+/** The relative step the guard queued to restore the origin entry. */
+let restoreStepDelta = 0;
+/** The history index the queued restore step reaches when no other traversal runs before it. */
+let restoreStepExpectedIndex: number | null = null;
 /** The history index of the entry the restore last saw the browser on. */
 let restoreReachedIndex: number | null = null;
 /** The pending tick that takes one restore step once the browser's own traversals settled. */
@@ -465,6 +469,8 @@ function clearRestore(): void {
     restoreTimer = null;
   }
   restoreGoPending = false;
+  restoreStepDelta = 0;
+  restoreStepExpectedIndex = null;
   restoreReachedIndex = null;
 }
 
@@ -654,6 +660,8 @@ function runRestoreStep(): void {
   const delta = originIndex - reachedIndex;
   if (delta === 0) return;
   restoreGoPending = true;
+  restoreStepDelta = delta;
+  restoreStepExpectedIndex = reachedIndex + delta;
   window.history.go(delta);
 }
 
@@ -745,7 +753,15 @@ function continueRestore(
   rememberDestination(target, origin);
   const originIndex = currentHistoryIndex() ?? origin;
   const targetIndex = indexOfState(event.state) ?? target;
-  restoreGoPending = false;
+  if (restoreGoPending) {
+    if (targetIndex !== null && targetIndex !== restoreStepExpectedIndex) {
+      // A traversal the app did not queue ran before the restore step: the queued step runs from
+      // this entry, so its landing moves with it and no second step is queued meanwhile.
+      restoreStepExpectedIndex = targetIndex + restoreStepDelta;
+      return false;
+    }
+    if (targetIndex !== null) restoreGoPending = false;
+  }
   if (originIndex === null || targetIndex === null) {
     // The restore cannot compute a way back from this entry: adopt the entry the browser shows
     // instead, so nothing waits for a restore that cannot arrive.

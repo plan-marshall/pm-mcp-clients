@@ -829,7 +829,7 @@ describe('a step of the browser over a changed form', () => {
     expect(adopt).toHaveBeenCalledOnce();
   });
 
-  it('keeps the latest destination while a further traversal arrives during the restore', async () => {
+  it('serializes a double Back that reaches the browser after the restore step was queued', async () => {
     writeAddress({ route: 'overview' }, 'replace');
     writeAddress({ route: 'start' }, 'push');
     writeAddress({ route: 'settings' }, 'push');
@@ -838,13 +838,15 @@ describe('a step of the browser over a changed form', () => {
     render(UnsavedChangesGuard, { props: { dirty: true } });
 
     expect(passesBrowserStep(popTo(1), adopt)).toBe(false);
-    expect(passesBrowserStep(popTo(0), adopt)).toBe(false);
     await vi.waitFor(() => expect(go).toHaveBeenCalledTimes(1));
-    expect(go).toHaveBeenLastCalledWith(2);
-    // A further traversal reaches entry 1 during the restore: the next step goes from there to
-    // the origin at 2, and the destination stays the entry at 0 the earlier press led to.
+    expect(go).toHaveBeenLastCalledWith(1);
+    // The second Back reaches entry 0 before the queued restore step ran: no second step is
+    // queued, and the queued step's landing moves with the entry the browser is on.
+    expect(passesBrowserStep(popTo(0), adopt)).toBe(false);
+    expect(go).toHaveBeenCalledTimes(1);
     expect(passesBrowserStep(popTo(1), adopt)).toBe(false);
-    await vi.waitFor(() => expect(go).toHaveBeenLastCalledWith(1));
+    await vi.waitFor(() => expect(go).toHaveBeenCalledTimes(2));
+    expect(go).toHaveBeenLastCalledWith(1);
     expect(passesBrowserStep(popTo(2), adopt)).toBe(false);
     expect(adopt).not.toHaveBeenCalled();
 
