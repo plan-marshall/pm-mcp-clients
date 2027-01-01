@@ -10,8 +10,11 @@
 package de.planmarshall.mock.runtime;
 
 import java.io.IOException;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
-import java.util.Arrays;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -44,6 +47,11 @@ import de.planmarshall.mock.scenario.Scenario;
  * The process-designer state of the mock runtime (UC-PLN-3): the installed workflow units in the
  * machine and project scopes, the catalogues of building blocks, and the validation, placing, and
  * removing the runtime serves. Seeded from the {@code designer} fixtures of the active scenario.
+ * <p>
+ * The frontmatter is read in the grammar of core's {@code UnitFrontmatterReader}
+ * ({@code pm-workflow/doc/developer/workflow-dsl.adoc} § Unit Frontmatter): a closed set of keys
+ * at column 1 between two lines {@code ---}, the first of which is the first line of the unit.
+ * Every refusal is a finding at its line and column, with the rule {@code FRONTMATTER}.
  */
 final class DesignerRegistry {
 
@@ -74,8 +82,37 @@ final class DesignerRegistry {
     private static final String PREFIX_STATE = "state ";
     private static final String PREFIX_CALL = "call ";
     private static final String FRONTMATTER_FENCE = "---";
+    private static final String RULE_FRONTMATTER = "FRONTMATTER";
+    private static final String RULE_HEADER = "Rule 1";
+    private static final String RULE_GOTO = "Rule 6";
+    private static final String RULE_AUTHOR = "frontmatter.author";
+    private static final String STEPPED_OUT = "stepped_out";
+    private static final String INDICATORS = "-?:,[]{}#&*!|>'\"%@`";
     private static final Pattern HEADER =
             Pattern.compile("^workflow\\s+\\S+\\s+version\\s+\\S+\\s+format\\s+\\S+$");
+    private static final Pattern IDENTIFIER = Pattern.compile("[a-z][a-z0-9_-]{0,31}");
+    private static final Pattern PARAM_NAME = Pattern.compile("[a-z][a-z0-9_]{0,31}");
+    private static final Pattern ICON_ID = Pattern.compile("[a-z][a-z0-9._-]{0,63}");
+    private static final Pattern RELEASE_VERSION = Pattern.compile("\\d+\\.\\d+\\.\\d+(-[A-Za-z0-9.-]+)?");
+    private static final Pattern DATE = Pattern.compile("\\d{4}-\\d{2}-\\d{2}");
+    private static final Set<String> UNIT_TYPES =
+            Set.of("workflow", "recipe", "subworkflow", "system", "task", "instance");
+    private static final Set<String> KEYS = Set.of(
+            "name", "description", "type", "icon", "entry", "entry_description", "exit",
+            "exit_description", "reads_config", "reads_fact", "input", "input_type", "input_default",
+            "input_fallback", "input_description", "slot", "slot_type", "slot_description",
+            "modification_date", "version", "author", "signature");
+    private static final Set<String> SINGLE_KEYS = Set.of(
+            "name", "description", "type", "icon", "modification_date", "version", "author",
+            "signature");
+    private static final List<String> REQUIRED_KEYS = List.of(
+            "name", "description", "type", "icon", "modification_date", "version", "author");
+    private static final Set<String> INPUT_KEYS =
+            Set.of("input_type", "input_default", "input_fallback", "input_description");
+    private static final Set<String> SLOT_KEYS = Set.of("slot_type", "slot_description");
+    private static final int MAX_READS = 32;
+    private static final int MAX_INPUTS = 16;
+    private static final int MAX_FRONTMATTER_LINES = 200;
     private static final List<String> STAGE_NAMES =
             List.of(WorkflowFinding.STAGE_PARSE, WorkflowFinding.STAGE_RULES,
                     WorkflowFinding.STAGE_INVARIANTS, WorkflowFinding.STAGE_COMPOSITION);
@@ -353,31 +390,39 @@ final class DesignerRegistry {
     }
 
     /**
-     * Validates a workflow unit exactly as the runtime would load it.
+     * Validates a workflow unit as core's parser does: the frontmatter is read first, in core's
+     * closed grammar, then the header below it and the static rules.
      *
      * @param request the validation request
      * @return the validation result
      */
     synchronized WorkflowValidationResult validate(WorkflowValidationRequest request) {
-        var lines = strippedLines(request.text());
-        var headerIndex = firstNonBlank(lines);
-        var header = lines.get(headerIndex);
+        var lines = rawLines(request.text());
+        var read = readFrontmatter(lines);
+        if (read instanceof FrontmatterRefused refused) {
+            return rejected(WorkflowFinding.STAGE_PARSE, List.of(new WorkflowFinding(
+                    WorkflowFinding.STAGE_PARSE, RULE_FRONTMATTER, refused.line, refused.column,
+                    WorkflowFinding.SEVERITY_ERROR, refused.message, request.project())), null);
+        }
+        var frontmatter = ((FrontmatterRead) read).data;
+        var headerLine = ((FrontmatterRead) read).bodyLine;
+        var header = headerLine < lines.size() ? lines.get(headerLine) : "";
         if (!HEADER.matcher(header).matches()) {
             return rejected(WorkflowFinding.STAGE_PARSE, List.of(new WorkflowFinding(
-                    WorkflowFinding.STAGE_PARSE, "Rule 1", headerIndex + 1, 1,
+                    WorkflowFinding.STAGE_PARSE, RULE_HEADER, headerLine + 1, 1,
                     WorkflowFinding.SEVERITY_ERROR,
                     "the first line must be: workflow <name> version <n> format <n>",
                     request.project())), null);
         }
 
         var name = nameFrom(header);
-        var structure = parseStructure(request.text());
+        var structure = parseStructure(frontmatter, lines, headerLine);
 
-        var ruleFindings = staticRules(request.text(), request.project());
+        var ruleFindings = staticRules(frontmatter, lines, headerLine, request.project());
         if (!ruleFindings.isEmpty()) {
             return rejected(WorkflowFinding.STAGE_RULES, ruleFindings, structure);
         }
-        var invariantFindings = compiledInvariants(name, request.text(), request.project());
+        var invariantFindings = compiledInvariants(name, lines, headerLine, request.project());
         if (!invariantFindings.isEmpty()) {
             return rejected(WorkflowFinding.STAGE_INVARIANTS, invariantFindings, structure);
         }
@@ -394,13 +439,9 @@ final class DesignerRegistry {
                 structure, null);
     }
 
-    private static int firstNonBlank(List<String> lines) {
-        return IntStream.range(0, lines.size()).filter(index -> !lines.get(index).isEmpty())
-                .findFirst().orElse(0);
-    }
-
     /**
-     * Places a unit at the machine level or in a project.
+     * Places a unit at the machine level or in a project. Only the level of the target is replaced:
+     * the levels below stay, so removing the placed copy puts the next level in force again.
      *
      * @param name    the unit's id
      * @param target  {@code machine} or the project's id
@@ -412,12 +453,21 @@ final class DesignerRegistry {
     synchronized UnitPlacingResult place(String name, String target, String text, @Nullable String author,
             @Nullable String release) {
         var isMachine = MACHINE.equals(target);
-        var existing = findUnit(target, name);
-        var group = existing != null ? existing.group() : WorkflowUnit.GROUP_PROJECT_OWNED;
         var level = isMachine ? WorkflowUnit.LEVEL_MACHINE : WorkflowUnit.LEVEL_PROJECT;
-        var unit = new WorkflowUnit(name, group, level, parseFrontmatter(text),
-                List.of(new WorkflowUnit.UnitLevel(level, text, 1, "sha256:placed-" + name)));
         var list = isMachine ? machineUnits : projectUnits.computeIfAbsent(target, _ -> new ArrayList<>());
+        var existing = findIn(list, name);
+        var group = existing != null ? existing.group() : WorkflowUnit.GROUP_PROJECT_OWNED;
+        var revision = existing != null
+                ? existing.levels().stream().filter(entry -> entry.level().equals(level))
+                        .mapToInt(WorkflowUnit.UnitLevel::revision).max().orElse(0) + 1
+                : 1;
+        var placedLevel = new WorkflowUnit.UnitLevel(level, text, revision, "sha256:placed-" + name);
+        var levels = new ArrayList<WorkflowUnit.UnitLevel>();
+        levels.add(placedLevel);
+        if (existing != null) {
+            existing.levels().stream().filter(entry -> !entry.level().equals(level)).forEach(levels::add);
+        }
+        var unit = new WorkflowUnit(name, group, level, frontmatterOf(text), levels);
         replaceOrAdd(list, unit);
         bump(target);
         var steps = isMachine
@@ -429,7 +479,8 @@ final class DesignerRegistry {
     }
 
     /**
-     * Removes a unit from the machine level or from a project.
+     * Removes the copy of one level only. Where a level below still has the unit, that level stands
+     * in force; where none is left, the unit leaves the list.
      *
      * @param name   the unit's id
      * @param target {@code machine} or the project's id
@@ -437,9 +488,24 @@ final class DesignerRegistry {
      */
     synchronized UnitPlacingResult remove(String name, String target) {
         var isMachine = MACHINE.equals(target);
+        var level = isMachine ? WorkflowUnit.LEVEL_MACHINE : WorkflowUnit.LEVEL_PROJECT;
         var list = isMachine ? machineUnits : projectUnits.get(target);
         if (list != null) {
-            list.removeIf(unit -> unit.name().equals(name));
+            var existing = findIn(list, name);
+            if (existing != null) {
+                var remaining = existing.levels().stream()
+                        .filter(entry -> !entry.level().equals(level)).toList();
+                if (remaining.isEmpty()) {
+                    list.remove(existing);
+                } else {
+                    var inForce = firstInForce(remaining);
+                    var text = remaining.stream().filter(entry -> entry.level().equals(inForce))
+                            .map(WorkflowUnit.UnitLevel::text).findFirst().orElse("");
+                    var replacement = new WorkflowUnit(name, existing.group(), inForce,
+                            frontmatterOf(text), remaining);
+                    list.set(list.indexOf(existing), replacement);
+                }
+            }
         }
         bump(target);
         var steps = isMachine
@@ -450,6 +516,17 @@ final class DesignerRegistry {
                 null, null, null, null);
     }
 
+    /** @return the level in force of the levels that remain: project, then machine, then default */
+    private static String firstInForce(List<WorkflowUnit.UnitLevel> levels) {
+        for (var level : List.of(WorkflowUnit.LEVEL_PROJECT, WorkflowUnit.LEVEL_MACHINE,
+                WorkflowUnit.LEVEL_DEFAULT)) {
+            if (levels.stream().anyMatch(entry -> entry.level().equals(level))) {
+                return level;
+            }
+        }
+        return WorkflowUnit.LEVEL_DEFAULT;
+    }
+
     /**
      * Moves a scope to its next revision, counting from the revision {@link #digest} names for a
      * scope that has none recorded yet, so every placing and removal changes the digest.
@@ -458,8 +535,12 @@ final class DesignerRegistry {
         revisions.put(scope, revisions.getOrDefault(scope, 1) + 1);
     }
 
+    private static @Nullable WorkflowUnit findIn(List<WorkflowUnit> list, String name) {
+        return list.stream().filter(unit -> unit.name().equals(name)).findFirst().orElse(null);
+    }
+
     private static void replaceOrAdd(List<WorkflowUnit> list, WorkflowUnit unit) {
-        for (int i = 0; i < list.size(); i++) {
+        for (var i = 0; i < list.size(); i++) {
             if (list.get(i).name().equals(unit.name())) {
                 list.set(i, unit);
                 return;
@@ -499,65 +580,52 @@ final class DesignerRegistry {
         return header.split("\\s+")[1];
     }
 
-    private static List<WorkflowFinding> staticRules(String text, @Nullable String project) {
-        var lines = strippedLines(text);
+    private static List<WorkflowFinding> staticRules(FrontmatterData frontmatter, List<String> lines,
+            int bodyLine, @Nullable String project) {
         var findings = new ArrayList<WorkflowFinding>();
-        if (lines.stream().noneMatch(FRONTMATTER_FENCE::equals)) {
-            findings.add(new WorkflowFinding(WorkflowFinding.STAGE_RULES, "frontmatter.missing", 1, 1,
-                    WorkflowFinding.SEVERITY_ERROR, "this unit has no frontmatter", project));
+        if (frontmatter.authorLine > 0 && frontmatter.author.toLowerCase().contains("plan-marshall")) {
+            findings.add(new WorkflowFinding(WorkflowFinding.STAGE_RULES, RULE_AUTHOR,
+                    frontmatter.authorLine, 1, WorkflowFinding.SEVERITY_ERROR,
+                    "the author is still plan-marshall; name yourself", project));
         }
-        findings.addAll(ruleFindings(lines, project));
-        return findings;
-    }
-
-    private static List<WorkflowFinding> ruleFindings(List<String> lines, @Nullable String project) {
-        return IntStream.range(0, lines.size())
-                .mapToObj(index -> lineFindings(lines.get(index), index + 1, project))
-                .flatMap(List::stream)
-                .toList();
-    }
-
-    private static List<WorkflowFinding> lineFindings(String stripped, int line, @Nullable String project) {
-        var findings = new ArrayList<WorkflowFinding>();
-        if (stripped.startsWith("author:") && stripped.toLowerCase().contains("plan-marshall")) {
-            findings.add(new WorkflowFinding(WorkflowFinding.STAGE_RULES, "frontmatter.author", line, 1,
-                    WorkflowFinding.SEVERITY_ERROR, "the author is still plan-marshall; name yourself",
-                    project));
-        }
-        if ("goto".equals(stripped) || stripped.startsWith("goto ")) {
-            findings.add(new WorkflowFinding(WorkflowFinding.STAGE_RULES, "Rule 6", line, 1,
-                    WorkflowFinding.SEVERITY_ERROR, "'goto' is not a keyword of the language", project));
+        for (var index = bodyLine; index < lines.size(); index++) {
+            var stripped = lines.get(index).strip();
+            if ("goto".equals(stripped) || stripped.startsWith("goto ")) {
+                findings.add(new WorkflowFinding(WorkflowFinding.STAGE_RULES, RULE_GOTO, index + 1, 1,
+                        WorkflowFinding.SEVERITY_ERROR, "'goto' is not a keyword of the language", project));
+            }
         }
         return findings;
     }
 
-    private static List<WorkflowFinding> compiledInvariants(String name, String text, @Nullable String project) {
-        if ("phase-6-finalize".equals(name) && !text.contains("finalize.archive-plan")) {
+    private static List<WorkflowFinding> compiledInvariants(String name, List<String> lines, int bodyLine,
+            @Nullable String project) {
+        if ("phase-6-finalize".equals(name) && !String.join("\n", lines).contains("finalize.archive-plan")) {
             return List.of(new WorkflowFinding(WorkflowFinding.STAGE_INVARIANTS, "INV-FIN-1",
-                    lineOf(text, "state finalize.review"), 3, WorkflowFinding.SEVERITY_ERROR,
+                    lineOf(lines, "state finalize.review", bodyLine), 3, WorkflowFinding.SEVERITY_ERROR,
                     "a mandatory finalize step is missing", project));
         }
         return List.of();
     }
 
-    private static int lineOf(String text, String needle) {
-        var lines = strippedLines(text);
-        return IntStream.range(0, lines.size()).filter(index -> lines.get(index).contains(needle))
-                .findFirst().orElse(0) + 1;
+    private static int lineOf(List<String> lines, String needle, int bodyLine) {
+        return IntStream.range(bodyLine, lines.size())
+                .filter(index -> lines.get(index).contains(needle))
+                .findFirst().orElse(bodyLine) + 1;
     }
 
-    private static WorkflowValidationResult.Structure parseStructure(String text) {
-        var frontmatter = parseFrontmatterBlock(text);
-        var lines = strippedLines(text);
-        var stateIndices = IntStream.range(0, lines.size())
-                .filter(index -> lines.get(index).startsWith(PREFIX_STATE))
+    private static WorkflowValidationResult.Structure parseStructure(FrontmatterData frontmatter,
+            List<String> lines, int bodyLine) {
+        var stripped = lines.subList(bodyLine, lines.size()).stream().map(String::strip).toList();
+        var stateIndices = IntStream.range(0, stripped.size())
+                .filter(index -> stripped.get(index).startsWith(PREFIX_STATE))
                 .boxed()
                 .toList();
         var states = IntStream.range(0, stateIndices.size())
-                .mapToObj(ordinal -> structureState(lines, stateIndices, ordinal))
+                .mapToObj(ordinal -> structureState(stripped, stateIndices, ordinal))
                 .toList();
-        return new WorkflowValidationResult.Structure(frontmatter.displayName(), frontmatter.entries(),
-                frontmatter.exits(), states);
+        return new WorkflowValidationResult.Structure(frontmatter.name, frontmatter.entries,
+                frontmatter.exits, states);
     }
 
     private static WorkflowValidationResult.StructureState structureState(List<String> lines,
@@ -572,56 +640,15 @@ final class DesignerRegistry {
         return new WorkflowValidationResult.StructureState(id, "state", outcomes, calls);
     }
 
-    private static WorkflowUnit.@Nullable Frontmatter parseFrontmatter(String text) {
-        var frontmatter = parseFrontmatterBlock(text);
-        if (!frontmatter.present()) {
-            return null;
+    /** @param text a placed unit's text @return the frontmatter the list serves, or null */
+    private static WorkflowUnit.@Nullable Frontmatter frontmatterOf(String text) {
+        var read = readFrontmatter(rawLines(text));
+        if (read instanceof FrontmatterRead present) {
+            var data = present.data;
+            return new WorkflowUnit.Frontmatter(data.name, data.description, data.type, data.icon,
+                    data.entries, data.exits, data.author, data.version, !data.signature.isEmpty());
         }
-        return new WorkflowUnit.Frontmatter(frontmatter.displayName(), frontmatter.description(),
-                frontmatter.type(), frontmatter.icon(), frontmatter.entries(), frontmatter.exits(),
-                frontmatter.author(), frontmatter.release(), false);
-    }
-
-    private static FrontmatterBlock parseFrontmatterBlock(String text) {
-        var lines = strippedLines(text);
-        var open = lines.indexOf(FRONTMATTER_FENCE);
-        if (open < 0) {
-            return FrontmatterBlock.ABSENT;
-        }
-        var close = lines.subList(open + 1, lines.size()).indexOf(FRONTMATTER_FENCE);
-        var block = lines.subList(open + 1, close < 0 ? lines.size() : open + 1 + close);
-        return new FrontmatterBlock(true,
-                firstValue(block, "name:"),
-                firstValue(block, "description:"),
-                firstValue(block, "type:"),
-                firstValue(block, "icon:"),
-                firstValue(block, "author:"),
-                firstValue(block, "release:"),
-                keywordValues(block, KEYWORD_ENTRY),
-                keywordValues(block, KEYWORD_EXIT));
-    }
-
-    private static String firstValue(List<String> block, String prefix) {
-        return block.stream().filter(line -> line.startsWith(prefix)).map(DesignerRegistry::valueOf)
-                .findFirst().orElse("");
-    }
-
-    private static List<String> keywordValues(List<String> block, String keyword) {
-        return block.stream().filter(line -> line.startsWith(keyword))
-                .map(DesignerRegistry::entryExitValue).toList();
-    }
-
-    /**
-     * @param line a frontmatter line {@link #firstValue} selected by its {@code key:} prefix
-     * @return the value after the colon
-     */
-    private static String valueOf(String line) {
-        return line.substring(line.indexOf(':') + 1).strip();
-    }
-
-    private static String entryExitValue(String line) {
-        var parts = line.split("\\s+", 2);
-        return parts.length > 1 ? parts[1].strip() : "";
+        return null;
     }
 
     private static ProcessTree compose(@Nullable String project) {
@@ -636,8 +663,17 @@ final class DesignerRegistry {
                 null, null, 0L, null, null);
     }
 
+    /**
+     * @param text the unit's text @return its lines, each without the carriage return of CRLF
+     */
+    private static List<String> rawLines(String text) {
+        return java.util.Arrays.stream(text.split("\n", -1))
+                .map(line -> line.endsWith("\r") ? line.substring(0, line.length() - 1) : line)
+                .toList();
+    }
+
     private static List<String> strippedLines(String text) {
-        return Arrays.stream(text.split("\n", -1)).map(String::strip).toList();
+        return rawLines(text).stream().map(String::strip).toList();
     }
 
     private static WorkflowUnit toUnit(Map<String, Object> map) {
@@ -668,18 +704,537 @@ final class DesignerRegistry {
         return list.stream().map(JsonTree::asObject).filter(Objects::nonNull).toList();
     }
 
-    private record FrontmatterBlock(
-    boolean present,
-    String displayName,
-    String description,
-    String type,
-    String icon,
-    String author,
-    String release,
-    List<String> entries,
-    List<String> exits) {
+    // --- The frontmatter reader, in core's grammar (UnitFrontmatterReader) ---------------
 
-        static final FrontmatterBlock ABSENT =
-                new FrontmatterBlock(false, "", "", "", "", "", "", List.of(), List.of());
+    /** The outcome of reading a unit's frontmatter: the fields, or the first refusal. */
+    private sealed interface FrontmatterOutcome permits FrontmatterRead, FrontmatterRefused {
     }
+
+    private record FrontmatterRead(FrontmatterData data, int bodyLine) implements FrontmatterOutcome {
+    }
+
+    private record FrontmatterRefused(int line, int column, String message) implements FrontmatterOutcome {
+    }
+
+    private static final class FrontmatterData {
+        private String name = "";
+        private String description = "";
+        private String type = "";
+        private String icon = "";
+        private List<String> entries = new ArrayList<>();
+        private List<String> exits = new ArrayList<>();
+        private String author = "";
+        private String version = "";
+        private String signature = "";
+        private int authorLine = 0;
+    }
+
+    /**
+     * Reads the frontmatter from the head of the lines and returns the fields with the index of the
+     * first body line, or the first refusal, at its 1-based line and column.
+     */
+    private static FrontmatterOutcome readFrontmatter(List<String> lines) {
+        var state = new Reader(lines);
+        try {
+            var data = state.read();
+            return new FrontmatterRead(data, state.bodyLine);
+        } catch (Refusal refusal) {
+            return new FrontmatterRefused(refusal.line, refusal.column, refusal.getMessage());
+        }
+    }
+
+    /** The first refusal of the frontmatter reader, carried out of it. */
+    private static final class Refusal extends RuntimeException {
+        private static final long serialVersionUID = 1L;
+        private final int line;
+        private final int column;
+
+        private Refusal(int line, int column, String message) {
+            super(message, null, false, false);
+            this.line = line;
+            this.column = column;
+        }
+    }
+
+    private static final class Reader {
+        private final List<String> lines;
+        private final FrontmatterData data = new FrontmatterData();
+        private final Set<String> seenSingles = new HashSet<>();
+        private final Set<String> entryNames = new HashSet<>();
+        private final Set<String> exitNames = new HashSet<>();
+        private final Set<String> inputNames = new HashSet<>();
+        private final Set<String> slotNames = new HashSet<>();
+        private final Set<String> readsConfig = new HashSet<>();
+        private final Set<String> readsFact = new HashSet<>();
+        private int inputs;
+        private int slots;
+        private String previousKey = "";
+        private boolean inputOpen;
+        private boolean inputTypeSeen;
+        private boolean slotOpen;
+        private boolean slotTypeSeen;
+        private String lastElement = "";
+        private boolean lastDescribed;
+        private int bodyLine;
+
+        private Reader(List<String> lines) {
+            this.lines = lines;
+        }
+
+        private FrontmatterData read() {
+            if (lines.isEmpty() || !FRONTMATTER_FENCE.equals(lines.get(0))) {
+                throw new Refusal(1, 1, "the unit does not open with its frontmatter, a line '---'");
+            }
+            var close = -1;
+            for (var i = 1; i < lines.size(); i++) {
+                if (FRONTMATTER_FENCE.equals(lines.get(i))) {
+                    close = i;
+                    break;
+                }
+            }
+            if (close < 0) {
+                throw new Refusal(lines.size(), 1, "the frontmatter is not closed by a line '---'");
+            }
+            if (close + 1 > MAX_FRONTMATTER_LINES) {
+                throw new Refusal(MAX_FRONTMATTER_LINES + 1, 1,
+                        "the frontmatter holds more than %d lines".formatted(MAX_FRONTMATTER_LINES));
+            }
+            for (var i = 1; i < close; i++) {
+                line(lines.get(i), i + 1);
+            }
+            closeInput(close + 1);
+            closeSlot(close + 1);
+            for (var key : REQUIRED_KEYS) {
+                if (!seenSingles.contains(key)) {
+                    throw new Refusal(close + 1, 1, "the frontmatter lacks the key '%s'".formatted(key));
+                }
+            }
+            bodyLine = close + 1;
+            return data;
+        }
+
+        private void line(String text, int number) {
+            rejectForbiddenCharacters(text, number);
+            if (text.isEmpty()) {
+                throw new Refusal(number, 1, "a blank line in the frontmatter");
+            }
+            if (text.charAt(0) == ' ') {
+                throw new Refusal(number, 1, "an indented line in the frontmatter");
+            }
+            if (text.startsWith("<<")) {
+                throw new Refusal(number, 1, "a merge key in the frontmatter");
+            }
+            rejectIndicator(text, number, 1);
+            var colon = text.indexOf(':');
+            if (colon < 0) {
+                throw new Refusal(number, 1, "a line of the frontmatter that is not 'key: value'");
+            }
+            var key = text.substring(0, colon);
+            if (!KEYS.contains(key)) {
+                throw new Refusal(number, 1, "the unknown key '%s' in the frontmatter".formatted(key));
+            }
+            var rest = text.substring(colon + 1);
+            String value;
+            int column;
+            if (rest.isEmpty()) {
+                value = "";
+                column = colon + 2;
+            } else if (rest.charAt(0) != ' ') {
+                throw new Refusal(number, colon + 2,
+                        "the key '%s' is not followed by ': '".formatted(key));
+            } else {
+                column = colon + 3;
+                value = value(rest.substring(1), number, column);
+            }
+            field(key, value, number, column);
+            previousKey = key;
+        }
+
+        private void field(String key, String value, int number, int column) {
+            if ("input".equals(key)) {
+                closeInput(number);
+                openInput(value, number, column);
+                return;
+            }
+            if (INPUT_KEYS.contains(key)) {
+                inputField(key, value, number, column);
+                return;
+            }
+            if ("slot".equals(key)) {
+                closeSlot(number);
+                closeInput(number);
+                openSlot(value, number, column);
+                return;
+            }
+            if (SLOT_KEYS.contains(key)) {
+                slotField(key, value, number, column);
+                return;
+            }
+            closeSlot(number);
+            closeInput(number);
+            if (SINGLE_KEYS.contains(key) && !seenSingles.add(key)) {
+                if (REQUIRED_KEYS.contains(key) || "signature".equals(key)) {
+                    throw new Refusal(number, 1, "the key '%s' is repeated in the frontmatter".formatted(key));
+                }
+            }
+            switch (key) {
+                case "name" -> {
+                    checkLength(key, value, 3, 100, number, column);
+                    data.name = value;
+                }
+                case "description" -> {
+                    checkLength(key, value, 1, 1000, number, column);
+                    data.description = value;
+                }
+                case "type" -> {
+                    if (!UNIT_TYPES.contains(value)) {
+                        throw new Refusal(number, column,
+                                "the type '%s' is none of %s".formatted(value, String.join(", ",
+                                        List.of("workflow", "recipe", "subworkflow", "system", "task",
+                                                "instance"))));
+                    }
+                    data.type = value;
+                }
+                case "icon" -> {
+                    if (!ICON_ID.matcher(value).matches() || value.contains("..")) {
+                        throw new Refusal(number, column, "the icon '%s' is no icon id such as phase.init"
+                                .formatted(value));
+                    }
+                    data.icon = value;
+                }
+                case KEYWORD_ENTRY -> {
+                    checkElement("entry", value, entryNames, number, column);
+                    data.entries.add(value);
+                    lastElement = KEYWORD_ENTRY;
+                    lastDescribed = false;
+                }
+                case KEYWORD_EXIT -> {
+                    if (STEPPED_OUT.equals(value)) {
+                        throw new Refusal(number, column,
+                                "'stepped_out' is the implicit control exit and is never declared");
+                    }
+                    checkElement("exit", value, exitNames, number, column);
+                    data.exits.add(value);
+                    lastElement = KEYWORD_EXIT;
+                    lastDescribed = false;
+                }
+                case "entry_description" -> describe(KEYWORD_ENTRY, value, number, column);
+                case "exit_description" -> describe(KEYWORD_EXIT, value, number, column);
+                case "reads_config" -> {
+                    checkConfigKey(value, number, column);
+                    if (readsConfig.size() >= MAX_READS || !readsConfig.add(value)) {
+                        throw new Refusal(number, column,
+                                "the reads_config value '%s' is declared twice or past the bound".formatted(value));
+                    }
+                }
+                case "reads_fact" -> {
+                    if (!IDENTIFIER.matcher(value).matches()) {
+                        throw new Refusal(number, column,
+                                "the fact kind '%s' is no identifier of at most 32 characters".formatted(value));
+                    }
+                    if (readsFact.size() >= MAX_READS || !readsFact.add(value)) {
+                        throw new Refusal(number, column,
+                                "the reads_fact value '%s' is declared twice or past the bound".formatted(value));
+                    }
+                }
+                case "modification_date" -> {
+                    checkDate(value, number, column);
+                }
+                case "version" -> {
+                    if (value.length() > 64 || !RELEASE_VERSION.matcher(value).matches()) {
+                        throw new Refusal(number, column,
+                                "the version '%s' is no release version such as 1.0.0".formatted(value));
+                    }
+                    data.version = value;
+                }
+                case "author" -> {
+                    checkLength(key, value, 1, 100, number, column);
+                    data.author = value;
+                    data.authorLine = number;
+                }
+                case "signature" -> data.signature = value;
+                default -> {
+                    // every admitted key is handled above
+                }
+            }
+        }
+
+        private void checkElement(String kind, String value, Set<String> names, int number, int column) {
+            if (!IDENTIFIER.matcher(value).matches()) {
+                throw new Refusal(number, column,
+                        "the %s '%s' is no identifier of at most 32 characters".formatted(kind, value));
+            }
+            if (!names.add(value)) {
+                throw new Refusal(number, column, "the %s '%s' is declared twice".formatted(kind, value));
+            }
+        }
+
+        private void describe(String elementKey, String value, int number, int column) {
+            var descriptionKey = elementKey + "_description";
+            if (!elementKey.equals(previousKey) || !lastElement.equals(elementKey)) {
+                throw new Refusal(number, 1,
+                        "the %s does not stand directly below its %s line".formatted(descriptionKey,
+                                elementKey));
+            }
+            if (lastDescribed) {
+                throw new Refusal(number, 1, "a second description of the %s".formatted(elementKey));
+            }
+            checkLength(descriptionKey, value, 1, 500, number, column);
+            lastDescribed = true;
+        }
+
+        private void checkConfigKey(String value, int number, int column) {
+            for (var segment : value.split("\\.", -1)) {
+                if (!IDENTIFIER.matcher(segment).matches()) {
+                    throw new Refusal(number, column,
+                            "the configuration key '%s' is no dotted key of identifier segments"
+                                    .formatted(value));
+                }
+            }
+        }
+
+        private void checkDate(String value, int number, int column) {
+            var invalid = "the modification_date '%s' is no valid calendar date YYYY-MM-DD".formatted(value);
+            if (!DATE.matcher(value).matches()) {
+                throw new Refusal(number, column, invalid);
+            }
+            LocalDate date;
+            try {
+                date = LocalDate.parse(value);
+            } catch (DateTimeParseException _) {
+                throw new Refusal(number, column, invalid);
+            }
+            if (date.isAfter(LocalDate.now(ZoneOffset.UTC))) {
+                throw new Refusal(number, column,
+                        "the modification_date '%s' lies after the day of the validation".formatted(value));
+            }
+        }
+
+        private void checkLength(String key, String value, int min, int max, int number, int column) {
+            var length = value.codePointCount(0, value.length());
+            if (length < min || length > max) {
+                throw new Refusal(number, column, "the %s has %d characters, not %d to %d".formatted(key,
+                        length, min, max));
+            }
+        }
+
+        private void openInput(String value, int number, int column) {
+            if (inputs >= MAX_INPUTS) {
+                throw new Refusal(number, column,
+                        "the frontmatter declares more than %d inputs".formatted(MAX_INPUTS));
+            }
+            if (!PARAM_NAME.matcher(value).matches()) {
+                throw new Refusal(number, column,
+                        "the input '%s' is no name of lowercase letters, digits and underscores, at most 32"
+                                .formatted(value));
+            }
+            if (slotNames.contains(value)) {
+                throw new Refusal(number, column,
+                        "the input '%s' is the name of a slot of this unit".formatted(value));
+            }
+            if (!inputNames.add(value)) {
+                throw new Refusal(number, column, "the input '%s' is declared twice".formatted(value));
+            }
+            inputOpen = true;
+            inputTypeSeen = false;
+        }
+
+        private void inputField(String key, String value, int number, int column) {
+            if (!inputOpen) {
+                throw new Refusal(number, 1, "the %s does not stand below an 'input' line".formatted(key));
+            }
+            switch (key) {
+                case "input_type" -> {
+                    if (!"input".equals(previousKey)) {
+                        throw new Refusal(number, 1,
+                                "the input_type stands out of the order of its input; it follows 'input'");
+                    }
+                    if (!INPUT_TYPE.matcher(value).matches()) {
+                        throw new Refusal(number, column,
+                                "the input_type '%s' is no input type".formatted(value));
+                    }
+                    inputTypeSeen = true;
+                }
+                case "input_default" -> {
+                    if (!"input_type".equals(previousKey)) {
+                        throw new Refusal(number, 1,
+                                "the input_default stands out of the order of its input; it follows 'input_type'");
+                    }
+                    if (value.isEmpty()) {
+                        throw new Refusal(number, column, "the input_default is empty");
+                    }
+                }
+                case "input_fallback" -> {
+                    if (!"input_type".equals(previousKey) && !"input_default".equals(previousKey)) {
+                        throw new Refusal(number, 1,
+                                "the input_fallback stands out of the order of its input; it follows 'input_type'");
+                    }
+                    checkConfigKey(value, number, column);
+                }
+                default -> {
+                    if (!"input_type".equals(previousKey) && !"input_default".equals(previousKey)
+                            && !"input_fallback".equals(previousKey)) {
+                        throw new Refusal(number, 1,
+                                "the input_description stands out of the order of its input; it follows 'input_type'");
+                    }
+                    checkLength(key, value, 1, 500, number, column);
+                }
+            }
+        }
+
+        private void closeInput(int number) {
+            if (!inputOpen) {
+                return;
+            }
+            if (!inputTypeSeen) {
+                throw new Refusal(number, 1, "an input lacks its input_type");
+            }
+            inputs++;
+            inputOpen = false;
+        }
+
+        private void openSlot(String value, int number, int column) {
+            if (slots >= MAX_INPUTS) {
+                throw new Refusal(number, column,
+                        "the frontmatter declares more than %d slots".formatted(MAX_INPUTS));
+            }
+            if (!PARAM_NAME.matcher(value).matches()) {
+                throw new Refusal(number, column,
+                        "the slot '%s' is no name of lowercase letters, digits and underscores, at most 32"
+                                .formatted(value));
+            }
+            if (inputNames.contains(value)) {
+                throw new Refusal(number, column,
+                        "the slot '%s' is the name of an input of this unit".formatted(value));
+            }
+            if (!slotNames.add(value)) {
+                throw new Refusal(number, column, "the slot '%s' is declared twice".formatted(value));
+            }
+            slotOpen = true;
+            slotTypeSeen = false;
+        }
+
+        private void slotField(String key, String value, int number, int column) {
+            if (!slotOpen) {
+                throw new Refusal(number, 1, "the %s does not stand below a 'slot' line".formatted(key));
+            }
+            if ("slot_type".equals(key)) {
+                if (!"slot".equals(previousKey)) {
+                    throw new Refusal(number, 1,
+                            "the slot_type stands out of the order of its slot; it follows 'slot'");
+                }
+                if (!INPUT_TYPE.matcher(value).matches() || value.endsWith("?")) {
+                    throw new Refusal(number, column, "the slot_type '%s' is no input type".formatted(value));
+                }
+                slotTypeSeen = true;
+            } else {
+                if (!"slot_type".equals(previousKey)) {
+                    throw new Refusal(number, 1,
+                            "the slot_description stands out of the order of its slot; it follows 'slot_type'");
+                }
+                checkLength(key, value, 1, 500, number, column);
+            }
+        }
+
+        private void closeSlot(int number) {
+            if (!slotOpen) {
+                return;
+            }
+            if (!slotTypeSeen) {
+                throw new Refusal(number, 1, "a slot lacks its slot_type");
+            }
+            slots++;
+            slotOpen = false;
+        }
+
+        private static String value(String raw, int number, int column) {
+            if (raw.isEmpty() || raw.charAt(0) == ' ') {
+                throw new Refusal(number, column - 1, "a blank after ': ' that starts no value");
+            }
+            if (raw.charAt(0) == '"') {
+                return quoted(raw, number, column);
+            }
+            rejectIndicator(raw, number, column);
+            if (raw.endsWith(" ")) {
+                throw new Refusal(number, column + raw.length() - 1, "a plain value with a trailing blank");
+            }
+            var comment = raw.indexOf(" #");
+            if (comment >= 0) {
+                throw new Refusal(number, column + comment + 1, "a comment in the frontmatter");
+            }
+            var mapping = raw.indexOf(": ");
+            if (mapping >= 0) {
+                throw new Refusal(number, column + mapping,
+                        "a plain value that contains ': '; write the value double-quoted");
+            }
+            return raw;
+        }
+
+        private static String quoted(String raw, int number, int column) {
+            var value = new StringBuilder();
+            var index = 1;
+            while (index < raw.length()) {
+                var character = raw.charAt(index);
+                if (character == '\\') {
+                    if (index + 1 < raw.length()
+                            && (raw.charAt(index + 1) == '"' || raw.charAt(index + 1) == '\\')) {
+                        value.append(raw.charAt(index + 1));
+                        index += 2;
+                        continue;
+                    }
+                    throw new Refusal(number, column + index,
+                            "a double-quoted value admits the escapes \\\" and \\\\ only");
+                }
+                if (character == '"') {
+                    if (index != raw.length() - 1) {
+                        throw new Refusal(number, column + index + 1,
+                                "content after the closing quote of the value");
+                    }
+                    return value.toString();
+                }
+                value.append(character);
+                index++;
+            }
+            throw new Refusal(number, column, "the double-quoted value is not closed");
+        }
+
+        private static void rejectIndicator(String text, int number, int column) {
+            var first = text.charAt(0);
+            var construct = switch (first) {
+                case '!' -> "a tag";
+                case '&' -> "an anchor";
+                case '*' -> "an alias";
+                case '{', '[' -> "a flow collection";
+                case '|', '>' -> "a block scalar";
+                case '#' -> "a comment";
+                default -> INDICATORS.indexOf(first) >= 0
+                        ? "the YAML indicator '%c', which opens neither a key nor a plain or double-quoted value"
+                                .formatted(first)
+                        : null;
+            };
+            if (construct != null) {
+                throw new Refusal(number, column, construct + " in the frontmatter");
+            }
+        }
+
+        private static void rejectForbiddenCharacters(String text, int number) {
+            for (var index = 0; index < text.length(); index++) {
+                var codePoint = text.codePointAt(index);
+                if (Character.isISOControl(codePoint)) {
+                    throw new Refusal(number, index + 1,
+                            "the control character U+%04X in the frontmatter".formatted(codePoint));
+                }
+                int type = Character.getType(codePoint);
+                if (type == Character.FORMAT || type == Character.LINE_SEPARATOR
+                        || type == Character.PARAGRAPH_SEPARATOR) {
+                    throw new Refusal(number, index + 1,
+                            "the format character U+%04X in the frontmatter".formatted(codePoint));
+                }
+            }
+        }
+    }
+
+    private static final Pattern INPUT_TYPE = Pattern.compile(
+            "(enum\\[[^\\]]*\\]|int(\\[\\d+\\.\\.\\d+\\])?|list<enum\\[[^\\]]*\\]>|text\\[\\d+\\.\\.\\d+\\]|"
+                    + "commit_message\\[\\d+\\.\\.\\d+\\]|path|list<path(\\[\\d+\\.\\.\\d+\\])?>)\\??");
 }

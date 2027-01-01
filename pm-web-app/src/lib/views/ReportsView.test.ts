@@ -434,6 +434,40 @@ describe('ReportsView component', () => {
     expect(apiClient.markAllReportsRead).toHaveBeenCalledWith(['rep-0142', 'rep-0139', 'rep-0131']);
   });
 
+  it('retries a failed mark-all with the ids of the press though the filter cleared and a report arrived', async () => {
+    const mark = vi
+      .spyOn(apiClient, 'markAllReportsRead')
+      .mockRejectedValueOnce(new ClientError('timeout'))
+      .mockResolvedValue({ marked_count: 1 });
+    vi.spyOn(apiClient, 'getReport').mockResolvedValue({
+      id: 'rep-0300',
+      from: { project: 'pm-mcp-clients', plan: 'relay-new' },
+      kind: 'plan.ended',
+      subject: 'Arrived meanwhile',
+      created_at: '2026-10-16T12:10:00Z',
+      created: 'today 12:10',
+    });
+    render(ReportsView);
+    await screen.findByText('Ended: merged (#214)');
+
+    await typeFilter('pm-mcp-core');
+    expect(screen.getByText('Onboarded')).toBeInTheDocument();
+    await fireEvent.click(screen.getByRole('button', { name: /Mark all shown read/i }));
+    await waitFor(() => expect(mark).toHaveBeenCalledWith(['rep-0131']));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+
+    // The filter is cleared and a report arrives while the failure stands: the retry still marks
+    // the set the press marked, not what is shown now.
+    await fireEvent.click(screen.getByTestId('filter-clear'));
+    expect(await screen.findByText('Ended: merged (#214)')).toBeInTheDocument();
+    eventHandler?.('report.sent', { report_id: 'rep-0300' });
+    expect(await screen.findByText('Arrived meanwhile')).toBeInTheDocument();
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(mark).toHaveBeenCalledTimes(2));
+    expect(mark).toHaveBeenNthCalledWith(2, ['rep-0131']);
+  });
+
   /**
    * @param index the 1-based position in the seven-unread fixture
    * @returns one unread report; the first is the one a deep link opens
@@ -3605,25 +3639,28 @@ describe('ReportsView component', () => {
     it.each([
       ['a detail that names no view', '/api/v1/runtime', 'has a detail this client cannot read.'],
       ['no detail', null, 'has no detail to open.'],
-    ])('leaves a report with %s unread when its address is opened, and says so', async (_which, detail, line) => {
-      const report = normaliseReportItem({ ...mockReports[0], detail });
-      const markRead = vi.spyOn(apiClient, 'markReportRead');
-      vi.spyOn(apiClient, 'getReports').mockResolvedValue({
-        items: [report],
-        unread_count: 1,
-        has_older: false,
-        older_count: 0,
-      });
-      window.history.replaceState(null, '', `/reports/${report.id}`);
-      runtimeStore.update((s) => ({ ...s, currentRoute: 'report', selectedReportId: report.id }));
+    ])(
+      'leaves a report with %s unread when its address is opened, and says so',
+      async (_which, detail, line) => {
+        const report = normaliseReportItem({ ...mockReports[0], detail });
+        const markRead = vi.spyOn(apiClient, 'markReportRead');
+        vi.spyOn(apiClient, 'getReports').mockResolvedValue({
+          items: [report],
+          unread_count: 1,
+          has_older: false,
+          older_count: 0,
+        });
+        window.history.replaceState(null, '', `/reports/${report.id}`);
+        runtimeStore.update((s) => ({ ...s, currentRoute: 'report', selectedReportId: report.id }));
 
-      render(ReportsView);
+        render(ReportsView);
 
-      expect(await screen.findByTestId('unresolvable-report-notice')).toHaveTextContent(line);
-      expect(markRead).not.toHaveBeenCalled();
-      expect(window.location.pathname).toBe('/reports');
-      expect(document.querySelectorAll('.report-card')).toHaveLength(1);
-    });
+        expect(await screen.findByTestId('unresolvable-report-notice')).toHaveTextContent(line);
+        expect(markRead).not.toHaveBeenCalled();
+        expect(window.location.pathname).toBe('/reports');
+        expect(document.querySelectorAll('.report-card')).toHaveLength(1);
+      },
+    );
 
     it('shows notice for an unresolvable report', async () => {
       window.history.replaceState(null, '', '/reports/rep-non-existent');
@@ -3699,7 +3736,9 @@ describe('ReportsView component', () => {
       render(ReportsView);
       await screen.findByText('ended: merged (#214)');
 
-      const ended = document.querySelector('[data-report-id="rep-0142"] .report-card__lead') as HTMLElement;
+      const ended = document.querySelector(
+        '[data-report-id="rep-0142"] .report-card__lead',
+      ) as HTMLElement;
       const name = within(ended).getByTestId('report-own-name');
       expect(name).toHaveTextContent('fix-relay');
       expect(
@@ -3707,7 +3746,9 @@ describe('ReportsView component', () => {
           Node.DOCUMENT_POSITION_FOLLOWING,
       ).toBeTruthy();
       expect(ended).toHaveTextContent('fix-relay ended: merged (#214)');
-      const epic = document.querySelector('[data-report-id="rep-0140"] .report-card__lead') as HTMLElement;
+      const epic = document.querySelector(
+        '[data-report-id="rep-0140"] .report-card__lead',
+      ) as HTMLElement;
       expect(epic).toHaveTextContent('relay-hardening ended: completed');
       // A subject that names its plan itself is not led by the name a second time.
       const started = document.querySelector('[data-report-id="rep-0141"]') as HTMLElement;
@@ -3770,7 +3811,9 @@ describe('ReportsView component', () => {
       render(ReportsView);
       await screen.findByText('Ended: merged (#214)');
 
-      const from = document.querySelector('[data-report-id="rep-0142"] .report-from') as HTMLElement;
+      const from = document.querySelector(
+        '[data-report-id="rep-0142"] .report-from',
+      ) as HTMLElement;
       // A link directly inside a paragraph takes the height of its line (Link, running text).
       expect(from.tagName).toBe('P');
       for (const link of within(from).getAllByRole('link')) {
@@ -3786,7 +3829,8 @@ describe('ReportsView component', () => {
       render(ReportsView);
       await screen.findByText('Ended: merged (#214)');
 
-      const title = screen.getByRole('heading', { level: 1, name: 'Reports' }).parentElement as HTMLElement;
+      const title = screen.getByRole('heading', { level: 1, name: 'Reports' })
+        .parentElement as HTMLElement;
       expect(title).toHaveClass('reports-header__title');
       expect(within(title).getByTestId('unread-count')).toHaveTextContent('3 unread reports');
       expect(title).toHaveTextContent('Reports · 3 unread reports');
@@ -3960,7 +4004,9 @@ describe('ReportsView component', () => {
 
       try {
         render(ReportsView);
-        const card = (await screen.findByText('Cleanup is due')).closest('.report-card') as HTMLElement;
+        const card = (await screen.findByText('Cleanup is due')).closest(
+          '.report-card',
+        ) as HTMLElement;
         await fireEvent.click(within(card).getByTestId('report-details'));
         await waitFor(() => expect(answerOf()).toBeDefined());
 
@@ -4002,7 +4048,10 @@ describe('ReportsView component', () => {
     });
     render(ReportsView);
     await waitFor(() =>
-      expect(document.querySelector('.report-card .kind-mark')).toHaveAttribute('data-kind', 'plan'),
+      expect(document.querySelector('.report-card .kind-mark')).toHaveAttribute(
+        'data-kind',
+        'plan',
+      ),
     );
   });
 
@@ -4017,7 +4066,9 @@ describe('ReportsView component', () => {
 
     /** @returns the ids of the rows, in the order the list shows them */
     const rows = (): (string | undefined)[] =>
-      [...document.querySelectorAll<HTMLElement>('.report-card')].map((row) => row.dataset.reportId);
+      [...document.querySelectorAll<HTMLElement>('.report-card')].map(
+        (row) => row.dataset.reportId,
+      );
     /** @returns the act in the list's head, which stays when the toast is gone */
     const headUndo = (): HTMLElement | null => screen.queryByTestId('reports-undo');
     /** @returns the toast, which is empty while none is shown */
@@ -4030,8 +4081,8 @@ describe('ReportsView component', () => {
 
     /** @param ids the reports the runtime holds as unread again */
     function unreadByRuntime(ids: string[]): void {
-      unread = [...unread, ...mockReports.filter((report) => ids.includes(report.id))].sort((a, b) =>
-        (b.created_at ?? '').localeCompare(a.created_at ?? ''),
+      unread = [...unread, ...mockReports.filter((report) => ids.includes(report.id))].sort(
+        (a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? ''),
       );
     }
 
@@ -4153,18 +4204,21 @@ describe('ReportsView component', () => {
       ['names none, and marked them all', { marked_count: 3 }, true],
       ['names none, and marked fewer', { marked_count: 2 }, false],
       ['marked none', { marked_count: 0, report_ids: [] }, false],
-    ])('offers the act only for reports it knows: the runtime %s', async (_what, answer, offered) => {
-      vi.spyOn(apiClient, 'markAllReportsRead').mockImplementation(async (ids) => {
-        readByRuntime(ids);
-        return answer;
-      });
-      render(ReportsView);
-      await screen.findByText('Ended: merged (#214)');
-      await fireEvent.click(screen.getByRole('button', { name: 'Mark all shown read' }));
+    ])(
+      'offers the act only for reports it knows: the runtime %s',
+      async (_what, answer, offered) => {
+        vi.spyOn(apiClient, 'markAllReportsRead').mockImplementation(async (ids) => {
+          readByRuntime(ids);
+          return answer;
+        });
+        render(ReportsView);
+        await screen.findByText('Ended: merged (#214)');
+        await fireEvent.click(screen.getByRole('button', { name: 'Mark all shown read' }));
 
-      await screen.findByText('Nothing new');
-      expect(headUndo() !== null).toBe(offered);
-    });
+        await screen.findByText('Nothing new');
+        expect(headUndo() !== null).toBe(offered);
+      },
+    );
 
     it('offers nothing from a count alone when a shown report had been read before', async () => {
       vi.spyOn(apiClient, 'getPlanCompletion').mockResolvedValue(fixRelayCompletion());
@@ -4228,9 +4282,7 @@ describe('ReportsView component', () => {
       fail(new ClientError('timeout'));
 
       await waitFor(() => expect(apiClient.getReports).toHaveBeenCalledTimes(reads + 2));
-      await waitFor(() =>
-        expect(screen.getByTestId('reports-refreshing')).toHaveTextContent(/^$/),
-      );
+      await waitFor(() => expect(screen.getByTestId('reports-refreshing')).toHaveTextContent(/^$/));
       expect(screen.getByRole('alert')).toBeInTheDocument();
     });
 
@@ -4281,9 +4333,7 @@ describe('ReportsView component', () => {
       // The lost events said that it was read and is unread again.
       eventHandler?.('reset', {});
       await waitFor(() => expect(apiClient.getReports).toHaveBeenCalledTimes(reads + 1));
-      await waitFor(() =>
-        expect(screen.getByTestId('reports-refreshing')).toHaveTextContent(/^$/),
-      );
+      await waitFor(() => expect(screen.getByTestId('reports-refreshing')).toHaveTextContent(/^$/));
 
       answer();
 
@@ -4683,7 +4733,9 @@ describe('ReportsView component', () => {
       await waitFor(() => expect(toast()).toHaveTextContent('2 reports marked read.'));
 
       answerFirst();
-      await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 })));
+      await waitFor(() =>
+        expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 })),
+      );
       await fireEvent.click(headUndo()!);
 
       expect(apiClient.markReportsUnread).toHaveBeenCalledWith(['rep-0139', 'rep-0131']);
@@ -4758,9 +4810,7 @@ describe('ReportsView component', () => {
         );
         await waitFor(() => expect(headUndo()).toHaveAccessibleName('Mach es rückgängig'));
         await fireEvent.click(headUndo()!);
-        await waitFor(() =>
-          expect(toast()).toHaveTextContent('3 Berichte sind wieder ungelesen.'),
-        );
+        await waitFor(() => expect(toast()).toHaveTextContent('3 Berichte sind wieder ungelesen.'));
       } finally {
         currentLocale.set('en');
         messagesStore.set(loadMessages('en'));

@@ -50,7 +50,7 @@
               "level": "machine",
               "revision": 3,
               "digest": "sha256:lp-m3",
-              "text": "workflow landing.pull-request version 3 format 1\n---\nname: Landing Pull Request\ndescription: Lands the plan as a pull request.\ntype: subworkflow\nicon: axis.landing.pr\nauthor: Oliver Wolff\nrelease: 0.9.0\nentry start\n---\nstate landing.open\n  call git.commit_and_push\n  done -> merged\n"
+              "text": "---\nname: Landing Pull Request\ndescription: Lands the plan as a pull request.\ntype: subworkflow\nicon: axis.landing.pr\nentry: start\nmodification_date: 2026-10-14\nversion: 0.9.0\nauthor: Oliver Wolff\n---\nworkflow landing.pull-request version 3 format 1\nstate landing.open\n  call git.commit_and_push\n  done -> merged\n"
             }
           ]
         },
@@ -79,7 +79,7 @@
               "level": "machine",
               "revision": 1,
               "digest": "sha256:gcp-m1",
-              "text": "workflow git.commit_and_push version 1 format 1\n---\nname: Commit and Push\ndescription: Commits the changes and pushes the branch.\ntype: recipe\nicon: git.commit\nauthor: Oliver Wolff\nrelease: 0.9.0\nentry commit\nexit done\n---\nstate commit.push\n  done -> done\n"
+              "text": "---\nname: Commit and Push\ndescription: Commits the changes and pushes the branch.\ntype: recipe\nicon: git.commit\nentry: commit\nexit: done\nmodification_date: 2026-10-14\nversion: 0.9.0\nauthor: Oliver Wolff\n---\nworkflow git.commit_and_push version 1 format 1\nstate commit.push\n  done -> done\n"
             }
           ]
         },
@@ -264,13 +264,13 @@
               "level": "project",
               "revision": 4,
               "digest": "sha256:pf6-p4",
-              "text": "workflow phase-6-finalize version 5 format 1\n---\nname: Finalize\ndescription: Settles and reviews the plan's change, lands it.\ntype: subworkflow\nicon: phase.finalize\nauthor: Oliver Wolff\nrelease: 0.9.0\nentry start\nexit merged\n---\nstate finalize.review\n  done -> finalize.archive-plan\nstate finalize.archive-plan\n  call git.commit_and_push\n  done -> merged\n"
+              "text": "---\nname: Finalize\ndescription: Settles and reviews the plan's change, lands it.\ntype: subworkflow\nicon: phase.finalize\nentry: start\nexit: merged\nmodification_date: 2026-10-14\nversion: 0.9.0\nauthor: Oliver Wolff\n---\nworkflow phase-6-finalize version 5 format 1\nstate finalize.review\n  done -> finalize.archive-plan\nstate finalize.archive-plan\n  call git.commit_and_push\n  done -> merged\n"
             },
             {
               "level": "machine",
               "revision": 2,
               "digest": "sha256:pf6-m2",
-              "text": "workflow phase-6-finalize version 3 format 1\n---\nname: Finalize\ndescription: Settles the plan's change.\ntype: subworkflow\nicon: phase.finalize\nauthor: Oliver Wolff\nrelease: 0.9.0\nentry start\nexit merged\n---\nstate finalize.review\n  done -> merged\n"
+              "text": "---\nname: Finalize\ndescription: Settles the plan's change.\ntype: subworkflow\nicon: phase.finalize\nentry: start\nexit: merged\nmodification_date: 2026-10-14\nversion: 0.9.0\nauthor: Oliver Wolff\n---\nworkflow phase-6-finalize version 3 format 1\nstate finalize.review\n  done -> merged\n"
             },
             {
               "level": "default",
@@ -304,7 +304,7 @@
               "level": "project",
               "revision": 1,
               "digest": "sha256:rcf-p1",
-              "text": "workflow remediation.ci-failure version 1 format 1\n---\nname: CI Failure\ndescription: Returns a plan to execute after a CI failure.\ntype: subworkflow\nicon: remediation.ci\nauthor: Oliver Wolff\nrelease: 0.9.0\nentry start\nexit returned\n---\nstate remediation.fix\n  done -> returned\n"
+              "text": "---\nname: CI Failure\ndescription: Returns a plan to execute after a CI failure.\ntype: subworkflow\nicon: remediation.ci\nentry: start\nexit: returned\nmodification_date: 2026-10-14\nversion: 0.9.0\nauthor: Oliver Wolff\n---\nworkflow remediation.ci-failure version 1 format 1\nstate remediation.fix\n  done -> returned\n"
             }
           ]
         }

@@ -179,8 +179,9 @@ class NarrowedCatchFallbackTest {
                     .withHeader("Authorization", "Bearer " + runtime.token()));
 
             assertEquals(200, response.status());
-            assertNotNull(JsonTree.asArray(JsonTree.parse(response.bodyText())),
-                    "the answer is the kept list, empty for a refused body");
+            var answer = JsonTree.asObject(JsonTree.parse(response.bodyText()));
+            assertEquals(4, JsonTree.integer(answer, "released_count"),
+                    "the answer names all four kept items released for a refused body");
         }
     }
 }

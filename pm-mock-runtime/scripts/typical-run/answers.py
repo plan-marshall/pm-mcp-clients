@@ -157,9 +157,9 @@ def decisions(plan):
 
 def holds(plan):
     return [{"hold_id": hold["id"], "subject_id": plan.run.plan_id, "subject_kind": "plan", "kind": hold["kind"],
-             "cause": "the plan's store file references.json changed outside the runtime", "attempts": hold["tried"],
+             "cause": "store_tampered", "attempts": hold["tried"],
              "file_path": "references.json", "recorded_size": 4812, "recorded_digest": "3f9a6b2cc21e",
-             "current_size": 5034, "current_digest": "b70d41aa9a44", "acts": ["retry", "accept", "abort"]}
+             "current_size": 5034, "current_digest": "b70d41aa9a44", "acts": ["accept-edit", "cancel"]}
             for hold in plan.started(plan.run.holds) if plan.is_open(hold)]
 
 

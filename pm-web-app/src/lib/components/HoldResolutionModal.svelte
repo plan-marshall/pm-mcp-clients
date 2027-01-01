@@ -1,7 +1,7 @@
 <script lang="ts">
   import { hasMessage, t, currentLocale } from '../i18n';
   import { formatTime } from '../display/format';
-  import { awaitedText } from '../utils/holdAwaits';
+  import { awaitedText, holdCauseText } from '../utils/holdAwaits';
   import { stripControlSequences } from '../utils/outputSafety';
   import type { HoldRecord, HoldResolutionResult } from '../api/client';
   import Dialog from './Dialog.svelte';
@@ -23,18 +23,23 @@
   export let project = '';
   /** What the last act did: released the subject, or showed what still holds. */
   export let outcome: HoldResolutionResult | null = null;
+  /** Why the last act failed, shown in the confirmation that stays open until the answer is there. */
+  export let failure = '';
   export let onResolve: (payload: { act: string; reason?: string }) => void = () => {};
   export let onClose: () => void = () => {};
 
   const ACT_KEYS: Record<string, string> = {
     retry: 'control.hold.act.retry',
+    retry_now: 'control.hold.act.retry',
     recycle: 'control.hold.act.recycle',
+    recycle_worker: 'control.hold.act.recycle',
     observe_now: 'control.hold.act.observe_now',
     cancel_run: 'control.hold.act.cancel_run',
     grant: 'control.hold.act.grant',
     add_credential: 'control.hold.act.add_credential',
     raise_budget: 'control.hold.act.raise_budget',
     accept: 'control.hold.act.accept_change',
+    'accept-edit': 'control.hold.act.accept_change',
     show_pr: 'control.hold.act.show_pr',
     rebaseline: 'control.hold.act.rebaseline',
     commit_or_restore: 'control.hold.act.commit_or_restore',
@@ -51,29 +56,47 @@
 
   const IRREVERSIBLE = new Set([
     'accept',
+    'accept-edit',
     'accept_paths',
     'rebaseline',
     'end_plan',
     'abort',
     'cancel_epic',
+    'cancel',
     'give_up_removal',
     'give_up_landing',
     'cancel_run',
+    'drop_row',
+    'grant',
+    'add_credential',
+    'raise_budget',
+    'commit_or_restore',
   ]);
 
-
-
   let confirming: string | null = null;
+  /** Whether the confirmed act was sent and its answer is awaited. */
+  let submitted = false;
   let reason = '';
 
-  /** The pull request number of a `show_pr` act, read from its URL. */
+  /** @param act an offered act @returns the catalogue key of its label */
+  function actKey(act: string): string {
+    if (act === 'cancel') {
+      if (hold?.subject_kind === 'epic') return 'control.hold.act.cancel_epic';
+      return hold?.kind === 'integrity_hold'
+        ? 'control.hold.act.abort_plan'
+        : 'control.hold.act.end_plan';
+    }
+    return ACT_KEYS[act] ?? act;
+  }
+
+  /** The pull request number of a `show_pr` act, read from the pull segment of its URL only. */
   function pullRequestNumber(): number {
-    const match = /\/(\d+)(?:$|\/)/.exec(hold?.pull_request_url ?? '');
+    const match = /\/(?:pull|merge_requests)\/(\d+)(?:$|[/?#])/.exec(hold?.pull_request_url ?? '');
     return match ? Number.parseInt(match[1], 10) : 0;
   }
 
   function actLabel(act: string): string {
-    const key = ACT_KEYS[act] ?? act;
+    const key = actKey(act);
     if (act === 'grant') {
       return $t(key, { project: project || hold?.subject_id || '' });
     }
@@ -88,7 +111,7 @@
 
   /** What an act that cannot be undone does, before the operator confirms it. */
   function explanation(act: string): string {
-    if (act === 'accept') {
+    if (act === 'accept' || act === 'accept-edit') {
       return $t('control.hold.integrity.no_restore');
     }
     if (act === 'give_up_removal') {
@@ -106,17 +129,27 @@
     if (act === 'accept_paths') {
       return $t('control.hold.accept_paths.explain');
     }
-    if (act === 'cancel_epic') {
+    if (
+      act === 'drop_row' ||
+      act === 'grant' ||
+      act === 'add_credential' ||
+      act === 'raise_budget' ||
+      act === 'commit_or_restore'
+    ) {
+      return '';
+    }
+    if (act === 'cancel_epic' || (act === 'cancel' && hold?.subject_kind === 'epic')) {
       return $t('control.cancel_epic.afterwards');
     }
-    return $t('control.end.afterwards', {
-      outcome: act === 'abort' ? 'aborted' : 'cancelled',
-    });
+    if (act === 'abort' || (act === 'cancel' && hold?.kind === 'integrity_hold')) {
+      return $t('control.end.afterwards', { outcome: 'aborted' });
+    }
+    return $t('control.end.afterwards', { outcome: 'cancelled' });
   }
 
   /** The acts that end the subject: the one reason rule of the plan and the hold's end. */
   function requiresReason(act: string): boolean {
-    return act === 'end_plan' || act === 'abort' || act === 'cancel_epic';
+    return act === 'end_plan' || act === 'abort' || act === 'cancel_epic' || act === 'cancel';
   }
 
   /** @param text an act's label @returns the label without its trailing ellipsis, for a confirmation */
@@ -127,6 +160,7 @@
   function startAct(act: string): void {
     if (IRREVERSIBLE.has(act)) {
       confirming = act;
+      submitted = false;
       reason = '';
       return;
     }
@@ -134,22 +168,26 @@
   }
 
   function confirmAct(): void {
-    if (confirming) {
-      const act = confirming;
-      confirming = null;
-      const text = reason.trim();
-      reason = '';
-      onResolve(text ? { act, reason: text } : { act });
-    }
+    if (!confirming || busy) return;
+    const act = confirming;
+    const text = reason.trim();
+    // The confirmation stays with its text and a busy sign until the answer is there; a failure
+    // stands in it, so the reason can be corrected and sent again.
+    submitted = true;
+    onResolve(text ? { act, reason: text } : { act });
   }
 
   function cancelConfirm(): void {
+    if (busy) return;
     confirming = null;
+    submitted = false;
     reason = '';
   }
 
   function close(): void {
+    if (busy) return;
     confirming = null;
+    submitted = false;
     reason = '';
     onClose();
   }
@@ -158,13 +196,28 @@
   // runtime no longer reports, leaves no pending act behind.
   $: if (!open || hold === null) {
     confirming = null;
+    submitted = false;
     reason = '';
   }
+
+  // The answer arrived without a failure: the confirmation closes. A failure keeps it open with
+  // the typed text.
+  let lastOutcome: HoldResolutionResult | null = null;
+  $: if (outcome !== lastOutcome) {
+    lastOutcome = outcome;
+    if (outcome !== null) {
+      submitted = false;
+      confirming = null;
+      reason = '';
+    }
+  }
+
+  $: causeSentence = hold === null ? '' : holdCauseText(hold, $t);
 
   $: title =
     hold === null
       ? ''
-      : stripControlSequences(hold.cause) ||
+      : causeSentence ||
         $t('control.hold.title', {
           kind: stripControlSequences(hold.kind ?? ''),
           name: stripControlSequences(hold.subject_id),
@@ -228,7 +281,7 @@
 </script>
 
 {#if hold !== null}
-  <Dialog open={open} {title} onClose={close} testid="hold-modal">
+  <Dialog {open} {title} onClose={close} testid="hold-modal">
     {#if outcome}
       <p
         class="hold-modal__outcome"
@@ -241,13 +294,17 @@
           })}
         {:else}
           {$t('control.hold.still_held', {
-            cause: stripControlSequences(outcome.cause || hold.cause),
+            cause: holdCauseText({ kind: hold.kind, cause: outcome.cause || hold.cause }, $t),
           })}
         {/if}
       </p>
     {/if}
 
     <KeyValueList items={facts} />
+
+    {#if failure && !confirming}
+      <p class="hold-modal__failure" role="alert" data-testid="hold-failure">{failure}</p>
+    {/if}
 
     <svelte:fragment slot="footer">
       <div class="hold-modal__acts">
@@ -273,7 +330,7 @@
   <ConfirmDialog
     open={true}
     title={withoutDots(actLabel(confirming))}
-    consequences={[explanation(confirming)]}
+    consequences={[explanation(confirming)].filter((line) => line !== '')}
     actionLabel={withoutDots(actLabel(confirming))}
     cancelLabel={$t('common.action.back')}
     {busy}
@@ -289,6 +346,11 @@
       bind:value={reason}
       autocomplete="off"
     />
+    {#if failure}
+      <p class="hold-modal__failure" role="alert" data-testid="hold-confirm-failure">
+        {failure}
+      </p>
+    {/if}
   </ConfirmDialog>
 {/if}
 
@@ -298,6 +360,12 @@
     padding: var(--space-2);
     border-left: 3px solid var(--color-brand);
     background-color: var(--color-bg-subtle);
+    font-size: var(--text-sm);
+  }
+
+  .hold-modal__failure {
+    margin: 0;
+    color: var(--color-danger);
     font-size: var(--text-sm);
   }
 

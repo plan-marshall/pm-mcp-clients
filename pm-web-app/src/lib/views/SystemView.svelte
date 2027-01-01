@@ -26,6 +26,7 @@
   import { setReloadDeferred } from '../stores/reloadDeferred';
   import { SYSTEM_DISKS_ID } from '../stores/attention';
   import { displayState, stateTone } from '../display';
+  import { cleanupWhat } from '../utils/cleanupSummaryText';
   import {
     hasUnsentInput,
     hasUnsentInputStore,
@@ -75,6 +76,8 @@
   let upgradeEpoch = 0;
   /** Counts the reads of the upgrade, and the latest whose answer was taken up. */
   let upgradeReads = 0;
+  /** How many reads of the upgrade's status are in flight at once. */
+  let inFlightUpgradeReads = 0;
   let upgradeAnswered = 0;
   /** When the figures shown were read, so a read that fails can say how old they are. */
   let snapshotAt = $state<Date | null>(null);
@@ -535,8 +538,26 @@
     const epoch = upgradeEpoch;
     upgradeReads += 1;
     const read = upgradeReads;
-    const status = await apiClient.getStatus().catch(() => null);
-    if (!isMounted || !status || epoch !== upgradeEpoch || read < upgradeAnswered) return;
+    inFlightUpgradeReads += 1;
+    let status: Awaited<ReturnType<typeof apiClient.getStatus>> | null = null;
+    try {
+      status = await apiClient.getStatus();
+    } catch {
+      status = null;
+    } finally {
+      inFlightUpgradeReads -= 1;
+    }
+    if (!isMounted || epoch !== upgradeEpoch || read < upgradeAnswered) return;
+    if (!status) {
+      // A read that fails leaves no proof that the upgrade still runs: with no earlier read in
+      // flight the old progress is taken away rather than shown as current.
+      if (inFlightUpgradeReads === 0 && upgradePhase === 'progress' && !isExecutingAction) {
+        upgradeAnswered = read;
+        upgradePhase = 'idle';
+        upgradeInfo = {};
+      }
+      return;
+    }
     upgradeAnswered = read;
     if (upgradePhase !== 'progress') return;
     if (isExecutingAction) {
@@ -1334,7 +1355,7 @@
       {/if}
     </div>
 
-    {#if actionError}
+    {#if actionError && activeModal === null}
       <div class="notice-alert notice-alert--danger" role="alert">
         {actionError}
       </div>
@@ -1454,13 +1475,16 @@
           <span class="cleanup-line__text">
             {#if isCleanupDue}
               {$t('system.cleanup.line_due', {
-                what: $t('system.cleanup.summary.what', {
-                  plans: snapshot.cleanup.plans_count,
-                  epics: snapshot.cleanup.epics_count,
-                  logs: snapshot.cleanup.logs_count,
-                  reports: snapshot.cleanup.read_reports_count ?? 0,
-                  projects: snapshot.cleanup.unenrolled_projects_count ?? 0,
-                }),
+                what: cleanupWhat(
+                  {
+                    plans: snapshot.cleanup.plans_count,
+                    epics: snapshot.cleanup.epics_count,
+                    logs: snapshot.cleanup.logs_count,
+                    reports: snapshot.cleanup.read_reports_count ?? 0,
+                    projects: snapshot.cleanup.unenrolled_projects_count ?? 0,
+                  },
+                  $t,
+                ),
                 size: formatBytes(snapshot.cleanup.freed_bytes, $currentLocale),
               })}
             {:else}
@@ -1914,6 +1938,11 @@
         modalWhen = value as 'drain' | 'now';
       }}
     />
+  {/if}
+  {#if actionError}
+    <p class="notice-alert notice-alert--danger" role="alert" data-testid="lifecycle-error">
+      {actionError}
+    </p>
   {/if}
 </ConfirmDialog>
 

@@ -6,6 +6,7 @@ import SystemView from './SystemView.svelte';
 import { handleRuntimeEvent, runtimeStore } from '../stores/runtime';
 import { makeRuntimeState } from '../test/runtimeState';
 import { apiClient, type StatusResponse, type SystemSnapshot } from '../api/client';
+import { ClientError } from '../api/errors';
 import { currentLocale, messagesStore } from '../i18n';
 import { loadMessages } from '../../test/catalogue-fixture';
 
@@ -119,6 +120,21 @@ describe('acting on the runtime from the system view', () => {
 
   afterEach(() => {
     useCatalogue('en');
+  });
+
+  it('shows a failed stop inside the open confirmation, never on the page behind it', async () => {
+    vi.spyOn(apiClient, 'stopRuntime').mockRejectedValue(new ClientError('timeout'));
+    render(SystemView);
+    await openAct('Stop…');
+    const dialog = screen.getByTestId('lifecycle-confirm');
+    await fireEvent.click(within(dialog).getByRole('button', { name: 'Stop when done' }));
+
+    const error = await within(dialog).findByTestId('lifecycle-error');
+    expect(error).toHaveTextContent(
+      'Try again; if it keeps taking this long, check that the runtime is running.',
+    );
+    expect(screen.getByTestId('lifecycle-confirm')).toBeInTheDocument();
+    expect(screen.queryAllByTestId('lifecycle-error')).toHaveLength(1);
   });
 
   describe('the confirmation of a stop (WR2-242)', () => {
@@ -516,6 +532,14 @@ describe('acting on the runtime from the system view', () => {
         reads[1].reject(new Error('HTTP 503'));
 
         reads[0].resolve(STATUS);
+
+        await waitFor(() => expect(screen.queryByTestId('upgrade-steps')).not.toBeInTheDocument());
+      });
+
+      it('takes the stale progress away when the only read after reset fails', async () => {
+        await showUpgrade();
+        await reset();
+        reads[0].reject(new Error('HTTP 503'));
 
         await waitFor(() => expect(screen.queryByTestId('upgrade-steps')).not.toBeInTheDocument());
       });

@@ -9,6 +9,7 @@ import type { ProjectExplorer, WorkflowUnit, WorkflowValidationResult } from '..
 import { currentLocale, messagesStore } from '../i18n';
 import { loadMessages } from '../../test/catalogue-fixture';
 import { blockOf, stylesheetOf } from '../test/stylesheet';
+import { coreRefusal } from '../../test/coreFrontmatter';
 
 /**
  * What the designer shows of a unit's structure and results, and what each act says about its
@@ -16,25 +17,33 @@ import { blockOf, stylesheetOf } from '../test/stylesheet';
  */
 
 const finalizeText = [
-  'workflow phase-6-finalize version 5 format 1',
   '---',
   'name: Finalize',
+  'description: A unit of the test.',
   'type: subworkflow',
   'icon: phase.finalize',
-  'entry start',
+  'entry: start',
+  'modification_date: 2026-10-14',
+  'version: 1.0.0',
+  'author: Oliver Wolff',
   '---',
+  'workflow phase-6-finalize version 5 format 1',
   'state finalize.review',
   '  done -> finalize.archive-plan',
   '',
 ].join('\n');
 
 const recipeText = [
-  'workflow my-recipe version 1 format 1',
   '---',
   'name: My recipe',
+  'description: A unit of the test.',
   'type: recipe',
   'icon: recipe.default',
+  'modification_date: 2026-10-14',
+  'version: 1.0.0',
+  'author: Oliver Wolff',
   '---',
+  'workflow my-recipe version 1 format 1',
   'state start',
   '  done -> done',
   '',
@@ -75,7 +84,7 @@ const epic: WorkflowUnit = {
   levels: [
     {
       level: 'default',
-      text: 'workflow epic version 1 format 1\n---\nname: Epic\ntype: subworkflow\nicon: epic\n---\n',
+      text: '---\nname: Epic\ndescription: A unit of the test.\ntype: subworkflow\nicon: epic\nmodification_date: 2026-10-14\nversion: 1.0.0\nauthor: Oliver Wolff\n---\nworkflow epic version 1 format 1\n\n\n',
       revision: 1,
       digest: 'sha256:epic',
     },
@@ -522,7 +531,7 @@ describe('ProcessDesigner: what is read only does not look like a field (WR2-248
     const panel = screen.getByTestId('panel-about');
     expect(panel.querySelectorAll('input, textarea')).toHaveLength(0);
     expect(screen.getByTestId('frontmatter-name')).toHaveTextContent('Epic');
-    expect(screen.getByTestId('frontmatter-modified')).toHaveTextContent('none');
+    expect(screen.getByTestId('frontmatter-modified')).toHaveTextContent('2026-10-14');
   });
 
   it('draws the icon and the descriptions with the fields of the app, and keeps the tabs above the scrolling fields', () => {
@@ -668,8 +677,8 @@ describe('ProcessDesigner: placing names its target and its effect (WR2-249, WR2
 
     const replaces = await screen.findByTestId('place-replaces');
     expect(replaces).toHaveTextContent("Replaces this machine's copy at the target.");
-    // The first edit stamps the date and the release, which adds two lines to the changed one.
-    expect(replaces).toHaveTextContent(/\+3 lines, −1 line$/);
+    // The first edit stamps the date and the version, which changes two lines beside the edited one.
+    expect(replaces).toHaveTextContent(/\+3 lines, −3 lines$/);
     const dialog = screen.getByTestId('place-dialog');
     expect(dialog.textContent).not.toContain("against this machine's copy");
     expect(screen.getByTestId('place-projects')).toHaveTextContent(
@@ -693,7 +702,7 @@ describe('ProcessDesigner: placing names its target and its effect (WR2-249, WR2
 
     const against = await screen.findByTestId('place-against');
     expect(against).toHaveTextContent('gegenüber der Kopie dieser Maschine');
-    expect(against).toHaveTextContent(/\+3 Zeilen, −1 Zeile$/);
+    expect(against).toHaveTextContent(/\+3 Zeilen, −3 Zeilen$/);
     expect(screen.getByTestId('place-creates')).toBeInTheDocument();
   });
 
@@ -1130,9 +1139,9 @@ describe('ProcessDesigner: the units, their opener and the input (WR2-247, WR2-2
     await waitFor(() =>
       expect(screen.getByTestId('designer-panel')).toHaveAttribute('data-drawer-open', 'false'),
     );
-    expect((screen.getByTestId('workflow-text') as HTMLTextAreaElement).value).toContain(
-      'workflow new-recipe version 1 format 1',
-    );
+    const recipe = (screen.getByTestId('workflow-text') as HTMLTextAreaElement).value;
+    expect(recipe).toContain('workflow new-recipe version 1 format 1');
+    expect(coreRefusal(recipe)).toBeNull();
     await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveFocus());
   });
 });
@@ -1366,7 +1375,10 @@ async function typeBefore(typed: string, before: string): Promise<HTMLTextAreaEl
 }
 
 describe('ProcessDesigner: the first change of a text (WC-038, WC-196)', () => {
-  const signedText = finalizeText.replace('---\nstate', 'signature: sha256:abc\n---\nstate');
+  const signedText = finalizeText.replace(
+    'author: Oliver Wolff\n---',
+    'author: Oliver Wolff\nsignature: sha256:abc\n---',
+  );
 
   /** Opens a text through the paste of the intake. */
   async function openPasted(content: string): Promise<void> {
@@ -1410,7 +1422,7 @@ describe('ProcessDesigner: the first change of a text (WC-038, WC-196)', () => {
 
     await fireEvent.click(screen.getByTestId('block-insert-state'));
 
-    expect(editor.value).toContain('---\nstate new\nstate finalize.review');
+    expect(editor.value).toContain('state new\nstate finalize.review');
   });
 
   it('writes the remembered author when the first change is made in the panel', async () => {
@@ -1438,11 +1450,11 @@ describe('ProcessDesigner: the first change of a text (WC-038, WC-196)', () => {
     vi.spyOn(apiClient, 'getWorkflowCatalogue').mockRejectedValue(new ClientError('timeout'));
     render(ProcessDesigner);
     await screen.findByText('The workflow units could not be loaded.');
-    await openPasted(finalizeText.replace('---\nstate', 'release: 0.7.0\n---\nstate'));
+    await openPasted(finalizeText.replace('version: 1.0.0', 'version: 0.7.0'));
 
     const editor = await typeBefore('X', 'finalize.archive-plan');
 
-    expect(editor.value).toContain('release: 0.7.0');
+    expect(editor.value).toContain('version: 0.7.0');
   });
 
   /** Leaves the first read open. */
@@ -1472,7 +1484,7 @@ describe('ProcessDesigner: the first change of a text (WC-038, WC-196)', () => {
     expect(screen.getByTestId('designer-unit')).toHaveTextContent(epic.name);
   });
 
-  it('asks nothing when the address follows a paste into the project of the stored draft', async () => {
+  it('asks before a paste replaces the stored draft during the first read', async () => {
     localStorage.setItem(
       'pm_designer_draft',
       JSON.stringify({
@@ -1489,7 +1501,11 @@ describe('ProcessDesigner: the first change of a text (WC-038, WC-196)', () => {
     const pasted = finalizeText.replace('phase-6-finalize', 'pasted-unit');
     await openPasted(pasted);
 
-    // The router hands the written address back.
+    expect(await screen.findByRole('button', { name: 'Discard the draft' })).toBeInTheDocument();
+    await fireEvent.click(screen.getByRole('button', { name: 'Discard the draft' }));
+    expect(screen.getByTestId('workflow-text')).toHaveValue(pasted);
+
+    // The router hands the written address back: the pasted draft is the one the page holds.
     await rerender({ projectId: 'api-sheriff', unitId: 'pasted-unit' });
     await tick();
 
@@ -1613,6 +1629,7 @@ describe('ProcessDesigner: the first change of a text (WC-038, WC-196)', () => {
     await rerender({ projectId: 'pm-mcp-clients' });
     await waitFor(() => expect(read).toHaveBeenCalledTimes(calls + 1));
     await openPasted(finalizeText.replace('phase-6-finalize', 'pasted-unit'));
+    await fireEvent.click(await screen.findByRole('button', { name: 'Discard the draft' }));
 
     fail();
 
@@ -1684,15 +1701,20 @@ describe('ProcessDesigner: the first change of a text (WC-038, WC-196)', () => {
     expect(within(list).getByTestId('unit-group-recipe')).toBeInTheDocument();
   });
 
-  it('says that a signature on an indented line was removed', async () => {
+  it('takes no signature on an indented line for a signature, and drops none', async () => {
     render(ProcessDesigner);
     await opened();
-    await openPasted(finalizeText.replace('---\nstate', 'signature:\n  sha256:abc\n---\nstate'));
+    await openPasted(
+      finalizeText.replace(
+        'author: Oliver Wolff\n---',
+        'author: Oliver Wolff\nsignature:\n  sha256:abc\n---',
+      ),
+    );
 
     const editor = await typeBefore('X', 'finalize.archive-plan');
 
-    expect(editor.value).not.toContain('sha256:abc');
-    expect(screen.getByText(/signature was removed/i)).toBeInTheDocument();
+    expect(editor.value).toContain('  sha256:abc');
+    expect(screen.queryByText(/signature was removed/i)).toBeNull();
   });
 
   it('stands on the second project where the first read was left for it and it failed', async () => {
@@ -1854,11 +1876,11 @@ describe('ProcessDesigner: the first change of a text (WC-038, WC-196)', () => {
 
     const editor = await typeBefore('X', 'finalize.archive-plan');
 
-    await waitFor(() => expect(editor.value).toContain('modified: '));
+    await waitFor(() => expect(editor.value).toContain('modification_date: '));
     expect(editor.value.slice(0, editor.selectionStart).endsWith('done -> X')).toBe(true);
     expect(editor.selectionEnd).toBe(editor.selectionStart);
     // The line shown is the caret's: two lines more than before the stamp.
-    expect(screen.getByText('11 / 12')).toBeInTheDocument();
+    expect(screen.getByText('13 / 14')).toBeInTheDocument();
   });
 
   it('stamps the text and drops the signature when a block is the first change', async () => {
@@ -1892,12 +1914,12 @@ describe('ProcessDesigner: the first change of a text (WC-038, WC-196)', () => {
     await fireEvent.click(screen.getByTestId('block-insert-state'));
 
     expect(editor.value).not.toContain('signature:');
-    expect(editor.value).toContain(`modified: ${new Date().toISOString().slice(0, 10)}`);
-    expect(editor.value).toContain('release: 0.9.0');
+    expect(editor.value).toContain(`modification_date: ${new Date().toISOString().slice(0, 10)}`);
+    expect(editor.value).toContain('version: 0.9.0');
     expect(screen.getByText(/The signature was removed/)).toBeInTheDocument();
-    expect(editor.value).toContain('---\nstate new\nstate finalize.review');
+    expect(editor.value).toContain('state new\nstate finalize.review');
     await waitFor(() =>
-      expect(editor.value.slice(0, editor.selectionStart).endsWith('---\nstate new\n')).toBe(true),
+      expect(editor.value.slice(0, editor.selectionStart).endsWith('state new\n')).toBe(true),
     );
   });
 });

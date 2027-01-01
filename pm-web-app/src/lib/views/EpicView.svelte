@@ -28,6 +28,7 @@
   import { isEndedRowStatus, rowStatusKey } from '../display/rowStatus';
   import { EPIC_TABS, formatAddress, type EpicTab } from '../routes';
   import { stripControlSequences } from '../utils/outputSafety';
+  import { subscribeRuntimeEvents } from '../stores/eventStream';
   import {
     apiClient,
     type EpicProcess,
@@ -84,9 +85,7 @@
   let resource = $state<EpicResource | null>(null);
   const shownResource = $derived(resource?.epic_id === epicId ? resource : null);
   const shownEpicProcess = $derived(epic?.epic_id === epicId ? epic : null);
-  const epicProjectId = $derived(
-    shownResource?.project_id ?? shownEpicProcess?.project ?? '',
-  );
+  const epicProjectId = $derived(shownResource?.project_id ?? shownEpicProcess?.project ?? '');
   /**
    * The project whose work list the column shows. It comes from the epic that loaded and is held
    * across a switch, so a switch inside one project keeps the column — with its scroll and focus —
@@ -216,14 +215,10 @@
   const reviewBusy = $derived(busyReviews.some(isShown));
   let reviewNotice = $state('');
   const reviewNotices = $derived(
-    [
-      reviewNotice,
-      review && review === notReadAgain ? $t('control.review.not_read_again') : '',
-    ]
+    [reviewNotice, review && review === notReadAgain ? $t('control.review.not_read_again') : '']
       .filter(Boolean)
       .join(' '),
   );
-
 
   /** The status line an act of the epic leaves, shown in the page's notice region above the view. */
   let controlNotice = $state('');
@@ -463,7 +458,7 @@
   );
 
   onMount(async () => {
-    unsubscribeEvents = apiClient.subscribeEvents((event) => {
+    unsubscribeEvents = subscribeRuntimeEvents((event) => {
       // The closed catalogue's events that move anything the epic's view shows
       // (specification, Event Catalogue); the set is checked against EventName by a unit test.
       if (refreshesEpicView(event)) {
@@ -518,7 +513,8 @@
   const shownMarks = $derived.by(() => {
     const ofProcess = { mark: epic?.mark, project: epic?.project_mark };
     const ofResource = { mark: shownResource?.mark, project: shownResource?.project_mark };
-    const [first, second] = marksFrom === 'resource' ? [ofResource, ofProcess] : [ofProcess, ofResource];
+    const [first, second] =
+      marksFrom === 'resource' ? [ofResource, ofProcess] : [ofProcess, ofResource];
     return {
       mark: first.mark ?? second.mark ?? null,
       project: first.project ?? second.project ?? null,
@@ -683,8 +679,7 @@
         return '';
       default:
         // An unknown reason is echoed, never dropped: a wait the client cannot name still waits.
-        return row.wait_reason
-          ? $t('epic.views.wait.other', { reason: row.wait_reason }) : '';
+        return row.wait_reason ? $t('epic.views.wait.other', { reason: row.wait_reason }) : '';
     }
   }
 
@@ -928,8 +923,7 @@
     action: ReviewItemAction,
     body: Record<string, unknown> = {},
   ): (opened: OpenedReview) => Promise<ReviewResource> {
-    return ({ epic, register }) =>
-      apiClient.actOnReviewItem(epic, register, itemId, action, body);
+    return ({ epic, register }) => apiClient.actOnReviewItem(epic, register, itemId, action, body);
   }
 
   /** Keeps an item; a finding that becomes a watch names what makes it be checked again. */
@@ -1155,7 +1149,7 @@
           subjectId={epic.epic_id}
           subjectKind="epic"
           projectId={resource?.project_id ?? epic.project}
-          ended={ended}
+          {ended}
           scope={resource?.scope ?? 0}
           scopeKnown={resource !== null && resourceErrorCode === null}
           resourceFailed={resourceErrorCode !== null}
@@ -1211,7 +1205,12 @@
               {/each}
             </dl>
           {/if}
-          <Tabs tabs={tabItems} active={activeTab} label={$t('epic.views.tabs')} onSelect={selectTab} />
+          <Tabs
+            tabs={tabItems}
+            active={activeTab}
+            label={$t('epic.views.tabs')}
+            onSelect={selectTab}
+          />
         {/if}
       </div>
 
@@ -1367,7 +1366,9 @@
                   {/each}
                 </ol>
               {:else}
-                <p class="text-muted" data-testid="epic-events-empty">{$t('epic.views.no_events')}</p>
+                <p class="text-muted" data-testid="epic-events-empty">
+                  {$t('epic.views.no_events')}
+                </p>
               {/if}
             </section>
           </div>
@@ -1376,7 +1377,9 @@
 
       <svelte:fragment slot="notice">
         {#if controlNotice !== ''}
-          <p class="epic-view__notice" data-testid="control-notice" role="status">{controlNotice}</p>
+          <p class="epic-view__notice" data-testid="control-notice" role="status">
+            {controlNotice}
+          </p>
         {/if}
         {#if resourceErrorCode !== null && resource !== null}
           <p class="epic-view__stale" data-testid="epic-resource-stale" role="status">

@@ -647,6 +647,31 @@ describe('ApiClient', () => {
     expect(unread).toEqual(['rep-0142']);
   });
 
+  it('reads the count of a markReportsUnread answer without ids, all for every id asked', async () => {
+    const calls: Array<{ url: string; body: unknown }> = [];
+    let answer: Record<string, unknown> = { count: 2 };
+    globalThis.fetch = vi.fn().mockImplementation((url: string, init?: RequestInit) => {
+      calls.push({ url, body: init?.body ? JSON.parse(String(init.body)) : undefined });
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        json: async () => answer,
+      });
+    });
+    const client = new ApiClient();
+
+    expect(await client.markReportsUnread(['rep-0142', 'rep-0139'])).toEqual([
+      'rep-0142',
+      'rep-0139',
+    ]);
+
+    answer = { count: 1 };
+    expect(await client.markReportsUnread(['rep-0142', 'rep-0139'])).toEqual([]);
+
+    answer = {};
+    expect(await client.markReportsUnread(['rep-0142'])).toEqual([]);
+  });
+
   it('fetches and normalises a single report item via getReport', async () => {
     let requestUrl = '';
     let requestMethod = '';
@@ -690,7 +715,7 @@ describe('ApiClient', () => {
 
     const res = await client.stopRuntime('drain');
     expect(stopMethod).toBe('POST');
-    expect(stopBody).toEqual({ now: false, drain: true });
+    expect(stopBody).toEqual({ when: 'drain', then: 'exit' });
     expect(res.lifecycle_state).toBe('draining');
 
     await client.withdrawStop();
@@ -745,6 +770,69 @@ describe('ApiClient', () => {
     expect(lastMethod).toBe('PUT');
     expect(lastBody).toEqual({ item_ids: ['k-1', 'k-2'] });
     expect(releaseRes.released_count).toBe(2);
+  });
+
+  it('reads every page of the kept list and refuses the whole read when a later page fails', async () => {
+    const requestedPages: number[] = [];
+    globalThis.fetch = vi.fn().mockImplementation((url: string) => {
+      const page = Number(new URL(url, 'http://localhost').searchParams.get('page'));
+      requestedPages.push(page);
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          items: [
+            {
+              id: `item-${page}`,
+              kind: 'plan',
+              title: `Item ${page}`,
+              why: 'ignore',
+              kept_at: '2026-10-10',
+              who: 'the console',
+            },
+          ],
+          page,
+          page_size: 1,
+          has_more: page < 3,
+          total: 3,
+        }),
+      });
+    });
+    const client = new ApiClient();
+
+    const all = await client.getKeptCleanup();
+
+    expect(all.items.map((item) => item.item_id)).toEqual(['item-1', 'item-2', 'item-3']);
+    expect(requestedPages).toEqual([1, 2, 3]);
+
+    globalThis.fetch = vi.fn().mockImplementation((url: string) => {
+      const page = Number(new URL(url, 'http://localhost').searchParams.get('page'));
+      if (page === 1) {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: async () => ({
+            items: [
+              {
+                id: 'item-1',
+                kind: 'plan',
+                title: 'Item 1',
+                why: 'ignore',
+                kept_at: '2026-10-10',
+                who: 'the console',
+              },
+            ],
+            has_more: true,
+          }),
+        });
+      }
+      return Promise.resolve({
+        ok: false,
+        status: 503,
+        json: async () => ({ error: 'internal_fault', message: 'page failed' }),
+      });
+    });
+    await expect(client.getKeptCleanup()).rejects.toThrow();
   });
 
   it('handles the process-designer workflow methods', async () => {
@@ -2664,15 +2752,15 @@ describe('ApiClient routes', () => {
       'stopRuntime after a drain',
       (c) => c.stopRuntime('drain'),
       'POST',
-      '/api/v1/runtime/stop',
-      { now: false, drain: true },
+      '/api/v1/operator/runtime/stop',
+      { when: 'drain', then: 'exit' },
     ],
     [
       'stopRuntime now and restart',
       (c) => c.stopRuntime('now', 'restart'),
       'POST',
-      '/api/v1/runtime/stop',
-      { now: true, drain: false, then: 'restart' },
+      '/api/v1/operator/runtime/stop',
+      { when: 'now', then: 'restart' },
     ],
     [
       'upgradeRuntime by default',
@@ -2724,18 +2812,11 @@ describe('ApiClient routes', () => {
       { item_ids: ['a'] },
     ],
     [
-      'releaseKeptCleanup of none named',
-      (c) => c.releaseKeptCleanup(),
+      'releaseKeptCleanup of all, an empty list that stays',
+      (c) => c.releaseKeptCleanup([]),
       'PUT',
       '/api/v1/system/cleanup/kept',
       { item_ids: [] },
-    ],
-    [
-      'releaseKeptCleanup of all',
-      (c) => c.releaseKeptCleanup(undefined, true),
-      'PUT',
-      '/api/v1/system/cleanup/kept',
-      { all: true },
     ],
     [
       'getPlanProcess',

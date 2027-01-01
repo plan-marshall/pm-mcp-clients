@@ -22,7 +22,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
-
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -51,12 +50,39 @@ class DesignerRegistryTest {
         return Generators.letterStrings(4, 10).next().toLowerCase(Locale.ROOT);
     }
 
-    private static String header(String name) {
-        return "workflow " + name + " version 1 format 1";
+    /** A unit in core's grammar with the required frontmatter keys and the given body lines. */
+    private static String unit(String name, String... body) {
+        var lines = new java.util.ArrayList<>(List.of(
+                "---",
+                "name: Unit " + name.substring(0, 1).toUpperCase(Locale.ROOT) + name.substring(1),
+                "description: A unit of the test.",
+                "type: subworkflow",
+                "icon: workflow.default",
+                "modification_date: 2026-10-14",
+                "version: 1.0.0",
+                "author: Oliver Wolff",
+                "---",
+                "workflow " + name + " version 1 format 1"));
+        lines.addAll(List.of(body));
+        return String.join("\n", lines) + "\n";
+    }
+
+    private static String headerOnly(String name) {
+        return "workflow " + name + " version 1 format 1\n";
     }
 
     private static WorkflowValidationResult validate(String text, String project) {
         return new DesignerRegistry().validate(new WorkflowValidationRequest(text, null, null, project, null));
+    }
+
+    private static Scenario scenario(Map<String, RouteDefinition> routes, Map<String, Object> designer) {
+        var representation = new LinkedHashMap<String, Object>();
+        representation.put("scope", Map.of("kind", "machine"));
+        representation.put("state", Map.of("state_id", BASE_STATE, "kind", "operator_wait"));
+        representation.put("facts", Map.of("runtime", Map.of("designer", designer)));
+        var states = new LinkedHashMap<String, StateDefinition>();
+        states.put(BASE_STATE, new StateDefinition(representation, Map.of(), List.of(), null));
+        return new Scenario(1, "designer-test", "DesignerRegistry test", BASE_STATE, "CODE", routes, states);
     }
 
     private static List<String> statuses(WorkflowValidationResult result) {
@@ -68,9 +94,111 @@ class DesignerRegistryTest {
     class Validating {
 
         @Test
-        @DisplayName("fails the parse at the first written line when it is no header")
-        void failsTheParse() {
-            var text = "\n\n" + lowerLetters();
+        @DisplayName("refuses the old form, whose header stands before the frontmatter, at line 1")
+        void refusesTheOldForm() {
+            var text = String.join("\n",
+                    headerOnly(lowerLetters()).strip(),
+                    "---",
+                    "name: Old Form",
+                    "description: Written in the form before core's grammar.",
+                    "type: subworkflow",
+                    "icon: workflow.default",
+                    "author: Oliver Wolff",
+                    "release: 0.9.0",
+                    "entry start",
+                    "exit merged",
+                    "---",
+                    "state start",
+                    "");
+
+            var result = validate(text, null);
+
+            assertFalse(result.valid());
+            assertEquals(List.of(Stage.STATUS_FAILED, Stage.STATUS_NOT_RUN, Stage.STATUS_NOT_RUN, Stage.STATUS_NOT_RUN),
+                    statuses(result));
+            var finding = result.findings().getFirst();
+            assertEquals("FRONTMATTER", finding.rule());
+            assertEquals(1, finding.line());
+            assertEquals(1, finding.column());
+            assertEquals("the unit does not open with its frontmatter, a line '---'", finding.message());
+        }
+
+        @Test
+        @DisplayName("refuses an unknown key and an indented line at the line and column core names")
+        void refusesAnUnknownKeyAndAnIndentedLine() {
+            var unknown = unit(lowerLetters()).replace("icon: workflow.default", "icon: workflow.default\ncustom: kept");
+            var unknownFinding = validate(unknown, null).findings().getFirst();
+            assertEquals("FRONTMATTER", unknownFinding.rule());
+            assertEquals(6, unknownFinding.line());
+            assertEquals("the unknown key 'custom' in the frontmatter", unknownFinding.message());
+
+            var indented = unit(lowerLetters()).replace("icon: workflow.default", "icon: workflow.default\n  nested: x");
+            var indentedFinding = validate(indented, null).findings().getFirst();
+            assertEquals(6, indentedFinding.line());
+            assertEquals("an indented line in the frontmatter", indentedFinding.message());
+        }
+
+        @Test
+        @DisplayName("refuses a missing required key, a repeated key, and a description off its element")
+        void refusesTheClosedShapeOfTheFrontmatter() {
+            var withoutAuthor = unit(lowerLetters()).replace("author: Oliver Wolff\n", "");
+            assertTrue(validate(withoutAuthor, null).findings().getFirst().message()
+                    .contains("lacks the key 'author'"));
+
+            var repeated = unit(lowerLetters()).replace("version: 1.0.0", "version: 1.0.0\nversion: 1.0.0");
+            assertEquals("the key 'version' is repeated in the frontmatter",
+                    validate(repeated, null).findings().getFirst().message());
+
+            var misplaced = unit(lowerLetters()).replace("icon: workflow.default",
+                    "icon: workflow.default\nexit: done\nentry_description: misplaced");
+            assertEquals("the entry_description does not stand directly below its entry line",
+                    validate(misplaced, null).findings().getFirst().message());
+        }
+
+        @Test
+        @DisplayName("reads core's example and the fields the designer does not edit")
+        void acceptsCoresExample() {
+            var example = String.join("\n",
+                    "---",
+                    "name: Commit and Push",
+                    "description: Commits the changes of the plan's worktree and pushes its branch as the push mode says.",
+                    "type: subworkflow",
+                    "icon: git.commit",
+                    "entry: commit",
+                    "entry_description: The worktree holds the changes to commit, or is clean.",
+                    "exit: done",
+                    "exit_description: Commit and push are settled; the result record says what was committed, pushed, or landed.",
+                    "reads_config: project.review.currency",
+                    "reads_fact: push_remote",
+                    "input: push_mode",
+                    "input_type: enum[push|no_push]",
+                    "input_description: Whether the branch is pushed.",
+                    "input: attempts",
+                    "input_type: int[1..5]",
+                    "input_default: 2",
+                    "modification_date: 2026-10-14",
+                    "version: 1.0.0",
+                    "author: Oliver Wolff",
+                    "---",
+                    "workflow git.commit_and_push version 1 format 1",
+                    "scope subworkflow",
+                    "entry commit -> git.inspect-worktree",
+                    "");
+
+            var result = validate(example, null);
+
+            assertTrue(result.valid(), () -> String.valueOf(result.findings()));
+            assertEquals("Commit and Push", result.structure().displayName());
+            assertEquals(List.of("commit"), result.structure().entries());
+            assertEquals(List.of("done"), result.structure().exits());
+        }
+
+        @Test
+        @DisplayName("fails the parse at the first body line when it is no header")
+        void failsTheParseAtTheHeader() {
+            var text = "---\nname: Unit x\ndescription: x\ntype: subworkflow\nicon: workflow.default\n"
+                    + "modification_date: 2026-10-14\nversion: 1.0.0\nauthor: Oliver Wolff\n---\n"
+                    + lowerLetters() + "\n";
 
             var result = validate(text, null);
 
@@ -78,28 +206,29 @@ class DesignerRegistryTest {
             assertEquals(List.of(Stage.STATUS_FAILED, Stage.STATUS_NOT_RUN, Stage.STATUS_NOT_RUN, Stage.STATUS_NOT_RUN),
                     statuses(result));
             assertEquals("Rule 1", result.findings().getFirst().rule());
-            assertEquals(3, result.findings().getFirst().line(), "the header is looked for past blank lines");
+            assertEquals(10, result.findings().getFirst().line());
         }
 
         @Test
-        @DisplayName("fails the static rules for a missing frontmatter, a plan-marshall author and a goto")
+        @DisplayName("fails the static rules for a plan-marshall author and a goto")
         void failsTheStaticRules() {
-            var text = String.join("\n", header(lowerLetters()), "author: plan-marshall", "goto");
+            var text = unit(lowerLetters(), "goto").replace("author: Oliver Wolff", "author: plan-marshall");
 
             var result = validate(text, null);
 
             assertFalse(result.valid());
-            assertEquals(Stage.STATUS_PASSED, result.stages().getFirst().status());
-            assertEquals(Stage.STATUS_FAILED, result.stages().get(1).status());
-            assertEquals(List.of("frontmatter.missing", "frontmatter.author", "Rule 6"),
+            assertEquals(List.of(Stage.STATUS_PASSED, Stage.STATUS_FAILED, Stage.STATUS_NOT_RUN,
+                    Stage.STATUS_NOT_RUN), statuses(result));
+            assertEquals(List.of("frontmatter.author", "Rule 6"),
                     result.findings().stream().map(WorkflowFinding::rule).toList());
+            assertEquals(8, result.findings().getFirst().line());
+            assertEquals(11, result.findings().get(1).line());
         }
 
         @Test
         @DisplayName("checks the compiled invariants of the unit the header names")
         void failsTheInvariants() {
-            var text = String.join("\n", header("phase-6-finalize"), "---", "name: Finalize", "---",
-                    "state finalize.review");
+            var text = unit("phase-6-finalize", "state finalize.review");
 
             var result = new DesignerRegistry().validate(
                     new WorkflowValidationRequest(text, null, lowerLetters(), null, null));
@@ -107,26 +236,26 @@ class DesignerRegistryTest {
             assertFalse(result.valid());
             assertEquals(Stage.STATUS_FAILED, result.stages().get(2).status());
             assertEquals("INV-FIN-1", result.findings().getFirst().rule());
-            assertEquals(5, result.findings().getFirst().line());
+            assertEquals(11, result.findings().getFirst().line());
         }
 
         @Test
-        @DisplayName("accepts a unit and composes it only where a project is named or enrolled")
+        @DisplayName("accepts a valid unit and composes it only where a project is named or enrolled")
         void acceptsAUnit() {
-            var displayName = lowerLetters();
-            var text = String.join("\n", header(lowerLetters()), "---", "name: " + displayName,
-                    "entry start Begins", "entry", "exit done", "---", "state a", "call x", "ok -> done");
+            var name = lowerLetters();
+            var displayName = "Unit " + name.substring(0, 1).toUpperCase(Locale.ROOT) + name.substring(1);
+            var text = unit(name, "state a", "call x", "ok -> done");
 
             var machine = validate(text, null);
             var project = validate(text, lowerLetters());
 
-            assertTrue(machine.valid());
+            assertTrue(machine.valid(), () -> String.valueOf(machine.findings()));
             assertEquals(Stage.STATUS_NOT_RUN, machine.stages().getLast().status(),
                     "no project to compose for");
             assertNull(machine.composed());
             assertEquals(displayName, machine.structure().displayName());
-            assertEquals(List.of("start Begins", ""), machine.structure().entries());
-            assertEquals(List.of("done"), machine.structure().exits());
+            assertEquals(List.of(), machine.structure().entries());
+            assertEquals(List.of(), machine.structure().exits());
             assertEquals(1, machine.structure().states().size());
             assertTrue(project.valid());
             assertEquals(List.of(Stage.STATUS_PASSED, Stage.STATUS_PASSED, Stage.STATUS_PASSED, Stage.STATUS_PASSED),
@@ -135,14 +264,17 @@ class DesignerRegistryTest {
         }
 
         @Test
-        @DisplayName("reads a frontmatter that is never closed to the end of the text")
-        void readsAnUnclosedFrontmatter() {
-            var displayName = lowerLetters();
-            var text = String.join("\n", header(lowerLetters()), "---", "name: " + displayName);
+        @DisplayName("reads entries and exits with their descriptions from the closed keys")
+        void readsEntriesAndExitsWithDescriptions() {
+            var text = unit(lowerLetters(), "state a")
+                    .replace("icon: workflow.default",
+                            "icon: workflow.default\nentry: start\nentry_description: Begins\nexit: done");
 
             var result = validate(text, null);
 
-            assertEquals(displayName, result.structure().displayName());
+            assertTrue(result.valid(), () -> String.valueOf(result.findings()));
+            assertEquals(List.of("start"), result.structure().entries());
+            assertEquals(List.of("done"), result.structure().exits());
         }
     }
 
@@ -151,18 +283,49 @@ class DesignerRegistryTest {
     class Placing {
 
         @Test
-        @DisplayName("places a unit at the machine level, replacing one of the same name")
+        @DisplayName("places a unit at the machine level, replacing only the machine level of the same name")
         void placesAtTheMachineLevel() {
             var name = lowerLetters();
+            var text = unit(name);
 
-            registry.place(name, DesignerRegistry.MACHINE, header(name), lowerLetters(), "1.0");
-            var placed = registry.place(name, DesignerRegistry.MACHINE, header(name), lowerLetters(), "1.0");
+            registry.place(name, DesignerRegistry.MACHINE, text, lowerLetters(), "1.0");
+            var placed = registry.place(name, DesignerRegistry.MACHINE, text, lowerLetters(), "1.0");
 
             assertEquals(List.of(UnitPlacingResult.STEP_WRITTEN), placed.steps());
             assertEquals("sha256:machine-r3", registry.digest(DesignerRegistry.MACHINE), "each placing is a revision");
             assertEquals(1, registry.machineUnits().size(), "the second placing replaced the first");
-            assertNull(registry.machineUnits().getFirst().frontmatter(), "a unit without frontmatter has none");
+            assertNotNull(registry.machineUnits().getFirst().frontmatter());
             assertEquals(WorkflowUnit.LEVEL_MACHINE, registry.machineUnits().getFirst().levelInForce());
+        }
+
+        @Test
+        @DisplayName("keeps the compiled default below a placed machine copy, and the removal puts it in force")
+        void keepsTheDefaultBelowAPlacedCopy() {
+            var name = lowerLetters();
+            var defaultLevel = Map.<String, Object>of(
+                    "level", "default", "revision", 1, "digest", "sha256:" + name + "-d1",
+                    "text", headerOnly(name));
+            var machineLevel = Map.<String, Object>of(
+                    "level", "machine", "revision", 2, "digest", "sha256:" + name + "-m2",
+                    "text", unit(name, "state old"));
+            var routes = new LinkedHashMap<String, RouteDefinition>();
+            routes.put("GET /api/v1/workflows", RouteDefinition.of(List.of(Map.of(
+                    "name", name, "group", "project_owned", "level_in_force", "machine",
+                    "levels", List.of(machineLevel, defaultLevel)))));
+            registry.init(scenario(routes, Map.of()));
+
+            registry.place(name, DesignerRegistry.MACHINE, unit(name, "state a"), lowerLetters(), "1.0");
+            var placed = registry.findUnit(DesignerRegistry.MACHINE, name);
+            assertEquals(2, placed.levels().size(), "the default stays below the placed copy");
+            assertEquals("machine", placed.levelInForce());
+
+            registry.remove(name, DesignerRegistry.MACHINE);
+            var after = registry.findUnit(DesignerRegistry.MACHINE, name);
+
+            assertNotNull(after, "the unit with its default level remains in the list");
+            assertEquals(1, after.levels().size());
+            assertEquals("default", after.levels().getFirst().level());
+            assertEquals("default", after.levelInForce(), "the default stands in force after the removal");
         }
 
         @Test
@@ -170,7 +333,7 @@ class DesignerRegistryTest {
         void placesInAProject() {
             var name = lowerLetters();
             var project = lowerLetters();
-            var text = String.join("\n", header(name), "---", "name: " + name, "---");
+            var text = unit(name);
 
             var before = registry.digest(project);
 
@@ -188,7 +351,7 @@ class DesignerRegistryTest {
         @DisplayName("removes a unit, and a removal in a project without units changes nothing else")
         void removes() {
             var name = lowerLetters();
-            registry.place(name, DesignerRegistry.MACHINE, header(name), lowerLetters(), "1.0");
+            registry.place(name, DesignerRegistry.MACHINE, headerOnly(name), lowerLetters(), "1.0");
             var unknownProject = lowerLetters();
 
             registry.remove(name, DesignerRegistry.MACHINE);
@@ -274,16 +437,6 @@ class DesignerRegistryTest {
 
             registry.init(scenario);
             assertEquals(Set.of(project), registry.enrolledProjects(), "single-arg init seeds START state");
-        }
-
-        private static Scenario scenario(Map<String, RouteDefinition> routes, Map<String, Object> designer) {
-            var representation = new LinkedHashMap<String, Object>();
-            representation.put("scope", Map.of("kind", "machine"));
-            representation.put("state", Map.of("state_id", BASE_STATE, "kind", "operator_wait"));
-            representation.put("facts", Map.of("runtime", Map.of("designer", designer)));
-            var states = new LinkedHashMap<String, StateDefinition>();
-            states.put(BASE_STATE, new StateDefinition(representation, Map.of(), List.of(), null));
-            return new Scenario(1, "designer-test", "DesignerRegistry test", BASE_STATE, "CODE", routes, states);
         }
     }
 }

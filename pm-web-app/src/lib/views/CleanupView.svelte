@@ -28,6 +28,8 @@
   import { formatBytes, formatDay, formatTime } from '../display/format';
   import { displayState } from '../display';
   import { namedBranches } from '../utils/reportSubject';
+  import { stripControlSequences } from '../utils/outputSafety';
+  import { cleanupWhat } from '../utils/cleanupSummaryText';
 
   let job = $state.raw<CleanupJob | null>(null);
   let keptItems = $state.raw<CleanupKeptItem[]>([]);
@@ -579,6 +581,9 @@
 
   /** Whether a job is shown; a job read again for its marks is the same job, and scrolls nothing. */
   let hasJob = $derived(job !== null);
+  /** The job's state: only an open job offers its three acts and its checks. */
+  let jobState = $derived(job?.state ?? 'open');
+  let isJobOpen = $derived(jobState === 'open');
 
   $effect(() => {
     const id = highlightedItemId;
@@ -667,17 +672,7 @@
    * @returns them in the catalogue's words, a kind with none left out
    */
   function whatOf(counts: KindCounts): string {
-    const parts: string[] = [];
-    if (counts.plans > 0) parts.push($t('system.cleanup.summary.plans', { count: counts.plans }));
-    if (counts.epics > 0) parts.push($t('system.cleanup.summary.epics', { count: counts.epics }));
-    if (counts.logs > 0) parts.push($t('system.cleanup.summary.logs', { count: counts.logs }));
-    if (counts.reports > 0) {
-      parts.push($t('system.cleanup.summary.read_reports', { count: counts.reports }));
-    }
-    if (counts.projects > 0) {
-      parts.push($t('system.cleanup.summary.unenrolled', { count: counts.projects }));
-    }
-    return parts.join(' · ');
+    return cleanupWhat(counts, $t);
   }
 
   /** The summary of the whole job. */
@@ -773,21 +768,90 @@
     isDeleteModalOpen = false;
   }
 
+  /**
+   * @param err a failed decision
+   * @returns the decision another client took on the job first, where the refusal names it
+   */
+  function alreadyDecidedOf(err: unknown): { who: string; decision: string } | null {
+    const body = (err as { body?: unknown } | null | undefined)?.body;
+    if (body === null || typeof body !== 'object') return null;
+    const record = body as Record<string, unknown>;
+    if (typeof record['decision'] !== 'string' || typeof record['who'] !== 'string') return null;
+    return { who: record['who'], decision: record['decision'] };
+  }
+
+  /**
+   * @param decision the decision another client took
+   * @returns the line the page says about it
+   */
+  function decidedLine(decision: { who: string; decision: string }): string {
+    return $t('system.cleanup.already_decided', {
+      who: stripControlSequences(decision.who),
+      decision: decision.decision,
+    });
+  }
+
+  /**
+   * @param failed the items the runtime could not delete
+   * @param counts the counts of what was checked
+   * @returns the counts of what was really deleted
+   */
+  function minusFailed(failed: unknown, counts: KindCounts): KindCounts {
+    const next = { ...counts };
+    if (!Array.isArray(failed)) return next;
+    for (const raw of failed) {
+      if (raw === null || typeof raw !== 'object') continue;
+      const entry = raw as { id?: unknown; kind?: unknown };
+      const item = allItems.find(
+        (candidate) => typeof entry.id === 'string' && candidate.id === entry.id,
+      );
+      const kind = item?.kind ?? (typeof entry.kind === 'string' ? entry.kind : '');
+      const own = item ? countsOfItem(item) : kindCountsOf(kind);
+      next.plans = Math.max(0, next.plans - own.plans);
+      next.epics = Math.max(0, next.epics - own.epics);
+      next.logs = Math.max(0, next.logs - own.logs);
+      next.reports = Math.max(0, next.reports - own.reports);
+      next.projects = Math.max(0, next.projects - own.projects);
+    }
+    return next;
+  }
+
+  /** @param kind an item kind @returns the counts of one item of that kind */
+  function kindCountsOf(kind: string): KindCounts {
+    return {
+      plans: kind === 'plan' ? 1 : 0,
+      epics: kind === 'epic' ? 1 : 0,
+      logs: kind === 'logs' ? 1 : 0,
+      reports: kind === 'reports' || kind === 'read_reports' ? 1 : 0,
+      projects: kind === 'unenrolled_project' || kind === 'unenrolled' ? 1 : 0,
+    };
+  }
+
   async function confirmDelete() {
     if (!job || isDeciding) return;
-    // The sentence names what was removed, read before the call that empties the list underneath it.
-    const what = deleteWhat;
+    // The sentence names what was removed, from what was checked less whatever the runtime could
+    // not delete; it is read before the call that empties the list underneath it.
+    const checked = { ...checkedCounts };
+    const excludedCount = uncheckedCount;
     isDeleting = true;
     beginAct();
     const jobId = job.job_id;
     ownDecisions.set(jobId, 'pending');
     try {
-      const excluded = Object.keys(uncheckedIds);
+      const excluded = uncheckedItems.map((item) => item.id);
       const res = await apiClient.executeCleanup(jobId, excluded);
+      if (res.decision && res.decision !== 'delete') {
+        ownDecisions.delete(jobId);
+        actionError = decidedLine({ who: res.who ?? '', decision: res.decision });
+        closeDeleteModal();
+        void loadData();
+        return;
+      }
       ownDecisionAnswered(jobId);
+      const deleted = minusFailed(res.failed, checked);
       actionSuccess = $t('system.cleanup.deleted', {
-        what,
-        size: formatBytes(res.freed_bytes, $currentLocale),
+        what: whatOf(deleted),
+        size: formatBytes(res.freed_bytes ?? 0, $currentLocale),
       });
       closeDeleteModal();
       // The act that had the focus is gone with what it deleted: the focus goes to the page's
@@ -803,8 +867,16 @@
       }));
       void loadData();
     } catch (err: unknown) {
-      // Before the flag falls, so a refusal's read is the load the end below sees.
-      ownDecisionFailed(jobId, err, $t('system.cleanup.failed'));
+      const decided = alreadyDecidedOf(err);
+      if (decided) {
+        ownDecisions.delete(jobId);
+        actionError = decidedLine(decided);
+        closeDeleteModal();
+        void loadData();
+      } else {
+        // Before the flag falls, so a refusal's read is the load the end below sees.
+        ownDecisionFailed(jobId, err, $t('system.cleanup.failed'));
+      }
     } finally {
       isDeleting = false;
       deleting = null;
@@ -903,7 +975,14 @@
         : $t('system.cleanup.reminded_undated');
       closeDecidedJob();
     } catch (err: unknown) {
-      ownDecisionFailed(jobId, err, $t('system.cleanup.postpone_failed'));
+      const decided = alreadyDecidedOf(err);
+      if (decided) {
+        ownDecisions.delete(jobId);
+        actionError = decidedLine(decided);
+        closeDecidedJob();
+      } else {
+        ownDecisionFailed(jobId, err, $t('system.cleanup.postpone_failed'));
+      }
     } finally {
       isDeciding = false;
     }
@@ -922,20 +1001,30 @@
       await apiClient.ignoreCleanup(jobId);
       ownDecisionAnswered(jobId);
       actionSuccess =
-        count === null
-          ? $t('system.cleanup.ignored_all')
-          : $t('system.cleanup.ignored', { count });
+        count === null ? $t('system.cleanup.ignored_all') : $t('system.cleanup.ignored', { count });
       closeDecidedJob();
     } catch (err: unknown) {
-      ownDecisionFailed(jobId, err, $t('system.cleanup.ignore_failed'));
+      const decided = alreadyDecidedOf(err);
+      if (decided) {
+        ownDecisions.delete(jobId);
+        actionError = decidedLine(decided);
+        closeDecidedJob();
+      } else {
+        ownDecisionFailed(jobId, err, $t('system.cleanup.ignore_failed'));
+      }
     } finally {
       isDeciding = false;
     }
   }
 
+  /** @param kept a kept item @returns its key: kind, project and id make the key */
+  function keptKeyOf(kept: CleanupKeptItem): string {
+    return `${kept.kind}\u0000${kept.project_id ?? ''}\u0000${kept.item_id}`;
+  }
+
   /** The ids of the kept items that are selected. */
   let selectedKept = $derived(
-    keptItems.filter((kept) => selectedKeptIds[kept.item_id]).map((kept) => kept.item_id),
+    keptItems.filter((kept) => selectedKeptIds[keptKeyOf(kept)]).map((kept) => kept.item_id),
   );
 
   /**
@@ -948,27 +1037,33 @@
     if (isLettingGo) return;
     isLettingGo = true;
     // What was selected at the press: the checks stay usable while the requests run.
-    const pressed = new Set(all ? keptItems.map((kept) => kept.item_id) : selectedKept);
+    const pressedItems = all
+      ? keptItems
+      : keptItems.filter((kept) => selectedKeptIds[keptKeyOf(kept)]);
+    const pressed = new Set(pressedItems.map((kept) => kept.item_id));
+    const pressedKeys = new Set(pressedItems.map(keptKeyOf));
     beginAct();
     try {
       let res: { released_count?: number } | undefined;
       if (all) {
-        res = await apiClient.releaseKeptCleanup([], true);
+        // Letting all go sends the kept list empty: there is nothing left to stay kept.
+        res = await apiClient.releaseKeptCleanup([]);
       } else {
         // The request carries the list as the operator leaves it: what is no longer in it is let
-        // go. The list is read right before, so an item another client kept meanwhile stays.
+        // go. Every page is read right before, so an item on a later page or one another client
+        // kept meanwhile stays; a page that fails sends nothing.
         const fresh = await apiClient.getKeptCleanup();
         const stays = fresh.items
           .filter((kept) => !pressed.has(kept.item_id))
           .map((kept) => kept.item_id);
-        res = await apiClient.releaseKeptCleanup(stays, false);
+        res = await apiClient.releaseKeptCleanup(stays);
       }
       actionSuccess = $t('system.cleanup.kept.released', {
         count: typeof res?.released_count === 'number' ? res.released_count : pressed.size,
       });
       // What was selected meanwhile was not let go, so it stays selected.
       selectedKeptIds = Object.fromEntries(
-        Object.entries(selectedKeptIds).filter(([id]) => !pressed.has(id)),
+        Object.entries(selectedKeptIds).filter(([key]) => !pressedKeys.has(key)),
       );
       // The preview of an item that went closes with the read; that of another item stays.
       void loadData();
@@ -979,13 +1074,14 @@
     }
   }
 
-  function toggleKeptItem(id: string) {
-    if (selectedKeptIds[id]) {
+  function toggleKeptItem(kept: CleanupKeptItem) {
+    const key = keptKeyOf(kept);
+    if (selectedKeptIds[key]) {
       const copy = { ...selectedKeptIds };
-      delete copy[id];
+      delete copy[key];
       selectedKeptIds = copy;
     } else {
-      selectedKeptIds = { ...selectedKeptIds, [id]: true };
+      selectedKeptIds = { ...selectedKeptIds, [key]: true };
     }
   }
 
@@ -1143,12 +1239,7 @@
   {/if}
 {/snippet}
 
-{#snippet preview(
-  title: string,
-  kind: string,
-  facts: KeyValueItem[],
-  loses: string,
-)}
+{#snippet preview(title: string, kind: string, facts: KeyValueItem[], loses: string)}
   <aside class="card preview-card" aria-labelledby="heading-preview" data-testid="cleanup-preview">
     <div class="preview-head">
       {@render kindMark(kind)}
@@ -1177,337 +1268,358 @@
   </div>
 
   <div class="cleanup-container" data-testid="cleanup-view">
-
-  <!-- Both regions stand before their text: a region that arrives with it is often not announced. -->
-  <div
-    class={{ 'notice-alert notice-alert--success': actionSuccess !== '' }}
-    role="status"
-    data-testid="cleanup-status"
-  >{actionSuccess}</div>
-  <div
-    class={{ 'cleanup-progress': deleting !== null }}
-    role="status"
-    data-testid="cleanup-progress"
-  >{deleting ? $t('system.cleanup.deleting', deleting) : ''}</div>
-
-  {#if actionError}
-    <div class="notice-alert notice-alert--danger" role="alert">
-      {actionError}
+    <!-- Both regions stand before their text: a region that arrives with it is often not announced. -->
+    <div
+      class={{ 'notice-alert notice-alert--success': actionSuccess !== '' }}
+      role="status"
+      data-testid="cleanup-status"
+    >
+      {actionSuccess}
     </div>
-  {/if}
+    <div
+      class={{ 'cleanup-progress': deleting !== null || jobState === 'deleting' }}
+      role="status"
+      data-testid="cleanup-progress"
+    >
+      {deleting ? $t('system.cleanup.deleting', deleting) : ''}
+    </div>
 
-  {#if isLoading}
-    <div class="cleanup-loading" data-testid="cleanup-loading">
-      <Skeleton shape="card" rows={3} label={$t('system.cleanup.loading')} />
-    </div>
-  {:else if loadError !== null}
-    <div class="notice-alert notice-alert--danger" data-testid="cleanup-error">
-      <ErrorState
-        code={loadError}
-        actionLabel={$t('common.action.retry')}
-        onAct={() => loadData()}
-        titleLevel={2}
-        announce={hasShownCleanup}
-      />
-    </div>
-  {:else}
-    {#if !job || allItems.length === 0}
-      <div class="empty-state card">
-        <p class="empty-state__text" data-testid="cleanup-none">
-          {#if job?.next_check_at}
-            {$t('system.cleanup.none', { time: momentText(job.next_check_at) })}
-          {:else}
-            {$t('system.cleanup.nothing_due')}
-          {/if}
-        </p>
+    {#if actionError && !isDeleteModalOpen}
+      <div class="notice-alert notice-alert--danger" role="alert">
+        {actionError}
+      </div>
+    {/if}
+
+    {#if isLoading}
+      <div class="cleanup-loading" data-testid="cleanup-loading">
+        <Skeleton shape="card" rows={3} label={$t('system.cleanup.loading')} />
+      </div>
+    {:else if loadError !== null}
+      <div class="notice-alert notice-alert--danger" data-testid="cleanup-error">
+        <ErrorState
+          code={loadError}
+          actionLabel={$t('common.action.retry')}
+          onAct={() => loadData()}
+          titleLevel={2}
+          announce={hasShownCleanup}
+        />
       </div>
     {:else}
-      <!-- Summary Card -->
-      <section
-        id="cleanup-summary"
-        class="card summary-card"
-        class:summary-card--highlight={highlightedItemId}
-        aria-labelledby="heading-summary"
-      >
-        <h2 id="heading-summary" class="card-title">{$t('system.cleanup.summary.title')}</h2>
-        <div class="summary-content">
-          <div class="summary-counts">
-            <span>{summaryWhat}</span>
-          </div>
-          <div class="summary-freed">
-            <span class="summary-freed__text">
-              {$t('system.cleanup.summary.frees', {
-                size: formatBytes(selectedFreedBytes, $currentLocale),
-              })}
-            </span>
-          </div>
-        </div>
-      </section>
-
-      <!-- The job, and beside it the item that is open -->
-      <div class="cleanup-job" class:cleanup-job--open={previewItem !== null}>
-        <div class="cleanup-job__list">
-          <section class="projects-section" aria-labelledby="heading-details">
-            <div class="details-head">
-              <h2 id="heading-details" class="section-title">
-                {$t('system.cleanup.details.title')}
-              </h2>
-              <div class="details-head__acts">
-                <Button variant="secondary" onclick={checkAllItems}>
-                  {$t('system.cleanup.details.check_all')}
-                </Button>
-                <Button variant="secondary" onclick={uncheckAllItems}>
-                  {$t('system.cleanup.details.check_none')}
-                </Button>
-              </div>
-            </div>
-
-            {#if partialParts.length > 0}
-              <p class="partial-note text-muted text-sm" data-testid="cleanup-partial">
-                {partialParts.join(' · ')}
-              </p>
+      {#if !job || jobState === 'done' || allItems.length === 0}
+        <div class="empty-state card">
+          <p class="empty-state__text" data-testid="cleanup-none">
+            {#if job?.next_check_at}
+              {$t('system.cleanup.none', { time: momentText(job.next_check_at) })}
+            {:else}
+              {$t('system.cleanup.nothing_due')}
             {/if}
-
-            {#each job.projects as project (project.project_id)}
-              <div class="card project-card">
-                <div class="project-header">
-                  <div class="project-name">
-                    {#if isUnenrolledGroup(project)}
-                      <h3>{$t('system.cleanup.details.unenrolled_title')}</h3>
-                    {:else if project.project_id === ''}
-                      <h3>{$t('system.cleanup.details.machine')}</h3>
-                    {:else}
-                      <!-- The cards are one per project: the mark stands first in the head that
-                           names it, hidden beside the name; a project without one keeps the head. -->
-                      <h3>
-                        <SubjectMark kind="project" mark={project.mark} alone decorative />
-                        {project.display_name}
-                      </h3>
-                      {#if project.display_name !== project.project_id}
-                        <span class="mono text-muted text-xs">{project.project_id}</span>
-                      {/if}
-                    {/if}
-                  </div>
-                </div>
-
-                <ul class="items-list list-rows">
-                  {#each project.items as item (item.id)}
-                    <li
-                      id={`cleanup-item-${item.id}`}
-                      class="item-row list-row"
-                      class:item-row--highlight={item.id === highlightedItemId}
-                    >
-                      <div class="item-check">
-                        <CheckField
-                          checked={isItemChecked(item)}
-                          label={itemTitle(item)}
-                          description={itemDescription(item)}
-                          onchange={(checked) => setItemChecked(item, checked)}
-                        >
-                          {#snippet mark()}
-                            {@render kindMark(item.kind)}
-                          {/snippet}
-                        </CheckField>
-                      </div>
-                      {#if item.freed_bytes > 0}
-                        <span class="item-size mono">
-                          {formatBytes(item.freed_bytes, $currentLocale)}
-                        </span>
-                      {/if}
-                      {#if opens(item.kind)}
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          aria-label={$t('system.cleanup.preview.open', { item: item.title })}
-                          data-open-key={`${item.kind}:${item.id}`}
-                          onclick={() => openPreview(item.kind, item.id)}
-                        >
-                          {$t('system.cleanup.details.open')}
-                        </Button>
-                      {/if}
-                    </li>
-                  {/each}
-                </ul>
-              </div>
-            {/each}
-
-            <p class="unchecked-note text-muted text-sm">
-              {$t('system.cleanup.details.unchecked_note')}
-            </p>
-          </section>
-
-          <!-- The acts of the job: Delete is plain here, and red only in its confirmation. -->
-          <div class="cleanup-actions-bar">
-            <Button
-              variant="secondary"
-              disabled={isNothingChecked || isDeciding}
-              disabledReason={isNothingChecked
-                ? $t('system.cleanup.action.nothing_checked')
-                : undefined}
-              onclick={openDeleteModal}
-            >
-              {$t('system.cleanup.action.delete', { what: deleteWhat })}
-            </Button>
-            <Button variant="secondary" disabled={isDeciding} onclick={handleRemind}>
-              {#if remindDays === null}
-                {$t('system.cleanup.action.remind_later')}
-              {:else}
-                {$t('system.cleanup.action.remind', { days: remindDays })}
-              {/if}
-            </Button>
-            <Button variant="secondary" disabled={isDeciding} onclick={handleIgnore}>
-              {$t('system.cleanup.action.ignore')}
-            </Button>
-          </div>
+          </p>
         </div>
+      {:else}
+        <!-- Summary Card -->
+        <section
+          id="cleanup-summary"
+          class="card summary-card"
+          class:summary-card--highlight={highlightedItemId}
+          aria-labelledby="heading-summary"
+        >
+          <h2 id="heading-summary" class="card-title">{$t('system.cleanup.summary.title')}</h2>
+          <div class="summary-content">
+            <div class="summary-counts">
+              <span>{summaryWhat}</span>
+            </div>
+            <div class="summary-freed">
+              <span class="summary-freed__text">
+                {$t('system.cleanup.summary.frees', {
+                  size: formatBytes(selectedFreedBytes, $currentLocale),
+                })}
+              </span>
+            </div>
+          </div>
+        </section>
 
-        {#if previewItem}
+        <!-- The job, and beside it the item that is open -->
+        <div
+          class="cleanup-job"
+          class:cleanup-job--open={previewItem !== null}
+          data-testid="cleanup-job"
+          data-state={jobState}
+        >
+          <div class="cleanup-job__list">
+            <section class="projects-section" aria-labelledby="heading-details">
+              <div class="details-head">
+                <h2 id="heading-details" class="section-title">
+                  {$t('system.cleanup.details.title')}
+                </h2>
+                {#if isJobOpen}
+                  <div class="details-head__acts">
+                    <Button variant="secondary" onclick={checkAllItems}>
+                      {$t('system.cleanup.details.check_all')}
+                    </Button>
+                    <Button variant="secondary" onclick={uncheckAllItems}>
+                      {$t('system.cleanup.details.check_none')}
+                    </Button>
+                  </div>
+                {/if}
+              </div>
+
+              {#if partialParts.length > 0}
+                <p class="partial-note text-muted text-sm" data-testid="cleanup-partial">
+                  {partialParts.join(' · ')}
+                </p>
+              {/if}
+
+              {#each job.projects as project (project.project_id)}
+                <div class="card project-card">
+                  <div class="project-header">
+                    <div class="project-name">
+                      {#if isUnenrolledGroup(project)}
+                        <h3>{$t('system.cleanup.details.unenrolled_title')}</h3>
+                      {:else if project.project_id === ''}
+                        <h3>{$t('system.cleanup.details.machine')}</h3>
+                      {:else}
+                        <!-- The cards are one per project: the mark stands first in the head that
+                           names it, hidden beside the name; a project without one keeps the head. -->
+                        <h3>
+                          <SubjectMark kind="project" mark={project.mark} alone decorative />
+                          {project.display_name}
+                        </h3>
+                        {#if project.display_name !== project.project_id}
+                          <span class="mono text-muted text-xs">{project.project_id}</span>
+                        {/if}
+                      {/if}
+                    </div>
+                  </div>
+
+                  <ul class="items-list list-rows">
+                    {#each project.items as item (`${item.kind}\u0000${project.project_id}\u0000${item.id}`)}
+                      <li
+                        id={`cleanup-item-${item.id}`}
+                        class="item-row list-row"
+                        class:item-row--highlight={item.id === highlightedItemId}
+                      >
+                        <div class="item-check">
+                          {#if isJobOpen}
+                            <CheckField
+                              checked={isItemChecked(item)}
+                              label={itemTitle(item)}
+                              description={itemDescription(item)}
+                              onchange={(checked) => setItemChecked(item, checked)}
+                            >
+                              {#snippet mark()}
+                                {@render kindMark(item.kind)}
+                              {/snippet}
+                            </CheckField>
+                          {:else}
+                            <span class="item-readonly">
+                              {@render kindMark(item.kind)}
+                              {itemTitle(item)}
+                            </span>
+                          {/if}
+                        </div>
+                        {#if item.freed_bytes > 0}
+                          <span class="item-size mono">
+                            {formatBytes(item.freed_bytes, $currentLocale)}
+                          </span>
+                        {/if}
+                        {#if opens(item.kind)}
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            aria-label={$t('system.cleanup.preview.open', { item: item.title })}
+                            data-open-key={`${item.kind}:${item.id}`}
+                            onclick={() => openPreview(item.kind, item.id)}
+                          >
+                            {$t('system.cleanup.details.open')}
+                          </Button>
+                        {/if}
+                      </li>
+                    {/each}
+                  </ul>
+                </div>
+              {/each}
+
+              {#if isJobOpen}
+                <p class="unchecked-note text-muted text-sm">
+                  {$t('system.cleanup.details.unchecked_note')}
+                </p>
+              {/if}
+            </section>
+
+            <!-- The acts of the job: Delete is plain here, and red only in its confirmation. -->
+            {#if isJobOpen}
+              <div class="cleanup-actions-bar">
+                <Button
+                  variant="secondary"
+                  disabled={isNothingChecked || isDeciding}
+                  disabledReason={isNothingChecked
+                    ? $t('system.cleanup.action.nothing_checked')
+                    : undefined}
+                  onclick={openDeleteModal}
+                >
+                  {$t('system.cleanup.action.delete', { what: deleteWhat })}
+                </Button>
+                <Button variant="secondary" disabled={isDeciding} onclick={handleRemind}>
+                  {#if remindDays === null}
+                    {$t('system.cleanup.action.remind_later')}
+                  {:else}
+                    {$t('system.cleanup.action.remind', { days: remindDays })}
+                  {/if}
+                </Button>
+                <Button variant="secondary" disabled={isDeciding} onclick={handleIgnore}>
+                  {$t('system.cleanup.action.ignore')}
+                </Button>
+              </div>
+            {/if}
+          </div>
+
+          {#if previewItem}
+            {@render preview(
+              previewItem.title,
+              previewItem.kind,
+              previewFacts,
+              $t('system.cleanup.preview.loses', { kind: previewItem.kind }),
+            )}
+          {/if}
+        </div>
+      {/if}
+
+      <!-- What is kept for good, and beside it the kept item that is open -->
+      <div class="cleanup-job" class:cleanup-job--open={previewKept !== null}>
+        <section id={KEPT_SECTION_ID} class="card cleanup-job__list" aria-labelledby="heading-kept">
+          <div class="card-header">
+            <div class="kept-title">
+              <h2 id="heading-kept" class="card-title" tabindex="-1">
+                {$t('system.cleanup.kept.title')}
+              </h2>
+              {#if keptError === null && keptItems.length > 0}
+                <span class="text-muted text-sm" data-testid="cleanup-kept-count">
+                  {keptItems.length}
+                </span>
+              {/if}
+            </div>
+            {#if keptItems.length > 0}
+              <div class="card-actions">
+                {#if selectedKept.length > 0}
+                  <Button variant="secondary" onclick={() => letKeptGo(false)}>
+                    {$t('system.cleanup.kept.release', { count: selectedKept.length })}
+                  </Button>
+                {/if}
+                <Button
+                  variant="secondary"
+                  onclick={() => {
+                    isLetAllGoOpen = true;
+                  }}
+                >
+                  {$t('system.cleanup.kept.release_all')}
+                </Button>
+              </div>
+            {/if}
+          </div>
+
+          {#if keptError !== null}
+            <ErrorState
+              code={keptError}
+              actionLabel={$t('common.action.retry')}
+              onAct={retryKept}
+              titleLevel={3}
+              announce={hasShownCleanup}
+            />
+          {/if}
+          {#if keptItems.length > 0}
+            <ul class="items-list list-rows">
+              {#each keptItems as k (keptKeyOf(k))}
+                <li class="item-row list-row">
+                  <div class="item-check">
+                    <CheckField
+                      checked={Boolean(selectedKeptIds[keptKeyOf(k)])}
+                      label={keptName(k)}
+                      description={keptWhy(k)}
+                      onchange={() => toggleKeptItem(k)}
+                    >
+                      {#snippet mark()}
+                        {@render kindMark(k.kind)}
+                      {/snippet}
+                    </CheckField>
+                  </div>
+                  {#if opens(k.kind)}
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      aria-label={$t('system.cleanup.preview.open', { item: k.title })}
+                      data-open-key={`${k.kind}:${k.item_id}`}
+                      onclick={() => openPreview(k.kind, k.item_id)}
+                    >
+                      {$t('system.cleanup.details.open')}
+                    </Button>
+                  {/if}
+                </li>
+              {/each}
+            </ul>
+          {:else if keptError === null}
+            <p class="text-muted cleanup-kept-empty">
+              {$t('system.cleanup.kept.none')}
+            </p>
+          {/if}
+        </section>
+
+        {#if previewKept}
           {@render preview(
-            previewItem.title,
-            previewItem.kind,
-            previewFacts,
-            $t('system.cleanup.preview.loses', { kind: previewItem.kind }),
+            previewKept.title,
+            previewKept.kind,
+            [{ label: keptWhy(previewKept), value: '' }],
+            '',
           )}
         {/if}
       </div>
-    {/if}
 
-    <!-- What is kept for good, and beside it the kept item that is open -->
-    <div class="cleanup-job" class:cleanup-job--open={previewKept !== null}>
-      <section id={KEPT_SECTION_ID} class="card cleanup-job__list" aria-labelledby="heading-kept">
-        <div class="card-header">
-          <div class="kept-title">
-            <h2 id="heading-kept" class="card-title" tabindex="-1">
-              {$t('system.cleanup.kept.title')}
+      {#if durationRows.length > 0}
+        <section id={DURATIONS_SECTION_ID} class="card" aria-labelledby="heading-durations">
+          <div class="card-header">
+            <h2 id="heading-durations" class="card-title">
+              {$t('system.cleanup.durations.title')}
             </h2>
-            {#if keptError === null && keptItems.length > 0}
-              <span class="text-muted text-sm" data-testid="cleanup-kept-count">
-                {keptItems.length}
+            <Link href="/settings?tab=retention" label={$t('system.cleanup.durations.change')} />
+          </div>
+          <dl class="facts-list">
+            {#each durationRows as row (row.kind)}
+              <div class="facts-row">
+                <dt>{$t('system.cleanup.durations.kind', { kind: row.kind })}</dt>
+                <dd>
+                  {$t('system.cleanup.durations.value', {
+                    never: String(row.days < 0),
+                    days: row.days,
+                  })}
+                </dd>
+              </div>
+            {/each}
+          </dl>
+          <p class="text-muted text-sm">{$t('system.cleanup.durations.explain')}</p>
+        </section>
+      {/if}
+
+      {#if residue.length > 0}
+        <section id={RESIDUE_SECTION_ID} class="card" aria-labelledby="heading-residue">
+          <div class="card-header">
+            <h2 id="heading-residue" class="card-title">{$t('system.cleanup.residue.title')}</h2>
+            {#if commonSweep}
+              <span class="text-muted text-sm">
+                {$t('system.cleanup.residue.last', { time: momentText(commonSweep) })}
               </span>
             {/if}
           </div>
-          {#if keptItems.length > 0}
-            <div class="card-actions">
-              {#if selectedKept.length > 0}
-                <Button variant="secondary" onclick={() => letKeptGo(false)}>
-                  {$t('system.cleanup.kept.release', { count: selectedKept.length })}
-                </Button>
-              {/if}
-              <Button
-                variant="secondary"
-                onclick={() => {
-                  isLetAllGoOpen = true;
-                }}
-              >
-                {$t('system.cleanup.kept.release_all')}
-              </Button>
-            </div>
-          {/if}
-        </div>
-
-        {#if keptError !== null}
-          <ErrorState
-            code={keptError}
-            actionLabel={$t('common.action.retry')}
-            onAct={retryKept}
-            titleLevel={3}
-            announce={hasShownCleanup}
-          />
-        {/if}
-        {#if keptItems.length > 0}
-          <ul class="items-list list-rows">
-            {#each keptItems as k (k.item_id)}
-              <li class="item-row list-row">
-                <div class="item-check">
-                  <CheckField
-                    checked={Boolean(selectedKeptIds[k.item_id])}
-                    label={keptName(k)}
-                    description={keptWhy(k)}
-                    onchange={() => toggleKeptItem(k.item_id)}
-                  >
-                    {#snippet mark()}
-                      {@render kindMark(k.kind)}
-                    {/snippet}
-                  </CheckField>
-                </div>
-                {#if opens(k.kind)}
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    aria-label={$t('system.cleanup.preview.open', { item: k.title })}
-                    data-open-key={`${k.kind}:${k.item_id}`}
-                    onclick={() => openPreview(k.kind, k.item_id)}
-                  >
-                    {$t('system.cleanup.details.open')}
-                  </Button>
-                {/if}
+          <ul class="facts-list">
+            {#each residue as step (step.step)}
+              <li class="facts-row">
+                <span>{$t('system.cleanup.residue.step', { step: step.step })}</span>
+                <span class="facts-row__figures">{residueFigures(step)}</span>
               </li>
             {/each}
           </ul>
-        {:else if keptError === null}
-          <p class="text-muted cleanup-kept-empty">
-            {$t('system.cleanup.kept.none')}
-          </p>
-        {/if}
-      </section>
-
-      {#if previewKept}
-        {@render preview(
-          previewKept.title,
-          previewKept.kind,
-          [{ label: keptWhy(previewKept), value: '' }],
-          '',
-        )}
+          <p class="text-muted text-sm">{$t('system.cleanup.residue.explain')}</p>
+        </section>
       {/if}
-    </div>
-
-    {#if durationRows.length > 0}
-      <section id={DURATIONS_SECTION_ID} class="card" aria-labelledby="heading-durations">
-        <div class="card-header">
-          <h2 id="heading-durations" class="card-title">
-            {$t('system.cleanup.durations.title')}
-          </h2>
-          <Link href="/settings?tab=retention" label={$t('system.cleanup.durations.change')} />
-        </div>
-        <dl class="facts-list">
-          {#each durationRows as row (row.kind)}
-            <div class="facts-row">
-              <dt>{$t('system.cleanup.durations.kind', { kind: row.kind })}</dt>
-              <dd>
-                {$t('system.cleanup.durations.value', {
-                  never: String(row.days < 0),
-                  days: row.days,
-                })}
-              </dd>
-            </div>
-          {/each}
-        </dl>
-        <p class="text-muted text-sm">{$t('system.cleanup.durations.explain')}</p>
-      </section>
     {/if}
-
-    {#if residue.length > 0}
-      <section id={RESIDUE_SECTION_ID} class="card" aria-labelledby="heading-residue">
-        <div class="card-header">
-          <h2 id="heading-residue" class="card-title">{$t('system.cleanup.residue.title')}</h2>
-          {#if commonSweep}
-            <span class="text-muted text-sm">
-              {$t('system.cleanup.residue.last', { time: momentText(commonSweep) })}
-            </span>
-          {/if}
-        </div>
-        <ul class="facts-list">
-          {#each residue as step (step.step)}
-            <li class="facts-row">
-              <span>{$t('system.cleanup.residue.step', { step: step.step })}</span>
-              <span class="facts-row__figures">{residueFigures(step)}</span>
-            </li>
-          {/each}
-        </ul>
-        <p class="text-muted text-sm">{$t('system.cleanup.residue.explain')}</p>
-      </section>
-    {/if}
-  {/if}
   </div>
 </DashboardPage>
 
@@ -1526,7 +1638,13 @@
   testid="cleanup-confirm"
   onConfirm={confirmDelete}
   onClose={closeDeleteModal}
-/>
+>
+  {#if actionError}
+    <p class="notice-alert notice-alert--danger" role="alert" data-testid="cleanup-delete-error">
+      {actionError}
+    </p>
+  {/if}
+</ConfirmDialog>
 
 <!-- Letting every kept item go asks first; it deletes nothing, so nothing of it is red. -->
 <Dialog
