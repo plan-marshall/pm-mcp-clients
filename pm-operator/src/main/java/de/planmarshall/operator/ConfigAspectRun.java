@@ -345,8 +345,13 @@ final class ConfigAspectRun {
         return outcome(source, 0);
     }
 
-    /** Says what the run did; the credentials name their move, every other aspect its values. */
+    /** Says what the run did, or that it was left without a change; the credentials name their move, every other aspect its values. */
     private void reportResult(AspectRunSource source, String aspect) {
+        if (source.leftUnchanged()) {
+            out.println(OperatorStyle.done(MessageCatalogue.format(locale, "operator.settings.no_setting", Map.of()),
+                                OperatorStyle.of(context)));
+            return;
+        }
         var moved = CREDENTIALS.equals(aspect) ? StoreMove.result(locale, source.lastStateId(), source.storeRun()) : null;
         if (moved == null) {
             reportChanges(source, aspect);

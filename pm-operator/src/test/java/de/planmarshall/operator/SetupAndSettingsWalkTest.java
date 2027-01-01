@@ -35,6 +35,7 @@ import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -143,6 +144,22 @@ class SetupAndSettingsWalkTest {
                                 () -> assertEquals(0, outcome.code(), text),
                                 () -> assertTrue(text.substring(0, text.indexOf("-- moved --")).contains("macOS Keychain"), text),
                                 () -> assertTrue(last.lines().anyMatch(line -> line.strip().matches("Store +files on this machine")), text));
+        }
+    }
+
+    @Nested
+    @DisplayName("a run that is left")
+    class Left {
+
+        @ParameterizedTest(name = "config {0}")
+        @CsvSource({"language, Record this choice? [Enter]", "credentials, Record this choice? [Enter]",
+                            "plan-defaults, Record this choice? [Enter]"})
+        @DisplayName("says that no setting changed, whatever it was asked about")
+        void saysThatNothingChanged(String aspect, String question) throws Exception {
+            var walk = Walk.of("left", SETTINGS, 0, "config", aspect).at(question, "b")
+                                .shows("No setting changed.").without("run again", "recorded");
+
+            DialogueWalkTest.assertWalk(walk, DialogueWalkTest.run(StandardScenarios.ONBOARDING, "en", walk));
         }
     }
 

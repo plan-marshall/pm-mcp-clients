@@ -245,21 +245,20 @@ public final class CredentialsCommand implements Callable<Integer> {
      */
     private Expiry expiryOf(String locale, @Nullable MachineCredentialStatus entry, Map<String, Object> status) {
         var statusExpired = JsonTree.bool(status, EXPIRED_FIELD);
-        if (Boolean.TRUE.equals(statusExpired)) {
-            return new Expiry(expiredPlanText(locale, entry, status), true);
-        }
         var days = remainingDays(JsonTree.string(status, EXPIRY));
-        if (days != null && days <= 0) {
-            return new Expiry(expiredPlanText(locale, entry, status), true);
-        }
         if (days == null) {
             days = JsonTree.integer(status, EXPIRES_IN_DAYS_FIELD);
         }
-        if (days == null && statusExpired == null && entry != null) {
-            if (entry.expired()) {
+        if (Boolean.TRUE.equals(statusExpired) || days != null && days <= 0) {
+            return new Expiry(expiredPlanText(locale, entry, status), true);
+        }
+        if (days == null && entry != null) {
+            // A status that denies the expiry, or a check that passed, is newer than what the last check found.
+            var holds = statusExpired != null || VERIFIED.equalsIgnoreCase(JsonTree.string(status, STATUS));
+            if (entry.expired() && !holds) {
                 return new Expiry(expiredPlanText(locale, entry, status), true);
             }
-            days = entry.expiresInDays();
+            days = entry.expired() ? null : entry.expiresInDays();
         }
         return new Expiry(days != null ? MessageCatalogue.format(locale, TOKEN_EXPIRES, Map.of(DAYS, days))
                             : MessageCatalogue.format(locale, NO_EXPIRY, Map.of()), false);

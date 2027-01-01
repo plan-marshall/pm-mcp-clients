@@ -28,8 +28,6 @@ public class StoreMove {
     static final String CHOOSE_STATE = "store.choose";
     static final String UNAVAILABLE_STATE = "store.unavailable";
     private static final String CURRENT = "current";
-    /** The link a later run is left by. */
-    private static final String STEP_OUT = "step_out";
     private static final String STORE_PREFIX = "store.";
     private static final String KEYS = "onboard.store.confirm-move.";
     /** The stores a token can be kept in, as the setup names them: its own choice has one link for each. */
@@ -58,8 +56,8 @@ public class StoreMove {
      * @param locale      the interface locale
      * @param lastStateId the last state of a later run of the credentials before it returned to the settings
      * @param run         what the run answered at the choice of the store and at the confirmation of a move
-     * @return what the run did: the move with both stores, that the tokens were there already, or that it was
-     *         left without a choice; {@code null} where the run says none of them
+     * @return what the run did: the move with both stores, or that the tokens were there already; {@code null}
+     *         where the run says none of them
      */
     public static @Nullable String result(String locale, String lastStateId, Run run) {
         if (!lastStateId.startsWith(STORE_PREFIX)) {
@@ -67,9 +65,6 @@ public class StoreMove {
         }
         if (namesTheMove(run.move())) {
             return MessageCatalogue.format(locale, "onboard.store.move.done", run.move());
-        }
-        if (run.left()) {
-            return MessageCatalogue.format(locale, "operator.settings.no_setting", Map.of());
         }
         // Any other store may have been moved to by the other client, or recorded for the first time.
         return run.chosen() != null && run.chosen().equals(run.recorded())
@@ -82,12 +77,11 @@ public class StoreMove {
      *
      * @param recorded the store the tokens were in when it was asked; {@code null} where the state named none
      * @param chosen   the store that was chosen last; {@code null} where none is known
-     * @param left     whether the choice was left without a store
      * @param move     the facts of the move that was confirmed; empty where none was, or where it failed
      */
-    public record Run(@Nullable String recorded, @Nullable String chosen, boolean left, Map<String, Object> move) {
+    public record Run(@Nullable String recorded, @Nullable String chosen, Map<String, Object> move) {
 
-        static final Run NONE = new Run(null, null, false, Map.of());
+        static final Run NONE = new Run(null, null, Map.of());
 
         /**
          * @param stateId the state that is answered
@@ -97,18 +91,14 @@ public class StoreMove {
          */
         Run answered(String stateId, Map<String, Object> facts, Map<String, Object> body) {
             var link = String.valueOf(body.get("link"));
-            if (CONFIRM_STATE.equals(stateId) && STEP_OUT.equals(link)) {
-                return new Run(recorded, null, true, Map.of());
-            }
             if (CONFIRM_STATE.equals(stateId)) {
-                return new Run(recorded, chosen, false, "move".equals(link) ? facts : Map.of());
+                return new Run(recorded, chosen, "move".equals(link) ? facts : Map.of());
             }
             if (!CHOOSE_STATE.equals(stateId)) {
                 return this;
             }
             var current = text(facts.get(CURRENT));
-            return STEP_OUT.equals(link) ? new Run(current, null, true, Map.of())
-                                : new Run(current, chosenStore(link, body, current), false, Map.of());
+            return new Run(current, chosenStore(link, body, current), Map.of());
         }
 
         /** @return the store the answer names, as a value or by its link; else the one the state proposes */
@@ -127,7 +117,7 @@ public class StoreMove {
         /** @return the run at a state that asks for the store again, or says that it does not work: nothing was moved */
         Run at(String stateId) {
             return CHOOSE_STATE.equals(stateId) || UNAVAILABLE_STATE.equals(stateId)
-                                ? new Run(recorded, chosen, left, Map.of()) : this;
+                                ? new Run(recorded, chosen, Map.of()) : this;
         }
     }
 

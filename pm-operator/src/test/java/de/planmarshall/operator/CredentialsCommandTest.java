@@ -47,6 +47,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * The credential verbs (02-operator-channel.adoc#operator-credential-cli): a secret is read with the
@@ -681,16 +682,40 @@ class CredentialsCommandTest {
     void renewedTokenHolds() throws Exception {
         var days = Generators.integers(2, 90).next();
         var expiry = Instant.now().plus(Duration.ofDays(days)).minus(Duration.ofHours(1));
-        serveCredentials(Map.of("github", "{\"status\":\"present\",\"store\":\"file\",\"expiry\":\"" + expiry + "\"}"),
-                            Generators.letterStrings(4, 8).next());
 
-        var code = run(context(""), "credentials", "status", "github");
+        var text = statusAfterAnExpiry("\"status\":\"present\",\"expiry\":\"" + expiry + "\"");
 
-        var text = TestText.plain(out.toString());
         assertAll(
-                            () -> assertEquals(0, code, text + err),
                             () -> assertTrue(text.contains(expiryPhrase(days)), text),
                             () -> assertFalse(text.contains("expired"), text));
+    }
+
+    @Test
+    @DisplayName("a token that passed its check holds, although the row still calls it expired")
+    void verifiedTokenHolds() throws Exception {
+        var text = statusAfterAnExpiry("\"status\":\"verified\"");
+
+        assertFalse(text.contains("expired"), text);
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, -3})
+    @DisplayName("a token with no day left is expired, also where only the days say so")
+    void noDayLeftIsExpired(int days) throws Exception {
+        var text = statusAfterAnExpiry("\"status\":\"present\",\"expires_in_days\":" + days);
+
+        assertAll(
+                            () -> assertTrue(text.contains("expired: holds "), text),
+                            () -> assertFalse(text.contains("expires in"), text));
+    }
+
+    /** The status of a token whose row in the settings calls it expired. */
+    private String statusAfterAnExpiry(String answer) throws Exception {
+        serveCredentials(Map.of("github", "{\"store\":\"file\"," + answer + "}"), Generators.letterStrings(4, 8).next());
+
+        assertEquals(0, run(context(""), "credentials", "status", "github"), out + "" + err);
+
+        return TestText.plain(out.toString());
     }
 
     @Test

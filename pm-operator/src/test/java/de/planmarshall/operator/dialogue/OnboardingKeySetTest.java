@@ -159,6 +159,7 @@ class OnboardingKeySetTest {
                             Map.entry("choose_another", new String[]{"o", "o"}),
                             Map.entry("choose_again", new String[]{"g", "n"}),
                             Map.entry("edit", new String[]{"e", "i"}),
+                            Map.entry("settings", new String[]{"s", "e"}),
                             Map.entry("ask_steward", new String[]{"s", "s"}),
                             Map.entry("fix_credential", new String[]{"t", "t"}),
                             Map.entry("continue_without", new String[]{"w", "o"}),
