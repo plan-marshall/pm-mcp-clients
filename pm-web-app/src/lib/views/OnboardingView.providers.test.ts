@@ -270,6 +270,17 @@ describe('the move of the tokens to another store (store.confirm-move)', () => {
     await waitFor(() => expect(step).toHaveBeenCalledWith('move', {}));
   });
 
+  it('offers the step back to the choice and the way out to the settings as two acts', async () => {
+    arrange(scenarioState('store.confirm-move@later'), true);
+    const step = stepSpy();
+
+    render(OnboardingView);
+
+    expect(screen.getByRole('button', { name: 'Back' })).toBeInTheDocument();
+    await fireEvent.click(screen.getByRole('button', { name: 'Back to the settings' }));
+    await waitFor(() => expect(step).toHaveBeenCalledWith('step_out', { reason: 'Left the settings without a change' }));
+  });
+
   it('says it in German', () => {
     speak('de');
     arrange(scenarioState('store.confirm-move@later'), true);

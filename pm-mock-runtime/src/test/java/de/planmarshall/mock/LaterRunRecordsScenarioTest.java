@@ -387,8 +387,10 @@ class LaterRunRecordsScenarioTest {
             var saved = client.send(HttpRequest.json("POST", STEP,
                     "{\"link\":\"set\",\"current\":\"file\"}")
                     .withHeader(AUTHORIZATION, auth));
-            client.send(HttpRequest.json("POST", STEP, "{\"link\":\"settings\"}")
+            // Another store is recorded once the move of the tokens is confirmed.
+            client.send(HttpRequest.json("POST", STEP, "{\"link\":\"move\"}")
                     .withHeader(AUTHORIZATION, auth));
+            runtime.goToState("settings.choose");
             var again = client.send(HttpRequest.json("POST", STEP,
                     "{\"link\":\"reconfigure:credentials\"}")
                     .withHeader(AUTHORIZATION, auth));

@@ -139,7 +139,7 @@ class SetupStatesCatalogueTest {
 
     @ParameterizedTest(name = "in {0}")
     @ValueSource(strings = {StandardScenarios.ONBOARDING, StandardScenarios.FULLY_ONBOARDED})
-    @DisplayName("offers the implicit step_out with reason on every later run's operator wait, and no back")
+    @DisplayName("offers the implicit step_out with reason on every later run's operator wait, and back only where the catalogue has it")
     void shouldOfferStepOutOnEveryLaterRunState(String name) {
         var states = ScenarioLoader.load(name).states();
         var laterWrong = new TreeSet<String>();
@@ -148,6 +148,10 @@ class SetupStatesCatalogueTest {
                 continue;
             }
             var representation = JsonTree.asObject(entry.getValue().representation());
+            var state = representation == null ? null : JsonTree.object(representation, "state");
+            if (state != null && "auto".equals(JsonTree.string(state, "kind"))) {
+                continue;
+            }
             var links = JsonTree.asArray(representation == null ? null : representation.get("links"));
             if (links == null) {
                 laterWrong.add(entry.getKey() + ": no links");
@@ -180,7 +184,8 @@ class SetupStatesCatalogueTest {
             if (params == null || !"text[1..2000]".equals(JsonTree.string(params, "reason"))) {
                 laterWrong.add(entry.getKey() + ": step_out reason grammar");
             }
-            if (ids.contains("back") || ids.contains("settings")) {
+            var declaresBack = "store.confirm-move".equals(MockRuntimeEngine.servedStateId(entry.getKey()));
+            if (ids.contains("back") != declaresBack || ids.contains("settings")) {
                 laterWrong.add(entry.getKey() + ": serves an invented way out beside step_out");
             }
         }

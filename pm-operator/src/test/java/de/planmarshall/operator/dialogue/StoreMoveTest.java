@@ -70,6 +70,12 @@ class StoreMoveTest {
     }
 
     @Test
+    @DisplayName("a run left at the confirmation changed nothing")
+    void leftAtTheConfirmation() {
+        assertEquals("No setting changed.", StoreMove.result("en", "store.confirm-move", confirmed("step_out")));
+    }
+
+    @Test
     @DisplayName("a move that failed is not said to have been made")
     void failed() {
         assertNull(StoreMove.result("en", "store.unavailable",

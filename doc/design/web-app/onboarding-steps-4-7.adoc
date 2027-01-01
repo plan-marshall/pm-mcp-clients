@@ -216,8 +216,10 @@ A later run of this step from the settings (link:machine-settings.adoc#aspects[M
                 once every token is in the new store.
     If stopped  The next run continues the move; no token is lost or doubled
 
-  [ Back ]                                              [ Move 7 tokens ]
+  [ Back ] [ Back to the settings ]                     [ Move 7 tokens ]
 ----
+
+*Back* returns to the choice of the store; *Back to the settings* is the implicit `step_out` of a later run and leaves it with nothing moved.
 
 [source,text]
 ----

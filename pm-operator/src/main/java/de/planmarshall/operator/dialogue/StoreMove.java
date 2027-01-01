@@ -97,6 +97,9 @@ public class StoreMove {
          */
         Run answered(String stateId, Map<String, Object> facts, Map<String, Object> body) {
             var link = String.valueOf(body.get("link"));
+            if (CONFIRM_STATE.equals(stateId) && STEP_OUT.equals(link)) {
+                return new Run(recorded, null, true, Map.of());
+            }
             if (CONFIRM_STATE.equals(stateId)) {
                 return new Run(recorded, chosen, false, "move".equals(link) ? facts : Map.of());
             }

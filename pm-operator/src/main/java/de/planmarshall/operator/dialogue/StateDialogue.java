@@ -968,13 +968,15 @@ public final class StateDialogue {
     private List<ChoicePrompt.StateChoice> stateChoices(Frame frame) {
         var choices = new ArrayList<ChoicePrompt.StateChoice>();
         var openRoles = rolesHaveOpenRole(frame);
+        var hasBack = frame.links().stream().anyMatch(link -> "back".equals(link.id()));
         for (var link : frame.links()) {
             if (openRoles && "set".equals(link.id())) {
                 continue;
             }
             var key = linkKey(link);
-            if ("Enter".equalsIgnoreCase(key) && !link.preselected()) {
-                // Enter always takes the primary link; a second link carries its number.
+            if ("Enter".equalsIgnoreCase(key) && !link.preselected() || STEP_OUT.equals(link.id()) && hasBack) {
+                // Enter always takes the primary link, and the key of the way back the state's own link; the
+                // other link carries its number.
                 key = null;
             }
             choices.add(new ChoicePrompt.StateChoice(link.id(), label(frame, link.id()),
