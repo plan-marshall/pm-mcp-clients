@@ -1246,7 +1246,7 @@ class ProjectCommandTest {
         assertAll(
                             () -> assertEquals(0, code, err.toString()),
                             () -> assertTrue(text.contains(
-                                                "Run plans in this project (this version runs plans only in pilot projects): yes"),
+                                                                    "Run plans in this project (this version runs plans only in pilot projects): yes"),
                                                 text),
                             () -> assertEquals(Boolean.TRUE, JsonTree.bool(JsonTree.asObject(JsonTree.parse(sent.get())),
                                                 "pilot"), sent.get()));

@@ -38,6 +38,7 @@
   import { chatDisabledReasonKey } from '../display/chatDisabledReason';
   import { otherProjectMarks, sameMark } from '../display/identityMark';
   import { navigateTo, runtimeStore } from '../stores/runtime';
+  import { refreshesEntry } from '../stores/refreshEvents';
   import {
     PROJECT_STEPS,
     projectStepKeyOfNumber,
@@ -149,12 +150,61 @@
     return () => pressedAt === runNumber;
   }
 
+  /** The entry whose stream the page follows while its run is before its enrolment. */
+  let followedEntry = '';
+  /** The entry whose event stream ended permanently, so it is not followed by a new stream. */
+  let entryStreamEnded = '';
+  let entryUnsubscribe: (() => void) | null = null;
+
   // A page that was left shows no run any more: an act or a read still under way writes nothing
   // and moves nobody who has gone elsewhere.
   onDestroy(() => {
     runNumber += 1;
     loadSequence += 1;
+    entryUnsubscribe?.();
+    entryUnsubscribe = null;
+    followedEntry = '';
+    entryStreamEnded = '';
   });
+
+  // Before its enrolment a run is an entry: the page follows its stream, so the step the terminal
+  // reached shows here without a reload.
+  $effect(() => {
+    const id = run && !activeProjectId ? (run.onboarding_id ?? '') : '';
+    untrack(() => {
+      if (id === followedEntry) return;
+      followedEntry = id;
+      entryStreamEnded = '';
+      entryUnsubscribe?.();
+      entryUnsubscribe = null;
+      if (!id) return;
+      entryUnsubscribe = apiClient.subscribeEntryEvents(
+        id,
+        (event) => {
+          if (refreshesEntry(event)) void load();
+        },
+        {
+          onEnd: () => {
+            // The run went away or this browser may no longer follow it: read what became of it
+            // once, keep the entry remembered as ended so no new stream starts in a loop, and let
+            // the focus fallback read again.
+            if (followedEntry !== id || entryStreamEnded === id) return;
+            entryStreamEnded = id;
+            void load();
+          },
+        },
+      );
+    });
+  });
+
+  /** Where a pre-enrolment run has no live stream, a window that gets the focus reads it again. */
+  function refreshOnFocus(): void {
+    if (followedEntry !== '' && entryStreamEnded !== followedEntry) return;
+    if (activeProjectId !== null) return;
+    if (run === null && beingAdded === null) return;
+    if (isLoading || isSubmitting || isStarting || isAbandoning) return;
+    void load();
+  }
 
   /** The number of the read under way: the answer of an earlier one is dropped. */
   let loadSequence = 0;
@@ -199,9 +249,10 @@
   let awaitingMark = $state(false);
   /**
    * Whether the identity's fields are held still: while the act that records them runs, what the
-   * fields show is what was sent.
+   * fields show is what was sent, and while a conflict of that act stands no act on its card
+   * replaces what was typed.
    */
-  const identityHeld = $derived(isSubmitting || awaitingMark);
+  const identityHeld = $derived(isSubmitting || awaitingMark || conflict !== null);
   /**
    * The marks of the other active projects, from the explorer the being-added run was found in;
    * `undefined` where the screen read no explorer, and the mark's fields read them.
@@ -276,7 +327,10 @@
   // operator's edits while the step stays the one on screen.
   $effect(() => {
     const shown = `${run?.onboarding_id ?? ''}|${run?.checkout_path ?? ''}`;
-    const key = `${activeProjectId ?? ''}|${currentStep}|${shown}`;
+    // An in-progress step is not part of the key: another client advancing the run keeps the
+    // operator's unsaved identity draft and its guard instead of discarding them silently. A
+    // completed run proposes the recorded identity, never a draft left on the way there.
+    const key = `${activeProjectId ?? ''}|${shown}|${isComplete ? 'complete' : ''}`;
     if (key === identityKey) return;
     identityKey = key;
     identityDraft = identityProposal(run);
@@ -401,6 +455,8 @@
    * @param value its new value
    */
   function setIdentityField(field: keyof IdentityDraft, value: string | boolean): void {
+    // A conflict card holds the fields still: no act on it replaces what was typed.
+    if (conflict !== null) return;
     identityDraft = { ...identity, [field]: value } as IdentityDraft;
   }
 
@@ -541,7 +597,7 @@
    * and did not record yet.
    */
   const identityChanged = $derived.by(() => {
-    if (currentStep !== 2 || !run || isComplete || identityDraft === null) return false;
+    if (!run || identityDraft === null) return false;
     const proposed = identityProposal(run);
     return (
       identityDraft.id !== proposed.id ||
@@ -562,7 +618,7 @@
       goneRun === null &&
       ((isNewRun && checkoutTyped && checkoutDraft.trim() !== '') ||
         identityChanged ||
-        (markTouched && currentStep === 2) ||
+        markTouched ||
         chatDraft.trim() !== ''),
   );
 
@@ -626,13 +682,15 @@
         const answer = await apiClient.actByHref<ProjectOnboardingState | null>(setHref, payload);
         if (!isShown()) return;
         if (answer?.state === COMPLETED_STATE) {
+          identityDraft = null;
           takeAnswer(completedRunOf(answer, sent));
           beingAdded = null;
           shownBeingAdded = null;
           return;
         }
-        // The mark was recorded with the identity: it is no unsent change any more.
+        // The mark and the identity were recorded: neither is an unsent change any more.
         markTouched = false;
+        identityDraft = null;
         // The reload selects the same being-added run this screen shows, by its checkout, so a run
         // started from the checkout form (which has no `onboardingId`) stays on screen.
         await load(run?.checkout_path ?? undefined);
@@ -728,6 +786,8 @@
    * @param startedPath the checkout a run was just started at, when the screen started one
    */
   async function load(startedPath?: string): Promise<void> {
+    // A busy abandon dialog keeps its target until the act settles; automatic refreshes wait for it.
+    if (isAbandoning && startedPath === undefined) return;
     loadSequence += 1;
     const sequence = loadSequence;
     // The page may be asked for another run while this read is on its way: its answer is then
@@ -994,8 +1054,11 @@
         };
         return;
       }
-      // A mark that was recorded with the step's values is no unsent change any more.
-      if (step === SET_ACT) markTouched = false;
+      // A mark and an identity that were recorded with the step's values are no unsent change any more.
+      if (step === SET_ACT) {
+        markTouched = false;
+        identityDraft = null;
+      }
       takeAnswer(result);
     } catch (err: unknown) {
       if (isShown()) error = actFailureText(err, $t('project.settings.update_failed'));
@@ -1355,6 +1418,11 @@
           {#if run.checkout_path}
             <p class="state-card__scope mono">{run.checkout_path}</p>
           {/if}
+          {#if !activeProjectId && currentStep !== 2}
+            <p class="state-card__text" data-testid="project-step-in-terminal">
+              {$t('project.adding.in_terminal')}
+            </p>
+          {/if}
         </div>
 
         {#if currentStep === 2}
@@ -1420,8 +1488,12 @@
               <div
                 class="identity__mark"
                 role="presentation"
-                oninput={() => (markTouched = true)}
-                onchange={() => (markTouched = true)}
+                oninput={() => {
+                  if (conflict === null) markTouched = true;
+                }}
+                onchange={() => {
+                  if (conflict === null) markTouched = true;
+                }}
               >
                 <IdentityMarkChoice
                   bind:this={markChoice}
@@ -1655,6 +1727,8 @@
     </svelte:fragment>
   </Dialog>
 {/if}
+
+<svelte:window onfocus={refreshOnFocus} />
 
 <!-- Leaving the page asks first while a form of the setup holds text that was not sent. -->
 <UnsavedChangesGuard dirty={holdsTypedText} />

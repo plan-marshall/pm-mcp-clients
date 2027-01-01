@@ -47,6 +47,10 @@
    */
   export let onUnsentChange: (hasText: boolean) => void = () => {};
   export let onChat: () => void = () => {};
+  /** The source whose reason form stands open, bindable so a host keeps it while the list is hidden. */
+  export let acceptSourceId = '';
+  /** The reason typed for accepting that source, bindable for the same reason. */
+  export let acceptReason = '';
 
   /**
    * The one "Add a source" menu: the kinds the entry offers, each disabled with its reason where
@@ -88,8 +92,6 @@
    */
   $: chatReason = sayChatReason($t, chatDisabledReason);
 
-  let acceptSourceId = '';
-  let acceptReason = '';
   let accepting = false;
   let unsent = false;
 

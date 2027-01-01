@@ -42,7 +42,7 @@
   import IdentityMarkChoice from '../components/IdentityMarkChoice.svelte';
   import EpicAdoptView from './EpicAdoptView.svelte';
   import DecompositionReviewView from './DecompositionReviewView.svelte';
-  import { changedPlan, planOf, type ChangedPlan } from './decompositionDiff';
+  import { changedPlan, cutChanged, planOf, type ChangedPlan } from './decompositionDiff';
   import { commitRefusalCause, committedWork, isReady, refusesId } from './startAnswer';
   import ErrorState from '../components/ErrorState.svelte';
   import EmptyState from '../components/EmptyState.svelte';
@@ -113,7 +113,10 @@
   let state: StartState | null = null;
   let operatorLinks: unknown = null;
   let loading = true;
+  /** The acts of the shown entry that have not answered yet; an entry switch drops them. */
+  let runningActs: symbol[] = [];
   let busy = false;
+  $: busy = runningActs.length > 0;
   /** The code of the failed load, which `ErrorState` resolves to its words. */
   let loadError: string | null = null;
   /**
@@ -153,13 +156,28 @@
   let issueError = '';
   /** The repository whose issues the person answered No for, while the field still names it. */
   let issueDeclined = '';
-  /** Whether a submission is waiting for the project's forge read, so a second click is ignored. */
+  /**
+   * The generation of the entry whose issue submission is waiting for the project's forge read or
+   * whose act is on its way: it belongs to that entry, never to the one opened meanwhile.
+   */
+  let issueSubmittingFor = -1;
   let issueSubmitting = false;
   let prOpen = false;
-  /** Whether the pull request's submit is on its way, so a second press sends nothing. */
+  /** The generation of the entry whose pull request submission is on its way, as for issues. */
+  let prSubmittingFor = -1;
   let prSubmitting = false;
   let prReference = '';
   let prError = '';
+  /** The reason form of a source in the list, kept here so a failed read does not drop its text. */
+  let acceptSourceId = '';
+  let acceptReason = '';
+  /**
+   * The text of ① the person already chose to start without on a confirmed _Start_: a refused start
+   * keeps it, and the next _Start_ does not ask about the same text again.
+   */
+  let declinedSourceText: string | null = null;
+  /** The mark changed at ② Ready, kept while the step is left and shown again on return. */
+  let parkedMark: { mark: IdentityMarkRecord; touched: boolean } | null = null;
 
   let grantOpen = false;
   let grantRepository = '';
@@ -211,8 +229,6 @@
   /** The title the runtime proposed with that free id: under another title the id is a new one. */
   let refusedFreeTitle: string | null = null;
   let readyTouched = false;
-  /** Whether the list of sources holds a typed reason for accepting one, which it reports. */
-  let acceptReasonTyped = false;
   let parameters: Record<string, string> = {};
 
   /** Whether the runtime answered a creation with a state that is neither a start nor a refusal. */
@@ -240,11 +256,7 @@
 
   let showDecomposition = false;
   let decomposition: EpicDecomposition | null = null;
-  let decompositionReadBack: {
-    planId: string;
-    before: StagedPlanRecord | null;
-    after: StagedPlanRecord | null;
-  } | null = null;
+  let decompositionReadBack: ChangedPlan | null = null;
   let decompositionCommitted = false;
   /** Whether an agreement met another draft than the one shown: nothing was committed then. */
   let decompositionAgreeChanged = false;
@@ -421,22 +433,24 @@
     decompositionCommitted,
   );
   /**
-   * Whether text of ① Sources was typed and not added: a description, a reference, the reason for
-   * accepting a source. One rule for every form: the text counts whether its form stands open or
-   * was closed by "Not now", because it waits behind its kind either way. A reference whose add is
-   * under way is being sent and is not counted.
-   */
-  /**
    * Whether a reference of ① is on its way into the entry: from the press of its Add, through the
    * read of the project's repository it may wait for, to the answer of its act. It counts as no
    * unsent text, so the step neither goes on nor starts over it: it would be given up unasked.
    */
   $: referenceSubmitting = issueSubmitting || prSubmitting;
+  /** Why an act waits while a reference is being added. */
+  $: referenceWaitReason = referenceSubmitting ? $t('start.source.adding') : undefined;
+  /**
+   * Whether text of ① Sources was typed and not added: a description, a reference, the reason for
+   * accepting a source. One rule for every form: the text counts whether its form stands open or
+   * was closed by "Not now", because it waits behind its kind either way. A reference whose add is
+   * under way is being sent and is not counted.
+   */
   $: sourceTextTyped =
     descriptionText.trim().length > 0 ||
     (!issueSubmitting && issueReference.trim().length > 0) ||
     (!prSubmitting && prReference.trim().length > 0) ||
-    acceptReasonTyped;
+    acceptReason.trim().length > 0;
   /**
    * Whether the page holds text that was typed and not sent: the text of ① on every step of an
    * entry that is not started yet, since a start would pass over it, or a title, an id or the mark
@@ -732,7 +746,6 @@
    * @returns the new generation
    */
   function nextEntryGeneration(): number {
-    busy = false;
     entryGeneration += 1;
     return entryGeneration;
   }
@@ -741,39 +754,68 @@
   interface EntryAct {
     /** Whether the entry the act was started for is still the one shown. */
     current: () => boolean;
-    /** Frees the acts of the page, where they are still held for this act's entry. */
+    /** Frees the act; an entry switch has already dropped the held acts, so then it frees none. */
     end: () => void;
   }
 
   /**
    * Holds the acts of the page for an act of the entry shown now. `busy`, the act's failure and
    * its line belong to that entry: an act that outlasts it neither frees the acts of the entry
-   * shown then nor writes its failure there.
+   * shown then nor writes its failure there. A read again of the same entry keeps the act held
+   * until it answers, while its answers still belong to the generation before.
    *
-   * @returns the act, which says whether its entry is still shown and frees the page's acts
+   * @returns the act, which says whether its entry is still shown and frees its own hold
    */
   function beginAct(): EntryAct {
     const generation = entryGeneration;
     const current = (): boolean => !destroyed && generation === entryGeneration;
-    busy = true;
+    const token = Symbol('start-act');
+    runningActs = [...runningActs, token];
     return {
       current,
       end: () => {
-        if (current()) busy = false;
+        runningActs = runningActs.filter((held) => held !== token);
       },
     };
   }
 
+  /** The text of ① that the person typed, as one value, to tell whether it changed meanwhile. */
+  function sourceTextKey(): string {
+    return JSON.stringify([
+      descriptionText,
+      issueReference,
+      prReference,
+      acceptSourceId,
+      acceptReason,
+    ]);
+  }
+
   /**
    * Gives up the text of ① that was typed and not added, once the person said so and the step
-   * went on: nothing of it is left to ask about.
+   * went on: nothing of it is left to ask about. Where the person typed into a field while the act
+   * ran, what is newer stays.
+   *
+   * @param taken what the fields held when the step went on; left out, everything is given up
    */
-  function discardSourceText(): void {
-    descriptionText = '';
-    issueReference = '';
-    prReference = '';
-    acceptReasonTyped = false;
+  function discardSourceText(taken?: {
+    descriptionText: string;
+    issueReference: string;
+    prReference: string;
+    acceptSourceId: string;
+    acceptReason: string;
+  }): void {
+    if (!taken || descriptionText === taken.descriptionText) descriptionText = '';
+    if (!taken || issueReference === taken.issueReference) issueReference = '';
+    if (!taken || prReference === taken.prReference) prReference = '';
+    if (
+      !taken ||
+      (acceptSourceId === taken.acceptSourceId && acceptReason === taken.acceptReason)
+    ) {
+      acceptSourceId = '';
+      acceptReason = '';
+    }
     closeSourceForms();
+    declinedSourceText = null;
   }
 
   /**
@@ -791,8 +833,15 @@
     issueReference = '';
     issueError = '';
     issueDeclined = '';
+    issueSubmitting = false;
+    issueSubmittingFor = -1;
     prReference = '';
     prError = '';
+    prSubmitting = false;
+    prSubmittingFor = -1;
+    acceptSourceId = '';
+    acceptReason = '';
+    declinedSourceText = null;
     lessons = [];
     lessonsFailure = null;
     actionError = '';
@@ -802,12 +851,13 @@
     // The state and what was typed at ② Ready: the next entry is applied as a new one.
     lastState = '';
     readyTouched = false;
+    readyTitle = '';
     readyTypedId = null;
+    parkedMark = null;
     refusedFreeId = null;
     refusedFreeTitle = null;
-    // The reason typed for accepting a source goes with the entry too: its list reports only a
-    // change, and the entry that is gone brings none.
-    acceptReasonTyped = false;
+    // The acts of the entry before belong to it: they hold nothing of the entry shown now.
+    runningActs = [];
   }
 
   onDestroy(() => {
@@ -1047,9 +1097,13 @@
     }
     const id = resource.start.entry?.state ?? '';
     if (id !== lastState) {
+      // What was typed at ② Ready is kept when the step is left and stands again on return.
+      if (isReady(lastState) && !isReady(id) && markChoice) {
+        const snapshot = markChoice.park();
+        if (snapshot?.touched) parkedMark = snapshot;
+      }
       lastState = id;
-      readyTouched = false;
-      if (isReady(id)) {
+      if (isReady(id) && !readyTouched) {
         applyReady(resource.start.ready ?? null);
       }
       if (id === 'recipe.parameters') {
@@ -1221,8 +1275,17 @@
     // Text that was typed and not added does not go on with the step: the person is asked first.
     const leave = (await leaveGuard?.canLeave()) ?? true;
     if (!leave) return;
+    // What the person goes on without is fixed when the step goes on: text typed while the act
+    // runs is newer than the question and stays.
+    const taken = {
+      descriptionText,
+      issueReference,
+      prReference,
+      acceptSourceId,
+      acceptReason,
+    };
     // The text is given up only when the step went on: a refused start keeps it in its field.
-    if (await act('start')) discardSourceText();
+    if (await act('start')) discardSourceText(taken);
   }
 
   /** Goes back one step: the server owns the steps, so Back follows the offered `back` link. */
@@ -1279,14 +1342,16 @@
     // answers later must neither take an edited reference nor post to an entry the view left.
     const target = entry?.entry_id ?? null;
     const reference = issueReference;
+    const generation = entryGeneration;
     issueSubmitting = true;
+    issueSubmittingFor = generation;
     issueError = '';
     issueDeclined = '';
     try {
       // The comparison needs the project's own repository, so a read still in flight is awaited
       // rather than guessed from the project id.
       await (projectRemoteRead ?? Promise.resolve());
-      if (target === null || entry?.entry_id !== target) return;
+      if (generation !== entryGeneration || target === null || entry?.entry_id !== target) return;
       // An act that started during the wait goes first: the reference stays in its form.
       if (busy) return;
       const parsed = referenceOf(reference, 'issue', projectRemote);
@@ -1306,7 +1371,10 @@
       }
       await addIssue(parsed.url);
     } finally {
-      issueSubmitting = false;
+      if (issueSubmittingFor === generation) {
+        issueSubmitting = false;
+        issueSubmittingFor = -1;
+      }
     }
   }
 
@@ -1322,17 +1390,24 @@
   async function addIssue(reference: string): Promise<void> {
     issueError = '';
     // While the act is under way the reference is being sent: its field is held still, and leaving
-    // asks nothing about it.
+    // asks nothing about it. The hold belongs to this entry: another entry's hold is its own.
+    const generation = entryGeneration;
     issueSubmitting = true;
+    issueSubmittingFor = generation;
     try {
       // The form goes once the issue is in the entry, and its reference with it; after an act that
       // failed it stays with its reference, which leaving then asks about again.
       if (await act('add_issue', { reference })) {
-        issueOpen = false;
-        issueReference = '';
+        if (generation === entryGeneration) {
+          issueOpen = false;
+          issueReference = '';
+        }
       }
     } finally {
-      issueSubmitting = false;
+      if (issueSubmittingFor === generation) {
+        issueSubmitting = false;
+        issueSubmittingFor = -1;
+      }
     }
   }
 
@@ -1349,7 +1424,9 @@
 
   async function submitPullRequest(): Promise<void> {
     if (busy || prSubmitting || !prReference.trim()) return;
+    const generation = entryGeneration;
     prSubmitting = true;
+    prSubmittingFor = generation;
     prError = '';
     // The reference and the entry belong to the moment the person submitted: a read that answers
     // later must neither take an edited reference nor post to an entry the view left.
@@ -1359,7 +1436,7 @@
       // A bare number names the project's own pull request, so a read still in flight is awaited
       // rather than read as a forge this machine does not know.
       await (projectRemoteRead ?? Promise.resolve());
-      if (target === null || entry?.entry_id !== target) return;
+      if (generation !== entryGeneration || target === null || entry?.entry_id !== target) return;
       // An act that started during the wait goes first: the reference stays in its form.
       if (busy) return;
       const parsed = referenceOf(reference, 'pull_request', projectRemote);
@@ -1374,11 +1451,16 @@
       // The form goes once the pull request is in the entry: after an act that failed it stays
       // with its reference, which leaving then still asks about.
       if (await act('add_pull_request', { reference: parsed.url })) {
-        prOpen = false;
-        prReference = '';
+        if (generation === entryGeneration) {
+          prOpen = false;
+          prReference = '';
+        }
       }
     } finally {
-      prSubmitting = false;
+      if (prSubmittingFor === generation) {
+        prSubmitting = false;
+        prSubmittingFor = -1;
+      }
     }
   }
 
@@ -1465,10 +1547,13 @@
     const stillPressedOn = (): boolean =>
       !destroyed && generation === entryGeneration && entry?.entry_id === pressedOn;
     // Text of ① that is still not added (the step went on from elsewhere, or by a way that never
-    // asked) does not go into the work, and the start does not go on over it unasked.
-    if (sourceTextTyped) {
+    // asked) does not go into the work, and the start does not go on over it unasked. The same
+    // text was already given up once when the person confirmed it, so a refused start asks no more.
+    const sourceKey = sourceTextKey();
+    if (sourceTextTyped && declinedSourceText !== sourceKey) {
       const leave = (await leaveGuard?.canLeave()) ?? true;
       if (!leave || !stillPressedOn() || busy) return;
+      declinedSourceText = sourceTextKey();
     }
     // Reading the mark and ending the chat hold the acts, so a second press cannot start twice.
     const waiting = beginAct();
@@ -1489,11 +1574,28 @@
     }
     if (!stillPressedOn()) return;
     const body: Record<string, unknown> = { title: readyTitle };
-    // Only an id the person typed is sent: without one the runtime makes it from the title, so a
-    // changed title never starts work under the id of the title before.
-    const typedId = readyTypedId?.trim() ?? '';
-    if (ready?.id_editable && typedId) {
-      body[epic ? 'epic_slug' : 'plan_slug'] = typedId;
+    // An id the person typed is sent; a free id the runtime proposed after refusing a taken one is
+    // sent too while the field still shows it, so the work gets the id it read. Without either the
+    // runtime makes the id from the title, so a changed title starts under no id of the title before.
+    let idToSend = readyTypedId?.trim() ?? '';
+    // The field still shows the runtime's free id only while the person has not typed into it: an
+    // emptied field sends no id, so the work never gets an id the screen does not show.
+    if (
+      readyTypedId === null &&
+      ready?.id_editable &&
+      ready.plan_id &&
+      ready.plan_id === refusedFreeId
+    ) {
+      const showsProposal =
+        !ready.id_from_title ||
+        (readyTitle.trim() !== '' &&
+          (ready.title === null ||
+            ready.title === undefined ||
+            readyTitle.trim() === ready.title.trim()));
+      if (showsProposal) idToSend = ready.plan_id;
+    }
+    if (ready?.id_editable && idToSend) {
+      body[epic ? 'epic_slug' : 'plan_slug'] = idToSend;
     }
     // The mark travels with the start: `create` takes it as `mark`, and no second act sets it.
     if (mark) body.mark = mark;
@@ -1673,9 +1775,25 @@
           planId,
           before: beforeCut ? planOf(beforeCut, planId) : null,
           after: planOf(result, planId),
+          beforeCut: beforeCut ?? null,
+          afterCut: result,
         };
       } else if (beforeCut) {
-        changed = changedPlan(beforeCut, result);
+        const moved = changedPlan(beforeCut, result);
+        if (moved) {
+          // A plan moved to another workstream keeps both cuts beside its old and new side.
+          changed = { ...moved, beforeCut, afterCut: result };
+        } else if (cutChanged(beforeCut, result)) {
+          // An instruction that changed only a workstream still has a read-back, so _Accept_ runs
+          // the checks on the changed draft.
+          changed = {
+            planId: '',
+            before: null,
+            after: null,
+            beforeCut,
+            afterCut: result,
+          };
+        }
       }
       if (changed) {
         decompositionReadBack = changed;
@@ -1716,14 +1834,17 @@
    * which, so _Agree_ and the line beside it follow the edited draft, not the one before it.
    */
   async function acceptReadBack(): Promise<void> {
-    decompositionReadBack = null;
     // The acts are held for the entry shown now, and freed only while it is still shown.
     const running = beginAct();
     decompositionError = '';
     // The entry the check is for: an answer that returns to another entry changes nothing there.
     const generation = entryGeneration;
     try {
-      await checkedDraft(generation);
+      // The read-back stays open until the check has answered: a check that fails leaves it so
+      // _Accept_ can be pressed again.
+      const checked = await checkedDraft(generation);
+      if (destroyed || generation !== entryGeneration) return;
+      if (checked !== null) decompositionReadBack = null;
     } catch (e) {
       if (destroyed || generation !== entryGeneration) return;
       decompositionActFailed(e);
@@ -2081,6 +2202,7 @@
             subject="epic"
             projectId={currentProject}
             title={readyTitle}
+            restored={parkedMark}
             refusal={epicMarkRefusal}
             showErrors={epicMarkErrors}
             disabled={busy}
@@ -2118,10 +2240,8 @@
           onInstruct={instructDecomposition}
           onAccept={() => void acceptReadBack()}
           onInstructAgain={() => {
-            const readBack = decompositionReadBack;
-            const plan = readBack?.after;
-            if (!readBack || !plan) return;
-            void instructDecomposition(readBack.planId, plan.objective ?? plan.title);
+            // The form opens with the words sent last and sends nothing by itself.
+            decompositionReadBack = null;
           }}
           onDiscard={discardReadBack}
           onDraftAgain={(instruction) => instructDecomposition(null, instruction, 'rewrite')}
@@ -2181,13 +2301,14 @@
           chatAvailable={entry?.chat_available ?? false}
           chatDisabledReason={entry?.chat_disabled_reason ?? ''}
           chatCount={chatHiddenReplies}
+          bind:acceptSourceId
+          bind:acceptReason
           {busy}
           onAdd={addSource}
           onRemove={removeSource}
           onRetry={retrySource}
           onAccept={acceptSource}
           onChat={openStartChat}
-          onUnsentChange={(hasText) => (acceptReasonTyped = hasText)}
         />
 
         {#if addDescriptionOpen || (noSourceYet && !otherFormOpen)}
@@ -2255,9 +2376,11 @@
                 data-testid="issue-submit"
                 aria-label={`${$t('start.source.add_act')} ${$t('start.source.issue')}`}
                 disabled={busy || issueSubmitting || !issueReference.trim()}
-                disabledReason={issueReference.trim()
-                  ? undefined
-                  : $t('start.source.type_reference')}
+                disabledReason={issueSubmitting
+                  ? referenceWaitReason
+                  : issueReference.trim()
+                    ? undefined
+                    : $t('start.source.type_reference')}
               >
                 {$t('start.source.add_act')}
               </Button>
@@ -2293,7 +2416,11 @@
                 data-testid="pr-submit"
                 aria-label={`${$t('start.source.add_act')} ${$t('start.source.pull_request')}`}
                 disabled={busy || prSubmitting || !prReference.trim()}
-                disabledReason={prReference.trim() ? undefined : $t('start.source.type_reference')}
+                disabledReason={prSubmitting
+                  ? referenceWaitReason
+                  : prReference.trim()
+                    ? undefined
+                    : $t('start.source.type_reference')}
               >
                 {$t('start.source.add_act')}
               </Button>
@@ -2501,7 +2628,11 @@
           variant="primary"
           data-testid="source-continue"
           disabled={busy || referenceSubmitting || !canContinue}
-          disabledReason={canContinue ? undefined : continueWaits}
+          disabledReason={referenceSubmitting
+            ? referenceWaitReason
+            : canContinue
+              ? undefined
+              : continueWaits}
           on:click={continueToReady}
         >
           {$t('start.sources.continue')}
@@ -2521,9 +2652,11 @@
           variant="primary"
           data-testid="ready-start"
           disabled={busy || referenceSubmitting || readyTitleMissing}
-          disabledReason={readyTitleMissing
-            ? $t('start.ready.title_missing', { kind: epic ? 'epic' : 'plan' })
-            : undefined}
+          disabledReason={referenceSubmitting
+            ? referenceWaitReason
+            : readyTitleMissing
+              ? $t('start.ready.title_missing', { kind: epic ? 'epic' : 'plan' })
+              : undefined}
           on:click={create}
         >
           {$t(

@@ -2560,7 +2560,7 @@ public final class StateDialogue {
                 var renderedCoverage = rendered(coverage);
                 lines.add(format("onboard.state.usage_partial",
                                     Map.of(COVERAGE, renderedCoverage == null
-                                                        ? TerminalSanitizer.sanitizeLine(coverage) : renderedCoverage,
+                                                                            ? TerminalSanitizer.sanitizeLine(coverage) : renderedCoverage,
                                                         FIGURES, figureNames(missing))));
             }
         }
