@@ -204,6 +204,10 @@ class OverviewWaitsKeysTest {
     void jumpsToTheNextWaitingRow() throws Exception {
         needs(item("decision", "\"link\":\"/api/v1/plans/fix-relay/decisions/Q-80\",\"plan\":{\"id\":\"" + plan
                             + "\",\"title\":\"Waiting plan\"}"));
+        bodyOf.put("/api/v1/projects/" + project, "{\"project_id\":\"" + project + "\",\"display_name\":\""
+                            + project + "\",\"plans\":[{\"plan_id\":\"running-plan\",\"title\":\"Running plan\","
+                            + "\"current_phase\":\"execute\",\"phase_state\":\"running\"}],\"epics\":[],"
+                            + "\"alongside_landings\":[]}");
         open();
         var waiting = rowNaming("Waiting");
         var other = app.stack().visibleRows().stream()
