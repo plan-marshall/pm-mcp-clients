@@ -538,4 +538,36 @@ class CredentialsCommandTest {
                             () -> assertTrue(text.contains("credentials rotate 'github'"), text),
                             () -> assertEquals("", err.toString()));
     }
+
+    @Test
+    @DisplayName("an expired credential lists the plan it still holds")
+    void usageNamesThePlanAnExpiredCredentialHolds() throws Exception {
+        var key = Generators.letterStrings(4, 8).next();
+        var plan = Generators.letterStrings(4, 8).next();
+        PmOperatorTest.writeLiveRecord(fixture);
+        fixture.start((request, response) -> {
+            if ("/api/v1/machine/settings".equals(request.target())) {
+                response.json(200, """
+                                    {"revision":1,"aspects":[],"consents":[],"credentials":[
+                                      {"key":"%s","provider":"GitHub","kind":"fine-grained",
+                                       "expired":true,"held_plan":"%s"}]}
+                                    """.formatted(key, plan));
+            } else if (("/api/v1/credentials/" + key).equals(request.target())) {
+                response.json(200, """
+                                    {"status":"present","provider":"GitHub","kind":"fine-grained",
+                                     "expired":true,"held_plan":"%s","token_path":"os"}
+                                    """.formatted(plan));
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        var code = run(context(""), "credentials");
+
+        var text = TestText.plain(out.toString());
+        assertAll(
+                            () -> assertEquals(0, code, text + err),
+                            () -> assertTrue(text.contains("expired: holds " + plan), text),
+                            () -> assertEquals("", err.toString()));
+    }
 }

@@ -92,6 +92,7 @@ public final class CredentialsCommand implements Callable<Integer> {
     private static final String NO_EXPIRY = "operator.settings.tokens.no_expiry";
     private static final String TOKEN_EXPIRES = "operator.settings.tokens.expires";
     private static final String TOKEN_EXPIRED = "operator.settings.tokens.expired";
+    private static final String TOKEN_EXPIRED_PLAN = "operator.settings.tokens.expired_plan";
     private static final String TOKEN_EXPIRED_UNKNOWN = "operator.settings.tokens.expired_unknown";
     private static final String EXPIRY = "expiry";
     private static final String VERIFIED = "verified";
@@ -186,10 +187,9 @@ public final class CredentialsCommand implements Callable<Integer> {
     private static String listExpiry(String locale, MachineCredentialStatus entry) {
         if (entry.expired()) {
             var held = entry.heldPlan();
-            return MessageCatalogue.format(locale, held == null
-                                                    ? TOKEN_EXPIRED_UNKNOWN
-                                                    : TOKEN_EXPIRED,
-                                held == null ? Map.of() : Map.of(COUNT, 1));
+            return MessageCatalogue.format(locale, held == null ? TOKEN_EXPIRED_UNKNOWN : TOKEN_EXPIRED_PLAN,
+                                held == null ? Map.of()
+                                                : Map.of("plan", TerminalSanitizer.sanitizeLine(held)));
         }
         if (entry.expiresInDays() != null) {
             return MessageCatalogue.format(locale, TOKEN_EXPIRES,
@@ -275,7 +275,7 @@ public final class CredentialsCommand implements Callable<Integer> {
         out.println("  " + pad(out, MessageCatalogue.format(locale, "operator.credentials.now", Map.of()))
                             + MessageCatalogue.format(locale, "operator.credentials.now_value",
                             Map.of(KIND, kindOf(status, locale),
-                                                "expiry", OperatorStyle.paintWarning(expiryOf(status, locale),
+                                                EXPIRY, OperatorStyle.paintWarning(expiryOf(status, locale),
                                                                     OperatorStyle.of(context)))));
         out.println("  " + MessageCatalogue.format(locale, "operator.credentials.store_hint",
                             Map.of(STORE_FIELD, storeHint(status, locale))));
@@ -579,7 +579,7 @@ public final class CredentialsCommand implements Callable<Integer> {
                                 Map.of("reported", subject, KEY, key));
         }
         if (!"providers.verified".equals(outcome.lastStateId())
-                            && !Boolean.TRUE.equals(reported.get("verified"))
+                            && !Boolean.TRUE.equals(reported.get(VERIFIED))
                             && !Boolean.TRUE.equals(reported.get("ready"))) {
             return MessageCatalogue.format(locale, "operator.credentials.verify_no_result", Map.of());
         }

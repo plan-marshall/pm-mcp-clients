@@ -176,6 +176,7 @@ public final class StateDialogue {
     private static final String STAGE = "stage";
     private static final String FINDING = "finding";
     private static final String HINT = "install_hint";
+    private static final String ITEM_HEADER_KEY = "onboard.state.item_header";
     private static final Set<String> FLAG_FIELDS = Set.of(FOUND, SUPPORTED, WORKER_ELIGIBLE,
                         AVAILABLE, READY, RECOMMENDED, DEFAULT_FIELD);
 
@@ -1662,7 +1663,7 @@ public final class StateDialogue {
         }
     }
 
-    private void addFact(List<String> lines, Frame frame, String label, String field, Object raw) {
+    private void addFact(List<String> lines, Frame frame, String label, String field, @Nullable Object raw) {
         var value = rendered(frame, field, raw);
         if (value != null) {
             lines.add(format("onboard.state.fact_line",
@@ -1670,7 +1671,7 @@ public final class StateDialogue {
         }
     }
 
-    private @Nullable String rendered(Frame frame, String field, Object raw) {
+    private @Nullable String rendered(Frame frame, String field, @Nullable Object raw) {
         if (raw instanceof String text && isHarnessField(field)) {
             var name = harnessName(frame, text);
             return name != null ? name : rendered(raw);
@@ -1756,7 +1757,7 @@ public final class StateDialogue {
             return;
         }
         var parts = harnessParts(map);
-        var prefix = format("onboard.state.item_header", Map.of(INDEX_FIELD, index, NAME, displayName));
+        var prefix = format(ITEM_HEADER_KEY, Map.of(INDEX_FIELD, index, NAME, displayName));
         lines.add(parts.isEmpty() ? prefix : prefix + "   " + String.join("   ", parts));
     }
 
@@ -1844,11 +1845,9 @@ public final class StateDialogue {
 
     private void addCheckOrCross(List<String> parts, Map<?, ?> map, String field, String falseKey,
                         String trueKey) {
-        var value = map.get(field);
-        if (Boolean.TRUE.equals(value)) {
-            parts.add(Glyphs.CHECK + " " + format(trueKey, Map.of()));
-        } else if (Boolean.FALSE.equals(value)) {
-            parts.add(Glyphs.CROSS + " " + format(falseKey, Map.of()));
+        if (map.get(field) instanceof Boolean value) {
+            parts.add((value ? Glyphs.CHECK + " " + format(trueKey, Map.of())
+                                : Glyphs.CROSS + " " + format(falseKey, Map.of())));
         }
     }
 
@@ -1978,7 +1977,7 @@ public final class StateDialogue {
             parts.add(TerminalSanitizer.sanitizeLine(from) + " " + Glyphs.ARROW_LEFT + " "
                                 + TerminalSanitizer.sanitizeLine(to));
         }
-        lines.add(format("onboard.state.item_header", Map.of(INDEX_FIELD, index, NAME,
+        lines.add(format(ITEM_HEADER_KEY, Map.of(INDEX_FIELD, index, NAME,
                             String.join("   ", parts))));
         var reason = stringOf(map, REASON);
         if (reason != null) {
@@ -2100,7 +2099,7 @@ public final class StateDialogue {
     }
 
     private void addListItem(List<String> lines, Frame frame, int index, Map<?, ?> map) {
-        var name = listItemName(frame, map, index);
+        var name = listItemName(map, index);
         var parts = new ArrayList<String>();
         addHarnessFlags(parts, map);
         for (var entry : map.entrySet()) {
@@ -2110,11 +2109,11 @@ public final class StateDialogue {
                 addListField(parts, frame, key, entry.getValue());
             }
         }
-        lines.add(format("onboard.state.item_header", Map.of(INDEX_FIELD, index, NAME, name))
+        lines.add(format(ITEM_HEADER_KEY, Map.of(INDEX_FIELD, index, NAME, name))
                             + (parts.isEmpty() ? "" : "   " + String.join("   ", parts)));
     }
 
-    private String listItemName(Frame frame, Map<?, ?> map, int index) {
+    private String listItemName(Map<?, ?> map, int index) {
         var name = firstTextOptional(map, NAME, HARNESS_ID);
         if (name == null) {
             var store = stringOf(map, STORE_FIELD);
@@ -2254,7 +2253,7 @@ public final class StateDialogue {
         return null;
     }
 
-    private @Nullable String rendered(Object value) {
+    private @Nullable String rendered(@Nullable Object value) {
         return rendered(locale, value);
     }
 

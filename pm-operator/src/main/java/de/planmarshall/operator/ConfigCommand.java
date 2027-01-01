@@ -892,9 +892,10 @@ public final class ConfigCommand implements Callable<Integer> {
     private static String expiryText(String locale, MachineCredentialStatus credential) {
         String text;
         if (credential.expired()) {
-            var expired = credential.heldPlan() != null
-                                ? MessageCatalogue.format(locale, "operator.settings.tokens.expired",
-                                Map.of(COUNT, 1))
+            var held = credential.heldPlan();
+            var expired = held != null
+                                ? MessageCatalogue.format(locale, "operator.settings.tokens.expired_plan",
+                                Map.of("plan", TerminalSanitizer.sanitizeLine(held)))
                                 : MessageCatalogue.format(locale, "operator.settings.tokens.expired_unknown",
                                 Map.of());
             text = MessageCatalogue.format(locale, "operator.settings.tokens.warned", Map.of("text", expired));
