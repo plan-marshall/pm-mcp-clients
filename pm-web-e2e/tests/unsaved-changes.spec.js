@@ -250,3 +250,47 @@ test.describe('a step over several entries and two quick presses (PLAN-UI3-31)',
     await expect(page).toHaveURL(/\/reports/);
   });
 });
+
+test.describe('a double Back with forward entries behind the changed form (PLAN-UI3-31)', () => {
+  test.beforeEach(async ({ page, request }) => {
+    await switchScenario(request, 'entry-device-lifecycle');
+    await pair(page, request);
+    await page.locator('.nav-rail').getByRole('link', { name: /Reports/i }).click();
+    await expect(page).toHaveURL(/\/reports/);
+    await page.locator('.nav-rail').getByRole('link', { name: /Projects/i }).click();
+    await expect(page).toHaveURL(/\/projects$/);
+    await page.locator('.nav-rail').getByRole('link', { name: /Settings/i }).click();
+    await expect(page.getByTestId('settings-view')).toBeVisible();
+    await page.getByRole('tab', { name: 'Retention' }).click();
+    await expect(page).toHaveURL(/tab=retention$/);
+    // Two entries ahead of the settings, then back to the settings: reports and projects stand in
+    // the forward stack of the changed form.
+    await page.locator('.nav-rail').getByRole('link', { name: /Reports/i }).click();
+    await expect(page).toHaveURL(/\/reports/);
+    await page.locator('.nav-rail').getByRole('link', { name: /Projects/i }).click();
+    await expect(page).toHaveURL(/\/projects$/);
+    await page.evaluate(() => window.history.go(-2));
+    await expect(page.getByTestId('settings-view')).toBeVisible();
+    await expect(page).toHaveURL(/tab=retention$/);
+    await page.getByTestId('cleanup-days').fill('45');
+    await expect(page.getByTestId('cleanup-changed-plans')).toBeVisible();
+  });
+
+  test('does not cycle through the forward entries and ends on the entry the presses led to', async ({
+    page,
+  }) => {
+    const question = page.getByTestId('unsaved-changes-dialog');
+
+    await page.evaluate(() => {
+      window.history.back();
+      window.history.back();
+    });
+    await expect(question).toBeVisible();
+    await expect(page).toHaveURL(/tab=retention$/);
+
+    await page.getByTestId('confirm-dialog-confirm').click();
+    await expect(question).toHaveCount(0);
+    // Two presses back from the settings: projects, then reports.
+    await expect(page).toHaveURL(/\/reports/);
+  });
+});

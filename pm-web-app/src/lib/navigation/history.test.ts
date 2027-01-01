@@ -6,15 +6,18 @@ import {
   APP_POSITION,
   addressOf,
   adoptHistoryPosition,
+  applyDeferredAddressWrite,
   carriesAppMark,
   currentAddress,
   currentHistoryPosition,
+  discardDeferredAddressWrite,
   intentFor,
   levelOf,
   lensOf,
   parentOf,
   positionOfState,
   resetHistoryPosition,
+  setAddressWriteGuard,
   switchTab,
   writeAddress,
   writeEndedPage,
@@ -382,6 +385,49 @@ describe('the position of an entry', () => {
 
     expect(positionOfState()).toBe(2);
     expect(currentHistoryPosition()).toBe(2);
+  });
+
+  it('holds writes and same-address tracking during a guarded step and applies them to their own entry', () => {
+    let held = false;
+    setAddressWriteGuard(() => held);
+    try {
+      writeAddress(OVERVIEW, 'replace');
+      writeAddress(PLAN, 'push');
+      held = true;
+      // The browser transiently shows the entry at 0 while the app tracks the entry it left at 1.
+      window.history.replaceState(
+        { path: formatAddress(OVERVIEW), [APP_MARK]: true, [APP_POSITION]: 0 },
+        '',
+        formatAddress(OVERVIEW),
+      );
+      expect(writeAddress(OVERVIEW, 'replace')).toBe(false);
+      expect(currentHistoryPosition()).toBe(1);
+
+      // The restore returns to the origin entry at 1; a write held for it lands there.
+      window.history.replaceState(
+        { path: formatAddress(PLAN), [APP_MARK]: true, [APP_POSITION]: 1 },
+        '',
+        formatAddress(PLAN),
+      );
+      expect(writeAddress({ route: 'settings' }, 'replace')).toBe(false);
+      applyDeferredAddressWrite(1);
+      expect(currentHistoryPosition()).toBe(1);
+      expect(window.history.state).toMatchObject({ path: '/settings', [APP_POSITION]: 1 });
+
+      // A write held for one entry is dropped when another entry is shown.
+      held = true;
+      expect(writeAddress(PLAN, 'replace')).toBe(false);
+      applyDeferredAddressWrite(0);
+      expect(window.history.state).toMatchObject({ path: '/settings', [APP_POSITION]: 1 });
+
+      // Discarding a held write leaves the address untouched.
+      expect(writeAddress(PLAN, 'replace')).toBe(false);
+      discardDeferredAddressWrite();
+      applyDeferredAddressWrite(1);
+      expect(window.history.state).toMatchObject({ path: '/settings', [APP_POSITION]: 1 });
+    } finally {
+      setAddressWriteGuard(() => false);
+    }
   });
 
   it('keeps the position when the ended-work page is written into the entry', () => {

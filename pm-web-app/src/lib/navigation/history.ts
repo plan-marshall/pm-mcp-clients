@@ -92,6 +92,58 @@ function withIndex(state: unknown, index: number): Record<string, unknown> {
   return { ...base, [APP_INDEX]: index };
 }
 
+/** One address write held while a guarded browser step stands. */
+interface DeferredAddressWrite {
+  address: Address;
+  intent: WriteIntent;
+  owner: number | null;
+}
+
+/** Whether an address write is held because a guarded browser step stands, answering while it does. */
+let addressWriteHeld: () => boolean = () => false;
+
+/** Address writes held while a guarded browser step stands, in the order they were made. */
+let deferredWrites: DeferredAddressWrite[] = [];
+
+/** Whether held writes are being applied for the entry they belong to. */
+let applyingDeferred = false;
+
+/**
+ * Lets the guard tell the writer when a browser step is held, so no background write can overwrite
+ * the entry the browser transiently shows or the position tracking of the entry the step left.
+ *
+ * @param held answers whether a guarded browser step is in flight
+ */
+export function setAddressWriteGuard(held: () => boolean): void {
+  addressWriteHeld = held;
+}
+
+/**
+ * Applies the writes held while a guarded browser step stood, when the entry they belong to is
+ * shown again. Writes of another entry are dropped, so a background change of the entry left
+ * never lands on the entry a step led to.
+ *
+ * @param shownPosition the position of the entry now shown
+ */
+export function applyDeferredAddressWrite(shownPosition: number | null): void {
+  const held = deferredWrites;
+  deferredWrites = [];
+  if (held.length === 0) return;
+  applyingDeferred = true;
+  try {
+    for (const write of held) {
+      if (write.owner === shownPosition) writeAddress(write.address, write.intent);
+    }
+  } finally {
+    applyingDeferred = false;
+  }
+}
+
+/** Drops the writes held for a browser step that ended without showing their entry. */
+export function discardDeferredAddressWrite(): void {
+  deferredWrites = [];
+}
+
 /** The position of the entry at load, before the framework replaced the state on hydration. */
 const initialPosition = typeof history !== 'undefined' ? positionOfState(history.state) : null;
 
@@ -417,6 +469,10 @@ function currentIndexForWrite(state: unknown, intent: WriteIntent, present: numb
  * @returns `true` when the bar changed; `false` for an address that has no path
  */
 export function writeAddress(address: Address, intent: WriteIntent): boolean {
+  if (!applyingDeferred && addressWriteHeld()) {
+    deferredWrites.push({ address, intent, owner: trackedPosition });
+    return false;
+  }
   const path = formatAddress(address);
   if (!path) return false;
   const current = window.history.state;
