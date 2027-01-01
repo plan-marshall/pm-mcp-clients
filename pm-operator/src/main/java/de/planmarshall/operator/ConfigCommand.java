@@ -125,6 +125,7 @@ public final class ConfigCommand implements Callable<Integer> {
     private static final String CHANGE = "change";
     private static final String CHANGE_AT = "change_at";
     private static final String COMMAND = "command";
+    private static final String ITEM_NAME = "name";
     private static final String LEVEL = "level";
     private static final String SHOW_UNREADABLE = "operator.config.show.unreadable";
     private static final String CHECK_UNREADABLE = "operator.config.check.unreadable";
@@ -242,9 +243,9 @@ public final class ConfigCommand implements Callable<Integer> {
                                     }
                                     var item = items.get(number - 1);
                                     return MessageCatalogue.format(locale, "operator.settings.explain_item",
-                                                        Map.of("index", number, "name", item.label(),
-                                                                            "value", item.value(),
-                                                                            "command", String.join(" ", item.command())));
+                                                        Map.of(INDEX, number, ITEM_NAME, item.label(),
+                                                                            VALUE, item.value(),
+                                                                            COMMAND, String.join(" ", item.command())));
                                 });
             var label = "operator.dialogue.label.machine_settings";
             var explanation = MessageCatalogue.format(locale, "operator.settings.explain_open", Map.of());

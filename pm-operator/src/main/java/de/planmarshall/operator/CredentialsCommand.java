@@ -90,6 +90,11 @@ public final class CredentialsCommand implements Callable<Integer> {
     private static final String COUNT = "count";
     private static final String KIND_LABEL = "operator.credentials.kind";
     private static final String NO_EXPIRY = "operator.settings.tokens.no_expiry";
+    private static final String TOKEN_EXPIRES = "operator.settings.tokens.expires";
+    private static final String TOKEN_EXPIRED = "operator.settings.tokens.expired";
+    private static final String TOKEN_EXPIRED_UNKNOWN = "operator.settings.tokens.expired_unknown";
+    private static final String EXPIRY = "expiry";
+    private static final String VERIFIED = "verified";
 
     /** The verb label a refusal of {@code credentials remove} names. */
     private static final String VERB_REMOVE = "credentials remove";
@@ -143,7 +148,7 @@ public final class CredentialsCommand implements Callable<Integer> {
                                 "key", TerminalSanitizer.sanitizeLine(entry.key()),
                                 "provider", TerminalSanitizer.sanitizeLine(entry.provider()),
                                 "kind", TerminalSanitizer.sanitizeLine(entry.kind()),
-                                "expiry", listExpiry(locale, entry))));
+                                EXPIRY, listExpiry(locale, entry))));
         }
         out.flush();
         return 0;
@@ -153,15 +158,15 @@ public final class CredentialsCommand implements Callable<Integer> {
         if (entry.expired()) {
             var held = entry.heldPlan();
             return MessageCatalogue.format(locale, held == null
-                                                    ? "operator.settings.tokens.expired_unknown"
-                                                    : "operator.settings.tokens.expired",
+                                                    ? TOKEN_EXPIRED_UNKNOWN
+                                                    : TOKEN_EXPIRED,
                                 held == null ? Map.of() : Map.of(COUNT, held));
         }
         if (entry.expiresInDays() != null) {
-            return MessageCatalogue.format(locale, "operator.settings.tokens.expires",
+            return MessageCatalogue.format(locale, TOKEN_EXPIRES,
                                 Map.of("days", entry.expiresInDays()));
         }
-        return MessageCatalogue.format(locale, "operator.settings.tokens.no_expiry", Map.of());
+        return MessageCatalogue.format(locale, NO_EXPIRY, Map.of());
     }
 
     private String locale() {
@@ -200,14 +205,14 @@ public final class CredentialsCommand implements Callable<Integer> {
         return null;
     }
 
-    private static String stateText(@Nullable Map<String, Object> status, String locale) {
+    static String stateText(@Nullable Map<String, Object> status, String locale) {
         var wire = status != null ? JsonTree.string(status, STATUS) : null;
         if (wire == null || wire.isBlank()) {
             return MessageCatalogue.format(locale, "operator.credentials.state.unknown", Map.of());
         }
         var known = switch (wire.toLowerCase(Locale.ROOT)) {
             case "present" -> "operator.credentials.state.present";
-            case "verified" -> "operator.credentials.state.verified";
+            case VERIFIED -> "operator.credentials.state.verified";
             case "unverified" -> "operator.credentials.state.unverified";
             case "expiring" -> "operator.credentials.state.expiring";
             default -> null;
@@ -221,7 +226,7 @@ public final class CredentialsCommand implements Callable<Integer> {
             return false;
         }
         var wire = JsonTree.string(status, STATUS);
-        return "present".equalsIgnoreCase(wire) || "verified".equalsIgnoreCase(wire)
+        return "present".equalsIgnoreCase(wire) || VERIFIED.equalsIgnoreCase(wire)
                             || "unverified".equalsIgnoreCase(wire) || "expiring".equalsIgnoreCase(wire);
     }
 
@@ -264,13 +269,13 @@ public final class CredentialsCommand implements Callable<Integer> {
         if (Boolean.TRUE.equals(JsonTree.bool(status, "expired"))) {
             return expiredText(status, locale);
         }
-        var expiry = JsonTree.string(status, "expiry");
+        var expiry = JsonTree.string(status, EXPIRY);
         if (expiry != null && !expiry.isBlank()) {
             return expiryValueText(status, expiry, locale);
         }
         var days = JsonTree.integer(status, "expires_in_days");
         if (days != null) {
-            return MessageCatalogue.format(locale, "operator.settings.tokens.expires", Map.of("days", days));
+            return MessageCatalogue.format(locale, TOKEN_EXPIRES, Map.of("days", days));
         }
         return MessageCatalogue.format(locale, NO_EXPIRY, Map.of());
     }
@@ -282,7 +287,7 @@ public final class CredentialsCommand implements Callable<Integer> {
                 return expiredText(status, locale);
             }
             var days = Math.max(1, (remaining.toSeconds() + 86_399) / 86_400);
-            return MessageCatalogue.format(locale, "operator.settings.tokens.expires", Map.of("days", days));
+            return MessageCatalogue.format(locale, TOKEN_EXPIRES, Map.of("days", days));
         } catch (DateTimeParseException _) {
             return MessageCatalogue.format(locale, NO_EXPIRY, Map.of());
         }
@@ -291,9 +296,9 @@ public final class CredentialsCommand implements Callable<Integer> {
     private static String expiredText(Map<String, Object> status, String locale) {
         var held = JsonTree.integer(status, "held_plans");
         var text = held != null
-                            ? MessageCatalogue.format(locale, "operator.settings.tokens.expired",
+                            ? MessageCatalogue.format(locale, TOKEN_EXPIRED,
                             Map.of(COUNT, held))
-                            : MessageCatalogue.format(locale, "operator.settings.tokens.expired_unknown", Map.of());
+                            : MessageCatalogue.format(locale, TOKEN_EXPIRED_UNKNOWN, Map.of());
         return MessageCatalogue.format(locale, "operator.settings.tokens.warned", Map.of("text", text));
     }
 

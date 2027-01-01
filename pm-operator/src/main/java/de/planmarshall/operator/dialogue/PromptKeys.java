@@ -51,7 +51,7 @@ public final class PromptKeys {
     private boolean leavingOnEnter;
     private int numbers;
     private Predicate<String> form = line -> false;
-    private IntFunction<String> itemExplainer;
+    private @Nullable IntFunction<String> itemExplainer;
 
     private PromptKeys(String locale) {
         this.locale = Objects.requireNonNull(locale, "locale");

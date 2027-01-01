@@ -1247,8 +1247,8 @@ class ProjectCommandTest {
                             () -> assertEquals(0, code, err.toString()),
                             () -> assertTrue(text.contains("Run plans in this project"), text),
                             () -> assertTrue(text.lines().anyMatch(line -> "yes".equals(line.strip())), text),
-                            () -> assertTrue(Boolean.TRUE.equals(JsonTree.bool(JsonTree.asObject(JsonTree.parse(sent.get())),
-                                                "pilot")), sent.get()));
+                            () -> assertEquals(Boolean.TRUE, JsonTree.bool(JsonTree.asObject(JsonTree.parse(sent.get())),
+                                                "pilot"), sent.get()));
     }
 
     @Test

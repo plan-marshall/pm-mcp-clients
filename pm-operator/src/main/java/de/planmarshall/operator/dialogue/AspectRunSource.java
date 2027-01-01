@@ -454,18 +454,19 @@ public final class AspectRunSource implements StateDialogue.Source {
 
     private void validateAnswers(StateDialogue.Frame frame) throws IOException {
         for (var entry : facts.entrySet()) {
-            if (!frame.facts().containsKey(entry.getKey()) || !options.containsKey(entry.getKey())) {
-                continue;
+            if (frame.facts().containsKey(entry.getKey()) && options.containsKey(entry.getKey())) {
+                validateAnswer(entry.getKey(), entry.getValue());
             }
-            var allowed = allowedValues(entry.getKey());
-            if (allowed == null || allowed.contains(entry.getValue())) {
-                continue;
-            }
-            var option = options.getOrDefault(entry.getKey(), OPTION_PREFIX + entry.getKey().replace('_', '-'));
+        }
+    }
+
+    private void validateAnswer(String field, String value) throws IOException {
+        var allowed = allowedValues(field);
+        if (allowed != null && !allowed.contains(value)) {
+            var option = options.getOrDefault(field, OPTION_PREFIX + field.replace('_', '-'));
             throw new OperatorRefusedException(MessageCatalogue.format(locale,
                                 "operator.config.value_not_offered",
-                                Map.of("option", option,
-                                                    "value", TerminalSanitizer.sanitizeLine(entry.getValue()),
+                                Map.of("option", option, "value", TerminalSanitizer.sanitizeLine(value),
                                                     "allowed", String.join(", ", allowed))));
         }
     }

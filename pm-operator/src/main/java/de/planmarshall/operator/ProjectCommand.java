@@ -88,6 +88,7 @@ public final class ProjectCommand implements Callable<Integer> {
     /** The exit code of a run that stopped before its done state (01-commands.adoc#exit-codes). */
     static final int EXIT_NEEDS_INPUT = 3;
     private static final String PILOT_OPTION = "--pilot";
+    private static final String IDENTITY_STATE = "project.identity";
     private static final String YES_OPTION = "--yes";
 
     private final OperatorContext context;
@@ -292,7 +293,7 @@ public final class ProjectCommand implements Callable<Integer> {
                 var style = OperatorStyle.of(context);
                 var stateSource = pilot ? new PilotSource(started.source()) : started.source();
                 var dialogue = new StateDialogue(stateSource, out, locale, stateId -> {
-                    if ("project.identity".equals(stateId) && pilot) {
+                    if (IDENTITY_STATE.equals(stateId) && pilot) {
                         pilotUsed.set(true);
                         return new ChoicePrompt(new BufferedReader(new StringReader("\n")), out, locale, stateId)
                                             .style(style);
@@ -484,7 +485,7 @@ public final class ProjectCommand implements Callable<Integer> {
         @Override
         public StateDialogue.Frame choose(String linkId, Map<String, Object> values) throws IOException {
             var nextValues = new LinkedHashMap<String, Object>(values);
-            if (current != null && "project.identity".equals(current.stateId())) {
+            if (current != null && IDENTITY_STATE.equals(current.stateId())) {
                 nextValues.put("pilot", true);
             }
             return remember(delegate.choose(linkId, nextValues));
@@ -502,7 +503,7 @@ public final class ProjectCommand implements Callable<Integer> {
 
         private StateDialogue.Frame remember(StateDialogue.Frame frame) {
             var facts = new LinkedHashMap<String, Object>(frame.facts());
-            if ("project.identity".equals(frame.stateId())) {
+            if (IDENTITY_STATE.equals(frame.stateId())) {
                 facts.put("pilot", true);
                 frame = new StateDialogue.Frame(frame.stateId(), frame.kind(), frame.step(), frame.totalSteps(),
                                     frame.summary(), facts, frame.links());
