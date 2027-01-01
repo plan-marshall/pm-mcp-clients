@@ -160,8 +160,7 @@ class SpeechRoleWalkTest {
                                                 "✓ Diktieren: Browser, lokales Modell",
                                                 "Rollen · Die Rollen erneut ändern",
                                                 "  Diktieren · die Sprach-Rolle: Browser, lokales Modell",
-                                                "Diese Auswahl aufnehmen? [Enter]   i) passe Rollen an   z) zurück   d) diktieren",
-                                                "v) verlassen   ?   › z"));
+                                                "Diese Auswahl aufnehmen? [Enter]   i) passe Rollen an   z) zurück   d) diktieren v) verlassen   ?   › z"));
     }
 
     @Test
