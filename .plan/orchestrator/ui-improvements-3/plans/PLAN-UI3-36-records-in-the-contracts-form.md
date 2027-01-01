@@ -28,10 +28,16 @@ Where the clients carry a spelling of their own (the dependency of a part, an ep
    - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
    - Persona: plan-marshall:persona-implementer
    - Done when: for every name of the catalogue a scenario and a broadcast without one required member are refused with the name of the member, and one without an optional member is taken (evidence order: `test-first`).
+3. **What a draining runtime still runs**
+   - What: (from core #1377, `8651bbdae`; `runtime-lifecycle/01-startup-recovery-drain.adoc#runtime-lifecycle-operations`) The status of a draining runtime lists what still runs: for each item its kind (`job`, `task`, `server`), its id and, where it has one, its scope; sorted, cut at 50 with the full count, and marked incomplete where a participant could not be read. `RuntimeStatus` has names as plain strings and a count. Record, mock and both clients take the structured list; the clients write the words for the three kinds, say `+N more` from the full count, and say that the list is not complete where it is not. `runtime.draining` comes again when the list has changed, at most once a second and never after the end: it carries no list, and both clients read the status again on it. No command line and no path is shown. `system.adoc:173` and `:242` follow.
+   - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing, pm-dev-frontend:javascript
+   - Persona: plan-marshall:persona-implementer
+   - Done when: a contract test reads list, full count and mark; against the mock, in both clients and both languages, a drain with a job, a task and a server shows the three by kind and gets shorter on the repeated event, 60 items show the count that is left out, and an incomplete list says so (evidence order: `test-first`).
 
 ### Settle first
 
-- **The body of an answer** has its form since 2026-12-30: core staged it as PLAN-CL-126, deliverable 3 (`pm-mcp-core-closure`, read at `6e1fbab64`): `revision`, and `parts[]`, each with `question_id` and `branch_keys[]` or `value`, `own_words`, `note`; or for the whole decision, instead of `parts`, `none_fits: true` or `later: true`. The choice is always a list, also for a part of the type `one`; `channel` and `device_id` are refused. A part is named by `question_id`, not by the `part_key` we proposed. Both clients and the mock send and read this form with the types of deliverable 1, against the mock, whether core has built it or not. Read `02-link-grammar.adoc` (`question-answer`) again first: if it differs by then, it wins. On 2026-12-31 core's pull request #1377 for it was open and ready to merge, with the schema `question-answer.schema.json` in this form (`parts` holds 1 to 6).
+- Deliverable 3: the documentation states no names for the members on the wire yet. Read `02-local-api-resources.adoc` and core's `doc/plans/owed-outside.adoc` (_The list a drain waits for_) again; if neither has them, take `running[]` with `kind`, `id` and `scope`, `running_total` and `running_incomplete`, as the engine names them, and name them in the landing as an ask to the contract.
+- **The body of an answer** has its form since 2026-12-30: core staged it as PLAN-CL-126, deliverable 3 (`pm-mcp-core-closure`, read at `6e1fbab64`): `revision`, and `parts[]`, each with `question_id` and `branch_keys[]` or `value`, `own_words`, `note`; or for the whole decision, instead of `parts`, `none_fits: true` or `later: true`. The choice is always a list, also for a part of the type `one`; `channel` and `device_id` are refused. A part is named by `question_id`, not by the `part_key` we proposed. Both clients and the mock send and read this form with the types of deliverable 1, against the mock, whether core has built it or not. Read `02-link-grammar.adoc` (`question-answer`) again first: if it differs by then, it wins. Core has built it (#1377, `8651bbdae`): `question-answer.schema.json` has this form, `parts` holds 1 to 6.
 - **The place of a piece of a reply** (same plan, deliverable 4): `chat.turn.delta` carries `offset`, the length of the text before the piece in UTF-16 code units. Our event catalogue (`06-event-catalogue.adoc`) names the member, the mock sends it, and both clients lay a piece at its place instead of appending it (web app) or guessing by the overlap (terminal). A piece without it is taken as today. It goes with deliverable 1.
 - The definition of `depends_on` of a decision's part is in core's `06-envelopes-questions-deadlines.adoc#question-envelope-schema`; only the line in `02-link-grammar.adoc` was read. Read it before deliverable 1.
 
@@ -40,7 +46,7 @@ Where the clients carry a spelling of their own (the dependency of a part, an ep
 - **Runner (the operator, 2026-12-30):** the runbook lane, `/plan-marshall-runbook-lane`; its contract governs setup, builds, gates, reviews, merge and landing. It does not say two things, so they stand here:
   - **More than one pull request.** Where this spec names several, or the count passes the limit below, each part is a pull request of its own that builds alone and passes every gate before it merges. The next one is a new branch from the `origin/main` that holds the one before, in the same worktree. The landing message is filed once, after the last part, and names every pull request. How to cut: `.claude/skills/land-spec/SKILL.md`, _Setup_, the passage on the limit of files.
   - **The browser suite.** Where `pm-web-app` or `pm-web-e2e` changed, `verify -Pe2e -pl pm-web-e2e -am` is a gate too, with the ports of this spec as goals (`-Dpm.mock.webPort=… -Dpm.web.port=…`): the build server drops environment variables.
-- **At most 90 changed files** in a pull request; the estimate is 60, one pull request. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
+- **At most 90 changed files** in a pull request; the estimate is 80, one pull request. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
 - **The lines named here are leads,** read at `150e2a6f0`, while PLAN-UI3-4, -10 and -15 were running: read each place again.
 - **The catalogue is right, the code follows it.** A stream or a member of an event is never changed here to fit a client. What the design does not say is a question to the operator, not a choice of the run.
 - **The client writes the words,** the runtime serves a key with its values. Where only the mock was changed because a real runtime does not serve it yet, the landing lists the member as an ask to core or the daemon; nothing is filed there without the operator's word.
@@ -55,7 +61,7 @@ Where the clients carry a spelling of their own (the dependency of a part, an ep
 ## Claim Labels
 
 - OBSERVED: each of the six forms differs from the contract — read at the commits the deliverable names
-- HYPOTHESIS: the pull request stays at about 60 files — confirm by counting at the setup (verify-at-outline)
+- HYPOTHESIS: the pull request stays at about 80 files — confirm by counting at the setup (verify-at-outline)
 
 ## Expected Surface
 
@@ -116,6 +122,19 @@ The unit test beside each named part belongs to it. New files are named in the d
 - HYPOTHESIS: `pm-mock-runtime/src/main/resources/scenarios/running-work.json`
 - OBSERVED: `pm-mock-runtime/src/main/java/de/planmarshall/mock/scenario/ScenarioLoader.java`
 - OBSERVED: `doc/specification/runtime-model/05-mock-runtime.adoc`
+- OBSERVED: `pm-api/src/main/java/de/planmarshall/api/system/RuntimeStatus.java`
+- OBSERVED: `pm-api/src/main/java/de/planmarshall/api/system/RuntimeDrainingEvent.java`
+- OBSERVED: `pm-api/src/test/java/de/planmarshall/api/system/SystemRecordsTest.java`
+- OBSERVED: `pm-mock-runtime/src/main/resources/scenarios/reports-and-system.json`
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/ConsoleStatusBlock.java`
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/RuntimeCommand.java`
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/StatusCommand.java`
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/overview/OverviewFullScreenApp.java`
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/system/SystemView.java`
+- HYPOTHESIS: `pm-web-app/src/lib/stores/runtime.ts`
+- HYPOTHESIS: `pm-web-app/src/lib/views/SystemView.svelte`
+- HYPOTHESIS: `pm-web-app/src/routes/+layout.svelte`
+- HYPOTHESIS: `doc/design/shared/system.adoc`
 
 ## Dependencies and Sequencing
 

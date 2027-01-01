@@ -171,7 +171,7 @@ The unit test beside each named part belongs to it. New files are named in the d
 
 ## Dependencies and Sequencing
 
-- Depends on: PLAN-UI3-18, PLAN-UI3-29
+- Depends on: PLAN-UI3-18, PLAN-UI3-29, PLAN-UI3-38
 - PLAN-UI3-29 brings the record and the mock of the recording limit (its deliverable 6). PLAN-UI3-18 changes the same dialogue first; PLAN-UI3-19 and PLAN-UI3-21 follow this plan.
 
 ## Hand-Off Command
