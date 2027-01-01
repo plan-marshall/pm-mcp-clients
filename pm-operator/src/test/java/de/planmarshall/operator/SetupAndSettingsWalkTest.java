@@ -97,7 +97,7 @@ class SetupAndSettingsWalkTest {
                                                     .without("Tokens moved"),
                                 Walk.of("a move that is taken back is not said to have been made, nor that the tokens were there", SETTINGS, 0,
                                                     "credentials", "migrate", "file")
-                                                    .at("Move 2 tokens? [Enter]", "b").at("Where this machine keeps its tokens", "b")
+                                                    .at("Move 2 tokens? [Enter]", "b").at("Record this choice? [Enter]", "b")
                                                     .shows("No setting changed.").without("Tokens moved", "already kept"));
         }
 

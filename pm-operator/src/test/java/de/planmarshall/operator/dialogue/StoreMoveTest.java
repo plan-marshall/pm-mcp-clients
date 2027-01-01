@@ -86,7 +86,9 @@ class StoreMoveTest {
                                                 "the other client confirmed the move"),
                             () -> assertNull(StoreMove.result("en", "store.record", StoreMove.Run.NONE.at("store.confirm-move")),
                                                 "the other client confirmed an interrupted move"),
-                            () -> assertNull(StoreMove.result("en", "store.record", firstStore), "the first store of the machine"));
+                            () -> assertNull(StoreMove.result("en", "store.record", firstStore), "the first store of the machine"),
+                            () -> assertNull(StoreMove.result("en", "store.choose", StoreMove.Run.NONE.answered("store.choose",
+                                                Map.of(), Map.of("link", "set"))), "a choice the state names no store for"));
     }
 
     @Test

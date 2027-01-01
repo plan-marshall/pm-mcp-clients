@@ -67,12 +67,11 @@ public class StoreMove {
         if (namesTheMove(run.move())) {
             return MessageCatalogue.format(locale, "onboard.store.move.done", run.move());
         }
-        if (run.chosen() == null) {
-            return CHOOSE_STATE.equals(lastStateId)
-                                ? MessageCatalogue.format(locale, "operator.settings.no_setting", Map.of()) : null;
+        if (run.left()) {
+            return MessageCatalogue.format(locale, "operator.settings.no_setting", Map.of());
         }
         // Any other store may have been moved to by the other client, or recorded for the first time.
-        return run.chosen().equals(run.recorded())
+        return run.chosen() != null && run.chosen().equals(run.recorded())
                             ? MessageCatalogue.format(locale, "onboard.store.choose.unchanged", Map.of("store", run.chosen()))
                             : null;
     }
@@ -81,12 +80,13 @@ public class StoreMove {
      * What a later run of the credentials answered so far.
      *
      * @param recorded the store the tokens were in when it was asked; {@code null} where the state named none
-     * @param chosen   the store that was chosen last; {@code null} where the choice was left
+     * @param chosen   the store that was chosen last; {@code null} where none is known
+     * @param left     whether the choice was left without a store
      * @param move     the facts of the move that was confirmed; empty where none was, or where it failed
      */
-    public record Run(@Nullable String recorded, @Nullable String chosen, Map<String, Object> move) {
+    public record Run(@Nullable String recorded, @Nullable String chosen, boolean left, Map<String, Object> move) {
 
-        static final Run NONE = new Run(null, null, Map.of());
+        static final Run NONE = new Run(null, null, false, Map.of());
 
         /**
          * @param stateId the state that is answered
@@ -97,13 +97,14 @@ public class StoreMove {
         Run answered(String stateId, Map<String, Object> facts, Map<String, Object> body) {
             var link = String.valueOf(body.get("link"));
             if (CONFIRM_STATE.equals(stateId)) {
-                return new Run(recorded, chosen, "move".equals(link) ? facts : Map.of());
+                return new Run(recorded, chosen, false, "move".equals(link) ? facts : Map.of());
             }
             if (!CHOOSE_STATE.equals(stateId)) {
                 return this;
             }
             var current = text(facts.get(CURRENT));
-            return new Run(current, "back".equals(link) ? null : chosenStore(link, body, current), Map.of());
+            return "back".equals(link) ? new Run(current, null, true, Map.of())
+                                : new Run(current, chosenStore(link, body, current), false, Map.of());
         }
 
         /** @return the store the answer names, as a value or by its link; else the one the state proposes */
@@ -121,7 +122,8 @@ public class StoreMove {
 
         /** @return the run at a state that asks for the store again, or says that it does not work: nothing was moved */
         Run at(String stateId) {
-            return CHOOSE_STATE.equals(stateId) || UNAVAILABLE_STATE.equals(stateId) ? new Run(recorded, chosen, Map.of()) : this;
+            return CHOOSE_STATE.equals(stateId) || UNAVAILABLE_STATE.equals(stateId)
+                                ? new Run(recorded, chosen, left, Map.of()) : this;
         }
     }
 
