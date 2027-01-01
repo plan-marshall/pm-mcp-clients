@@ -423,7 +423,8 @@ class OverviewExplorerKeysTest {
 
             assertTrue(keys.handle(TuiKeyAction.CONTINUE));
 
-            assertEquals(List.of("GET " + PROJECTS_PATH + "/" + ready, "GET /api/v1/entries/" + entry), calls);
+            assertEquals(List.of("GET " + PROJECTS_PATH + "/" + ready, "GET /api/v1/entries/" + entry), calls.subList(0, 2));
+            assertEquals("GET " + PROJECTS_PATH, calls.get(2), "the level is read again after the dialogue");
         }
 
         @Test
