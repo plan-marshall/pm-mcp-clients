@@ -61,6 +61,7 @@ describe('ProjectOnboardingView component', () => {
     // sends none. The tests of the mark give the reads their answers.
     vi.spyOn(apiClient, 'getIdentityMarkProposal').mockRejectedValue(new Error('unavailable'));
     vi.spyOn(apiClient, 'getProjectDetail').mockRejectedValue(new Error('unavailable'));
+    vi.spyOn(apiClient, 'subscribeEntryEvents').mockReturnValue(() => {});
     // The entry of a being-added run, exactly as the mock serves it: its state, its facts and the
     // one `set` link, with no `links` or `build_environment` on the explorer's row.
     vi.spyOn(apiClient, 'getEntry').mockResolvedValue({
@@ -339,6 +340,131 @@ describe('ProjectOnboardingView component', () => {
       }),
     );
     await waitFor(() => expect(screen.queryByTestId('project-conflict')).not.toBeInTheDocument());
+  });
+
+  it('holds the identity fields still while its conflict card stands, so no act on the card replaces typed text', async () => {
+    vi.spyOn(apiClient, 'getProjectOnboarding').mockResolvedValue({
+      ...RUN,
+      step: 2,
+      state: 'project.identity',
+      links: {},
+    });
+    vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue({
+      project_id: 'pm-mcp-clients',
+      display_name: 'pm-mcp-clients',
+      epics: [],
+      mark: { letters: 'CL', colour: 'indigo' },
+    } as never);
+    const step = vi
+      .spyOn(apiClient, 'stepProjectOnboarding')
+      .mockResolvedValueOnce({
+        conflict: true,
+        current_value: 'Clients of PM-MCP',
+        wanted_value: 'CUI Parent',
+      })
+      .mockResolvedValue({ ...RUN, step: 3, state: 'project.enrolment' });
+    render(ProjectOnboardingView, { projectId: 'pm-mcp-clients' });
+    const name = await screen.findByTestId('project-identity-name');
+    await fireEvent.input(name, { target: { value: 'CUI Parent' } });
+    await fireEvent.click(screen.getByTestId('project-identity-save'));
+    await screen.findByTestId('project-conflict');
+
+    expect(name).toHaveAttribute('readonly');
+    expect(screen.getByTestId('project-identity-id')).toHaveAttribute('readonly');
+    await fireEvent.input(name, { target: { value: 'Other Name' } });
+
+    await fireEvent.click(screen.getByTestId('project-conflict-apply'));
+    await waitFor(() =>
+      expect(step).toHaveBeenLastCalledWith('pm-mcp-clients', 'set', {
+        id: 'pm-mcp-clients',
+        name: 'CUI Parent',
+        pilot: false,
+      }),
+    );
+  });
+
+  it('says before enrolment that the run goes on in the terminal and follows its entry events', async () => {
+    let onEvent: ((event: string) => void) | undefined;
+    let onEnd: (() => void) | undefined;
+    vi.mocked(apiClient.subscribeEntryEvents).mockImplementation((_id, callback, options) => {
+      onEvent = callback as (event: string) => void;
+      onEnd = options?.onEnd;
+      return () => {};
+    });
+    vi.spyOn(apiClient, 'getProjectExplorer').mockResolvedValue({
+      ...EMPTY_EXPLORER,
+      being_added: [
+        { ...BEING_ADDED.being_added[0]!, current_step: 'Own settings', step_number: 4 },
+      ],
+    });
+    vi.spyOn(apiClient, 'getEntry').mockResolvedValue({
+      state: 'project.operator',
+      step: 4,
+      total_steps: 10,
+      links: {},
+    } as never);
+    render(ProjectOnboardingView, { onboardingId: 'ent-cui' });
+    const card = await screen.findByTestId('project-onboarding-step');
+    expect(within(card).getByTestId('project-step-in-terminal')).toHaveTextContent(
+      'This run goes on in the terminal client; this page follows it.',
+    );
+    expect(apiClient.subscribeEntryEvents).toHaveBeenCalledWith('ent-cui', expect.any(Function), {
+      onEnd: expect.any(Function),
+    });
+
+    vi.mocked(apiClient.getProjectExplorer).mockResolvedValue({
+      ...EMPTY_EXPLORER,
+      being_added: [
+        { ...BEING_ADDED.being_added[0]!, current_step: 'Team settings', step_number: 5 },
+      ],
+    });
+    vi.mocked(apiClient.getEntry).mockResolvedValue({
+      state: 'setup.project-settings',
+      step: 5,
+      total_steps: 10,
+      links: {},
+    } as never);
+    onEvent?.('state.entered');
+
+    await waitFor(() => expect(screen.getByTestId('project-step-5')).toHaveAttribute('aria-current', 'step'));
+
+    // A stream that ends permanently rereads the run once and is not restarted for its new answer.
+    vi.mocked(apiClient.getProjectExplorer).mockResolvedValue({
+      ...EMPTY_EXPLORER,
+      being_added: [
+        { ...BEING_ADDED.being_added[0]!, current_step: 'Workflow', step_number: 6 },
+      ],
+    });
+    vi.mocked(apiClient.getEntry).mockResolvedValue({
+      state: 'setup.workflow',
+      step: 6,
+      total_steps: 10,
+      links: {},
+    } as never);
+    onEnd?.();
+    await waitFor(() => expect(screen.getByTestId('project-step-6')).toHaveAttribute('aria-current', 'step'));
+    expect(apiClient.subscribeEntryEvents).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads a pre-enrolment run again when the window gets the focus and it has no event stream', async () => {
+    const row = { ...BEING_ADDED.being_added[0]!, continue_link: undefined };
+    vi.spyOn(apiClient, 'getProjectExplorer').mockResolvedValue({
+      ...EMPTY_EXPLORER,
+      being_added: [row],
+    });
+    render(ProjectOnboardingView, { onboardingId: '~/git/cui-parent' });
+    await screen.findByTestId('project-onboarding-step');
+    expect(apiClient.subscribeEntryEvents).not.toHaveBeenCalled();
+
+    vi.mocked(apiClient.getProjectExplorer).mockResolvedValue({
+      ...EMPTY_EXPLORER,
+      being_added: [{ ...row, current_step: 'Enrolment', step_number: 3 }],
+    });
+    await fireEvent(window, new Event('focus'));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('project-step-3')).toHaveAttribute('aria-current', 'step'),
+    );
   });
 
   it('keeps the current value and closes the conflict card without writing', async () => {
@@ -792,6 +918,39 @@ describe('ProjectOnboardingView component', () => {
       await fireEvent.input(name, { target: { value: 'CUI Parent' } });
 
       await waitFor(() => expect(leavingAsks()).toBe(true));
+    });
+
+    it('keeps a changed identity and its guard when another client advances the run', async () => {
+      let onEvent: ((event: string) => void) | undefined;
+      vi.mocked(apiClient.subscribeEntryEvents).mockImplementation((_id, callback) => {
+        onEvent = callback as (event: string) => void;
+        return () => {};
+      });
+      vi.spyOn(apiClient, 'getProjectExplorer').mockResolvedValue(BEING_ADDED);
+      render(ProjectOnboardingView, { onboardingId: 'ent-cui' });
+      const name = await screen.findByTestId('project-identity-name');
+      await fireEvent.input(name, { target: { value: 'CUI Parent' } });
+      await waitFor(() => expect(leavingAsks()).toBe(true));
+
+      vi.mocked(apiClient.getProjectExplorer).mockResolvedValue({
+        ...EMPTY_EXPLORER,
+        being_added: [
+          { ...BEING_ADDED.being_added[0]!, current_step: 'Enrolment', step_number: 3 },
+        ],
+      });
+      vi.mocked(apiClient.getEntry).mockResolvedValue({
+        state: 'project.enrolment',
+        step: 3,
+        total_steps: 10,
+        links: {},
+      } as never);
+      onEvent?.('state.entered');
+
+      await waitFor(() =>
+        expect(screen.getByTestId('project-step-3')).toHaveAttribute('aria-current', 'step'),
+      );
+      // The typed identity belongs to the still-mounted guard and is not discarded silently.
+      expect(leavingAsks()).toBe(true);
     });
 
     it('asks before a typed question is lost', async () => {

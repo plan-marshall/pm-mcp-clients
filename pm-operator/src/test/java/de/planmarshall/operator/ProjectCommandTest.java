@@ -1214,6 +1214,97 @@ class ProjectCommandTest {
     }
 
     @Test
+    @DisplayName("CR2-162: --pilot shows and sends the pilot value it gave")
+    void projectAddPilotShowsAndSendsTheValue() throws Exception {
+        var sent = new AtomicReference<String>("");
+        fixture.start((request, response) -> {
+            if ("/api/v1/project-onboardings".equals(request.target()) && "POST".equals(request.method())) {
+                response.json(201, """
+                                    {"status":"started","checkout_path":"/git/cui-parent",
+                                     "continue_link":"/api/v1/entries/ent-cui-parent/continue"}
+                                    """);
+            } else if ("/api/v1/entries/ent-cui-parent".equals(request.target())) {
+                response.json(200, """
+                                    {"state":"project.identity","step":2,"total_steps":10,
+                                     "id":"cui-parent","name":"cui-parent","pilot":false,
+                                     "links":{"set":{"href":"/api/v1/entries/ent-cui-parent/links/set","method":"POST"}}}
+                                    """);
+            } else if ("/api/v1/entries/ent-cui-parent/links/set".equals(request.target())) {
+                sent.set(request.bodyText());
+                response.json(200, """
+                                    {"state":"project.completed","step":10,"total_steps":10,
+                                     "summary":"cui-parent is ready","links":{}}
+                                    """);
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        int code = execute("project", "add", "/git/cui-parent", "--pilot");
+
+        var text = TestText.plain(out.toString()).replaceAll("\\s+", " ");
+        assertAll(
+                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertTrue(text.contains(
+                                                                    "Run plans in this project (this version runs plans only in pilot projects): yes"),
+                                                text),
+                            () -> assertEquals(Boolean.TRUE, JsonTree.bool(JsonTree.asObject(JsonTree.parse(sent.get())),
+                                                "pilot"), sent.get()));
+    }
+
+    @Test
+    @DisplayName("CR2-025: a named project setup step opens the dialogue instead of a check mark")
+    void projectSetupStepOpensDialogue() throws Exception {
+        var selected = new AtomicReference<String>("");
+        fixture.start((request, response) -> {
+            if ("/api/v1/projects/cui-parent/setup".equals(request.target())) {
+                selected.set(request.bodyText());
+                response.json(200, """
+                                    {"project_id":"cui-parent","state":"project.identity","step":2,
+                                     "total_steps":10,"id":"cui-parent","name":"cui-parent","pilot":false,
+                                     "links":{"set":{"href":"/api/v1/projects/cui-parent/setup"}}}
+                                    """);
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        executeWithInput("q\n", "project", "setup", "cui-parent", "identity");
+
+        var text = out.toString();
+        assertAll(
+                            () -> assertTrue(selected.get().contains("\"link\":\"identity\""), selected.get()),
+                            () -> assertTrue(text.contains("Record this choice? [Enter]"), text),
+                            () -> assertFalse(text.contains("(step identity)"), text));
+    }
+
+    @Test
+    @DisplayName("CR2-025: a named setup step accepts the state the design assigns to it")
+    void projectSetupOwnStepAcceptsTheOperatorState() throws Exception {
+        var selected = new AtomicReference<String>("");
+        fixture.start((request, response) -> {
+            if ("/api/v1/projects/cui-parent/setup".equals(request.target())) {
+                selected.set(request.bodyText());
+                response.json(200, """
+                                    {"project_id":"cui-parent","state":"project.operator","step":4,
+                                     "total_steps":10,"id":"cui-parent","name":"cui-parent","pilot":false,
+                                     "links":{"set":{"href":"/api/v1/projects/cui-parent/setup"}}}
+                                    """);
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        executeWithInput("q\n", "project", "setup", "cui-parent", "own");
+
+        var text = out.toString();
+        assertAll(
+                            () -> assertTrue(selected.get().contains("\"link\":\"own\""), selected.get()),
+                            () -> assertTrue(text.contains("Record this choice? [Enter]"), text),
+                            () -> assertFalse(err.toString().contains("did not open step"), err.toString()));
+    }
+
+    @Test
     @DisplayName("output safety strips control sequences")
     void outputSafetySanitizesUntrustedInput() throws Exception {
         fixture.start((request, response) -> response.json(409,

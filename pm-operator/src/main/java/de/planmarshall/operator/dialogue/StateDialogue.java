@@ -34,6 +34,7 @@ import de.planmarshall.api.display.Display;
 import de.planmarshall.api.interaction.OperatorStateResource;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
+import de.planmarshall.api.onboarding.ConsentAnswer;
 import de.planmarshall.api.onboarding.OnboardingAspect;
 import de.planmarshall.api.resource.ApiErrorCode;
 import de.planmarshall.api.speech.SpeechMethod;
@@ -137,9 +138,48 @@ public final class StateDialogue {
     private static final String STEP_FIELD = "step";
     private static final String COMPLETED_STEPS_FIELD = "completed_steps";
     private static final int CONTENT_WIDTH = 76;
-    private static final Set<String> BARE_FIELDS = Set.of(
-                        NAME, SUMMARY, VALUE, REASON, MODEL_ID, ROLE, "effort",
-                        ASPECT, PROVIDER, "version", "current", "default", "cause", "fix");
+    private static final String ID_FIELD = "id";
+    private static final String EFFORT = "effort";
+    private static final String VERSION = "version";
+    private static final String CURRENT = "current";
+    private static final String DEFAULT_FIELD = "default";
+    private static final String CAUSE = "cause";
+    private static final String FIX = "fix";
+    private static final String PROJECT_FIELD = "project";
+    private static final String TITLE_FIELD = "title";
+    private static final String INDEX_FIELD = "index";
+    private static final String STORE_FIELD = "store";
+    private static final String ROLES_FIELD = "roles";
+    private static final String HARNESSES_FIELD = "harnesses";
+    private static final String KNOWN_FIELD = "known";
+    private static final String HARNESS_FIELD = "harness";
+    private static final String FIGURES = "figures";
+    private static final String SUPPORTED = "supported";
+    private static final String WORKER_ELIGIBLE = "worker_eligible";
+    private static final String FOUND = "found";
+    private static final String READY = "ready";
+    private static final String RECOMMENDED = "recommended";
+    private static final String TOKEN_USAGE = "token_usage";
+    private static final String MISSING_FIGURES = "missing_figures";
+    private static final String VERIFICATION = "verification";
+    private static final String STAGES = "stages";
+    private static final String FINDINGS = "findings";
+    private static final String RESULT = "result";
+    private static final String COVERAGE = "coverage";
+    private static final String PASSED = "passed";
+    private static final String FAILED = "failed";
+    private static final String RUNNING = "running";
+    private static final String NOT_REPORTED = "not_reported";
+    private static final String ITEM = "item";
+    private static final String PATH = "path";
+    private static final String PARTIAL = "partial";
+    private static final String USAGE = "usage";
+    private static final String STAGE = "stage";
+    private static final String FINDING = "finding";
+    private static final String HINT = "install_hint";
+    private static final String ITEM_HEADER_KEY = "onboard.state.item_header";
+    private static final Set<String> FLAG_FIELDS = Set.of(FOUND, SUPPORTED, WORKER_ELIGIBLE,
+                        AVAILABLE, READY, RECOMMENDED, DEFAULT_FIELD);
 
     /**
      * Creates one prompt whose locale the dialogue supplies, so a recorded language switch takes
@@ -261,6 +301,13 @@ public final class StateDialogue {
         default boolean laterRun() {
             return false;
         }
+
+        /**
+         * @return the project whose dialogue this is, or {@code null} for the machine level
+         */
+        default @Nullable String projectId() {
+            return null;
+        }
     }
 
     /** One answered state: the link taken and the values typed into its parameters. */
@@ -276,6 +323,7 @@ public final class StateDialogue {
     private String locale;
     private boolean suppressEntryIntro;
     private Style style = new Style(false, false);
+    private @Nullable Frame initialFrame;
 
     /**
      * Creates a dialogue that waits on a working state without a time limit.
@@ -417,13 +465,25 @@ public final class StateDialogue {
     }
 
     /**
+     * Starts the dialogue with a frame the caller already received instead of reading the state
+     * again, so a step that was just chosen is not overtaken by another client.
+     *
+     * @param frame the first frame to show
+     * @return this dialogue
+     */
+    public StateDialogue initialFrame(Frame frame) {
+        this.initialFrame = Objects.requireNonNull(frame, "frame");
+        return this;
+    }
+
+    /**
      * Runs the dialogue until the state is final or the operator leaves it.
      *
      * @return the final state
      * @throws IOException on transport failure
      */
     public Frame run() throws IOException {
-        var frame = source.fetch();
+        var frame = initialFrame != null ? initialFrame : source.fetch();
         var display = new DisplayState();
         var working = new WorkingState();
         var pollDelayNanos = INITIAL_POLL_NANOS;
@@ -493,7 +553,7 @@ public final class StateDialogue {
             return;
         }
         if (workingPrompt != null) {
-            finishProgress(display.progressShown);
+            finishProgress(display.progressShown, true);
             display.progressShown = null;
         }
         printSpeechResult(frame, display);
@@ -535,47 +595,51 @@ public final class StateDialogue {
                         long pauseNanos) throws IOException {
         var progress = showProgress(frame, progressShown);
         if (prompt.noInput()) {
-            finishProgress(progress);
+            finishProgress(progress, false);
             throw new StartPrompt.MissingInputException(frame.stateId(), "a choice", null);
         }
         var before = prompt.cancelState();
         if (before == ChoicePrompt.CancelState.INTERRUPT) {
-            finishProgress(progress);
+            finishProgress(progress, false);
             printStopLine(frame);
             throw new StartPrompt.InterruptException(true);
         }
         if (before == ChoicePrompt.CancelState.INPUT_CLOSED) {
-            finishProgress(progress);
+            finishProgress(progress, false);
             throw new StartPrompt.MissingInputException(frame.stateId(), "a choice", null);
         }
         pacer.pauseNanos(pauseNanos);
         var next = fetchInterruptibly(prompt);
         var after = prompt.cancelState();
         if (after == ChoicePrompt.CancelState.INTERRUPT) {
-            finishProgress(progress);
+            finishProgress(progress, false);
             printStopLine(frame);
             throw new StartPrompt.InterruptException(true);
         }
         if (after == ChoicePrompt.CancelState.INPUT_CLOSED) {
-            finishProgress(progress);
+            finishProgress(progress, false);
             throw new StartPrompt.MissingInputException(frame.stateId(), "a choice", null);
         }
         if (next == null) {
-            finishProgress(progress);
+            finishProgress(progress, false);
             printStopLine(frame);
             throw new StartPrompt.InterruptException(true);
         }
         if (!next.links().isEmpty() || next.isFinal()) {
-            finishProgress(progress);
+            finishProgress(progress, true);
             return new WorkingStep(next, null);
         }
         return new WorkingStep(next, progress);
     }
 
     private void printStopLine(Frame frame) {
-        out.println("  " + MessageCatalogue.format(locale, "operator.dialogue.left_onboarding",
+        out.println("  " + MessageCatalogue.format(locale, leaveMessageKey(),
                             Map.of(STATE, leaveLabel(frame))));
         out.flush();
+    }
+
+    private String leaveMessageKey() {
+        return source.laterRun() ? "operator.dialogue.left_setting" : "operator.dialogue.left_onboarding";
     }
 
     /**
@@ -658,11 +722,22 @@ public final class StateDialogue {
         return line;
     }
 
-    private void finishProgress(@Nullable String shown) {
-        if (shown != null) {
+    private void finishProgress(@Nullable String shown, boolean done) {
+        if (shown == null) {
+            return;
+        }
+        if (!done) {
             out.println();
             out.flush();
+            return;
         }
+        var text = shown.stripLeading();
+        var space = text.indexOf(' ');
+        if (space >= 0) {
+            text = text.substring(space + 1);
+        }
+        out.println("\r  " + style.paint(Style.Role.DONE, Glyphs.CHECK) + " " + text);
+        out.flush();
     }
 
     private void updateLocale(Map<String, Object> values) {
@@ -675,9 +750,21 @@ public final class StateDialogue {
         }
     }
 
+    private String explanationFor(Frame frame) {
+        var key = prefix(frame.stateId()) + normalise(frame.stateId()) + ".explain";
+        if (MessageCatalogue.hasKey(locale, key)) {
+            return MessageCatalogue.format(locale, key, Map.of());
+        }
+        if (frame.summary() != null && !frame.summary().isBlank() && !frame.summary().equals(title(frame))) {
+            return TerminalSanitizer.sanitizeLine(frame.summary());
+        }
+        return format("onboard.state.explain_generic", Map.of());
+    }
+
     private Chosen ask(Frame frame) {
         var prompt = promptFor(frame.stateId()).leaveLabel(leaveLabel(frame))
-                            .leaveMessageKey("operator.dialogue.left_onboarding");
+                            .leaveMessageKey(leaveMessageKey());
+        prompt.explanation(explanationFor(frame));
         var consent = isConsent(frame);
         while (true) {
             var id = consent ? prompt.askStateConsent(title(frame), consentChoices(frame))
@@ -772,16 +859,23 @@ public final class StateDialogue {
     }
 
     private String leaveLabel(Frame frame) {
+        var project = projectName(frame);
         if (frame.totalSteps() == 1) {
-            return title(frame);
+            var name = stepName(frame);
+            return withProject(name.isEmpty() ? title(frame) : name, project);
         }
         if (frame.step() >= 1 && frame.totalSteps() >= 1) {
             var name = stepName(frame);
             if (!name.isEmpty()) {
-                return "[" + frame.step() + "/" + frame.totalSteps() + "] " + name;
+                return withProject("[" + frame.step() + "/" + frame.totalSteps() + "] " + name, project);
             }
         }
         return title(frame);
+    }
+
+    private String withProject(String label, @Nullable String project) {
+        return project == null ? label
+                            : format("project.setup.leave_label", Map.of(STATE, label, PROJECT_FIELD, project));
     }
 
     private Link linkById(Frame frame, String id) {
@@ -805,7 +899,11 @@ public final class StateDialogue {
 
     private List<ChoicePrompt.StateChoice> stateChoices(Frame frame) {
         var choices = new ArrayList<ChoicePrompt.StateChoice>();
+        var openRoles = rolesHaveOpenRole(frame);
         for (var link : frame.links()) {
+            if (openRoles && "set".equals(link.id())) {
+                continue;
+            }
             var key = linkKey(link);
             if ("Enter".equalsIgnoreCase(key) && !link.preselected()) {
                 // Enter always takes the primary link; a second link carries its number.
@@ -817,6 +915,24 @@ public final class StateDialogue {
         return choices;
     }
 
+    private static boolean rolesHaveOpenRole(Frame frame) {
+        if (!"roles.review".equals(frame.stateId())
+                            || !(frame.facts().get(STEP_ROLES) instanceof List<?> roles)) {
+            return false;
+        }
+        for (var item : roles) {
+            if (item instanceof Map<?, ?> role && roleUnmet(role)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean roleUnmet(Map<?, ?> role) {
+        return stringOf(role, HARNESS_ID) == null || stringOf(role, MODEL_ID) == null
+                            || "unmet".equals(stringOf(role, "origin"));
+    }
+
     private @Nullable String linkKey(Link link) {
         var candidates = new ArrayList<String>();
         candidates.add(link.id());
@@ -824,7 +940,8 @@ public final class StateDialogue {
             candidates.add(link.rel());
         }
         for (var candidate : candidates) {
-            var key = "operator.key." + candidate;
+            var relation = "retry".equals(candidate) || "check_again".equals(candidate) ? "recheck" : candidate;
+            var key = "operator.key." + relation;
             if (MessageCatalogue.hasKey(locale, key)) {
                 var text = MessageCatalogue.format(locale, key, Map.of());
                 if (!text.isBlank()) {
@@ -836,12 +953,26 @@ public final class StateDialogue {
     }
 
     private List<ChoicePrompt.StateChoice> consentChoices(Frame frame) {
-        var choices = new ArrayList<ChoicePrompt.StateChoice>();
+        var byId = new LinkedHashMap<String, ChoicePrompt.StateChoice>();
         for (var link : frame.links()) {
             var key = linkKey(link);
-            choices.add(new ChoicePrompt.StateChoice(link.id(), label(frame, link.id()),
+            byId.put(link.id(), new ChoicePrompt.StateChoice(link.id(), label(frame, link.id()),
                                 key != null ? key : link.id(), false));
         }
+        var choices = new ArrayList<ChoicePrompt.StateChoice>();
+        for (var answer : ConsentAnswer.values()) {
+            var choice = byId.remove(answer.wireValue());
+            if (choice != null) {
+                choices.add(choice);
+            }
+            if (ConsentAnswer.YES_REMEMBER == answer) {
+                var remembered = byId.remove("remember");
+                if (remembered != null) {
+                    choices.add(remembered);
+                }
+            }
+        }
+        choices.addAll(byId.values());
         return choices;
     }
 
@@ -1045,7 +1176,7 @@ public final class StateDialogue {
             keys.add("model");
         }
         keys.add("recommendation");
-        keys.add("current");
+        keys.add(CURRENT);
         return keys;
     }
 
@@ -1209,11 +1340,11 @@ public final class StateDialogue {
 
     private static List<String> factKeys(String name) {
         return switch (name) {
-            case "harnesses" -> List.of("id", HARNESS_ID, NAME, VALUE, MODEL_ID, ROLE);
-            case "models" -> List.of("id", MODEL_ID, NAME, VALUE, ROLE, HARNESS_ID);
-            case STEP_ROLES -> List.of("id", ROLE, NAME, VALUE, MODEL_ID, HARNESS_ID);
-            case STEP_PROVIDERS -> List.of(PROVIDER, "id", NAME, VALUE);
-            default -> List.of("id", NAME, VALUE, MODEL_ID, ROLE, HARNESS_ID);
+            case HARNESSES_FIELD -> List.of(ID_FIELD, HARNESS_ID, NAME, VALUE, MODEL_ID, ROLE);
+            case "models" -> List.of(ID_FIELD, MODEL_ID, NAME, VALUE, ROLE, HARNESS_ID);
+            case STEP_ROLES -> List.of(ID_FIELD, ROLE, NAME, VALUE, MODEL_ID, HARNESS_ID);
+            case STEP_PROVIDERS -> List.of(PROVIDER, ID_FIELD, NAME, VALUE);
+            default -> List.of(ID_FIELD, NAME, VALUE, MODEL_ID, ROLE, HARNESS_ID);
         };
     }
 
@@ -1329,7 +1460,7 @@ public final class StateDialogue {
             return;
         }
         var separator = Glyphs.SEP + title(frame);
-        int sepIndex = header.indexOf(separator);
+        int sepIndex = header.lastIndexOf(separator);
         int split = sepIndex > 0 ? sepIndex + Glyphs.SEP.length() : header.indexOf("] ") + 2;
         if (split > 1 && split < header.length()) {
             out.println(style.paint(Style.Role.PLACE, header.substring(0, split))
@@ -1371,21 +1502,58 @@ public final class StateDialogue {
     String stepLine(Frame frame) {
         var title = title(frame);
         var name = stepName(frame);
+        var project = projectName(frame);
         if (frame.totalSteps() == 1) {
+            if (project != null) {
+                return laterLine(name.isEmpty() ? title : name, project, title);
+            }
             return name.isEmpty() ? title : name + Glyphs.SEP + title;
         }
         if (frame.step() < 1 || frame.totalSteps() < 1) {
-            return title;
+            return project != null && !name.isEmpty() ? laterLine(name, project, title) : title;
         }
-        if (name.isEmpty()) {
-            // A state of an aspect the run does not inject is named as no step of it: the number
-            // stands without a name, and "Done" is reserved for the run's own last state.
-            return MessageCatalogue.format(locale, "onboard.state.step_line_unnamed", Map.of(
-                                STEP_FIELD, frame.step(), TOTAL_PARAM, frame.totalSteps(), "title", title));
+        return numberedLine(frame, name, project, title);
+    }
+
+    private String laterLine(String name, String project, String title) {
+        return format("onboard.state.later_project", Map.of(NAME, name, PROJECT_FIELD, project, TITLE_FIELD, title));
+    }
+
+    private String numberedLine(Frame frame, String name, @Nullable String project, String title) {
+        var arguments = new LinkedHashMap<String, Object>();
+        arguments.put(STEP_FIELD, frame.step());
+        arguments.put(TOTAL_PARAM, frame.totalSteps());
+        arguments.put(TITLE_FIELD, title);
+        if (project != null) {
+            arguments.put(PROJECT_FIELD, project);
         }
-        return MessageCatalogue.format(locale, "onboard.state.step_line", Map.of(
-                            STEP_FIELD, frame.step(), TOTAL_PARAM, frame.totalSteps(),
-                            "name", name, "title", title));
+        if (!name.isEmpty()) {
+            arguments.put(NAME, name);
+        }
+        var key = name.isEmpty() ? "onboard.state.step_line_unnamed" : "onboard.state.step_line";
+        if (project != null) {
+            key = name.isEmpty() ? "onboard.state.step_line_project_unnamed" : "onboard.state.step_line_project";
+        }
+        return format(key, arguments);
+    }
+
+    /**
+     * @param frame the state
+     * @return the project this dialogue names, or {@code null} at the machine level
+     */
+    private @Nullable String projectName(Frame frame) {
+        if (source.projectId() != null) {
+            return TerminalSanitizer.sanitizeLine(source.projectId());
+        }
+        if (!frame.stateId().startsWith(PROJECT_PREFIX)) {
+            return null;
+        }
+        for (var key : List.of("project_id", "project_path", PROJECT_FIELD, ID_FIELD, NAME)) {
+            if (frame.facts().get(key) instanceof String text && !text.isBlank()) {
+                return TerminalSanitizer.sanitizeLine(text);
+            }
+        }
+        return null;
     }
 
     /**
@@ -1406,10 +1574,23 @@ public final class StateDialogue {
             return SpeechDialogue.choiceContent(locale, frame);
         }
         var lines = new ArrayList<String>();
-        if (!hasTitle(frame) && frame.summary() != null && !frame.summary().isBlank()) {
+        if (("harness.none".equals(frame.stateId()) || !hasTitle(frame))
+                            && frame.summary() != null && !frame.summary().isBlank()) {
             lines.add(TerminalSanitizer.sanitizeLine(frame.summary()));
         }
+        if ("harness.none".equals(frame.stateId())) {
+            lines.add(format("onboard.harness.none.install_one", Map.of()));
+        }
         lines.addAll(SpeechDialogue.consentContent(locale, frame));
+        if ("providers.credentials".equals(frame.stateId())) {
+            var store = frame.facts().get(STORE_FIELD);
+            if (store instanceof String text && !text.isBlank()) {
+                lines.add(format("onboard.providers.credentials.stored_note",
+                                    Map.of(STORE_FIELD, TerminalSanitizer.sanitizeLine(text))));
+            } else {
+                lines.add(format("onboard.providers.credentials.stored_note_unnamed", Map.of()));
+            }
+        }
         addFacts(lines, frame);
         if (LANGUAGE_CHOOSE.equals(frame.stateId())) {
             // The terminal records the machine's languages; a browser keeps one of its own.
@@ -1464,68 +1645,574 @@ public final class StateDialogue {
         return lines;
     }
 
+    private String format(String key, Map<String, ?> arguments) {
+        return MessageCatalogue.format(locale, key, arguments);
+    }
+
     private void addFacts(List<String> lines, Frame frame) {
         for (var entry : frame.facts().entrySet()) {
-            var label = factLabel(frame.stateId(), entry.getKey());
-            if (label == null || SpeechDialogue.saysFact(frame, entry.getKey())) {
-                continue;
-            }
-            if (isScalar(entry.getValue())) {
-                addFact(lines, label, entry.getValue());
-            } else if (entry.getValue() instanceof List<?> items) {
-                addList(lines, label, items);
+            var field = entry.getKey();
+            if (VERIFICATION.equals(field)) {
+                addVerification(lines, entry.getValue());
+            } else if (!SpeechDialogue.saysFact(frame, field)) {
+                addFactEntry(lines, frame, field, entry.getValue());
             }
         }
     }
 
-    private void addFact(List<String> lines, String label, Object raw) {
-        var value = rendered(raw);
+    private void addFactEntry(List<String> lines, Frame frame, String field, @Nullable Object value) {
+        if (KNOWN_FIELD.equals(field) && value instanceof List<?> knownItems) {
+            addKnown(lines, knownItems);
+            return;
+        }
+        var label = factLabel(frame.stateId(), field);
+        if (label == null) {
+            return;
+        }
+        if (isScalar(value)) {
+            addFact(lines, frame, label, field, value);
+        } else if (value instanceof List<?> items) {
+            addListFact(lines, frame, label, field, items);
+        } else if (value instanceof Map<?, ?> map) {
+            var text = renderNested(frame, map);
+            if (text != null && !text.isBlank()) {
+                lines.add(format("onboard.state.fact_line",
+                                    Map.of(LABEL, label, VALUE, TerminalSanitizer.sanitizeLine(text))));
+            }
+        }
+    }
+
+    private void addListFact(List<String> lines, Frame frame, String label, String field, List<?> items) {
+        switch (field) {
+            case HARNESSES_FIELD -> addHarnesses(lines, label, items);
+            case ROLES_FIELD -> addRoles(lines, frame, label, items);
+            case "departures" -> addDepartures(lines, label, items);
+            case "checks" -> addChecks(lines, label, items);
+            default -> addList(lines, frame, label, items);
+        }
+    }
+
+    private void addFact(List<String> lines, Frame frame, String label, String field, @Nullable Object raw) {
+        var value = rendered(frame, field, raw);
         if (value != null) {
-            lines.add(MessageCatalogue.format(locale, "onboard.state.fact_line",
+            lines.add(format("onboard.state.fact_line",
                                 Map.of(LABEL, label, VALUE, TerminalSanitizer.sanitizeLine(value))));
         }
     }
 
-    /**
-     * Renders a list a state reports, one item per line: the fields a catalogue label names, and
-     * the bare content fields (a name, a value, a model) as they stand. A field with neither is left
-     * out, so no id or wire token of the runtime reaches the screen.
-     *
-     * @param lines the content lines to complete
-     * @param label the list's own label
-     * @param items the reported items
-     */
-    private void addList(List<String> lines, String label, List<?> items) {
-        lines.add(label);
+    private @Nullable String rendered(Frame frame, String field, @Nullable Object raw) {
+        if (raw instanceof String text && isHarnessField(field)) {
+            var name = harnessName(frame, text);
+            return name != null ? name : rendered(raw);
+        }
+        return rendered(raw);
+    }
+
+    private static boolean isHarnessField(String field) {
+        return DEFAULT_FIELD.equals(field) || HARNESS_FIELD.equals(field) || HARNESS_ID.equals(field);
+    }
+
+    private @Nullable String harnessName(@Nullable Frame frame, String id) {
+        var found = frame == null ? null : findHarnessName(frame, id);
+        if (found != null) {
+            return found;
+        }
+        var key = "onboard.harness.name." + id;
+        return MessageCatalogue.hasKey(locale, key) ? format(key, Map.of()) : null;
+    }
+
+    private @Nullable String findHarnessName(Frame frame, String id) {
+        for (var listKey : List.of(HARNESSES_FIELD, KNOWN_FIELD)) {
+            if (frame.facts().get(listKey) instanceof List<?> items) {
+                var found = findNameIn(items, id);
+                if (found != null) {
+                    return found;
+                }
+            }
+        }
+        return null;
+    }
+
+    private static @Nullable String findNameIn(List<?> items, String id) {
+        for (var item : items) {
+            if (item instanceof Map<?, ?> map && id.equals(stringOf(map, HARNESS_ID))) {
+                var name = stringOf(map, NAME);
+                if (name != null) {
+                    return name;
+                }
+            }
+        }
+        return null;
+    }
+
+    private static @Nullable String stringOf(Map<?, ?> map, String field) {
+        return map.get(field) instanceof String text && !text.isBlank() ? text : null;
+    }
+
+    private void addKnown(List<String> lines, List<?> items) {
         for (var item : items) {
             if (item instanceof Map<?, ?> map) {
-                addItem(lines, map);
+                addKnownItem(lines, map);
             }
         }
     }
 
-    private void addItem(List<String> lines, Map<?, ?> map) {
-        var parts = new ArrayList<String>();
-        for (var entry : map.entrySet()) {
-            addItemPart(parts, map, String.valueOf(entry.getKey()), entry.getValue());
-        }
-        if (!parts.isEmpty()) {
-            lines.add(MessageCatalogue.format(locale, "onboard.state.item_line",
-                                Map.of("item", String.join(Glyphs.SEP, parts))));
+    private void addKnownItem(List<String> lines, Map<?, ?> map) {
+        var id = stringOf(map, HARNESS_ID);
+        var hint = stringOf(map, HINT);
+        if (id != null && hint != null) {
+            var name = harnessName(null, id);
+            lines.add(format("onboard.state.known_line", Map.of(
+                                NAME, TerminalSanitizer.sanitizeLine(name == null ? id : name),
+                                HINT, TerminalSanitizer.sanitizeLine(hint))));
         }
     }
 
-    private void addItemPart(List<String> parts, Map<?, ?> map, String field, Object raw) {
-        var value = rendered(raw);
-        if (value == null || (NAME.equals(field) && map.containsKey(PROVIDER))) {
+    private void addHarnesses(List<String> lines, String label, List<?> items) {
+        lines.add(label);
+        int index = 0;
+        for (var item : items) {
+            if (item instanceof Map<?, ?> map) {
+                addHarness(lines, ++index, map);
+            }
+        }
+    }
+
+    private void addHarness(List<String> lines, int index, Map<?, ?> map) {
+        var displayName = TerminalSanitizer.sanitizeLine(firstText(map, NAME, HARNESS_ID, HARNESS_FIELD));
+        var cause = stringOf(map, CAUSE);
+        if (cause != null || FAILED.equals(stringOf(map, RESULT))) {
+            addMarked(lines, map, displayName, cause);
             return;
         }
-        var own = itemLabel(field);
-        if (own != null) {
-            parts.add(own + " " + TerminalSanitizer.sanitizeLine(value));
-        } else if (BARE_FIELDS.contains(field)) {
-            parts.add(TerminalSanitizer.sanitizeLine(itemValue(field, value)));
+        var parts = harnessParts(map);
+        var prefix = format(ITEM_HEADER_KEY, Map.of(INDEX_FIELD, index, NAME, displayName));
+        lines.add(parts.isEmpty() ? prefix : prefix + "   " + String.join("   ", parts));
+    }
+
+    private void addMarked(List<String> lines, Map<?, ?> map, String name, @Nullable String cause) {
+        lines.add(format("onboard.state.item_mark", Map.of(NAME, name,
+                            CAUSE, TerminalSanitizer.sanitizeLine(cause == null ? "" : cause))));
+        var fix = stringOf(map, FIX);
+        if (fix != null) {
+            lines.add(format("onboard.state.item_fix", Map.of(FIX, TerminalSanitizer.sanitizeLine(fix))));
         }
+    }
+
+    private static String firstText(Map<?, ?> map, String... fields) {
+        for (var field : fields) {
+            var value = stringOf(map, field);
+            if (value != null) {
+                return value;
+            }
+        }
+        return "";
+    }
+
+    private List<String> harnessParts(Map<?, ?> map) {
+        var parts = new ArrayList<String>();
+        var version = stringOf(map, VERSION);
+        if (version != null) {
+            parts.add(format("onboard.field.version", Map.of()) + " " + TerminalSanitizer.sanitizeLine(version));
+        }
+        var path = stringOf(map, PATH);
+        if (path != null) {
+            parts.add(format("onboard.field.path", Map.of()) + " " + TerminalSanitizer.sanitizeLine(path));
+        }
+        addHarnessFlags(parts, map);
+        addUsagePart(parts, map);
+        return parts;
+    }
+
+    private void addUsagePart(List<String> parts, Map<?, ?> map) {
+        if (map.get(TOKEN_USAGE) instanceof String usage && !usage.isBlank()) {
+            var state = usageState(usage, map);
+            parts.add(format("onboard.harness.choose.tokens", Map.of(STATE, state)));
+        }
+        if (map.get(MISSING_FIGURES) instanceof List<?> missing && !missing.isEmpty()
+                            && !PARTIAL.equals(map.get(TOKEN_USAGE))) {
+            parts.add(format("onboard.field.missing_figures", Map.of()) + " " + figureNames(missing));
+        }
+    }
+
+    private String usageState(String usage, Map<?, ?> map) {
+        var state = rendered(usage);
+        if (state == null) {
+            state = usage;
+        }
+        if (PARTIAL.equals(usage) && map.get(MISSING_FIGURES) instanceof List<?> missing && !missing.isEmpty()) {
+            state = format("onboard.harness.choose.usage_partial_missing",
+                                Map.of(FIGURES, figureNames(missing)));
+        }
+        return TerminalSanitizer.sanitizeLine(state);
+    }
+
+    private void addHarnessFlags(List<String> parts, Map<?, ?> map) {
+        if (Boolean.FALSE.equals(map.get(FOUND))) {
+            parts.add(Glyphs.CROSS + " " + format("onboard.harness.choose.not_found", Map.of()));
+            return;
+        }
+        addCheckOrCross(parts, map, SUPPORTED, "onboard.harness.choose.version_unsupported_unnamed",
+                            "onboard.harness.choose.supported");
+        addCheckOrCross(parts, map, WORKER_ELIGIBLE, "onboard.harness.choose.no_workers",
+                            "onboard.item.worker_eligible");
+        if (Boolean.TRUE.equals(map.get(DEFAULT_FIELD))) {
+            parts.add(Glyphs.STAR + " " + format("onboard.harness.choose.default_label", Map.of()));
+        }
+        if (Boolean.TRUE.equals(map.get(RECOMMENDED))) {
+            parts.add(Glyphs.STAR + " " + format("onboard.item.recommended", Map.of()));
+        }
+        addCheckOnly(parts, map, AVAILABLE, "onboard.item.available");
+        addCheckOnly(parts, map, READY, "onboard.item.ready");
+    }
+
+    private void addCheckOnly(List<String> parts, Map<?, ?> map, String field, String key) {
+        if (Boolean.TRUE.equals(map.get(field))) {
+            parts.add(Glyphs.CHECK + " " + format(key, Map.of()));
+        }
+    }
+
+    private void addCheckOrCross(List<String> parts, Map<?, ?> map, String field, String falseKey,
+                        String trueKey) {
+        if (map.get(field) instanceof Boolean boxed) {
+            var value = boxed.booleanValue();
+            parts.add(value ? Glyphs.CHECK + " " + format(trueKey, Map.of())
+                                : Glyphs.CROSS + " " + format(falseKey, Map.of()));
+        }
+    }
+
+    private String figureNames(List<?> figures) {
+        var names = new ArrayList<String>();
+        for (var figure : figures) {
+            var raw = String.valueOf(figure);
+            var key = "onboard.figure." + raw;
+            names.add(MessageCatalogue.hasKey(locale, key) ? format(key, Map.of())
+                                : TerminalSanitizer.sanitizeLine(raw));
+        }
+        return String.join(", ", names);
+    }
+
+    private void addChecks(List<String> lines, String label, List<?> items) {
+        lines.add(label);
+        for (var item : items) {
+            if (item instanceof Map<?, ?> map) {
+                addCheck(lines, map);
+            }
+        }
+    }
+
+    private void addCheck(List<String> lines, Map<?, ?> map) {
+        var name = stringOf(map, NAME);
+        if (name == null) {
+            var id = stringOf(map, HARNESS_FIELD);
+            var mapped = id == null ? null : harnessName(null, id);
+            name = mapped != null ? mapped : id;
+        }
+        addMarked(lines, map, TerminalSanitizer.sanitizeLine(name == null ? "" : name), stringOf(map, CAUSE));
+    }
+
+    private void addRoles(List<String> lines, Frame frame, String label, List<?> items) {
+        lines.add(label);
+        for (var item : items) {
+            if (item instanceof Map<?, ?> map) {
+                addRole(lines, frame, map);
+            }
+        }
+    }
+
+    private void addRole(List<String> lines, Frame frame, Map<?, ?> map) {
+        var role = stringOf(map, ROLE);
+        if (role == null) {
+            return;
+        }
+        var parts = new ArrayList<String>();
+        parts.add(TerminalSanitizer.sanitizeLine(role));
+        var clazz = stringOf(map, "class");
+        if (clazz != null) {
+            parts.add(classText(clazz));
+        }
+        var harness = stringOf(map, HARNESS_ID);
+        var model = stringOf(map, MODEL_ID);
+        var effort = stringOf(map, EFFORT);
+        var assignment = assignment(frame, harness, model, effort);
+        if (!assignment.isBlank()) {
+            parts.add(assignment);
+        }
+        if (map.get("departure") instanceof Map<?, ?> proposed) {
+            var change = assignment(frame, stringOf(proposed, HARNESS_ID),
+                                stringOf(proposed, MODEL_ID), stringOf(proposed, EFFORT));
+            if (!change.isBlank()) {
+                parts.add(format("onboard.roles.review.proposed", Map.of("assignment", change)));
+            }
+        }
+        var unmet = roleUnmet(map);
+        var line = String.join(Glyphs.SEP, parts);
+        if (unmet) {
+            var why = map.get("advisory") instanceof Map<?, ?> advisory ? stringOf(advisory, "why") : null;
+            line = Glyphs.WARN + " " + line + (why == null ? "" : "   " + TerminalSanitizer.sanitizeLine(why));
+        }
+        for (var wrapped : PrintedLines.wrap(AsciiOutput.written(out, line), contentWidth())) {
+            lines.add(MessageCatalogue.format(locale, "onboard.state.item_line", Map.of(ITEM, wrapped)));
+        }
+    }
+
+    private String classText(String clazz) {
+        var key = "onboard.roles.class." + clazz;
+        return MessageCatalogue.hasKey(locale, key) ? format(key, Map.of()) : TerminalSanitizer.sanitizeLine(clazz);
+    }
+
+    private String effortText(String effort) {
+        var key = "onboard.roles.effort." + effort;
+        return TerminalSanitizer.sanitizeLine(MessageCatalogue.hasKey(locale, key) ? format(key, Map.of()) : effort);
+    }
+
+    private String assignment(Frame frame, @Nullable String harness, @Nullable String model,
+                        @Nullable String effort) {
+        var parts = new ArrayList<String>();
+        if (harness == null || harness.isBlank()) {
+            parts.add(format("onboard.roles.review.no_harness", Map.of()));
+        } else {
+            var name = harnessName(frame, harness);
+            parts.add(TerminalSanitizer.sanitizeLine(name == null ? harness : name));
+        }
+        if (model != null && !model.isBlank()) {
+            parts.add(TerminalSanitizer.sanitizeLine(model));
+        }
+        if (effort != null && !effort.isBlank()) {
+            parts.add(effortText(effort));
+        }
+        return String.join(Glyphs.SEP + " ", parts);
+    }
+
+    private void addDepartures(List<String> lines, String label, List<?> items) {
+        lines.add(label);
+        int index = 0;
+        for (var item : items) {
+            if (item instanceof Map<?, ?> map) {
+                addDeparture(lines, ++index, map);
+            }
+        }
+    }
+
+    private void addDeparture(List<String> lines, int index, Map<?, ?> map) {
+        var parts = new ArrayList<String>();
+        addIfPresent(parts, stringOf(map, ROLE));
+        var clazz = stringOf(map, "class");
+        if (clazz != null) {
+            parts.add(classText(clazz));
+        }
+        var from = stringOf(map, "from");
+        var to = stringOf(map, "to");
+        if (from != null && to != null) {
+            parts.add(TerminalSanitizer.sanitizeLine(from) + " " + Glyphs.ARROW_LEFT + " "
+                                + TerminalSanitizer.sanitizeLine(to));
+        }
+        lines.add(format(ITEM_HEADER_KEY, Map.of(INDEX_FIELD, index, NAME,
+                            String.join("   ", parts))));
+        var reason = stringOf(map, REASON);
+        if (reason != null) {
+            lines.add(format("onboard.roles.review.reason_line",
+                                Map.of(REASON, TerminalSanitizer.sanitizeLine(reason))));
+        }
+    }
+
+    private void addIfPresent(List<String> parts, @Nullable String text) {
+        if (text != null) {
+            parts.add(TerminalSanitizer.sanitizeLine(text));
+        }
+    }
+
+    private void addVerification(List<String> lines, @Nullable Object raw) {
+        if (raw instanceof Map<?, ?> verification) {
+            addVerificationStages(lines, verification.get(STAGES));
+            addVerificationFindings(lines, verification.get(FINDINGS));
+            addVerificationUsage(lines, verification.get(USAGE));
+        }
+    }
+
+    private void addVerificationStages(List<String> lines, @Nullable Object raw) {
+        if (raw instanceof Map<?, ?> stages) {
+            for (var entry : stages.entrySet()) {
+                addVerificationStage(lines, String.valueOf(entry.getKey()), String.valueOf(entry.getValue()));
+            }
+        }
+    }
+
+    private void addVerificationStage(List<String> lines, String stage, String result) {
+        var name = TerminalSanitizer.sanitizeLine(catalogueOr("onboard.harness.verify.stage." + stage, stage));
+        var resultText = TerminalSanitizer.sanitizeLine(catalogueOr("onboard.harness.verify.result." + result, result));
+        lines.add(format("onboard.state.check_line",
+                            Map.of("mark", verificationMark(result), NAME, name, RESULT, resultText)));
+    }
+
+    private static String verificationMark(String result) {
+        return switch (result) {
+            case PASSED -> Glyphs.CHECK;
+            case FAILED -> Glyphs.CROSS;
+            case RUNNING -> Glyphs.SPINNER;
+            default -> Glyphs.DOT;
+        };
+    }
+
+    private void addVerificationFindings(List<String> lines, @Nullable Object raw) {
+        if (raw instanceof List<?> findings) {
+            for (var finding : findings) {
+                if (finding instanceof Map<?, ?> map) {
+                    addVerificationFinding(lines, map);
+                }
+            }
+        }
+    }
+
+    private void addVerificationFinding(List<String> lines, Map<?, ?> map) {
+        var findingText = stringOf(map, FINDING);
+        if (findingText == null) {
+            return;
+        }
+        var stage = stringOf(map, STAGE);
+        var stageName = catalogueOr("onboard.harness.verify.stage." + stage, String.valueOf(stage));
+        lines.add(format("onboard.state.check_finding",
+                            Map.of(STAGE, TerminalSanitizer.sanitizeLine(stageName),
+                                                FINDING, TerminalSanitizer.sanitizeLine(findingText))));
+        var fix = stringOf(map, FIX);
+        if (fix != null) {
+            lines.add(format("onboard.state.item_fix", Map.of(FIX, TerminalSanitizer.sanitizeLine(fix))));
+        }
+    }
+
+    private void addVerificationUsage(List<String> lines, @Nullable Object raw) {
+        if (raw instanceof Map<?, ?> usage && usage.get(COVERAGE) instanceof String coverage
+                            && usage.get(FIGURES) instanceof Map<?, ?> figures) {
+            var missing = new ArrayList<String>();
+            for (var entry : figures.entrySet()) {
+                if (NOT_REPORTED.equals(String.valueOf(entry.getValue()))) {
+                    missing.add(String.valueOf(entry.getKey()));
+                }
+            }
+            if (!missing.isEmpty()) {
+                var renderedCoverage = rendered(coverage);
+                lines.add(format("onboard.state.usage_partial",
+                                    Map.of(COVERAGE, renderedCoverage == null
+                                                                            ? TerminalSanitizer.sanitizeLine(coverage) : renderedCoverage,
+                                                        FIGURES, figureNames(missing))));
+            }
+        }
+    }
+
+    private String catalogueOr(String key, String fallback) {
+        return MessageCatalogue.hasKey(locale, key) ? format(key, Map.of()) : fallback;
+    }
+
+    private @Nullable String renderNested(Frame frame, Map<?, ?> map) {
+        if (map.containsKey(HARNESS_ID) || map.containsKey(MODEL_ID)) {
+            return assignment(frame, stringOf(map, HARNESS_ID), stringOf(map, MODEL_ID),
+                                stringOf(map, EFFORT));
+        }
+        return null;
+    }
+
+    /**
+     * Renders a list a state reports, with named fields and marks instead of joined raw values.
+     *
+     * @param lines the content lines to complete
+     * @param frame the state
+     * @param label the list's own label
+     * @param items the reported items
+     */
+    private void addList(List<String> lines, Frame frame, String label, List<?> items) {
+        lines.add(label);
+        int index = 0;
+        for (var item : items) {
+            if (item instanceof Map<?, ?> map) {
+                addListItem(lines, frame, ++index, map);
+            }
+        }
+    }
+
+    private void addListItem(List<String> lines, Frame frame, int index, Map<?, ?> map) {
+        var name = listItemName(map, index);
+        var parts = new ArrayList<String>();
+        addHarnessFlags(parts, map);
+        for (var entry : map.entrySet()) {
+            var key = String.valueOf(entry.getKey());
+            if (!isListNameField(key) && !((ASPECT.equals(key) || PROVIDER.equals(key))
+                                && name.equals(itemValue(key, String.valueOf(entry.getValue()))))) {
+                addListField(parts, frame, key, entry.getValue());
+            }
+        }
+        lines.add(format(ITEM_HEADER_KEY, Map.of(INDEX_FIELD, index, NAME, name))
+                            + (parts.isEmpty() ? "" : "   " + String.join("   ", parts)));
+    }
+
+    private String listItemName(Map<?, ?> map, int index) {
+        var name = firstTextOptional(map, NAME, HARNESS_ID);
+        if (name == null) {
+            var store = stringOf(map, STORE_FIELD);
+            if (store != null) {
+                var renderedStore = rendered(store);
+                name = renderedStore == null ? store : renderedStore;
+            }
+        }
+        if (name == null) {
+            name = firstTextOptional(map, ROLE, ASPECT, PROVIDER);
+            if (name != null && (map.containsKey(ASPECT) || map.containsKey(PROVIDER))) {
+                name = itemValue(map.containsKey(ASPECT) ? ASPECT : PROVIDER, name);
+            }
+        }
+        return name == null ? String.valueOf(index) : TerminalSanitizer.sanitizeLine(name);
+    }
+
+    private static @Nullable String firstTextOptional(Map<?, ?> map, String... fields) {
+        for (var field : fields) {
+            var value = stringOf(map, field);
+            if (value != null) {
+                return value;
+            }
+        }
+        return null;
+    }
+
+    private static boolean isListNameField(String key) {
+        return NAME.equals(key) || HARNESS_ID.equals(key) || STORE_FIELD.equals(key) || ROLE.equals(key);
+    }
+
+    private void addListField(List<String> parts, Frame frame, String key, @Nullable Object raw) {
+        if (raw instanceof Boolean flag) {
+            if (Boolean.TRUE.equals(flag) && !fixedFlagField(key)) {
+                parts.add(Glyphs.CHECK + " " + labelOf(frame, key));
+            } else if (Boolean.FALSE.equals(flag) && negativeStatusField(key)) {
+                parts.add(Glyphs.CROSS + " " + labelOf(frame, key));
+            }
+        } else if (raw != null && !(raw instanceof Map<?, ?>) && !(raw instanceof List<?>)) {
+            var value = rendered(frame, key, raw);
+            if (value != null && !value.isBlank()) {
+                if (ASPECT.equals(key) || REASON.equals(key) || PROVIDER.equals(key)) {
+                    value = itemValue(key, value);
+                }
+                parts.add(labelOf(frame, key) + " " + TerminalSanitizer.sanitizeLine(value));
+            }
+        }
+    }
+
+    private static boolean fixedFlagField(String key) {
+        return FLAG_FIELDS.contains(key);
+    }
+
+    private static boolean negativeStatusField(String key) {
+        return "token_stored".equals(key) || READY.equals(key) || AVAILABLE.equals(key);
+    }
+
+    private String labelOf(Frame frame, String key) {
+        var stateKey = prefix(frame.stateId()) + normalise(frame.stateId()) + "." + key;
+        if (MessageCatalogue.hasKey(locale, stateKey)) {
+            return format(stateKey, Map.of());
+        }
+        var item = itemLabel(key);
+        if (item != null) {
+            return item;
+        }
+        var field = factLabel(frame.stateId(), key);
+        return TerminalSanitizer.sanitizeLine(field != null ? field : key);
     }
 
     private @Nullable String itemLabel(String field) {
@@ -1578,7 +2265,7 @@ public final class StateDialogue {
      * @return the value as the screen may show it, or {@code null} where the value is a wire token
      *         the catalogue does not name; such a value is left out rather than printed raw
      */
-    static @Nullable String rendered(String locale, Object value) {
+    static @Nullable String rendered(String locale, @Nullable Object value) {
         if (value instanceof Boolean flag) {
             return MessageCatalogue.format(locale, "onboard.state.boolean." + flag, Map.of());
         }
@@ -1597,7 +2284,7 @@ public final class StateDialogue {
         return null;
     }
 
-    private @Nullable String rendered(Object value) {
+    private @Nullable String rendered(@Nullable Object value) {
         return rendered(locale, value);
     }
 
@@ -1692,7 +2379,7 @@ public final class StateDialogue {
             if (project != null) {
                 // The last frame says which project is ready, not just that one is.
                 return TerminalSanitizer.sanitizeLine(MessageCatalogue.format(locale,
-                                    "project.ready.title", Map.of("project", project)));
+                                    "project.ready.title", Map.of(PROJECT_FIELD, project)));
             }
         }
         var own = SpeechDialogue.titleKey(frame.stateId());
@@ -1705,6 +2392,13 @@ public final class StateDialogue {
         }
         if (frame.summary() != null && !frame.summary().isBlank() && frame.summary().indexOf('{') < 0) {
             return TerminalSanitizer.sanitizeLine(frame.summary());
+        }
+        var plain = key + "_plain";
+        if (MessageCatalogue.hasKey(locale, plain)) {
+            var rendered = MessageCatalogue.format(locale, plain, Map.of());
+            if (rendered.indexOf('{') < 0) {
+                return TerminalSanitizer.sanitizeLine(rendered);
+            }
         }
         return MessageCatalogue.format(locale, "onboard.state.untitled", Map.of());
     }
@@ -1724,8 +2418,8 @@ public final class StateDialogue {
      */
     public static boolean hasTitleOf(String locale, Frame frame) {
         var own = SpeechDialogue.titleKey(frame.stateId());
-        return MessageCatalogue.hasKey(locale,
-                            own != null ? own : prefix(frame.stateId()) + normalise(frame.stateId()) + ".title");
+        var key = own != null ? own : prefix(frame.stateId()) + normalise(frame.stateId()) + ".title";
+        return MessageCatalogue.hasKey(locale, key) || MessageCatalogue.hasKey(locale, key + "_plain");
     }
 
     /**
@@ -1733,7 +2427,7 @@ public final class StateDialogue {
      * @return the project the state names, or {@code null} when it names none
      */
     private static @Nullable String projectNameOf(Map<String, Object> facts) {
-        for (var key : List.of("name", "project_id", "project", "id")) {
+        for (var key : List.of(NAME, "project_id", PROJECT_FIELD, ID_FIELD)) {
             var value = facts.get(key);
             if (value instanceof String text && !text.isBlank()) {
                 return text;
@@ -1990,7 +2684,7 @@ public final class StateDialogue {
         return switch (key) {
             case STATE, "scope", LINKS, FACTS, SUMMARY, "runtime", OPERATOR,
                 COMPLETED_STEPS_FIELD, "steps", STEP_FIELD, TOTAL_STEPS_FIELD, "auto",
-                STEP_SUMMARIES, "verification", "usage", "link" -> true;
+                STEP_SUMMARIES, USAGE, "link" -> true;
             default -> false;
         };
     }
@@ -2012,7 +2706,7 @@ public final class StateDialogue {
         for (var item : reported) {
             var map = JsonTree.asObject(item);
             if (map != null) {
-                var id = JsonTree.string(map, "id");
+                var id = JsonTree.string(map, ID_FIELD);
                 if (id != null) {
                     links.add(new Link(id, JsonTree.string(map, "rel"),
                                         Boolean.TRUE.equals(JsonTree.bool(map, "preselected")),

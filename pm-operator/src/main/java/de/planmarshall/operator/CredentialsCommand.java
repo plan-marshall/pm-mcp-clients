@@ -16,6 +16,7 @@ import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.Callable;
@@ -28,11 +29,13 @@ import de.planmarshall.api.http.HttpResponse;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.onboarding.ConsentKind;
+import de.planmarshall.api.onboarding.MachineCredentialStatus;
 import de.planmarshall.api.onboarding.MachineSettingsRecord;
 import de.planmarshall.operator.dialogue.ChoicePrompt;
 import de.planmarshall.operator.dialogue.LineReaders;
 import de.planmarshall.operator.dialogue.PromptKeys;
 import de.planmarshall.operator.tui.Glyphs;
+import de.planmarshall.operator.tui.Style;
 
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Model.CommandSpec;
@@ -87,6 +90,20 @@ public final class CredentialsCommand implements Callable<Integer> {
     private static final String COUNT = "count";
     private static final String KIND_LABEL = "operator.credentials.kind";
     private static final String NO_EXPIRY = "operator.settings.tokens.no_expiry";
+    private static final String TOKEN_EXPIRES = "operator.settings.tokens.expires";
+    private static final String TOKEN_EXPIRED = "operator.settings.tokens.expired";
+    private static final String TOKEN_EXPIRED_PLAN = "operator.settings.tokens.expired_plan";
+    private static final String TOKEN_EXPIRED_UNKNOWN = "operator.settings.tokens.expired_unknown";
+    private static final String EXPIRY = "expiry";
+    private static final String VERIFIED = "verified";
+    private static final String STATE_FIELD = "state";
+    private static final String STORE_FIELD = "store";
+    private static final String PROVIDER_FIELD = "provider";
+    private static final String DAYS = "days";
+    private static final String UNKNOWN_STATE = "operator.credentials.state.unknown";
+    private static final String EXPIRED_FIELD = "expired";
+    private static final String HELD_PLAN_FIELD = "held_plan";
+    private static final String EXPIRES_IN_DAYS_FIELD = "expires_in_days";
 
     /** The verb label a refusal of {@code credentials remove} names. */
     private static final String VERB_REMOVE = "credentials remove";
@@ -115,9 +132,145 @@ public final class CredentialsCommand implements Callable<Integer> {
     }
 
     @Override
-    public Integer call() {
-        // A group verb without its sub-verb is a usage error: the usage on stderr, exit code 2.
-        return Usage.missingSubcommand(spec);
+    public Integer call() throws IOException {
+        context.gate().verify();
+        var out = spec.commandLine().getOut();
+        var err = spec.commandLine().getErr();
+        var locale = locale();
+        var response = context.runtime(true).send(HttpRequest.get("/api/v1/machine/settings"));
+        if (response.status() != 200) {
+            throw new OperatorRefusedException(CREDENTIALS, response);
+        }
+        MachineSettingsRecord settings;
+        try {
+            settings = MachineSettingsRecord.fromJson(response.bodyText());
+        } catch (IOException _) {
+            RefusalRenderer.local(err, context, "operator.config.show.unreadable", Map.of());
+            return PmOperator.EXIT_FAILURE;
+        }
+        if (settings.credentials().isEmpty()) {
+            out.println(MessageCatalogue.format(locale, "operator.credentials.list.none", Map.of()));
+            out.flush();
+            return 0;
+        }
+        var printed = false;
+        for (var entry : settings.credentials()) {
+            var status = readStatus(err, entry.key());
+            if (statusFailed) {
+                return PmOperator.EXIT_FAILURE;
+            }
+            if (status == null || isNotFound(status)) {
+                continue;
+            }
+            if (!printed) {
+                out.println(OperatorStyle.of(context).paint(Style.Role.PLACE,
+                                    MessageCatalogue.format(locale, "operator.credentials.list.title", Map.of())));
+                printed = true;
+            }
+            addCredentialRow(out, locale, entry, status);
+        }
+        if (!printed) {
+            out.println(MessageCatalogue.format(locale, "operator.credentials.list.none", Map.of()));
+        }
+        out.flush();
+        return 0;
+    }
+
+    private void addCredentialRow(PrintWriter out, String locale, MachineCredentialStatus entry,
+                        Map<String, Object> status) {
+        var provider = preferStatus(JsonTree.string(status, PROVIDER_FIELD), entry.provider());
+        var kind = preferStatus(JsonTree.string(status, KIND), entry.kind());
+        out.println(MessageCatalogue.format(locale, "operator.credentials.list.row", Map.of(
+                            KEY, TerminalSanitizer.sanitizeLine(entry.key()),
+                            PROVIDER_FIELD, TerminalSanitizer.sanitizeLine(provider),
+                            KIND, TerminalSanitizer.sanitizeLine(kind),
+                            STATE_FIELD, stateText(status, locale),
+                            STORE_FIELD, storeHint(status, locale),
+                            EXPIRY, listExpiry(locale, entry, status),
+                            "command", renewCommand(locale, entry.key()))));
+    }
+
+    private static String preferStatus(@Nullable String statusValue, String fallback) {
+        return statusValue != null && !statusValue.isBlank() ? statusValue : fallback;
+    }
+
+    private static String renewCommand(String locale, String key) {
+        return MessageCatalogue.format(locale, "operator.credentials.renew_command",
+                            Map.of(KEY, shellQuote(key)));
+    }
+
+    /**
+     * @param value a credential key as runtime or operator text
+     * @return the key as a shell word: unquoted when safe, double-quoted with the POSIX specials
+     *         escaped otherwise, which Windows Command Prompt also accepts as quoting
+     */
+    static String shellQuote(String value) {
+        var safe = TerminalSanitizer.sanitizeLine(value);
+        if (safe.matches("[A-Za-z0-9._-]+")) {
+            return safe;
+        }
+        var escaped = safe.replace("\\", "\\\\")
+                            .replace("\"", "\\\"")
+                            .replace("$", "\\$")
+                            .replace("`", "\\`");
+        return "\"" + escaped + "\"";
+    }
+
+    private static boolean isNotFound(Map<String, Object> status) {
+        return "not_found".equalsIgnoreCase(JsonTree.string(status, STATUS));
+    }
+
+    private String listExpiry(String locale, MachineCredentialStatus entry,
+                        Map<String, Object> status) {
+        var statusExpired = JsonTree.bool(status, EXPIRED_FIELD);
+        var expired = statusExpired != null ? statusExpired : entry.expired();
+        if (expired) {
+            return expiredPlanText(locale, entry, status);
+        }
+        var expiry = JsonTree.string(status, EXPIRY);
+        if (expiry != null && !expiry.isBlank()) {
+            try {
+                var remaining = Duration.between(context.clock().instant(), Instant.parse(expiry));
+                if (remaining.isNegative() || remaining.isZero()) {
+                    return expiredPlanText(locale, entry, status);
+                }
+                var days = Math.max(1, (remaining.toSeconds() + 86_399) / 86_400);
+                return MessageCatalogue.format(locale, TOKEN_EXPIRES, Map.of(DAYS, days));
+            } catch (DateTimeParseException _) {
+                // An unreadable expiry timestamp falls back to a day count the status may carry.
+            }
+        }
+        var days = JsonTree.integer(status, EXPIRES_IN_DAYS_FIELD);
+        if (days == null && statusExpired == null) {
+            days = entry.expiresInDays();
+        }
+        if (days != null) {
+            return MessageCatalogue.format(locale, TOKEN_EXPIRES, Map.of(DAYS, days));
+        }
+        return MessageCatalogue.format(locale, NO_EXPIRY, Map.of());
+    }
+
+    private static String expiredPlanText(String locale, MachineCredentialStatus entry,
+                        Map<String, Object> status) {
+        var held = nonBlank(JsonTree.string(status, HELD_PLAN_FIELD));
+        if (held != null) {
+            return MessageCatalogue.format(locale, TOKEN_EXPIRED_PLAN,
+                                Map.of("plan", TerminalSanitizer.sanitizeLine(held)));
+        }
+        var count = JsonTree.integer(status, "held_plans");
+        if (count != null && count > 0) {
+            return MessageCatalogue.format(locale, TOKEN_EXPIRED, Map.of(COUNT, count));
+        }
+        var entryHeld = nonBlank(entry.heldPlan());
+        if (entryHeld != null) {
+            return MessageCatalogue.format(locale, TOKEN_EXPIRED_PLAN,
+                                Map.of("plan", TerminalSanitizer.sanitizeLine(entryHeld)));
+        }
+        return MessageCatalogue.format(locale, TOKEN_EXPIRED_UNKNOWN, Map.of());
+    }
+
+    private static @Nullable String nonBlank(@Nullable String value) {
+        return value == null || value.isBlank() ? null : value;
     }
 
     private String locale() {
@@ -140,20 +293,50 @@ public final class CredentialsCommand implements Callable<Integer> {
      */
     @Nullable
     private Map<String, Object> readStatus(PrintWriter err, String key) throws IOException {
+        var locale = locale();
         var response = context.runtime(true).send(HttpRequest.get(path(key)));
         if (response.status() == 200) {
-            return JsonTree.asObject(JsonTree.parse(response.body()));
+            try {
+                var parsed = JsonTree.asObject(JsonTree.parse(response.body()));
+                if (parsed != null) {
+                    return parsed;
+                }
+            } catch (IOException _) {
+                // falls through to the malformed-answer refusal
+            }
+            reportStatusFailure(err, key, MessageCatalogue.format(locale,
+                                "operator.credentials.status_malformed", Map.of()));
+            return null;
         }
         if (response.status() == 404) {
             return null;
         }
+        reportStatusFailure(err, key, new OperatorRefusedException(CREDENTIALS, response).message(locale));
+        return null;
+    }
+
+    private void reportStatusFailure(PrintWriter err, String key, String reason) {
         var locale = locale();
         err.println(OperatorStyle.refused(MessageCatalogue.format(locale, "operator.credentials.status_failed",
-                            Map.of(KEY, key, REASON, new OperatorRefusedException(CREDENTIALS, response)
-                                                .message(locale)))));
+                            Map.of(KEY, TerminalSanitizer.sanitizeLine(key), REASON, reason))));
         err.flush();
         statusFailed = true;
-        return null;
+    }
+
+    static String stateText(@Nullable Map<String, Object> status, String locale) {
+        var wire = status != null ? JsonTree.string(status, STATUS) : null;
+        if (wire == null || wire.isBlank()) {
+            return MessageCatalogue.format(locale, UNKNOWN_STATE, Map.of());
+        }
+        var known = switch (wire.toLowerCase(Locale.ROOT)) {
+            case "present" -> "operator.credentials.state.present";
+            case VERIFIED -> "operator.credentials.state.verified";
+            case "unverified" -> "operator.credentials.state.unverified";
+            case "expiring" -> "operator.credentials.state.expiring";
+            default -> null;
+        };
+        return known != null ? MessageCatalogue.format(locale, known, Map.of())
+                            : TerminalSanitizer.sanitizeLine(wire);
     }
 
     private static boolean isPresent(@Nullable Map<String, Object> status) {
@@ -161,14 +344,14 @@ public final class CredentialsCommand implements Callable<Integer> {
             return false;
         }
         var wire = JsonTree.string(status, STATUS);
-        return "present".equalsIgnoreCase(wire) || "verified".equalsIgnoreCase(wire)
+        return "present".equalsIgnoreCase(wire) || VERIFIED.equalsIgnoreCase(wire)
                             || "unverified".equalsIgnoreCase(wire) || "expiring".equalsIgnoreCase(wire);
     }
 
     private void printHeader(PrintWriter out, String key, String mode, @Nullable Map<String, Object> status) {
         var locale = locale();
         var title = MessageCatalogue.format(locale, "onboard.settings.credential.title",
-                            Map.of("mode", mode, "key", key));
+                            Map.of("mode", mode, KEY, key));
         out.println(MessageCatalogue.format(locale, "operator.credentials.header", Map.of("title", title)));
         out.println("  " + pad(out, MessageCatalogue.format(locale, "operator.credentials.entry", Map.of()))
                             + MessageCatalogue.format(locale, "operator.credentials.entry_value",
@@ -180,11 +363,11 @@ public final class CredentialsCommand implements Callable<Integer> {
                             Map.of()));
         out.println("  " + pad(out, MessageCatalogue.format(locale, "operator.credentials.now", Map.of()))
                             + MessageCatalogue.format(locale, "operator.credentials.now_value",
-                            Map.of("kind", kindOf(status, locale),
-                                                "expiry", OperatorStyle.paintWarning(expiryOf(status, locale),
+                            Map.of(KIND, kindOf(status, locale),
+                                                EXPIRY, OperatorStyle.paintWarning(expiryOf(status, locale),
                                                                     OperatorStyle.of(context)))));
         out.println("  " + MessageCatalogue.format(locale, "operator.credentials.store_hint",
-                            Map.of("store", storeHint(status, locale))));
+                            Map.of(STORE_FIELD, storeHint(status, locale))));
         out.flush();
     }
 
@@ -193,24 +376,25 @@ public final class CredentialsCommand implements Callable<Integer> {
     }
 
     private static String kindOf(@Nullable Map<String, Object> status, String locale) {
-        var kind = status != null ? JsonTree.string(status, "kind") : null;
-        return kind != null && !kind.isBlank() ? kind : MessageCatalogue.format(locale, "common.none", Map.of());
+        var kind = status != null ? JsonTree.string(status, KIND) : null;
+        return TerminalSanitizer.sanitizeLine(kind != null && !kind.isBlank() ? kind
+                            : MessageCatalogue.format(locale, "common.none", Map.of()));
     }
 
     private String expiryOf(@Nullable Map<String, Object> status, String locale) {
         if (status == null) {
             return MessageCatalogue.format(locale, NO_EXPIRY, Map.of());
         }
-        if (Boolean.TRUE.equals(JsonTree.bool(status, "expired"))) {
+        if (Boolean.TRUE.equals(JsonTree.bool(status, EXPIRED_FIELD))) {
             return expiredText(status, locale);
         }
-        var expiry = JsonTree.string(status, "expiry");
+        var expiry = JsonTree.string(status, EXPIRY);
         if (expiry != null && !expiry.isBlank()) {
             return expiryValueText(status, expiry, locale);
         }
-        var days = JsonTree.integer(status, "expires_in_days");
+        var days = JsonTree.integer(status, EXPIRES_IN_DAYS_FIELD);
         if (days != null) {
-            return MessageCatalogue.format(locale, "operator.settings.tokens.expires", Map.of("days", days));
+            return MessageCatalogue.format(locale, TOKEN_EXPIRES, Map.of(DAYS, days));
         }
         return MessageCatalogue.format(locale, NO_EXPIRY, Map.of());
     }
@@ -222,7 +406,7 @@ public final class CredentialsCommand implements Callable<Integer> {
                 return expiredText(status, locale);
             }
             var days = Math.max(1, (remaining.toSeconds() + 86_399) / 86_400);
-            return MessageCatalogue.format(locale, "operator.settings.tokens.expires", Map.of("days", days));
+            return MessageCatalogue.format(locale, TOKEN_EXPIRES, Map.of(DAYS, days));
         } catch (DateTimeParseException _) {
             return MessageCatalogue.format(locale, NO_EXPIRY, Map.of());
         }
@@ -231,21 +415,21 @@ public final class CredentialsCommand implements Callable<Integer> {
     private static String expiredText(Map<String, Object> status, String locale) {
         var held = JsonTree.integer(status, "held_plans");
         var text = held != null
-                            ? MessageCatalogue.format(locale, "operator.settings.tokens.expired",
+                            ? MessageCatalogue.format(locale, TOKEN_EXPIRED,
                             Map.of(COUNT, held))
-                            : MessageCatalogue.format(locale, "operator.settings.tokens.expired_unknown", Map.of());
+                            : MessageCatalogue.format(locale, TOKEN_EXPIRED_UNKNOWN, Map.of());
         return MessageCatalogue.format(locale, "operator.settings.tokens.warned", Map.of("text", text));
     }
 
     private static String providerHint(@Nullable Map<String, Object> status, String locale) {
-        var provider = status != null ? JsonTree.string(status, "provider") : null;
+        var provider = status != null ? JsonTree.string(status, PROVIDER_FIELD) : null;
         if (provider != null && !provider.isBlank()) {
-            return provider;
+            return TerminalSanitizer.sanitizeLine(provider);
         }
         var tokenPath = status != null ? JsonTree.string(status, "token_path") : null;
-        return tokenPath != null && !tokenPath.isBlank()
+        return TerminalSanitizer.sanitizeLine(tokenPath != null && !tokenPath.isBlank()
                             ? tokenPath
-                            : MessageCatalogue.format(locale, "common.none", Map.of());
+                            : MessageCatalogue.format(locale, "common.none", Map.of()));
     }
 
     private static String storeWire(@Nullable Map<String, Object> status) {
@@ -258,7 +442,7 @@ public final class CredentialsCommand implements Callable<Integer> {
         if ("os".equalsIgnoreCase(wire)) {
             return MessageCatalogue.format(locale, "operator.credentials.store_os", Map.of());
         }
-        return wire;
+        return TerminalSanitizer.sanitizeLine(wire);
     }
 
     private int store(PrintWriter out, PrintWriter err, String key, String mode, boolean yes,
@@ -359,6 +543,7 @@ public final class CredentialsCommand implements Callable<Integer> {
         var classic = MessageCatalogue.format(locale, "operator.credentials.kind_classic", Map.of());
         var chosen = prompt(out, terminal)
                             .title(MessageCatalogue.format(locale, "operator.credentials.kind_prompt", Map.of()))
+                            .explanation(MessageCatalogue.format(locale, "operator.credentials.kind_explain", Map.of()))
                             .askKeys(PromptKeys.of(locale).key("1", fineGrained).key("2", classic), "--kind");
         var first = "1".equals(chosen);
         out.println(MessageCatalogue.format(locale, KIND_LABEL, Map.of()) + "  " + (first ? fineGrained : classic));
@@ -424,7 +609,7 @@ public final class CredentialsCommand implements Callable<Integer> {
         }
         var facts = new LinkedHashMap<String, String>();
         facts.put("current", store);
-        facts.put("key", key);
+        facts.put(KEY, key);
         var outcome = ConfigAspectRun.runFor(context, out, err, CREDENTIALS, project,
                             new ConfigAspectRun.Answers(facts, hasConsent ? List.of("verify_providers") : List.of(),
                                                 false, false, false, noInput),
@@ -477,13 +662,13 @@ public final class CredentialsCommand implements Callable<Integer> {
                                 ? MessageCatalogue.format(locale, "operator.credentials.verify_no_cause", Map.of())
                                 : cause;
         }
-        if (reported.get("key") instanceof String subject && !subject.isBlank()
+        if (reported.get(KEY) instanceof String subject && !subject.isBlank()
                             && !subject.equalsIgnoreCase(key)) {
             return MessageCatalogue.format(locale, "operator.credentials.verify_wrong_key",
                                 Map.of("reported", subject, KEY, key));
         }
         if (!"providers.verified".equals(outcome.lastStateId())
-                            && !Boolean.TRUE.equals(reported.get("verified"))
+                            && !Boolean.TRUE.equals(reported.get(VERIFIED))
                             && !Boolean.TRUE.equals(reported.get("ready"))) {
             return MessageCatalogue.format(locale, "operator.credentials.verify_no_result", Map.of());
         }
@@ -632,8 +817,20 @@ public final class CredentialsCommand implements Callable<Integer> {
                 RefusalRenderer.local(spec.commandLine().getErr(), context, NOT_PRESENT, Map.of(KEY, key));
                 return PmOperator.EXIT_FAILURE;
             }
-            out.println(MessageCatalogue.format(command.locale(), "operator.credentials.entry",
-                                Map.of()) + "  " + providerHint(status, command.locale()));
+            var locale = command.locale();
+            out.println(MessageCatalogue.format(locale, "operator.credentials.header", Map.of(
+                                "title", TerminalSanitizer.sanitizeLine(key))));
+            out.println("  " + pad(out, MessageCatalogue.format(locale, "operator.credentials.entry", Map.of()))
+                                + MessageCatalogue.format(locale, "operator.credentials.entry_value",
+                                Map.of(KEY, TerminalSanitizer.sanitizeLine(key), "providers", providerHint(status, locale))));
+            out.println("  " + pad(out, MessageCatalogue.format(locale, "operator.credentials.state_label", Map.of()))
+                                + stateText(status, locale));
+            out.println("  " + pad(out, MessageCatalogue.format(locale, KIND_LABEL, Map.of()))
+                                + TerminalSanitizer.sanitizeLine(kindOf(status, locale)));
+            out.println("  " + pad(out, MessageCatalogue.format(locale, "operator.credentials.expiry_label", Map.of()))
+                                + command.expiryOf(status, locale));
+            out.println("  " + pad(out, MessageCatalogue.format(locale, "operator.credentials.store_label", Map.of()))
+                                + storeHint(status, locale));
             out.flush();
             return 0;
         }
@@ -769,8 +966,17 @@ public final class CredentialsCommand implements Callable<Integer> {
             context.gate().verify();
             var facts = new LinkedHashMap<String, String>();
             facts.put("current", store);
+            var out = spec.commandLine().getOut();
+            var locale = context.clientEnvironment().locale();
+            var target = MessageCatalogue.hasKey(locale, "onboard.value." + store)
+                                ? MessageCatalogue.format(locale, "onboard.value." + store, Map.of())
+                                : store;
+            out.println(OperatorStyle.of(context).paint(Style.Role.PLACE,
+                                MessageCatalogue.format(locale, "operator.credentials.migrate_heading",
+                                                    Map.of(STORE_FIELD, TerminalSanitizer.sanitizeLine(target)))));
+            out.flush();
             var answers = new ConfigAspectRun.Answers(facts, List.of(), false, false, false, noInput).offering(spec);
-            var outcome = ConfigAspectRun.runFor(context, spec.commandLine().getOut(),
+            var outcome = ConfigAspectRun.runFor(context, out,
                                 spec.commandLine().getErr(), CREDENTIALS, answers);
             return outcome.exitCode();
         }

@@ -43,7 +43,12 @@
     openLensList,
     setChatOpen,
   } from '../stores/runtime';
-  import { changedPlan, planOf, type ChangedPlan } from './decompositionDiff';
+  import {
+    changedPlan,
+    planOf,
+    workstreamOfPlan,
+    type ChangedPlan,
+  } from './decompositionDiff';
   import { uniqueId } from '../utils/uniqueId';
 
   let epicId = $derived($runtimeStore.selectedEpicId || '');
@@ -105,22 +110,30 @@
   /** Whether the open dialog is the one whose instruction is under way. */
   let sending = $derived(instructOpen && instructSent === instructAsked);
   /**
-   * The words of an instruction that was refused while another dialog was open, with the dialog
-   * they were typed in: they stand again the next time that dialog is opened.
+   * The words of instructions whose dialog was not open when they were refused or heard, each
+   * with the dialog they belong to: they stand again the next time that dialog is opened. Every
+   * refusal adds its own words; a later refusal never replaces the words waiting before.
    */
-  let refusedWords: InstructedWords | null = null;
-  /** The guard of the dialog's leaving: it asks while words are typed and not sent. */
+  let pendingWords = $state<InstructedWords[]>([]);
+  /** The text a dictation heard while the open dialog sends holds for its field. */
+  let lateWords = $state('');
+  /** The instruction whose request is on its way, which owns the text dictated meanwhile. */
+  let sentInstruct = $state<InstructedWords | null>(null);
+  /** The guard of the dialog's leaving: it asks while words are typed, waiting or not sent. */
   let instructGuard = $state<UnsavedChangesGuard>();
   /**
    * The read-back of an instruction: the cut before and after it, the plan it was about (`null`
    * for one about the whole draft), captured with the answer because the dialog's own plan changes
-   * with the next _Edit_, and `sent`, the mark its request took in the order of the cuts.
+   * with the next _Edit_, `sent`, the mark its request took in the order of the cuts, and the
+   * dialog's action and words, which _Instruct again_ opens again.
    */
   let readBack = $state<{
     before: EpicDecomposition;
     after: EpicDecomposition;
     planId: string | null;
     sent: number;
+    action: InstructedWords['action'];
+    words: string;
   } | null>(null);
   /** The id of the hint that says the change stays, which the closing act is described by. */
   const closeHintId = uniqueId('read-back-hint');
@@ -267,7 +280,8 @@
     dialogError = '';
     instructOpen = false;
     instructSent = null;
-    refusedWords = null;
+    pendingWords = [];
+    lateWords = '';
     instructPlanId = null;
     instructAction = 'edit';
     instruction = '';
@@ -540,17 +554,54 @@
     instructPlanId = asked.planId;
     instructAction = asked.action;
     instruction = asked.words;
+    // Words dictated while an instruction is still on its way belong to that instruction, never
+    // to this dialog: they wait for its next opening.
+    if (lateWords.trim().length > 0 && sentInstruct !== null) {
+      pendingWords = [...pendingWords, { ...sentInstruct, words: lateWords }];
+      lateWords = '';
+    } else if (sentInstruct === null) {
+      lateWords = '';
+    }
     dialogError = failure;
     instructAsked += 1;
     instructOpen = true;
   }
 
+  /**
+   * @param planId the dialog's plan, or `null`
+   * @param action the dialog's action
+   * @returns the words waiting for that dialog, taken from the list, and whether there were any
+   */
+  function takePendingWords(
+    planId: string | null,
+    action: InstructedWords['action'],
+  ): { words: string; found: boolean } {
+    const index = pendingWords.findIndex((one) => isDialogOf(one, planId, action));
+    if (index < 0) return { words: '', found: false };
+    const found = pendingWords[index];
+    pendingWords = [...pendingWords.slice(0, index), ...pendingWords.slice(index + 1)];
+    return { words: found?.words ?? '', found: true };
+  }
+
   function openInstruct(planId: string | null, action: 'edit' | 'add' | 'rewrite') {
-    // Words of this dialog that a refusal left behind stand again, once.
-    const kept = refusedWords !== null && isDialogOf(refusedWords, planId, action);
-    const words = kept ? (refusedWords?.words ?? '') : '';
-    if (kept) refusedWords = null;
+    // Words of this dialog that a refusal or a dictation left behind stand again, once.
+    const { words } = takePendingWords(planId, action);
     showInstruct({ planId, action, words });
+  }
+
+  /**
+   * Goes back to the words of the read-back's instruction: the dialog opens with the words sent
+   * last and sends nothing by itself.
+   */
+  function instructAgain(): void {
+    const current = readBack;
+    if (!current) return;
+    const pending = takePendingWords(current.planId, current.action);
+    const first = current.words.trimEnd();
+    const second = pending.found ? pending.words.trimStart() : '';
+    const words = first && second ? `${first} ${second}` : first || second;
+    readBack = null;
+    showInstruct({ planId: current.planId, action: current.action, words });
   }
 
   /**
@@ -589,7 +640,8 @@
       dialogError = code;
     } else if (instructOpen) {
       errorMessage = code;
-      refusedWords = sent;
+      // A second refusal adds its own words; it never replaces the words already waiting.
+      pendingWords = [...pendingWords, sent];
     } else {
       showInstruct(sent, code);
     }
@@ -628,8 +680,10 @@
       action: instructAction,
       words: instruction,
     };
+    const pendingAtSend = pendingWords;
     busy = true;
     instructSent = asked;
+    sentInstruct = instructed;
     errorMessage = null;
     dialogError = '';
     try {
@@ -641,11 +695,30 @@
       const sent = cutOrder.sent();
       const after = await apiClient.instructDecomposition(projectId, targetId, request);
       if (generation !== actionGeneration) return;
-      readBack = { before, after, planId: request.plan_id ?? null, sent };
+      const heard = lateWords.trim();
+      lateWords = '';
+      readBack = {
+        before,
+        after,
+        planId: request.plan_id ?? null,
+        sent,
+        action: instructed.action,
+        words: request.instruction,
+      };
       if (asked === instructAsked) instructOpen = false;
-      // Words an earlier refusal kept for this dialog are older than the instruction just taken.
-      if (refusedWords !== null && isDialogOf(refusedWords, instructed.planId, instructed.action)) {
-        refusedWords = null;
+      // Words an earlier refusal kept for this dialog are older than the instruction just taken;
+      // words that arrived while it was sent stay for the dialog's next opening.
+      pendingWords = pendingWords.filter(
+        (one) =>
+          !pendingAtSend.includes(one) ||
+          !isDialogOf(one, instructed.planId, instructed.action),
+      );
+      // A dictation heard while the instruction was sent waits for that dialog's next opening.
+      if (heard) {
+        pendingWords = [
+          ...pendingWords,
+          { planId: instructed.planId, action: instructed.action, words: heard },
+        ];
       }
     } catch (err: unknown) {
       if (generation !== actionGeneration) return;
@@ -658,19 +731,20 @@
       if (generation === actionGeneration) {
         busy = false;
         instructSent = null;
+        sentInstruct = null;
       }
     }
   }
 
   async function acceptReadBack(): Promise<void> {
-    if (!readBack) return;
+    if (!readBack || busy) return;
     // A cut read meanwhile may be later than the one the read-back was made from; the check below
     // brings the cut in either case.
     if (cutOrder.judge(cut, readBack.after, readBack.sent) === 'replace') showCut(readBack.after);
-    readBack = null;
     // An edit can resolve a check: re-run the server's checks so the commit gate follows the
     // changed plan instead of the findings of the cut before the edit. The epic this check serves
     // is captured first: a switch during the request must keep its answer out of the new view.
+    // The read-back stays open until the check has answered, so _Accept_ can be pressed again.
     const targetId = epicId;
     const generation = actionGeneration;
     busy = true;
@@ -680,6 +754,7 @@
       const checked = await apiClient.checkDecomposition(projectId, targetId);
       if (generation !== actionGeneration) return;
       takeCut(checked, sent);
+      readBack = null;
     } catch (err: unknown) {
       if (generation === actionGeneration) errorMessage = errorCodeOf(err);
     } finally {
@@ -773,8 +848,12 @@
     if (!readBackPlan) return [];
     const before = readBackPlan.before;
     const after = readBackPlan.after;
+    const planId = readBackPlan.planId;
+    const beforeStream = readBack ? workstreamOfPlan(readBack.before, planId) : null;
+    const afterStream = readBack ? workstreamOfPlan(readBack.after, planId) : null;
     const rows: DiffRow[] = [];
     const pairs: Array<[string, string, string]> = [
+      [$t('decomposition.plan_title'), before?.title ?? '', after?.title ?? ''],
       [$t('decomposition.objective'), before?.objective ?? '', after?.objective ?? ''],
       [
         $t('decomposition.surface'),
@@ -785,6 +864,11 @@
         $t('decomposition.depends_on'),
         before ? before.dependencies.join(', ') : '',
         after ? after.dependencies.join(', ') : '',
+      ],
+      [
+        $t('decomposition.workstream_label'),
+        beforeStream?.name ?? '',
+        afterStream?.name ?? '',
       ],
     ];
     for (const [label, oldValue, newValue] of pairs) {
@@ -805,6 +889,7 @@
     disabled={sending}
     project={projectId || undefined}
     subject={instructPlanId ?? ''}
+    bind:waiting={lateWords}
   />
 {/snippet}
 
@@ -846,6 +931,11 @@
       <div class="decomposition__error" data-testid="decomposition-action-error">
         <ErrorState code={errorMessage} titleLevel={2} />
       </div>
+    {/if}
+    {#if pendingWords.length > 0}
+      <p class="decomposition__notice" role="status" data-testid="decomposition-words-waiting">
+        {$t('decomposition.words_waiting')}
+      </p>
     {/if}
     {#if agreeChanged}
       <p class="decomposition__notice" role="status" data-testid="decomposition-agree-changed">
@@ -981,9 +1071,22 @@
           </ul>
         {/if}
         <div class="read-back__actions">
-          <Button variant="secondary" onclick={acceptReadBack} data-testid="read-back-accept"
-            >{$t('decomposition.accept')}</Button
+          <Button
+            variant="secondary"
+            onclick={acceptReadBack}
+            disabled={busy}
+            data-testid="read-back-accept">{$t('decomposition.accept')}</Button
           >
+          {#if readBackPlan === null || readBackPlan.after !== null}
+            <Button
+              variant="secondary"
+              data-testid="read-back-instruct"
+              disabled={busy}
+              onclick={instructAgain}
+            >
+              {$t('decomposition.instruct_again')}
+            </Button>
+          {/if}
           <Button
             variant="ghost"
             data-testid="read-back-discard"
@@ -1061,7 +1164,8 @@
 <UnsavedChangesGuard
   bind:this={instructGuard}
   closes="dialogue"
-  dirty={instructOpen && !sending && instruction.trim().length > 0}
+  dirty={pendingWords.length > 0 || (instructOpen && !sending && instruction.trim().length > 0)}
+  dirtyWhenClosing={instructOpen && !sending && instruction.trim().length > 0}
 />
 <Dialog open={instructOpen} title={instructTitle} onClose={closeInstruct} testid="instruct-modal">
   {#if dialogError}

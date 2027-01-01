@@ -47,9 +47,11 @@
     target: HTMLTextAreaElement | undefined;
     /** Whether the field takes no text now. */
     disabled?: boolean;
+    /** A text that came while the field takes none; bindable so a host keeps it across a form's close. */
+    waiting?: string;
   }
 
-  let { target, disabled = false, project, subject }: Props = $props();
+  let { target, disabled = false, project, subject, waiting = $bindable('') }: Props = $props();
 
   const role = fromStore(runtimeStore);
   const onMachine = $derived(usableMethods(role.current.machineSpeech));
@@ -92,8 +94,6 @@
 
   let stopButton: HTMLButtonElement | null = $state(null);
   let row: HTMLElement | undefined = $state();
-  /** A text that came while the field takes none; it goes in once the field takes text again. */
-  let waiting = $state('');
 
   const message = $derived.by(() => {
     if (now.phase === 'failed') return $t('web.voice.failed', { reason: reasonOf(now.error) });
@@ -149,11 +149,20 @@
   // A dictation belongs to what the field is about and ends with it, also when the field leaves.
   // It is compared by its value: the page passes it anew whenever it draws again.
   const about = $derived(subject);
+  let wordsSubject = about;
+  $effect(() => {
+    if (about !== wordsSubject) {
+      wordsSubject = about;
+      // A text kept for another thing must not land in the field of this one.
+      waiting = '';
+    }
+  });
   $effect(() => {
     void about;
     return () => {
       dictation.cancel();
-      waiting = '';
+      // The words heard while the form closes belong to the host, which keeps them for the next
+      // opening of the form and adds them once the field takes text again.
     };
   });
 

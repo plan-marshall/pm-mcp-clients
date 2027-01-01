@@ -12,6 +12,7 @@ package de.planmarshall.operator;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.cuioss.test.generator.junit.EnableGeneratorController;
@@ -88,7 +89,7 @@ class ConfigAspectValuesTest {
                                 "anthropic:claude", "project"};
             case ROLES -> new String[]{"roles", "roles.review", "roles", "default", "machine"};
             case CREDENTIALS -> new String[]{"credentials", "store.choose",
-                                "credentials.store", "os", "machine"};
+                                "credentials.store", "operating system's store", "machine"};
             case PROVIDERS -> new String[]{"providers", "providers.select",
                                 "providers.verified", "github", "team"};
             case PLANS -> new String[]{"plan-defaults", "defaults.review",
@@ -262,6 +263,37 @@ class ConfigAspectValuesTest {
     }
 
     @Test
+    @DisplayName("a value another client changed is not attributed to this run's argument")
+    void changedByAnotherClientIsNotAttributedToTheArgument() throws Exception {
+        fixture.start((request, response) -> {
+            if ("/api/v1/onboarding/state".equals(request.target())) {
+                response.json(200, ONBOARD_COMPLETED);
+            } else if ("/api/v1/onboarding/step".equals(request.target())) {
+                var body = request.bodyText();
+                if (body.contains("reconfigure:plan-defaults")) {
+                    response.json(200, frame("defaults.review",
+                                        "{\"landing\":\"main\",\"method\":\"test-first\",\"asking\":\"key-points\"}"));
+                } else {
+                    response.json(200, SETTINGS_CHOOSE);
+                }
+            } else if ("/api/v1/config".equals(request.target())) {
+                response.json(200, "[{\"key\":\"plan_defaults.landing\",\"value\":\"files\","
+                                    + "\"origin\":\"machine\",\"revision\":2}]");
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        int code = execute("", true, "config", "plan-defaults", "--landing", "main", "--yes");
+
+        var text = out.toString();
+        assertAll(
+                            () -> assertEquals(0, code, text + err),
+                            () -> assertTrue(text.contains("files"), text),
+                            () -> assertFalse(text.contains("(--landing main)"), text));
+    }
+
+    @Test
     @DisplayName("a --no-input stop names the state and the option that answers it")
     void noInputStopNamesStateAndAnsweringOption() throws Exception {
         fixture.start((request, response) -> {
@@ -280,8 +312,36 @@ class ConfigAspectValuesTest {
         var text = out.toString();
         assertAll(
                             () -> assertEquals(3, code, text + err),
-                            () -> assertTrue(text.contains("harness.consent"), text),
+                            () -> assertTrue(text.contains("Look for harnesses on this machine?"), text),
                             () -> assertTrue(text.contains("--consent scan_harnesses"), text));
+    }
+
+    @Test
+    @DisplayName("CR2-024: a value outside the known set is refused, names the option and never prints a check mark")
+    void valueOutsideTheKnownSetIsRefused() throws Exception {
+        var server = fixture.start((request, response) -> {
+            if ("/api/v1/onboarding/state".equals(request.target())) {
+                response.json(200, ONBOARD_COMPLETED);
+            } else if ("/api/v1/onboarding/step".equals(request.target())) {
+                response.json(200, request.bodyText().contains("reconfigure:language")
+                                    ? frame("language.choose", "{\"interface\":\"en\",\"model\":\"same\"}")
+                                    : SETTINGS_CHOOSE);
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        var code = execute("", true, "config", "language", "--interface", "xx");
+
+        var text = out.toString();
+        assertAll(
+                            () -> assertNotEquals(0, code, text + err),
+                            () -> assertTrue(err.toString().contains("--interface does not take xx"), err.toString()),
+                            () -> assertTrue(err.toString().contains("en, de"), err.toString()),
+                            () -> assertFalse(text.contains("language.interface"), text),
+                            () -> assertTrue(server.requests().stream()
+                                                                    .noneMatch(request -> "/api/v1/onboarding/step".equals(request.target())),
+                                                server.requests().toString()));
     }
 
     @Test

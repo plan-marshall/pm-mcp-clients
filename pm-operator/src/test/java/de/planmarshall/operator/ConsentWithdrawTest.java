@@ -28,6 +28,7 @@ import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import org.jline.terminal.impl.DumbTerminal;
 
+import de.planmarshall.api.onboarding.ConsentKind;
 import de.planmarshall.api.testsupport.RuntimeFixture;
 
 import org.junit.jupiter.api.AfterEach;
@@ -37,6 +38,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 @EnableGeneratorController
@@ -445,6 +447,41 @@ class ConsentWithdrawTest {
                                      {"consent_id":"con-provider","kind":"transcribe_provider","status":"remembered",
                                       "remember":true,"channel":"web","provider":"openai"}]}
                         """;
+
+    @ParameterizedTest(name = "{0} names its step")
+    @EnumSource(ConsentKind.class)
+    @DisplayName("every ConsentKind names the step it will be asked again in, the kit kinds with a step of their own")
+    void everyConsentKindNamesItsStep(ConsentKind kind) throws Exception {
+        var settings = SETTINGS_HEAD + "\"consents\":[{\"consent_id\":\"con-k\",\"kind\":\""
+                            + kind.wireValue()
+                            + "\",\"status\":\"remembered\",\"remember\":true,\"channel\":\"terminal\"}]}";
+        fixture(settings, 200, WITHDRAWN);
+
+        int code = run("", CONFIG, CONSENTS, WITHDRAW, kind.wireValue(), "--yes");
+
+        assertAll(kind.wireValue(),
+                            () -> assertEquals(0, code, out + err.toString()),
+                            () -> assertTrue(out.toString().contains("Asked again in " + expectedStep(kind)),
+                                                out.toString()));
+    }
+
+    private static String expectedStep(ConsentKind kind) {
+        return switch (kind) {
+            case SCAN_HARNESSES, FETCH_ICONS, PROBE_HARNESS_LOGIN, VERIFY_HARNESS_PROFILE -> "[3/8] Harnesses";
+            case PROBE_HARNESS_MODELS, MODEL_ADVICE -> "[4/8] Models";
+            case CHECK_CREDENTIAL_STORE -> "[6/8] Credentials";
+            case SCAN_SPEECH_MODEL, TRANSCRIBE_BROWSER, TRANSCRIBE_PROVIDER -> "[5/8] Roles";
+            case SCAN_PROVIDERS, VERIFY_PROVIDERS -> "[7/8] Providers";
+            case INSPECT_CHECKOUT, RUN_CHECKOUT_SCRIPTS, MODEL_COST -> "the project setup";
+            case AUTO_RUN -> "the automatic run";
+            case UPDATE_KIT_SKILL -> "the kit's skills update";
+            case UPDATE_KIT_SERVER -> "the kit's MCP server update";
+            case UPDATE_PROJECT_SKILL -> "the kit's project skills update";
+            case CHECK_KIT_UPDATES -> "the check for kit updates";
+            case INSTALL_RELEASE -> "the PM-MCP upgrade";
+            case CHECK_UPDATES -> "check for updates";
+        };
+    }
 
     private static final String SETTINGS = SETTINGS_HEAD + """
                          "consents":[{"consent_id":"con-harnesses","kind":"scan_harnesses","status":"remembered",

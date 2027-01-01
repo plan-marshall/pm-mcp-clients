@@ -24,6 +24,20 @@ import { type Address, type ObjectTab, formatAddress, parseAddress } from '../ro
 /** The key of the app's mark inside `history.state`. */
 export const APP_MARK = 'pmApp';
 
+/**
+ * The key of the entry's position inside `history.state`: the app's entries are numbered in
+ * history order, so a step the browser took over a changed form is taken back by the difference of
+ * the positions (`writeAddress` is the one writer; every other `replaceState` keeps the position).
+ */
+export const APP_POSITION = 'pmPosition';
+
+/**
+ * The key of the entry's history index inside `history.state`: every entry the app sees carries
+ * one, including entries the framework made, so positions stay equal to history indices and a
+ * difference of positions is always the distance the browser must step.
+ */
+export const APP_INDEX = 'pmIndex';
+
 /** How a write changes the history: one new entry, or the current one replaced. */
 export type WriteIntent = 'push' | 'replace';
 
@@ -31,6 +45,167 @@ export type WriteIntent = 'push' | 'replace';
 interface MarkedState {
   path: string;
   [APP_MARK]: true;
+  [APP_POSITION]: number;
+  [APP_INDEX]: number;
+}
+
+/**
+ * Reads the position of a history state.
+ *
+ * @param state the state read from `history.state`, or another state to test
+ * @returns the position, or `null` for an entry the app did not write
+ */
+export function positionOfState(state: unknown = history.state): number | null {
+  return integerMember(state, APP_POSITION);
+}
+
+/**
+ * Reads the history index of an entry.
+ *
+ * @param state the state read from `history.state`, or another state to test
+ * @returns the index, or `null` for an entry not seen before
+ */
+export function indexOfState(state: unknown = history.state): number | null {
+  return integerMember(state, APP_INDEX);
+}
+
+/**
+ * @param state the history state
+ * @param key the member to read
+ * @returns the integer member, or `null` when it is absent
+ */
+function integerMember(state: unknown, key: string): number | null {
+  if (typeof state !== 'object' || state === null) return null;
+  const value = (state as Record<string, unknown>)[key];
+  return typeof value === 'number' && Number.isInteger(value) ? value : null;
+}
+
+/**
+ * Copies a state object adding the history index, keeping every other member.
+ *
+ * @param state the state to copy
+ * @param index the history index to add
+ * @returns the copied state with the index
+ */
+function withIndex(state: unknown, index: number): Record<string, unknown> {
+  const base = typeof state === 'object' && state !== null ? (state as Record<string, unknown>) : {};
+  return { ...base, [APP_INDEX]: index };
+}
+
+/** One address write held while a guarded browser step stands. */
+interface DeferredAddressWrite {
+  address: Address;
+  intent: WriteIntent;
+  owner: number | null;
+}
+
+/** Whether an address write is held because a guarded browser step stands, answering while it does. */
+let addressWriteHeld: () => boolean = () => false;
+
+/** Address writes held while a guarded browser step stands, in the order they were made. */
+let deferredWrites: DeferredAddressWrite[] = [];
+
+/** Whether held writes are being applied for the entry they belong to. */
+let applyingDeferred = false;
+
+/**
+ * Lets the guard tell the writer when a browser step is held, so no background write can overwrite
+ * the entry the browser transiently shows or the position tracking of the entry the step left.
+ *
+ * @param held answers whether a guarded browser step is in flight
+ */
+export function setAddressWriteGuard(held: () => boolean): void {
+  addressWriteHeld = held;
+}
+
+/**
+ * Applies the writes held while a guarded browser step stood, when the entry they belong to is
+ * shown again. Writes of another entry are dropped, so a background change of the entry left
+ * never lands on the entry a step led to.
+ *
+ * @param shownPosition the position of the entry now shown
+ */
+export function applyDeferredAddressWrite(shownPosition: number | null): void {
+  const held = deferredWrites;
+  deferredWrites = [];
+  if (held.length === 0) return;
+  applyingDeferred = true;
+  try {
+    for (const write of held) {
+      if (write.owner === shownPosition) writeAddress(write.address, write.intent);
+    }
+  } finally {
+    applyingDeferred = false;
+  }
+}
+
+/** Drops the writes held for a browser step that ended without showing their entry. */
+export function discardDeferredAddressWrite(): void {
+  deferredWrites = [];
+}
+
+/** The position of the entry at load, before the framework replaced the state on hydration. */
+const initialPosition = typeof history !== 'undefined' ? positionOfState(history.state) : null;
+
+/** The history index of the entry at load, before the framework replaced the state on hydration. */
+const initialIndex = typeof history !== 'undefined' ? indexOfState(history.state) : null;
+
+/** The position of the entry the app currently shows, or `null` for an entry it did not write. */
+let trackedPosition: number | null = initialPosition;
+
+/** The history index of the entry the app currently shows, or `null` when it was never seen. */
+let trackedIndex: number | null = initialIndex ?? initialPosition;
+
+/**
+ * Stamps the current entry with its history index when it has none yet. An entry the framework
+ * made stays without a position, so nothing is taken back over it; it only gets the index the
+ * difference of positions needs for the entries the app writes after it.
+ *
+ * @param state the state currently shown
+ */
+function stampCurrentIndex(state: unknown): void {
+  const index = indexOfState(state);
+  if (index !== null) {
+    trackedIndex = index;
+    return;
+  }
+  const assigned = trackedIndex !== null ? trackedIndex + 1 : 0;
+  window.history.replaceState(withIndex(state, assigned), '', window.location.href);
+  trackedIndex = assigned;
+}
+
+/**
+ * @returns the position of the entry the app currently shows, or `null` for one it did not write
+ */
+export function currentHistoryPosition(): number | null {
+  return trackedPosition;
+}
+
+/**
+ * @returns the history index of the entry the app currently shows, or `null` when it was never seen
+ */
+export function currentHistoryIndex(): number | null {
+  return trackedIndex;
+}
+
+/**
+ * Records the position of the entry the app now shows, after a browser step it adopted or took
+ * back.
+ *
+ * @param position the position of the entry, or `null` for one the app did not write
+ */
+export function adoptHistoryPosition(position: number | null): void {
+  const state = typeof history !== 'undefined' ? history.state : null;
+  trackedPosition = position;
+  trackedIndex = indexOfState(state) ?? position ?? trackedIndex;
+}
+
+/**
+ * Reads the position of the current entry again, for a test that starts another page.
+ */
+export function resetHistoryPosition(): void {
+  trackedPosition = positionOfState(window.history.state);
+  trackedIndex = indexOfState(window.history.state) ?? trackedPosition;
 }
 
 /**
@@ -66,14 +241,24 @@ export function openedFromOutside(): boolean {
     typeof history !== 'undefined' &&
     !carriesAppMark(history.state)
   ) {
+    const current =
+      typeof history.state === 'object' && history.state !== null
+        ? (history.state as Record<string, unknown>)
+        : {};
+    const position = positionOfState(history.state) ?? initialPosition;
+    const index = indexOfState(history.state) ?? initialIndex ?? position;
     window.history.replaceState(
       {
-        ...(typeof history.state === 'object' && history.state !== null ? history.state : {}),
+        ...current,
         path: `${window.location.pathname}${window.location.search}`,
         [APP_MARK]: true,
+        ...(position !== null ? { [APP_POSITION]: position } : {}),
+        ...(index !== null ? { [APP_INDEX]: index } : {}),
       },
       '',
     );
+    if (position !== null) trackedPosition = position;
+    if (index !== null) trackedIndex = index;
   }
   return startMark ?? false;
 }
@@ -241,6 +426,42 @@ function showsPlaceWithin(path: string): boolean {
 }
 
 /**
+ * Follows the position of an entry the app showed without writing it: an entry the framework made
+ * keeps no position but is stamped with its history index, so later positions stay true distances.
+ *
+ * @param present the position of the entry, or `null` for one without
+ */
+function trackShownPosition(present: number | null): void {
+  if (present !== null) {
+    trackedPosition = present;
+    trackedIndex = indexOfState(window.history.state) ?? present;
+    return;
+  }
+  stampCurrentIndex(window.history.state);
+  trackedPosition = null;
+}
+
+/**
+ * The history index of the current entry, counting a framework entry as the next index after the
+ * last entry the app knows.
+ *
+ * @param state the current state
+ * @param intent whether the write pushes or replaces
+ * @param present the position of the current entry, or `null` for one without
+ * @returns the index of the current entry
+ */
+function currentIndexForWrite(state: unknown, intent: WriteIntent, present: number | null): number {
+  const existing = indexOfState(state) ?? present;
+  if (existing !== null) return existing;
+  if (trackedIndex === null) return 0;
+  if (intent === 'push') {
+    stampCurrentIndex(state);
+    return trackedIndex ?? 0;
+  }
+  return trackedIndex + 1;
+}
+
+/**
  * Writes an address to the address bar, marked as the app's own.
  *
  * @param address the address to show
@@ -248,15 +469,33 @@ function showsPlaceWithin(path: string): boolean {
  * @returns `true` when the bar changed; `false` for an address that has no path
  */
 export function writeAddress(address: Address, intent: WriteIntent): boolean {
+  if (!applyingDeferred && addressWriteHeld()) {
+    deferredWrites.push({ address, intent, owner: trackedPosition });
+    return false;
+  }
   const path = formatAddress(address);
   if (!path) return false;
-  if (shows(path) || (intent === 'replace' && showsPlaceWithin(path))) return false;
-  const state: MarkedState = { path, [APP_MARK]: true };
+  const current = window.history.state;
+  const present = positionOfState(current);
+  if (shows(path) || (intent === 'replace' && showsPlaceWithin(path))) {
+    trackShownPosition(present);
+    return false;
+  }
+  const presentIndex = currentIndexForWrite(current, intent, present);
+  const position = intent === 'push' ? presentIndex + 1 : presentIndex;
+  const state: MarkedState = {
+    path,
+    [APP_MARK]: true,
+    [APP_POSITION]: position,
+    [APP_INDEX]: position,
+  };
   if (intent === 'push') {
     window.history.pushState(state, '', path);
   } else {
     window.history.replaceState(state, '', path);
   }
+  trackedPosition = position;
+  trackedIndex = position;
   return true;
 }
 

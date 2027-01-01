@@ -53,12 +53,13 @@ class StateDialogueRolesTest {
         var coloured = runFrames(tempDir, false, false);
         var noColor = runFrames(tempDir, true, false);
         var dumb = runFrames(tempDir, true, true);
+        var withoutDoneGlyph = coloured.replace("\u001b[32m\u2713\u001b[0m", "\u2713");
 
         assertAll(
-                            () -> assertFalse(COLOUR_SGR.matcher(coloured).find(),
+                            () -> assertFalse(COLOUR_SGR.matcher(withoutDoneGlyph).find(),
                                                 "colour roles on text without a leading glyph stay default: " + coloured),
                             () -> assertFalse(coloured.contains("\u001b[2m"), "no text is faint: " + coloured),
-                            () -> assertTrue(coloured.contains("\u001b[1m[3/10] Identity · \u001b[0m"
+                            () -> assertTrue(coloured.contains("\u001b[1m[3/10] Identity · project cui-parent · \u001b[0m"
                                                                     + "The project's name"),
                                                 "step header keeps PLACE weight and the title stays default: " + coloured),
                             () -> assertTrue(TestText.plain(coloured).contains("Probe failed"),

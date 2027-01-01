@@ -613,6 +613,28 @@ describe('the identity mark of a form', () => {
       await waitFor(() => expect(onchanged).toHaveBeenLastCalledWith(false));
     });
 
+    it('reports no change once its fields follow a mark another client saved', async () => {
+      vi.spyOn(apiClient, 'getIdentityMarkProposal').mockResolvedValue({
+        letters: 'CL',
+        colour: 'lagoon',
+      });
+      const onchanged = vi.fn();
+      const view = render(IdentityMarkEditor, {
+        subject: 'project',
+        projectId: 'pm-mcp-clients',
+        current: { letters: 'CL', colour: 'indigo' },
+        onchanged,
+      });
+      await screen.findByRole('radio', { name: 'Lagoon (proposed)' });
+      await fireEvent.click(screen.getByRole('radio', { name: 'Rust' }));
+      expect(onchanged).toHaveBeenLastCalledWith(true);
+
+      await view.rerender({ current: { letters: 'CL', colour: 'pine' } });
+
+      await waitFor(() => expect(screen.getByRole('radio', { name: 'Pine' })).toBeChecked());
+      expect(onchanged).toHaveBeenLastCalledWith(false);
+    });
+
     it('reports no change left once it is taken away with a changed mark, and nothing for an untouched one', async () => {
       vi.spyOn(apiClient, 'getIdentityMarkProposal').mockResolvedValue({
         letters: 'CL',

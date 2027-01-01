@@ -34,9 +34,11 @@ Einstellungen · Wie diese Maschine eingerichtet ist
    5) Zugangsdaten            macOS Keychain
    6) Provider                GitHub (gh); SonarCloud not available
    7) Pläne                   Pull Request · Test first · key points
+
   Tokens
    8) github                  GitHub · fine-grained · ⚠ läuft in 9 Tagen ab
    9) sonar                   SonarCloud · user token · kein Ablauf bekannt
+
   10) Gemerkte Zustimmungen   2
   11) Dokumente               Jedes Mal fragen
   12) Gekoppelte Geräte       3 Geräte · Netzwerk-Listener an

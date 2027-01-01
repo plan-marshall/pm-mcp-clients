@@ -147,6 +147,12 @@
     chosen = mark;
   }
 
+  // A mark the fields show that the project holds again — the person changed it back, or the
+  // fields followed a mark another client saved — is no change left to save.
+  $effect(() => {
+    if (current && chosen && sameMark(current, chosen)) setTouched(false);
+  });
+
   /** Sets the mark; an unfinished pair is named in its field and nothing is sent. */
   async function save(): Promise<void> {
     if (saving) return;
