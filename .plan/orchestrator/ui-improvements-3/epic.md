@@ -154,7 +154,7 @@ On the operator's word ("yes"). Nine read-only sub-agents located 776 findings i
 
 - PLAN-UI3-1, -2, -4, -5, -6, -7, -10, -11, -12, -14, -15, -18, -26, -27 and -31 have shipped: `landings/`. Their annotations and the note on the message of PLAN-UI3-2 are in `history.md:200-207`.
 - PLAN-UI3-3 (parked, 2026-12-27, on the operator's word) — WS-03, five deliverables, about 60 files, in `cuioss/cui-workflow`: what this epic repairs and designs anew is carried over to the copied controls and the viewer. It waits for the web plans of this epic, is then completed from their landings and handed to the orchestrator there. It depends on PLAN-UI3-5 to -13, on -23 and on -24.
-- [2027-01-01] PLAN-UI3-16 goes on in its worktree; its first pull request (#1094) has landed, the second follows. PLAN-UI3-38 has its first part open (#1096). Both are analyzed when whole. PLAN-UI3-37 is running; PLAN-UI3-40 takes the slot of -31. PLAN-UI3-36 and PLAN-UI3-29 share ten and nine code files with what -37 has changed already, so they wait for it.
+- [2027-01-01] PLAN-UI3-16 goes on in its worktree; its first pull request (#1094) has landed, the second follows. PLAN-UI3-38 has its first part open (#1096). Both are analyzed when whole. PLAN-UI3-37 is running in opencode and is completed there (the operator); PLAN-UI3-40 takes the slot of -31. PLAN-UI3-36 and PLAN-UI3-29 share ten and nine code files with what -37 has changed already, so they wait for it.
 - [2026-12-30] PLAN-UI3-24 keeps seven deliverables: they are small, about 45 files in one view, and each builds on the first.
 
 ## Decisions
