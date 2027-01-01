@@ -112,7 +112,7 @@ On the operator's word ("yes"). Nine read-only sub-agents located 776 findings i
 | 10 | Setting up the machine, and its settings | 80 | 5 |
 | 11 | Projects, starting work, and the decomposition of an epic | 70 | 6 |
 | 12 | System, cleanup, the list of reports, and the process designer | 75 | 6 |
-| 13 | The bear in its places, the German acts, and the last pass over the web app | 85 | 2, 5, 7 to 12, 24 to 28, 30, 31, 39 |
+| 13 | The bear in its places, the German acts, and the last pass over the web app | 85 | 2, 5, 7 to 12, 24 to 28, 30, 31, 39, 40 |
 | 14 | What is done is what the person chose: acts, answers, reviews and the chat | 70 | – |
 | 15 | Printed output holds together, and a refusal says what to do | 80 | 14 |
 | 16 | The overview, and the page of a plan: its state and its process | 65 | 4, 15 |
@@ -139,6 +139,7 @@ On the operator's word ("yes"). Nine read-only sub-agents located 776 findings i
 | 36 | The records of decisions, epics and the start in the contract's form, a mock that refuses every incomplete event (out of 25), and what a draining runtime still runs | 80 | 4, 10, 15 |
 | 38 | What PLAN-UI3-18 left in the terminal's setup and settings (2027-01-01) | 70 | 18 |
 | 39 | The route of a plan in the web app, and a head that says since when (out of the landing of 7, 2027-01-01) | 60 | 7, 16, 37 |
+| 40 | No way out of a form loses typed text, and _Reassign them_ opens the roles (out of the landing of 31, 2027-01-01) | 40 | 31 |
 
 - [2026-12-30] Plans 28 to 36 came out of the older ones when the cap of six came back; every finding stands in exactly one deliverable still, checked by script (470 of the ten divided specs before and after). The table shows the new numbers. The two notes below describe the cut before it.
 - [2026-12-28] The files in the table are those of the cut. With the findings of the code audits 5, 7, 8, 9, 10, 11, 12, 15 and 16 come to about 90 to 115 and 22 to about 160: there the audit's deliverable is a pull request of its own. Each spec states its number.
@@ -151,9 +152,9 @@ On the operator's word ("yes"). Nine read-only sub-agents located 776 findings i
 
 ## Queue annotations
 
-- PLAN-UI3-1, -2, -4, -5, -6, -7, -10, -11, -12, -14, -15, -18, -26 and -27 have shipped: `landings/`. Their annotations and the note on the message of PLAN-UI3-2 are in `history.md:200-207`.
+- PLAN-UI3-1, -2, -4, -5, -6, -7, -10, -11, -12, -14, -15, -18, -26, -27 and -31 have shipped: `landings/`. Their annotations and the note on the message of PLAN-UI3-2 are in `history.md:200-207`.
 - PLAN-UI3-3 (parked, 2026-12-27, on the operator's word) — WS-03, five deliverables, about 60 files, in `cuioss/cui-workflow`: what this epic repairs and designs anew is carried over to the copied controls and the viewer. It waits for the web plans of this epic, is then completed from their landings and handed to the orchestrator there. It depends on PLAN-UI3-5 to -13, on -23 and on -24.
-- [2027-01-01] PLAN-UI3-16 goes on in its worktree; its first pull request (#1094) has landed, the second follows. PLAN-UI3-31 (#1095) and PLAN-UI3-38 (#1096) have a part open each. They are analyzed when whole. PLAN-UI3-37 takes the slot of -7: three shared code files with -31, one with each of the others.
+- [2027-01-01] PLAN-UI3-16 goes on in its worktree; its first pull request (#1094) has landed, the second follows. PLAN-UI3-38 has its first part open (#1096). Both are analyzed when whole. PLAN-UI3-37 is running; PLAN-UI3-40 takes the slot of -31. PLAN-UI3-36 and PLAN-UI3-29 share ten and nine code files with what -37 has changed already, so they wait for it.
 - [2026-12-30] PLAN-UI3-24 keeps seven deliverables: they are small, about 45 files in one view, and each builds on the first.
 
 ## Decisions
@@ -184,6 +185,7 @@ On the operator's word ("yes"). Nine read-only sub-agents located 776 findings i
 - 2027-01-01 — Core since `1716a14e9`: #1386 (PLAN-CL-128) built our points 2, 4, 5, 7 and 8, #1377 (PLAN-CL-126) the answer's body, a reply's offset, the blocks of a line and the drain's list. PLAN-UI3-21, -29, -35 and -36 say so; the list is a third deliverable of -36. #1374 gives the need `kit_refused` its source, which our records know. Nothing for us in #1375 and #1385.
 - 2027-01-01 — The operator: "Keep emitting land-spec s": every plan goes out as `/land-spec <spec>` again, without an effort argument; the staged specs follow. The cap of six deliverables stays.
 - 2027-01-01 — The operator: "analyze, cleanup, condense, handle-open, land and emit" (second of the day): PLAN-UI3-7 landed without the route. One plan added, PLAN-UI3-39, because PLAN-UI3-28 is full; the defects at the holds are deliverable 6 of PLAN-UI3-37, which goes out next. Decided by the orchestrator (all above 69): the route is built before the audit of the same page, so -28 follows -39 (85); both clients share one fold table, that of PLAN-UI3-16 (90); the title of a hold comes from the catalogue by kind and cause (90, core's record); _Jump to now_ opens no level, as designed (85); the unit of a step is ours to build, with PLAN-UI3-24 (90); pause, end and settings follow the design where #1091 stopped short (85).
+- 2027-01-01 — The operator: "analyze, cleanup, condense, handle-open, land and emit." (third of the day): PLAN-UI3-31 landed. One plan added, PLAN-UI3-40, because PLAN-UI3-13 is full. Decided by the orchestrator (all above 69): the entry a load opened on is asked about like any other (85, "as at every other leave"); words typed for an identity another client has recorded are shown and not only asked about (80); the step bar ticks what the run's lines report, as `onboarding.adoc` says (80); `step_out` gets its own key only where `back` stands beside it (80).
 
 > ↪ Archived to history.md § "Settled entries moved 2027-01-01, the decisions of 2026-12-30 and 2026-12-31" — the landings of PLAN-UI3-4, -10 to -12, -15, -26 and -27, what stays as built after them, and the runbook lane
 
