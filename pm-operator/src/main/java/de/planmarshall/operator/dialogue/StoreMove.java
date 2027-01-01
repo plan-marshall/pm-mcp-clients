@@ -12,6 +12,7 @@ package de.planmarshall.operator.dialogue;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import lombok.experimental.UtilityClass;
 import org.jspecify.annotations.Nullable;
 
@@ -27,10 +28,11 @@ public class StoreMove {
     static final String CONFIRM_STATE = "store.confirm-move";
     static final String CHOOSE_STATE = "store.choose";
     static final String UNAVAILABLE_STATE = "store.unavailable";
-    private static final String RECORD_STATE = "store.record";
     private static final String CURRENT = "current";
     private static final String STORE_PREFIX = "store.";
     private static final String KEYS = "onboard.store.confirm-move.";
+    /** The links of the setup's own choice, each named after its store. */
+    private static final Set<String> STORE_LINKS = Set.of("os", "file");
     private static final List<String> FIELDS = List.of("from", "to", "count");
 
     /**
@@ -66,10 +68,11 @@ public class StoreMove {
             return MessageCatalogue.format(locale, "onboard.store.move.done", run.move());
         }
         if (run.chosen() == null) {
-            return MessageCatalogue.format(locale, "operator.settings.no_setting", Map.of());
+            return CHOOSE_STATE.equals(lastStateId)
+                                ? MessageCatalogue.format(locale, "operator.settings.no_setting", Map.of()) : null;
         }
-        // A chosen store that was recorded without a move is the one the tokens are in.
-        return run.chosen().equals(run.recorded()) || RECORD_STATE.equals(lastStateId)
+        // Any other store may have been moved to by the other client, or recorded for the first time.
+        return run.chosen().equals(run.recorded())
                             ? MessageCatalogue.format(locale, "onboard.store.choose.unchanged", Map.of("store", run.chosen()))
                             : null;
     }
@@ -99,9 +102,21 @@ public class StoreMove {
             if (!CHOOSE_STATE.equals(stateId)) {
                 return this;
             }
-            var store = body.get(CURRENT) instanceof String named ? named : link;
-            return new Run(facts.get(CURRENT) instanceof String current ? current : null,
-                                "back".equals(link) ? null : store, Map.of());
+            var current = text(facts.get(CURRENT));
+            return new Run(current, "back".equals(link) ? null : chosenStore(link, body, current), Map.of());
+        }
+
+        /** @return the store the answer names, as a value or by its link; else the one the state proposes */
+        private static @Nullable String chosenStore(String link, Map<String, Object> body, @Nullable String proposed) {
+            var named = text(body.getOrDefault(CURRENT, body.get("store")));
+            if (named != null) {
+                return named;
+            }
+            return STORE_LINKS.contains(link) ? link : proposed;
+        }
+
+        private static @Nullable String text(@Nullable Object value) {
+            return value instanceof String text ? text : null;
         }
 
         /** @return the run at a state that asks for the store again, or says that it does not work: nothing was moved */

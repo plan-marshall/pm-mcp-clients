@@ -238,7 +238,7 @@ public final class AspectRunSource implements StateDialogue.Source {
     }
 
     /**
-     * @return the facts of the last move of the tokens the run was asked to confirm; empty where none was
+     * @return what the run answered so far about the store of the tokens and their move
      */
     public StoreMove.Run storeRun() {
         return storeRun;
