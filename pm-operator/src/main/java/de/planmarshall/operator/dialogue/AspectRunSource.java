@@ -56,6 +56,9 @@ public final class AspectRunSource implements StateDialogue.Source {
     private static final String STEP_OUT_LINK = "step_out";
     /** The catalogue key of the fixed reason a step out carries, because the link requires one. */
     private static final String STEP_OUT_REASON_KEY = "onboard.step_out.reason";
+    private static final String SPEECH_STATES = "roles.speech";
+    /** The links that leave a state of the speech role without an answer to record. */
+    private static final Set<String> WITHOUT_RECORD = Set.of("back", "no", STEP_OUT_LINK, SETTINGS_LINK);
     private static final String RECONFIGURE_PREFIX = "reconfigure:";
     private static final String KIND = "kind";
     private static final String FETCH_ICONS = "fetch_icons";
@@ -80,6 +83,8 @@ public final class AspectRunSource implements StateDialogue.Source {
      */
     public static final String VERB_COMMAND = "--";
     private static final int MAX_STEPS = 32;
+    private static final String WORKING = "working";
+    private static final String DONE = "done";
 
     private final RuntimeClient runtime;
     private final OperatorGate gate;
@@ -97,6 +102,11 @@ public final class AspectRunSource implements StateDialogue.Source {
     private boolean returned;
     private Map<String, Object> lastFacts = Map.of();
     private String lastStateId = "";
+    private StoreMove.Run storeRun = StoreMove.Run.NONE;
+    /** Whether the last answer left the run by its way out. */
+    private boolean steppedOut;
+    /** Whether the run answered a state of the speech role, which is recorded by itself before the run ends. */
+    private boolean speechAnswered;
     /**
      * The run's own state: the first state after the aspect's link that asks for no consent and whose
      * preselected link sends its values. The engine has no state of a later run's own, so the state's
@@ -240,6 +250,21 @@ public final class AspectRunSource implements StateDialogue.Source {
         return lastStateId;
     }
 
+    /**
+     * @return whether the run was left by its way out with nothing recorded; a speech role answered on the way
+     *         is recorded, whatever becomes of the run
+     */
+    public boolean leftUnchanged() {
+        return steppedOut && !speechAnswered;
+    }
+
+    /**
+     * @return what the run answered so far about the store of the tokens and their move
+     */
+    public StoreMove.Run storeRun() {
+        return storeRun;
+    }
+
     @Override
     public boolean laterRun() {
         return started;
@@ -282,8 +307,10 @@ public final class AspectRunSource implements StateDialogue.Source {
             }
             lastFacts = current.facts();
             lastStateId = current.stateId();
+            storeRun = storeRun.at(lastStateId);
             noteOwnState(current);
-            if (current.isFinal()) {
+            if (current.isFinal() || (WORKING.equals(current.kind()) && current.links().isEmpty())) {
+                // A working state asks nothing: the dialogue waits for what follows it, without input too.
                 return current;
             }
             var answer = answerFor(current);
@@ -414,7 +441,12 @@ public final class AspectRunSource implements StateDialogue.Source {
         for (int steps = 0; steps < MAX_STEPS; steps++) {
             if (current.links().stream().anyMatch(link -> link.id().equals(linkId))) {
                 started = true;
-                return send(linkId, current);
+                if (linkId.startsWith(RECONFIGURE_PREFIX)) {
+                    return send(linkId, current);
+                }
+                // A link that runs one check takes what the verb names itself: no later state asks for it.
+                usedAnswers.addAll(facts.keySet());
+                return send(linkId, current, Map.copyOf(facts));
             }
             var leadsToSettings = current.links().stream()
                                 .anyMatch(link -> SETTINGS_LINK.equals(link.id()) || STEP_OUT_LINK.equals(link.id()));
@@ -439,6 +471,10 @@ public final class AspectRunSource implements StateDialogue.Source {
         var primary = frame.primary();
         if (primary == null) {
             return null;
+        }
+        if (!linkId.startsWith(RECONFIGURE_PREFIX) && DONE.equals(primary.id())) {
+            // The result of a check waits for nothing but its reader, and the verb prints it.
+            return primary.id();
         }
         var ownState = isOwnState(frame);
         if (ownState && ownStateAnswered) {
@@ -498,7 +534,7 @@ public final class AspectRunSource implements StateDialogue.Source {
             case "method" -> List.of("test-first", "tests-after");
             case "asking" -> List.of("every-phase", "key-points", "questions-only");
             case "posture" -> List.of("minimal", "standard", "full", "unset");
-            case "store", "current" -> List.of("os", "file");
+            case "store", "current" -> StoreMove.STORES;
             default -> null;
         };
     }
@@ -663,6 +699,9 @@ public final class AspectRunSource implements StateDialogue.Source {
         if (response.status() != 200) {
             throw new OperatorRefusedException("the onboarding step", response);
         }
+        storeRun = storeRun.answered(lastStateId, lastFacts, body);
+        steppedOut = STEP_OUT_LINK.equals(chosenLinkId);
+        speechAnswered |= lastStateId.startsWith(SPEECH_STATES) && !WITHOUT_RECORD.contains(chosenLinkId);
         return StateDialogue.fromJson(response.bodyText(), 1, false);
     }
 }

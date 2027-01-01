@@ -249,21 +249,22 @@ Check again? [Enter]   o) choose another store   q) leave   ?   › ⏎
 [source,text]
 ----
 $ pm-operator config credentials --store os
-Credentials · Move the tokens to the macOS Keychain?
-  moves       7 tokens from ~/.plan-marshall-mcp/credentials/ to the Keychain
-  each        written and read back; deleted from the files only once
-              every token is in the Keychain
-  if stopped  the next run continues the move; no token is lost or doubled
-
-Move 7 tokens? [Enter]   b) back   q) leave   ?   › ⏎
+Credentials · Move the tokens to the operating system's store?
+  Moves: 7 tokens from files on this machine to the operating system's store
+  Each: Written and read back; the old copies are deleted only once every token
+  is in the new store.
+  If stopped: The next run continues the move; no token is lost or doubled.
+Move 7 tokens? [Enter]   b) back   s) back to the settings   q) leave   ?   › ⏎
     ✓  github                   read back
     ✓  sonar                    read back
     …
     ✓  pm-mcp-clients/github    read back
     ✓  the enrolment key moved
     ✓  the tokens deleted from the files
-✓ Tokens are kept in the macOS Keychain
+✓ Tokens moved from files on this machine to the operating system's store
 ----
+
+* `credentials migrate os|file` is the same run. Its question is answered by `--yes` alone; with `--no-input` and without it the run stops with `Needs a choice: --yes`. The last line names the old store and the new one (`onboard.store.move.done`); a run that asks for the store the tokens are in moves nothing and says so (`onboard.store.choose.unchanged`).
 
 * The new store is checked first (`store.check`); `store.confirm-move` asks for the move with the count, and `store.move` writes each token to the new store and reads it back. The enrolment integrity key moves last of all, once the enrolments verify under it in the new store (`onboard.store.move.key_moved`); only then is the new store recorded (`store.record`), and only after that are the tokens deleted from the old store. A copy that fails or a token that does not read back from the new store stops the move: that token is marked ✗ with its cause, every entry this move wrote to the new store is deleted, a partly written one included, and every token stays in the old one, which stays the recorded store (`onboard.store.move.failed`); the state is then `store.unavailable` with its cause, `l) check again` and `o) choose another store` (<<t-store-unavailable>>).
 
@@ -302,9 +303,8 @@ Continue with 2 providers? [Enter]   toggle: 1-8   b) back   q) leave   ?   › 
 [source,text]
 ----
 [7/8] Providers · SonarCloud needs a token
-  Stored in the macOS Keychain; it is never shown again and never reaches a
-  model or a log.
-
+  Will be stored in the credential store of this machine (macOS Keychain); it
+  is never shown again and never reaches a model or a log.
 Token (not shown while you type): ›
 Store and check it? [Enter]   b) back   q) leave   ?   › ⏎
 ✓ Token stored in the macOS Keychain
@@ -320,6 +320,7 @@ y) yes   r) yes, and don't ask again   n) not now   q) leave   ?   › r
 * Storing the typed token is the operator's own act and needs no consent; calling the providers with it is `providers.verify-consent` (`verify_providers`), asked once for every selected provider before `providers.verify`. `n` stays (`Nothing was done.`); with every token stored already, the consent follows `providers.select` directly.
 * There is no way past a missing token here: `b` returns to `providers.select`, where the provider can be unselected, and a provider whose check fails can be left out in `providers.failed` (<<t-providers-verify>>).
 
+* The state asks for the token before the ways on, so that a token pasted at once never reaches a prompt that shows it. An empty one leads to the ways on, where `Enter` asks for it again. What is typed at the prompt after it and is not offered may be the token once more, so the refusal does not repeat it (`operator.dialogue.not_offered_unnamed`).
 * The token is read with the echo off into a `char[]` (xref:04-console.adoc#line-editor[Line Editor]) and sent in the body of one request to the runtime over its Unix domain socket, which only the user can open; it never crosses a network on its way to the credential store, and nothing of it is printed. `--no-input` stops here and names `pm-operator credentials set sonar`.
 
 [#t-providers-verify]

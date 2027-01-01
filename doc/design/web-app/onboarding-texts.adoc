@@ -69,7 +69,7 @@ Every text of the screens above is a key of the message catalogue (link:../share
 |`onboard.roles.consent.title_later`, `onboard.roles.review.title_later_proposed`, `onboard.link.reconfigure:steward` (link:machine-settings.adoc#texts[Machine Settings, Texts])
 
 |xref:onboarding-steps-4-7.adoc#credential-store[credential-store]
-|`onboard.store.choose.title`, `.protects_against`, `.does_not_protect_against`, `.unknown.protects`, `.unknown.does_not_protect`, `.move_note`, `.current_unavailable`, `.action`, `.move_action`, `.none`, `common.marker.recommended`; `onboard.store.consent.title`; `onboard.store.check.title`, `.passed`; `onboard.store.unavailable.title` (cause and fix text come from runtime state facts); `onboard.link.choose_another`, `onboard.link.os_unavailable`, `onboard.link.recheck`; `onboard.store.record.title`, `.done`; `onboard.store.confirm-move.title`; `onboard.store.move.failed`, `.key_moved`; in a later run `onboard.store.choose.title_later`
+|`onboard.store.choose.title`, `.protects_against`, `.does_not_protect_against`, `.unknown.protects`, `.unknown.does_not_protect`, `.move_note`, `.current_unavailable`, `.action`, `.move_action`, `.none`, `common.marker.recommended`; `onboard.store.consent.title`; `onboard.store.check.title`, `.passed`; `onboard.store.unavailable.title` (cause and fix text come from runtime state facts); `onboard.link.choose_another`, `onboard.link.os_unavailable`, `onboard.link.recheck`; `onboard.store.record.title`, `.done`; `onboard.store.confirm-move.title`, `.moves`, `.moves_value`, `.each`, `.each_value`, `.if_stopped`, `.if_stopped_value`, `.option.move`; `onboard.store.move.title`, `.failed`, `.key_moved`; in a later run `onboard.store.choose.title_later`
 
 |xref:onboarding-steps-4-7.adoc#providers[providers]
 |`onboard.providers.consent.title`; `onboard.providers.select.title`, `.available`, `.not_available`, `.variant`, `.variant_of`, `.native`, `.native_only`, `.token_stored`, `.token_missing`, `.defaults_note`, `.action`; `onboard.providers.credentials.title`, `.stored_note`, `.stored_note_unnamed`, `.action`, `.empty`, `.lan`, `.lan_no_command`; `onboard.providers.verify-consent.title`; `onboard.providers.verify.title`, `.ready`, `.not_ready`; `onboard.providers.failed.title`, `.enter_token`; `onboard.providers.record.title`, `.done`; `onboard.providers.verified.title`; in a later run `onboard.providers.select.title_later`. The lines of a consent (`looks_for`, `runs`, `never`, `tokens`) are the state's own members, not keys
@@ -400,8 +400,8 @@ The keys of the speech role in the roles step (xref:onboarding-steps-4-7.adoc#sp
 |Das sind die Vorgaben für jedes Projekt; die Einrichtung eines Projekts und ein einzelner Plan können sie überschreiben.
 
 |`onboard.providers.credentials.stored_note`, `.stored_note_unnamed`
-|Stored in the credential store of this machine ({store}); it is never shown again and never reaches a model or a log. Where the state names no store: Stored in this machine's credential store; … The store's name stands in brackets, so the sentence reads with every name a store has.
-|Im Zugangsdaten-Speicher dieser Maschine ({store}) gespeichert; es wird nie wieder angezeigt und erreicht nie ein Modell oder ein Log. Ohne genannten Speicher: Im Zugangsdaten-Speicher dieser Maschine gespeichert; …
+|Will be stored in the credential store of this machine ({store}); it is never shown again and never reaches a model or a log. Where the state names no store: Will be stored in this machine's credential store; … The store's name stands in brackets, so the sentence reads with every name a store has.
+|Wird im Zugangsdaten-Speicher dieser Maschine ({store}) gespeichert; es wird nie wieder angezeigt und erreicht nie ein Modell oder ein Log. Ohne genannten Speicher: Wird im Zugangsdaten-Speicher dieser Maschine gespeichert; …
 
 |`onboard.providers.credentials.action`
 |Store and check it

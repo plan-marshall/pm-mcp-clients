@@ -62,6 +62,7 @@ The state of a project is one thing on every screen, a start shows what the plan
      - CR2-185 (minor): A claimed lesson does not say which plan claims it
      - CR2-187 (minor): A refused start names no command for the way on
      - CR2-200 (minor): The landing is named by its wire key
+   - Left by PLAN-UI3-31, read at `1e12eb2f3`: `StartDialogue.rememberRefusal` (`:866-905`) sends the proposed id after every refusal that concerns an id, also where it is not a free one. It is sent only after `plan_id_taken` and where the id may be edited, as in the web app.
    - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
    - Persona: plan-marshall:persona-implementer
    - Done when: each finding above has a test that fails before its repair and passes after it, or one line in the landing that says why none can or that the finding is not true; the documents of the design say what the client shows (evidence order: `test-first`).

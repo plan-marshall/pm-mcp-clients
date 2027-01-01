@@ -76,6 +76,7 @@ public final class StateDialogue {
     private static final String SPLIT = "[\\s,]+";
     private static final String SECRET = "secret";
     private static final String TOKEN = "token";
+    private static final String PROVIDERS_CREDENTIALS = "providers.credentials";
     private static final String ENUM = "enum";
     private static final String NOT_OFFERED = "operator.dialogue.not_offered";
     /** What Enter does at a field whose value may stay open. */
@@ -771,6 +772,10 @@ public final class StateDialogue {
         var prompt = promptFor(frame.stateId()).leaveLabel(leaveLabel(frame))
                             .leaveMessageKey(leaveMessageKey());
         prompt.explanation(explanationFor(frame));
+        var tokenLink = tokenLink(frame);
+        if (tokenLink != null) {
+            return askTokenFirst(prompt, frame, tokenLink);
+        }
         var consent = isConsent(frame);
         while (true) {
             var id = consent ? prompt.askStateConsent(title(frame), consentChoices(frame))
@@ -795,6 +800,50 @@ public final class StateDialogue {
                                 Map.of("field", TerminalSanitizer.sanitizeLine(fieldLabel(unknown)))));
             out.flush();
         }
+    }
+
+    /**
+     * @param frame the state
+     * @return the link of a missing token that takes the token and nothing else, or {@code null}
+     */
+    private static @Nullable Link tokenLink(Frame frame) {
+        var primary = frame.primary();
+        return PROVIDERS_CREDENTIALS.equals(frame.stateId()) && primary != null
+                            && primary.params().keySet().equals(Set.of(TOKEN))
+                            && frame.links().stream().allMatch(link -> parameterOfUnknownType(link) == null) ? primary : null;
+    }
+
+    /**
+     * Asks for the token before the ways on, as the state says that one is needed: a token pasted at once
+     * never reaches a prompt that shows it. An empty one leads to the ways on, where Enter asks again.
+     */
+    private Chosen askTokenFirst(ChoicePrompt prompt, Frame frame, Link tokenLink) {
+        var type = Objects.requireNonNull(ParamType.parse(tokenLink.params().get(TOKEN)), "the link's type is known");
+        var label = secretLabel(TOKEN, fieldLabel(TOKEN));
+        while (true) {
+            var token = prompt.readSecretLine(label);
+            var refused = token.isBlank() ? null : refusedSecret(token, type);
+            if (refused != null) {
+                out.println("  " + refused);
+                out.flush();
+                continue;
+            }
+            var link = linkById(frame, prompt.askState(title(frame), stateChoices(frame), null));
+            if (!link.equals(tokenLink)) {
+                return new Chosen(link, readParams(prompt, link, frame));
+            }
+            if (!token.isBlank()) {
+                return new Chosen(link, Map.of(TOKEN, type.list() ? List.of(token.split(SPLIT)) : token));
+            }
+        }
+    }
+
+    /** @return why the secret is refused, naming the range alone, never the value or its length; else {@code null} */
+    private @Nullable String refusedSecret(String secret, ParamType type) {
+        return SECRET.equals(type.scalar()) && !type.allowsLengthOf(secret)
+                            ? MessageCatalogue.format(locale, "operator.dialogue.secret_length",
+                            Map.of("min", type.min(), "max", type.max()))
+                            : null;
     }
 
     private Map<String, Object> readValues(ChoicePrompt prompt, Link link, Frame frame) {
@@ -919,11 +968,14 @@ public final class StateDialogue {
     private List<ChoicePrompt.StateChoice> stateChoices(Frame frame) {
         var choices = new ArrayList<ChoicePrompt.StateChoice>();
         var openRoles = rolesHaveOpenRole(frame);
+        var hasBack = frame.links().stream().anyMatch(link -> "back".equals(link.id()));
         for (var link : frame.links()) {
             if (openRoles && "set".equals(link.id())) {
                 continue;
             }
-            var key = linkKey(link);
+            // Beside a way back of the state's own, the way out of a later run goes by the key of the settings.
+            var key = STEP_OUT.equals(link.id()) && hasBack
+                                ? MessageCatalogue.format(locale, "operator.key.settings", Map.of()) : linkKey(link);
             if ("Enter".equalsIgnoreCase(key) && !link.preselected()) {
                 // Enter always takes the primary link; a second link carries its number.
                 key = null;
@@ -1036,15 +1088,14 @@ public final class StateDialogue {
         // history would keep it. A list of tokens is read the same way, one secret per line.
         while (true) {
             var secret = prompt.readSecretLine(label);
+            var refused = refusedSecret(secret, type);
             if (secret.isBlank()) {
                 if (type.optional()) {
                     return SKIP;
                 }
                 out.println("  " + MessageCatalogue.format(locale, "operator.dialogue.empty_secret", Map.of()));
-            } else if (SECRET.equals(type.scalar()) && !type.allowsLengthOf(secret)) {
-                // The refusal names the range alone, never the value or its length.
-                out.println("  " + MessageCatalogue.format(locale, "operator.dialogue.secret_length",
-                                    Map.of("min", type.min(), "max", type.max())));
+            } else if (refused != null) {
+                out.println("  " + refused);
             } else {
                 return type.list() ? List.of(secret.split(SPLIT)) : secret;
             }
@@ -1606,7 +1657,8 @@ public final class StateDialogue {
             lines.add(format("onboard.harness.none.install_one", Map.of()));
         }
         lines.addAll(SpeechDialogue.consentContent(locale, frame));
-        if ("providers.credentials".equals(frame.stateId())) {
+        lines.addAll(StoreMove.content(locale, frame));
+        if (PROVIDERS_CREDENTIALS.equals(frame.stateId())) {
             var store = frame.facts().get(STORE_FIELD);
             if (store instanceof String text && !text.isBlank()) {
                 lines.add(format("onboard.providers.credentials.stored_note",
@@ -1614,6 +1666,8 @@ public final class StateDialogue {
             } else {
                 lines.add(format("onboard.providers.credentials.stored_note_unnamed", Map.of()));
             }
+            // The title names the provider and the note the store.
+            return lines;
         }
         addFacts(lines, frame);
         if (LANGUAGE_CHOOSE.equals(frame.stateId())) {
@@ -2492,9 +2546,15 @@ public final class StateDialogue {
             return MessageCatalogue.format(locale, "onboard.auto.result.change_label",
                                 Map.of(ASPECT, aspectName));
         }
+        if (PROVIDERS_CREDENTIALS.equals(frame.stateId()) && linkId.startsWith("set:")) {
+            return format("onboard.providers.credentials.action", Map.of());
+        }
         var own = prefix(frame.stateId()) + normalise(frame.stateId()) + ".option." + linkId;
         if (MessageCatalogue.hasKey(locale, own)) {
-            return MessageCatalogue.format(locale, own, Map.of());
+            var named = MessageCatalogue.format(locale, own, frame.facts());
+            if (named.indexOf('{') < 0) {
+                return TerminalSanitizer.sanitizeLine(named);
+            }
         }
         var shared = "onboard.link." + linkId;
         if (MessageCatalogue.hasKey(locale, shared)) {

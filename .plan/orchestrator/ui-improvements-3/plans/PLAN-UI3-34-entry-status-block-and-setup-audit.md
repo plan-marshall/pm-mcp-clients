@@ -45,6 +45,9 @@ The entry explains its choices, the status block leaves out what is unknown, `--
      - CC-134 (minor): A waiting state without links ends an interactive dialogue as "missing input", in the console without a line
      - CC-196 (polish): Texts of the speech role fall back to the word "Done"
      - CC-197 (polish): A run that answers 32 states by itself returns the last one without a word
+   - Left by PLAN-UI3-31 (`landings/PLAN-UI3-31.md`), read at `1e12eb2f3`:
+     - `step_out` and `back` have one key (`StateDialogue.linkKey`): where the engine offers both, in a later run's `roles.speech` and `store.confirm-move`, `b)` stands twice and the second cannot be chosen. `step_out` gets a key of its own there.
+     - A later run that was left by `step_out` still prints "run again" with check marks over its values (`ConfigAspectRun.runWith`, `reportChanges`): it says that nothing was changed. PLAN-UI3-38 works on the same line; look first.
    - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
    - Persona: plan-marshall:persona-implementer
    - Done when: each blocker, major and minor finding with a visible or reachable effect has a test that fails before its repair and passes after it; one of pure form is repaired where the plan changes the file; each one not repaired stands in the landing with its reason (evidence order: `test-first`).

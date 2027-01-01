@@ -155,7 +155,7 @@ class OperatorInteractionScenarioTest {
                 () -> ScenarioLoader.load(unknownRelation, "bad-rel-" + suffix));
     }
 
-    private static void waitForState(MockRuntime runtime, String state) {
+    static void waitForState(MockRuntime runtime, String state) {
         var deadline = System.nanoTime() + 5_000_000_000L;
         while (!state.equals(runtime.currentStateName()) && System.nanoTime() < deadline) {
             LockSupport.parkNanos(20_000_000L);
