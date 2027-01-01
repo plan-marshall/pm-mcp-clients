@@ -44,7 +44,7 @@ The command is registered as `client` and has to be `harness`; `doc/plans/harnes
 - `FIELD_DECISIONS` of `PlanCompletionReport` is the report's own name and stays.
 - **The probe of a harness's version belongs to the runtime** (`02-operator-channel.adoc:164`). Until it serves one, the deviation stands in the implementation watch and the landing lists the ask (CC-087).
 - CC-004 names verbs of the specification that no command has. `waive`, `decline`, `unwaive` and `waivers` are not built (the operator, 2026-12-27), `kit` and the export of the log of decisions wait for a plan of their own.
-- **The profiles map no tool call of a real line** (`claude.json:69-72`, `opencode.json:67-70`; L3-6 of PLAN-40), so in a run both clients would show no tool row. A call inside a message cannot be selected by the top-level kind: core has to build it first. It took our proposal on 2026-12-30 and staged it as PLAN-CL-126, deliverable 2 (`pm-mcp-core-closure`): the mapping of the events gets `blocks` with `pointer` (an array in the line) and `kind_pointer` (in one of its elements), and one value may stand in the `match` of more than one kind, so that the one `tool_use` line of OpenCode 2.x gives a call and its result. If core's schema has the member when this plan starts, the mapping and a test on a recorded line belong to it; before that the engine would refuse the profile, so it stays out and the landing says so.
+- **The profiles map no tool call of a real line** (`claude.json:69-72`, `opencode.json:67-70`; L3-6 of PLAN-40), so in a run both clients would show no tool row. A call inside a message cannot be selected by the top-level kind: core has to build it first. It took our proposal on 2026-12-30 and staged it as PLAN-CL-126, deliverable 2 (`pm-mcp-core-closure`): the mapping of the events gets `blocks` with `pointer` (an array in the line) and `kind_pointer` (in one of its elements), and one value may stand in the `match` of more than one kind, so that the one `tool_use` line of OpenCode 2.x gives a call and its result. Core's schema has the member since #1377 (`8651bbdae`; ADR `core-profile/029`, `harness-profiles/01-profile-schema.adoc`), so the mapping and a test on a recorded line belong to this plan: `blocks` for `claude`, the one line with two kinds for OpenCode 2.x; the usage and the stop reason of a `turn` stay pointers into the line.
 
 ## Standing Constraints
 
@@ -128,7 +128,7 @@ The unit test beside each named part belongs to it. New files are named in the d
 
 ## Dependencies and Sequencing
 
-- Depends on: PLAN-UI3-10, PLAN-UI3-18, PLAN-UI3-34
+- Depends on: PLAN-UI3-10, PLAN-UI3-18, PLAN-UI3-34, PLAN-UI3-38
 - The catalogues, the `code` of a finding and the ports of the web listeners are in PLAN-UI3-35, which follows.
 - It renames in six modules, among them scenarios both setup plans change, so it runs with as little beside it as possible.
 
