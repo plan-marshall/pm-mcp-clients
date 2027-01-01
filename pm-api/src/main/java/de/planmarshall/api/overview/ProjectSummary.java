@@ -59,24 +59,6 @@ public record ProjectSummary(
     private static final String FIELD_LAST_ACTIVITY_AT = "last_activity_at";
     private static final String FIELD_RELEASED = EnrolledProject.FIELD_IS_RELEASED;
 
-    /**
-     * @param projectId            unique identifier of the project
-     * @param displayName          display name of the project
-     * @param activePlansCount     count of active plans in the project
-     * @param activeEpicsCount     count of active epics in the project
-     * @param needsOperatorCount   count of items waiting for the operator
-     * @param needsOperatorSummary summary description of first waiting item (e.g. "decision")
-     * @param setupNeedsOperator   whether the project's setup is waiting for operator input
-     * @param lastActivityAt       timestamp of most recent activity
-     * @param mark                 the project's identity mark, or {@code null}
-     */
-    public ProjectSummary(String projectId, String displayName, int activePlansCount, int activeEpicsCount,
-                          int needsOperatorCount, @Nullable String needsOperatorSummary, boolean setupNeedsOperator,
-                          @Nullable Instant lastActivityAt, @Nullable IdentityMark mark) {
-        this(projectId, displayName, activePlansCount, activeEpicsCount, needsOperatorCount, needsOperatorSummary,
-                setupNeedsOperator, lastActivityAt, mark, false);
-    }
-
     public ProjectSummary {
         Objects.requireNonNull(projectId, "projectId");
         displayName = displayName == null || displayName.isBlank() ? projectId : displayName;

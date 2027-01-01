@@ -123,6 +123,46 @@ class TuiLayoutTest {
     }
 
     @Test
+    @DisplayName("a message below the last row is drawn with it where the list is longer than the screen (CR2-352)")
+    void trailingMessageIsReached() {
+        var rows = new ArrayList<TuiRow>();
+        for (int index = 1; index <= 40; index++) {
+            rows.add(TuiRow.leaf("line-" + index, Generators.letterStrings(4, 9).next()));
+        }
+        var note = Generators.letterStrings(10, 20).next();
+        rows.add(TuiRow.message("note", note));
+        var screen = new TuiScreen("Changes", TuiLevel.Kind.PLAN_CHANGES, rows, 39, "", false, true, 0);
+
+        var drawn = plainLines(layout.render(screen, 80, 24));
+
+        assertTrue(drawn.stream().anyMatch(line -> line.contains(note)), String.join("\n", drawn));
+    }
+
+    @Test
+    @DisplayName("a plan view that holds a message alone still names its actions (CR2-352)")
+    void messageOnlyPlanNamesItsActions() {
+        var screen = new TuiScreen("Plan", TuiLevel.Kind.PLAN, List.of(TuiRow.message("note", "nothing")), -1, "",
+                            false, true, 0);
+
+        var footer = plainLines(layout.render(screen, 200, 24)).getLast();
+
+        assertAll(
+                            () -> assertTrue(footer.contains("a actions"), footer),
+                            () -> assertFalse(footer.contains("Enter open"), footer));
+    }
+
+    @Test
+    @DisplayName("at 80 columns the help overlay never parts a key from what it does")
+    void helpKeepsAKeyWithItsWord() {
+        var screen = new TuiScreen("Overview", TuiLevel.Kind.OVERVIEW, List.of(TuiRow.leaf("row", "row")), 0, "",
+                            true, true, 0);
+
+        var box = String.join("\n", plainLines(layout.render(screen, 80, 24)));
+
+        assertTrue(box.contains("/ filter"), box);
+    }
+
+    @Test
     @DisplayName("draws exactly the terminal's height in lines")
     void drawsExactHeight() {
         var lines = layout.render(screen(0, 3), 120, 30);

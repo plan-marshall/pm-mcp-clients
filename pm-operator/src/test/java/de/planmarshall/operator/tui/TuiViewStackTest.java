@@ -183,7 +183,7 @@ class TuiViewStackTest {
     @DisplayName("a page that ends on a heading or a message at the edge takes the last row before it")
     void pageOverTheEdgeHeadings() {
         stack.replaceRoot(ROOT, List.of(
-                            TuiRow.heading("band", List.of(TuiSegment.plain("Needs you")), false),
+                            TuiRow.heading("band", List.of(TuiSegment.plain("Needs you")), false, false),
                             TuiRow.leaf("first", "first"),
                             TuiRow.leaf("middle", "middle"),
                             TuiRow.leaf("last", "last"),

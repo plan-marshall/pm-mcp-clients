@@ -110,7 +110,7 @@ class PullRequestLinkTest {
         var now = Instant.parse("2026-11-14T12:00:00Z");
         return switch (verb) {
             case "status" -> {
-                var summary = new ProjectSummary(project, project, 1, 0, 0, null, false, now, null);
+                var summary = new ProjectSummary(project, project, 1, 0, 0, null, false, now, null, false);
                 var row = new ActivePlanSummary(plan, Generators.letterStrings(6, 12).next(), "execute", "running",
                                     null, now, now, 1, 2, null, null, number, url, null, null, null, null, null, null, null,
                                     null, false);

@@ -33,6 +33,7 @@ import de.planmarshall.api.overview.AlongsideLanding;
 import de.planmarshall.api.overview.ProjectDetailResponse;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.TuiLevel;
+import de.planmarshall.operator.tui.TuiRow;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -82,10 +83,10 @@ class ProjectWorkLevelTest {
         var rows = new ProjectWorkLevel(detail, false).rows("en", clock, false);
 
         assertAll(
-                            () -> assertEquals(1, rows.size(), rows.toString()),
-                            () -> assertTrue(rows.getFirst().line().contains("No plan runs in Project Alpha"),
-                                                rows.getFirst().line()),
-                            () -> assertTrue(rows.getFirst().line().contains("plan add"), rows.getFirst().line()));
+                            () -> assertEquals(List.of("No plan runs in Project Alpha.",
+                                                "\u2192 plan add starts one; E opens its ended work."),
+                                                rows.stream().map(TuiRow::line).toList()),
+                            () -> assertTrue(rows.stream().noneMatch(TuiRow::selectable), rows.toString()));
     }
 
     @Test

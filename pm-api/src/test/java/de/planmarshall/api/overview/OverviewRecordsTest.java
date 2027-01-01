@@ -124,8 +124,7 @@ class OverviewRecordsTest {
                 "decision",
                 false,
                 now,
-                null
-        );
+                null, false);
 
         var json = summary.toJson();
         var parsed = ProjectSummary.fromJson(json);
@@ -369,7 +368,7 @@ class OverviewRecordsTest {
 
         // Null display name defaults to projectId
         var rawId = Generators.nonBlankStrings().next();
-        var nullNameSummary = new ProjectSummary(rawId, null, 0, 0, 0, null, false, null, null);
+        var nullNameSummary = new ProjectSummary(rawId, null, 0, 0, 0, null, false, null, null, false);
         assertEquals(rawId, nullNameSummary.displayName());
 
         // ProjectOverviewResponse from array
@@ -471,7 +470,7 @@ class OverviewRecordsTest {
     @DisplayName("validates error conditions on missing required fields or bad JSON")
     void recordValidationErrors() {
         assertThrows(NullPointerException.class, () -> new ProjectSummary(null, "Name", 0, 0, 0, null, false, null,
-                null));
+                null, false));
         assertThrows(NullPointerException.class, () -> new ActivePlanSummary(null, "T", "p", "s", null, null, null, 0,
                 0, null, null, null, null, null, null, null, null, null, null, null, null, false));
         assertThrows(NullPointerException.class, () -> new ActiveEpicSummary(null, "T", null, 0, 0, 0, 0, null, null,

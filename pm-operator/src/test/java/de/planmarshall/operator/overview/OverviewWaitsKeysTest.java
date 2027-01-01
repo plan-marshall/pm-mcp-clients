@@ -13,6 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.cuioss.test.generator.Generators;
@@ -451,7 +452,7 @@ class OverviewWaitsKeysTest {
             assertEquals(TuiLevel.Kind.OVERVIEW, app.stack().level().kind());
             assertEquals(1, app.stack().depth());
             // The empty overview holds two message rows and no selectable row (CR2-352).
-            assertTrue(app.stack().selected() == null);
+            assertNull(app.stack().selected());
         }
 
         @Test

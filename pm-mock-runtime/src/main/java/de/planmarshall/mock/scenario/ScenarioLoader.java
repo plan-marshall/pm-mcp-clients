@@ -1793,18 +1793,20 @@ public class ScenarioLoader {
         }
         for (var entry : projects) {
             var project = JsonTree.asObject(entry);
-            if (project == null) {
-                continue;
+            if (project != null) {
+                requireInstant(JsonTree.string(project, "last_activity_at"));
             }
-            var raw = JsonTree.string(project, "last_activity_at");
-            if (raw == null || raw.isBlank()) {
-                continue;
-            }
-            try {
-                Instant.parse(raw);
-            } catch (DateTimeParseException _) {
-                throw new IOException("last_activity_at is no instant: " + raw);
-            }
+        }
+    }
+
+    private static void requireInstant(@Nullable String raw) throws IOException {
+        if (raw == null || raw.isBlank()) {
+            return;
+        }
+        try {
+            Instant.parse(raw);
+        } catch (DateTimeParseException _) {
+            throw new IOException("last_activity_at is no instant: " + raw);
         }
     }
 

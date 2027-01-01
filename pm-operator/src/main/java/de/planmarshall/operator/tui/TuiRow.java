@@ -67,7 +67,7 @@ boolean openable, @Nullable RowLayout layout, Kind kind) {
     public TuiRow {
         Objects.requireNonNull(id, "id");
         segments = List.copyOf(Objects.requireNonNull(segments, "segments"));
-        kind = kind == null ? Kind.ROW : kind;
+        Objects.requireNonNull(kind, "kind");
     }
 
     /**
@@ -142,16 +142,6 @@ boolean openable, @Nullable RowLayout layout, Kind kind) {
      */
     public static TuiRow message(String id, List<TuiSegment> segments) {
         return new TuiRow(id, segments, null, false, false, null, Kind.MESSAGE);
-    }
-
-    /**
-     * @param id         the stable id of the heading
-     * @param segments   the ordered segments of the heading
-     * @param subhead    whether it is a group sub-heading inside a band
-     * @return a heading row
-     */
-    public static TuiRow heading(String id, List<TuiSegment> segments, boolean subhead) {
-        return new TuiRow(id, segments, null, false, false, null, subhead ? Kind.SUBHEADING : Kind.HEADING);
     }
 
     /**

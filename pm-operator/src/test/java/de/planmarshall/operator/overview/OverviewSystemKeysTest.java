@@ -9,6 +9,7 @@
  */
 package de.planmarshall.operator.overview;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -75,6 +76,7 @@ class OverviewSystemKeysTest {
     private final List<String> systemReads = new CopyOnWriteArrayList<>();
     private final AtomicReference<@Nullable String> snapshotJson = new AtomicReference<>();
     private final AtomicReference<String> projectsJson = new AtomicReference<>();
+    private final AtomicReference<String> phaseState = new AtomicReference<>("running");
 
     private RuntimeFixture fixture;
     private VirtualScreenTerminal virtual;
@@ -137,7 +139,7 @@ class OverviewSystemKeysTest {
         } else if (("/api/v1/projects/" + project).equals(path)) {
             response.json(200, "{\"project_id\":\"" + project + "\",\"display_name\":\"" + project
                                 + "\",\"plans\":[{\"plan_id\":\"plan-runs\",\"title\":\"fix-relay\","
-                                + "\"current_phase\":\"implementation\",\"phase_state\":\"running\","
+                                + "\"current_phase\":\"implementation\",\"phase_state\":\"" + phaseState.get() + "\","
                                 + "\"tasks_done\":1,\"tasks_total\":2}],\"epics\":[],\"alongside_landings\":[]}");
         } else if ("/api/v1/reports".equals(path)) {
             response.json(200, "{\"unread_count\":0,\"items\":[]}");
@@ -147,11 +149,15 @@ class OverviewSystemKeysTest {
     }
 
     private void open() throws IOException {
+        open(OverviewFullScreenApp.InitialSelection.DEFAULT);
+    }
+
+    private void open(OverviewFullScreenApp.InitialSelection selection) throws IOException {
         var env = new HashMap<>(fixture.environment());
         env.put("LANG", "en_US.UTF-8");
         context = new OperatorContext(env, fixture.base().getParent(), true, ClientEnvironment.capture(env),
                             virtual::terminal, null);
-        app = new OverviewFullScreenApp(context, virtual.terminal(), OverviewFullScreenApp.InitialSelection.DEFAULT,
+        app = new OverviewFullScreenApp(context, virtual.terminal(), selection,
                             clock, new OverviewStateStore(context.stateDirectory()), new ConsoleNoticeBuffer());
         app.loadInitialData(context.runtime(false));
         keys = app.keyHandler();
@@ -233,6 +239,29 @@ class OverviewSystemKeysTest {
     }
 
     @Test
+    @DisplayName("the explorer's header counts again after the running work was looked at from it (CR2-168)")
+    void explorerHeaderFollowsARefresh() throws Exception {
+        projectsJson.set("{\"favourites\":[],\"recent\":[],\"being_added\":[],\"all_projects\":[{\"project_id\":\""
+                            + project + "\",\"display_name\":\"" + project + "\",\"readiness\":\"ready\"}],"
+                            + projectsJson.get().substring(1));
+        open(OverviewFullScreenApp.InitialSelection.explorerRoot());
+        keys.handle(TuiKeyAction.SYSTEM);
+        enterOn(SystemLevel.ROW_WORK);
+        while (app.stack().depth() > 1) {
+            keys.handle(TuiKeyAction.BACK);
+        }
+        var before = app.buildScreen().runsCount();
+        phaseState.set("paused");
+
+        keys.handle(TuiKeyAction.RELOAD);
+
+        assertAll(
+                            () -> assertEquals(TuiLevel.Kind.PROJECTS, app.stack().level().kind()),
+                            () -> assertEquals(1, before),
+                            () -> assertEquals(0, app.buildScreen().runsCount()));
+    }
+
+    @Test
     @DisplayName("E on the system view of the whole machine says that no project is selected (CR2-203)")
     void endedNeedsAProject() throws Exception {
         open();
@@ -241,7 +270,7 @@ class OverviewSystemKeysTest {
         keys.handle(TuiKeyAction.ENDED);
 
         assertEquals(TuiLevel.Kind.SYSTEM, app.stack().level().kind());
-        assertEquals("No project is selected here. projects lists them, and E opens the ended work of one.",
+        assertEquals("No project is selected. projects lists them; E opens the ended work of one.",
                             app.buildScreen().status());
     }
 

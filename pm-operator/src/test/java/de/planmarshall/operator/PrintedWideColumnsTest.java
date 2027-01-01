@@ -211,7 +211,7 @@ class PrintedWideColumnsTest {
                                                     null, planLocations.get(2), since.minusSeconds(120), "plan"),
                                 new NeedsOperatorItem(NeedsOperatorKind.HELD, null, project, epic,
                                                     planLocations.get(0), since.minusSeconds(180), "plan"));
-            var summary = new ProjectSummary(projectId, projectTitle, 3, 0, 3, "landing_failed", false, NOW, null);
+            var summary = new ProjectSummary(projectId, projectTitle, 3, 0, 3, "landing_failed", false, NOW, null, false);
             var overview = new ProjectOverviewResponse(List.of(summary));
             var needs = new NeedsOperatorPage(1, 1, false, false, items.size(), items);
             fixture.start((request, response) -> {

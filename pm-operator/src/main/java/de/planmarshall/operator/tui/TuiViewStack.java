@@ -79,49 +79,34 @@ public final class TuiViewStack {
         }
 
         private void applyFilter(int fallbackIndex) {
-            if (filter.isEmpty()) {
-                visible = rows;
-            } else {
-                var needle = filter.toLowerCase(Locale.ROOT);
-                var keep = new boolean[rows.size()];
-                for (int index = 0; index < rows.size(); index++) {
-                    var row = rows.get(index);
-                    if (row.selectable()
-                                        && row.searchable().toLowerCase(Locale.ROOT).contains(needle)) {
-                        keep[index] = true;
-                    }
-                }
-                // A band or group heading stays when a matching row stands below it (CR2-059).
-                for (int index = 0; index < rows.size(); index++) {
-                    int rank = headingRank(rows.get(index));
-                    if (rank == 0) {
-                        continue;
-                    }
-                    for (int below = index + 1; below < rows.size(); below++) {
-                        int belowRank = headingRank(rows.get(below));
-                        if (belowRank > 0 && belowRank <= rank) {
-                            break;
-                        }
-                        if (keep[below]) {
-                            keep[index] = true;
-                            break;
-                        }
-                    }
-                }
-                var matching = new ArrayList<TuiRow>();
-                for (int index = 0; index < rows.size(); index++) {
-                    if (keep[index]) {
-                        matching.add(rows.get(index));
-                    }
-                }
-                visible = List.copyOf(matching);
-            }
+            visible = filter.isEmpty() ? rows : matching(filter.toLowerCase(Locale.ROOT));
             if (visible.isEmpty() || visible.stream().noneMatch(TuiRow::selectable)) {
                 selectedId = null;
             } else if (selectedId == null || visible.stream().noneMatch(row -> row.id().equals(selectedId))) {
                 int nearest = fallbackIndex < 0 ? 0 : Math.min(fallbackIndex, visible.size() - 1);
                 selectedId = firstSelectableAtOrAfter(nearest);
             }
+        }
+
+        /**
+         * @param needle the filter in lower case
+         * @return the rows that match, each below the band and group headings it stands under (CR2-059)
+         */
+        private List<TuiRow> matching(String needle) {
+            var matching = new ArrayList<TuiRow>();
+            var headings = new ArrayList<TuiRow>();
+            for (var row : rows) {
+                int rank = headingRank(row);
+                if (rank > 0) {
+                    headings.removeIf(heading -> headingRank(heading) >= rank);
+                    headings.add(row);
+                } else if (row.selectable() && row.searchable().toLowerCase(Locale.ROOT).contains(needle)) {
+                    matching.addAll(headings);
+                    headings.clear();
+                    matching.add(row);
+                }
+            }
+            return List.copyOf(matching);
         }
 
         private @Nullable String firstSelectableAtOrAfter(int from) {

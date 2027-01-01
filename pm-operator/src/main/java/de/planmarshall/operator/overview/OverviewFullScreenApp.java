@@ -16,7 +16,6 @@ import java.time.Clock;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.EnumSet;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -30,6 +29,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.stream.Stream;
 import org.jline.terminal.Terminal;
 import org.jspecify.annotations.Nullable;
 
@@ -126,6 +126,7 @@ import de.planmarshall.operator.tui.TuiViewStack;
  */
 public final class OverviewFullScreenApp {
 
+    private static final String ENDED_NEEDS_PROJECT = "operator.overview.ended_needs_project";
     private static final String PROJECTS_API_PREFIX = "/api/v1/projects/";
     private static final String PLANS_API_PREFIX = "/api/v1/plans/";
     private static final String PROCESS_PATH = "/process";
@@ -305,7 +306,6 @@ public final class OverviewFullScreenApp {
     /** The live stream of the activity level that is shown; {@code null} while none is. */
     private final AtomicReference<@Nullable ShownActivityStream> activityStream = new AtomicReference<>();
     private final Object activityStreamLock = new Object();
-    private volatile @Nullable String pendingAnswerPlanId;
     private @Nullable ActionsMenu actionsMenu;
     private @Nullable TuiMenu runtimeMenu;
     private @Nullable TuiMenu projectMenu;
@@ -405,7 +405,6 @@ public final class OverviewFullScreenApp {
             if (result == Result.INTERRUPTED) {
                 interrupted.set(true);
             }
-            openPendingDecision(out);
             return result;
         } finally {
             activeDriver = null;
@@ -528,21 +527,6 @@ public final class OverviewFullScreenApp {
     private @Nullable String systemFooter() {
         var view = currentSystem.get();
         return view != null ? view.footer(locale) : null;
-    }
-
-    /**
-     * A node that waits for the operator leaves the view and hands the decision to the console:
-     * the alternate screen is gone, and the plan's open questions are printed so that
-     * {@code answer <id>} can open the decision.
-     *
-     * @param out the output writer of the console
-     */
-    private void openPendingDecision(PrintWriter out) {
-        var plan = pendingAnswerPlanId;
-        pendingAnswerPlanId = null;
-        if (plan != null) {
-            PmOperator.execute(context, out, out, "questions", OPTION_PLAN, plan);
-        }
     }
 
     void loadInitialData(RuntimeClient runtime) {
@@ -1274,27 +1258,7 @@ public final class OverviewFullScreenApp {
             return new int[]{0, 0, 0};
         }
         int needs = overview.needsOperator() != null ? overview.needsOperator().total() : 0;
-        int runs = 0;
-        int paused = 0;
-        var seen = new HashSet<String>();
-        for (var detail : overview.details()) {
-            var plans = new ArrayList<ActivePlanSummary>(detail.plans());
-            for (var epic : detail.epics()) {
-                plans.addAll(epic.plans());
-            }
-            for (var plan : plans) {
-                if (!seen.add(plan.planId())) {
-                    continue;
-                }
-                var state = plan.phaseState();
-                if ("running".equalsIgnoreCase(state) || "pausing".equalsIgnoreCase(state)) {
-                    runs++;
-                } else if ("paused".equalsIgnoreCase(state)) {
-                    paused++;
-                }
-            }
-        }
-        return new int[]{needs, runs, paused};
+        return new int[]{needs, overview.runsCount(), overview.waitsCount()};
     }
 
     /** The dialogue surface a suspended view hands its action to. */
@@ -2285,6 +2249,11 @@ public final class OverviewFullScreenApp {
         } catch (IOException _) {
             // The last report of the projects stays until the runtime is reachable again.
         }
+        var cached = cachedProjects.get();
+        if (cached != null && currentOverviewLevel.get() != null) {
+            // The header counts from this level as soon as a piece of work was opened (CR2-168).
+            currentOverviewLevel.set(overviewLevel(cached.projects()));
+        }
         var level = explorerLevel.get();
         if (level != null) {
             level = new ProjectsExplorerLevel(level.explorer(), level.byMostUsed(), refusals.get().explorer());
@@ -3108,14 +3077,12 @@ public final class OverviewFullScreenApp {
                     stack.move(-1);
                     skipExplorerHeaders(-1);
                     skipReportHeadings(-1);
-                    skipOverviewHeadings(-1);
                     checkEndedPagination();
                 }
                 case MOVE_DOWN -> {
                     stack.move(1);
                     skipExplorerHeaders(1);
                     skipReportHeadings(1);
-                    skipOverviewHeadings(1);
                     checkEndedPagination();
                 }
                 case PAGE_UP -> {
@@ -3123,7 +3090,6 @@ public final class OverviewFullScreenApp {
                                         stack.level().kind() == TuiLevel.Kind.SYSTEM ? systemBanner : null));
                     skipExplorerHeaders(-1);
                     skipReportHeadings(-1);
-                    skipOverviewHeadings(-1);
                     checkEndedPagination();
                 }
                 case PAGE_DOWN -> {
@@ -3131,20 +3097,17 @@ public final class OverviewFullScreenApp {
                                         stack.level().kind() == TuiLevel.Kind.SYSTEM ? systemBanner : null));
                     skipExplorerHeaders(1);
                     skipReportHeadings(1);
-                    skipOverviewHeadings(1);
                     checkEndedPagination();
                 }
                 case FIRST -> {
                     stack.first();
                     skipExplorerHeaders(1);
                     skipReportHeadings(1);
-                    skipOverviewHeadings(1);
                 }
                 case LAST -> {
                     stack.last();
                     skipExplorerHeaders(-1);
                     skipReportHeadings(-1);
-                    skipOverviewHeadings(-1);
                     checkEndedPagination();
                 }
                 case HELP -> {
@@ -3262,6 +3225,12 @@ public final class OverviewFullScreenApp {
          */
         private void openOverviewWait(String selectedId) {
             var needsItem = selectedNeedsItem();
+            var group = ProjectsOverviewLevel.groupOfRowId(selectedId);
+            var overview = currentOverviewLevel.get();
+            if (group != null && overview != null) {
+                // The row of a folded group names its oldest item, and that is what it opens (CR2-068).
+                needsItem = overview.oldestItem(group);
+            }
             if (needsItem != null) {
                 openNeedsItemAct(needsItem);
                 return;
@@ -3534,14 +3503,6 @@ public final class OverviewFullScreenApp {
             }
             openUnopenedRow(selected, kind, selectedId);
             return true;
-        }
-
-        private void skipOverviewHeadings(int delta) {
-            var kind = level().kind();
-            if (kind != TuiLevel.Kind.OVERVIEW && kind != TuiLevel.Kind.BAND) {
-                return;
-            }
-            skipHeadings(delta, ProjectsOverviewLevel::isHeading);
         }
 
         private void refreshOverviewRows() {
@@ -3867,14 +3828,7 @@ public final class OverviewFullScreenApp {
         }
 
         private boolean planKnown(String planId) {
-            for (var detail : cachedDetails.get()) {
-                for (var plan : detail.plans()) {
-                    if (plan.planId().equals(planId)) {
-                        return true;
-                    }
-                }
-            }
-            return false;
+            return projectOfPlan(planId) != null;
         }
 
         private @Nullable String endedPlanId(String rowId) {
@@ -4383,12 +4337,14 @@ public final class OverviewFullScreenApp {
                 if (project != null) {
                     // E opens the selected project's ended work, released or not (CR2-203).
                     openEndedFor(project.projectId());
+                } else {
+                    statusMessage = MessageCatalogue.format(locale, ENDED_NEEDS_PROJECT, Map.of());
                 }
                 return;
             }
             var targetProjectId = scopeProjectIdOf(lvl, kind);
             if (targetProjectId == null || targetProjectId.startsWith("__")) {
-                statusMessage = MessageCatalogue.format(locale, "operator.overview.ended_needs_project", Map.of());
+                statusMessage = MessageCatalogue.format(locale, ENDED_NEEDS_PROJECT, Map.of());
             } else {
                 try {
                     openEnded(context.runtime(true), targetProjectId);
@@ -4530,10 +4486,11 @@ public final class OverviewFullScreenApp {
 
         private @Nullable String projectOfPlan(String planId) {
             for (var detail : cachedDetails.get()) {
-                for (var plan : detail.plans()) {
-                    if (plan.planId().equals(planId)) {
-                        return detail.projectId();
-                    }
+                // A plan can stand in its epic alone (CR2-073).
+                var plans = Stream.concat(detail.plans().stream(),
+                                    detail.epics().stream().flatMap(epic -> epic.plans().stream()));
+                if (plans.anyMatch(plan -> plan.planId().equals(planId))) {
+                    return detail.projectId();
                 }
             }
             return null;

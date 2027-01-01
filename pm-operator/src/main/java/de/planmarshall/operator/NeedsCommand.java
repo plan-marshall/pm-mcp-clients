@@ -14,7 +14,6 @@ import java.io.PrintWriter;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalTime;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -37,8 +36,8 @@ import picocli.CommandLine.Option;
 import picocli.CommandLine.Spec;
 
 /**
- * {@code pm-operator needs}: prints the list of what waits across projects in the order the runtime
- * serves it (UC-PLN-7, CLI-UX-S-04, CLI-UX-P-01).
+ * {@code pm-operator needs}: prints the list of what waits across projects in the order of their
+ * groups (UC-PLN-7, CLI-UX-S-04, CLI-UX-P-01).
  */
 @Command(name = "needs", description = "Shows what needs operator attention across projects.")
 @OperatorVerb
@@ -99,23 +98,8 @@ public final class NeedsCommand implements Callable<Integer> {
             return 0;
         }
 
-        printPage(out, list, locale, ordered(list.items()), 1);
+        printPage(out, list, locale, OverviewGroup.inOrder(list.items()), 1);
         return 0;
-    }
-
-    /**
-     * Orders the needs in the group order of the overview, so a number names the same need in both
-     * lists ({@code CR2-064}).
-     *
-     * @param items the served items
-     * @return the items in group order, stable within a group
-     */
-    private static List<NeedsOperatorItem> ordered(List<NeedsOperatorItem> items) {
-        var order = List.of(OverviewGroup.DECIDE, OverviewGroup.REVIEW, OverviewGroup.UNBLOCK,
-                            OverviewGroup.MACHINE);
-        var sorted = new ArrayList<>(items);
-        sorted.sort(Comparator.comparingInt(item -> order.indexOf(OverviewGroup.of(item.kind()))));
-        return sorted;
     }
 
     private int executeAllPages(RuntimeSender sender, PrintWriter out, String locale) throws IOException {
@@ -130,7 +114,7 @@ public final class NeedsCommand implements Callable<Integer> {
             items.addAll(current.items());
         }
         var combined = new NeedsOperatorPage(1, 1, false, false, first.total(), items);
-        printPage(out, combined, locale, ordered(items), 1);
+        printPage(out, combined, locale, OverviewGroup.inOrder(items), 1);
         return 0;
     }
 

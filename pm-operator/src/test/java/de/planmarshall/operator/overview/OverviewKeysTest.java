@@ -439,6 +439,40 @@ class OverviewKeysTest {
     }
 
     @Test
+    @DisplayName("Enter opens a plan that stands in its epic alone (CR2-073)")
+    void enterOpensAPlanOfAnEpic() throws Exception {
+        bodyOf.put("/api/v1/projects/" + PROJECT, "{\"project_id\":\"" + PROJECT + "\",\"display_name\":\"Project One\","
+                            + "\"plans\":[],\"epics\":[{\"epic_id\":\"epic-1\",\"title\":\"Epic One\",\"running_plans_count\":1,"
+                            + "\"staged_plans_count\":0,\"plans_done\":0,\"plans_total\":1,\"plans\":[{\"plan_id\":\"" + PLAN
+                            + "\",\"title\":\"Plan One\",\"current_phase\":\"execute\",\"phase_state\":\"running\"}]}],"
+                            + "\"alongside_landings\":[]}");
+        open(120, 30);
+        app.stack().select(PLAN);
+
+        keys.handle(TuiKeyAction.OPEN);
+
+        assertAll(
+                            () -> assertEquals(TuiLevel.Kind.PLAN, app.stack().level().kind(),
+                                                String.valueOf(app.buildScreen().status())),
+                            () -> assertEquals(PLAN, app.stack().level().id()));
+    }
+
+    @Test
+    @DisplayName("! on a folded group opens its oldest item, which the row names (CR2-068)")
+    void waitsOnAFoldedGroup() throws Exception {
+        bodyOf.put("/api/v1/machine/needs-operator", needs(decision("Q-2").replace("11:00", "11:30"), decision("Q-1")));
+        open(80, 24);
+        var ran = captureVerbs();
+        app.stack().select(ProjectsOverviewLevel.groupRowId(OverviewGroup.DECIDE));
+
+        keys.handle(TuiKeyAction.WAITS);
+
+        assertAll(
+                            () -> assertEquals(1, ran.size(), ran.toString()),
+                            () -> assertTrue(ran.getFirst().toString().contains("Q-1"), ran.toString()));
+    }
+
+    @Test
     @DisplayName("plans --by epic without a project says what the option needs (CR2-049)")
     void byEpicWithoutProjectSaysSo() throws Exception {
         open(120, 30);

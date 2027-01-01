@@ -46,11 +46,13 @@ import de.planmarshall.operator.tui.TuiLevel;
 import de.planmarshall.operator.tui.TuiRow;
 import de.planmarshall.operator.tui.TuiScreen;
 import de.planmarshall.operator.tui.TuiSegment;
+import de.planmarshall.operator.tui.TuiViewStack;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 @EnableGeneratorController
 @DisplayName("ProjectsOverviewLevel")
@@ -386,7 +388,7 @@ class ProjectsOverviewLevelTest {
     }
 
     @Test
-    @DisplayName("at 80x24 the band budget is reduced to three before folding the needs band")
+    @DisplayName("at 80x24 four full bands fit and every group of what needs you stays named (CR2-061)")
     void bandBudgetReducesBeforeFoldingNeeds() {
         var plans = new ArrayList<ActivePlanSummary>();
         var endedItems = new ArrayList<EndedWorkItem>();
@@ -410,10 +412,10 @@ class ProjectsOverviewLevelTest {
 
         assertAll(
                             () -> assertTrue(rows.size() <= 20, rows.toString()),
-                            () -> assertTrue(needsSlice.stream().anyMatch(row -> row.id().startsWith(ProjectsOverviewLevel.GROUP_PREFIX)),
-                                                needsSlice.toString()),
-                            () -> assertTrue(needsSlice.stream().anyMatch(row -> row.id().startsWith(ProjectsOverviewLevel.MORE_PREFIX)),
-                                                needsSlice.toString())
+                            () -> assertEquals(4, needsSlice.stream().filter(row -> row.id()
+                                                .startsWith(ProjectsOverviewLevel.GROUP_PREFIX)).count(), needsSlice.toString()),
+                            () -> assertTrue(needsSlice.stream().noneMatch(row -> row.id()
+                                                .startsWith(ProjectsOverviewLevel.MORE_PREFIX)), needsSlice.toString())
         );
     }
 
@@ -678,6 +680,84 @@ class ProjectsOverviewLevelTest {
     }
 
     @Test
+    @DisplayName("groups shown folded hide nothing, so no N more row stands below them (CR2-065)")
+    void foldedGroupsHideNothing() {
+        var items = new ArrayList<NeedsOperatorItem>();
+        for (int index = 1; index <= 20; index++) {
+            items.add(decisionItem("Q-" + index, Generators.letterStrings(5, 12).next(), 60 + index));
+        }
+        var rows = level(needsPage(items.toArray(NeedsOperatorItem[]::new)), List.of(), List.of())
+                            .rows("en", clock, 80, 24, Set.of());
+
+        assertAll(
+                            () -> assertEquals(1, rows.stream().filter(row -> row.id()
+                                                .startsWith(ProjectsOverviewLevel.GROUP_PREFIX)).count(), rows.toString()),
+                            () -> assertTrue(rows.stream().noneMatch(row -> row.id()
+                                                .startsWith(ProjectsOverviewLevel.MORE_PREFIX)), rows.toString()));
+    }
+
+    @ParameterizedTest(name = "{0} rows")
+    @ValueSource(ints = {20, 21, 22, 24})
+    @DisplayName("the needs are reached with the arrows however low the view is, and N more counts the needs not named")
+    void needsStayReachableInALowView(int height) {
+        var plans = new ArrayList<ActivePlanSummary>();
+        var endedItems = new ArrayList<EndedWorkItem>();
+        for (int index = 1; index <= 9; index++) {
+            plans.add(plan("plan-" + index, Generators.letterStrings(5, 12).next(), "execute", "running", 1, 2, null));
+            plans.add(plan("paused-" + index, Generators.letterStrings(5, 12).next(), "execute", "paused", 1, 2, null));
+            endedItems.add(endedItem("ended-" + index, Generators.letterStrings(5, 12).next(), "merged", 60 + index, index));
+        }
+        var findings = new NeedsOperatorItem(NeedsOperatorKind.FINDINGS, null, null,
+                            new WorkLocation("epic-1", "Epic One", null), null, baseInstant.minusSeconds(15), "epic");
+        var items = needsPage(decisionItem("Q-1", "One", 10), findings, conditionItem("plan-c", "Two", 20),
+                            setupItem("proj-a", "Three", 30));
+        var rows = level(items, List.of(detail("proj-a", plans)), List.of(ended("proj-a", endedItems)))
+                            .rows("en", clock, 80, height, Set.of());
+        var needsSlice = rows.subList(0, rowIndex(rows, ProjectsOverviewLevel.bandRowId(ProjectsOverviewLevel.BAND_RUNS)));
+        long groups = needsSlice.stream().filter(row -> row.id().startsWith(ProjectsOverviewLevel.GROUP_PREFIX)).count();
+        var more = needsSlice.stream().filter(row -> row.id().startsWith(ProjectsOverviewLevel.MORE_PREFIX)).toList();
+
+        assertAll(
+                            () -> assertTrue(rows.size() <= height - 4, rows.toString()),
+                            () -> assertTrue(needsSlice.stream().anyMatch(TuiRow::selectable), needsSlice.toString()),
+                            () -> assertEquals(groups == 4 ? List.of() : List.of((4 - groups) + " more"),
+                                                more.stream().map(row -> row.line().strip()).toList(), rows.toString()));
+    }
+
+    @ParameterizedTest(name = "{0} columns")
+    @ValueSource(ints = {80, 120})
+    @DisplayName("a filter keeps the name of the group a matching need stands in at every width (CR2-059)")
+    void filterKeepsTheGroupName(int columns) {
+        var subject = Generators.letterStrings(8, 12).next();
+        var rows = level(needsPage(decisionItem("Q-1", subject, 60), conditionItem("plan-c", "Two", 20)), List.of(),
+                            List.of()).rows("en", clock, columns, 24, Set.of(), subject);
+        var stack = new TuiViewStack();
+        stack.push(TuiLevel.root(TuiLevel.Kind.OVERVIEW, "Overview"), rows, null);
+        stack.filter(subject);
+
+        assertEquals(List.of(ProjectsOverviewLevel.bandRowId(ProjectsOverviewLevel.BAND_NEEDS),
+                            ProjectsOverviewLevel.SUBHEAD_PREFIX + "decide__",
+                            ProjectsOverviewLevel.rowIdOf(decisionItem("Q-1", subject, 60))),
+                            stack.visibleRows().stream().map(TuiRow::id).toList());
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"en", "de"})
+    @DisplayName("the next step of the empty overview is whole at 80 columns (CR2-082)")
+    void emptyOverviewIsWholeAt80Columns(String locale) throws Exception {
+        var projects = new ArrayList<ProjectSummary>();
+        for (int index = 1; index <= 120; index++) {
+            projects.add(ProjectSummary.fromJson("{\"project_id\":\"p" + index + "\",\"display_name\":\"P\"}"));
+        }
+
+        var fix = new ProjectsOverviewLevel(projects).rows(locale, clock).get(1).line();
+
+        assertAll(
+                            () -> assertTrue(fix.contains("120"), fix),
+                            () -> assertTrue(TuiLayout.displayWidth(fix) <= 77, fix));
+    }
+
+    @Test
     @DisplayName("the selection starts on the first need row, not on the band heading (CR2-062)")
     void firstSelectableStartsOnFirstNeed() {
         var item = decisionItem("Q-1", "Plan One", 60);
@@ -685,11 +765,12 @@ class ProjectsOverviewLevelTest {
                             plan("plan-run", "Fix Relay", "execute", "running", 1, 2, null)))), List.of());
         var rows = level.rows("en", clock, 120, 30, Set.of());
 
-        assertAll(
-                            () -> assertEquals(ProjectsOverviewLevel.rowIdOf(item),
-                                                ProjectsOverviewLevel.firstSelectableId(rows)),
-                            () -> assertNotEquals(ProjectsOverviewLevel.bandRowId(ProjectsOverviewLevel.BAND_NEEDS),
-                                                ProjectsOverviewLevel.firstSelectableId(rows)));
+        var stack = new TuiViewStack();
+        stack.push(TuiLevel.root(TuiLevel.Kind.OVERVIEW, "Overview"), rows, null);
+
+        var selected = stack.selected();
+
+        assertEquals(ProjectsOverviewLevel.rowIdOf(item), selected == null ? null : selected.id());
     }
 
     @Test
@@ -736,7 +817,7 @@ class ProjectsOverviewLevelTest {
         assertAll(
                             () -> assertEquals(4, groups.size(), rows.toString()),
                             () -> assertEquals(1, more.size(), rows.toString()),
-                            () -> assertTrue(more.getFirst().line().contains((18 - shownNeeds) + " more"),
+                            () -> assertTrue(more.getFirst().line().contains((8 - shownNeeds) + " more"),
                                                 more.getFirst().line() + " for " + shownNeeds + " shown needs"));
     }
 
@@ -784,7 +865,7 @@ class ProjectsOverviewLevelTest {
                                                 noRows.toString()),
                             () -> assertFalse(noRows.stream().anyMatch(row -> row.line().contains("plan add")),
                                                 noRows.toString()),
-                            () -> assertTrue(rows.get(1).line().contains("1 enrolled"), rows.toString()),
+                            () -> assertTrue(rows.get(1).line().contains("lists the 1 enrolled"), rows.toString()),
                             () -> assertTrue(rows.get(1).line().contains("\u2192"), rows.toString()));
     }
 
@@ -820,7 +901,9 @@ class ProjectsOverviewLevelTest {
                                                 && row.line().contains("Wait Alone")), rows.toString()),
                             () -> assertTrue(rows.stream().anyMatch(row -> row.id()
                                                 .equals(ProjectsOverviewLevel.bandRowId(ProjectsOverviewLevel.BAND_WAITS))),
-                                                rows.toString()));
+                                                rows.toString()),
+                            () -> assertEquals(1, OverviewFullScreenApp.overviewHeaderCounts(level)[2],
+                                                "the header counts what the band holds"));
     }
 
     private static int rowIndex(List<TuiRow> rows, String id) {

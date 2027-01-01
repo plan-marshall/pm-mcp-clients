@@ -745,7 +745,7 @@ public final class TuiScreenDriver {
      * that none of them reaches the view.
      */
     private void waitForKey() {
-        terminal.writer().println(MessageCatalogue.format(locale, "operator.tui.press_key", Map.of()));
+        terminal.writer().println(layout.text(MessageCatalogue.format(locale, "operator.tui.press_key", Map.of())));
         terminal.flush();
         try {
             var reader = terminal.reader();

@@ -132,16 +132,18 @@ public final class ProjectWorkLevel {
         buildAlongsideRows(rows, locale);
         if (rows.isEmpty()) {
             // A project view with nothing to show says so (CR2-085).
-            rows.add(noPlansRows(locale));
+            rows.addAll(noPlansRows(locale));
         }
         return rows;
     }
 
-    private TuiRow noPlansRows(String locale) {
+    private List<TuiRow> noPlansRows(String locale) {
         var project = OverviewFormatting.clean(detail.displayName());
-        return TuiRow.message(EMPTY_PROJECT_ROW_ID,
-                            MessageCatalogue.format(locale, "operator.overview.project.no_plans",
-                                                Map.of("project", project)));
+        return List.of(
+                            TuiRow.message(EMPTY_PROJECT_ROW_ID, MessageCatalogue.format(locale,
+                                                "operator.overview.project.no_plans", Map.of("project", project))),
+                            TuiRow.message(EMPTY_PROJECT_ROW_ID + ".fix", MessageCatalogue.format(locale,
+                                                "operator.overview.project.no_plans.fix", Map.of())));
     }
 
     private void buildByPlanRows(List<TuiRow> rows, String locale, Clock clock, boolean helpVisible) {

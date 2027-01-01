@@ -60,6 +60,15 @@ public enum OverviewGroup {
     }
 
     /**
+     * @param items the items the runtime serves
+     * @return the items in the order of their groups, in the served order within a group, so that a number names
+     *         the same need in every list
+     */
+    public static List<NeedsOperatorItem> inOrder(List<NeedsOperatorItem> items) {
+        return items.stream().sorted(Comparator.comparingInt(item -> ORDER.indexOf(of(item.kind())))).toList();
+    }
+
+    /**
      * @param kind the needs-operator kind
      * @return the group holding that kind
      */

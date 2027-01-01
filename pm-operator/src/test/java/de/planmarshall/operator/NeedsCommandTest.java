@@ -122,7 +122,7 @@ class NeedsCommandTest {
             assertTrue(idxLanding < idxHeld, "Review precedes Unblock");
             assertTrue(idxHeld < idxSetup, "Unblock precedes This machine");
             assertTrue(idxHeld < idxCredential, "Unblock precedes This machine's credential");
-            assertTrue(!output.contains("acts on line"), "a shell run prints no console number hint: " + output);
+            assertFalse(output.contains("acts on line"), "a shell run prints no console number hint: " + output);
         }
     }
 

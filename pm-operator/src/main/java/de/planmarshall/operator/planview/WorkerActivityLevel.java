@@ -360,8 +360,8 @@ public final class WorkerActivityLevel {
         if (!banner.startsWith(sign)) {
             return TuiRow.message(OFF_TRACK_ROW_ID, banner);
         }
-        return new TuiRow(OFF_TRACK_ROW_ID, List.of(TuiSegment.styled(sign, Style.Role.ATTENTION),
-                            TuiSegment.plain(banner.substring(sign.length()))), null, false, false);
+        return TuiRow.message(OFF_TRACK_ROW_ID, List.of(TuiSegment.styled(sign, Style.Role.ATTENTION),
+                            TuiSegment.plain(banner.substring(sign.length()))));
     }
 
     /**

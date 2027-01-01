@@ -103,7 +103,7 @@ class StatusCommandTest {
     @Test
     @DisplayName("a project whose detail read is refused is shown as the project row alone")
     void projectWithoutDetailIsShownAsTheRowAlone() throws Exception {
-        var project = new ProjectSummary("prj-1", "Project One", 1, 0, 1, null, false, Instant.now(), null);
+        var project = new ProjectSummary("prj-1", "Project One", 1, 0, 1, null, false, Instant.now(), null, false);
         var overview = new ProjectOverviewResponse(List.of(project));
         var plan = new ActivePlanSummary(
                             "plan-1",
@@ -150,7 +150,7 @@ class StatusCommandTest {
     @Test
     @DisplayName("in German, status output contains no English attention literal when needs kind is null")
     void noEnglishLiteralInGerman() throws Exception {
-        var project = new ProjectSummary("prj-1", "Project One", 1, 0, 1, null, false, Instant.now(), null);
+        var project = new ProjectSummary("prj-1", "Project One", 1, 0, 1, null, false, Instant.now(), null, false);
         var overview = new ProjectOverviewResponse(List.of(project));
         var plan = new ActivePlanSummary(
                             "plan-1",
@@ -247,8 +247,8 @@ class StatusCommandTest {
     @Test
     @DisplayName("status walks every needs page, filters them to the selection, and keeps a complete pull-request URL")
     void statusProjectFilterDrivesNeedsPagesAndKeepsPullRequestUrlsWhole() throws Exception {
-        var first = new ProjectSummary("prj-1", "Project One", 1, 0, 2, "decision", false, Instant.now(), null);
-        var second = new ProjectSummary("prj-2", "Project Two", 1, 0, 1, "decision", false, Instant.now(), null);
+        var first = new ProjectSummary("prj-1", "Project One", 1, 0, 2, "decision", false, Instant.now(), null, false);
+        var second = new ProjectSummary("prj-2", "Project Two", 1, 0, 1, "decision", false, Instant.now(), null, false);
         var url = "https://github.com/plan-marshall/pm-mcp-clients/pull/214";
         var plan = new ActivePlanSummary("plan-1",
                             "A plan title long enough to leave no room for the state when it is not cut",
@@ -306,7 +306,7 @@ class StatusCommandTest {
     @Test
     @DisplayName("a later needs page failure keeps the loaded rows and names the incomplete page")
     void statusKeepsNeedsFromLoadedPagesAndReportsFailure() throws Exception {
-        var project = new ProjectSummary("prj-1", "Project One", 1, 0, 1, "decision", false, Instant.now(), null);
+        var project = new ProjectSummary("prj-1", "Project One", 1, 0, 1, "decision", false, Instant.now(), null, false);
         var detail = new ProjectDetailResponse("prj-1", "Project One", List.of(), List.of(), List.of(), null);
         var pageOne = "{\"page\":1,\"total_pages\":2,\"has_newer\":false,\"has_older\":true,\"total\":2,\"items\":["
                             + "{\"kind\":\"decision\",\"link\":\"/api/v1/plans/fix-relay/decisions/Q-1\","
@@ -342,7 +342,7 @@ class StatusCommandTest {
     @Test
     @DisplayName("status names every need with its command, keeps a long title whole and keeps the needs list on TERM=dumb")
     void statusNamesEveryNeedWithItsCommand() throws Exception {
-        var project = new ProjectSummary("prj-1", "Project One", 1, 0, 2, "decision", false, Instant.now(), null);
+        var project = new ProjectSummary("prj-1", "Project One", 1, 0, 2, "decision", false, Instant.now(), null, false);
         var overview = new ProjectOverviewResponse(List.of(project));
         var plan = new ActivePlanSummary("plan-1", "A plan with a very long title that would overflow a wide row",
                             "execute", "waiting_for_you", null, Instant.now(), Instant.now(), 1, 2,
@@ -380,6 +380,8 @@ class StatusCommandTest {
                             () -> assertTrue(output.contains("answer Q-7"), output),
                             () -> assertTrue(output.contains("cleanup"), output),
                             () -> assertTrue(output.contains("credentials"), output),
+                            () -> assertTrue(output.indexOf("plan plan-1") < output.indexOf("cleanup"),
+                                                "the order of the groups, as in needs (CR2-064): " + output),
                             () -> assertTrue(output.contains("plan plan-1"), output),
                             () -> assertTrue(lines.stream().anyMatch(line -> line.contains(
                                                                     "plan  A plan with a very long title that would overflow a wide row")),
@@ -404,7 +406,7 @@ class StatusCommandTest {
                             null, null, null, "decision", 1, null, null, null, null, null, false);
         var epic = new ActiveEpicSummary(epicId, epicTitle, Instant.now(), 3, 2,
                             0, 5, null, null, List.of(running, pausing, waiting), null);
-        var summary = new ProjectSummary(projectId, "Project Alpha", 3, 1, 0, null, false, Instant.now(), null);
+        var summary = new ProjectSummary(projectId, "Project Alpha", 3, 1, 0, null, false, Instant.now(), null, false);
         var overview = new ProjectOverviewResponse(List.of(summary));
         var detail = new ProjectDetailResponse(projectId, "Project Alpha",
                             List.of(running, pausing, waiting), List.of(epic), List.of(), null);
@@ -466,7 +468,7 @@ class StatusCommandTest {
                             "waiting_for_you", null, now.minus(Duration.ofMinutes(88)), now.minus(Duration.ofHours(3)),
                             2, 3, "epc-1", epicTitle, null, null, "token_budget", "decision", 1, null, null, null, null, null, false);
         var project = new ProjectSummary(projectId, "Project " + Generators.letterStrings(4, 8).next(), 1, 0, 0,
-                            null, false, now, null);
+                            null, false, now, null, false);
         serve(project, new ProjectDetailResponse(projectId, project.displayName(), List.of(plan), List.of(),
                             List.of(), null));
 
@@ -487,7 +489,7 @@ class StatusCommandTest {
     void runtimeLineIsWhole() throws Exception {
         var projectId = "prj-" + Generators.letterStrings(4, 8).next();
         var project = new ProjectSummary(projectId, "Project " + Generators.letterStrings(4, 8).next(), 0, 0, 0,
-                            null, false, Instant.now(), null);
+                            null, false, Instant.now(), null, false);
         serve(project, new ProjectDetailResponse(projectId, project.displayName(), List.of(), List.of(),
                             List.of(), null));
 
@@ -505,7 +507,7 @@ class StatusCommandTest {
     void projectRowWordsItsCount() throws Exception {
         var projectId = "prj-" + Generators.letterStrings(4, 8).next();
         var name = "Project " + Generators.letterStrings(4, 8).next();
-        var project = new ProjectSummary(projectId, name, 3, 1, 2, "decision", false, Instant.now(), null);
+        var project = new ProjectSummary(projectId, name, 3, 1, 2, "decision", false, Instant.now(), null, false);
         serve(project, new ProjectDetailResponse(projectId, name, List.of(), List.of(), List.of(), null));
 
         int exitCode = execute("status");
@@ -521,7 +523,7 @@ class StatusCommandTest {
     void projectRowWithoutFactsHasNoSeparator() throws Exception {
         var projectId = "prj-" + Generators.letterStrings(4, 8).next();
         var name = "Project " + Generators.letterStrings(4, 8).next();
-        var project = new ProjectSummary(projectId, name, 0, 0, 0, null, false, Instant.now(), null);
+        var project = new ProjectSummary(projectId, name, 0, 0, 0, null, false, Instant.now(), null, false);
         serve(project, new ProjectDetailResponse(projectId, name, List.of(), List.of(), List.of(), null));
 
         int exitCode = execute("status");
