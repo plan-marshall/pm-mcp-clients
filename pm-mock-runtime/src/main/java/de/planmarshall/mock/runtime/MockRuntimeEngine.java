@@ -481,6 +481,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private static final String KEY_VARIABLES = "variables";
     private static final String SOURCE_TERMINAL = "terminal";
     private static final String KEY_READY = "ready";
+    private static final String KEY_REMEMBER = "remember";
     private static final String KEY_ASPECTS = "aspects";
     /** The member of an aspect that carries the figures and names its value is written from. */
     private static final String KEY_ASPECT_VALUES = "values";
@@ -11407,6 +11408,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         var to = declared == null ? null : JsonTree.string(declared, "to");
         storeMoveFrom = from == null ? STORE_OS : from;
         storeMoveTo = to == null ? STORE_OS : to;
+        // A move that runs was confirmed: the store it leads to is the recorded one.
+        machineCredentialStore = STATE_STORE_MOVE.equals(stateId) ? storeMoveTo : STORE_OS;
     }
 
     private void initDefaultOnboarding() {
@@ -11416,7 +11419,6 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             machineLanguageInterface = LANGUAGE_CODE_ENGLISH;
             machineLanguageModel = LANGUAGE_CODE_ENGLISH;
             roleAnswers.reset();
-            machineCredentialStore = STORE_OS;
             seedStoreMove();
             verifiedCredential = null;
             machineProvidersVerified = false;
@@ -11591,7 +11593,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         map.put(KEY_CONSENT_ID, nextConsentId());
         map.put("kind", kind);
         map.put(KEY_STATUS, VALUE_REMEMBERED);
-        map.put("remember", true);
+        map.put(KEY_REMEMBER, true);
         map.put(KEY_GRANTED_AT, grantedAt);
         map.put(KEY_CHANNEL, channel);
         return map;
@@ -12368,7 +12370,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             roleAnswers.keep(stateFacts(state), body);
         }
         // A state that asks several consents names the ones to remember by their kind.
-        if (body.get("remember") instanceof List<?> kinds) {
+        if (body.get(KEY_REMEMBER) instanceof List<?> kinds) {
             Arrays.stream(ConsentKind.values()).filter(kind -> kinds.contains(kind.wireValue()))
                     .forEach(kind -> rememberConsent(kind, null, channel));
         }
@@ -12588,8 +12590,9 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     }
 
     /**
-     * A check asked for one credential names that credential and the provider it belongs to, instead of
-     * the one the scenario declares.
+     * A check answers with a row for each provider it asked, with when it ran and how long the token holds.
+     * One asked for one credential names that credential and its provider, instead of the one the scenario
+     * declares.
      *
      * @param stateId        the state that is served
      * @param representation the representation to serve, completed in place
@@ -15222,7 +15225,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                     if (v != null && !v.isBlank()) {
                         targetVersion = v;
                     }
-                    remember = Boolean.TRUE.equals(JsonTree.bool(parsed, "remember"));
+                    remember = Boolean.TRUE.equals(JsonTree.bool(parsed, KEY_REMEMBER));
                 }
             }
             catch (IOException _) {

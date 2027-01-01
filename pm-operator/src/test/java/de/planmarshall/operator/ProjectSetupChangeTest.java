@@ -189,6 +189,36 @@ class ProjectSetupChangeTest {
         assertTrue(text.contains("Left [2/10] Identity of " + OPEN), text);
     }
 
+    @ParameterizedTest
+    @CsvSource({"project.kit, kit, true", "project.kit, own, true", "project.models, own, true",
+                        "project.kit, identity, false", "project.unknown, identity, false"})
+    @DisplayName("a setup that stands at the kit opens there for the kit, and for no step that is another")
+    void kitIsAStepOfItsOwn(String state, String step, boolean opens) throws Exception {
+        var standing = new StateDialogue.Frame(state, "operator_wait", 4, 10, null, Map.of(),
+                            List.of(new StateDialogue.Link("set", "submit", true)));
+        var source = new StateDialogue.Source() {
+            @Override
+            public StateDialogue.Frame fetch() {
+                return standing;
+            }
+
+            @Override
+            public StateDialogue.Frame choose(String linkId) {
+                throw new AssertionError("nothing is sent");
+            }
+        };
+        var screen = new StringWriter();
+        var out = new PrintWriter(screen, true);
+        Function<String, ChoicePrompt> prompts = id -> new ChoicePrompt(new BufferedReader(new StringReader("")), out, "en", id);
+
+        var opened = new ProjectSetupChange(source, out, "en", new Style(false, false), READY, text -> text)
+                            .open(step, prompts, new StateDialogue(source, out, "en", prompts));
+
+        assertAll(
+                            () -> assertEquals(opens ? standing : null, opened.frame()),
+                            () -> assertEquals(opens, screen.toString().isEmpty(), screen.toString()));
+    }
+
     @Test
     @DisplayName("a link that opens another step than the named one is said, and the setup does not go on")
     void anotherStepThanTheNamedOneIsSaid() throws Exception {

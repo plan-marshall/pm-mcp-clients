@@ -445,11 +445,7 @@ public final class ChoicePrompt {
             if (isQuit(line) && keys.match(line) == null) {
                 throw left();
             }
-            if ("?".equals(line)) {
-                printExplanation();
-                continue;
-            }
-            if (explainedItem(line)) {
+            if (explainedState(line) || explainedItem(line)) {
                 continue;
             }
             var matched = keys.match(line);
@@ -1471,9 +1467,16 @@ public final class ChoicePrompt {
         out.flush();
     }
 
+    private boolean explainedState(String line) {
+        if (!"?".equals(line)) {
+            return false;
+        }
+        printExplanation();
+        return true;
+    }
+
     private boolean explained(String line) {
-        if ("?".equals(line)) {
-            printExplanation();
+        if (explainedState(line)) {
             return true;
         }
         if (line.startsWith("?") && line.length() > 1) {

@@ -18,6 +18,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.BiConsumer;
 import java.util.function.Predicate;
+import java.util.stream.IntStream;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.json.JsonTree;
@@ -45,6 +46,8 @@ final class RolesReview {
     private static final List<String> EFFORTS = List.of("", "low", "medium", "high");
     /** The client's own mark on a role whose departure the verb rejected; no runtime serves it. */
     private static final String PUT_BACK = "put_back_by_verb";
+    /** The client's own mark on a role the verb assigned, with the assignment; no runtime serves it. */
+    private static final String ASSIGNED = "assigned_by_verb";
 
     private final StateDialogue dialogue;
     private final StateDialogue.Frame frame;
@@ -60,20 +63,30 @@ final class RolesReview {
         this.recording = recording;
         this.roles = roles;
         roles.stream().filter(row -> row.containsKey(PUT_BACK)).forEach(row -> rejected.add(text(row, ROLE)));
+        for (var row : roles) {
+            var assigned = JsonTree.asObject(row.get(ASSIGNED));
+            if (assigned != null) {
+                changed.put(text(row, ROLE), assigned);
+            }
+        }
     }
 
     /**
      * @param frame a state
-     * @param role  whether a role is put back, so that its departure is no proposal any more
-     * @return the same state, which begins with those departures rejected
+     * @param decided  whether the verb decides a role itself, so that its departure is no proposal any more
+     * @param assigned the roles the verb gives another assignment
+     * @return the same state, which begins with those departures rejected and those roles changed
      */
-    static StateDialogue.Frame rejecting(StateDialogue.Frame frame, Predicate<String> role) {
+    static StateDialogue.Frame begun(StateDialogue.Frame frame, Predicate<String> decided,
+                        Map<String, Map<String, Object>> assigned) {
         var rows = rowsOf(frame, FACT_ROLES).stream().map(row -> {
-            if (!departs(row) || !role.test(text(row, ROLE))) {
-                return row;
-            }
+            var role = text(row, ROLE);
             var marked = new LinkedHashMap<>(row);
-            marked.put(PUT_BACK, true);
+            if (assigned.containsKey(role)) {
+                marked.put(ASSIGNED, assigned.get(role));
+            } else if (departs(row) && decided.test(role)) {
+                marked.put(PUT_BACK, true);
+            }
             return marked;
         }).toList();
         var facts = new LinkedHashMap<>(frame.facts());
@@ -241,6 +254,12 @@ final class RolesReview {
             rows.add(row(index));
         }
         return rows;
+    }
+
+    /** @return the rows of the roles that have another assignment already: what the verb gave is seen before it is recorded */
+    List<String> changedRows() {
+        return IntStream.range(0, roles.size()).filter(index -> changed.containsKey(text(roles.get(index), ROLE)))
+                            .mapToObj(this::row).toList();
     }
 
     private String row(int index) {

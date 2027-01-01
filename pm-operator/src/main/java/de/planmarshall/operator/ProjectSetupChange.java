@@ -58,8 +58,8 @@ final class ProjectSetupChange {
 
     /** The steps a link may open at: the architecture's run asks for the descriptions too. */
     private static final Map<String, Set<String>> STEPS_BY_LINK = Map.of(
-                        RENAME, Set.of(IDENTITY, "done"),
-                        OPERATOR_VALUES, Set.of("own"),
+                        RENAME, Set.of(IDENTITY),
+                        OPERATOR_VALUES, Set.of("own", "kit"),
                         TEAM_SETTINGS, Set.of("team"),
                         ARCHITECTURE, Set.of(ARCHITECTURE_STEP, "descriptions"),
                         FINALIZE, Set.of("landing"),

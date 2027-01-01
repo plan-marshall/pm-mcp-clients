@@ -18,7 +18,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
+import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.PrintWriter;
+import java.io.StringReader;
+import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -29,6 +33,8 @@ import java.util.stream.Stream;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.testsupport.RuntimeFixture;
 import de.planmarshall.operator.dialogue.AspectRunSource;
+import de.planmarshall.operator.dialogue.ChoicePrompt;
+import de.planmarshall.operator.dialogue.StateDialogue;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -37,6 +43,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -633,6 +640,59 @@ class AspectRunSourceTest {
                             () -> assertEquals(1, bodies.size(), bodies.toString()),
                             () -> assertEquals(List.of("yes"), source.unusedAnswers()),
                             () -> assertTrue(source.wasSetAside("yes"), "the state asked although --yes was given"));
+    }
+
+    /** An overview with a role that is assigned, one that departs, and one that has no model. */
+    private void serveAnOverviewWithAnOpenRole() throws IOException {
+        serveOwnState("""
+                            {"state":{"state_id":"roles.review","kind":"operator_wait"},
+                             "facts":{"set":"","reset":"","reset_all":"false","defaults":"false",
+                               "models":[{"harness_id":"claude","model_id":"opus-5.5"}],
+                               "roles":[{"role":"outline","harness_id":"claude","model_id":"sonnet-5.5","origin":"default"},
+                                 {"role":"review","harness_id":"claude","model_id":"sonnet-5.5","origin":"steward",
+                                  "departure":{"harness_id":"claude","model_id":"sonnet-5.5"}},
+                                 {"role":"screener","origin":"unmet"}]},
+                             "links":[{"id":"set","rel":"submit","preselected":true}]}
+                            """);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"outline", "review"})
+    @DisplayName("a role the verb assigns is sent with the answer, also where another role is still open")
+    void givenAssignmentIsSentWithTheAnswer(String role) throws Exception {
+        serveAnOverviewWithAnOpenRole();
+        var source = run(Map.of("set", role + "=claude:opus-5.5:high"), List.of(), false, false);
+        var screen = new StringWriter();
+        // The open role is chosen with its harness, its model and the harness's own effort; then Enter records.
+        var typed = new BufferedReader(new StringReader("e\n\n1\n1\n1\n\n"));
+        var out = new PrintWriter(screen, true);
+
+        new StateDialogue(source, out, "en", id -> new ChoicePrompt(typed, out, "en", id)).run();
+
+        var body = JsonTree.asObject(JsonTree.parse(bodies.get(1)));
+        assertAll(
+                            () -> assertTrue(String.valueOf(body.get("roles")).contains("role=" + role
+                                                + ", "), bodies + screen.toString()),
+                            () -> assertTrue(bodies.get(1).contains("\"role\":\"screener\""), bodies.get(1)),
+                            () -> assertTrue(screen.toString().contains(role + " · claude · opus-5.5 · high"), screen.toString()),
+                            () -> assertTrue(bodies.get(1).contains("\"effort\":\"high\""), bodies.get(1)),
+                            () -> assertTrue(bodies.get(1).contains("\"decision\":\"" + ("review".equals(role) ? "reject"
+                                                : "accept") + "\""), bodies.get(1)),
+                            () -> assertEquals(List.of(), source.unusedAnswers()));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"reset, outline, true", "reset, review, false", "reset_all, true, true", "defaults, true, true"})
+    @DisplayName("what the answer of the overview cannot carry is set aside and not lost")
+    void putBackThatIsNotCarriedIsSetAside(String field, String value, boolean setAside) throws Exception {
+        serveAnOverviewWithAnOpenRole();
+        var source = run(Map.of(field, value), List.of(), false, false);
+
+        source.fetch();
+
+        assertAll(
+                            () -> assertEquals(setAside ? List.of(field) : List.of(), source.unusedAnswers()),
+                            () -> assertEquals(setAside, source.wasSetAside(field)));
     }
 
     @Test

@@ -68,8 +68,7 @@ public class RecordedChoices {
 
     private static void addNamed(List<Choice> choices, String locale, String field, @Nullable Object value,
                         List<Map<String, Object>> rows) {
-        var ids = value instanceof List<?> list ? list.stream().map(String::valueOf).toList()
-                            : value instanceof String text && !text.isBlank() ? List.of(text.split(",")) : List.<String>of();
+        var ids = idsOf(value);
         if (!ids.isEmpty()) {
             choices.add(new Choice(MessageCatalogue.format(locale, "onboard.field." + field, Map.of()), ids.stream()
                                 .map(id -> rows.stream().filter(row -> id.equals(row.get("provider")))
@@ -77,6 +76,13 @@ public class RecordedChoices {
                                                     .findFirst().orElse(id))
                                 .map(TerminalSanitizer::sanitizeLine).collect(Collectors.joining(", "))));
         }
+    }
+
+    private static List<String> idsOf(@Nullable Object value) {
+        if (value instanceof List<?> list) {
+            return list.stream().map(String::valueOf).toList();
+        }
+        return value instanceof String text && !text.isBlank() ? List.of(text.split(",")) : List.of();
     }
 
     private static void addRole(List<Choice> choices, String locale, Map<String, Object> facts, Map<String, Object> answer,

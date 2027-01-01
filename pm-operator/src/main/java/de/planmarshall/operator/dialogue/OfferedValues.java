@@ -11,10 +11,12 @@ package de.planmarshall.operator.dialogue;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Predicate;
 import java.util.regex.Pattern;
@@ -37,6 +39,7 @@ class OfferedValues {
     static final String SET = "set";
 
     private static final String HARNESS_ID = "harness_id";
+    private static final String MODEL_ID = "model_id";
     private static final String HARNESSES = "harnesses";
     private static final String MODELS = "models";
     private static final String ROLES = "roles";
@@ -111,16 +114,51 @@ class OfferedValues {
         };
     }
 
+    /**
+     * @param frame the overview of the roles
+     * @param facts the facts of a verb, none of them refused
+     * @return what the verb assigns each role it names: the harness, the model and the effort
+     */
+    static Map<String, Map<String, Object>> assignments(StateDialogue.Frame frame, Map<String, String> facts) {
+        var assignments = new LinkedHashMap<String, Map<String, Object>>();
+        parts(facts.getOrDefault(SET, "")).map(part -> part.split("=", 2)).filter(part -> part.length == 2)
+                            .forEach(part -> offeredModel(frame, part[1]).ifPresent(model -> {
+                                var effort = part[1].substring(model.length());
+                                rows(frame, MODELS).stream().filter(row -> model.equals(modelName(row))).findFirst()
+                                                    .ifPresent(row -> assignments.put(part[0], Map.of(
+                                                                        HARNESS_ID, String.valueOf(row.get(HARNESS_ID)),
+                                                                        MODEL_ID, String.valueOf(row.get(MODEL_ID)),
+                                                                        "effort", effort.isEmpty() ? "" : effort.substring(1))));
+                            }));
+        return assignments;
+    }
+
+    /**
+     * @param frame the overview of the roles
+     * @param facts the facts of a verb
+     * @param field one of them
+     * @return whether the answer of the overview says all of it: an assignment as a changed role, and a role
+     *         that is put back by rejecting its departure, which one without a departure does not have
+     */
+    static boolean carriesRoles(StateDialogue.Frame frame, Map<String, String> facts, String field) {
+        var departing = ids(frame, ROLES, ROLE, row -> row.get("departure") instanceof Map<?, ?>);
+        return SET.equals(field) || (RESET.equals(field) ? departing.contains(facts.get(RESET))
+                            : departing.containsAll(ids(frame, ROLES, ROLE, _ -> true)));
+    }
+
+    /** A model's id may hold a colon of its own, so the longest model that is offered is looked for. */
+    private static Optional<String> offeredModel(StateDialogue.Frame frame, String assigned) {
+        return models(frame).stream().filter(model -> assigned.equals(model) || assigned.startsWith(model + ":"))
+                            .max(Comparator.comparingInt(String::length));
+    }
+
     private static @Nullable Refused refusedAssignment(StateDialogue.Frame frame, String assignment) {
         var role = assignment.split("=", 2);
         var roles = ids(frame, ROLES, ROLE, _ -> true);
         if (role.length < 2 || !roles.contains(role[0])) {
             return new Refused(SET, role[0], roles);
         }
-        // A model's id may hold a colon of its own, so the longest model that is offered is looked for.
-        var offered = models(frame).stream()
-                            .filter(model -> role[1].equals(model) || role[1].startsWith(model + ":"))
-                            .max(Comparator.comparingInt(String::length));
+        var offered = offeredModel(frame, role[1]);
         if (offered.isEmpty()) {
             return new Refused(SET, role[1], models(frame));
         }
@@ -171,7 +209,11 @@ class OfferedValues {
     }
 
     private static List<String> models(StateDialogue.Frame frame) {
-        return rows(frame, MODELS).stream().map(row -> row.get(HARNESS_ID) + ":" + row.get("model_id")).toList();
+        return rows(frame, MODELS).stream().map(OfferedValues::modelName).toList();
+    }
+
+    private static String modelName(Map<String, Object> row) {
+        return row.get(HARNESS_ID) + ":" + row.get(MODEL_ID);
     }
 
     private static List<String> enrolled(StateDialogue.Frame frame) {

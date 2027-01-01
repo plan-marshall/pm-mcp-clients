@@ -24,6 +24,7 @@ import lombok.experimental.UtilityClass;
 @UtilityClass
 class ProjectSetupStates {
 
+    private static final String METHOD = "method";
     private static final String COMPLETED = "project.completed";
     private static final String OWN = "project.operator";
     private static final String TEAM = "setup.project-settings";
@@ -79,15 +80,15 @@ class ProjectSetupStates {
         var links = new LinkedHashMap<String, Object>();
         for (var link : LINKS_BY_STATE.getOrDefault(state, List.of())) {
             links.put(link, "rename".equals(link)
-                    ? Map.of("href", href, "method", "POST", "params", Map.of("name", "text"))
-                    : Map.of("href", href, "method", "POST"));
+                    ? Map.of("href", href, METHOD, "POST", "params", Map.of("name", "text"))
+                    : Map.of("href", href, METHOD, "POST"));
         }
         return links;
     }
 
     static Map<String, Object> facts(String state) {
         return switch (state) {
-            case OWN -> Map.of("method", "method.test-first", "asking", "ask.key-points");
+            case OWN -> Map.of(METHOD, "method.test-first", "asking", "ask.key-points");
             case FINALIZE -> Map.of("landing", "landing.pull-request");
             case QUALIFY -> Map.of("kind", "model_cost", "runs", "one task per role on its assigned model",
                     "tokens", "about 40 k tokens");

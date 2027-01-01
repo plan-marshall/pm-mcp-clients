@@ -135,7 +135,12 @@ public final class StateDialogue {
     private static final String LINKS = "links";
     private static final String STEP_KEY_PREFIX = "onboard.step.";
     private static final String STEP_OWN = "own";
+    private static final String STEP_KIT = "kit";
     private static final String STEP_ENROLMENT = "enrolment";
+    private static final String STEP_ARCHITECTURE = "architecture";
+    private static final String STEP_LANDING = "landing";
+    private static final String STEP_DESCRIPTIONS = "descriptions";
+    private static final String STEP_COMMIT = "commit";
     private static final String OPERATOR = "operator";
     private static final String STEP_ROLES = "roles";
     private static final String STEP_PROVIDERS = "providers";
@@ -1074,6 +1079,8 @@ public final class StateDialogue {
      * no harness or no model, nothing accepts the assignment.
      */
     private Chosen askRoles(ChoicePrompt prompt, Frame frame, RolesReview review) {
+        review.changedRows().forEach(row -> out.println("  " + row));
+        out.flush();
         while (true) {
             var typed = prompt.askKeys(rolesKeys(frame, review), review.need(label(frame, review.recording().id())));
             if (PromptKeys.BY_ENTER.equals(typed)) {
@@ -1247,8 +1254,10 @@ public final class StateDialogue {
     /** The name of the run a state without a step belongs to: a title can be a question or a sentence. */
     private String runName(Frame frame) {
         var settings = source.laterRun() || frame.stateId().startsWith("settings.");
-        return MessageCatalogue.format(locale, settings ? "operator.dialogue.label.machine_settings"
-                            : projectName(frame) == null ? "operator.dialogue.label.machine_setup"
+        if (settings) {
+            return MessageCatalogue.format(locale, "operator.dialogue.label.machine_settings", Map.of());
+        }
+        return MessageCatalogue.format(locale, projectName(frame) == null ? "operator.dialogue.label.machine_setup"
                             : "operator.dialogue.label.project_setup", Map.of());
     }
 
@@ -3141,30 +3150,33 @@ public final class StateDialogue {
         steps.put(STEP_ENROLMENT, STEP_ENROLMENT);
         steps.put(OPERATOR, STEP_OWN);
         steps.put(STEP_OWN, STEP_OWN);
+        steps.put("models", STEP_OWN);
+        steps.put(STEP_KIT, STEP_KIT);
+        steps.put("kit-intake", STEP_KIT);
         steps.put("identity", "identity");
         steps.put("team", "team");
-        steps.put("architecture", "architecture");
-        steps.put("landing", "landing");
+        steps.put(STEP_ARCHITECTURE, STEP_ARCHITECTURE);
+        steps.put(STEP_LANDING, STEP_LANDING);
         steps.put(STEP_ROLES, STEP_ROLES);
-        steps.put("descriptions", "descriptions");
-        steps.put("commit", "commit");
+        steps.put(STEP_DESCRIPTIONS, STEP_DESCRIPTIONS);
+        steps.put(STEP_COMMIT, STEP_COMMIT);
         for (var state : List.of("project-settings", "route-setup-run", "seed-build-map")) {
             steps.put(SETUP_PREFIX + state, "team");
         }
         for (var state : List.of("detect-domains", "discover-modules")) {
-            steps.put(SETUP_PREFIX + state, "architecture");
+            steps.put(SETUP_PREFIX + state, STEP_ARCHITECTURE);
         }
         for (var state : List.of("select-providers", "configure-finalize", "probe-merge-queue")) {
-            steps.put(SETUP_PREFIX + state, "landing");
+            steps.put(SETUP_PREFIX + state, STEP_LANDING);
         }
         for (var state : List.of("probe-qualification", "qualify-consent", "qualify-roles")) {
             steps.put(SETUP_PREFIX + state, STEP_ROLES);
         }
         for (var state : List.of("probe-enrichment", "enrich-consent", "enrich-architecture")) {
-            steps.put(SETUP_PREFIX + state, "descriptions");
+            steps.put(SETUP_PREFIX + state, STEP_DESCRIPTIONS);
         }
         for (var state : List.of("commit-changes", "land-changes")) {
-            steps.put(SETUP_PREFIX + state, "commit");
+            steps.put(SETUP_PREFIX + state, STEP_COMMIT);
         }
         return Collections.unmodifiableMap(steps);
     }

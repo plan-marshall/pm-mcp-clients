@@ -370,8 +370,8 @@ public final class AspectRunSource implements StateDialogue.Source {
     /**
      * @param current the state the operator answers
      * @param refused whether an answer of the verb was refused at it
-     * @return the state as it is shown: with the other values of the verb, and without the departures of the
-     *         roles the verb puts back
+     * @return the state as it is shown: with the other values of the verb, with the roles it assigns, and
+     *         without the departures of the roles it puts back
      */
     private StateDialogue.Frame asked(StateDialogue.Frame current, boolean refused) {
         if (!isOwnState(current)) {
@@ -387,8 +387,12 @@ public final class AspectRunSource implements StateDialogue.Source {
             return withGivenValues(current);
         }
         if (!ownStateAnswered && leavesRolesOpen(current)) {
-            markAnsweredFacts(current);
-            return RolesReview.rejecting(current, role -> OfferedValues.decides(facts, role));
+            // From here on the operator decides: the verb's answers are a part of the overview, or set aside.
+            ownStateAnswered = true;
+            facts.keySet().stream().filter(current.facts()::containsKey).forEach(field ->
+                                (OfferedValues.carriesRoles(current, facts, field) ? usedAnswers : setAside).add(field));
+            return RolesReview.begun(current, role -> OfferedValues.decides(facts, role),
+                                OfferedValues.assignments(current, facts));
         }
         return current;
     }
