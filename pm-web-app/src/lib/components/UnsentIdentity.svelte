@@ -16,12 +16,14 @@
 
   /**
    * The identity a person typed at ② while another client recorded one and moved the run on
-   * (project-onboarding.adoc): each field that differs with what was recorded, to take over or to
+   * or that ended under the page (project-onboarding.adoc): each field that differs with what was recorded, to take over or to
    * drop, so the words are never only the reason of a question.
    */
   interface Props {
     /** The fields that differ from what was recorded. */
     fields: readonly UnsentField[];
+    /** Whether another client recorded an identity first, which the card then says. */
+    isOvertaken: boolean;
     /** Whether the way back to ② runs. */
     taking: boolean;
     /** Whether the acts wait for another act of the page. */
@@ -32,7 +34,7 @@
     ondrop: () => void;
   }
 
-  let { fields, taking, disabled, ontake, ondrop }: Props = $props();
+  let { fields, isOvertaken, taking, disabled, ontake, ondrop }: Props = $props();
 </script>
 
 <section
@@ -41,7 +43,9 @@
   data-testid="project-identity-unsent"
 >
   <h3 class="unsent-identity__title" id="unsent-identity">{$t('project.identity.unsent.title')}</h3>
-  <p class="unsent-identity__line" role="status">{$t('project.identity.unsent.line')}</p>
+  {#if isOvertaken}
+    <p class="unsent-identity__line" role="status">{$t('project.identity.unsent.line')}</p>
+  {/if}
   <ul class="unsent-identity__fields">
     {#each fields as field (field.label)}
       <li data-testid="project-identity-unsent-row">

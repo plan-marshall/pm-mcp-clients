@@ -1043,6 +1043,65 @@ describe('ProjectOnboardingView component', () => {
         expect(screen.queryByTestId('project-identity-unsent')).toBeNull();
       });
 
+      /** Types another name at ② of the followed run. */
+      async function typeName(): Promise<void> {
+        serveRunAt(2, { id: 'cui-parent', name: 'cui-parent', links: SET_LINK });
+        render(ProjectOnboardingView, { onboardingId: 'ent-cui' });
+        await fireEvent.input(await screen.findByTestId('project-identity-name'), {
+          target: { value: 'CUI Parent' },
+        });
+        await waitFor(() => expect(leavingAsks()).toBe(true));
+      }
+
+      it('keeps a typed identity when the run ended under the page: it is shown there, and dropped', async () => {
+        const moved = followedRun();
+        await typeName();
+
+        vi.spyOn(apiClient, 'getProjectExplorer').mockResolvedValue(EMPTY_EXPLORER);
+        moved();
+
+        const gone = await screen.findByTestId('project-onboarding-gone');
+        const unsent = within(gone).getByTestId('project-identity-unsent');
+        expect(unsent).toHaveTextContent('Yours: CUI Parent');
+        expect(unsent).not.toHaveTextContent('Recorded');
+        expect(unsent).not.toHaveTextContent('Another client');
+        expect(within(unsent).queryByTestId('project-identity-unsent-take')).toBeNull();
+        expect(leavingAsks()).toBe(true);
+
+        await fireEvent.click(within(unsent).getByTestId('project-identity-unsent-drop'));
+
+        await waitFor(() => expect(leavingAsks()).toBe(false));
+        expect(screen.queryByTestId('project-identity-unsent')).toBeNull();
+      });
+
+      it('keeps a typed identity when the run was enrolled under the page, beside the recorded one', async () => {
+        const moved = followedRun();
+        await typeName();
+
+        vi.spyOn(apiClient, 'getProjectExplorer').mockResolvedValue({
+          ...EMPTY_EXPLORER,
+          all_projects: [{ project_id: 'ent-cui' }],
+        } as never);
+        vi.spyOn(apiClient, 'getProjectOnboarding').mockResolvedValue({
+          ...RUN,
+          project_id: 'ent-cui',
+          onboarding_id: 'ent-cui',
+          checkout_path: BEING_ADDED.being_added[0]!.checkout_path,
+          name: 'The parent POM',
+          step: 4,
+          state: 'project.team',
+          links: {},
+        });
+        moved();
+        await atStep(4);
+
+        const unsent = screen.getByTestId('project-identity-unsent');
+        expect(unsent).toHaveTextContent('Recorded: The parent POM');
+        expect(unsent).toHaveTextContent('Yours: CUI Parent');
+        expect(within(unsent).queryByTestId('project-identity-unsent-take')).toBeNull();
+        expect(leavingAsks()).toBe(true);
+      });
+
       it('goes back to ② with the typed name and mark, which are sent from there', async () => {
         const moved = followedRun();
         serveRunAt(2, { id: 'cui-parent', name: 'cui-parent', links: SET_LINK });

@@ -1862,10 +1862,10 @@
    * is committed until the person agrees to what is shown now. A read that answered while the
    * check was under way keeps the page; the agreement then stands where the checked plans are
    * those of the click and those on the page.
+   *
+   * @param agreedTo the draft as it stood at the click
    */
-  async function commitDecomposition(): Promise<void> {
-    const agreedTo = decomposition;
-    if (agreedTo === null) return;
+  async function commitDecomposition(agreedTo: EpicDecomposition): Promise<void> {
     // The acts are held for the entry shown now, and freed only while it is still shown.
     const running = beginAct();
     decompositionError = '';

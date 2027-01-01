@@ -53,6 +53,20 @@ final class RecordedChoices {
      */
     private record AllowedModel(String harness, String id, String source) {
 
+        static @Nullable AllowedModel of(Map<String, Object> row) {
+            var harness = JsonTree.string(row, MEMBER_HARNESS);
+            var model = JsonTree.string(row, MEMBER_MODEL);
+            return harness == null || model == null ? null
+                    : new AllowedModel(harness, model,
+                    Objects.requireNonNullElse(JsonTree.string(row, MEMBER_SOURCE), "probe"));
+        }
+
+        static @Nullable AllowedModel ofWord(String word) {
+            var divider = word.indexOf(':');
+            return divider <= 0 ? null
+                    : new AllowedModel(word.substring(0, divider), word.substring(divider + 1), "operator");
+        }
+
         boolean names(Map<String, Object> row) {
             return harness.equals(row.get(MEMBER_HARNESS)) && id.equals(row.get(MEMBER_MODEL));
         }
@@ -81,6 +95,12 @@ final class RecordedChoices {
             return harness == null || model == null ? null
                     : new Assignment(harness, model, JsonTree.string(row, MEMBER_EFFORT));
         }
+
+        /** An assignment that names no effort leaves the one the role has. */
+        boolean matches(@Nullable Assignment other) {
+            return other != null && harness.equals(other.harness) && model.equals(other.model)
+                    && (effort == null || effort.equals(other.effort));
+        }
     }
 
     /** The allowed models, or {@code null} until a later run recorded them. */
@@ -100,24 +120,8 @@ final class RecordedChoices {
      */
     synchronized void recordModels(Map<String, Object> body) {
         var named = new ArrayList<AllowedModel>();
-        var rows = JsonTree.asArray(body.get(FACT_MODELS));
-        if (rows != null) {
-            for (var item : rows) {
-                var row = JsonTree.asObject(item);
-                var harness = row == null ? null : JsonTree.string(row, MEMBER_HARNESS);
-                var id = row == null ? null : JsonTree.string(row, MEMBER_MODEL);
-                if (harness != null && id != null) {
-                    named.add(new AllowedModel(harness, id,
-                            Objects.requireNonNullElse(JsonTree.string(row, MEMBER_SOURCE), "probe")));
-                }
-            }
-        }
-        for (var word : words(body, FACT_ALLOW)) {
-            var divider = word.indexOf(':');
-            if (divider > 0) {
-                named.add(new AllowedModel(word.substring(0, divider), word.substring(divider + 1), "operator"));
-            }
-        }
+        rowsOf(body, FACT_MODELS).stream().map(AllowedModel::of).filter(Objects::nonNull).forEach(named::add);
+        words(body, FACT_ALLOW).stream().map(AllowedModel::ofWord).filter(Objects::nonNull).forEach(named::add);
         if (!named.isEmpty()) {
             models = List.copyOf(named);
         }
@@ -135,24 +139,26 @@ final class RecordedChoices {
             roles.clear();
         }
         words(body, "reset").forEach(roles::remove);
-        for (var departure : rowsOf(body, "departures")) {
-            var decided = "accept".equals(departure.get("decision")) ? "departure" : MEMBER_DEFAULT;
-            for (var row : facts == null ? List.<Map<String, Object>>of() : rowsOf(facts, FACT_ROLES)) {
-                if (Objects.equals(row.get(MEMBER_ROLE), departure.get(MEMBER_ROLE))) {
-                    assign(JsonTree.string(row, MEMBER_ROLE), Assignment.of(JsonTree.asObject(row.get(decided))));
-                }
-            }
-        }
-        for (var row : rowsOf(body, FACT_ROLES)) {
-            assign(JsonTree.string(row, MEMBER_ROLE), Assignment.of(row));
-        }
-        for (var word : words(body, "set")) {
-            var divider = word.indexOf('=');
-            var parts = word.substring(divider + 1).split(":", 3);
-            if (divider > 0 && parts.length > 1) {
-                assign(word.substring(0, divider),
-                        new Assignment(parts[0], parts[1], parts.length > 2 ? parts[2] : null));
-            }
+        var rows = facts == null ? List.<Map<String, Object>>of() : rowsOf(facts, FACT_ROLES);
+        rowsOf(body, "departures").forEach(departure -> decide(departure, rows));
+        rowsOf(body, FACT_ROLES).forEach(row -> assign(JsonTree.string(row, MEMBER_ROLE), Assignment.of(row)));
+        words(body, "set").forEach(this::assignWord);
+    }
+
+    private void decide(Map<String, Object> departure, List<Map<String, Object>> rows) {
+        var decided = "accept".equals(departure.get("decision")) ? "departure" : MEMBER_DEFAULT;
+        rows.stream()
+                .filter(row -> Objects.equals(row.get(MEMBER_ROLE), departure.get(MEMBER_ROLE)))
+                .forEach(row -> assign(JsonTree.string(row, MEMBER_ROLE),
+                        Assignment.of(JsonTree.asObject(row.get(decided)))));
+    }
+
+    private void assignWord(String word) {
+        var divider = word.indexOf('=');
+        var parts = word.substring(divider + 1).split(":", 3);
+        if (divider > 0 && parts.length > 1) {
+            assign(word.substring(0, divider),
+                    new Assignment(parts[0], parts[1], parts.length > 2 ? parts[2] : null));
         }
     }
 
@@ -163,7 +169,18 @@ final class RecordedChoices {
     }
 
     /**
-     * Proposes the recorded models: they are the rows of the choice, each with its source.
+     * @param declared the number the scenario's own rows stand for
+     * @return the number of models plans may use: of the recorded ones, else the declared
+     */
+    synchronized String countModels(String declared) {
+        var recorded = models;
+        return recorded == null ? declared : String.valueOf(recorded.size());
+    }
+
+    /**
+     * Proposes the recorded models: every offered row says by its {@code recommended} whether it is
+     * preselected, which the recorded ones are and the others are not, and a recorded model the
+     * state does not offer is a row of its own.
      *
      * @param facts the facts of the later run's state, completed in place
      */
@@ -173,11 +190,21 @@ final class RecordedChoices {
             return;
         }
         var offered = rowsOf(facts, FACT_MODELS);
-        facts.put(FACT_MODELS, recorded.stream()
-                .map(model -> offered.stream().filter(model::names).findFirst().orElseGet(model::toRow))
-                .toList());
+        var rows = new ArrayList<Map<String, Object>>();
+        for (var row : offered) {
+            rows.add(preselected(row, recorded.stream().anyMatch(model -> model.names(row))));
+        }
+        recorded.stream().filter(model -> offered.stream().noneMatch(model::names))
+                .forEach(model -> rows.add(preselected(model.toRow(), true)));
+        facts.put(FACT_MODELS, rows);
         facts.put(FACT_ALLOW, recorded.stream().map(model -> model.harness() + ":" + model.id())
                 .collect(Collectors.joining(",")));
+    }
+
+    private static Map<String, Object> preselected(Map<String, Object> row, boolean allowed) {
+        var proposed = new LinkedHashMap<>(row);
+        proposed.put("recommended", allowed);
+        return proposed;
     }
 
     /**
@@ -193,7 +220,7 @@ final class RecordedChoices {
     private Map<String, Object> withRecorded(Map<String, Object> row) {
         var recorded = roles.get(String.valueOf(row.get(MEMBER_ROLE)));
         var declared = Assignment.of(row);
-        if (recorded == null || recorded.equals(declared)) {
+        if (recorded == null || recorded.matches(declared)) {
             return row;
         }
         var proposed = new LinkedHashMap<>(row);
@@ -201,7 +228,9 @@ final class RecordedChoices {
             var standard = new LinkedHashMap<String, Object>();
             standard.put(MEMBER_HARNESS, declared.harness());
             standard.put(MEMBER_MODEL, declared.model());
-            standard.put(MEMBER_EFFORT, declared.effort());
+            if (declared.effort() != null) {
+                standard.put(MEMBER_EFFORT, declared.effort());
+            }
             proposed.putIfAbsent(MEMBER_DEFAULT, standard);
         }
         proposed.put(MEMBER_HARNESS, recorded.harness());

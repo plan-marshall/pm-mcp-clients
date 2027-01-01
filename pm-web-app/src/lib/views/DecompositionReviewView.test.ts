@@ -735,6 +735,29 @@ describe('the decomposition review', () => {
       await vi.waitFor(() => expect(onAgree).toHaveBeenCalledOnce());
     });
 
+    it('agrees to the draft of the press, not to one that came while it asked', async () => {
+      const onAgree = vi.fn();
+      const pressedOn = cut({ findings: [] });
+      const view = render(DecompositionReviewView, {
+        props: { decomposition: pressedOn, onAgree },
+      });
+      await fireEvent.click(screen.getByTestId('plan-edit-relay-auth-v2'));
+      await fireEvent.input(
+        within(screen.getByTestId('decomposition-instruction')).getByRole('textbox'),
+        { target: { value: 'split the token work' } },
+      );
+      await fireEvent.click(screen.getByTestId('agree-commit'));
+      await screen.findByTestId('unsaved-changes-dialog');
+
+      const later = cut({ findings: [] });
+      later.workstreams[0]!.staged_plans[0]!.title = 'Another plan';
+      await view.rerender({ decomposition: later });
+      await fireEvent.click(screen.getByTestId('confirm-dialog-confirm'));
+
+      await vi.waitFor(() => expect(onAgree).toHaveBeenCalledOnce());
+      expect(onAgree).toHaveBeenCalledWith(pressedOn);
+    });
+
     it('says that words wait, and asks before Agree drops them', async () => {
       const { act, take } = heldInstruct();
       const onAgree = vi.fn();
@@ -805,7 +828,10 @@ describe('the decomposition review', () => {
       readBack: {
         planId: 'relay-auth-v2',
         before: cut().workstreams[1]!.staged_plans[0]!,
-        after: { ...cut().workstreams[1]!.staged_plans[0]!, objective: 'the exchange belongs into pm-relay' },
+        after: {
+          ...cut().workstreams[1]!.staged_plans[0]!,
+          objective: 'the exchange belongs into pm-relay',
+        },
       },
       onInstructAgain,
     });

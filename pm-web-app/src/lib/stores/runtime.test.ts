@@ -2775,7 +2775,7 @@ describe('the onboarding step of a state', () => {
       { aspect: 'roles', value: 'deciding' },
     ];
 
-    // The count says four steps; the run left the harnesses open and works on the roles.
+    // The count stands at the fifth step; the run left the harnesses open and works on the roles.
     expect(completedStepNumbers(5, { state: 'auto.scan', results })).toEqual([1, 4]);
     // A run that counts nothing keeps what its lines recorded.
     expect(completedStepNumbers(0, { state: 'auto.scan', results })).toEqual([1, 4]);

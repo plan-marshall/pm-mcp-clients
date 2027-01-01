@@ -6571,46 +6571,61 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 return true;
             }
             if (LINK_SET.equals(act) || LINK_ENROL.equals(act)) {
-                var checkoutName = being.checkoutPath().contains("/")
-                        ? being.checkoutPath().substring(being.checkoutPath().lastIndexOf('/') + 1)
-                        : being.checkoutPath();
-                // A checkout named like an enrolled project is not a new project: the act is refused
-                // before a mark is taken, so the enrolled project keeps its own.
-                if (enrolledProjects.stream().anyMatch(candidate -> candidate.projectId().equals(checkoutName))) {
-                    response.json(409, Map.of(KEY_ERROR, ApiErrorCode.ENROLMENT_ROOT_CONFLICT.wire(),
-                            KEY_MESSAGE, checkoutName + " is enrolled already",
-                            KEY_PROJECT_ID, checkoutName));
-                    return true;
-                }
-                // A refused mark leaves the onboarding where it was, so the step can be sent again.
-                if (request.body().length > 0 && !takeProjectMark(response, checkoutName,
-                        readBodyObject(request).get(IdentityMark.MEMBER))) {
-                    return true;
-                }
-                var enrolled = new EnrolledProject(
-                        checkoutName,
-                        being.checkoutPath(),
-                        null,
-                        ProjectReadiness.READY,
-                        null,
-                        0,
-                        0,
-                        0,
-                        Instant.now(),
-                        false,
-                        false,
-                        null);
-                beingAddedProjects.remove(being);
-                enrolledProjects.add(enrolled);
-                broadcastProjectChanged(enrolled.projectId());
-                // The completed run names the project it enrolled, so a client can lead to it.
-                var completedRun = projectOnboardingEntryState(entryId, true);
-                completedRun.put(KEY_PROJECT_ID, enrolled.projectId());
-                response.json(200, completedRun);
+                enrolBeingAdded(request, response, being, entryId);
                 return true;
             }
         }
         return false;
+    }
+
+    /**
+     * Enrols the project of a being-added run and answers with its completed run; a checkout that is
+     * enrolled already or a mark in use is refused and leaves the run where it was.
+     *
+     * @param request  the request
+     * @param response the response to write
+     * @param being    the run before its enrolment
+     * @param entryId  the entry the request addresses
+     * @throws IOException on write failure
+     */
+    private void enrolBeingAdded(MockHttpRequest request, MockHttpResponse response, BeingAddedProject being,
+            String entryId) throws IOException {
+        var checkoutName = being.checkoutPath().contains("/")
+                ? being.checkoutPath().substring(being.checkoutPath().lastIndexOf('/') + 1)
+                : being.checkoutPath();
+        // A checkout named like an enrolled project is not a new project: the act is refused
+        // before a mark is taken, so the enrolled project keeps its own.
+        if (enrolledProjects.stream().anyMatch(candidate -> candidate.projectId().equals(checkoutName))) {
+            response.json(409, Map.of(KEY_ERROR, ApiErrorCode.ENROLMENT_ROOT_CONFLICT.wire(),
+                    KEY_MESSAGE, checkoutName + " is enrolled already",
+                    KEY_PROJECT_ID, checkoutName));
+            return;
+        }
+        // A refused mark leaves the onboarding where it was, so the step can be sent again.
+        if (request.body().length > 0 && !takeProjectMark(response, checkoutName,
+                readBodyObject(request).get(IdentityMark.MEMBER))) {
+            return;
+        }
+        var enrolled = new EnrolledProject(
+                checkoutName,
+                being.checkoutPath(),
+                null,
+                ProjectReadiness.READY,
+                null,
+                0,
+                0,
+                0,
+                Instant.now(),
+                false,
+                false,
+                null);
+        beingAddedProjects.remove(being);
+        enrolledProjects.add(enrolled);
+        broadcastProjectChanged(enrolled.projectId());
+        // The completed run names the project it enrolled, so a client can lead to it.
+        var completedRun = projectOnboardingEntryState(entryId, true);
+        completedRun.put(KEY_PROJECT_ID, enrolled.projectId());
+        response.json(200, completedRun);
     }
 
     /**
@@ -12897,7 +12912,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             if (!machineHarnesses.isEmpty()) {
                 values.put("harness.enrolled", String.join(", ", machineHarnesses));
             }
-            values.put("models.allowed", "4");
+            values.put("models.allowed", recordedChoices.countModels("4"));
             values.put("roles.assigned", "31");
             values.put("credentials.store", machineCredentialStore);
             values.put("providers.enabled", machineProviders.stream()

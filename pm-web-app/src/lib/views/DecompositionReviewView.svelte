@@ -33,7 +33,8 @@
   export let onDiscard: () => void = () => {};
   /** Sends the instruction of a new draft; it answers as `onInstruct` does. */
   export let onDraftAgain: (instruction: string) => Answer = () => true;
-  export let onAgree: () => void = () => {};
+  /** Agrees to the draft as it stood at the press, which a question may have outlasted. */
+  export let onAgree: (agreedTo: EpicDecomposition) => void = () => {};
   export let onChat: () => void = () => {};
   /** The replies that arrived while the draft's chat was hidden, counted on its act. */
   export let chatCount = 0;
@@ -111,9 +112,7 @@
    * @returns the words heard for that form, taken from the waiting list
    */
   function takePending(kind: FormKind, planId: string | null): string {
-    const index = pendingWords.findIndex(
-      (one) => one.kind === kind && one.planId === planId,
-    );
+    const index = pendingWords.findIndex((one) => one.kind === kind && one.planId === planId);
     if (index < 0) return '';
     const found = pendingWords[index];
     pendingWords = [...pendingWords.slice(0, index), ...pendingWords.slice(index + 1)];
@@ -140,10 +139,11 @@
    * about first, as closing their form does.
    */
   async function agree(): Promise<void> {
+    const agreedTo = decomposition;
     if (formTyped && !((await formGuard?.canLeave('step')) ?? true)) return;
-    // The question can outlast the draft it was asked over.
-    if (held || failures.length > 0) return;
-    onAgree();
+    // The question can outlast the draft it was asked over: the agreement is to the draft pressed on.
+    if (agreedTo === null || held || failures.length > 0) return;
+    onAgree(agreedTo);
   }
 
   /**
@@ -344,11 +344,7 @@
   </h2>
 
   {#if pendingWords.length > goneWords.length}
-    <p
-      class="decomposition-review__notice"
-      role="status"
-      data-testid="decomposition-words-waiting"
-    >
+    <p class="decomposition-review__notice" role="status" data-testid="decomposition-words-waiting">
       {$t('decomposition.words_waiting')}
     </p>
   {/if}

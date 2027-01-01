@@ -236,10 +236,16 @@
    * was not typed is always the run's, also when another client changes it under the open page.
    */
   let identityDraft = $state.raw<Partial<IdentityDraft> | null>(null);
-  /** The run the draft was typed for. */
-  let identityKey = $state('');
+  /** The run that was read last: a failed read or a run that is gone leaves it as it was. */
+  let lastRun = $state.raw<ProjectOnboardingState | null>(null);
+  /** Whether that run was complete. */
+  let wasComplete = false;
+  /** The project the mark was read for. */
+  let markProject: string | null = null;
+  /** Whether the identity on screen is being recorded by this page. */
+  let recordingIdentity = $state(false);
   /** Whether the run waited at the identity step when its mark was read last. */
-  let wasAtIdentity = $state(false);
+  let wasAtIdentity = false;
   /**
    * The mark the person changed, kept beside its fields: they leave the page when another client
    * moves the run on, and open on it again when the run comes back.
@@ -349,28 +355,47 @@
       : [],
   );
 
-  // Another run starts without what was typed for the one before. A run that reaches the identity
-  // step under the open page has its mark read then.
-  $effect(() => {
-    const shown = `${run?.onboarding_id ?? ''}|${run?.checkout_path ?? ''}`;
-    // An in-progress step is not part of the key: another client advancing the run keeps the
-    // operator's unsaved identity draft and its guard instead of discarding them silently. A
-    // completed run proposes the recorded identity, never a draft left on the way there.
-    const key = `${activeProjectId ?? ''}|${shown}|${isComplete ? 'complete' : ''}`;
-    const atIdentity = currentStep === 2;
-    if (key === identityKey) {
-      if (atIdentity === wasAtIdentity) return;
-      wasAtIdentity = atIdentity;
-      readHeldMark();
-      return;
+  /**
+   * @param before a run of the setup
+   * @param after the run read after it
+   * @returns whether both are the same run; its enrolment gives it a project and keeps its checkout
+   */
+  function isSameRun(before: ProjectOnboardingState, after: ProjectOnboardingState): boolean {
+    for (const member of ['onboarding_id', 'checkout_path'] as const) {
+      if (before[member] && after[member]) return before[member] === after[member];
     }
-    identityKey = key;
-    wasAtIdentity = atIdentity;
-    identityDraft = null;
-    markRefusal = null;
-    markErrors = false;
-    markTouched = false;
-    readHeldMark();
+    return (before.project_id ?? null) === (after.project_id ?? null);
+  }
+
+  // Another run starts without what was typed for the one before. A step another client took, a
+  // read that failed and the run's own enrolment keep it: only the person gives it up. A completed
+  // run proposes the recorded identity, never a draft left on the way there. A run that reaches the
+  // identity step under the open page has its mark read then.
+  $effect(() => {
+    const shown = run;
+    const complete = isComplete;
+    const atIdentity = currentStep === 2;
+    const project = activeProjectId;
+    untrack(() => {
+      if (shown === null) {
+        // A read of the mark that answers without its run is dropped: it is made again with it.
+        if (heldMarkReading) markProject = null;
+        return;
+      }
+      const isKept = lastRun !== null && complete === wasComplete && isSameRun(lastRun, shown);
+      const isMarkRead = isKept && atIdentity === wasAtIdentity && project === markProject;
+      lastRun = shown;
+      wasComplete = complete;
+      wasAtIdentity = atIdentity;
+      markProject = project;
+      if (!isKept) {
+        identityDraft = null;
+        markRefusal = null;
+        markErrors = false;
+        markTouched = false;
+      }
+      if (!isMarkRead) readHeldMark();
+    });
   });
 
   // The run the page names is read when the page opens, and again when the page names another
@@ -404,6 +429,7 @@
     checkoutTyped = false;
     markTouched = false;
     run = null;
+    lastRun = null;
     beingAdded = null;
     startedRunTarget = null;
     conflict = null;
@@ -629,27 +655,28 @@
    * Whether the person typed an identity that differs from the run's and is not recorded yet.
    */
   const identityChanged = $derived.by(() => {
-    if (!run || identityDraft === null) return false;
-    const ofRun = identityProposal(run);
+    if (!lastRun || identityDraft === null) return false;
+    const ofRun = identityProposal(lastRun);
     return Object.entries(identityDraft).some(
       ([field, typed]) => typed !== ofRun[field as keyof IdentityDraft],
     );
   });
 
   /**
-   * What was typed at ② and not sent when another client moved the run past it, each field with
-   * what was recorded where the run says it.
+   * What was typed at ② and not sent when another client moved the run past it or ended it, each
+   * field with what was recorded where the run says it: a run that is gone says nothing any more.
    */
   const unsentIdentity = $derived.by<UnsentField[]>(() => {
-    if (!run || currentStep <= 2 || isComplete) return [];
+    if (!lastRun || isComplete || recordingIdentity) return [];
+    if (goneRun === null && (!run || currentStep <= 2)) return [];
     const fields: UnsentField[] = [];
-    const ofRun = identityProposal(run);
+    const ofRun = identityProposal(lastRun);
     for (const field of ['id', 'name'] as const) {
       const typed = identityDraft?.[field];
       if (typed === undefined || typed === ofRun[field]) continue;
       fields.push({
         label: $t(`project.identity.${field}`),
-        recorded: typeof run[field] === 'string' ? run[field] : null,
+        recorded: run?.[field] ?? null,
         yours: typed,
       });
     }
@@ -657,7 +684,7 @@
     if (pilot !== undefined && pilot !== ofRun.pilot) {
       fields.push({
         label: $t('project.identity.pilot'),
-        recorded: typeof run.pilot === 'boolean' ? pilotText(run.pilot) : null,
+        recorded: typeof run?.pilot === 'boolean' ? pilotText(run.pilot) : null,
         yours: pilotText(pilot),
       });
     }
@@ -743,11 +770,11 @@
     // also where a question about a step was typed and never sent.
     !leftByAct &&
       !isComplete &&
-      goneRun === null &&
-      ((isNewRun && checkoutTyped && checkoutDraft.trim() !== '') ||
-        identityChanged ||
+      (identityChanged ||
         markTouched ||
-        chatDraft.trim() !== ''),
+        // A run that is gone takes no path and no question any more; its identity is still shown.
+        (goneRun === null &&
+          ((isNewRun && checkoutTyped && checkoutDraft.trim() !== '') || chatDraft.trim() !== ''))),
   );
 
   /**
@@ -759,7 +786,18 @@
   function submitIdentity(event: SubmitEvent): void {
     event.preventDefault();
     if (!identity.id.trim() || !identity.name.trim() || !canSave) return;
-    saveIdentity();
+    void recordIdentity();
+  }
+
+  /** Records the identity; until the act answered, what was typed is not overtaken but on its way. */
+  async function recordIdentity(): Promise<void> {
+    if (recordingIdentity) return;
+    recordingIdentity = true;
+    try {
+      await saveIdentity();
+    } finally {
+      recordingIdentity = false;
+    }
   }
 
   /** Records the identity with its mark and moves the run on. */
@@ -1443,6 +1481,16 @@
           <div class="state-card__header">
             <h2 class="state-card__title">{$t('web.nav.gone', { name: goneRun })}</h2>
           </div>
+          {#if unsentIdentity.length > 0}
+            <!-- The explorer does not say whether the run was enrolled or abandoned: no reason here. -->
+            <UnsentIdentity
+              fields={unsentIdentity}
+              isOvertaken={false}
+              taking={false}
+              disabled={false}
+              ondrop={() => void dropUnsentIdentity()}
+            />
+          {/if}
           <div class="state-card__actions">
             <Button
               variant="secondary"
@@ -1648,6 +1696,7 @@
           {#if unsentIdentity.length > 0}
             <UnsentIdentity
               fields={unsentIdentity}
+              isOvertaken
               taking={runningAct === BACK_ACT}
               disabled={isSubmitting && runningAct !== BACK_ACT}
               ontake={backLink ? () => void takeUnsentIdentity() : undefined}

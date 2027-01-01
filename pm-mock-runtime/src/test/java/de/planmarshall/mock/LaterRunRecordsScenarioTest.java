@@ -64,6 +64,8 @@ class LaterRunRecordsScenarioTest {
     private static final String LANGUAGE_LATER = "language.choose@later";
     private static final String PROVIDERS_LATER = "providers.select@later";
     private static final String AUTO_RESULT = "auto.result";
+    /** One character of two chars, so that a bound counted in chars is told from one in code points. */
+    private static final String SUPPLEMENTARY = Character.toString(0x1F600);
     private static final Map<String, Object> OPUS =
             Map.of("harness_id", "claude", "model_id", "opus-5.5", "source", "probe");
     private static final Map<String, Object> OUTLINE_ON_OPENCODE = Map.of("role", "outline",
@@ -522,7 +524,8 @@ class LaterRunRecordsScenarioTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @ValueSource(strings = {"without a reason", "with an empty reason", "with a reason above 2000 characters"})
+    @ValueSource(strings = {"without a reason", "with an empty reason", "with a reason above 2000 characters",
+            "with a number", "with null", "with a list"})
     @DisplayName("a step_out whose reason is not the text[1..2000] its link declares is refused, by either address")
     void shouldRefuseAStepOutWithoutAValidReason(String wrong) throws Exception {
         try (var runtime = MockRuntime.start(StandardScenarios.ONBOARDING)) {
@@ -534,7 +537,14 @@ class LaterRunRecordsScenarioTest {
             if (wrong.contains("empty")) {
                 body.put("reason", "");
             } else if (wrong.contains("above")) {
-                body.put("reason", Generators.letterStrings(2001, 2100).next());
+                // Counted in code points: each of these takes two chars.
+                body.put("reason", SUPPLEMENTARY.repeat(2001));
+            } else if (wrong.contains("number")) {
+                body.put("reason", Generators.integers(1, 2000).next());
+            } else if (wrong.contains("null")) {
+                body.put("reason", null);
+            } else if (wrong.contains("list")) {
+                body.put("reason", List.of(Generators.nonBlankStrings().next()));
             }
 
             var byStep = client.send(HttpRequest.json("POST", STEP, JsonTree.write(body))
@@ -542,7 +552,7 @@ class LaterRunRecordsScenarioTest {
             var byLink = client.send(HttpRequest.json("POST", "/api/v1/onboarding/settings", JsonTree.write(body))
                     .withHeader(AUTHORIZATION, auth));
             var stateAfter = state(client, auth);
-            body.put("reason", Generators.letterStrings(2000, 2000).next());
+            body.put("reason", SUPPLEMENTARY.repeat(2000));
             var longest = client.send(HttpRequest.json("POST", STEP, JsonTree.write(body))
                     .withHeader(AUTHORIZATION, auth));
 
@@ -650,8 +660,14 @@ class LaterRunRecordsScenarioTest {
             step(client, auth, Map.of("link", "set"));
             var third = step(client, auth, Map.of("link", "reconfigure:models"));
 
-            var recorded = List.of(OPUS,
-                    Map.of("harness_id", "opencode", "model_id", "typed-1", "source", "operator"));
+            // What was not allowed stays on offer, so that it can be allowed again.
+            var recorded = List.of(
+                    Map.of("harness_id", "claude", "model_id", "opus-5.5", "source", "probe", "recommended", true),
+                    Map.of("harness_id", "claude", "model_id", "sonnet-5.5", "source", "probe", "recommended", false),
+                    Map.of("harness_id", "opencode", "model_id", "qwen-coder-32b", "source", "operator",
+                            "recommended", false),
+                    Map.of("harness_id", "opencode", "model_id", "typed-1", "source", "operator",
+                            "recommended", true));
             assertAll(
                     () -> assertEquals(recorded, second.get("models")),
                     () -> assertEquals("claude:opus-5.5,opencode:typed-1", second.get("allow")),

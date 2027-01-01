@@ -63,6 +63,9 @@
     };
   });
 
+  /** Whether the listener was on at the last read that answered; a failed read between keeps it. */
+  let lastEnabled: boolean | null = null;
+
   async function load(): Promise<void> {
     const sequence = ++loadSequence;
     readAttempts += 1;
@@ -72,8 +75,9 @@
       if (!isMounted || sequence !== loadSequence) return;
       // What an act said goes once the listener was changed elsewhere since: that it is off when it
       // is on again, and that turning it off failed when it is off.
-      if (status?.lan_enabled === false && next.lan_enabled) notice = '';
-      if (status?.lan_enabled && !next.lan_enabled) error = '';
+      if (lastEnabled === false && next.lan_enabled) notice = '';
+      if (lastEnabled && !next.lan_enabled) error = '';
+      lastEnabled = next.lan_enabled;
       status = next;
       // The error and its act leave only now, with the answer.
       readError = null;
