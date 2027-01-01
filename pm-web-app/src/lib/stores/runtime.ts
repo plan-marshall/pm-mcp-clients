@@ -3564,15 +3564,22 @@ function rememberedNodeOf(address: Address): string | null {
 /**
  * @param nodes the process tree
  * @param nodeId the node's own id
+ * @param parentPath the already resolved path of the parent level, or `''` for the root level
  * @returns the ids from the plan's first level down to that node, joined by `/`, or `null` when the
  *   tree does not show it
  */
-function nodePathIn(nodes: ProcessNode[], nodeId: string): string | null {
+function nodePathIn(nodes: ProcessNode[], nodeId: string, parentPath = ''): string | null {
   for (const node of nodes) {
-    if (node.state === 'not_in_plan') continue;
-    if (node.node_id === nodeId) return node.node_id;
-    const below = nodePathIn(node.sub_nodes ?? [], nodeId);
-    if (below !== null) return `${node.node_id}/${below}`;
+    // A part left out of the plan can be selected and addressed too (`plan-view-interaction.adoc`).
+    // An engine's node id already carries the path of its ancestors (`phases.execute/execute.x`):
+    // prepending the parent id again would duplicate it. A flat id (`execute`, `land`) still joins.
+    let ownPath = node.node_id;
+    if (parentPath !== '' && !node.node_id.startsWith(`${parentPath}/`)) {
+      ownPath = `${parentPath}/${node.node_id}`;
+    }
+    if (node.node_id === nodeId) return ownPath;
+    const below = nodePathIn(node.sub_nodes ?? [], nodeId, ownPath);
+    if (below !== null) return below;
   }
   return null;
 }

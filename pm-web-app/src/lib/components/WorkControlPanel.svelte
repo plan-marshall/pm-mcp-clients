@@ -1,6 +1,9 @@
 <script lang="ts">
-  import { tick } from 'svelte';
-  import { t } from '../i18n';
+  import { onDestroy, tick } from 'svelte';
+  import { currentLocale, t } from '../i18n';
+  import { formatTime } from '../display/format';
+  import { awaitedText } from '../utils/holdAwaits';
+  import { stripControlSequences } from '../utils/outputSafety';
   import ActionBar from './ActionBar.svelte';
   import Button from './Button.svelte';
   import ConfirmDialog from './ConfirmDialog.svelte';
@@ -49,6 +52,16 @@
     resourceFailed?: boolean;
     /** How many of the epic's plans run; `null` when the view does not know, and then the question says the count is unknown. */
     running?: number | null;
+    /** How many plans an epic's end affects, by their state (`3 running · 1 paused`). */
+    planStateCounts?: { status: string; count: number }[];
+    /** Why no plan of an epic can start now, named in the disabled Next plan's reason. */
+    nextBlockedReason?: string;
+    /** Whether a refused act is drawn in the panel itself; a view with a notice region below the head says `false` and renders the message there. */
+    showInlineFailure?: boolean;
+    /** Receives the failure message, cleared to `''` when it goes, when the panel does not draw it inline. */
+    onFailureChange?: ((message: string) => void) | null;
+    /** Receives the status line the panel would draw, cleared to `''` when it goes, so a view shows it above itself. */
+    onNoticeChange?: ((message: string) => void) | null;
     nextPlan?: string;
     pullRequestNumber?: number | null;
     /** Whether an epic starts its plans by itself, as the epic resource reports it. */
@@ -86,6 +99,11 @@
     scopeKnown = true,
     resourceFailed = false,
     running = null,
+    planStateCounts = [],
+    nextBlockedReason = '',
+    showInlineFailure = true,
+    onFailureChange = null,
+    onNoticeChange = null,
     nextPlan = '',
     pullRequestNumber = null,
     autoStart = null,
@@ -114,6 +132,65 @@
   let busy = $state(false);
   let notice = $state('');
   let failure = $state('');
+  let alive = true;
+  let holdRequest = 0;
+  let holdDialog = 0;
+  let dialogOpening = 0;
+  let lastSubjectKey = '';
+  onDestroy(() => {
+    alive = false;
+  });
+
+  /** The label of the archive check's carried line: the counts print below the checks, never raw. */
+  const ARCHIVE_CARRIED = 'control.archive.carried';
+
+  /** @param message the failure to show, or `''` to clear it */
+  function setFailure(message: string): void {
+    if (!alive) return;
+    failure = message;
+    onFailureChange?.(message);
+  }
+
+  /** @param message the notice to show, or `''` to clear it */
+  function setNotice(message: string): void {
+    if (!alive) return;
+    notice = message;
+    onNoticeChange?.(message);
+  }
+
+  /** @param subject the subject identity a request was started for @returns whether it still owns the panel */
+  function ownsSubject(subject: string): boolean {
+    return alive && subjectIdentity() === subject;
+  }
+
+  /** The process tree of this plan, when the store holds it; the end dialogue counts what ends from it. */
+  const endTree = $derived(
+    subjectKind === 'plan' && $runtimeStore.currentProcessTree?.plan_id === subjectId
+      ? $runtimeStore.currentProcessTree
+      : null,
+  );
+
+  /**
+   * @param tree a plan's process tree
+   * @returns how many of its jobs and tasks run now
+   */
+  function runningWork(tree: typeof endTree): { jobs: number; tasks: number } {
+    let jobs = 0;
+    let tasks = 0;
+    const visit = (node: NonNullable<typeof endTree>['nodes'][number]): void => {
+      if (node.state === 'not_in_plan') return;
+      if (node.leaf_job?.status === 'running') jobs++;
+      for (const task of node.leaf_tasks ?? []) {
+        if (task.status === 'running') tasks++;
+      }
+      for (const sub of node.sub_nodes ?? []) visit(sub);
+    };
+    for (const node of tree?.nodes ?? []) visit(node);
+    return { jobs, tasks };
+  }
+
+  /** The epic an ended plan tells, where the plan belongs to one. */
+  const endEpicTitle = $derived(endTree?.epic?.title || endTree?.epic?.epic_id || '');
 
   let settings = $state<PlanSettingsRecord | null>(null);
   let settingsOpen = $state(false);
@@ -126,7 +203,7 @@
   let holds = $state<HoldRecord[]>([]);
   let holdOutcome = $state<HoldResolutionResult | null>(null);
   let holdOpen = $state(false);
-  let holdLoaded = $state(false);
+  let activeHold = $state<HoldRecord | null>(null);
 
   let loadedSubject = $state('');
 
@@ -184,7 +261,8 @@
         actsFor(subjectKind, actState, actions?.actions).filter(
           (spec) =>
             handledActs.has(spec.id) &&
-            !(subjectKind === 'epic' && spec.id === 'settings' && !offerEpicSettings),
+            !(subjectKind === 'epic' && spec.id === 'settings' && !offerEpicSettings) &&
+            !(compact && (spec.id === 'findings' || spec.id === 'watches')),
         ),
   );
   let barActs = $derived(actSpecs.map(toBarAct));
@@ -240,18 +318,27 @@
    */
   function toBarAct(spec: ActSpec) {
     const waitingForEpic = subjectKind === 'epic' && !scopeKnown && spec.id === 'next';
+    const noNextPlan =
+      subjectKind === 'epic' &&
+      scopeKnown &&
+      spec.id === 'next' &&
+      nextPlan === '' &&
+      nextBlockedReason !== '';
+    const disabled = spec.disabled || waitingForEpic || noNextPlan;
     return {
       id: spec.id,
       label: label(spec.id),
       advisory: spec.advisoryKey ? $t(spec.advisoryKey) : undefined,
       role: spec.role,
       destructive: spec.destructive,
-      disabled: spec.disabled || waitingForEpic,
+      disabled,
       disabledReason: waitingForEpic
         ? $t(
             resourceFailed ? 'control.epic.next_unreadable' : 'control.epic.next_waiting',
           )
-        : actReasonOf(spec),
+        : noNextPlan
+          ? $t('control.epic.next_none', { reasons: nextBlockedReason })
+          : actReasonOf(spec),
       ...(spec.id === 'chat' && chatCount > 0
         ? {
             count: chatCount,
@@ -331,6 +418,8 @@
    */
   function openDialog(next: Exclude<ControlDialog, null>): void {
     rememberOpener();
+    setFailure('');
+    dialogOpening += 1;
     dialog = next;
   }
 
@@ -446,9 +535,11 @@
     if (subjectIdentity() !== subject) return;
     const offered = actions?.actions?.find((entry) => entry.action === id);
     if (offered && offered.available === false) {
-      failure = $t('control.action.failed', {
-        reason: offered.reason ?? $t('state.unknown'),
-      });
+      setFailure(
+        $t('control.action.failed', {
+          reason: offered.reason ?? $t('state.unknown'),
+        }),
+      );
       return;
     }
     chooseAct(id);
@@ -460,7 +551,7 @@
    */
   function subjectIdentity(): string {
     try {
-      return `${subjectKind}:${subjectId}:${ended}`;
+      return `${subjectKind}:${subjectId}`;
     } catch {
       return '';
     }
@@ -503,7 +594,7 @@
     }
     if (id === 'cancel') {
       // The dialogue is new: a refusal of the attempt before it must not stand in it.
-      failure = '';
+      setFailure('');
       cancelWithPlans = true;
       cancelReason = '';
       epicCancelOpen = true;
@@ -535,46 +626,60 @@
       (from instanceof HTMLElement ? from : null);
   }
 
-  function confirmPause(): void {
-    void closeDialog();
-    void handleAction('pause', { point: pausePoint });
+  async function confirmPause(): Promise<void> {
+    const opening = dialogOpening;
+    const accepted = await handleAction('pause', { point: pausePoint });
+    if (accepted && opening === dialogOpening) await closeDialog();
   }
 
-  function confirmEnd(): void {
+  async function confirmEnd(): Promise<void> {
     if (!endReason.trim()) return;
+    const opening = dialogOpening;
     const act = endAct();
-    void closeDialog();
-    void handleAction(act, { reason: endReason.trim(), close_pr: closePullRequest });
+    const accepted = await handleAction(act, {
+      reason: endReason.trim(),
+      close_pr: closePullRequest,
+    });
+    if (accepted && opening === dialogOpening) await closeDialog();
   }
 
-  function confirmOverScope(): void {
-    void closeDialog();
-    void handleAction('next', { over_scope: true });
+  async function confirmOverScope(): Promise<void> {
+    const opening = dialogOpening;
+    const accepted = await handleAction('next', { over_scope: true });
+    if (accepted && opening === dialogOpening) await closeDialog();
   }
 
-  function confirmOverlap(): void {
-    void closeDialog();
-    void handleAction('common_files', { count: overlapCount });
+  async function confirmOverlap(): Promise<void> {
+    const opening = dialogOpening;
+    const accepted = await handleAction('common_files', { count: overlapCount });
+    if (accepted && opening === dialogOpening) await closeDialog();
   }
 
-  // A new subject starts from nothing; the panel is reused when Overview switches rows.
+  // A new subject starts from nothing; the panel is reused when Overview switches rows. An ended
+  // transition of the same subject keeps the notice an act just set.
   $effect(() => {
     const key = `${subjectKind}:${subjectId}:${ended}`;
     if (key === loadedSubject) return;
     loadedSubject = key;
+    const subjectKey = subjectIdentity();
+    const sameSubject = subjectKey === lastSubjectKey;
+    lastSubjectKey = subjectKey;
     actions = null;
     archiveCheck = null;
     archiveCheckFailed = false;
     holds = [];
-    holdLoaded = false;
     holdOpen = false;
+    holdDialog += 1;
+    activeHold = null;
     holdOutcome = null;
     autoValue = null;
     autoBaseline = undefined;
     overlapValue = null;
     overlapBaseline = undefined;
-    notice = '';
-    failure = '';
+    if (!sameSubject) {
+      setNotice('');
+    }
+    setFailure('');
     settingsOpen = false;
     settingsConflict = null;
     settingsNotice = '';
@@ -592,11 +697,11 @@
   let loadPending = $state(false);
 
   async function load(): Promise<void> {
-    failure = '';
+    setFailure('');
     loadPending = true;
     const generation = ++loadGeneration;
     /** Whether this read is still the latest started for the panel. */
-    const current = (): boolean => generation === loadGeneration;
+    const current = (): boolean => alive && generation === loadGeneration;
     try {
       const next = ended
         ? null
@@ -620,10 +725,9 @@
         const nextHolds = await apiClient.getPlanHolds(subjectId).catch(() => []);
         if (!current()) return;
         holds = nextHolds;
-        if (!holdLoaded && nextHolds.length > 0) {
-          holdOpen = true;
+        if (activeHold !== null) {
+          activeHold = nextHolds.find((hold) => hold.hold_id === activeHold?.hold_id) ?? null;
         }
-        holdLoaded = true;
       }
     } catch (err: unknown) {
       if (!current()) return;
@@ -634,7 +738,7 @@
         archiveCheckFailed = true;
         archiveCheck = null;
       }
-      failure = $t('control.action.failed', { reason: reasonOf(err) });
+      setFailure($t('control.action.failed', { reason: reasonOf(err) }));
     } finally {
       // The newest read owns the flag: an earlier answer that lands late must not claim the panel
       // is idle while the read it started with is still running.
@@ -672,8 +776,11 @@
     action: string,
     payload: Record<string, unknown> = {},
   ): Promise<boolean> {
-    notice = '';
-    failure = '';
+    const subject = subjectIdentity();
+    const runningAtStart = running;
+    const scopeAtStart = scope;
+    setNotice('');
+    setFailure('');
     if (action === 'settings') {
       if (subjectKind === 'epic') {
         if (offerEpicSettings) {
@@ -707,6 +814,7 @@
         subjectKind === 'epic'
           ? await apiClient.applyEpicAction(subjectId, action, wanted)
           : await apiClient.applyPlanAction(subjectId, action, wanted);
+      if (!ownsSubject(subject)) return false;
       actions = response;
       if (action === 'auto') {
         const nextAuto =
@@ -738,15 +846,22 @@
           overlapBaseline = undefined;
         }
       }
-      notice = noticeFor(action, wanted, previousAuto, response);
+      setNotice(
+        noticeFor(action, wanted, previousAuto, response, runningAtStart, scopeAtStart),
+      );
       await load();
+      if (!ownsSubject(subject)) return false;
       onChanged();
       return true;
     } catch (err: unknown) {
-      failure = $t('control.action.failed', { reason: reasonOf(err) });
+      if (ownsSubject(subject)) {
+        setFailure($t('control.action.failed', { reason: reasonOf(err) }));
+      }
       return false;
     } finally {
-      busy = false;
+      if (alive) {
+        busy = false;
+      }
     }
   }
 
@@ -756,6 +871,8 @@
     payload: Record<string, unknown>,
     previousAuto: boolean | null | undefined,
     response: WorkActions,
+    runningAtStart: number | null,
+    scopeAtStart: number,
   ): string {
     if (action === 'auto') {
       const wanted = payload.enabled === true;
@@ -774,6 +891,16 @@
         epic: subjectId,
         count: Number(payload.count ?? response.overlap_max_files ?? 0),
         started: 'none',
+      });
+    }
+    if (action === 'cancel' || action === 'abandon' || action === 'abort') {
+      return $t('control.plan.ended_notice', { plan: subjectId });
+    }
+    if (action === 'next' && response.started_plan) {
+      return $t('overview.epic.event.started', {
+        plan: response.started_plan,
+        running: runningAtStart === null ? '?' : runningAtStart + 1,
+        scope: scopeAtStart,
       });
     }
     return '';
@@ -800,7 +927,7 @@
       settingsFormRevision = settings.revision;
       settingsOpen = true;
     } catch (err: unknown) {
-      failure = $t('control.action.failed', { reason: reasonOf(err) });
+      setFailure($t('control.action.failed', { reason: reasonOf(err) }));
     }
   }
 
@@ -914,8 +1041,10 @@
   }
 
   async function resolveHold(payload: { act: string; reason?: string }): Promise<void> {
-    const hold = holds[0];
+    const hold = activeHold ?? holds[0];
     if (!hold) return;
+    const subject = subjectIdentity();
+    const opening = holdDialog;
     busy = true;
     try {
       const result = await apiClient.resolveHold(
@@ -924,42 +1053,78 @@
         payload.act,
         payload.reason,
       );
-      holdOutcome = result;
+      if (!ownsSubject(subject)) return;
       holds = await apiClient.getPlanHolds(subjectId).catch(() => []);
+      if (!ownsSubject(subject)) return;
+      const sameOpening = opening === holdDialog;
+      if (sameOpening) {
+        holdOutcome = result;
+      }
       if (result.released) {
-        holdOpen = false;
-        notice = $t('control.hold.released', {
-          subject: result.subject || subjectId,
-        });
+        if (sameOpening) {
+          holdOpen = false;
+          activeHold = null;
+        }
+        setNotice(
+          $t('control.hold.released', {
+            subject: result.subject || subjectId,
+          }),
+        );
+      } else if (sameOpening) {
+        activeHold = holds.find((entry) => entry.hold_id === hold.hold_id) ?? hold;
       }
       onChanged();
     } catch (err: unknown) {
-      failure = $t('control.hold.act_failed', { reason: reasonOf(err) });
+      if (ownsSubject(subject)) {
+        setFailure($t('control.hold.act_failed', { reason: reasonOf(err) }));
+      }
     } finally {
-      busy = false;
+      if (alive) {
+        busy = false;
+      }
     }
   }
 
   function closeHold(): void {
     holdOpen = false;
+    holdDialog += 1;
     holdOutcome = null;
   }
 
   /**
-   * Opens the hold on a fresh read: an earlier read may have failed, and the dialogue needs the
+   * Opens one hold on a fresh read: an earlier read may have failed, and the dialogue needs the
    * hold the runtime reports now. A failed read is reported instead of opening a dialogue whose
    * hold nobody confirmed any more.
+   *
+   * @param wanted the hold the operator asked to unblock, or none for the first hold reported
    */
-  async function openHold(): Promise<void> {
+  async function openHold(wanted?: HoldRecord | null): Promise<void> {
+    const explicit = wanted !== null && wanted !== undefined;
+    const subject = subjectIdentity();
+    const request = ++holdRequest;
     holdOutcome = null;
+    const wantedId = explicit
+      ? wanted!.hold_id
+      : (activeHold?.hold_id ?? holds[0]?.hold_id ?? null);
     if (subjectKind === 'plan') {
       try {
-        holds = await apiClient.getPlanHolds(subjectId);
+        const nextHolds = await apiClient.getPlanHolds(subjectId);
+        if (request !== holdRequest || !ownsSubject(subject)) return;
+        holds = nextHolds;
       } catch (err: unknown) {
-        failure = $t('control.hold.act_failed', { reason: reasonOf(err) });
+        if (request !== holdRequest || !ownsSubject(subject)) return;
+        setFailure($t('control.hold.act_failed', { reason: reasonOf(err) }));
         return;
       }
     }
+    const selected = explicit
+      ? (holds.find((entry) => entry.hold_id === wantedId) ?? null)
+      : (holds.find((entry) => entry.hold_id === wantedId) ?? holds[0] ?? null);
+    if (selected === null) {
+      return;
+    }
+    activeHold = selected;
+    holdDialog += 1;
     holdOpen = true;
   }
 </script>
@@ -970,6 +1135,45 @@
   data-testid="work-control"
   aria-label={hideBar ? undefined : $t('control.actions.title', { subject: subjectId })}
 >
+  {#if notice && !onNoticeChange}
+    <p class="work-control__notice" data-testid="control-notice" role="status">{notice}</p>
+  {/if}
+  {#if failure && showInlineFailure}
+    <p class="work-control__failure" data-testid="control-failure" role="alert">{failure}</p>
+  {/if}
+
+  {#if subjectKind === 'plan' && holds.length > 0 && !compact && !hideBar}
+    <ul class="control-holds" data-testid="control-holds">
+      {#each holds as hold (hold.hold_id)}
+        <li class="control-hold" data-testid={`control-hold-${hold.hold_id}`}>
+          <div class="control-hold__text">
+            <span class="control-hold__cause">{stripControlSequences(hold.cause)}</span>
+            {#if hold.since}
+              <span class="control-hold__since text-muted"
+                >{$t('control.hold.since', {
+                  time: formatTime(hold.since, 'short', $currentLocale),
+                })}</span
+              >
+            {/if}
+            {#if hold.awaited}
+              <span class="control-hold__awaited text-muted" data-testid={`hold-awaited-${hold.hold_id}`}
+                >{$t('control.hold.awaits')}: {awaitedText(hold, $t, $currentLocale)}</span
+              >
+            {/if}
+          </div>
+          <Button
+            variant="secondary"
+            size="sm"
+            data-testid={`open-hold-${hold.hold_id}`}
+            on:click={() => void openHold(hold)}
+          >
+            {$t('control.hold.resolve_title')}
+          </Button>
+        </li>
+      {/each}
+    </ul>
+  {/if}
+
   {#if !hideBar}
     {#if ended}
       <div data-testid="control-actions">
@@ -982,18 +1186,6 @@
     {:else}
       <p class="control-actions__empty" data-testid="control-actions-empty">…</p>
     {/if}
-  {/if}
-
-  {#if notice}
-    <p class="work-control__notice" data-testid="control-notice" role="status">{notice}</p>
-  {/if}
-  {#if failure}
-    <p class="work-control__failure" data-testid="control-failure" role="alert">{failure}</p>
-  {/if}
-  {#if subjectKind === 'plan' && holds.length > 0 && !compact && !hideBar}
-    <Button variant="secondary" data-testid="open-hold" on:click={openHold}>
-      {$t('control.hold.resolve_title')}
-    </Button>
   {/if}
 
   <Dialog
@@ -1010,17 +1202,38 @@
             type="radio"
             name="pause-point-{subjectId}"
             value={point}
+            aria-label={point === 'now'
+              ? $t('control.pause.now')
+              : point === 'task'
+                ? $t('control.pause.after_task')
+                : $t('control.pause.after_phase')}
             checked={pausePoint === point}
             onchange={() => (pausePoint = point)}
           />
-          {point === 'now'
-            ? $t('control.pause.now')
-            : point === 'task'
-              ? $t('control.pause.after_task')
-              : $t('control.pause.after_phase')}
+          <span class="control-body__choice-text">
+            <span>
+              {point === 'now'
+                ? $t('control.pause.now')
+                : point === 'task'
+                  ? $t('control.pause.after_task')
+                  : $t('control.pause.after_phase')}
+            </span>
+            <span class="control-body__choice-explain">
+              {$t(
+                point === 'now'
+                  ? 'control.pause.now.explain'
+                  : point === 'task'
+                    ? 'control.pause.after_task.explain'
+                    : 'control.pause.after_phase.explain',
+              )}
+            </span>
+          </span>
         </label>
       {/each}
     </fieldset>
+    {#if failure}
+      <p class="control-body__hint" role="alert" data-testid="control-dialog-failure">{failure}</p>
+    {/if}
     <svelte:fragment slot="footer">
       <Button variant="ghost" data-testid="pause-keep" on:click={closeDialog}>
         {$t('control.pause.keep_running')}
@@ -1050,6 +1263,19 @@
     onConfirm={confirmEnd}
     onClose={closeDialog}
   >
+    {#if endAct() !== 'abandon' && endTree}
+      {@const work = runningWork(endTree)}
+      <p class="control-body__line" data-testid="control-end-what-ends">
+        <span class="control-body__label">{$t('control.end.label.what_ends')}</span>
+        {$t('control.end.what_ends', { jobs: work.jobs, tasks: work.tasks })}
+      </p>
+    {/if}
+    {#if endEpicTitle}
+      <p class="control-body__line" data-testid="control-end-epic-told">
+        <span class="control-body__label">{$t('control.plan.label.epic')}</span>
+        {$t('control.plan.epic_told', { epic: endEpicTitle })}
+      </p>
+    {/if}
     {#if pullRequestNumber !== null}
       <p class="control-body__line">
         {$t('control.end.pr_open', { number: pullRequestNumber })}
@@ -1070,6 +1296,9 @@
     </label>
     {#if !endReason.trim()}
       <p class="control-body__hint">{$t('control.end.reason_required')}</p>
+    {/if}
+    {#if failure}
+      <p class="control-body__hint" role="alert" data-testid="control-dialog-failure">{failure}</p>
     {/if}
   </ConfirmDialog>
 
@@ -1095,6 +1324,9 @@
         })}
       {/if}
     </p>
+    {#if failure}
+      <p class="control-body__hint" role="alert" data-testid="control-dialog-failure">{failure}</p>
+    {/if}
     <svelte:fragment slot="footer">
       <Button variant="ghost" data-testid="over-scope-leave" on:click={closeDialog}>
         {$t('control.epic.next_leave')}
@@ -1121,9 +1353,12 @@
       {$t('control.epic.overlap_means', { count: overlapCount })}
     </p>
     <label class="control-body__field">
-      {$t('control.epic.overlap_change')}
+      {$t('control.epic.overlap', { count: overlapCount })}
       <input type="number" min="0" data-testid="overlap-count" bind:value={overlapCount} />
     </label>
+    {#if failure}
+      <p class="control-body__hint" role="alert" data-testid="control-dialog-failure">{failure}</p>
+    {/if}
     <svelte:fragment slot="footer">
       <Button variant="ghost" data-testid="overlap-leave" on:click={closeDialog}>
         {$t('control.epic.leave_it')}
@@ -1154,31 +1389,33 @@
       {:else}
         <ul class="control-body__checks list-rows">
           {#each archiveCheck.lines as line (line.label)}
-            <li class="control-body__check list-row" data-testid={`archive-line-${line.label}`}>
-              <span class="control-body__check-glyph"
-                ><Icon
-                  name={line.passed ? 'state.check' : 'state.error'}
-                  size={16}
-                  label={$t(
-                    line.passed ? 'control.archive.check.passed' : 'control.archive.check.failed',
-                  )}
-                /></span
-              >
-              <span>{$t(line.label)}</span>
-              {#if line.note}
-                <span class="control-body__check-note">{line.note}</span>
-              {/if}
-              {#if line.action === 'review-findings'}
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  data-testid="archive-review-findings"
-                  on:click={() => onReview('findings')}
+            {#if line.label !== ARCHIVE_CARRIED}
+              <li class="control-body__check list-row" data-testid={`archive-line-${line.label}`}>
+                <span class="control-body__check-glyph"
+                  ><Icon
+                    name={line.passed ? 'state.check' : 'state.error'}
+                    size={16}
+                    label={$t(
+                      line.passed ? 'control.archive.check.passed' : 'control.archive.check.failed',
+                    )}
+                  /></span
                 >
-                  {$t('control.archive.review_findings')}
-                </Button>
-              {/if}
-            </li>
+                <span>{$t(line.label)}</span>
+                {#if line.note}
+                  <span class="control-body__check-note">{line.note}</span>
+                {/if}
+                {#if line.action === 'review-findings'}
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    data-testid="archive-review-findings"
+                    on:click={() => onReview('findings')}
+                  >
+                    {$t('control.archive.review_findings')}
+                  </Button>
+                {/if}
+              </li>
+            {/if}
           {/each}
         </ul>
         <p class="control-body__line" data-testid="archive-carried">
@@ -1204,6 +1441,9 @@
     {:else}
       <p class="control-body__line">…</p>
     {/if}
+    {#if failure}
+      <p class="control-body__hint" role="alert" data-testid="control-dialog-failure">{failure}</p>
+    {/if}
     <svelte:fragment slot="footer">
       <Button variant="ghost" data-testid="archive-not-yet" on:click={closeDialog}>
         {$t('control.archive.not_yet')}
@@ -1215,8 +1455,11 @@
         disabledReason={archiveReason}
         loading={busy}
         on:click={() => {
-          void closeDialog();
-          void handleAction('archive');
+          void (async () => {
+            const opening = dialogOpening;
+            const accepted = await handleAction('archive');
+            if (accepted && opening === dialogOpening) await closeDialog();
+          })();
         }}
       >
         {$t('control.archive.action')}
@@ -1237,7 +1480,13 @@
   onConfirm={confirmEpicCancel}
   onClose={() => (epicCancelOpen = false)}
 >
-  {#if running !== null}
+  {#if planStateCounts.length > 0}
+    <p class="control-body__line" data-testid="epic-cancel-plans">
+      {planStateCounts
+        .map(({ status, count }) => `${count} ${$t(`epic.views.row.${status}`)}`)
+        .join(' · ')}
+    </p>
+  {:else if running !== null}
     <p class="control-body__line" data-testid="epic-cancel-plans">
       {$t('control.cancel_epic.plans_line', { count: running })}
     </p>
@@ -1304,7 +1553,7 @@
 {/if}
 
 <HoldResolutionModal
-  hold={holds[0] ?? null}
+  hold={activeHold ?? holds[0] ?? null}
   open={holdOpen && !compact}
   {busy}
   project={projectId}
@@ -1322,6 +1571,38 @@
     max-inline-size: 100%;
   }
 
+  .control-holds {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .control-hold {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-2);
+    padding: var(--space-2);
+    border-inline-start: 3px solid var(--color-attention);
+    background-color: var(--color-bg-subtle);
+    font-size: var(--text-sm);
+  }
+
+  .control-hold__text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-inline-size: 0;
+  }
+
+  .control-hold__cause {
+    overflow-wrap: anywhere;
+  }
+
   .work-control__notice,
   .work-control__failure {
     margin: 0;
@@ -1331,8 +1612,10 @@
   }
 
   .work-control__notice {
-    background-color: var(--color-brand-subtle);
-    color: var(--color-brand);
+    padding: 0;
+    background-color: transparent;
+    color: var(--color-text-secondary);
+    border-radius: 0;
   }
 
   .work-control__failure {
@@ -1362,10 +1645,22 @@
 
   .control-body__choice {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     gap: var(--space-2);
     min-height: 44px;
     font-size: var(--text-sm);
+  }
+
+  .control-body__choice-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-inline-size: 0;
+  }
+
+  .control-body__choice-explain {
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
   }
 
   .control-body__field {
@@ -1383,6 +1678,11 @@
     border-radius: var(--radius-sm);
     background-color: var(--color-bg-surface);
     color: var(--color-text-primary);
+  }
+
+  .control-body__label {
+    color: var(--color-text-secondary);
+    font-size: var(--text-xs);
   }
 
   .control-body__line {

@@ -54,6 +54,7 @@ import navSystemUrl from './ui/nav-system.svg?url';
 import stateAlertUrl from './ui/state-alert.svg?url';
 import stateCheckUrl from './ui/state-check.svg?url';
 import stateClockUrl from './ui/state-clock.svg?url';
+import stateDashUrl from './ui/state-dash.svg?url';
 import stateDotUrl from './ui/state-dot.svg?url';
 import stateErrorUrl from './ui/state-error.svg?url';
 import stateLockUrl from './ui/state-lock.svg?url';
@@ -95,6 +96,7 @@ const ICON_URLS = Object.freeze({
   'act.dictate': actDictateUrl,
   'act.rail': actRailUrl,
   'state.check': stateCheckUrl,
+  'state.dash': stateDashUrl,
   'state.dot': stateDotUrl,
   'state.alert': stateAlertUrl,
   'state.clock': stateClockUrl,

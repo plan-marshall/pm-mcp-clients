@@ -62,8 +62,8 @@ describe('PhaseLabel', () => {
   );
 
   it.each([
-    ['en', 'execute · implement'],
-    ['de', 'execute · implement'],
+    ['en', 'execute · asked by implement'],
+    ['de', 'execute · gefragt von implement'],
   ] as const)('names the asking role after the phase in %s', (locale, text) => {
     useCatalogue(locale);
     const { container } = render(PhaseLabel, { props: { phase: 'execute', role: 'implement' } });
@@ -106,8 +106,8 @@ describe('PhaseLabel', () => {
   });
 
   it.each([
-    ['en', 'execute · unknown'],
-    ['de', 'execute · unbekannt'],
+    ['en', 'execute · asked by unknown'],
+    ['de', 'execute · gefragt von unbekannt'],
   ] as const)(
     'lets no wire token reach the DOM and renders state.unknown for an unknown role in %s',
     (locale, expected) => {

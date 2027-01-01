@@ -87,7 +87,7 @@ class ActionMenusTest {
         assertEquals("s", paused.entries().get(0).trigger());
         assertTrue(labels.get(0).startsWith("Start"));
         assertEquals("x", paused.entries().get(1).trigger());
-        assertTrue(labels.get(1).startsWith("Abandon"));
+        assertEquals("Abandon the plan\u2026", labels.get(1));
         assertTrue(labels.get(2).startsWith("Chat"), labels.toString());
         assertTrue(labels.get(3).startsWith("Plan settings"), labels.toString());
     }
@@ -286,6 +286,8 @@ class ActionMenusTest {
 
         var actions = menu.entries().stream().map(TuiMenuEntry::action).toList();
         assertEquals(List.of("retry", "cancel"), actions);
+        var end = menu.entries().stream().filter(entry -> "cancel".equals(entry.action())).findFirst().orElseThrow();
+        assertEquals("End the epic\u2026", end.label());
     }
 
     @Test
