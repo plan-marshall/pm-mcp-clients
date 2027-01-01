@@ -260,6 +260,8 @@
     planId: string;
     before: StagedPlanRecord | null;
     after: StagedPlanRecord | null;
+    beforeCut?: EpicDecomposition | null;
+    afterCut?: EpicDecomposition | null;
   } | null = null;
   let decompositionCommitted = false;
   /** Whether an agreement met another draft than the one shown: nothing was committed then. */
@@ -1785,7 +1787,13 @@
         // An instruction that changed only a workstream still has a read-back, so _Accept_ runs
         // the checks on the changed draft.
         if (!changed && cutChanged(beforeCut, result)) {
-          changed = { planId: '', before: null, after: null };
+          changed = {
+            planId: '',
+            before: null,
+            after: null,
+            beforeCut,
+            afterCut: result,
+          };
         }
       }
       if (changed) {

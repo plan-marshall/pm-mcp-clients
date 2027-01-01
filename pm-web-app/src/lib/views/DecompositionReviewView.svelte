@@ -21,6 +21,8 @@
     planId: string;
     before: StagedPlanRecord | null;
     after: StagedPlanRecord | null;
+    beforeCut?: EpicDecomposition | null;
+    afterCut?: EpicDecomposition | null;
   } | null = null;
   export let busy = false;
   /** The project of the start, which a dictation names. */
@@ -300,6 +302,16 @@
           : $t('start.decomposition.read_back.cut')}
       </h3>
       <dl>
+        {#if !readBack.planId && readBack.beforeCut && readBack.afterCut}
+          <dt>{$t('decomposition.workstream_label')}</dt>
+          <dd class="decomposition-review__old" data-testid="read-back-before">
+            − {readBack.beforeCut.workstreams.map((stream) => stream.name).join(', ')}
+          </dd>
+          <dt>{$t('start.decomposition.after')}</dt>
+          <dd class="decomposition-review__new" data-testid="read-back-after">
+            + {readBack.afterCut.workstreams.map((stream) => stream.name).join(', ')}
+          </dd>
+        {/if}
         {#if readBack.before}
           <dt>{$t('start.decomposition.edit')}</dt>
           <dd class="decomposition-review__old" data-testid="read-back-before">
