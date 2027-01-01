@@ -208,6 +208,37 @@ class FixtureConsistencyTest {
         }
 
         @Test
+        @DisplayName("the long-list close-up derives its workstream rows and running count from the overview plan list")
+        void longListDerivesRowsAndRunningFromOverviewPlans() throws Exception {
+            try (var engine = engine(StandardScenarios.RUNNING_WORK)) {
+                engine.goToState("work.long-list");
+                var detail = ProjectDetailResponse.fromMap(get(engine, "/api/v1/projects/pm-mcp-clients"));
+                var listedEpic = detail.epics().stream()
+                        .filter(entry -> "relay-hardening".equals(entry.epicId()))
+                        .findFirst()
+                        .orElseThrow(() -> new AssertionError("project detail omits relay-hardening"));
+                var resource = EpicResource.fromJson(body(engine, "/api/v1/epics/relay-hardening"));
+                var planProcess = JsonTree.asObject(JsonTree.parse(body(engine, "/api/v1/plans/long-plan-01/process")));
+                var rows = resource.workstreams().stream()
+                        .flatMap(stream -> stream.rows().stream())
+                        .toList();
+                var runningRows = rows.stream().filter(row -> "running".equals(row.status())).count();
+                assertAll(
+                        () -> assertEquals(listedEpic.plans().size(), rows.size(), "workstream rows"),
+                        () -> assertEquals(runningRows, (long) resource.running(), "resource running count"),
+                        () -> assertEquals(runningRows, (long) listedEpic.runningPlansCount(),
+                                "overview running count"),
+                        () -> assertEquals(30, rows.size(), "long-list rows"),
+                        () -> assertEquals(25L, runningRows, "long-list running rows"),
+                        () -> assertEquals("long-plan-01", JsonTree.string(planProcess, "plan_id"),
+                                "the listed plan resolves to its process"),
+                        () -> assertEquals("relay-hardening",
+                                JsonTree.string(JsonTree.asObject(planProcess.get("epic")), "epic_id"),
+                                "the nested plan carries its enclosing epic"));
+            }
+        }
+
+        @Test
         @DisplayName("the fully-onboarded fixture agrees on running and paused counts across epic resource, epic list, and project detail")
         void fullyOnboardedListAgreesWithItsRows() throws Exception {
             try (var engine = engine(StandardScenarios.FULLY_ONBOARDED)) {

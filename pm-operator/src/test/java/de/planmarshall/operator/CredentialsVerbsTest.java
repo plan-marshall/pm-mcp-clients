@@ -445,7 +445,7 @@ class CredentialsVerbsTest {
         assertAll(
                             () -> assertEquals(0, code, out.toString() + err),
                             () -> assertTrue(out.toString().contains(
-                                                "Tokens moved from the operating system's store to files on this machine"),
+                                                                    "Tokens moved from the operating system's store to files on this machine"),
                                                 out.toString()),
                             () -> assertTrue(steps.stream().anyMatch(step -> step.contains("\"current\":\"file\"")),
                                                 steps.toString()));

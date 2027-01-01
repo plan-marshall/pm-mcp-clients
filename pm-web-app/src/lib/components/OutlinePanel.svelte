@@ -3,6 +3,7 @@
   import { type OutlineRecord } from '../api/client';
   import { stripControlSequences } from '../utils/outputSafety';
   import Link from './Link.svelte';
+  import PathText from './PathText.svelte';
 
   /**
    * The plan's outline (design `intent-and-outline.adoc#outline`, web part `#web`): the deliverables
@@ -103,7 +104,7 @@
                   class="outline-file"
                   data-testid={`outline-file-${deliverable.number}-${index}`}
                 >
-                  <span class="outline-file__path">{safe(file.path)}</span>
+                  <span class="outline-file__path"><PathText path={file.path} /></span>
                   <span class="outline-file__intent">{$t(fileIntentKey(file.intent))}</span>
                 </li>
               {/each}
@@ -132,8 +133,7 @@
             {:else}
               {$t('intent.outline.satisfies', { criteria: '' })}
               {#each deliverable.satisfies as criterionId, index (criterionId)}
-                {#if index > 0},
-                {/if}<Link href={criterionHref(criterionId)} label={safe(criterionId)} />
+                {index > 0 ? ', ' : ''}<Link href={criterionHref(criterionId)} label={safe(criterionId)} />
               {/each}
             {/if}
           </p>
@@ -213,7 +213,6 @@
   .outline-file__path {
     font-family: var(--font-mono);
     font-size: var(--text-xs);
-    overflow-wrap: anywhere;
   }
 
   .outline-file__intent,

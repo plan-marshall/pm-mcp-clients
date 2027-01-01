@@ -128,7 +128,7 @@ describe('the refresh events', () => {
     [
       'plan process',
       PLAN_PROCESS_REFRESH_EVENTS,
-      ['activity.changed', 'phase.changed', 'task.off_track', 'project.work_ended'],
+      ['activity.changed', 'phase.changed', 'task.off_track', 'plan.wait_changed', 'project.work_ended'],
     ],
   ] as ReadonlyArray<readonly [string, readonly string[], readonly string[]]>)(
     'pins the content of the %s refresh set as a literal inventory',

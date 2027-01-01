@@ -683,6 +683,9 @@
     max-block-size: 100%;
     overflow-y: auto;
     overflow-x: hidden;
+    /* The gutter never comes and goes with the scrollbar: a column's width stays put, so a
+       ResizeObserver of it is not re-entered while it scrolls. */
+    scrollbar-gutter: stable;
   }
 
   /*

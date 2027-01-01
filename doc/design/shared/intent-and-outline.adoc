@@ -137,6 +137,7 @@ The separation is the point of the list. An operator reads first what they or a 
 
 * *Open questions*: the questions the plan still carries, each as a sentence. They are not decisions and offer no answer in the intent view; they say where the record is incomplete.
 * *Deferred items*: an id (`DF-n`), the item, and its reason. A deferred item is shown with its reason, never as a bare omission, and the plan does not claim it.
+* *Empty sections*: choices, open questions and deferred items each stand with their heading and say `none stated` where the record carries none (`intent.choices.none`, `intent.open_questions.none`, `intent.deferred.none`), as non-goals does, instead of a heading with nothing below.
 
 [#builder]
 == The Builder Check
@@ -147,6 +148,10 @@ Before a deep-lane plan leaves refine, a builder reads the record as someone who
 |===
 |Sort |Shown as |Means
 
+|`operator`
+|`needs you`
+|only the operator can answer it; the operator's questions come first; the builder's recommendation is named where the contract serves the answer
+
 |`answered`
 |`answered by the record`
 |the record answers it; the entry names the item (`AC-n`, `DC-n`, …)
@@ -154,13 +159,9 @@ Before a deep-lane plan leaves refine, a builder reads the record as someone who
 |`minor`
 |`the builder's call`
 |the builder would decide it itself; the server records it as a role's choice from the builder check
-
-|`operator`
-|`needs you`
-|only the operator can answer it; the builder's recommendation is marked where it gave one
 |===
 
-* *The recommendation*: an operator question may carry the builder's recommendation, shown with the question as `recommended: <answer>`. It is marked as the builder's, never as the operator's, and it preselects nothing.
+* *The recommendation*: the contract marks a recommended operator question with a boolean only, not the answer itself; while no answer is served no bare check mark is drawn. When the contract serves the recommended answer, the question shows it as `recommended: <answer>`, marked as the builder's, never as the operator's, and it preselects nothing.
 * *The resolution state*: `open`, `answered`, or `deferred`. An `operator` question that could not be asked within the relaunch stays open and is shown with the outline review, not as a failure of the plan; an answered question shows the operator's answer beside it. A deferred question says the plan continues without it.
 * *The check's state*: `pending` while questions wait, `answered` once resolved, and `not_run` with the plan's reason where the check could not run. A `pending` check that carries no question says that no question has been asked yet. `not_run` is shown as evidence, never as a pass and never as a hold.
 

@@ -294,7 +294,7 @@ final class ConfigAspectRun {
     private Outcome execute(String aspect, @Nullable Terminal terminal) throws IOException {
         var source = new AspectRunSource(context.runtime(true), context.gate(),
                             new AspectRunSource.Scope(CHECK_PROVIDERS.equals(aspect) ? aspect
-                                                : AspectRunSource.reconfigureLink(aspect), locale, project,
+                                                                    : AspectRunSource.reconfigureLink(aspect), locale, project,
                                                 optionsHere()),
                             answers.facts(), answers.consents(),
                             new AspectRunSource.Flags(answers.noIcons(), answers.noAdvice(), answers.yes(),

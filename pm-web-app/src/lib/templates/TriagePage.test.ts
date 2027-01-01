@@ -232,6 +232,8 @@ describe('TriagePage as the column engine', () => {
     expect(window_).toContain('min-block-size: 0');
     expect(column).toContain('overflow-y: auto');
     expect(column).toContain('max-block-size: 100%');
+    // The scrollbar's gutter is stable so a column's width does not change when it starts scrolling.
+    expect(column).toContain('scrollbar-gutter: stable');
   });
 
   it('prints every column whole: on paper no column is bound to the window or scrolls', () => {
