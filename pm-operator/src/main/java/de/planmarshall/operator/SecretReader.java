@@ -125,7 +125,7 @@ public final class SecretReader {
     static char @Nullable [] readAt(String prompt, Terminal terminal, PrintWriter out, String locale,
                         PasswordSource password) throws IOException {
         if (!staysInLineMode(terminal)) {
-            return readRaw(prompt, terminal, out);
+            return readRaw(prompt, terminal, out, new Buffer());
         }
         out.flush();
         try {
@@ -151,10 +151,22 @@ public final class SecretReader {
         }
     }
 
-    private static char @Nullable [] readRaw(String prompt, Terminal terminal, PrintWriter out) throws IOException {
-        var buffer = new Buffer();
+    /** Reads in raw mode; whatever ends the read, a terminal that is gone among it, the buffer is cleared. */
+    static char @Nullable [] readRaw(String prompt, Terminal terminal, PrintWriter out, Buffer buffer)
+                        throws IOException {
+        try {
+            var completed = readRawInto(prompt, terminal, out, buffer);
+            out.println();
+            out.flush();
+            return completed ? buffer.take() : null;
+        } finally {
+            buffer.clear();
+        }
+    }
+
+    private static boolean readRawInto(String prompt, Terminal terminal, PrintWriter out, Buffer buffer)
+                        throws IOException {
         var originalAttributes = terminal.enterRawMode();
-        boolean completed;
         try {
             // A terminal that keeps ISIG turns Ctrl+C into a signal that ends the JVM before this
             // finally restores the echo: the interrupt is read as a key here, as
@@ -168,13 +180,10 @@ public final class SecretReader {
             // Only now: what is typed or pasted as soon as the prompt stands must not be echoed.
             out.print(prompt);
             out.flush();
-            completed = readInto(terminal.reader(), buffer);
+            return readInto(terminal.reader(), buffer);
         } finally {
             terminal.setAttributes(originalAttributes);
         }
-        out.println();
-        out.flush();
-        return completed ? buffer.take() : null;
     }
 
     /**

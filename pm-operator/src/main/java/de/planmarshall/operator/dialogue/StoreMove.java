@@ -12,6 +12,7 @@ package de.planmarshall.operator.dialogue;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import lombok.experimental.UtilityClass;
 import org.jspecify.annotations.Nullable;
 
@@ -25,9 +26,13 @@ import de.planmarshall.api.message.MessageCatalogue;
 public class StoreMove {
 
     static final String CONFIRM_STATE = "store.confirm-move";
-    private static final String CHOOSE_STATE = "store.choose";
+    static final String CHOOSE_STATE = "store.choose";
+    static final String UNAVAILABLE_STATE = "store.unavailable";
+    private static final String CURRENT = "current";
     private static final String STORE_PREFIX = "store.";
     private static final String KEYS = "onboard.store.confirm-move.";
+    /** The links of the setup's own choice, each named after its store. */
+    private static final Set<String> STORE_LINKS = Set.of("os", "file");
     private static final List<String> FIELDS = List.of("from", "to", "count");
 
     /**
@@ -51,21 +56,75 @@ public class StoreMove {
     /**
      * @param locale      the interface locale
      * @param lastStateId the last state of a later run of the credentials before it returned to the settings
-     * @param move        the facts of the move the run confirmed; empty where none was asked
-     * @param asked       the store the verb asked for, or {@code null}
-     * @return what the run did: the move with both stores, or that the tokens were there already;
-     *         {@code null} where the run says neither
+     * @param run         what the run answered at the choice of the store and at the confirmation of a move
+     * @return what the run did: the move with both stores, that the tokens were there already, or that it was
+     *         left without a choice; {@code null} where the run says none of them
      */
-    public static @Nullable String result(String locale, String lastStateId, Map<String, Object> move,
-                        @Nullable String asked) {
+    public static @Nullable String result(String locale, String lastStateId, Run run) {
         if (!lastStateId.startsWith(STORE_PREFIX)) {
             return null;
         }
-        if (!CHOOSE_STATE.equals(lastStateId)) {
-            return namesTheMove(move) ? MessageCatalogue.format(locale, "onboard.store.move.done", move) : null;
+        if (namesTheMove(run.move())) {
+            return MessageCatalogue.format(locale, "onboard.store.move.done", run.move());
         }
-        return asked == null ? null
-                            : MessageCatalogue.format(locale, "onboard.store.choose.unchanged", Map.of("store", asked));
+        if (run.left()) {
+            return MessageCatalogue.format(locale, "operator.settings.no_setting", Map.of());
+        }
+        // Any other store may have been moved to by the other client, or recorded for the first time.
+        return run.chosen() != null && run.chosen().equals(run.recorded())
+                            ? MessageCatalogue.format(locale, "onboard.store.choose.unchanged", Map.of("store", run.chosen()))
+                            : null;
+    }
+
+    /**
+     * What a later run of the credentials answered so far.
+     *
+     * @param recorded the store the tokens were in when it was asked; {@code null} where the state named none
+     * @param chosen   the store that was chosen last; {@code null} where none is known
+     * @param left     whether the choice was left without a store
+     * @param move     the facts of the move that was confirmed; empty where none was, or where it failed
+     */
+    public record Run(@Nullable String recorded, @Nullable String chosen, boolean left, Map<String, Object> move) {
+
+        static final Run NONE = new Run(null, null, false, Map.of());
+
+        /**
+         * @param stateId the state that is answered
+         * @param facts   its facts
+         * @param body    the answer, its link among it
+         * @return the run with this answer
+         */
+        Run answered(String stateId, Map<String, Object> facts, Map<String, Object> body) {
+            var link = String.valueOf(body.get("link"));
+            if (CONFIRM_STATE.equals(stateId)) {
+                return new Run(recorded, chosen, false, "move".equals(link) ? facts : Map.of());
+            }
+            if (!CHOOSE_STATE.equals(stateId)) {
+                return this;
+            }
+            var current = text(facts.get(CURRENT));
+            return "back".equals(link) ? new Run(current, null, true, Map.of())
+                                : new Run(current, chosenStore(link, body, current), false, Map.of());
+        }
+
+        /** @return the store the answer names, as a value or by its link; else the one the state proposes */
+        private static @Nullable String chosenStore(String link, Map<String, Object> body, @Nullable String proposed) {
+            var named = text(body.getOrDefault(CURRENT, body.get("store")));
+            if (named != null) {
+                return named;
+            }
+            return STORE_LINKS.contains(link) ? link : proposed;
+        }
+
+        private static @Nullable String text(@Nullable Object value) {
+            return value instanceof String text ? text : null;
+        }
+
+        /** @return the run at a state that asks for the store again, or says that it does not work: nothing was moved */
+        Run at(String stateId) {
+            return CHOOSE_STATE.equals(stateId) || UNAVAILABLE_STATE.equals(stateId)
+                                ? new Run(recorded, chosen, left, Map.of()) : this;
+        }
     }
 
     private static boolean namesTheMove(Map<String, Object> facts) {

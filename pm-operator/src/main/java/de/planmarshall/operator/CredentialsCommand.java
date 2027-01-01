@@ -597,7 +597,7 @@ public final class CredentialsCommand implements Callable<Integer> {
 
     private ChoicePrompt prompt(PrintWriter out, Terminal terminal) {
         var locale = locale();
-        return new ChoicePrompt(LineReaders.on(terminal), out, locale, CREDENTIALS)
+        return new ChoicePrompt(LineReaders.on(terminal), out, locale, CREDENTIALS).besideASecret()
                             .leaveLabel(MessageCatalogue.format(locale, LABEL, Map.of()));
     }
 

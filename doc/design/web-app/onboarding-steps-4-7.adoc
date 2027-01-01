@@ -274,8 +274,9 @@ The consent `providers.consent` comes first, as in xref:onboarding.adoc#consent[
   SonarCloud needs a token
 
   Token   [ •••••••••••••••••••••••••••••• ]
-          Stored in the credential store of this machine (macOS Keychain);
-          it is never shown again and never reaches a model or a log.
+          Will be stored in the credential store of this machine (macOS
+          Keychain); it is never shown again and never reaches a model or
+          a log.
 
   [ Back ]                                         [ Store and check it ]
 ----

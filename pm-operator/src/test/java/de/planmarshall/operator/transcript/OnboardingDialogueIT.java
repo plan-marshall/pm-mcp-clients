@@ -65,10 +65,10 @@ class OnboardingDialogueIT {
                             new GuidedStep("Choose what this machine works with", "y\n"),
                             // Enter takes the act, and Enter again the providers it marks: both available ones.
                             new GuidedStep("SonarCloud needs a token", "\n\n"),
-                            // The state has one act and no way past it: Enter takes the act, which asks
-                            // for the token with the echo off, and the token leads to the consent.
-                            new GuidedStep("Token (not shown while you type)", "\n"),
-                            new GuidedStep("Check the providers with their tokens?", token + "\n"),
+                            // The state asks for the token at once, with the echo off, and then what to do with it.
+                            new GuidedStep("Token (not shown while you type)", ""),
+                            new GuidedStep("Store and check it?", token + "\n"),
+                            new GuidedStep("Check the providers with their tokens?", "\n"),
                             new GuidedStep("Check the providers with their tokens?", "y\n"),
                             new GuidedStep("How plans run on this machine", "\n"),
                             new GuidedStep("Review the setup of this machine", "\n"),
@@ -156,9 +156,11 @@ class OnboardingDialogueIT {
             assertTrue(session.awaitText("Where do you want to go on?", DialogueHarness.TIMEOUT), session.rawOutput());
             DialogueHarness.type(session, "h\n");
             assertTrue(session.awaitText("SonarCloud needs a token", DialogueHarness.TIMEOUT), session.rawOutput());
-            DialogueHarness.type(session, "\n");
             assertTrue(session.awaitText("not shown while you type", DialogueHarness.TIMEOUT), session.rawOutput());
             DialogueHarness.type(session, token + "\n");
+            assertTrue(session.awaitText("Store and check it?", DialogueHarness.TIMEOUT),
+                                session.rawOutput().replace(token, "<token>"));
+            DialogueHarness.type(session, "\n");
 
             assertTrue(session.awaitText("Check the providers with their tokens?", DialogueHarness.TIMEOUT),
                                 session.rawOutput().replace(token, "<token>"));
