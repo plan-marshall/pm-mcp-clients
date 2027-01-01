@@ -145,7 +145,7 @@ public record ReportsLevel(List<ReportItem> reports, int unreadCount) {
         Objects.requireNonNull(clock, "clock");
         var rows = new ArrayList<TuiRow>();
         if (reports.isEmpty()) {
-            rows.add(TuiRow.leaf(EMPTY_ROW_ID,
+            rows.add(TuiRow.message(EMPTY_ROW_ID,
                                 MessageCatalogue.format(locale, "operator.reports.empty_level", Map.of())));
             return rows;
         }

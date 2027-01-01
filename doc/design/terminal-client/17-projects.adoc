@@ -102,7 +102,7 @@ plan-marshall  Projects                                                         
 |on a released project: enrol it again
 
 |`E`
-|on a released project: its ended work (xref:15-overview.adoc#ended[Ended Work])
+|the ended work of the selected project, a released one as well (xref:15-overview.adoc#ended[Ended Work])
 
 |`*`
 |mark or unmark the selected project as a favourite

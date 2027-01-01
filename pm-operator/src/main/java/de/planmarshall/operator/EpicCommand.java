@@ -35,6 +35,7 @@ import de.planmarshall.api.start.EntryKind;
 import de.planmarshall.operator.actions.WorkActionsClient;
 import de.planmarshall.operator.epicview.EpicViewFormatting;
 import de.planmarshall.operator.overview.OverviewFormatting;
+import de.planmarshall.operator.overview.OverviewGroup;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.Style;
 import de.planmarshall.operator.tui.TuiLayout;
@@ -130,7 +131,7 @@ public final class EpicCommand implements Callable<Integer> {
     private void printNeeds(PrintWriter out, String locale, String epicId, HashSet<String> planIds) {
         var result = collectEpicNeeds(epicId, planIds);
         var ascii = Glyphs.asciiMode(context.clientEnvironment().buildEnvironment());
-        for (var row : OverviewFormatting.printedNeedsRows(result.items(), 1, locale, context.clock(),
+        for (var row : OverviewFormatting.printedNeedsRows(OverviewGroup.inOrder(result.items()), 1, locale, context.clock(),
                             AsciiOutput.room(out) - 2, ascii)) {
             out.println("  " + row);
         }

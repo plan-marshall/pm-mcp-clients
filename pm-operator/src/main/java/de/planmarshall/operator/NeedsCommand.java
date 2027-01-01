@@ -26,6 +26,7 @@ import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.overview.NeedsOperatorItem;
 import de.planmarshall.api.overview.NeedsOperatorPage;
 import de.planmarshall.operator.overview.OverviewFormatting;
+import de.planmarshall.operator.overview.OverviewGroup;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.Style;
 
@@ -35,8 +36,8 @@ import picocli.CommandLine.Option;
 import picocli.CommandLine.Spec;
 
 /**
- * {@code pm-operator needs}: prints the list of what waits across projects in the order the runtime
- * serves it (UC-PLN-7, CLI-UX-S-04, CLI-UX-P-01).
+ * {@code pm-operator needs}: prints the list of what waits across projects in the order of their
+ * groups (UC-PLN-7, CLI-UX-S-04, CLI-UX-P-01).
  */
 @Command(name = "needs", description = "Shows what needs operator attention across projects.")
 @OperatorVerb
@@ -97,7 +98,7 @@ public final class NeedsCommand implements Callable<Integer> {
             return 0;
         }
 
-        printPage(out, list, locale, list.items(), 1);
+        printPage(out, list, locale, OverviewGroup.inOrder(list.items()), 1);
         return 0;
     }
 
@@ -113,7 +114,7 @@ public final class NeedsCommand implements Callable<Integer> {
             items.addAll(current.items());
         }
         var combined = new NeedsOperatorPage(1, 1, false, false, first.total(), items);
-        printPage(out, combined, locale, items, 1);
+        printPage(out, combined, locale, OverviewGroup.inOrder(items), 1);
         return 0;
     }
 
@@ -152,11 +153,16 @@ public final class NeedsCommand implements Callable<Integer> {
         if (!all) {
             printShowMore(out, list, locale, style);
         }
-        if (list.hasOlder() && !all) {
-            out.println(MessageCatalogue.format(locale, "operator.needs.more_numbered",
+        if (context.isConsoleActive()) {
+            if (list.hasOlder() && !all) {
+                out.println(MessageCatalogue.format(locale, "operator.needs.more_numbered",
+                                    Map.of("count", Math.max(1, list.total() - items.size()))));
+            } else {
+                out.println(MessageCatalogue.format(locale, "operator.needs.numbers_hint", Map.of()));
+            }
+        } else if (list.hasOlder() && !all) {
+            out.println(MessageCatalogue.format(locale, "operator.needs.more_all",
                                 Map.of("count", Math.max(1, list.total() - items.size()))));
-        } else {
-            out.println(MessageCatalogue.format(locale, "operator.needs.numbers_hint", Map.of()));
         }
         out.flush();
     }

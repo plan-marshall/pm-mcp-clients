@@ -129,6 +129,7 @@ public final class TuiLayout {
     private static final String CELL_BOTTOM_START = Glyphs.BOX_BOTTOM_LEFT;
     /** How far a wrapped line of the help overlay is indented under the group's keys. */
     private static final int CONTINUATION_INDENT = 4;
+    private static final String HELP_CELL_GAP = "   ";
     private static final String CELL_BOTTOM_END = Glyphs.BOX_BOTTOM_RIGHT;
     private static final String RECONNECTING = Glyphs.CROSS + " ";
     private static final String BREADCRUMB_CUT = Glyphs.ELLIPSIS + " " + Glyphs.CHEVRON + " ";
@@ -485,10 +486,17 @@ public final class TuiLayout {
         if (screen.menu() != null) {
             return text(MessageCatalogue.format(locale, "operator.actions.menu.footer", Map.of()));
         }
+        if (screen.filterEditing()) {
+            return text(MessageCatalogue.format(locale, "operator.overview.filter.footer", Map.of()));
+        }
         if (screen.footerText() != null) {
             var cells = List.of(screen.footerText().split(TuiKeyRegistry.SEPARATOR));
             var converted = ascii ? cells.stream().map(Glyphs::ascii).toList() : cells;
             return TuiKeyRegistry.fit(converted, width, locale);
+        }
+        if (screen.rows().stream().noneMatch(TuiRow::selectable)) {
+            return TuiKeyRegistry.footer(screen.kind(), locale, screen.reportsCount(), width, ascii,
+                                TuiKeyRegistry.needingARow(screen.kind()));
         }
         return TuiKeyRegistry.footer(screen.kind(), locale, screen.reportsCount(), width, ascii);
     }
@@ -510,7 +518,16 @@ public final class TuiLayout {
     private List<BodyLine> pinnedLines(TuiScreen screen, int width) {
         var lines = new ArrayList<BodyLine>();
         if (screen.filterEditing() || !screen.filter().isEmpty()) {
-            lines.add(new BodyLine(new AttributedString(padLine(text("/ " + screen.filter()), width)), -1));
+            var field = "/ " + sanitizeCell(screen.filter()) + (screen.filterEditing() ? Glyphs.TEXT_CURSOR : "");
+            lines.add(new BodyLine(new AttributedString(padLine(text(field), width)), -1));
+            if (!screen.filter().isEmpty() && screen.rows().isEmpty()) {
+                var filter = sanitizeCell(screen.filter());
+                var noMatch = MessageCatalogue.format(locale, "operator.overview.filter.no_match",
+                                    Map.of("filter", filter));
+                var clearHint = MessageCatalogue.format(locale, "operator.overview.filter.clear_hint", Map.of());
+                lines.add(new BodyLine(new AttributedString(padLine(text(noMatch), width)), -1));
+                lines.add(new BodyLine(new AttributedString(padLine(text(clearHint), width)), -1));
+            }
         }
         var menu = screen.menu();
         if (menu != null && screen.kind() == TuiLevel.Kind.PLAN) {
@@ -600,8 +617,10 @@ public final class TuiLayout {
             // The cut lies within the line: the prefix that fits ends at or before its end, and
             // the last space before that prefix's end lies before it.
             int end = endIndexForWidth(rest, width);
+            int cell = rest.lastIndexOf(HELP_CELL_GAP, end);
             int space = rest.lastIndexOf(' ', Math.max(0, end - 1));
-            int cut = space > 0 ? space : end;
+            // Between two cells where one ends in the line's second half, so that a key keeps its word.
+            int cut = cutIndex(cell, space, end, width);
             var head = rest.substring(0, cut).stripTrailing();
             if (head.isEmpty()) {
                 // Only blanks or the continuation's indent fit before the next word: keep the rest
@@ -613,6 +632,13 @@ public final class TuiLayout {
         }
         lines.add(rest);
         return List.copyOf(lines);
+    }
+
+    private static int cutIndex(int cell, int space, int end, int width) {
+        if (cell > width / 2) {
+            return cell;
+        }
+        return space > 0 ? space : end;
     }
 
     /**
@@ -697,7 +723,9 @@ public final class TuiLayout {
             boolean selected = index == screen.selectedIndex();
             var grid = columns >= DETAIL_COLUMNS
                                 || (screen.kind() == TuiLevel.Kind.SYSTEM && columns >= COMPACT_COLUMNS);
-            lines.add(new BodyLine(rowLine(selected, row, width, grid), index));
+            for (var line : messageLines(row, width)) {
+                lines.add(new BodyLine(rowLine(selected, line, width, grid), index));
+            }
             if (columns >= detailsFromColumns(screen.kind()) && row.details() != null && !row.details().isBlank()) {
                 for (var detail : row.details().split("\n", -1)) {
                     lines.add(new BodyLine(roleLine(text(DETAIL_INDENT + detail), width, Style.Role.MUTED), index));
@@ -708,6 +736,53 @@ public final class TuiLayout {
             }
         }
         return lines;
+    }
+
+    /**
+     * @param messages the message rows above the rows of a level
+     * @param columns  the terminal width
+     * @param ascii    whether the view is drawn with the ASCII glyphs
+     * @return the lines the messages take, a long one more than one of them
+     */
+    public static int messageLineCount(List<TuiRow> messages, int columns, boolean ascii) {
+        int room = columns - 1 - displayWidth(CURSOR);
+        return messages.stream().mapToInt(row -> wrap(ascii ? Glyphs.ascii(row.line()) : row.line(), room).size()).sum();
+    }
+
+    /**
+     * A message can be neither selected nor read in the help, so what does not fit its line goes on the
+     * next one instead of being cut.
+     *
+     * @param row   the row
+     * @param width the line width
+     * @return the message as rows that fit, or the row itself when it is no long message
+     */
+    private List<TuiRow> messageLines(TuiRow row, int width) {
+        int room = width - displayWidth(CURSOR);
+        if (row.kind() != TuiRow.Kind.MESSAGE || displayWidth(text(row.line())) <= room) {
+            return List.of(row);
+        }
+        // What stands before the message, as the sign of a warning, keeps its role on the first line.
+        var message = row.segments().getLast();
+        var before = row.segments().subList(0, row.segments().size() - 1);
+        var lines = new ArrayList<TuiRow>();
+        int start = before.stream().mapToInt(segment -> text(segment.text()).length()).sum();
+        for (var part : wrap(text(row.line()), room)) {
+            var segments = new ArrayList<TuiSegment>();
+            if (lines.isEmpty() && part.length() >= start) {
+                segments.addAll(before);
+                segments.add(inRoleOf(message, part.substring(start)));
+            } else {
+                segments.add(inRoleOf(message, part));
+            }
+            lines.add(TuiRow.message(row.id(), segments));
+        }
+        return lines;
+    }
+
+    private static TuiSegment inRoleOf(TuiSegment segment, String text) {
+        var role = segment.role();
+        return role == null ? TuiSegment.plain(text) : TuiSegment.styled(text, role);
     }
 
     /**
@@ -992,7 +1067,8 @@ public final class TuiLayout {
         if (total <= height) {
             return filledToHeight(lines, width, height);
         }
-        int offset = windowOffset(lines, Math.max(0, screen.selectedIndex()), height, total);
+        int selected = Math.max(0, screen.selectedIndex());
+        int offset = windowOffset(lines, selected, lastShownWith(screen.rows(), selected), height, total);
 
         var view = new ArrayList<AttributedString>(height);
         boolean indicators = height >= 3;
@@ -1032,15 +1108,31 @@ public final class TuiLayout {
     }
 
     /**
+     * @param rows     the rows
+     * @param selected the index of the selected row
+     * @return the index of the last row the window shows with the selection: the end of the list where only
+     *         messages follow the selection, because no key selects those, else the selection itself
+     */
+    private static int lastShownWith(List<TuiRow> rows, int selected) {
+        for (int index = selected + 1; index < rows.size(); index++) {
+            if (rows.get(index).selectable()) {
+                return selected;
+            }
+        }
+        return Math.max(selected, rows.size() - 1);
+    }
+
+    /**
      * The first line of the window the body shows, the selection fitted into it.
      *
      * @param lines    the body's lines
      * @param selected the selected row
+     * @param last     the index of the last row shown with it
      * @param height   the lines the body holds
      * @param total    the lines the body has
      * @return the index of the first line the window shows
      */
-    private static int windowOffset(List<BodyLine> lines, int selected, int height, int total) {
+    private static int windowOffset(List<BodyLine> lines, int selected, int last, int height, int total) {
         int start = 0;
         for (int i = 0; i < total; i++) {
             if (lines.get(i).rowIndex == selected) {
@@ -1049,7 +1141,7 @@ public final class TuiLayout {
             }
         }
         int end = start;
-        for (int i = start; i < total && lines.get(i).rowIndex == selected; i++) {
+        for (int i = start; i < total && lines.get(i).rowIndex >= selected && lines.get(i).rowIndex <= last; i++) {
             end = i;
         }
         // The indicators take the first and the last line, so the selection is fitted into the

@@ -38,7 +38,8 @@ class LoadRefusalTest {
                             () -> assertEquals("The runtime does not answer", refusal.title()),
                             () -> assertEquals("It is not running, or it is starting or stopping.", refusal.cause()),
                             () -> assertEquals("pm-operator runtime start starts it.", refusal.fix()),
-                            () -> assertFalse(refusal.line().contains("refused"), refusal.line())
+                            () -> assertEquals("\u2717 The runtime does not answer. It is not running, or it is starting or stopping.",
+                                                refusal.line())
         );
     }
 

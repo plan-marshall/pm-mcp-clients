@@ -41,12 +41,17 @@ public final class TuiViewStack {
         private Frame(TuiLevel level, List<TuiRow> rows, @Nullable String selectedId) {
             this.level = level;
             this.rows = List.copyOf(rows);
-            this.selectedId = selectedId != null ? selectedId : firstId(rows);
+            this.selectedId = selectedId != null ? selectedId : firstSelectableId(rows);
             applyFilter();
         }
 
-        private static @Nullable String firstId(List<TuiRow> rows) {
-            return rows.isEmpty() ? null : rows.getFirst().id();
+        private static @Nullable String firstSelectableId(List<TuiRow> rows) {
+            for (var row : rows) {
+                if (row.selectable()) {
+                    return row.id();
+                }
+            }
+            return null;
         }
 
         private void applyFilter() {
@@ -62,28 +67,71 @@ public final class TuiViewStack {
                     return index;
                 }
             }
-            return 0;
+            return visible.stream().anyMatch(TuiRow::selectable) ? 0 : -1;
+        }
+
+        private int headingRank(TuiRow row) {
+            return switch (row.kind()) {
+                case HEADING -> 1;
+                case SUBHEADING -> 2;
+                default -> 0;
+            };
         }
 
         private void applyFilter(int fallbackIndex) {
-            if (filter.isEmpty()) {
-                visible = rows;
-            } else {
-                var needle = filter.toLowerCase(Locale.ROOT);
-                var matching = new ArrayList<TuiRow>();
-                for (var row : rows) {
-                    if (row.searchable().toLowerCase(Locale.ROOT).contains(needle)) {
-                        matching.add(row);
-                    }
-                }
-                visible = List.copyOf(matching);
-            }
-            if (visible.isEmpty()) {
+            visible = filter.isEmpty() ? rows : matching(filter.toLowerCase(Locale.ROOT));
+            if (visible.isEmpty() || visible.stream().noneMatch(TuiRow::selectable)) {
                 selectedId = null;
-            } else if (selectedId == null || visible.stream().noneMatch(row -> row.id().equals(selectedId))) {
+            } else if (selectedId == null || visible.stream().noneMatch(row -> row.selectable() && row.id().equals(selectedId))) {
                 int nearest = fallbackIndex < 0 ? 0 : Math.min(fallbackIndex, visible.size() - 1);
-                selectedId = visible.get(nearest).id();
+                selectedId = firstSelectableAtOrAfter(nearest);
             }
+        }
+
+        /**
+         * @param needle the filter in lower case
+         * @return the rows that match, each below the band and group headings it stands under (CR2-059)
+         */
+        private List<TuiRow> matching(String needle) {
+            var matching = new ArrayList<TuiRow>();
+            var headings = new ArrayList<TuiRow>();
+            for (var row : rows) {
+                int rank = headingRank(row);
+                if (rank > 0) {
+                    headings.removeIf(heading -> headingRank(heading) >= rank);
+                    headings.add(row);
+                } else if (row.selectable() && row.searchable().toLowerCase(Locale.ROOT).contains(needle)) {
+                    matching.addAll(headings);
+                    headings.clear();
+                    matching.add(row);
+                }
+            }
+            return List.copyOf(matching);
+        }
+
+        private @Nullable String firstSelectableAtOrAfter(int from) {
+            int start = Math.clamp(from, 0, visible.size() - 1);
+            int index = selectableFrom(start, 1);
+            if (index < 0) {
+                index = selectableFrom(start, -1);
+            }
+            return index < 0 ? null : visible.get(index).id();
+        }
+
+        /**
+         * @param from the index the search starts at
+         * @param step {@code 1} to search downwards, {@code -1} upwards
+         * @return the index of the first row the operator can select, or {@code -1} when there is none
+         */
+        private int selectableFrom(int from, int step) {
+            int index = from;
+            while (index >= 0 && index < visible.size()) {
+                if (visible.get(index).selectable()) {
+                    return index;
+                }
+                index += step;
+            }
+            return -1;
         }
     }
 
@@ -194,30 +242,13 @@ public final class TuiViewStack {
         if (frames.isEmpty()) {
             return null;
         }
-        var frame = current();
-        if (frame.visible.isEmpty()) {
-            return null;
-        }
-        return frame.visible.get(selectedIndex());
+        var index = selectedIndex();
+        return index < 0 ? null : current().visible.get(index);
     }
 
     /** @return the index of the selection in {@link #visibleRows()}, or {@code -1} */
     public int selectedIndex() {
-        if (frames.isEmpty()) {
-            return -1;
-        }
-        var frame = current();
-        if (frame.visible.isEmpty()) {
-            return -1;
-        }
-        if (frame.selectedId != null) {
-            for (int i = 0; i < frame.visible.size(); i++) {
-                if (frame.visible.get(i).id().equals(frame.selectedId)) {
-                    return i;
-                }
-            }
-        }
-        return 0;
+        return frames.isEmpty() ? -1 : current().selectedIndex();
     }
 
     /**
@@ -233,18 +264,55 @@ public final class TuiViewStack {
         if (frame.visible.isEmpty()) {
             return;
         }
-        int next = Math.clamp((long) selectedIndex() + delta, 0, frame.visible.size() - 1);
-        frame.selectedId = frame.visible.get(next).id();
+        int size = frame.visible.size();
+        int current = selectedIndex();
+        int step = delta < 0 ? -1 : 1;
+        int next;
+        if (current < 0) {
+            next = step > 0 ? 0 : size - 1;
+        } else {
+            next = Math.clamp((long) current + delta, 0, size - 1);
+            if (next == current) {
+                return;
+            }
+        }
+        // Headings and messages are no row the operator selects (CR2-062, CR2-352).
+        int target = frame.selectableFrom(next, step);
+        if (target < 0) {
+            // Nothing but headings up to the edge: the last row before them (or after them) is meant.
+            target = frame.selectableFrom(next, -step);
+        }
+        if (target >= 0) {
+            frame.selectedId = frame.visible.get(target).id();
+        }
     }
 
     /** Selects the first visible row. */
     public void first() {
-        move(-Integer.MAX_VALUE);
+        if (frames.isEmpty()) {
+            return;
+        }
+        var frame = current();
+        for (var row : frame.visible) {
+            if (row.selectable()) {
+                frame.selectedId = row.id();
+                return;
+            }
+        }
     }
 
     /** Selects the last visible row. */
     public void last() {
-        move(Integer.MAX_VALUE);
+        if (frames.isEmpty()) {
+            return;
+        }
+        var frame = current();
+        for (int index = frame.visible.size() - 1; index >= 0; index--) {
+            if (frame.visible.get(index).selectable()) {
+                frame.selectedId = frame.visible.get(index).id();
+                return;
+            }
+        }
     }
 
     /**
@@ -256,7 +324,7 @@ public final class TuiViewStack {
     }
 
     /**
-     * Selects the visible row with the given id, if it is visible.
+     * Selects the visible row with the given id, if it is visible and no heading or message.
      *
      * @param id the row id to select, or {@code null} to leave the selection unchanged
      * @return {@code true} when the row was found and selected
@@ -266,7 +334,7 @@ public final class TuiViewStack {
             return false;
         }
         var frame = current();
-        if (frame.visible.stream().noneMatch(row -> row.id().equals(id))) {
+        if (frame.visible.stream().noneMatch(row -> row.selectable() && row.id().equals(id))) {
             return false;
         }
         frame.selectedId = id;

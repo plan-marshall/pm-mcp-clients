@@ -272,7 +272,7 @@ public final class PlanViewLevel {
             appendTokenRows(rows, locale);
         }
         if (tree.nodes().isEmpty()) {
-            rows.add(TuiRow.leaf("plan:empty",
+            rows.add(TuiRow.message("plan:empty",
                                 MessageCatalogue.format(locale, "plan.view.load_failed", Map.of())));
             return rows;
         }
@@ -707,7 +707,7 @@ public final class PlanViewLevel {
                                     RowLayout.builder()
                                                         .state(taskState, taskRole(task.status()))
                                                         .title(childIndent + PlanViewFormatting.taskLine(locale, task))
-                                                        .facts(taskFacts(locale, task))
+                                                        .factsLedBy(offTrackFact(locale, task), taskFacts(locale, task))
                                                         .build(),
                                     null));
             }
@@ -766,18 +766,31 @@ public final class PlanViewLevel {
                             || (STATUS_FAILED.equals(state) && OUTCOME_FAILURE.equals(word));
     }
 
+    /**
+     * @param locale the interface locale
+     * @param task   the task
+     * @return the signal of a task off track, or an empty text
+     */
+    private static String offTrackFact(String locale, LeafTask task) {
+        return task.offTrack() == null
+                            ? ""
+                            : MessageCatalogue.format(locale, "operator.plan.tree.off_track",
+                            Map.of("signal", PlanViewFormatting.signal(locale, task.offTrack().signal())));
+    }
+
     private static String taskFacts(String locale, LeafTask task) {
-        var parts = new ArrayList<String>(3);
+        var parts = new ArrayList<String>(4);
+        // The off-track signal leads the facts so a narrow row cuts it last (CR2-074).
+        var offTrack = offTrackFact(locale, task);
+        if (!offTrack.isEmpty()) {
+            parts.add(offTrack);
+        }
         if (task.durationSeconds() > 0) {
             parts.add(Display.duration(locale, task.durationSeconds()));
         }
         if (task.outcome() != null && !task.outcome().isBlank()
                             && !outcomeImpliedByState(task.status(), task.outcome())) {
             parts.add(PlanViewFormatting.taskOutcome(locale, task.outcome()));
-        }
-        if (task.offTrack() != null) {
-            parts.add(MessageCatalogue.format(locale, "operator.plan.tree.off_track",
-                                Map.of("signal", PlanViewFormatting.signal(locale, task.offTrack().signal()))));
         }
         return String.join(PlanViewFormatting.DOT_SEPARATOR, parts);
     }

@@ -21,6 +21,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 import de.planmarshall.api.overview.NeedsOperatorItem;
 import de.planmarshall.api.overview.NeedsOperatorKind;
@@ -117,6 +118,25 @@ class NeedColumnsTest {
                                                     "the row is drawn at " + columns + " columns: " + drawn),
                                 () -> assertTrue(TuiLayout.displayWidth(drawn) <= columns - 2, drawn));
         }
+    }
+
+    @ParameterizedTest(name = "{0}: {1}")
+    @CsvSource({"CREDENTIAL, credentials", "CLEANUP_DUE, cleanup"})
+    @DisplayName("a need of the machine fills its scope, its age and its command at 120 columns (CR2-067)")
+    void machineRowFillsItsColumns(NeedsOperatorKind kind, String command) {
+        var item = new NeedsOperatorItem(kind, "/api/v1/" + Generators.letterStrings(4, 8).next(), null, null, null,
+                            Instant.parse("2026-10-15T08:00:00Z"), "nothing");
+        var page = new NeedsOperatorPage(1, 1, false, false, 1, List.of(item));
+
+        var row = new ProjectsOverviewLevel(List.of(), page).rows("en", CLOCK, 120, 40, Set.of()).stream()
+                            .filter(TuiRow::needsOperator).findFirst().orElseThrow();
+
+        var layout = Objects.requireNonNull(row.layout(), "a laid-out row");
+        assertAll(
+                            () -> assertEquals("machine", cellText(layout, RowLayout.Kind.SCOPE).strip()),
+                            () -> assertEquals("32 h", cellText(layout, RowLayout.Kind.AGE).strip()),
+                            () -> assertEquals(command, cellText(layout, RowLayout.Kind.COMMAND).strip()),
+                            () -> assertEquals("", cellText(layout, RowLayout.Kind.ID_FIELD).strip()));
     }
 
     private static String cellText(RowLayout layout, RowLayout.Kind kind) {

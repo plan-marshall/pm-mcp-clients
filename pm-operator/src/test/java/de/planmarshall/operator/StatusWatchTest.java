@@ -82,7 +82,7 @@ class StatusWatchTest {
 
     private static String overview(String projectId, String name) {
         return new ProjectOverviewResponse(List.of(
-                            new ProjectSummary(projectId, name, 0, 0, 0, null, false, Instant.now(), null))).toJson();
+                            new ProjectSummary(projectId, name, 0, 0, 0, null, false, Instant.now(), null, false))).toJson();
     }
 
     @Test

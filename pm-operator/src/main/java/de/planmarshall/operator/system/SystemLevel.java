@@ -288,16 +288,17 @@ public record SystemLevel(@Nullable SystemSnapshot snapshot, SystemWindow window
      * The footer of the view: the keys of the level, with {@code b} naming the grouping it leads to
      * and {@code p} naming all projects while one is shown.
      *
-     * @param locale the interface locale
+     * @param locale  the interface locale
+     * @param omitted the actions not offered now
      * @return the footer line
      */
-    public String footer(String locale) {
+    public String footer(String locale, Set<TuiKeyAction> omitted) {
         var byTarget = GROUP_MODEL.equals(groupBy) ? GROUP_ROLE : GROUP_MODEL;
         var projectLabel = MessageCatalogue.format(locale,
                             projectId == null ? "operator.system.keys.per_project" : "operator.system.keys.all_projects",
                             Map.of());
         var byLabel = MessageCatalogue.format(locale, "operator.system.keys.by", Map.of("by", byTarget));
-        return TuiKeyRegistry.footer(TuiLevel.Kind.SYSTEM, locale, 0, Set.of(),
+        return TuiKeyRegistry.footer(TuiLevel.Kind.SYSTEM, locale, 0, omitted,
                             Map.of(TuiKeyAction.GROUP_BY, byLabel, TuiKeyAction.PER_PROJECT, projectLabel));
     }
 
@@ -316,7 +317,7 @@ public record SystemLevel(@Nullable SystemSnapshot snapshot, SystemWindow window
      */
     public List<TuiRow> rows(String locale, Section section) {
         if (snapshot == null) {
-            return List.of(TuiRow.leaf("sys:unavailable",
+            return List.of(TuiRow.message("sys:unavailable",
                                 MessageCatalogue.format(locale, "operator.system.load_failed", Map.of())));
         }
         return switch (section) {
@@ -342,7 +343,7 @@ public record SystemLevel(@Nullable SystemSnapshot snapshot, SystemWindow window
     private List<TuiRow> workerRows(String locale) {
         var workers = requiredSnapshot().workers();
         if (workers.isEmpty()) {
-            return List.of(TuiRow.leaf("sys:workers:none",
+            return List.of(TuiRow.message("sys:workers:none",
                                 MessageCatalogue.format(locale, "system.workers.none", Map.of())));
         }
         var rows = new ArrayList<TuiRow>(workers.size());
@@ -381,7 +382,7 @@ public record SystemLevel(@Nullable SystemSnapshot snapshot, SystemWindow window
     private List<TuiRow> modelRows(String locale) {
         var models = requiredSnapshot().models();
         if (models.isEmpty()) {
-            return List.of(TuiRow.leaf("sys:models:none",
+            return List.of(TuiRow.message("sys:models:none",
                                 SUB_ROW_INDENT + MessageCatalogue.format(locale, "system.models.none", Map.of())));
         }
         var lines = SystemView.modelLines(locale, models, groupBy);

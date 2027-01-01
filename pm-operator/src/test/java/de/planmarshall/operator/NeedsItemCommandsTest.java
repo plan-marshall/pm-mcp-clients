@@ -100,7 +100,7 @@ class NeedsItemCommandsTest {
                             new Case(NeedsOperatorKind.CONDITION, Place.EPIC, false, "epic {epic}"),
                             new Case(NeedsOperatorKind.INTEGRITY_HOLD, Place.PLAN, false, "plan {plan}"),
                             new Case(NeedsOperatorKind.HELD, Place.EPIC, false, "epic {epic}"),
-                            new Case(NeedsOperatorKind.HELD, Place.PLAN_AND_EPIC, false, "epic {epic}"),
+                            new Case(NeedsOperatorKind.HELD, Place.PLAN_AND_EPIC, false, "plan {plan}"),
                             new Case(NeedsOperatorKind.HELD, Place.PLAN, false, "plan {plan}"),
                             new Case(NeedsOperatorKind.LANDING_FAILED, Place.EPIC, false, "epic {epic}"),
                             new Case(NeedsOperatorKind.LANDING_FAILED, Place.PLAN, false, "plan {plan}"),
@@ -199,18 +199,18 @@ class NeedsItemCommandsTest {
     }
 
     @Test
-    @DisplayName("a failed landing opens the epic that owns it, and a plan alone opens that plan")
-    void landingFailedOpensTheEpic() {
+    @DisplayName("a failed landing opens its plan, where it is retried, also inside an epic (CR2-018)")
+    void landingFailedOpensThePlan() {
         var planId = Generators.letterStrings(4, 12).next();
         var epicId = Generators.letterStrings(4, 12).next();
         var plan = new WorkLocation(planId, null, null);
 
-        assertEquals("epic " + epicId, OverviewFormatting.formatNeedsItemCommand(item(
+        assertEquals("plan " + planId, OverviewFormatting.formatNeedsItemCommand(item(
                             NeedsOperatorKind.LANDING_FAILED, "/api/v1/plans/" + planId, null,
                             new WorkLocation(epicId, null, null), plan, "plan")));
         assertEquals("plan " + planId, OverviewFormatting.formatNeedsItemCommand(item(
                                                 NeedsOperatorKind.LANDING_FAILED, "/api/v1/plans/" + planId, null, null, plan, "plan")),
-                            "a plan's id names no epic, so the plan alone opens that plan");
+                            "a plan of no epic opens the same way");
     }
 
     @Test

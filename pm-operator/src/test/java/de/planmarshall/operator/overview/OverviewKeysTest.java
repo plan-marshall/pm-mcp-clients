@@ -29,13 +29,18 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Stream;
+import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.overview.NeedsOperatorItem;
+import de.planmarshall.api.overview.NeedsOperatorKind;
 import de.planmarshall.api.overview.NeedsOperatorPage;
+import de.planmarshall.api.overview.WorkLocation;
 import de.planmarshall.api.testsupport.FakeRuntimeServer;
 import de.planmarshall.api.testsupport.RuntimeFixture;
 import de.planmarshall.operator.ClientEnvironment;
 import de.planmarshall.operator.ConsoleNoticeBuffer;
+import de.planmarshall.operator.LoadRefusal;
 import de.planmarshall.operator.OperatorContext;
 import de.planmarshall.operator.OverviewStateStore;
 import de.planmarshall.operator.tui.TuiKeyAction;
@@ -54,6 +59,7 @@ import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * The keys of the agreed overview: {@code Enter} acts, {@code o} opens the object, digits act or
@@ -112,7 +118,9 @@ class OverviewKeysTest {
 
     private void handle(FakeRuntimeServer.Request request, FakeRuntimeServer.Response response) throws IOException {
         var body = bodyOf.get(request.target());
-        if (body != null) {
+        if (request.target().equals(failingPath)) {
+            response.send(503, null, "");
+        } else if (body != null) {
             response.json(200, body);
         } else {
             response.send(404, null, "{\"error\":\"not_found\"}");
@@ -156,6 +164,8 @@ class OverviewKeysTest {
                             + ",\"items\":[" + String.join(",", items) + "]}";
     }
 
+    private volatile @Nullable String failingPath;
+
     private void open(int columns, int rows) throws IOException {
         open(columns, rows, "en_US.UTF-8");
     }
@@ -196,6 +206,7 @@ class OverviewKeysTest {
     void registryBindsTheOverviewKeys() {
         var bindings = TuiKeyRegistry.bindings(TuiLevel.Kind.OVERVIEW);
         assertAll(
+                            () -> assertTrue(bindings.contains(new TuiKeyRegistry.Binding("a", TuiKeyAction.ACTIONS))),
                             () -> assertTrue(bindings.stream().anyMatch(binding -> "o".equals(binding.trigger()))),
                             () -> assertTrue(bindings.stream().anyMatch(binding -> " ".equals(binding.trigger()))),
                             () -> assertTrue(bindings.stream().anyMatch(binding -> "1".equals(binding.trigger()))),
@@ -398,24 +409,250 @@ class OverviewKeysTest {
     @Test
     @DisplayName("below 120 columns a filter keeps digits bound to the displayed group number")
     void filteredDigitsKeepTheDisplayedGroupNumber() throws Exception {
+        // The running plan matches the filter as well, so that the digit has another row to leave.
+        bodyOf.put("/api/v1/projects/" + PROJECT, detail().replace("Plan One", "Plan of Project One"));
         bodyOf.put("/api/v1/machine/needs-operator", needs(decision("Q-1"), setupItem()));
         open(80, 24);
         keys.filter("Project One");
-        var decideRow = ProjectsOverviewLevel.groupRowId(OverviewGroup.DECIDE);
-        var machineRow = ProjectsOverviewLevel.groupRowId(OverviewGroup.MACHINE);
-        assertFalse(app.stack().visibleRows().stream().anyMatch(row -> row.id().equals(decideRow)));
-        assertTrue(app.stack().visibleRows().stream().anyMatch(row -> row.id().equals(machineRow)));
+        var setupRow = ProjectsOverviewLevel.rowIdOf(new NeedsOperatorItem(NeedsOperatorKind.SETUP, null,
+                            new WorkLocation(PROJECT, "Project One", null), null, null,
+                            Instant.parse("2026-10-20T10:00:00Z"), "nothing"));
+        app.stack().last();
+        var last = app.stack().selected().id();
 
         assertTrue(keys.handle(TuiKeyAction.DIGIT_1));
-        assertNotEquals(decideRow, app.stack().selected().id());
+        assertEquals(last, app.stack().selected().id(), "no need to decide matches");
+        assertNotEquals(setupRow, last, "the digit starts on another row");
         assertTrue(keys.handle(TuiKeyAction.DIGIT_2));
-        assertEquals(machineRow, app.stack().selected().id());
+        assertEquals(setupRow, app.stack().selected().id());
     }
 
     @Test
-    @DisplayName("Enter on a band heading opens the band and reload refreshes its rows preserving filter")
-    void bandHeadingOpensAndReloads() throws Exception {
+    @DisplayName("a on a row that carries no plan or epic says what it needs in the status row (CR2-081)")
+    void actionsOnNonPlanRowSaysSo() throws Exception {
+        open(80, 24);
+        app.stack().select(ProjectsOverviewLevel.groupRowId(OverviewGroup.DECIDE));
+
+        keys.handle(TuiKeyAction.ACTIONS);
+
+        assertEquals("a opens the actions of a plan or epic row.", app.buildScreen().status());
+    }
+
+    @Test
+    @DisplayName("the needs of every page of the runtime's list are reached in the view (CR2-003)")
+    void needsOfEveryPage() throws Exception {
+        bodyOf.put("/api/v1/machine/needs-operator", needs(decision("Q-1")).replace("\"total_pages\":1", "\"total_pages\":2")
+                            .replace("\"has_older\":false", "\"has_older\":true").replace("\"total\":1", "\"total\":2"));
+        bodyOf.put("/api/v1/machine/needs-operator?page=2", needs(decision("Q-2")).replace("\"page\":1", "\"page\":2"));
+
         open(120, 30);
+
+        assertEquals(2, app.stack().rows().stream().filter(row -> row.id()
+                            .startsWith(ProjectsOverviewLevel.NEEDS_ITEM_PREFIX)).count(), rowIds().toString());
+    }
+
+    @Test
+    @DisplayName("a later page the runtime fails to serve takes no need out of the view, and it says so (CR2-003)")
+    void failedLaterPageKeepsTheNeeds() throws Exception {
+        needsOfEveryPage();
+        failingPath = "/api/v1/machine/needs-operator?page=2";
+
+        app.refreshActiveLevels();
+
+        assertAll(
+                            () -> assertEquals(2, app.stack().rows().stream().filter(row -> row.id()
+                                                .startsWith(ProjectsOverviewLevel.NEEDS_ITEM_PREFIX)).count(), rowIds().toString()),
+                            () -> assertTrue(rowIds().stream().anyMatch(id -> id.startsWith(LoadRefusal.ROW_ID)), rowIds().toString()));
+    }
+
+    @Test
+    @DisplayName("a need answered on the first page leaves the view while a later page fails (CR2-003)")
+    void answeredNeedLeavesWhileALaterPageFails() throws Exception {
+        needsOfEveryPage();
+        failingPath = "/api/v1/machine/needs-operator?page=2";
+        bodyOf.computeIfPresent("/api/v1/machine/needs-operator", (_, body) -> body.replace("Q-1", "Q-3"));
+
+        app.refreshActiveLevels();
+
+        var ids = rowIds().toString();
+        assertAll(
+                            () -> assertFalse(ids.contains("Q-1"), ids),
+                            () -> assertTrue(ids.contains("Q-2"), ids),
+                            () -> assertTrue(ids.contains("Q-3"), ids));
+    }
+
+    @Test
+    @DisplayName("a need a new one pushes to the page that fails stays in the view, each need once (CR2-003)")
+    void pushedNeedStaysWhileALaterPageFails() throws Exception {
+        needsOfEveryPage();
+        failingPath = "/api/v1/machine/needs-operator?page=2";
+        bodyOf.computeIfPresent("/api/v1/machine/needs-operator", (_, body) -> body.replace("Q-1", "Q-3")
+                            .replace("\"total\":2", "\"total\":3"));
+
+        app.refreshActiveLevels();
+        app.refreshActiveLevels();
+
+        var needs = rowIds().stream().filter(id -> id.startsWith(ProjectsOverviewLevel.NEEDS_ITEM_PREFIX)).toList();
+        assertAll(
+                            () -> assertEquals(3, needs.size(), needs.toString()),
+                            () -> assertTrue(Stream.of("Q-1", "Q-2", "Q-3").allMatch(id -> needs.toString().contains(id)),
+                                                needs.toString()));
+    }
+
+    @Test
+    @DisplayName("a on a plan that ended today offers the chat about it, as the ended work does (CR2-081)")
+    void actionsOfAPlanEndedToday() throws Exception {
+        bodyOf.put("/api/v1/projects/" + PROJECT + "/ended?page=1", "{\"project_id\":\"" + PROJECT
+                            + "\",\"page\":1,\"total_pages\":1,\"has_newer\":false,\"has_older\":false,\"items\":[{\"id\":"
+                            + "\"pln-ended\",\"kind\":\"plan\",\"title\":\"Ended\",\"outcome\":\"merged\",\"ended_at\":\""
+                            + CLOCK.instant() + "\"}]}");
+        open(120, 30);
+        app.stack().select(ProjectsOverviewLevel.ENDED_PREFIX + "pln-ended");
+        assertEquals(ProjectsOverviewLevel.ENDED_PREFIX + "pln-ended", app.stack().selected().id());
+
+        keys.handle(TuiKeyAction.ACTIONS);
+
+        var menu = app.buildScreen().menu();
+        assertTrue(menu != null && menu.entries().stream().anyMatch(entry -> "chat".equals(entry.action())),
+                            String.valueOf(menu));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"r", " r", "r "})
+    @DisplayName("blanks around a filter change neither its rows nor the selection")
+    void filterIgnoresBlanksAround(String filter) throws Exception {
+        bodyOf.put("/api/v1/projects/" + PROJECT, detail().replace("\"plans\":[{", "\"plans\":[{\"plan_id\":\"pln-relay\","
+                            + "\"title\":\"Relay\",\"current_phase\":\"execute\",\"phase_state\":\"running\"},"
+                            + "{\"plan_id\":\"pln-relay-2\",\"title\":\"Relay Two\",\"current_phase\":\"execute\","
+                            + "\"phase_state\":\"running\"},{"));
+        open(120, 30);
+        app.stack().select("pln-relay-2");
+
+        keys.filter(filter);
+        app.buildScreen();
+
+        assertEquals("pln-relay-2", app.stack().selected().id());
+    }
+
+    @Test
+    @DisplayName("a on a running plan of the overview opens its actions (CR2-081)")
+    void actionsOfARunningPlan() throws Exception {
+        bodyOf.put("/api/v1/plans/" + PLAN + "/actions", "{\"subject_id\":\"" + PLAN
+                            + "\",\"subject_kind\":\"plan\",\"state\":\"running\",\"actions\":[{\"action\":\"pause\","
+                            + "\"available\":true}]}");
+        open(120, 30);
+        app.stack().select(PLAN);
+
+        keys.handle(TuiKeyAction.ACTIONS);
+
+        var menu = app.buildScreen().menu();
+        assertTrue(menu != null && menu.entries().stream().anyMatch(entry -> "pause".equals(entry.action())),
+                            String.valueOf(menu));
+    }
+
+    @Test
+    @DisplayName("the explorer's header carries the counts of the overview's bands (CR2-168)")
+    void explorerHeaderCarriesCounts() throws Exception {
+        open(120, 30);
+        var env = new HashMap<>(fixture.environment());
+        env.put("LANG", "en_US.UTF-8");
+        var context = new OperatorContext(env, tempDir, true, ClientEnvironment.capture(env), virtual::terminal, null);
+        var explorerApp = new OverviewFullScreenApp(context, virtual.terminal(),
+                            OverviewFullScreenApp.InitialSelection.explorerRoot(), CLOCK,
+                            new OverviewStateStore(context.stateDirectory()), new ConsoleNoticeBuffer());
+        explorerApp.loadInitialData(context.runtime(false));
+
+        assertEquals(1, explorerApp.buildScreen().runsCount());
+    }
+
+    @Test
+    @DisplayName("Enter opens a plan that stands in its epic alone (CR2-073)")
+    void enterOpensAPlanOfAnEpic() throws Exception {
+        bodyOf.put("/api/v1/projects/" + PROJECT, "{\"project_id\":\"" + PROJECT + "\",\"display_name\":\"Project One\","
+                            + "\"plans\":[],\"epics\":[{\"epic_id\":\"epic-1\",\"title\":\"Epic One\",\"running_plans_count\":1,"
+                            + "\"staged_plans_count\":0,\"plans_done\":0,\"plans_total\":1,\"plans\":[{\"plan_id\":\"" + PLAN
+                            + "\",\"title\":\"Plan One\",\"current_phase\":\"execute\",\"phase_state\":\"running\"}]}],"
+                            + "\"alongside_landings\":[]}");
+        open(120, 30);
+        app.stack().select(PLAN);
+
+        keys.handle(TuiKeyAction.OPEN);
+
+        assertAll(
+                            () -> assertEquals(TuiLevel.Kind.PLAN, app.stack().level().kind(),
+                                                String.valueOf(app.buildScreen().status())),
+                            () -> assertEquals(PLAN, app.stack().level().id()));
+    }
+
+    @Test
+    @DisplayName("! on a folded group opens its oldest item, which the row names (CR2-068)")
+    void waitsOnAFoldedGroup() throws Exception {
+        bodyOf.put("/api/v1/machine/needs-operator", needs(decision("Q-2").replace("11:00", "11:30"), decision("Q-1")));
+        open(80, 24);
+        var ran = captureVerbs();
+        app.stack().select(ProjectsOverviewLevel.groupRowId(OverviewGroup.DECIDE));
+
+        keys.handle(TuiKeyAction.WAITS);
+
+        assertAll(
+                            () -> assertEquals(1, ran.size(), ran.toString()),
+                            () -> assertTrue(ran.getFirst().toString().contains("Q-1"), ran.toString()));
+    }
+
+    @Test
+    @DisplayName("plans --by epic without a project says what the option needs (CR2-049)")
+    void byEpicWithoutProjectSaysSo() throws Exception {
+        open(120, 30);
+        var env = new HashMap<>(fixture.environment());
+        env.put("LANG", "en_US.UTF-8");
+        var context = new OperatorContext(env, tempDir, true, ClientEnvironment.capture(env), virtual::terminal, null);
+        var epicApp = new OverviewFullScreenApp(context, virtual.terminal(),
+                            new OverviewFullScreenApp.InitialSelection(null, "epic", false), CLOCK,
+                            new OverviewStateStore(context.stateDirectory()), new ConsoleNoticeBuffer());
+        epicApp.loadInitialData(context.runtime(false));
+
+        assertTrue(epicApp.buildScreen().status().contains("--by epic needs --project"),
+                            String.valueOf(epicApp.buildScreen().status()));
+    }
+
+    @Test
+    @DisplayName("a filter finds a need behind N more and keeps the band heading (CR2-003, CR2-059)")
+    void filterFindsNeedsBehindMore() throws Exception {
+        var items = new ArrayList<String>();
+        for (int index = 1; index <= 30; index++) {
+            items.add("{\"kind\":\"decision\",\"link\":\"/api/v1/plans/fix-relay/decisions/Q-" + index
+                                + "\",\"project\":{\"id\":\"" + PROJECT + "\",\"title\":\"Project One\"},"
+                                + "\"plan\":{\"id\":\"" + PLAN + "\",\"title\":\"Need " + index + "\"},"
+                                + "\"since\":\"2026-10-20T11:00:00Z\",\"blocks\":\"plan\"}");
+        }
+        bodyOf.put("/api/v1/machine/needs-operator", needs(items.toArray(String[]::new)));
+        open(120, 30);
+        assertFalse(app.stack().visibleRows().stream().anyMatch(row -> row.line().contains("Need 30")),
+                            "the last need stands behind N more: " + app.stack().visibleRows());
+
+        keys.filter("Need 30");
+
+        var visible = app.stack().visibleRows();
+        assertAll(
+                            () -> assertTrue(visible.stream().anyMatch(row -> row.line().contains("Need 30")),
+                                                visible.toString()),
+                            () -> assertTrue(visible.stream().anyMatch(row -> row.id()
+                                                                    .equals(ProjectsOverviewLevel.bandRowId(ProjectsOverviewLevel.BAND_NEEDS))),
+                                                "the band heading of the matching row stays: " + visible));
+    }
+
+    @Test
+    @DisplayName("Enter on a band folded to its heading opens it, and reload refreshes its rows preserving the filter")
+    void foldedBandOpensAndReloads() throws Exception {
+        var states = List.of("running", "paused");
+        var plans = new ArrayList<String>();
+        for (int index = 10; index < 30; index++) {
+            plans.add("{\"plan_id\":\"plan-" + index + "\",\"title\":\"Plan " + index
+                                + "\",\"current_phase\":\"execute\",\"phase_state\":\"" + states.get(index % 2) + "\"}");
+        }
+        bodyOf.put("/api/v1/projects/" + PROJECT, detail().replace("\"plans\":[",
+                            "\"plans\":[" + String.join(",", plans) + ","));
+        open(80, 8);
         app.stack().select(ProjectsOverviewLevel.bandRowId(ProjectsOverviewLevel.BAND_RUNS));
         assertTrue(keys.handle(TuiKeyAction.OPEN));
         assertEquals(TuiLevel.Kind.BAND, app.stack().level().kind());

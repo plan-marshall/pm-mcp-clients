@@ -24,7 +24,6 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HashMap;
 
-import de.planmarshall.api.resource.ErrorTexts;
 import de.planmarshall.api.testsupport.RuntimeFixture;
 import de.planmarshall.operator.ClientEnvironment;
 import de.planmarshall.operator.OperatorContext;
@@ -54,6 +53,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 @DisplayName("Overview status row")
 class OverviewStatusRowTest {
 
+    private static final String REFUSAL = "\u2717 pln-0 cannot be opened.";
     private static final String PROJECT_ID = "pm-mcp-clients";
     private static final int PLAN_COUNT = 60;
 
@@ -145,15 +145,14 @@ class OverviewStatusRowTest {
 
             var lines = new TuiLayout("en").render(app.buildScreen(), columns, rows);
             var text = String.join("\n", lines.stream().map(Object::toString).toList());
-            var refusal = ErrorTexts.title("en", "not_found");
 
             assertAll(
                                 () -> assertEquals(rows, lines.size(), "draws exactly the terminal's rows"),
-                                () -> assertTrue(text.contains(refusal),
+                                () -> assertTrue(text.contains(REFUSAL),
                                                     "the refusal row is in the viewport at " + columns + "x" + rows
                                                                         + " with row " + selected + " selected:\n" + text),
                                 () -> assertTrue(lines.subList(2, rows - 2).stream()
-                                                                        .anyMatch(line -> line.toString().contains(refusal)),
+                                                                        .anyMatch(line -> line.toString().contains(REFUSAL)),
                                                     "the refusal is drawn in the body frame, above the footer rule:\n"
                                                                         + text));
         }
@@ -168,13 +167,13 @@ class OverviewStatusRowTest {
             var layout = new TuiLayout("en");
             var before = String.join("\n", layout.render(app.buildScreen(), 120, 40).stream()
                                 .map(Object::toString).toList());
-            assertTrue(before.contains(ErrorTexts.title("en", "not_found")), before);
+            assertTrue(before.contains(REFUSAL), before);
 
             assertTrue(app.keyHandler().handle(TuiKeyAction.MOVE_UP));
 
             var after = String.join("\n", layout.render(app.buildScreen(), 120, 40).stream()
                                 .map(Object::toString).toList());
-            assertFalse(after.contains(ErrorTexts.title("en", "not_found")), after);
+            assertFalse(after.contains(REFUSAL), after);
         }
     }
 }
