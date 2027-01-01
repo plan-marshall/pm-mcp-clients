@@ -33,6 +33,7 @@ import de.planmarshall.api.overview.AlongsideLanding;
 import de.planmarshall.api.overview.ProjectDetailResponse;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.TuiLevel;
+import de.planmarshall.operator.tui.TuiRow;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -43,6 +44,50 @@ class ProjectWorkLevelTest {
 
     private final Instant baseInstant = Instant.parse("2026-10-20T12:00:00Z");
     private final Clock clock = Clock.fixed(baseInstant, ZoneOffset.UTC);
+
+    @Test
+    @DisplayName("the pull request stands in the details before the times, so a long German line keeps it (CR2-338)")
+    void pullRequestBeforeTheTimes() {
+        int number = Generators.integers(100, 999).next();
+        var plan = new ActivePlanSummary("pln-1", "Plan One", "execute", "running", null,
+                            baseInstant.minusSeconds(6_200_000), baseInstant.minusSeconds(6_300_000), 2, 3, "epic-1",
+                            "Relay Hardening", number, null, "repeating", null, null, null, null, null, null, null, false);
+        var detail = new ProjectDetailResponse("proj-a", "Project Alpha", List.of(plan), List.of(), List.of(), null);
+
+        var details = new ProjectWorkLevel(detail, false).rows("de", clock, false).getFirst().details();
+
+        assertTrue(details.startsWith("2 von 3 Aufgaben \u00b7 #" + number), details);
+    }
+
+    @Test
+    @DisplayName("a landing row names its kind only once at 80 columns (CR2-076)")
+    void landingRowNamesKindOnce() {
+        var detail = new ProjectDetailResponse("proj-a", "Project Alpha", List.of(), List.of(),
+                            List.of(new AlongsideLanding("remediation.ci-failure", "failed", null, "unit",
+                                                "landing_failed")),
+                            null);
+
+        var rows = new ProjectWorkLevel(detail, false).rows("en", clock, false);
+        var landing = rows.stream().filter(row -> row.id().startsWith("landing:")).findFirst().orElseThrow();
+
+        assertAll(
+                            () -> assertFalse(landing.line().toLowerCase().contains("landing landing"), landing.line()),
+                            () -> assertTrue(landing.line().contains("CI failure"), landing.line()));
+    }
+
+    @Test
+    @DisplayName("a project view by plan without plans says so and names the next step (CR2-085)")
+    void projectWithoutPlansSaysSo() {
+        var detail = new ProjectDetailResponse("proj-a", "Project Alpha", List.of(), List.of(), List.of(), null);
+
+        var rows = new ProjectWorkLevel(detail, false).rows("en", clock, false);
+
+        assertAll(
+                            () -> assertEquals(List.of("No plan runs in Project Alpha.",
+                                                                    "\u2192 plan add starts one; E opens its ended work."),
+                                                rows.stream().map(TuiRow::line).toList()),
+                            () -> assertTrue(rows.stream().noneMatch(TuiRow::selectable), rows.toString()));
+    }
 
     @Test
     @DisplayName("a plan's row carries a queued revision in en and de and none without")
@@ -204,7 +249,7 @@ class ProjectWorkLevelTest {
         var level = new ProjectWorkLevel(detail, false);
         var rows = level.rows("en", clock, false);
 
-        assertEquals(1, rows.size());
+        assertEquals(2, rows.size());
         assertEquals(ProjectWorkLevel.EMPTY_PROJECT_ROW_ID, rows.getFirst().id());
         assertFalse(rows.getFirst().openable());
     }
@@ -265,6 +310,25 @@ class ProjectWorkLevelTest {
         // When help is visible, URL appears in details
         var helpRows = level.rows("en", clock, true);
         assertTrue(helpRows.get(0).details().contains("https://github.com/org/repo/pull/42"));
+    }
+
+    @Test
+    @DisplayName("a plan the runtime serves inside its epic alone is a row of the plans as well, and only once (CR2-085)")
+    void planOfAnEpicAloneIsListed() {
+        var childPlan = new ActivePlanSummary("pln-1", Generators.letterStrings(5, 9).next(), "execute", "running",
+                            null, baseInstant.minusSeconds(60), baseInstant.minusSeconds(600),
+                            1, 3, "epc-1", "Epic Alpha", null, null, null, null, null, null, null, null, null, null, false);
+        var epic = new ActiveEpicSummary("epc-1", "Epic Alpha", baseInstant.minusSeconds(1800), 1, 0,
+                            0, 1, null, null, List.of(childPlan), null);
+
+        var inEpicAlone = new ProjectWorkLevel(new ProjectDetailResponse("proj-a", "Project Alpha", List.of(),
+                            List.of(epic), List.of(), null), false).rows("en", clock, false);
+        var inBoth = new ProjectWorkLevel(new ProjectDetailResponse("proj-a", "Project Alpha", List.of(childPlan),
+                            List.of(epic), List.of(), null), false).rows("en", clock, false);
+
+        assertAll(
+                            () -> assertEquals(List.of("pln-1"), inEpicAlone.stream().map(TuiRow::id).toList()),
+                            () -> assertEquals(List.of("pln-1"), inBoth.stream().map(TuiRow::id).toList()));
     }
 
     @Test

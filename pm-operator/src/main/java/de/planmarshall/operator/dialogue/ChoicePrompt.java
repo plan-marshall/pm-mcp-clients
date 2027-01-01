@@ -1205,7 +1205,7 @@ public final class ChoicePrompt {
             var terminal = terminal();
             // A poll that runs out leaves JLine a read that waits on and takes the first key of whatever
             // is typed next, which a secret read past JLine would lose. In line mode no key arrives
-            // before its Enter anyway, and Ctrl+C is a signal.
+            // before its Enter anyway, Ctrl+C is a signal, and an end of the input waits for the next prompt.
             return terminal == null || SecretReader.staysInLineMode(terminal) ? CancelState.NONE
                                 : terminalCancelState(terminal);
         } catch (IOException | IllegalStateException _) {

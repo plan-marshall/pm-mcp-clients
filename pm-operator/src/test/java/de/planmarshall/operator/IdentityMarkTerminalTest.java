@@ -392,7 +392,7 @@ class IdentityMarkTerminalTest {
             var level = new EndedWorkLevel(EndedWorkPage.fromJson(endedJson()));
 
             var title = level.level("en").title();
-            var rows = level.rows("en", CLOCK, false).stream().map(TuiRow::line).toList();
+            var rows = level.rows("en", CLOCK, false, false).stream().map(TuiRow::line).toList();
 
             assertAll(
                                 () -> assertTrue(title.contains(projectBracket() + marked), title),

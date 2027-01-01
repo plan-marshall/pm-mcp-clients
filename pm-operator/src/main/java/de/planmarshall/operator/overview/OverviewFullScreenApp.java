@@ -12,7 +12,10 @@ package de.planmarshall.operator.overview;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.Serial;
+import java.io.StringWriter;
+import java.io.Writer;
 import java.time.Clock;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
@@ -25,8 +28,11 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.jline.terminal.Terminal;
 import org.jspecify.annotations.Nullable;
 
@@ -41,6 +47,8 @@ import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.http.HttpResponse;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
+import de.planmarshall.api.overview.ActiveEpicSummary;
+import de.planmarshall.api.overview.ActivePlanSummary;
 import de.planmarshall.api.overview.EndedWorkItem;
 import de.planmarshall.api.overview.EndedWorkPage;
 import de.planmarshall.api.overview.NeedsOperatorItem;
@@ -75,6 +83,7 @@ import de.planmarshall.operator.NeedsOperatorNotices;
 import de.planmarshall.operator.OperatorActions;
 import de.planmarshall.operator.OperatorContext;
 import de.planmarshall.operator.OperatorRefusedException;
+import de.planmarshall.operator.OperatorStyle;
 import de.planmarshall.operator.OperatorUrlUtil;
 import de.planmarshall.operator.OutputSafety;
 import de.planmarshall.operator.OverviewSavedState;
@@ -122,11 +131,14 @@ import de.planmarshall.operator.tui.TuiViewStack;
  */
 public final class OverviewFullScreenApp {
 
+    private static final String ENDED_NEEDS_PROJECT = "operator.overview.ended_needs_project";
     private static final String PROJECTS_API_PREFIX = "/api/v1/projects/";
     private static final String PLANS_API_PREFIX = "/api/v1/plans/";
     private static final String PROCESS_PATH = "/process";
     /** From this status on the runtime failed to answer; a lower one is its answer. */
     private static final int SERVER_ERROR = 500;
+    /** How long a reading the view repeats waits for an answer before it is given up and made again. */
+    private static final Duration ANSWER_LIMIT = Duration.ofSeconds(10);
     private static final String ENDED_FIRST_PAGE = "/ended?page=1";
     private static final String SETUP_PREFIX = "setup:";
     private static final String PROJECT_VERB = "project";
@@ -136,7 +148,6 @@ public final class OverviewFullScreenApp {
     private static final String VERB_SETUP = "setup";
     private static final String NEEDS_LEVEL = "needs";
     private static final String PROJECTS_LEVEL = "projects";
-    private static final String PROJECT_LEVEL = "project";
     private static final String PLAN_LEVEL = "plan";
 
     /** How often a changes file read is started again when a capture overtakes it. */
@@ -250,12 +261,15 @@ public final class OverviewFullScreenApp {
     private final String locale;
     private final boolean ascii;
     private final Style style;
+    private Duration answerLimit = ANSWER_LIMIT;
     private final Clock clock;
     private final OverviewStateStore stateStore;
     private final ConsoleNoticeBuffer noticeBuffer;
     private final TuiViewStack stack = new TuiViewStack();
     private final AtomicBoolean running = new AtomicBoolean(true);
     private final AtomicBoolean interrupted = new AtomicBoolean(false);
+    /** Whether a dialogue ran since the level was read: it may have changed what the level shows. */
+    private final AtomicBoolean handedOff = new AtomicBoolean(false);
     private final AtomicBoolean connected = new AtomicBoolean(false);
     /** Set from the loss of the event stream until its next opening, which reads the snapshot again. */
     private final AtomicBoolean streamLost = new AtomicBoolean(false);
@@ -299,7 +313,6 @@ public final class OverviewFullScreenApp {
     /** The live stream of the activity level that is shown; {@code null} while none is. */
     private final AtomicReference<@Nullable ShownActivityStream> activityStream = new AtomicReference<>();
     private final Object activityStreamLock = new Object();
-    private volatile @Nullable String pendingAnswerPlanId;
     private @Nullable ActionsMenu actionsMenu;
     private @Nullable TuiMenu runtimeMenu;
     private @Nullable TuiMenu projectMenu;
@@ -364,7 +377,7 @@ public final class OverviewFullScreenApp {
         this.stateStore = Objects.requireNonNull(stateStore, "stateStore");
         this.noticeBuffer = Objects.requireNonNull(noticeBuffer, "noticeBuffer");
         this.initialSelection = Objects.requireNonNull(initialSelection, "initialSelection");
-        this.verbRunner = args -> PmOperator.execute(context, dialogueOut(), dialogueOut(), args);
+        this.verbRunner = this::runCommand;
     }
 
     /**
@@ -399,7 +412,6 @@ public final class OverviewFullScreenApp {
             if (result == Result.INTERRUPTED) {
                 interrupted.set(true);
             }
-            openPendingDecision(out);
             return result;
         } finally {
             activeDriver = null;
@@ -493,16 +505,25 @@ public final class OverviewFullScreenApp {
         }
         return switch (lvl.kind()) {
             case PLAN -> planFooter();
-            case EPIC -> TuiKeyRegistry.footer(TuiLevel.Kind.EPIC, locale, 0);
+            case EPIC -> TuiKeyRegistry.footer(TuiLevel.Kind.EPIC, locale, 0, withoutRow(TuiLevel.Kind.EPIC));
             case PLAN_ACTIVITY -> activityFooter();
             case SYSTEM -> systemFooter();
             default -> null;
         };
     }
 
+    /**
+     * @param kind the kind of the level shown
+     * @return the actions a level without a selectable row leaves out of its footer (CR2-352)
+     */
+    private Set<TuiKeyAction> withoutRow(TuiLevel.Kind kind) {
+        return stack.visibleRows().stream().anyMatch(TuiRow::selectable) ? Set.of() : TuiKeyRegistry.needingARow(kind);
+    }
+
     private String planFooter() {
         var view = currentPlanView.get();
         var omitted = EnumSet.noneOf(TuiKeyAction.class);
+        omitted.addAll(withoutRow(TuiLevel.Kind.PLAN));
         if (view == null || view.epicId() == null) {
             omitted.add(TuiKeyAction.EPIC);
         }
@@ -514,29 +535,17 @@ public final class OverviewFullScreenApp {
 
     private String activityFooter() {
         var selected = stack.selected();
-        var omitted = selected != null && WorkerActivityLevel.isEntryRowId(selected.id())
-                            ? Set.<TuiKeyAction>of() : Set.of(TuiKeyAction.OPEN);
+        var omitted = EnumSet.noneOf(TuiKeyAction.class);
+        omitted.addAll(withoutRow(TuiLevel.Kind.PLAN_ACTIVITY));
+        if (selected == null || !WorkerActivityLevel.isEntryRowId(selected.id())) {
+            omitted.add(TuiKeyAction.OPEN);
+        }
         return TuiKeyRegistry.footer(TuiLevel.Kind.PLAN_ACTIVITY, locale, 0, omitted);
     }
 
     private @Nullable String systemFooter() {
         var view = currentSystem.get();
-        return view != null ? view.footer(locale) : null;
-    }
-
-    /**
-     * A node that waits for the operator leaves the view and hands the decision to the console:
-     * the alternate screen is gone, and the plan's open questions are printed so that
-     * {@code answer <id>} can open the decision.
-     *
-     * @param out the output writer of the console
-     */
-    private void openPendingDecision(PrintWriter out) {
-        var plan = pendingAnswerPlanId;
-        pendingAnswerPlanId = null;
-        if (plan != null) {
-            PmOperator.execute(context, out, out, "questions", OPTION_PLAN, plan);
-        }
+        return view != null ? view.footer(locale, withoutRow(TuiLevel.Kind.SYSTEM)) : null;
     }
 
     void loadInitialData(RuntimeClient runtime) {
@@ -557,6 +566,12 @@ public final class OverviewFullScreenApp {
         var rootLevel = overviewLevel(projects);
         currentOverviewLevel.set(rootLevel);
         var rootRows = rootLevel.rows(locale, clock, viewColumns(), viewRows(), unfoldedGroups);
+        if ("epic".equalsIgnoreCase(initialSelection.by())
+                            && (initialSelection.project() == null || initialSelection.project().isBlank())
+                            && initialSelection.plan() == null && !initialSelection.ended()) {
+            // The overview root has no by-epic grouping: say what the option needs (CR2-049).
+            statusMessage = MessageCatalogue.format(locale, "operator.overview.by_epic_needs_project", Map.of());
+        }
 
         if (initialSelection.system()) {
             stack.replaceRoot(ProjectsOverviewLevel.level(locale), rootRows, null);
@@ -597,6 +612,9 @@ public final class OverviewFullScreenApp {
      * @param runtime the runtime client
      */
     private void showExplorerRoot(RuntimeClient runtime) {
+        fetchProjects(runtime);
+        fetchOverviewExtras(runtime);
+        fetchNeedsOperator(runtime);
         fetchExplorer(runtime);
         var level = Objects.requireNonNull(explorerLevel.get());
         var rows = level.rows(locale, clock);
@@ -665,8 +683,14 @@ public final class OverviewFullScreenApp {
         try {
             var response = read(runtime, HttpRequest.get(MachineApiPaths.NEEDS_OPERATOR));
             if (response.status() == 200) {
-                cachedNeedsOperator.set(parsed(response, NeedsOperatorPage::fromJson));
-                refuseNeeds(null);
+                var first = parsed(response, NeedsOperatorPage::fromJson);
+                var items = new ArrayList<>(first.items());
+                var failed = readOlderPages(runtime, first, items);
+                if (failed != null) {
+                    keepUnreadNeeds(first, items);
+                }
+                cachedNeedsOperator.set(new NeedsOperatorPage(1, 1, false, false, first.total(), items));
+                refuseNeeds(failed);
                 return;
             }
             refuseNeeds(LoadRefusal.of(locale, response, NEEDS_LEVEL));
@@ -674,6 +698,57 @@ public final class OverviewFullScreenApp {
             refuseNeeds(LoadRefusal.unreadable(locale, NEEDS_LEVEL));
         } catch (IOException _) {
             refuseNeeds(LoadRefusal.unreachable(locale, NEEDS_LEVEL));
+        }
+    }
+
+    /**
+     * Reads the pages after the first: the heading of the band counts every need, so each of them has to be
+     * reached. A later page that is gone ends the reading and leaves what was read.
+     *
+     * @param runtime the runtime client
+     * @param first   the first page
+     * @param items   the needs of the first page, to which those of the later pages are added
+     * @return the refusal of a later page the runtime failed to serve, or {@code null}
+     */
+    private @Nullable LoadRefusal readOlderPages(RuntimeClient runtime, NeedsOperatorPage first,
+                        List<NeedsOperatorItem> items) {
+        @Nullable NeedsOperatorPage page = first;
+        int number = 1;
+        while (page != null && page.hasOlder() && number < first.totalPages()) {
+            number++;
+            try {
+                var response = read(runtime, HttpRequest.get(MachineApiPaths.NEEDS_OPERATOR + "?page=" + number));
+                if (response.status() >= SERVER_ERROR) {
+                    return LoadRefusal.of(locale, response, NEEDS_LEVEL);
+                }
+                page = response.status() == 200 ? parsed(response, NeedsOperatorPage::fromJson) : null;
+            } catch (UnreadableAnswerException | IllegalArgumentException _) {
+                return LoadRefusal.unreadable(locale, NEEDS_LEVEL);
+            } catch (IOException _) {
+                return LoadRefusal.unreachable(locale, NEEDS_LEVEL);
+            }
+            if (page != null) {
+                items.addAll(page.items());
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Keeps the needs the view showed that stand on a page that cannot be read: as many of the last ones
+     * as the runtime counts beyond those that were read. A need that was answered leaves the view.
+     *
+     * @param first the first page as it is now
+     * @param items the needs that were read, to which the kept ones are added
+     */
+    private void keepUnreadNeeds(NeedsOperatorPage first, List<NeedsOperatorItem> items) {
+        var shown = cachedNeedsOperator.get();
+        if (shown != null) {
+            var read = items.stream().map(ProjectsOverviewLevel::rowIdOf).collect(Collectors.toSet());
+            var missing = shown.items().stream().filter(item -> !read.contains(ProjectsOverviewLevel.rowIdOf(item)))
+                                .toList();
+            long unread = Math.clamp((long) first.total() - items.size(), 0, missing.size());
+            items.addAll(missing.subList(missing.size() - (int) unread, missing.size()));
         }
     }
 
@@ -696,7 +771,7 @@ public final class OverviewFullScreenApp {
     private ProjectsOverviewLevel overviewLevel(List<ProjectSummary> projects) {
         var current = refusals.get();
         return new ProjectsOverviewLevel(projects, cachedNeedsOperator.get(), current.projects(), current.needs(),
-                            cachedDetails.get(), cachedEndedPages.get());
+                            cachedDetails.get(), cachedEndedPages.get(), ascii);
     }
 
     /**
@@ -912,12 +987,10 @@ public final class OverviewFullScreenApp {
                 stack.push(levelModel.level(locale), rows, selectedId);
                 return true;
             }
-            statusMessage = LoadRefusal.of(locale, response, PROJECT_LEVEL).line();
-        } catch (UnreadableAnswerException _) {
-            statusMessage = LoadRefusal.unreadable(locale, PROJECT_LEVEL).line();
         } catch (IOException _) {
-            statusMessage = LoadRefusal.unreachable(locale, PROJECT_LEVEL).line();
+            // said below, as a refused answer is
         }
+        statusMessage = cannotOpen(projectId);
         return false;
     }
 
@@ -933,7 +1006,7 @@ public final class OverviewFullScreenApp {
                 var endedLevel = new EndedWorkLevel(endedResponse);
                 currentEndedLevel.set(endedLevel);
                 endedLevels.put(endedLevel.projectId(), endedLevel);
-                stack.push(endedLevel.level(locale), endedLevel.rows(locale, clock, false), null);
+                stack.push(endedLevel.level(locale), endedLevel.rows(locale, clock, false, ascii), null);
             }
         } catch (IOException _) {
             // Fall back
@@ -996,7 +1069,7 @@ public final class OverviewFullScreenApp {
         var refusal = readPlan(runtime, planId, null);
         if (refusal != null) {
             stack.replaceRoot(ProjectsOverviewLevel.level(locale), rootRows, null);
-            statusMessage = refusal.line();
+            statusMessage = cannotOpen(planId);
             return;
         }
         var view = Objects.requireNonNull(currentPlanView.get(), "currentPlanView");
@@ -1029,7 +1102,8 @@ public final class OverviewFullScreenApp {
                 return LoadRefusal.of(locale, response, PLAN_LEVEL);
             }
             var tree = parsed(response, ProcessTree::fromJson);
-            var view = new PlanViewLevel(tree, ended, ascii, waitsForOf(planId), holdTextOf(planId, tree));
+            var view = new PlanViewLevel(tree, ended, ascii, waitsForOf(planId),
+                                holdTextOf(runtime, planId, tree));
             currentPlanView.set(view);
             planViews.put(planId, view);
             var level = TuiLevel.of(TuiLevel.Kind.PLAN, planId,
@@ -1058,12 +1132,12 @@ public final class OverviewFullScreenApp {
         return null;
     }
 
-    private @Nullable String holdTextOf(String planId, ProcessTree tree) {
+    private @Nullable String holdTextOf(RuntimeClient runtime, String planId, ProcessTree tree) {
         if (!"held".equalsIgnoreCase(tree.phaseState())) {
             return null;
         }
         try {
-            return OverviewFormatting.holdText(locale, actionsClient().hold(PLAN_LEVEL, planId));
+            return OverviewFormatting.holdText(locale, actionsClient().hold(runtime, PLAN_LEVEL, planId));
         } catch (IOException failure) {
             countUnanswered(failure);
             return null;
@@ -1201,14 +1275,19 @@ public final class OverviewFullScreenApp {
         if (kind == TuiLevel.Kind.OVERVIEW) {
             if (overviewModel != null) {
                 stack.refresh(overviewModel.rows(locale, clock, viewColumns(), viewRows(),
-                                    unfoldedGroups));
+                                    unfoldedGroups, stack.filter()));
             }
         } else if (kind == TuiLevel.Kind.BAND && overviewModel != null && lvl.id() != null) {
-            stack.refresh(overviewModel.bandRows(lvl.id(), locale, clock, viewColumns()));
+            stack.refresh(overviewModel.bandRows(lvl.id(), locale, clock));
         } else if (kind == TuiLevel.Kind.PLAN_ACTIVITY) {
             refreshActivityRows();
         }
-        var counts = overviewHeaderCounts(overviewModel);
+        var countsModel = overviewModel;
+        if (countsModel == null) {
+            var cached = cachedProjects.get();
+            countsModel = overviewLevel(cached != null ? cached.projects() : List.of());
+        }
+        var counts = overviewHeaderCounts(countsModel);
         var rows = stack.visibleRows();
         TuiMenu menu = currentMenu();
         return new TuiScreen(
@@ -1256,19 +1335,7 @@ public final class OverviewFullScreenApp {
             return new int[]{0, 0, 0};
         }
         int needs = overview.needsOperator() != null ? overview.needsOperator().total() : 0;
-        int runs = 0;
-        int paused = 0;
-        for (var detail : overview.details()) {
-            for (var plan : detail.plans()) {
-                var state = plan.phaseState();
-                if ("running".equalsIgnoreCase(state) || "pausing".equalsIgnoreCase(state)) {
-                    runs++;
-                } else if ("paused".equalsIgnoreCase(state)) {
-                    paused++;
-                }
-            }
-        }
-        return new int[]{needs, runs, paused};
+        return new int[]{needs, overview.runsCount(), overview.waitsCount()};
     }
 
     /** The dialogue surface a suspended view hands its action to. */
@@ -1283,8 +1350,9 @@ public final class OverviewFullScreenApp {
         /**
          * @param args the verb and its arguments
          * @return the verb's exit code
+         * @throws IOException when the verb was refused, with the refusal as its message
          */
-        int run(String... args);
+        int run(String... args) throws IOException;
     }
 
     private WorkActionsClient actionsClient() {
@@ -1334,8 +1402,76 @@ public final class OverviewFullScreenApp {
         return rows > 0 ? rows : 40;
     }
 
+    /**
+     * @return whether the view is being left, also by an interrupt at the key a dialogue waits for
+     */
+    private boolean isLeaving() {
+        var driver = activeDriver;
+        return interrupted.get() || (driver != null && driver.isStopping());
+    }
+
     private void runDialogue(DialogueTask task) {
-        Runnable guarded = () -> {
+        runDialogue(task, true);
+    }
+
+    /**
+     * Runs a command of the operator CLI. What it prints goes where the dialogues write; a refusal it
+     * prints is also the refusal of the act, which the view shows in its status row
+     * (15-overview.adoc#full-screen-dialogue).
+     *
+     * @param args the verb and its arguments
+     * @return the exit code
+     * @throws OperatorRefusedException when the command was refused
+     */
+    private int runCommand(String... args) throws IOException {
+        var out = dialogueOut();
+        var errors = new StringWriter();
+        // The copy is taken before the lines are broken at the terminal's width, which the writer beneath does.
+        var unwrapped = AsciiOutput.of(new PrintWriter(new ErrorCopy(out, errors), true),
+                            context.clientEnvironment().buildEnvironment(), () -> 0);
+        var code = PmOperator.execute(context, out, unwrapped, args);
+        var refusal = OutputSafety.stripControlSequences(errors.toString()).lines().map(String::strip)
+                            .filter(line -> !line.isEmpty()).findFirst();
+        if (PmOperator.isRefusal(code) && refusal.isPresent()) {
+            throw new OperatorRefusedException(OperatorStyle.withoutRefusedMark(refusal.get()));
+        }
+        return code;
+    }
+
+    /** Writes the errors of a command where its output goes, in their order, and keeps a copy. */
+    private static final class ErrorCopy extends Writer {
+        private final PrintWriter out;
+        private final StringWriter copy;
+
+        private ErrorCopy(PrintWriter out, StringWriter copy) {
+            this.out = out;
+            this.copy = copy;
+        }
+
+        @Override
+        public void write(char[] text, int offset, int length) {
+            out.write(text, offset, length);
+            copy.write(text, offset, length);
+        }
+
+        @Override
+        public void flush() {
+            out.flush();
+        }
+
+        @Override
+        public void close() {
+            out.flush();
+        }
+    }
+
+    /**
+     * @param task   the dialogue
+     * @param prints whether it prints something to read, which then stays until a key is pressed; a
+     *               question alone does not, because its answer is carried out at once
+     */
+    private void runDialogue(DialogueTask task, boolean prints) {
+        BooleanSupplier guarded = () -> {
             try {
                 if (task.run() == StartPrompt.EXIT_INTERRUPTED) {
                     interrupted.set(true);
@@ -1344,16 +1480,19 @@ public final class OverviewFullScreenApp {
                         runningDriver.stop();
                     }
                 }
+                return prints;
             } catch (IOException refused) {
                 statusMessage = OutputSafety.stripControlSequences(OperatorRefusedException.screenText(refused, locale));
+                return false;
             }
         };
         var driver = activeDriver;
         if (driver != null) {
             driver.suspendFor(guarded);
         } else {
-            guarded.run();
+            guarded.getAsBoolean();
         }
+        handedOff.set(handedOff.get() || prints);
     }
 
     /**
@@ -1366,18 +1505,21 @@ public final class OverviewFullScreenApp {
 
     void openActions() {
         var lvl = stack.level();
-        var selected = stack.selected();
-        if (lvl == null || selected == null) {
+        if (lvl == null) {
             return;
         }
-        var selectedId = selected.id();
+        var selected = stack.selected();
+        var selectedId = selected != null ? selected.id() : null;
         var kind = lvl.kind();
         if (kind == TuiLevel.Kind.SYSTEM) {
             openRuntimeActions();
             return;
         }
+        if (selectedId == null && !TuiKeyRegistry.worksWithoutRow(kind, TuiKeyAction.ACTIONS)) {
+            return;
+        }
         try {
-            openActionsFor(kind, selectedId);
+            openActionsFor(kind, selectedId == null ? "" : selectedId);
         } catch (IOException refused) {
             statusMessage = OutputSafety.stripControlSequences(OperatorRefusedException.screenText(refused, locale));
         }
@@ -1398,10 +1540,56 @@ public final class OverviewFullScreenApp {
             case PLAN_COMPLETION -> openCompletionRowActions(selectedId);
             case EPIC -> openEpicRowActions(selectedId);
             case PROJECT_BY_PLAN, PROJECT_BY_EPIC -> openProjectRowActions(selectedId);
+            case OVERVIEW, BAND -> openOverviewRowActions(selectedId);
             default -> {
                 // A level without actions of its own keeps the menu closed.
             }
         }
+    }
+
+    /**
+     * Opens the actions of a plan or epic row of the overview root's bands ({@code CR2-081}); a row
+     * of another kind says that {@code a} needs such a row.
+     *
+     * @param selectedId the selected row's id
+     */
+    private void openOverviewRowActions(String selectedId) throws IOException {
+        var overview = currentOverviewLevel.get();
+        if (overview == null) {
+            return;
+        }
+        for (var detail : overview.details()) {
+            if (detail.plans().stream().anyMatch(candidate -> candidate.planId().equals(selectedId))) {
+                openPlanActions(selectedId, selectedId);
+                return;
+            }
+            for (var epic : detail.epics()) {
+                if (epic.epicId().equals(selectedId)) {
+                    openEpicActions(selectedId, selectedId);
+                    return;
+                }
+                if (epic.plans().stream().anyMatch(candidate -> candidate.planId().equals(selectedId))) {
+                    openPlanActions(selectedId, selectedId);
+                    return;
+                }
+            }
+        }
+        var ended = cachedEndedPages.get().stream().flatMap(page -> page.items().stream())
+                            .filter(item -> (ProjectsOverviewLevel.ENDED_PREFIX + item.id()).equals(selectedId)).findFirst();
+        if (ended.isPresent()) {
+            offerEndedActions(ended.get(), selectedId);
+            return;
+        }
+        statusMessage = MessageCatalogue.format(locale, "operator.overview.actions_only_rows", Map.of());
+    }
+
+    /**
+     * @param id the plan or item that could not be opened
+     * @return the one short refusal sentence of the status row ({@code CR2-083})
+     */
+    private String cannotOpen(String id) {
+        return MessageCatalogue.format(locale, "operator.overview.cannot_open",
+                            Map.of("id", OutputSafety.stripControlSequences(id)));
     }
 
     private void openEndedRowActions(String selectedId) {
@@ -1409,12 +1597,15 @@ public final class OverviewFullScreenApp {
         var item = ended != null ? ended.items().stream()
                             .filter(candidate -> candidate.id().equals(selectedId)).findFirst()
                             .orElse(null) : null;
-        if (item == null) {
-            return;
+        if (item != null) {
+            offerEndedActions(item, selectedId);
         }
+    }
+
+    private void offerEndedActions(EndedWorkItem item, String rowId) {
         menuKind = "epic".equalsIgnoreCase(item.kind()) ? "epic" : "plan";
         menuDecision = null;
-        actionsMenu = ActionMenus.ended(locale, item.id(), item.title(), selectedId);
+        actionsMenu = ActionMenus.ended(locale, item.id(), item.title(), rowId);
     }
 
     private void openPlanLevelActions(String selectedId) throws IOException {
@@ -1491,7 +1682,7 @@ public final class OverviewFullScreenApp {
             openEpicActions(selectedId, selectedId);
             return;
         }
-        boolean plan = detail.plans().stream().anyMatch(candidate -> candidate.planId().equals(selectedId));
+        boolean plan = ProjectWorkLevel.plansOf(detail).stream().anyMatch(candidate -> candidate.planId().equals(selectedId));
         if (plan) {
             openPlanActions(selectedId, selectedId);
         }
@@ -1672,6 +1863,11 @@ public final class OverviewFullScreenApp {
             stack.back();
         }
         // The answered row is gone when the overview is drawn again, also where no event says so.
+        refreshAfterDialogue();
+    }
+
+    private void refreshAfterDialogue() {
+        handedOff.set(false);
         refreshOrRecover(this::refreshActiveLevels);
     }
 
@@ -1780,10 +1976,27 @@ public final class OverviewFullScreenApp {
         return unansweredReads.get() == unanswered;
     }
 
+    /**
+     * @return the client of what the view reads again by itself: it never starts a runtime the operator
+     *         stopped, and gives up a read the runtime leaves unanswered, so that the next one is made
+     */
+    private RuntimeClient readingRuntime() throws IOException {
+        return context.runtime(false).answeringWithin(answerLimit);
+    }
+
+    /**
+     * Sets how long a repeated reading waits for its answer.
+     *
+     * @param limit the limit
+     */
+    void answerLimit(Duration limit) {
+        this.answerLimit = Objects.requireNonNull(limit, "limit");
+    }
+
     /** Reads what the header counts, on a level whose own reading does not. */
     private void readHeaderAgain() {
         try {
-            var runtime = context.runtime(false);
+            var runtime = readingRuntime();
             fetchProjects(runtime);
             fetchNeedsOperator(runtime);
             fetchOverviewExtras(runtime);
@@ -2019,8 +2232,8 @@ public final class OverviewFullScreenApp {
     }
 
     void refreshActiveLevels() {
-        if (interrupted.get()) {
-            // The program is leaving with the interrupt status: a read of an unresponsive runtime
+        if (isLeaving()) {
+            // The program is leaving: a read of an unresponsive runtime
             // must not delay it.
             return;
         }
@@ -2048,7 +2261,7 @@ public final class OverviewFullScreenApp {
         }
 
         try {
-            var runtime = context.runtime(false);
+            var runtime = readingRuntime();
             if (targetKind == TuiLevel.Kind.PLAN) {
                 refreshPlan(runtime);
                 return;
@@ -2119,7 +2332,7 @@ public final class OverviewFullScreenApp {
 
     private void applyRefreshedOverview(TuiLevel.Kind targetKind, @Nullable String targetProjectId) {
         try {
-            var runtime = context.runtime(false);
+            var runtime = readingRuntime();
             fetchNeedsOperator(runtime);
             fetchOverviewExtras(runtime);
         } catch (IOException _) {
@@ -2135,9 +2348,10 @@ public final class OverviewFullScreenApp {
             }
             currentOverviewLevel.set(levelModel);
             if (targetKind == TuiLevel.Kind.OVERVIEW) {
-                stack.refresh(levelModel.rows(locale, clock, viewColumns(), viewRows(), unfoldedGroups));
+                stack.refresh(levelModel.rows(locale, clock, viewColumns(), viewRows(), unfoldedGroups,
+                                    stack.filter()));
             } else if (top.id() != null) {
-                stack.refresh(levelModel.bandRows(top.id(), locale, clock, viewColumns()));
+                stack.refresh(levelModel.bandRows(top.id(), locale, clock));
             }
         }
     }
@@ -2170,18 +2384,26 @@ public final class OverviewFullScreenApp {
             var ended = currentEndedLevel.get();
             if (ended != null) {
                 ended.refreshFirstPage(fetchedEnded);
-                stack.refresh(ended.rows(locale, clock, stack.helpVisible()));
+                stack.refresh(ended.rows(locale, clock, stack.helpVisible(), ascii));
             }
         }
     }
 
     private void refreshExplorer() {
         try {
-            var runtime = context.runtime(false);
+            var runtime = readingRuntime();
+            fetchProjects(runtime);
+            fetchOverviewExtras(runtime);
+            fetchNeedsOperator(runtime);
             fetchExplorer(runtime);
             fetchUnreadReports(runtime);
         } catch (IOException _) {
             // The last report of the projects stays until the runtime is reachable again.
+        }
+        var cached = cachedProjects.get();
+        if (cached != null && currentOverviewLevel.get() != null) {
+            // The header counts from this level as soon as a piece of work was opened (CR2-168).
+            currentOverviewLevel.set(overviewLevel(cached.projects()));
         }
         var level = explorerLevel.get();
         if (level != null) {
@@ -2225,7 +2447,7 @@ public final class OverviewFullScreenApp {
             var fresh = ProcessTree.fromJson(response.bodyText());
             fetchNeedsOperator(runtime);
             var waitsFor = waitsForOf(planId);
-            var holdText = holdTextOf(planId, fresh);
+            var holdText = holdTextOf(runtime, planId, fresh);
             synchronized (this) {
                 view.update(fresh, waitsFor, holdText);
                 // A level the operator opened meanwhile keeps its own rows: only the plan's frame is
@@ -2248,7 +2470,7 @@ public final class OverviewFullScreenApp {
             return;
         }
         try {
-            var resource = new WorkActionsClient(context).epic(view.epicId());
+            var resource = new WorkActionsClient(context).epic(readingRuntime(), view.epicId());
             synchronized (this) {
                 view.update(resource);
                 // A level the operator opened meanwhile keeps its own rows.
@@ -2400,7 +2622,7 @@ public final class OverviewFullScreenApp {
             return false;
         }
         try {
-            return refreshActivity(context.runtime(false));
+            return refreshActivity(readingRuntime());
         } catch (IOException _) {
             // A runtime that cannot be read now leaves the rows the level had.
             return false;
@@ -2438,7 +2660,7 @@ public final class OverviewFullScreenApp {
             var freshPlan = ProcessTree.fromJson(planResponse.bodyText());
             fetchNeedsOperator(runtime);
             var waitsFor = waitsForOf(planId);
-            var holdText = holdTextOf(planId, freshPlan);
+            var holdText = holdTextOf(runtime, planId, freshPlan);
             synchronized (this) {
                 planView.update(freshPlan, waitsFor, holdText);
             }
@@ -2632,7 +2854,7 @@ public final class OverviewFullScreenApp {
     @Nullable
     RuntimeStatus fetchStatus() {
         try {
-            var response = read(context.runtime(false), HttpRequest.get("/api/v1/status"));
+            var response = read(readingRuntime(), HttpRequest.get("/api/v1/status"));
             if (response.status() == 200) {
                 return RuntimeStatus.fromJson(response.bodyText());
             }
@@ -2648,7 +2870,7 @@ public final class OverviewFullScreenApp {
     void refreshReports() {
         ReportsPage page;
         try {
-            page = fetchReportsPage(context.runtime(false));
+            page = fetchReportsPage(readingRuntime());
         } catch (IOException _) {
             return;
         }
@@ -2678,8 +2900,8 @@ public final class OverviewFullScreenApp {
      * Reads the system snapshot again with the operator's window and project.
      */
     void refreshSystem() {
-        if (interrupted.get()) {
-            // The program is leaving with the interrupt status: a read of an unresponsive runtime
+        if (isLeaving()) {
+            // The program is leaving: a read of an unresponsive runtime
             // must not delay it.
             return;
         }
@@ -2689,7 +2911,7 @@ public final class OverviewFullScreenApp {
         }
         SystemSnapshot snapshot;
         try {
-            snapshot = fetchSystemSnapshot(context.runtime(false), level.window(), level.projectId());
+            snapshot = fetchSystemSnapshot(readingRuntime(), level.window(), level.projectId());
         } catch (IOException _) {
             snapshot = null;
         }
@@ -2843,6 +3065,10 @@ public final class OverviewFullScreenApp {
                 statusMessage = null;
                 handled = handleLocked(action);
             }
+            if (handedOff.get()) {
+                // The dialogue may have changed what the level shows (15-overview.adoc#full-screen-dialogue).
+                refreshAfterDialogue();
+            }
             // The key may have opened a worker's level or left it: its stream follows.
             syncActivityStream();
             return handled;
@@ -2883,6 +3109,9 @@ public final class OverviewFullScreenApp {
                     handleProjectMenu(openProjectMenu, trigger);
                 } else {
                     handleMenu(trigger);
+                }
+                if (handedOff.get()) {
+                    refreshAfterDialogue();
                 }
                 // A menu key never leaves the view.
                 return true;
@@ -2927,7 +3156,7 @@ public final class OverviewFullScreenApp {
             var menu = actionsMenu;
             actionsMenu = null;
             runMenuEntry(menu, entry);
-            refreshOrRecover(OverviewFullScreenApp.this::refreshActiveLevels);
+            refreshAfterDialogue();
         }
 
         /**
@@ -2956,8 +3185,8 @@ public final class OverviewFullScreenApp {
             if (subject == ActionsMenu.Subject.PLAN && "decide".equals(entry.action())) {
                 var decision = menuDecision;
                 if (decision != null) {
-                    runDialogue(() -> PmOperator.execute(context, dialogueOut(), dialogueOut(), VERB_ANSWER, decision,
-                                        OPTION_PLAN, menu.subjectId(), "--interactive"));
+                    runDialogue(() -> runCommand(VERB_ANSWER, decision, OPTION_PLAN, menu.subjectId(),
+                                        "--interactive"));
                 }
                 return;
             }
@@ -2985,18 +3214,15 @@ public final class OverviewFullScreenApp {
             }
             runtimeMenu = null;
             switch (entry.action()) {
-                case ACTION_STOP -> runDialogue(() -> PmOperator.execute(context, dialogueOut(), dialogueOut(),
-                                    RUNTIME_VERB, ACTION_STOP));
-                case ACTION_RESTART -> runDialogue(() -> PmOperator.execute(context, dialogueOut(), dialogueOut(),
-                                    RUNTIME_VERB, ACTION_RESTART));
-                case ACTION_UPGRADE -> runDialogue(() -> PmOperator.execute(context, dialogueOut(), dialogueOut(),
-                                    RUNTIME_VERB, ACTION_UPGRADE));
-                case ACTION_CHECK -> runDialogue(() -> PmOperator.execute(context, dialogueOut(), dialogueOut(),
-                                    RUNTIME_VERB, ACTION_UPGRADE, "--check"));
+                case ACTION_STOP -> runDialogue(() -> runCommand(RUNTIME_VERB, ACTION_STOP));
+                case ACTION_RESTART -> runDialogue(() -> runCommand(RUNTIME_VERB, ACTION_RESTART));
+                case ACTION_UPGRADE -> runDialogue(() -> runCommand(RUNTIME_VERB, ACTION_UPGRADE));
+                case ACTION_CHECK -> runDialogue(() -> runCommand(RUNTIME_VERB, ACTION_UPGRADE, "--check"));
                 default -> {
                     // An entry this view does not know leaves the view unchanged.
                 }
             }
+            handedOff.set(false);
             refreshOrRecover(OverviewFullScreenApp.this::refreshSystem);
         }
 
@@ -3006,14 +3232,12 @@ public final class OverviewFullScreenApp {
                     stack.move(-1);
                     skipExplorerHeaders(-1);
                     skipReportHeadings(-1);
-                    skipOverviewHeadings(-1);
                     checkEndedPagination();
                 }
                 case MOVE_DOWN -> {
                     stack.move(1);
                     skipExplorerHeaders(1);
                     skipReportHeadings(1);
-                    skipOverviewHeadings(1);
                     checkEndedPagination();
                 }
                 case PAGE_UP -> {
@@ -3021,7 +3245,6 @@ public final class OverviewFullScreenApp {
                                         stack.level().kind() == TuiLevel.Kind.SYSTEM ? systemBanner : null));
                     skipExplorerHeaders(-1);
                     skipReportHeadings(-1);
-                    skipOverviewHeadings(-1);
                     checkEndedPagination();
                 }
                 case PAGE_DOWN -> {
@@ -3029,20 +3252,17 @@ public final class OverviewFullScreenApp {
                                         stack.level().kind() == TuiLevel.Kind.SYSTEM ? systemBanner : null));
                     skipExplorerHeaders(1);
                     skipReportHeadings(1);
-                    skipOverviewHeadings(1);
                     checkEndedPagination();
                 }
                 case FIRST -> {
                     stack.first();
                     skipExplorerHeaders(1);
                     skipReportHeadings(1);
-                    skipOverviewHeadings(1);
                 }
                 case LAST -> {
                     stack.last();
                     skipExplorerHeaders(-1);
                     skipReportHeadings(-1);
-                    skipOverviewHeadings(-1);
                     checkEndedPagination();
                 }
                 case HELP -> {
@@ -3113,6 +3333,11 @@ public final class OverviewFullScreenApp {
         @Override
         public void filter(String text) {
             synchronized (OverviewFullScreenApp.this) {
+                var overview = currentOverviewLevel.get();
+                var lvl = stack.level();
+                if (overview != null && lvl != null && lvl.kind() == TuiLevel.Kind.OVERVIEW) {
+                    stack.refresh(overview.rows(locale, clock, viewColumns(), viewRows(), unfoldedGroups, text));
+                }
                 stack.filter(text);
             }
         }
@@ -3155,6 +3380,12 @@ public final class OverviewFullScreenApp {
          */
         private void openOverviewWait(String selectedId) {
             var needsItem = selectedNeedsItem();
+            var group = ProjectsOverviewLevel.groupOfRowId(selectedId);
+            var overview = currentOverviewLevel.get();
+            if (group != null && overview != null) {
+                // The row of a folded group names its oldest item, and that is what it opens (CR2-068).
+                needsItem = overview.oldestItem(group);
+            }
             if (needsItem != null) {
                 openNeedsItemAct(needsItem);
                 return;
@@ -3183,7 +3414,7 @@ public final class OverviewFullScreenApp {
             }
             var detail = currentProjectDetail.get();
             if (detail != null) {
-                var plan = detail.plans().stream().filter(p -> p.planId().equals(selectedId))
+                var plan = ProjectWorkLevel.plansOf(detail).stream().filter(p -> p.planId().equals(selectedId))
                                     .findFirst().orElse(null);
                 if (plan != null && OverviewFormatting.needsOperator(plan)) {
                     openPlanWaitAct(plan.planId());
@@ -3240,8 +3471,7 @@ public final class OverviewFullScreenApp {
                 var openDecision = actionsClient().openDecision(planId);
                 if (openDecision != null && !openDecision.isBlank()) {
                     String decision = openDecision;
-                    runDialogue(() -> PmOperator.execute(context, dialogueOut(), dialogueOut(), VERB_ANSWER, decision,
-                                        OPTION_PLAN, planId));
+                    runDialogue(() -> runCommand(VERB_ANSWER, decision, OPTION_PLAN, planId));
                     return;
                 }
             } catch (IOException _) {
@@ -3299,7 +3529,7 @@ public final class OverviewFullScreenApp {
                 var levelModel = new ProjectWorkLevel(detail, currentByEpic.get(), isCurrentProjectSetupNeedingOperator());
                 stack.refresh(levelModel.rows(locale, clock, stack.helpVisible()));
             } else if (kind == TuiLevel.Kind.ENDED && ended != null) {
-                stack.refresh(ended.rows(locale, clock, stack.helpVisible()));
+                stack.refresh(ended.rows(locale, clock, stack.helpVisible(), ascii));
             }
         }
 
@@ -3364,16 +3594,26 @@ public final class OverviewFullScreenApp {
                 return;
             }
             var planId = selected.id();
-            var plan = detail.plans().stream()
+            var epicId = detail.plans().stream()
                                 .filter(p -> p.planId().equals(planId))
+                                .map(ActivePlanSummary::epicId)
+                                .filter(id -> id != null && !id.isBlank())
                                 .findFirst()
+                                .or(() -> epicHolding(detail, planId))
                                 .orElse(null);
-            if (plan == null || plan.epicId() == null || plan.epicId().isBlank()) {
+            if (epicId == null) {
                 return;
             }
 
             currentByEpic.set(true);
-            replaceProjectLevel(detail, true, plan.epicId());
+            replaceProjectLevel(detail, true, epicId);
+        }
+
+        private static Optional<String> epicHolding(ProjectDetailResponse detail, String planId) {
+            return detail.epics().stream()
+                                .filter(epic -> epic.plans().stream().anyMatch(p -> p.planId().equals(planId)))
+                                .map(ActiveEpicSummary::epicId)
+                                .findFirst();
         }
 
         private boolean openSelected() {
@@ -3389,7 +3629,8 @@ public final class OverviewFullScreenApp {
                 return true;
             }
             if (kind == TuiLevel.Kind.PLAN) {
-                return planOpenSelected(selectedId);
+                planOpenSelected(selectedId);
+                return true;
             }
             if (kind == TuiLevel.Kind.ENDED) {
                 openEndedSelected(selectedId);
@@ -3429,14 +3670,6 @@ public final class OverviewFullScreenApp {
             return true;
         }
 
-        private void skipOverviewHeadings(int delta) {
-            var kind = level().kind();
-            if (kind != TuiLevel.Kind.OVERVIEW && kind != TuiLevel.Kind.BAND) {
-                return;
-            }
-            skipHeadings(delta, ProjectsOverviewLevel::isHeading);
-        }
-
         private void refreshOverviewRows() {
             var overview = currentOverviewLevel.get();
             if (overview == null) {
@@ -3444,7 +3677,8 @@ public final class OverviewFullScreenApp {
             }
             var selected = stack.selected();
             var selectedId = selected != null ? selected.id() : null;
-            stack.refresh(overview.rows(locale, clock, viewColumns(), viewRows(), unfoldedGroups));
+            stack.refresh(overview.rows(locale, clock, viewColumns(), viewRows(), unfoldedGroups,
+                                stack.filter()));
             if (selectedId != null) {
                 stack.select(selectedId);
             }
@@ -3515,11 +3749,15 @@ public final class OverviewFullScreenApp {
             }
             var group = overview.groupAtNumber(digit);
             if (group != null) {
-                var rowId = ProjectsOverviewLevel.groupRowId(group);
-                if (rows.stream().anyMatch(row -> row.id().equals(rowId))) {
-                    stack.select(rowId);
-                }
+                // A filter shows the needs of a group without its row: the digit leads to the first of them.
+                rows.stream().map(TuiRow::id).filter(id -> group == ProjectsOverviewLevel.groupOfRowId(id)
+                                    || isNeedOf(overview, group, id)).findFirst().ifPresent(stack::select);
             }
+        }
+
+        private static boolean isNeedOf(ProjectsOverviewLevel overview, OverviewGroup group, String rowId) {
+            var item = overview.needsItemOf(rowId);
+            return item != null && OverviewGroup.of(item.kind()) == group;
         }
 
         private void nextBand() {
@@ -3604,20 +3842,20 @@ public final class OverviewFullScreenApp {
                     openEndedPlanById(planId);
                 }
             } else if (planKnown(selectedId)) {
-                openKnownPlan(selectedId);
+                openKnownPlan(selectedId, null);
             } else {
                 openCachedProject(selectedId);
             }
         }
 
-        private void openKnownPlan(String planId) {
+        private void openKnownPlan(String planId, @Nullable EndedInfo ended) {
             try {
-                var refusal = readPlan(context.runtime(true), planId, null);
+                var refusal = readPlan(context.runtime(true), planId, ended);
                 if (refusal != null) {
-                    statusMessage = refusal.line();
+                    statusMessage = cannotOpen(planId);
                 }
             } catch (IOException _) {
-                statusMessage = LoadRefusal.unreachable(locale, PLAN_LEVEL).line();
+                statusMessage = cannotOpen(planId);
             }
         }
 
@@ -3639,7 +3877,7 @@ public final class OverviewFullScreenApp {
                 if (item.plan() != null && !item.plan().id().isBlank()) {
                     var refusal = readPlan(context.runtime(true), item.plan().id(), null);
                     if (refusal != null) {
-                        statusMessage = refusal.line();
+                        statusMessage = cannotOpen(item.plan().id());
                     }
                     return;
                 }
@@ -3671,14 +3909,7 @@ public final class OverviewFullScreenApp {
                 return;
             }
             if (planKnown(selectedId)) {
-                try {
-                    var refusal = readPlan(context.runtime(true), selectedId, null);
-                    if (refusal != null) {
-                        statusMessage = refusal.line();
-                    }
-                } catch (IOException _) {
-                    statusMessage = LoadRefusal.unreachable(locale, PLAN_LEVEL).line();
-                }
+                openKnownPlan(selectedId, null);
             }
         }
 
@@ -3744,7 +3975,7 @@ public final class OverviewFullScreenApp {
                 if (planKnown(selectedId)) {
                     var refusal = readPlan(context.runtime(true), selectedId, null);
                     if (refusal != null) {
-                        statusMessage = refusal.line();
+                        statusMessage = cannotOpen(selectedId);
                     }
                     return;
                 }
@@ -3759,21 +3990,14 @@ public final class OverviewFullScreenApp {
             if (overview == null) {
                 return;
             }
-            var rows = overview.bandRows(band, locale, clock, viewColumns());
+            var rows = overview.bandRows(band, locale, clock);
             var title = ProjectsOverviewLevel.bandName(band, locale);
             stack.push(TuiLevel.of(TuiLevel.Kind.BAND, band, title), rows,
                                 ProjectsOverviewLevel.firstSelectableId(rows));
         }
 
         private boolean planKnown(String planId) {
-            for (var detail : cachedDetails.get()) {
-                for (var plan : detail.plans()) {
-                    if (plan.planId().equals(planId)) {
-                        return true;
-                    }
-                }
-            }
-            return false;
+            return projectOfPlan(planId) != null;
         }
 
         private @Nullable String endedPlanId(String rowId) {
@@ -3802,20 +4026,20 @@ public final class OverviewFullScreenApp {
                     try {
                         var refusal = readPlan(context.runtime(true), planId, info);
                         if (refusal != null) {
-                            statusMessage = refusal.line();
+                            statusMessage = cannotOpen(planId);
                         }
                     } catch (IOException _) {
-                        statusMessage = LoadRefusal.unreachable(locale, PLAN_LEVEL).line();
+                        statusMessage = cannotOpen(planId);
                     }
                     return;
                 }
             }
         }
 
-        private boolean planOpenSelected(String selectedId) {
+        private void planOpenSelected(String selectedId) {
             var view = currentPlanView.get();
             if (view == null) {
-                return true;
+                return;
             }
             var taskId = view.taskIdOf(selectedId);
             if (taskId != null) {
@@ -3824,17 +4048,17 @@ public final class OverviewFullScreenApp {
                 } catch (IOException _) {
                     // best effort
                 }
-                return true;
+                return;
             }
             var waitingPlan = view.waitingPlanOf(selectedId);
             if (waitingPlan != null) {
-                pendingAnswerPlanId = waitingPlan;
-                return false;
+                // A step that waits opens what waits: its hold first, else its decision.
+                openPlanWaitAct(waitingPlan);
+                return;
             }
             if (view.openRow(selectedId)) {
                 refreshPlanRows();
             }
-            return true;
         }
 
         private void openEndedSelected(String selectedId) {
@@ -3861,16 +4085,8 @@ public final class OverviewFullScreenApp {
                                 outcome,
                                 item.reason(),
                                 OverviewFormatting.formatEndedTime(locale, item.endedAt(), clock));
-            // an ended plan the runtime refuses opens nothing: the level stays and names the refusal
-            LoadRefusal refusal;
-            try {
-                refusal = readPlan(context.runtime(true), item.id(), endedInfo);
-            } catch (IOException _) {
-                refusal = LoadRefusal.unreachable(locale, PLAN_LEVEL);
-            }
-            if (refusal != null) {
-                statusMessage = refusal.line();
-            }
+            // an ended plan the runtime refuses opens nothing: the level stays and says so
+            openKnownPlan(item.id(), endedInfo);
         }
 
         /**
@@ -4278,15 +4494,7 @@ public final class OverviewFullScreenApp {
             }
             // A plan whose process the runtime refuses opens nothing: the level stays and names the
             // refusal, as a refused project does, so no level of the view acts on another plan.
-            LoadRefusal refusal;
-            try {
-                refusal = readPlan(context.runtime(true), itemId, null);
-            } catch (IOException _) {
-                refusal = LoadRefusal.unreachable(locale, PLAN_LEVEL);
-            }
-            if (refusal != null) {
-                statusMessage = refusal.line();
-            }
+            openKnownPlan(itemId, null);
         }
 
         private void openEndedLevel() {
@@ -4294,13 +4502,18 @@ public final class OverviewFullScreenApp {
             var kind = lvl.kind();
             if (kind == TuiLevel.Kind.PROJECTS) {
                 var project = selectedExplorerProject();
-                if (project != null && isReleased(project)) {
+                if (project != null) {
+                    // E opens the selected project's ended work, released or not (CR2-203).
                     openEndedFor(project.projectId());
+                } else {
+                    statusMessage = MessageCatalogue.format(locale, ENDED_NEEDS_PROJECT, Map.of());
                 }
                 return;
             }
             var targetProjectId = scopeProjectIdOf(lvl, kind);
-            if (targetProjectId != null && !targetProjectId.startsWith("__")) {
+            if (targetProjectId == null || targetProjectId.startsWith("__")) {
+                statusMessage = MessageCatalogue.format(locale, ENDED_NEEDS_PROJECT, Map.of());
+            } else {
                 try {
                     openEnded(context.runtime(true), targetProjectId);
                 } catch (IOException _) {
@@ -4441,10 +4654,11 @@ public final class OverviewFullScreenApp {
 
         private @Nullable String projectOfPlan(String planId) {
             for (var detail : cachedDetails.get()) {
-                for (var plan : detail.plans()) {
-                    if (plan.planId().equals(planId)) {
-                        return detail.projectId();
-                    }
+                // A plan can stand in its epic alone (CR2-073).
+                var plans = Stream.concat(detail.plans().stream(),
+                                    detail.epics().stream().flatMap(epic -> epic.plans().stream()));
+                if (plans.anyMatch(plan -> plan.planId().equals(planId))) {
+                    return detail.projectId();
                 }
             }
             return null;
@@ -4553,7 +4767,7 @@ public final class OverviewFullScreenApp {
             if (planId != null) {
                 var refusal = readPlan(runtime, planId, null);
                 if (refusal != null) {
-                    statusMessage = refusal.line();
+                    statusMessage = cannotOpen(planId);
                 }
                 return refusal == null;
             }
@@ -4890,7 +5104,7 @@ public final class OverviewFullScreenApp {
             var entries = projectMenuOpenEntries;
             closeProjectMenu();
             runProjectAction(entry.action(), project, being, entries);
-            refreshOrRecover(OverviewFullScreenApp.this::refreshActiveLevels);
+            refreshAfterDialogue();
         }
 
         private void closeProjectMenu() {
@@ -5127,7 +5341,7 @@ public final class OverviewFullScreenApp {
             runDialogue(() -> {
                 confirmed[0] = askYes(prompt);
                 return 0;
-            });
+            }, false);
             if (!confirmed[0]) {
                 return;
             }
@@ -5194,11 +5408,11 @@ public final class OverviewFullScreenApp {
                     var nextPage = ended.currentPage() + 1;
                     var path = PROJECTS_API_PREFIX + OperatorUrlUtil.encodePathSegment(ended.projectId())
                                         + "/ended?page=" + nextPage;
-                    var response = context.runtime(false).send(HttpRequest.get(path));
+                    var response = readingRuntime().send(HttpRequest.get(path));
                     if (response.status() == 200) {
                         var olderPage = EndedWorkPage.fromJson(response.bodyText());
                         ended.appendOlderPage(olderPage);
-                        stack.refresh(ended.rows(locale, clock, stack.helpVisible()));
+                        stack.refresh(ended.rows(locale, clock, stack.helpVisible(), ascii));
                     }
                 } catch (IOException _) {
                     // ignore pagination fetch failures

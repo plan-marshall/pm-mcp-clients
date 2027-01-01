@@ -171,6 +171,24 @@ class OnboardingDialogueIT {
     }
 
     @Test
+    @DisplayName("Ctrl+D while a step works on a dumb terminal leaves at the next question")
+    void endOfInputDuringAWaitLeavesAtTheNextPrompt() throws Exception {
+        try (var harness = DialogueHarness.start(StandardScenarios.ONBOARDING).goTo("providers.verify-consent");
+             var session = harness.openDumb()) {
+            assertTrue(session.awaitText("Where do you want to go on?", DialogueHarness.TIMEOUT), session.rawOutput());
+            DialogueHarness.type(session, "h\n");
+            assertTrue(session.awaitText("Check the providers with their tokens?", DialogueHarness.TIMEOUT), session.rawOutput());
+
+            // The end of the input is typed behind the answer, so it stands there while the check runs.
+            DialogueHarness.type(session, "y\n\u0004");
+
+            assertTrue(session.awaitText("How plans run on this machine", DialogueHarness.TIMEOUT), session.rawOutput());
+            assertTrue(session.awaitText("Left ", DialogueHarness.TIMEOUT), session.rawOutput());
+            assertEquals(1, harness.acts().size(), "only the consent was sent: " + harness.acts());
+        }
+    }
+
+    @Test
     @DisplayName("onboard is no verb: the binary reports it as unknown with exit 2")
     void onboardIsUnknown() throws Exception {
         try (var harness = DialogueHarness.start(StandardScenarios.ONBOARDING);

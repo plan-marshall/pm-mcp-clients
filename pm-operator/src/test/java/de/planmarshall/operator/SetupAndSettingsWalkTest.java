@@ -128,13 +128,16 @@ class SetupAndSettingsWalkTest {
                 PmOperator.execute(context, out, out, "credentials", "status", "github");
                 out.println("-- moved --");
                 PmOperator.execute(context, out, out, "credentials", "migrate", "file", "--yes");
+                out.println("-- asked again --");
                 return PmOperator.execute(context, out, out, "credentials", "status", "github");
             });
 
             var text = outcome.text();
+            var last = text.substring(text.indexOf("-- asked again --"));
             assertAll(
+                                () -> assertEquals(0, outcome.code(), text),
                                 () -> assertTrue(text.substring(0, text.indexOf("-- moved --")).contains("macOS Keychain"), text),
-                                () -> assertTrue(text.substring(text.lastIndexOf("Tokens moved")).contains("files on this machine"), text));
+                                () -> assertTrue(last.lines().anyMatch(line -> line.strip().matches("Store +files on this machine")), text));
         }
     }
 

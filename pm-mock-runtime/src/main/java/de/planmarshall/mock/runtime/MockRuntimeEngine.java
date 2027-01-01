@@ -4003,6 +4003,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                     && ("choose".equals(linkName) || LINK_SET.equals(linkName))) {
                 recordHarnessChoice(answerBody);
             }
+            recordStepEffects(activeStateId, linkName, answerBody, channelOf(isWeb));
             recordAspectAnswer(activeStateId, linkName, answerBody, channelOf(isWeb));
             transitionTo(onboardingTarget(activeStateId, linkName,
                     pastTokenState(activeStateId, linkName, answerBody, target),
@@ -4010,7 +4011,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             var entered = this.currentStateId.get();
             var next = currentScenario.get().state(entered);
             var declared = next != null ? next.representation() : Map.of();
-            served = declared instanceof Map<?, ?> map ? speechRegistry.represent(entered, map) : declared;
+            served = declared instanceof Map<?, ?> map ? completed(entered, speechRegistry.represent(entered, map))
+                    : declared;
         }
 
         response.json(linkDef.status(), served);
@@ -4599,9 +4601,9 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      * @param store the recorded store, {@code os} or {@code file}
      * @return the store as the status of a credential names it; the mock's machine is a Mac
      */
-    private static CredentialStatusResource.Store servedStore(String store) {
-        return STORE_OS.equals(store) ? CredentialStatusResource.Store.KEYCHAIN
-                : CredentialStatusResource.Store.FILE;
+    private static WebCredentialResource.Store servedStore(String store) {
+        return STORE_OS.equals(store) ? WebCredentialResource.Store.KEYCHAIN
+                : WebCredentialResource.Store.FILE;
     }
 
     private void broadcastListenerChanged(ListenerState state) {
@@ -11668,10 +11670,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         if (state != null && state.representation() instanceof Map<?, ?> declared) {
             var rep = speechRegistry.represent(stateId, declared);
             proposeRecordedLanguage(stateId, rep);
-            roleAnswers.represent(stateId, rep);
             proposeRecordedProviders(stateId, rep);
-            completeStoreFacts(stateId, rep);
-            completeProviderCheck(stateId, rep);
+            completed(stateId, rep);
             copyOperatorFacts(rep, body);
             copyOperatorScope(rep, body);
             var revision = rep.get(OperatorStateResource.FIELD_REVISION);
@@ -12193,6 +12193,26 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         if (state == null) {
             return;
         }
+        recordStepEffects(state, linkName, body, channel);
+        if (isLaterRunSubmit(state) || state.startsWith(STATE_VERIFY_PROVIDERS)) {
+            recordAspectAnswer(state, linkName, body, channel);
+        }
+        if (state.startsWith("harness.") && ("choose".equals(linkName) || LINK_SET.equals(linkName))) {
+            recordHarnessChoice(body);
+        }
+    }
+
+    /**
+     * Records what a step leaves behind, whichever address the client took its link at: the roles, the
+     * consents to remember, the credential a check is asked for, and the store a confirmed move goes to.
+     *
+     * @param state    the state the step leaves
+     * @param linkName the link the step took
+     * @param body     the step's request body
+     * @param channel  the channel of the client that took the step
+     */
+    private void recordStepEffects(String state, @Nullable String linkName, Map<String, Object> body,
+            String channel) {
         if (RoleAnswers.records(state, linkName)) {
             roleAnswers.keep(stateFacts(state), body);
         }
@@ -12206,12 +12226,6 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         }
         if (STATE_STORE_CONFIRM_MOVE.equals(state) && "move".equals(linkName)) {
             machineCredentialStore = storeMoveTo;
-        }
-        if (isLaterRunSubmit(state) || state.startsWith(STATE_VERIFY_PROVIDERS)) {
-            recordAspectAnswer(state, linkName, body, channel);
-        }
-        if (state.startsWith("harness.") && ("choose".equals(linkName) || LINK_SET.equals(linkName))) {
-            recordHarnessChoice(body);
         }
     }
 
@@ -12364,6 +12378,13 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             added.put(KEY_PLANS, "");
         }
         completeFacts(representation, added);
+    }
+
+    private Map<Object, Object> completed(@Nullable String stateId, Map<Object, Object> representation) {
+        roleAnswers.represent(stateId, representation);
+        completeStoreFacts(stateId, representation);
+        completeProviderCheck(stateId, representation);
+        return representation;
     }
 
     private static void completeFacts(Map<Object, Object> representation, Map<String, Object> added) {

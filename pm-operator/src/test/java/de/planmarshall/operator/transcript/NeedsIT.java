@@ -49,6 +49,7 @@ class NeedsIT {
 
             // Leaving the dialogue with q and exiting the view
             DialogueHarness.type(session, "q\n");
+            returnToView(session);
             DialogueHarness.type(session, "q");
             assertTrue(session.awaitExit(DialogueHarness.TIMEOUT), session.rawOutput());
         }
@@ -64,7 +65,7 @@ class NeedsIT {
 
             // Fix Relay Transport has no wait; pressing ! must jump to the next waiting row
             DialogueHarness.type(session, "!");
-            await(() -> selected(session).contains("landing CI failure")
+            await(() -> selected(session).contains("CI failure")
                                 || selected(session).contains("Drop the legacy"));
 
             DialogueHarness.type(session, "q");
@@ -88,6 +89,7 @@ class NeedsIT {
             awaitText(session, "Delete the published v1 endpoints");
 
             DialogueHarness.type(session, "q\n");
+            returnToView(session);
             DialogueHarness.type(session, "q");
             assertTrue(session.awaitExit(DialogueHarness.TIMEOUT), session.rawOutput());
         }
@@ -118,6 +120,13 @@ class NeedsIT {
                             .filter(line -> line.startsWith("\u203a"))
                             .findFirst()
                             .orElse("");
+    }
+
+    /** Presses the key that the output of an act waits for, and waits for the view behind it. */
+    private static void returnToView(PtySession session) throws Exception {
+        awaitText(session, "Press any key to return to the view.");
+        DialogueHarness.type(session, " ");
+        await(() -> !selected(session).isEmpty());
     }
 
     private static void awaitText(PtySession session, String text) throws InterruptedException {

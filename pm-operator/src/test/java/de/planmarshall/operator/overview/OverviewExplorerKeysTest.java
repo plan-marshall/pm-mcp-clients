@@ -30,7 +30,6 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 
-import de.planmarshall.api.resource.ErrorTexts;
 import de.planmarshall.api.testsupport.FakeRuntimeServer;
 import de.planmarshall.api.testsupport.RuntimeFixture;
 import de.planmarshall.operator.ClientEnvironment;
@@ -154,7 +153,8 @@ class OverviewExplorerKeysTest {
         } else if (path.startsWith("/api/v1/entries/") || path.startsWith("/api/v1/project-onboardings/")) {
             response.send(204, null, "");
         } else if (path.endsWith("/ended?page=1")) {
-            response.json(200, "{\"project_id\":\"" + released + "\",\"page\":1,\"total_pages\":1,"
+            var id = path.substring(PROJECTS_PATH.length() + 1, path.length() - "/ended?page=1".length());
+            response.json(200, "{\"project_id\":\"" + id + "\",\"page\":1,\"total_pages\":1,"
                                 + "\"has_newer\":false,\"has_older\":false,\"items\":[]}");
         } else if (path.startsWith(PROJECTS_PATH + "/")) {
             var id = path.substring(PROJECTS_PATH.length() + 1);
@@ -239,7 +239,7 @@ class OverviewExplorerKeysTest {
         @DisplayName("r on a project whose read the runtime refuses stays in the explorer and names the refusal")
         void runningWorkRefused() {
             statusOf.put(PROJECTS_PATH + "/" + ready, 500);
-            var refusal = ErrorTexts.title("en", "internal_fault") + " " + ErrorTexts.cause("en", "internal_fault");
+            var refusal = "\u2717 " + ready + " cannot be opened.";
             select(ProjectsExplorerLevel.GROUP_FAVOURITES, ready);
 
             keys.handle(TuiKeyAction.OPEN);
@@ -423,7 +423,8 @@ class OverviewExplorerKeysTest {
 
             assertTrue(keys.handle(TuiKeyAction.CONTINUE));
 
-            assertEquals(List.of("GET " + PROJECTS_PATH + "/" + ready, "GET /api/v1/entries/" + entry), calls);
+            assertEquals(List.of("GET " + PROJECTS_PATH + "/" + ready, "GET /api/v1/entries/" + entry), calls.subList(0, 2));
+            assertEquals("GET " + PROJECTS_PATH, calls.get(2), "the level is read again after the dialogue");
         }
 
         @Test
@@ -574,11 +575,13 @@ class OverviewExplorerKeysTest {
         }
 
         @Test
-        @DisplayName("E opens a released project's ended work and does nothing on a ready one")
-        void endedOnlyWhenReleased() {
+        @DisplayName("E opens the ended work of the selected project, a ready one as a released one (CR2-203)")
+        void endedOfTheSelectedProject() {
             select(ProjectsExplorerLevel.GROUP_ALL, ready);
             keys.handle(TuiKeyAction.ENDED);
-            assertEquals(TuiLevel.Kind.PROJECTS, app.stack().level().kind());
+            assertEquals(TuiLevel.Kind.ENDED, app.stack().level().kind());
+            assertEquals(ready, app.stack().level().id());
+            keys.handle(TuiKeyAction.BACK);
 
             select(ProjectsExplorerLevel.GROUP_ALL, released);
             keys.handle(TuiKeyAction.ENDED);

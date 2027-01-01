@@ -12,6 +12,7 @@ package de.planmarshall.api.runtime;
 import java.io.IOException;
 import java.io.Serial;
 import java.nio.file.NoSuchFileException;
+import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -70,6 +71,18 @@ public final class RuntimeClient {
                                       Map<String, String> fixedHeaders) {
         return new RuntimeClient(new UnixSocketHttpClient(paths.socket()), Authenticator.runtimeToken(tokenFile),
                 starter, fixedHeaders);
+    }
+
+    /**
+     * This client for reads that are repeated: an answer that has not arrived in full within the limit
+     * is given up with an {@link IOException}. Never for an act, whose effect would be unknown, nor for an
+     * event stream.
+     *
+     * @param limit the time a whole answer may take
+     * @return the client with the limit
+     */
+    public RuntimeClient answeringWithin(Duration limit) {
+        return new RuntimeClient(new UnixSocketHttpClient(http.socket(), limit), authenticator, starter, fixedHeaders);
     }
 
     /**

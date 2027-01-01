@@ -32,6 +32,23 @@ import de.planmarshall.api.message.MessageCatalogue;
  */
 public final class TuiKeyRegistry {
 
+    /** The actions that need no row on any level that offers them (CR2-352). */
+    private static final Set<TuiKeyAction> WORKS_WITHOUT_ROW = Set.of(TuiKeyAction.BACK, TuiKeyAction.LEAVE,
+                        TuiKeyAction.HELP, TuiKeyAction.ENDED, TuiKeyAction.SYSTEM, TuiKeyAction.REPORTS,
+                        TuiKeyAction.RELOAD, TuiKeyAction.SWITCH_VIEW, TuiKeyAction.FILTER, TuiKeyAction.ADD_PROJECT);
+
+    /** The actions that are the level's own on one kind of level and a row's on another. */
+    private static final Map<TuiLevel.Kind, Set<TuiKeyAction>> LEVEL_ACTIONS_WITHOUT_ROW = Map.of(
+                        TuiLevel.Kind.PLAN, Set.of(TuiKeyAction.ACTIONS, TuiKeyAction.PROJECT,
+                                            TuiKeyAction.EPIC, TuiKeyAction.COMPLETION, TuiKeyAction.TOKENS,
+                                            TuiKeyAction.CHANGES, TuiKeyAction.NON_LANE),
+                        TuiLevel.Kind.PLAN_ACTIVITY, Set.of(TuiKeyAction.ACTIONS),
+                        TuiLevel.Kind.PLAN_CHANGES, Set.of(TuiKeyAction.ACTIONS),
+                        TuiLevel.Kind.PLAN_COMPLETION, Set.of(TuiKeyAction.ACTIONS),
+                        TuiLevel.Kind.EPIC, Set.of(TuiKeyAction.PROJECT),
+                        TuiLevel.Kind.SYSTEM, Set.of(TuiKeyAction.ACTIONS, TuiKeyAction.WINDOW, TuiKeyAction.GROUP_BY,
+                                            TuiKeyAction.PER_PROJECT));
+
     /**
      * One trigger of an action.
      *
@@ -286,6 +303,51 @@ public final class TuiKeyRegistry {
     public static String footer(TuiLevel.Kind kind, String locale, int reportsCount, int width, boolean ascii) {
         var cells = footerCells(kind, locale, reportsCount);
         return fit(ascii ? cells.stream().map(Glyphs::ascii).toList() : cells, width, locale);
+    }
+
+    /**
+     * Renders a footer without the actions omitted in the current state into the width the terminal
+     * offers, in the active glyph table.
+     *
+     * @param kind         the kind of level
+     * @param locale       the interface locale
+     * @param reportsCount the number of unread reports
+     * @param width        the columns the footer may use
+     * @param ascii        whether the cells are rendered through the ASCII table
+     * @param omitted      the actions not offered in the footer now
+     * @return the footer line, without a leading or trailing separator
+     */
+    public static String footer(TuiLevel.Kind kind, String locale, int reportsCount, int width, boolean ascii,
+                        Set<TuiKeyAction> omitted) {
+        var cells = footerCells(kind, locale, reportsCount, omitted, Map.of());
+        return fit(ascii ? cells.stream().map(Glyphs::ascii).toList() : cells, width, locale);
+    }
+
+    /**
+     * Whether a key of a level does something while the level shows no row that can be selected
+     * (CR2-352): the footer offers no other key there, and the view's handler asks the same question.
+     *
+     * @param kind   the kind of the level
+     * @param action the action of the key
+     * @return whether the action needs no selected row
+     */
+    public static boolean worksWithoutRow(TuiLevel.Kind kind, TuiKeyAction action) {
+        return WORKS_WITHOUT_ROW.contains(action)
+                            || LEVEL_ACTIONS_WITHOUT_ROW.getOrDefault(kind, Set.of()).contains(action);
+    }
+
+    /**
+     * @param kind the kind of the level
+     * @return the actions of the level that need a selected row
+     */
+    public static Set<TuiKeyAction> needingARow(TuiLevel.Kind kind) {
+        var needing = new LinkedHashSet<TuiKeyAction>();
+        for (var binding : bindings(kind)) {
+            if (!worksWithoutRow(kind, binding.action())) {
+                needing.add(binding.action());
+            }
+        }
+        return needing;
     }
 
     /**
@@ -741,6 +803,7 @@ public final class TuiKeyRegistry {
         overviewNavigation.add(new Binding("S", TuiKeyAction.SYSTEM));
         overviewNavigation.add(new Binding("R", TuiKeyAction.REPORTS));
         overviewNavigation.add(new Binding("!", TuiKeyAction.WAITS));
+        overviewNavigation.add(new Binding("a", TuiKeyAction.ACTIONS));
         overviewNavigation.add(new Binding("o", TuiKeyAction.OPEN_OBJECT));
         overviewNavigation.add(new Binding(" ", TuiKeyAction.TOGGLE_FOLD));
         overviewNavigation.add(new Binding(TAB, TuiKeyAction.NEXT_BAND));

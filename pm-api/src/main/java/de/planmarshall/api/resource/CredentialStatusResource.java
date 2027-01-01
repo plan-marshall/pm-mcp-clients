@@ -21,6 +21,7 @@ import java.util.Map;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
+import de.planmarshall.api.entry.WebCredentialResource.Store;
 import de.planmarshall.api.json.JsonFormatException;
 import de.planmarshall.api.json.JsonTree;
 
@@ -108,45 +109,6 @@ public record CredentialStatusResource(
         }
     }
 
-    /**
-     * The closed set of the stores a token can lie in.
-     */
-    public enum Store {
-
-        /** The keychain of macOS. */
-        KEYCHAIN("keychain"),
-
-        /** The Secret Service of a Linux desktop. */
-        SECRET_SERVICE("secret-service"),
-
-        /** Files in the machine's own directory. */
-        FILE("file");
-
-        private final String wire;
-
-        Store(String wire) {
-            this.wire = wire;
-        }
-
-        /**
-         * @return the wire representation of this store
-         */
-        public String wire() {
-            return wire;
-        }
-
-        /**
-         * Resolves a wire value to its store.
-         *
-         * @param wire the wire representation
-         * @return the matching store, or {@code null} if none matches
-         */
-        public static @Nullable Store fromWire(@Nullable String wire) {
-            return Arrays.stream(values()).filter(store -> store.wire.equalsIgnoreCase(wire)).findFirst()
-                    .orElse(null);
-        }
-    }
-
     public CredentialStatusResource {
         Objects.requireNonNull(status, FIELD_STATUS);
         links = links == null ? List.of() : List.copyOf(links);
@@ -204,7 +166,7 @@ public record CredentialStatusResource(
             throw new JsonFormatException("Unknown credential availability: " + wire);
         }
         var storeWire = JsonTree.string(map, FIELD_STORE);
-        var store = Store.fromWire(storeWire);
+        var store = Store.fromWireOrNull(storeWire);
         if (storeWire != null && store == null) {
             throw new JsonFormatException("Unknown credential store: " + storeWire);
         }

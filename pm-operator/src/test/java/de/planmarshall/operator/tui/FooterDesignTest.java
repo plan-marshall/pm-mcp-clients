@@ -68,15 +68,15 @@ class FooterDesignTest {
                         Map.entry(List.of(TuiLevel.Kind.EPIC, "en", 80),
                                             "↑↓ move   Enter open   Esc back   a actions   q leave   p project   ? more"),
                         Map.entry(List.of(TuiLevel.Kind.EPIC, "en", 120),
-                                            "↑↓ move   Enter open   Esc back   a actions   ? help   q leave   p project   ! what waits"),
+                                            "↑↓ move   Enter open   Esc back   a actions   ? help   q leave   p project   ! what needs you"),
                         Map.entry(List.of(TuiLevel.Kind.EPIC, "en", 200),
-                                            "↑↓ move   Enter open   Esc back   a actions   ? help   q leave   p project   ! what waits"),
+                                            "↑↓ move   Enter open   Esc back   a actions   ? help   q leave   p project   ! what needs you"),
                         Map.entry(List.of(TuiLevel.Kind.EPIC, "de", 80),
                                             "↑↓ bewege   Enter öffne   Esc zurück   a Aktionen   q verlasse   ? mehr"),
                         Map.entry(List.of(TuiLevel.Kind.EPIC, "de", 120),
-                                            "↑↓ bewege   Enter öffne   Esc zurück   a Aktionen   ? Hilfe   q verlasse   p Projekt   ! was wartet"),
+                                            "↑↓ bewege   Enter öffne   Esc zurück   a Aktionen   ? Hilfe   q verlasse   p Projekt   ! was dich braucht"),
                         Map.entry(List.of(TuiLevel.Kind.EPIC, "de", 200),
-                                            "↑↓ bewege   Enter öffne   Esc zurück   a Aktionen   ? Hilfe   q verlasse   p Projekt   ! was wartet")
+                                            "↑↓ bewege   Enter öffne   Esc zurück   a Aktionen   ? Hilfe   q verlasse   p Projekt   ! was dich braucht")
     );
 
     @Test

@@ -134,7 +134,7 @@ class EpicViewFullScreenTest {
                                 control.requests().toString());
             assertTrue(control.bodies().stream().anyMatch(body -> body.contains("\"enabled\":false")),
                                 control.bodies().toString());
-            ControlFixture.await(virtual::alternateScreenActive);
+            ControlFixture.returnToView(virtual);
             virtual.type("q");
             ControlFixture.join(thread);
         }
@@ -233,7 +233,7 @@ class EpicViewFullScreenTest {
             virtual.typeUntil("!", () -> out.toString().contains("holds: an integrity hold"));
             assertTrue(out.toString().contains("references.json"), out.toString());
             virtual.type("q\r");
-            ControlFixture.await(virtual::alternateScreenActive);
+            ControlFixture.returnToView(virtual);
             virtual.type("q");
             ControlFixture.join(thread);
         }

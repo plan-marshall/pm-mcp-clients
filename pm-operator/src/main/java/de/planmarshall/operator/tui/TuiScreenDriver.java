@@ -15,6 +15,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BooleanSupplier;
 import org.jline.keymap.BindingReader;
 import org.jline.keymap.KeyMap;
 import org.jline.terminal.Attributes;
@@ -54,6 +55,8 @@ public final class TuiScreenDriver {
     /** How long an {@code Esc} waits for the rest of a terminal sequence before it acts. */
     static final long AMBIGUOUS_TIMEOUT_MILLIS = 100L;
 
+    private static final int INTERRUPT_KEY = 3;
+    private static final int ESCAPE_KEY = 27;
     private static final String ESCAPE = "\u001b";
     private static final String MENU_CLOSE = "\u0000close";
     private static final String MENU_UP = "\u0000up";
@@ -709,24 +712,90 @@ public final class TuiScreenDriver {
      * <p>The handler calls this from inside {@link KeyHandler#handle(TuiKeyAction)} or
      * {@link KeyHandler#menu(String)}. Outside a running view the task simply runs.
      *
-     * @param task the dialogue
+     * <p>What the dialogue left on the screen stays until a key is pressed; one that printed nothing
+     * returns to the view at once.
+     *
+     * @param task the dialogue; it answers whether it printed something the person has to read
      */
-    public void suspendFor(Runnable task) {
+    public void suspendFor(BooleanSupplier task) {
         Objects.requireNonNull(task, "task");
         var display = activeDisplay;
         if (display == null) {
-            task.run();
+            task.getAsBoolean();
             return;
         }
         suspend(display);
+        var printed = false;
         try {
-            task.run();
+            printed = task.getAsBoolean();
         } finally {
             suspended.set(true);
+            if (printed && !stopping.get()) {
+                waitForKey();
+            }
             if (!stopping.get()) {
                 resume(display);
             }
         }
+    }
+
+    /**
+     * Keeps what a suspended act printed on the screen until a key is pressed, because the view covers it
+     * when it returns, and says so. The rest of a key that sends several characters is taken with it, so
+     * that none of them reaches the view; a key pressed after it is the view's.
+     */
+    private void waitForKey() {
+        terminal.writer().println(layout.text(MessageCatalogue.format(locale, "operator.tui.press_key", Map.of())));
+        terminal.flush();
+        try {
+            var reader = terminal.reader();
+            int key = reader.read();
+            if (key == INTERRUPT_KEY) {
+                interruptRequested.set(true);
+                stopping.set(true);
+                return;
+            }
+            if (key == ESCAPE_KEY) {
+                skipEscapeSequence(reader);
+            }
+        } catch (IOException _) {
+            // The terminal ended: there is nothing left to hold for.
+        }
+    }
+
+    /**
+     * Takes the rest of one key that began with Escape: after {@code [} up to the final character of the
+     * sequence, after {@code O} the one character behind it, else the character Alt was pressed with.
+     * An interrupt is no part of a key and ends the view.
+     */
+    private void skipEscapeSequence(NonBlockingReader reader) throws IOException {
+        int introducer = nextPart(reader);
+        if (introducer == ESCAPE_KEY) {
+            // Alt with an arrow key, as some terminals send it.
+            introducer = nextPart(reader);
+        }
+        if (introducer == 'O') {
+            nextPart(reader);
+            return;
+        }
+        int part = introducer == '[' ? nextPart(reader) : -1;
+        if (part == '[') {
+            // A function key of the Linux console.
+            nextPart(reader);
+            return;
+        }
+        while (part >= ' ' && part < '@') {
+            part = nextPart(reader);
+        }
+    }
+
+    /**
+     * @return the next character of the key, or a negative value when none follows or an interrupt does,
+     *         which stays unread
+     */
+    private static int nextPart(NonBlockingReader reader) throws IOException {
+        int next = reader.peek(AMBIGUOUS_TIMEOUT_MILLIS);
+        return next < 0 || next == INTERRUPT_KEY ? -1 : reader.read(AMBIGUOUS_TIMEOUT_MILLIS);
     }
 
     /**
@@ -736,6 +805,13 @@ public final class TuiScreenDriver {
      */
     public void stop() {
         stopping.set(true);
+    }
+
+    /**
+     * @return whether the view is being left, so that nothing needs to be read for it any more
+     */
+    public boolean isStopping() {
+        return stopping.get();
     }
 
     private KeyMap<String> menuKeyMap(TuiMenu menu) {

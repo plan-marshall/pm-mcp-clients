@@ -86,12 +86,12 @@ A notice is one line: `!`, the act verb the kind asks for, the id of a decision 
 |`held`
 |`! Release  storage-v2 · 1 held  →  epic storage-v2`
 |`1 held` (`operator.console.badge.held`)
-|`epic <id>`; `plan <id>` for an item that names a plan and no epic
+|`plan <id>` for an item that names a plan, also one inside an epic, because the acts of its hold are offered there; `epic <id>` for an epic's
 
 |`landing_failed`
 |`! Retry  storage-v2 · git conflict  →  epic storage-v2`
 |`1 landing failed` (`operator.console.badge.landing_failed`)
-|`epic <id>`; `plan <id>` for an item that names a plan and no epic — a plan's id names no epic, so `epic <planId>` would open nothing
+|`plan <id>` for an item that names a plan, also one inside an epic; `epic <id>` for an epic's
 
 |`findings`
 |`! Review  storage-v2 · 3 new findings  →  epic findings storage-v2`
