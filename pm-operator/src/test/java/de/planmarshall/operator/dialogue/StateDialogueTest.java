@@ -1078,7 +1078,7 @@ class StateDialogueTest {
         var source = new RecordingSource(frame, completed()).later();
         var writer = new StringWriter();
 
-        dialogue(source, "1\n", writer).run();
+        dialogue(source, "b\n", writer).run();
 
         var output = writer.toString();
         assertAll(

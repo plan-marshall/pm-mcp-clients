@@ -775,9 +775,16 @@ public final class StateDialogue {
                                 : prompt.askState(title(frame), stateChoices(frame), null);
             var link = linkById(frame, id);
             // A step out carries the client's fixed reason: its required parameter is never asked.
-            var unknown = STEP_OUT.equals(link.id()) ? null : parameterOfUnknownType(link);
+            var stepOut = STEP_OUT.equals(link.id());
+            var unknown = stepOut ? null : parameterOfUnknownType(link);
             if (unknown == null) {
-                return new Chosen(link, consent ? SpeechDialogue.consentBody(frame) : readValues(prompt, link, frame));
+                var body = consent
+                                    ? new LinkedHashMap<>(SpeechDialogue.consentBody(frame))
+                                    : new LinkedHashMap<>(readValues(prompt, link, frame));
+                if (stepOut) {
+                    body.put("reason", MessageCatalogue.format(locale, STEP_OUT_REASON_KEY, Map.of()));
+                }
+                return new Chosen(link, body);
             }
             // A client that does not know a type refuses the link instead of asking for a text: the
             // type may mark a value nothing may show. The state is asked again, so another link or
@@ -950,7 +957,8 @@ public final class StateDialogue {
             candidates.add(link.rel());
         }
         for (var candidate : candidates) {
-            var relation = "retry".equals(candidate) || "check_again".equals(candidate) ? "recheck" : candidate;
+            var relation = "step_out".equals(candidate) ? "back"
+                                : "retry".equals(candidate) || "check_again".equals(candidate) ? "recheck" : candidate;
             var key = "operator.key." + relation;
             if (MessageCatalogue.hasKey(locale, key)) {
                 var text = MessageCatalogue.format(locale, key, Map.of());
