@@ -1279,6 +1279,32 @@ class ProjectCommandTest {
     }
 
     @Test
+    @DisplayName("CR2-025: a named setup step accepts the state the design assigns to it")
+    void projectSetupOwnStepAcceptsTheOperatorState() throws Exception {
+        var selected = new AtomicReference<String>("");
+        fixture.start((request, response) -> {
+            if ("/api/v1/projects/cui-parent/setup".equals(request.target())) {
+                selected.set(request.bodyText());
+                response.json(200, """
+                                    {"project_id":"cui-parent","state":"project.operator","step":4,
+                                     "total_steps":10,"id":"cui-parent","name":"cui-parent","pilot":false,
+                                     "links":{"set":{"href":"/api/v1/projects/cui-parent/setup"}}}
+                                    """);
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        executeWithInput("q\n", "project", "setup", "cui-parent", "own");
+
+        var text = out.toString();
+        assertAll(
+                            () -> assertTrue(selected.get().contains("\"link\":\"own\""), selected.get()),
+                            () -> assertTrue(text.contains("Record this choice? [Enter]"), text),
+                            () -> assertFalse(err.toString().contains("did not open step"), err.toString()));
+    }
+
+    @Test
     @DisplayName("output safety strips control sequences")
     void outputSafetySanitizesUntrustedInput() throws Exception {
         fixture.start((request, response) -> response.json(409,

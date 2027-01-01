@@ -363,7 +363,7 @@ class CredentialsCommandTest {
                             () -> assertTrue(text.contains("State"), text),
                             () -> assertTrue(text.contains("stored"), text),
                             () -> assertTrue(text.contains("fine-grained"), text),
-                            () -> assertTrue(text.contains("expires in " + expiry + " days"), text),
+                            () -> assertTrue(text.contains(expiryPhrase(expiry)), text),
                             () -> assertTrue(text.contains("system keychain"), text));
     }
 
@@ -534,9 +534,13 @@ class CredentialsCommandTest {
                             () -> assertTrue(text.contains("fine-grained"), text),
                             () -> assertTrue(text.contains("stored"), text),
                             () -> assertTrue(text.contains("system keychain"), text),
-                            () -> assertTrue(text.contains("expires in " + expiry + " days"), text),
+                            () -> assertTrue(text.contains(expiryPhrase(expiry)), text),
                             () -> assertTrue(text.contains("credentials rotate 'github'"), text),
                             () -> assertEquals("", err.toString()));
+    }
+
+    private static String expiryPhrase(int days) {
+        return days == 1 ? "expires in 1 day" : "expires in " + days + " days";
     }
 
     @Test

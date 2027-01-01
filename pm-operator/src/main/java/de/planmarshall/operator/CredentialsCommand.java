@@ -180,7 +180,8 @@ public final class CredentialsCommand implements Callable<Integer> {
 
     private static String renewCommand(String locale, String key) {
         var quote = String.valueOf('\'');
-        var quoted = quote + key.replace(quote, quote + "\\" + quote + quote) + quote;
+        var safeKey = TerminalSanitizer.sanitizeLine(key);
+        var quoted = quote + safeKey.replace(quote, quote + "\\" + quote + quote) + quote;
         return MessageCatalogue.format(locale, "operator.credentials.renew_command", Map.of(KEY, quoted));
     }
 
@@ -227,8 +228,9 @@ public final class CredentialsCommand implements Callable<Integer> {
         }
         var locale = locale();
         err.println(OperatorStyle.refused(MessageCatalogue.format(locale, "operator.credentials.status_failed",
-                            Map.of(KEY, key, REASON, new OperatorRefusedException(CREDENTIALS, response)
-                                                .message(locale)))));
+                            Map.of(KEY, TerminalSanitizer.sanitizeLine(key), REASON,
+                                                new OperatorRefusedException(CREDENTIALS, response)
+                                                                    .message(locale)))));
         err.flush();
         statusFailed = true;
         return null;

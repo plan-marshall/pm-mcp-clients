@@ -288,7 +288,7 @@ class ConfigAspectValuesTest {
     @Test
     @DisplayName("CR2-024: a value outside the known set is refused, names the option and never prints a check mark")
     void valueOutsideTheKnownSetIsRefused() throws Exception {
-        fixture.start((request, response) -> {
+        var server = fixture.start((request, response) -> {
             if ("/api/v1/onboarding/state".equals(request.target())) {
                 response.json(200, ONBOARD_COMPLETED);
             } else if ("/api/v1/onboarding/step".equals(request.target())) {
@@ -307,7 +307,10 @@ class ConfigAspectValuesTest {
                             () -> assertNotEquals(0, code, text + err),
                             () -> assertTrue(err.toString().contains("--interface does not take xx"), err.toString()),
                             () -> assertTrue(err.toString().contains("en, de"), err.toString()),
-                            () -> assertFalse(text.contains("language.interface"), text));
+                            () -> assertFalse(text.contains("language.interface"), text),
+                            () -> assertTrue(server.requests().stream()
+                                                .noneMatch(request -> "/api/v1/onboarding/step".equals(request.target())),
+                                                server.requests().toString()));
     }
 
     @Test

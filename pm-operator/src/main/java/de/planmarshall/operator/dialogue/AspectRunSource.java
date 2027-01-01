@@ -248,6 +248,7 @@ public final class AspectRunSource implements StateDialogue.Source {
     public StateDialogue.Frame fetch() throws IOException {
         var frame = read();
         if (!started) {
+            validateDeclaredAnswers();
             frame = enter(frame);
         }
         return advance(frame);
@@ -450,6 +451,14 @@ public final class AspectRunSource implements StateDialogue.Source {
         }
         ownStateAnswered |= ownState;
         return primary.id();
+    }
+
+    private void validateDeclaredAnswers() throws IOException {
+        for (var entry : facts.entrySet()) {
+            if (options.containsKey(entry.getKey()) && allowedValues(entry.getKey()) != null) {
+                validateAnswer(entry.getKey(), entry.getValue());
+            }
+        }
     }
 
     private void validateAnswers(StateDialogue.Frame frame) throws IOException {

@@ -34,6 +34,7 @@ import de.planmarshall.api.display.Display;
 import de.planmarshall.api.interaction.OperatorStateResource;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
+import de.planmarshall.api.onboarding.ConsentAnswer;
 import de.planmarshall.api.onboarding.OnboardingAspect;
 import de.planmarshall.api.resource.ApiErrorCode;
 import de.planmarshall.api.speech.SpeechMethod;
@@ -937,10 +938,16 @@ public final class StateDialogue {
                                 key != null ? key : link.id(), false));
         }
         var choices = new ArrayList<ChoicePrompt.StateChoice>();
-        for (var id : List.of("yes", "yes_remember", "remember", "no")) {
-            var choice = byId.remove(id);
+        for (var answer : ConsentAnswer.values()) {
+            var choice = byId.remove(answer.wireValue());
             if (choice != null) {
                 choices.add(choice);
+            }
+            if (ConsentAnswer.YES_REMEMBER == answer) {
+                var remembered = byId.remove("remember");
+                if (remembered != null) {
+                    choices.add(remembered);
+                }
             }
         }
         choices.addAll(byId.values());

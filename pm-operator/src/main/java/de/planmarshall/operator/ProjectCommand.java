@@ -18,6 +18,7 @@ import java.time.Clock;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.jline.reader.LineReader;
@@ -516,6 +517,20 @@ public final class ProjectCommand implements Callable<Integer> {
     @Command(name = "setup", description = "Continues a project's onboarding setup.")
     @OperatorVerb
     static final class SetupCommand implements Callable<Integer> {
+        private static final Map<String, Set<String>> STEP_STATES = Map.of(
+                            "identity", Set.of("project.identity"),
+                            "own", Set.of("project.operator", "setup.probe-integration-variants",
+                                                "setup.verify-credentials"),
+                            "kit", Set.of("project.operator"),
+                            "team", Set.of("setup.project-settings"),
+                            "architecture", Set.of("setup.detect-domains", "setup.discover-modules",
+                                                "setup.seed-build-map"),
+                            "landing", Set.of("setup.select-providers", "setup.configure-finalize",
+                                                "setup.probe-merge-queue", "setup.merge-queue"),
+                            "roles", Set.of("setup.qualify-consent", "setup.qualify-roles"),
+                            "descriptions", Set.of("setup.enrich-consent", "setup.enrich-architecture"),
+                            "commit", Set.of("setup.commit-changes", "setup.land-changes"));
+
         @Spec
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
@@ -549,12 +564,9 @@ public final class ProjectCommand implements Callable<Integer> {
                                 stateId -> new ChoicePrompt(startPrompt, stateId)).style(OperatorStyle.of(context));
             try {
                 if (step != null && !step.isBlank()) {
+                    requireStep(locale, step, null);
                     var opened = source.choose(step);
-                    if (!step.matches("\\d+") && !opened.stateId().endsWith("." + step)) {
-                        throw new OperatorRefusedException(MessageCatalogue.format(locale,
-                                            "project.setup.step_unavailable",
-                                            Map.of("step", OutputSafety.stripControlSequences(step))));
-                    }
+                    requireStep(locale, step, opened.stateId());
                     dialogue.initialFrame(opened);
                 }
                 // A project setup that ends without reaching its final state did not complete: the
@@ -578,6 +590,19 @@ public final class ProjectCommand implements Callable<Integer> {
                                     Map.of(PARAM_PROJECT, OutputSafety.stripControlSequences(projectId)))));
                 err.flush();
                 return 1;
+            }
+        }
+
+        private static void requireStep(String locale, String step, @Nullable String openedState)
+                            throws IOException {
+            if (step.matches("\\d+")) {
+                return;
+            }
+            var accepted = STEP_STATES.get(step);
+            if (accepted == null || (openedState != null && !accepted.contains(openedState))) {
+                throw new OperatorRefusedException(MessageCatalogue.format(locale,
+                                    "project.setup.step_unavailable",
+                                    Map.of("step", OutputSafety.stripControlSequences(step))));
             }
         }
     }
