@@ -152,6 +152,8 @@
 
   /** The entry whose stream the page follows while its run is before its enrolment. */
   let followedEntry = '';
+  /** The entry whose event stream ended permanently, so it is not followed by a new stream. */
+  let entryStreamEnded = '';
   let entryUnsubscribe: (() => void) | null = null;
 
   // A page that was left shows no run any more: an act or a read still under way writes nothing
@@ -162,6 +164,7 @@
     entryUnsubscribe?.();
     entryUnsubscribe = null;
     followedEntry = '';
+    entryStreamEnded = '';
   });
 
   // Before its enrolment a run is an entry: the page follows its stream, so the step the terminal
@@ -171,6 +174,7 @@
     untrack(() => {
       if (id === followedEntry) return;
       followedEntry = id;
+      entryStreamEnded = '';
       entryUnsubscribe?.();
       entryUnsubscribe = null;
       if (!id) return;
@@ -182,9 +186,10 @@
         {
           onEnd: () => {
             // The run went away or this browser may no longer follow it: read what became of it
-            // and let the focus fallback read again when no stream remains.
-            if (followedEntry !== id) return;
-            followedEntry = '';
+            // once, keep the entry remembered as ended so no new stream starts in a loop, and let
+            // the focus fallback read again.
+            if (followedEntry !== id || entryStreamEnded === id) return;
+            entryStreamEnded = id;
             void load();
           },
         },
@@ -192,9 +197,10 @@
     });
   });
 
-  /** Where a pre-enrolment run has no stream, a window that gets the focus reads it again. */
+  /** Where a pre-enrolment run has no live stream, a window that gets the focus reads it again. */
   function refreshOnFocus(): void {
-    if (followedEntry !== '' || activeProjectId !== null) return;
+    if (followedEntry !== '' && entryStreamEnded !== followedEntry) return;
+    if (activeProjectId !== null) return;
     if (run === null && beingAdded === null) return;
     if (isLoading || isSubmitting || isStarting || isAbandoning) return;
     void load();

@@ -385,8 +385,10 @@ describe('ProjectOnboardingView component', () => {
 
   it('says before enrolment that the run goes on in the terminal and follows its entry events', async () => {
     let onEvent: ((event: string) => void) | undefined;
-    vi.mocked(apiClient.subscribeEntryEvents).mockImplementation((_id, callback) => {
+    let onEnd: (() => void) | undefined;
+    vi.mocked(apiClient.subscribeEntryEvents).mockImplementation((_id, callback, options) => {
       onEvent = callback as (event: string) => void;
+      onEnd = options?.onEnd;
       return () => {};
     });
     vi.spyOn(apiClient, 'getProjectExplorer').mockResolvedValue({
@@ -425,6 +427,23 @@ describe('ProjectOnboardingView component', () => {
     onEvent?.('state.entered');
 
     await waitFor(() => expect(screen.getByTestId('project-step-5')).toHaveAttribute('aria-current', 'step'));
+
+    // A stream that ends permanently rereads the run once and is not restarted for its new answer.
+    vi.mocked(apiClient.getProjectExplorer).mockResolvedValue({
+      ...EMPTY_EXPLORER,
+      being_added: [
+        { ...BEING_ADDED.being_added[0]!, current_step: 'Workflow', step_number: 6 },
+      ],
+    });
+    vi.mocked(apiClient.getEntry).mockResolvedValue({
+      state: 'setup.workflow',
+      step: 6,
+      total_steps: 10,
+      links: {},
+    } as never);
+    onEnd?.();
+    await waitFor(() => expect(screen.getByTestId('project-step-6')).toHaveAttribute('aria-current', 'step'));
+    expect(apiClient.subscribeEntryEvents).toHaveBeenCalledTimes(1);
   });
 
   it('reads a pre-enrolment run again when the window gets the focus and it has no event stream', async () => {

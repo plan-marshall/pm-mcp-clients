@@ -444,6 +444,8 @@ let pendingStepTarget: number | null = null;
 let restoringTo: number | null = null;
 /** Whether the browser step the operator confirmed is being taken. */
 let takingStep = false;
+/** Whether the confirmed step waits for the restore to reach the entry it returns to. */
+let replayAfterRestore = false;
 
 /** Forgets the mounted guards and a leave being repeated, for a test that starts another page. */
 export function resetLeaveGuards(): void {
@@ -453,6 +455,7 @@ export function resetLeaveGuards(): void {
   pendingStepTarget = null;
   restoringTo = null;
   takingStep = false;
+  replayAfterRestore = false;
 }
 
 /**
@@ -545,6 +548,7 @@ export function passesLeaveGuards(repeat: () => void): boolean {
       if (!leave) {
         pendingStepTarget = null;
         restoringTo = null;
+        replayAfterRestore = false;
         return;
       }
       if (!mounted.guard.shouldAsk()) {
@@ -574,11 +578,15 @@ export function passesLeaveGuards(repeat: () => void): boolean {
  * @returns `true` while a guarded browser step is restored, held or taken
  */
 export function browserStepInFlight(): boolean {
-  return pendingStepTarget !== null || restoringTo !== null || takingStep;
+  return pendingStepTarget !== null || restoringTo !== null || takingStep || replayAfterRestore;
 }
 
-/** Takes the browser step the operator confirmed, from the entry the step was taken back to. */
+/** Takes the browser step the operator confirmed, once the restore reached its origin. */
 function takePendingBrowserStep(): void {
+  if (restoringTo !== null) {
+    replayAfterRestore = true;
+    return;
+  }
   const target = pendingStepTarget;
   pendingStepTarget = null;
   if (target === null) return;
@@ -611,6 +619,10 @@ export function passesBrowserStep(event: PopStateEvent, adopt: () => void): bool
   // A restore of a step taken back is never adopted, even when it arrives after confirmation.
   if (restoringTo !== null && target === restoringTo) {
     restoringTo = null;
+    if (replayAfterRestore) {
+      replayAfterRestore = false;
+      takePendingBrowserStep();
+    }
     return false;
   }
   if (takingStep) {

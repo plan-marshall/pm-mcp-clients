@@ -1779,10 +1779,13 @@
           afterCut: result,
         };
       } else if (beforeCut) {
-        changed = changedPlan(beforeCut, result);
-        // An instruction that changed only a workstream still has a read-back, so _Accept_ runs
-        // the checks on the changed draft.
-        if (!changed && cutChanged(beforeCut, result)) {
+        const moved = changedPlan(beforeCut, result);
+        if (moved) {
+          // A plan moved to another workstream keeps both cuts beside its old and new side.
+          changed = { ...moved, beforeCut, afterCut: result };
+        } else if (cutChanged(beforeCut, result)) {
+          // An instruction that changed only a workstream still has a read-back, so _Accept_ runs
+          // the checks on the changed draft.
           changed = {
             planId: '',
             before: null,

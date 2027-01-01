@@ -4779,6 +4779,38 @@ describe('the draft of an epic says what holds', () => {
     await vi.waitFor(() => expect(check).toHaveBeenCalledWith(PROJECT, 'relay-hardening'));
     expect(screen.getByTestId('agree-commit')).not.toHaveAttribute('aria-disabled', 'true');
   });
+
+  it('shows the workstream move of a Draft again read-back and reopens its words', async () => {
+    const base = draft({ findings: [] });
+    const [reconnect] = base.workstreams;
+    const moved: EpicDecomposition = {
+      ...base,
+      status: 'read_back',
+      workstreams: [
+        { ...reconnect!, staged_plans: [reconnect!.staged_plans[0]!] },
+        { id: 'WS-2', name: 'Auth', order: 2, staged_plans: [reconnect!.staged_plans[1]!] },
+      ],
+    };
+    await openDraft(base);
+    const instruct = vi.spyOn(apiClient, 'instructDecomposition').mockResolvedValue(moved);
+
+    await fireEvent.click(screen.getByTestId('decomposition-draft-again'));
+    const field = within(await screen.findByTestId('draft-again-panel')).getByRole('textbox');
+    await fireEvent.input(field, { target: { value: 'move the auth plan' } });
+    await fireEvent.keyDown(field, { key: 'Enter' });
+
+    const readBack = await screen.findByTestId('decomposition-read-back');
+    expect(readBack).toHaveTextContent('Reconnect → Auth');
+    expect(instruct).toHaveBeenCalledWith(PROJECT, 'relay-hardening', {
+      plan_id: null,
+      instruction: 'move the auth plan',
+      action: 'rewrite',
+    });
+    await fireEvent.click(screen.getByTestId('read-back-instruct'));
+    const again = within(await screen.findByTestId('draft-again-panel')).getByRole('textbox');
+    expect(again).toHaveValue('move the auth plan');
+    expect(instruct).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('what was typed in the start stays or is asked about (PLAN-UI3-31)', () => {

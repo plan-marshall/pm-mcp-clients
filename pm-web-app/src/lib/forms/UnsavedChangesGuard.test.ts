@@ -704,6 +704,8 @@ describe('a step of the browser over a changed form', () => {
     passesBrowserStep(popTo(0), adopt);
     expect(go).toHaveBeenCalledWith(1);
     await screen.findByTestId('unsaved-changes-dialog');
+    // The restore reaches the origin before the operator answers.
+    expect(passesBrowserStep(popTo(1), adopt)).toBe(false);
     await fireEvent.click(screen.getByTestId('confirm-dialog-confirm'));
     await waitFor(() => expect(go).toHaveBeenCalledWith(-1));
     expect(adopt).not.toHaveBeenCalled();
@@ -725,9 +727,37 @@ describe('a step of the browser over a changed form', () => {
     passesBrowserStep(popTo(0), adopt);
     expect(go).toHaveBeenCalledWith(2);
     expect(await screen.findAllByTestId('unsaved-changes-dialog')).toHaveLength(1);
+    expect(passesBrowserStep(popTo(2), adopt)).toBe(false);
     await fireEvent.click(screen.getByTestId('confirm-dialog-confirm'));
 
     await waitFor(() => expect(go).toHaveBeenCalledWith(-2));
+    expect(passesBrowserStep(popTo(0), adopt)).toBe(true);
+    expect(adopt).toHaveBeenCalledOnce();
+  });
+
+  it('waits for the restore before replaying a Leave confirmed while the restore runs', async () => {
+    writeAddress({ route: 'overview' }, 'replace');
+    writeAddress({ route: 'start' }, 'push');
+    writeAddress({ route: 'settings' }, 'push');
+    const go = vi.spyOn(window.history, 'go').mockImplementation(() => {});
+    const adopt = vi.fn();
+    render(UnsavedChangesGuard, { props: { dirty: true } });
+
+    passesBrowserStep(popTo(1), adopt);
+    passesBrowserStep(popTo(0), adopt);
+    await screen.findByTestId('unsaved-changes-dialog');
+    await fireEvent.click(screen.getByTestId('confirm-dialog-confirm'));
+    // The restore is still on its way: the confirmed step is replayed only once it arrives.
+    expect(go).toHaveBeenLastCalledWith(2);
+    expect(adopt).not.toHaveBeenCalled();
+
+    // An intermediate restore event is neither adopted nor made the destination.
+    expect(passesBrowserStep(popTo(1), adopt)).toBe(false);
+    expect(adopt).not.toHaveBeenCalled();
+    expect(passesBrowserStep(popTo(2), adopt)).toBe(false);
+    await waitFor(() => expect(go).toHaveBeenLastCalledWith(-2));
+    expect(adopt).not.toHaveBeenCalled();
+
     expect(passesBrowserStep(popTo(0), adopt)).toBe(true);
     expect(adopt).toHaveBeenCalledOnce();
   });
@@ -788,6 +818,7 @@ describe('a step of the browser over a changed form', () => {
 
     passesBrowserStep(popTo(0), adopt);
     await screen.findByTestId('unsaved-changes-dialog');
+    expect(passesBrowserStep(popTo(1), adopt)).toBe(false);
     await rerender({ dirty: false });
 
     await waitFor(() => expect(go).toHaveBeenCalledWith(-1));
