@@ -19,9 +19,6 @@ import java.util.EnumSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Stream;
-import de.planmarshall.api.control.EpicTerminalReason;
-import de.planmarshall.api.control.PlanOutcome;
-
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -29,6 +26,8 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
+import de.planmarshall.api.control.EpicTerminalReason;
+import de.planmarshall.api.control.PlanOutcome;
 import de.planmarshall.api.onboarding.ConsentKind;
 
 /**

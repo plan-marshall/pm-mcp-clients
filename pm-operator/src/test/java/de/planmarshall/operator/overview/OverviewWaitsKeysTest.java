@@ -495,7 +495,7 @@ class OverviewWaitsKeysTest {
             assertAll(
                                 () -> assertEquals(whole, app.buildScreen().status()),
                                 () -> assertTrue(OutputSafety.stripControlSequences(printed.toString()).lines()
-                                                    .allMatch(line -> line.length() <= columns),
+                                                                        .allMatch(line -> line.length() <= columns),
                                                     printed.toString()));
         }
 

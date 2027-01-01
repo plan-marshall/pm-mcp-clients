@@ -212,13 +212,14 @@ class TuiInputTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"[B,q,LEFT", "OP,q,LEFT", "[15~,q,LEFT", "[[E,q,LEFT", "'\u001b[B',q,LEFT",
+    @CsvSource({"[B,q,LEFT", "OP,q,LEFT", "[15~,q,LEFT", "[[E,q,LEFT", "'\u001b[5~',q,LEFT",
                         "[B,'\u0003',INTERRUPTED", "[,'\u0003',INTERRUPTED", "O,'\u0003',INTERRUPTED"})
     @DisplayName("a key pressed right after the arrow that closed the output is the view's (CR2-004)")
     void keyBehindTheArrowReachesTheView(String arrow, String next, TuiScreenDriver.Result expected) throws Exception {
         try (var virtual = VirtualScreenTerminal.create(120, 30)) {
+            var seen = new CopyOnWriteArrayList<TuiKeyAction>();
             var result = new AtomicReference<TuiScreenDriver.Result>();
-            var thread = viewWithAnAct(virtual, stack(5), new CopyOnWriteArrayList<>(), true, result);
+            var thread = viewWithAnAct(virtual, stack(5), seen, true, result);
             virtual.type("\r");
             await(() -> shows(virtual, "Press any key to return to the view."));
 
@@ -226,6 +227,8 @@ class TuiInputTest {
 
             join(thread);
             assertEquals(expected, result.get());
+            assertEquals(expected == TuiScreenDriver.Result.LEFT ? List.of(TuiKeyAction.OPEN, TuiKeyAction.LEAVE)
+                                : List.of(TuiKeyAction.OPEN), seen, "no part of the first key reached the view");
         }
     }
 

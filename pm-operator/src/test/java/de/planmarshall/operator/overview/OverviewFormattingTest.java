@@ -29,10 +29,10 @@ import java.util.stream.Stream;
 
 import de.planmarshall.api.display.Display;
 import de.planmarshall.api.message.MessageCatalogue;
-import de.planmarshall.api.overview.EndedOutcome;
-import de.planmarshall.api.overview.EpicTerminalReason;
 import de.planmarshall.api.overview.ActiveEpicSummary;
 import de.planmarshall.api.overview.ActivePlanSummary;
+import de.planmarshall.api.overview.EndedOutcome;
+import de.planmarshall.api.overview.EpicTerminalReason;
 import de.planmarshall.api.overview.NeedsOperatorItem;
 import de.planmarshall.api.overview.NeedsOperatorKind;
 import de.planmarshall.api.overview.ProjectSummary;
