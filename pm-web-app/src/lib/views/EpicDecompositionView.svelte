@@ -117,6 +117,8 @@
   let pendingWords = $state<InstructedWords[]>([]);
   /** The text a dictation heard while the open dialog sends holds for its field. */
   let lateWords = $state('');
+  /** The instruction whose request is on its way, which owns the text dictated meanwhile. */
+  let sentInstruct = $state<InstructedWords | null>(null);
   /** The guard of the dialog's leaving: it asks while words are typed, waiting or not sent. */
   let instructGuard = $state<UnsavedChangesGuard>();
   /**
@@ -552,8 +554,14 @@
     instructPlanId = asked.planId;
     instructAction = asked.action;
     instruction = asked.words;
-    // Words dictated while an instruction is still on its way belong to it, not to this dialog.
-    if (instructSent === null) lateWords = '';
+    // Words dictated while an instruction is still on its way belong to that instruction, never
+    // to this dialog: they wait for its next opening.
+    if (lateWords.trim().length > 0 && sentInstruct !== null) {
+      pendingWords = [...pendingWords, { ...sentInstruct, words: lateWords }];
+      lateWords = '';
+    } else if (sentInstruct === null) {
+      lateWords = '';
+    }
     dialogError = failure;
     instructAsked += 1;
     instructOpen = true;
@@ -672,8 +680,10 @@
       action: instructAction,
       words: instruction,
     };
+    const pendingAtSend = pendingWords;
     busy = true;
     instructSent = asked;
+    sentInstruct = instructed;
     errorMessage = null;
     dialogError = '';
     try {
@@ -696,9 +706,12 @@
         words: request.instruction,
       };
       if (asked === instructAsked) instructOpen = false;
-      // Words an earlier refusal kept for this dialog are older than the instruction just taken.
+      // Words an earlier refusal kept for this dialog are older than the instruction just taken;
+      // words that arrived while it was sent stay for the dialog's next opening.
       pendingWords = pendingWords.filter(
-        (one) => !isDialogOf(one, instructed.planId, instructed.action),
+        (one) =>
+          !pendingAtSend.includes(one) ||
+          !isDialogOf(one, instructed.planId, instructed.action),
       );
       // A dictation heard while the instruction was sent waits for that dialog's next opening.
       if (heard) {
@@ -718,6 +731,7 @@
       if (generation === actionGeneration) {
         busy = false;
         instructSent = null;
+        sentInstruct = null;
       }
     }
   }

@@ -320,20 +320,33 @@ describe('the position of an entry', () => {
     expect(currentHistoryPosition()).toBeNull();
   });
 
-  it('follows an entry the framework made without a position, and an app entry written there carries one', () => {
+  it('follows a framework entry without a position and keeps the distance to the entries behind it', () => {
     writeAddress(OVERVIEW, 'replace');
     writeAddress(PLAN, 'push');
     expect(positionOfState()).toBe(1);
     // A plain link of the framework writes its own state without a position: no write follows,
-    // and the entry the app shows is that unnumbered one.
+    // and the entry the app shows is that unnumbered one at index 2.
     window.history.replaceState({ __sveltekit: { historyIndex: 9 } }, '', '/reports');
     expect(writeAddress({ route: 'reports' }, 'replace')).toBe(false);
     expect(currentHistoryPosition()).toBeNull();
     expect(positionOfState()).toBeNull();
 
+    // A push after it lies two indices after the plan of position 1, so it gets position 3.
     writeAddress({ route: 'decisions' }, 'push');
-    expect(positionOfState()).toBe(0);
-    expect(currentHistoryPosition()).toBe(0);
+    expect(positionOfState()).toBe(3);
+    expect(currentHistoryPosition()).toBe(3);
+  });
+
+  it('numbers a replace on a framework entry by its index after the entries behind it', () => {
+    writeAddress(OVERVIEW, 'replace');
+    writeAddress(PLAN, 'push');
+    window.history.replaceState({ __sveltekit: { historyIndex: 9 } }, '', '/reports');
+    expect(writeAddress({ route: 'reports' }, 'replace')).toBe(false);
+
+    // The framework entry sits at index 2: replacing it with a sibling entry keeps that index.
+    expect(writeAddress({ route: 'decisions' }, 'replace')).toBe(true);
+    expect(positionOfState()).toBe(2);
+    expect(currentHistoryPosition()).toBe(2);
   });
 
   it('numbers a push after a step back right after the entry it leaves, keeping positions adjacent', () => {

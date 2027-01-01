@@ -60,6 +60,37 @@ const initialPosition = typeof history !== 'undefined' ? positionOfState(history
 let trackedPosition: number | null = initialPosition;
 
 /**
+ * Where to continue numbering after entries the app did not write: the last position the app was
+ * at before them and how many such entries lie between it and the current one. They keep the
+ * difference of the positions equal to the difference of the history indices.
+ */
+let gapBase: number | null = null;
+let gapCount = 0;
+let gapState: unknown = null;
+
+/**
+ * Notes that the current entry has no position, counting it as part of the gap after the last
+ * positioned entry.
+ */
+function noteUnpositioned(state: unknown): void {
+  if (state === gapState && gapState !== null) return;
+  if (trackedPosition !== null) {
+    gapBase = trackedPosition;
+    gapCount = 1;
+  } else if (gapBase !== null) {
+    gapCount += 1;
+  }
+  gapState = state;
+}
+
+/** Forgets the gap of unnumbered entries: a positioned entry was just shown or written. */
+function clearGap(): void {
+  gapBase = null;
+  gapCount = 0;
+  gapState = null;
+}
+
+/**
  * @returns the position of the entry the app currently shows, or `null` for one it did not write
  */
 export function currentHistoryPosition(): number | null {
@@ -73,7 +104,13 @@ export function currentHistoryPosition(): number | null {
  * @param position the position of the entry, or `null` for one the app did not write
  */
 export function adoptHistoryPosition(position: number | null): void {
+  if (position === null) {
+    noteUnpositioned(typeof history !== 'undefined' ? history.state : null);
+    trackedPosition = null;
+    return;
+  }
   trackedPosition = position;
+  clearGap();
 }
 
 /**
@@ -81,6 +118,7 @@ export function adoptHistoryPosition(position: number | null): void {
  */
 export function resetHistoryPosition(): void {
   trackedPosition = positionOfState(window.history.state);
+  clearGap();
 }
 
 /**
@@ -130,7 +168,10 @@ export function openedFromOutside(): boolean {
       },
       '',
     );
-    if (position !== null) trackedPosition = position;
+    if (position !== null) {
+      trackedPosition = position;
+      clearGap();
+    }
   }
   return startMark ?? false;
 }
@@ -307,17 +348,30 @@ function showsPlaceWithin(path: string): boolean {
 export function writeAddress(address: Address, intent: WriteIntent): boolean {
   const path = formatAddress(address);
   if (!path) return false;
+  const present = positionOfState(window.history.state);
   if (shows(path) || (intent === 'replace' && showsPlaceWithin(path))) {
     // No write: the entry keeps its own state, which may be one the framework made and which
     // carries no position. The current entry's position follows that state, never an older one.
-    trackedPosition = positionOfState(window.history.state);
+    if (present === null) {
+      noteUnpositioned(window.history.state);
+      trackedPosition = null;
+    } else {
+      trackedPosition = present;
+      clearGap();
+    }
     return false;
   }
   // A push takes the place just after the entry it leaves, so neighbouring positions always differ
   // by the same amount as their history indices, also after a step back and a new push that drops
-  // the forward entries. An entry without a position starts its own numbering at 0.
-  const present = positionOfState(window.history.state);
-  const position = present === null ? 0 : intent === 'push' ? present + 1 : present;
+  // the forward entries. Entries the app did not write keep their index distance in the gap.
+  let position: number;
+  if (present !== null) {
+    position = intent === 'push' ? present + 1 : present;
+  } else if (gapBase !== null) {
+    position = gapBase + gapCount + (intent === 'push' ? 1 : 0);
+  } else {
+    position = intent === 'push' ? 1 : 0;
+  }
   const state: MarkedState = { path, [APP_MARK]: true, [APP_POSITION]: position };
   if (intent === 'push') {
     window.history.pushState(state, '', path);
@@ -325,6 +379,7 @@ export function writeAddress(address: Address, intent: WriteIntent): boolean {
     window.history.replaceState(state, '', path);
   }
   trackedPosition = position;
+  clearGap();
   return true;
 }
 
