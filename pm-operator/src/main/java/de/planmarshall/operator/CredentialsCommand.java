@@ -190,7 +190,7 @@ public final class CredentialsCommand implements Callable<Integer> {
                             "command", renewCommand(locale, entry.key()))));
     }
 
-    private static String preferStatus(String statusValue, String fallback) {
+    private static String preferStatus(@Nullable String statusValue, String fallback) {
         return statusValue != null && !statusValue.isBlank() ? statusValue : fallback;
     }
 

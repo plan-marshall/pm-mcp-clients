@@ -518,7 +518,7 @@ public final class ProjectCommand implements Callable<Integer> {
     @OperatorVerb
     static final class SetupCommand implements Callable<Integer> {
         private static final Map<String, Set<String>> STEP_STATES = Map.of(
-                            "identity", Set.of("project.identity"),
+                            "identity", Set.of(IDENTITY_STATE),
                             "own", Set.of("project.operator", "setup.probe-integration-variants",
                                                 "setup.verify-credentials"),
                             "kit", Set.of("project.operator"),

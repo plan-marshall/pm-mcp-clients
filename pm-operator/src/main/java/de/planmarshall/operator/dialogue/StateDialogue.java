@@ -917,7 +917,7 @@ public final class StateDialogue {
 
     private static boolean rolesHaveOpenRole(Frame frame) {
         if (!"roles.review".equals(frame.stateId())
-                            || !(frame.facts().get("roles") instanceof List<?> roles)) {
+                            || !(frame.facts().get(STEP_ROLES) instanceof List<?> roles)) {
             return false;
         }
         for (var item : roles) {
@@ -1874,9 +1874,10 @@ public final class StateDialogue {
 
     private void addCheckOrCross(List<String> parts, Map<?, ?> map, String field, String falseKey,
                         String trueKey) {
-        if (map.get(field) instanceof Boolean value) {
-            parts.add((value ? Glyphs.CHECK + " " + format(trueKey, Map.of())
-                                : Glyphs.CROSS + " " + format(falseKey, Map.of())));
+        if (map.get(field) instanceof Boolean boxed) {
+            var value = boxed.booleanValue();
+            parts.add(value ? Glyphs.CHECK + " " + format(trueKey, Map.of())
+                                : Glyphs.CROSS + " " + format(falseKey, Map.of()));
         }
     }
 
@@ -2263,7 +2264,7 @@ public final class StateDialogue {
      * @return the value as the screen may show it, or {@code null} where the value is a wire token
      *         the catalogue does not name; such a value is left out rather than printed raw
      */
-    static @Nullable String rendered(String locale, Object value) {
+    static @Nullable String rendered(String locale, @Nullable Object value) {
         if (value instanceof Boolean flag) {
             return MessageCatalogue.format(locale, "onboard.state.boolean." + flag, Map.of());
         }
