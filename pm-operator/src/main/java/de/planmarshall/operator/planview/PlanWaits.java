@@ -13,6 +13,7 @@ import java.time.Duration;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
+import lombok.experimental.UtilityClass;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.display.Display;
@@ -20,7 +21,6 @@ import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.time.OpenWait;
 import de.planmarshall.api.time.TimeGroup;
 import de.planmarshall.api.time.WaitReason;
-import lombok.experimental.UtilityClass;
 
 /**
  * The words for what a plan waits for. The runtime names the reason and the thing, the client writes the

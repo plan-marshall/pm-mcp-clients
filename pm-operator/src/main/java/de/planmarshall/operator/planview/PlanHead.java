@@ -17,6 +17,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
@@ -71,7 +72,7 @@ record PlanHead(RouteSign sign, String state, String time, String command, List<
 
     /** Writes the head of one plan at one moment. */
     private record Writer(ProcessTree tree, PlanFacts facts, PlanRoute route, String locale, Clock clock,
-                        boolean ascii) {
+    boolean ascii) {
 
         private PlanHead head(@Nullable ProcessEnded ended) {
             if (ended != null) {
@@ -175,7 +176,7 @@ record PlanHead(RouteSign sign, String state, String time, String command, List<
             var lasted = PlanWaits.lasting(locale, facts.since(since, clock.instant()));
             var expected = waits.stream().map(OpenWait::expected).filter(Objects::nonNull).max(Comparator.naturalOrder());
             return expected.map(span -> lasted + Glyphs.SEP + text(first != null && first.knownGroup() == TimeGroup.BUILD
-                                ? "common.time.at_most" : "common.time.expected",
+                                                    ? "common.time.at_most" : "common.time.expected",
                                 Map.of(DURATION, Display.duration(locale, span.toSeconds())))).orElse(lasted);
         }
 
@@ -279,11 +280,11 @@ record PlanHead(RouteSign sign, String state, String time, String command, List<
         }
 
         private static String capital(String text) {
-            return text.isEmpty() ? text : text.substring(0, 1).toUpperCase(java.util.Locale.ROOT) + text.substring(1);
+            return text.isEmpty() ? text : text.substring(0, 1).toUpperCase(Locale.ROOT) + text.substring(1);
         }
 
         private static String lower(String text) {
-            return text.isEmpty() ? text : text.substring(0, 1).toLowerCase(java.util.Locale.ROOT) + text.substring(1);
+            return text.isEmpty() ? text : text.substring(0, 1).toLowerCase(Locale.ROOT) + text.substring(1);
         }
     }
 }

@@ -10,11 +10,11 @@
 package de.planmarshall.operator.planview;
 
 import java.util.LinkedHashMap;
+import lombok.experimental.UtilityClass;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.process.ProcessTree;
-import lombok.experimental.UtilityClass;
 
 /**
  * The one path of a plan and of everything opened below it: project, epic, plan by its title, and the part

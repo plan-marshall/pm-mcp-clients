@@ -1073,7 +1073,7 @@ describe('ProcessDesigner intake, draft, frontmatter, and placing', () => {
     expect(init).toHaveTextContent('not reached');
     expect(init).toHaveClass('list-row');
     expect(within(preview).getByTestId('preview-node-phase-3-outline')).toHaveTextContent(
-      'planned',
+      'not reached',
     );
     expect(within(preview).queryByTestId('preview-node-phase-2-refine')).toBeNull();
 

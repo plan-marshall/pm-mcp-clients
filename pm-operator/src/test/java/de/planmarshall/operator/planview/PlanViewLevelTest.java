@@ -16,6 +16,8 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import de.cuioss.test.generator.Generators;
+import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -24,8 +26,6 @@ import java.util.Locale;
 import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 
-import de.cuioss.test.generator.Generators;
-import de.cuioss.test.generator.junit.EnableGeneratorController;
 import de.planmarshall.api.process.NodeState;
 import de.planmarshall.api.process.ProcessTree;
 import de.planmarshall.api.time.PlanResource;
@@ -33,11 +33,13 @@ import de.planmarshall.operator.planview.PlanViewLevel.EndedInfo;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.TuiRow;
 import de.planmarshall.operator.tui.TuiSegment;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * Tests {@link PlanViewLevel}: the head above the route, the route with what is done folded, and what the
@@ -288,9 +290,9 @@ class PlanViewLevelTest {
         @DisplayName("has a running job on a line of its own")
         void runningJob() throws Exception {
             var view = view(TREE.replace("\"title\": \"phase execute\", \"kind\": \"phase\", \"state\": \"running\",",
-                                                    "\"title\": \"phase execute\", \"kind\": \"phase\", \"state\": \"running\","
-                                                                        + " \"leaf_job\": {\"kind\": \"compile\", \"status\": \"running\","
-                                                                        + " \"duration_seconds\": 45},"));
+                                "\"title\": \"phase execute\", \"kind\": \"phase\", \"state\": \"running\","
+                                                    + " \"leaf_job\": {\"kind\": \"compile\", \"status\": \"running\","
+                                                    + " \"duration_seconds\": 45},"));
 
             var line = line(row(view, "en", "job:execute"), 78);
 
@@ -388,9 +390,9 @@ class PlanViewLevelTest {
             view.openRow("tasks:execute");
 
             view.update(ProcessTree.fromJson(TREE.replace(POSITION, "\"current_position_path\": [\"finalize\"]")
-                                .replace("\"title\": \"phase finalize\", \"kind\": \"phase\", \"state\": \"planned\"",
-                                                    "\"title\": \"phase finalize\", \"kind\": \"phase\", \"state\": \"running\", \"sub_nodes\": ["
-                                                                        + "{\"node_id\": \"push\", \"title\": \"Push\", \"kind\": \"state\", \"state\": \"running\"}]")),
+                                                    .replace("\"title\": \"phase finalize\", \"kind\": \"phase\", \"state\": \"planned\"",
+                                                                        "\"title\": \"phase finalize\", \"kind\": \"phase\", \"state\": \"running\", \"sub_nodes\": ["
+                                                                                            + "{\"node_id\": \"push\", \"title\": \"Push\", \"kind\": \"state\", \"state\": \"running\"}]")),
                                 PlanFacts.NONE);
             var moved = ids(view);
             view.toggleFoldRow("node:finalize");
@@ -441,17 +443,17 @@ class PlanViewLevelTest {
                                 () -> assertTrue(view.showsAllSteps()),
                                 () -> assertEquals("task:TASK-004", place),
                                 () -> assertEquals(List.of(
-                                at("\u2713   init", "2 min"),
-                                at("\u2713 \u25b8 refine", "14 min"),
-                                at("\u25b6 \u25be execute", "25 min"),
-                                at("  \u25b6 \u25be Execute the envelope  \u00d73", "6 min"),
-                                at("    \u2713 TASK-001 implement", "4 min"),
-                                at("    \u2713 TASK-002 implement", "3 min"),
-                                at("    \u25b6 TASK-004 tester", "6 min"),
-                                "    \u25cb TASK-005 implement",
-                                "  \u25cb   CI failure  not reached",
-                                "\u25cb   finalize  not reached",
-                                "\u00b7 \u25b8 not in this plan  1"), drawn(view, "en")));
+                                                    at("\u2713   init", "2 min"),
+                                                    at("\u2713 \u25b8 refine", "14 min"),
+                                                    at("\u25b6 \u25be execute", "25 min"),
+                                                    at("  \u25b6 \u25be Execute the envelope  \u00d73", "6 min"),
+                                                    at("    \u2713 TASK-001 implement", "4 min"),
+                                                    at("    \u2713 TASK-002 implement", "3 min"),
+                                                    at("    \u25b6 TASK-004 tester", "6 min"),
+                                                    "    \u25cb TASK-005 implement",
+                                                    "  \u25cb   CI failure  not reached",
+                                                    "\u25cb   finalize  not reached",
+                                                    "\u00b7 \u25b8 not in this plan  1"), drawn(view, "en")));
         }
 
         @Test
@@ -496,8 +498,8 @@ class PlanViewLevelTest {
             assertEquals("  tokens so far \u2265 412 k (\u2265 380 k in \u00b7 \u2265 32 k out) \u00b7 1 of 4 tasks not measured \u00b7 change so far 12 files \u00b7 +340 \u221227 \u00b7 2 unplanned",
                                 head(view(tree), "en", 160).getLast());
             assertEquals(List.of(
-                                "  tokens so far \u2265 412 k (\u2265 380 k in \u00b7 \u2265 32 k out) \u00b7 1 of 4 tasks not measured",
-                                "  change so far 1234 files \u00b7 +340 \u221227 \u00b7 2 unplanned"),
+                                                    "  tokens so far \u2265 412 k (\u2265 380 k in \u00b7 \u2265 32 k out) \u00b7 1 of 4 tasks not measured",
+                                                    "  change so far 1234 files \u00b7 +340 \u221227 \u00b7 2 unplanned"),
                                 head(view(tree.replace("\"files\": 12,", "\"files\": 1234,")), "en", 100).subList(3, 5));
             assertEquals(3, head(view(tree), "en", 99).size());
         }
@@ -569,8 +571,8 @@ class PlanViewLevelTest {
 
         @ParameterizedTest
         @CsvSource({"task, en, \u25b6 Pausing after the task \u00b7 a model works  6 min", "phase, en, \u25b6 Pausing after the phase \u00b7 a model works  6 min",
-                    "'', en, \u25b6 Pausing \u00b7 a model works  6 min",
-                    "task, de, \u25b6 H\u00e4lt nach der Aufgabe an \u00b7 ein Modell arbeitet  6 min"})
+                            "'', en, \u25b6 Pausing \u00b7 a model works  6 min",
+                            "task, de, \u25b6 H\u00e4lt nach der Aufgabe an \u00b7 ein Modell arbeitet  6 min"})
         @DisplayName("says that the plan is pausing, and where when the runtime names it, before what still runs (CR2-108)")
         void pausing(String point, String locale, String sentence) throws Exception {
             var facts = new PlanFacts(null, CLOCK.instant(), null, point);
@@ -650,19 +652,19 @@ class PlanViewLevelTest {
             assertAll(
                                 () -> assertTrue(view.isEnded()),
                                 () -> assertEquals(List.of(
-                                "\u2717 Cancelled  today 10:44",
-                                "  the approach is replaced by plan relay-v2",
-                                "  2 h 10 min in all \u00b7 #214"), head(view, "en", 80)),
+                                                    "\u2717 Cancelled  today 10:44",
+                                                    "  the approach is replaced by plan relay-v2",
+                                                    "  2 h 10 min in all \u00b7 #214"), head(view, "en", 80)),
                                 () -> assertEquals(List.of(
-                                "\u2717 Abgebrochen  heute 10:44",
-                                "  the approach is replaced by plan relay-v2",
-                                "  insgesamt 2 h 10 min \u00b7 #214"), head(view, "de", 80)),
+                                                    "\u2717 Abgebrochen  heute 10:44",
+                                                    "  the approach is replaced by plan relay-v2",
+                                                    "  insgesamt 2 h 10 min \u00b7 #214"), head(view, "de", 80)),
                                 () -> assertEquals("route:end", view.initialRowId()),
                                 () -> assertEquals(List.of(
-                                at("\u2713 init and refine", "16 min"),
-                                at("\u25b6 execute  4 tasks", "25 min"),
-                                at("\u2717 cancelled  the approach is replaced by plan relay-v2", "today 10:44"),
-                                "\u25b8 All steps, in the order of the process"), drawn(view, "en")));
+                                                    at("\u2713 init and refine", "16 min"),
+                                                    at("\u25b6 execute  4 tasks", "25 min"),
+                                                    at("\u2717 cancelled  the approach is replaced by plan relay-v2", "today 10:44"),
+                                                    "\u25b8 All steps, in the order of the process"), drawn(view, "en")));
         }
 
         @Test
@@ -687,7 +689,7 @@ class PlanViewLevelTest {
         }
 
         @ParameterizedTest
-        @CsvSource({"ended", "parked"})
+        @ValueSource(strings = {"ended", "parked"})
         @DisplayName("an end that is neither success nor failure has a neutral sign")
         void neutral(String outcome) throws Exception {
             assertEquals(Glyphs.SQUARE + " Ended", head(view(TREE, new EndedInfo(outcome, null, null), PlanFacts.NONE), "en", 80).getFirst());
@@ -812,14 +814,14 @@ class PlanViewLevelTest {
         assertAll(
                             () -> assertEquals("tokens:0", first),
                             () -> assertEquals(List.of(
-                                "tokens so far \u2265 412 k (\u2265 380 k in \u00b7 \u2265 32 k out)",
-                                "1 of 4 tasks not measured",
-                                "by phase",
-                                "  execute  \u2265 93 k",
-                                "by role",
-                                "  implement  \u2265 45 k",
-                                "  tester  \u2265 48 k",
-                                "input \u2265 380 k \u00b7 output \u2265 32 k"), shown.subList(0, shown.size() - before.size())),
+                                                "tokens so far \u2265 412 k (\u2265 380 k in \u00b7 \u2265 32 k out)",
+                                                "1 of 4 tasks not measured",
+                                                "by phase",
+                                                "  execute  \u2265 93 k",
+                                                "by role",
+                                                "  implement  \u2265 45 k",
+                                                "  tester  \u2265 48 k",
+                                                "input \u2265 380 k \u00b7 output \u2265 32 k"), shown.subList(0, shown.size() - before.size())),
                             () -> assertEquals("task:TASK-004", after),
                             () -> assertEquals("node:finalize", kept, "the row selected before stays selected"),
                             () -> assertEquals(before, ids(view)),
@@ -858,9 +860,9 @@ class PlanViewLevelTest {
     @DisplayName("a phase that is over lists each task once, also the one of a step that stands on a line")
     void tasksStandOnce() throws Exception {
         var view = view(TREE.replace("\"duration_seconds\": 600}", "\"duration_seconds\": 600, \"leaf_job\": {\"kind\": \"compile\","
-                                                + " \"status\": \"done\"}, \"leaf_tasks\": [{\"task_id\": \"TASK-009\", \"role\": \"reader\","
-                                                + " \"harness\": \"claude\", \"model\": \"sonnet\", \"attempt\": 1, \"status\": \"done\","
-                                                + " \"duration_seconds\": 60, \"tokens_so_far\": 10}]}"));
+                            + " \"status\": \"done\"}, \"leaf_tasks\": [{\"task_id\": \"TASK-009\", \"role\": \"reader\","
+                            + " \"harness\": \"claude\", \"model\": \"sonnet\", \"attempt\": 1, \"status\": \"done\","
+                            + " \"duration_seconds\": 60, \"tokens_so_far\": 10}]}"));
         view.expandAll(null);
 
         var ids = ids(view);

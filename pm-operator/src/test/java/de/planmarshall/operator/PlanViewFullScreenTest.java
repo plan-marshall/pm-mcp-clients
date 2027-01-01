@@ -370,6 +370,7 @@ class PlanViewFullScreenTest {
             join(thread);
         }
     }
+
     @Test
     @DisplayName("the number of the pull request in the head is a hyperlink, and it stands where the line shows it (CR2-043)")
     void headLinksThePullRequest() throws Exception {

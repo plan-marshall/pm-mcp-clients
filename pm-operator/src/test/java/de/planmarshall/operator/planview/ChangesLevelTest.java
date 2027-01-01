@@ -139,10 +139,10 @@ class ChangesLevelTest {
             var renamed = folder + "Frame.java \u2190 " + folder + "Packet.java";
 
             assertEquals(List.of(
-                                "M  " + padded(folder + "Transport.java", renamed) + "  +48 \u221212",
-                                "A  " + padded("pm-relay/src/test/java/de/planmarshall/relay/TransportTest.java", renamed) + "  +96    ",
-                                "R  " + renamed + "   +3  \u22123",
-                                "B  " + padded("doc/resources/relay.png", renamed) + "   binary  unplanned"),
+                                                    "M  " + padded(folder + "Transport.java", renamed) + "  +48 \u221212",
+                                                    "A  " + padded("pm-relay/src/test/java/de/planmarshall/relay/TransportTest.java", renamed) + "  +96    ",
+                                                    "R  " + renamed + "   +3  \u22123",
+                                                    "B  " + padded("doc/resources/relay.png", renamed) + "   binary  unplanned"),
                                 level().rows("en", 160).stream().map(TuiRow::line).toList());
         }
 
@@ -174,10 +174,10 @@ class ChangesLevelTest {
             var folder = "pm-relay/src/main/java/de/planmarshall/relay/";
 
             assertEquals(List.of(
-                                "M  +48 \u221212  " + folder + "Transport.java",
-                                "A  +96      pm-relay/src/test/java/de/planmarshall/relay/TransportTest.java",
-                                "R   +3  \u22123  " + folder + "Frame.java \u2190 " + folder + "Packet.java",
-                                "B   binary  doc/resources/relay.png  unplanned"),
+                                                    "M  +48 \u221212  " + folder + "Transport.java",
+                                                    "A  +96      pm-relay/src/test/java/de/planmarshall/relay/TransportTest.java",
+                                                    "R   +3  \u22123  " + folder + "Frame.java \u2190 " + folder + "Packet.java",
+                                                    "B   binary  doc/resources/relay.png  unplanned"),
                                 level().printableRows("en").stream().map(TuiRow::line).toList());
         }
 

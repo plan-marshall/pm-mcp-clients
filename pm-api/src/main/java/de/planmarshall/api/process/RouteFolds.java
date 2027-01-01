@@ -33,7 +33,7 @@ import de.planmarshall.api.json.JsonTree;
  * @param openAtFirst     for each line whether it is open before the operator did anything
  */
 public record RouteFolds(List<String> planningPhases, int oneLineFrom, long shortStepSeconds, boolean endsWhenMovedIn,
-Map<Line, Boolean> openAtFirst) {
+                         Map<Line, Boolean> openAtFirst) {
 
     private static final String RESOURCE = "/route/route-folds.json";
 

@@ -15,12 +15,13 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import lombok.experimental.UtilityClass;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.control.HoldRecord;
 import de.planmarshall.api.control.WorkActions;
-import de.planmarshall.api.http.HttpResponse;
 import de.planmarshall.api.http.HttpRequest;
+import de.planmarshall.api.http.HttpResponse;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.overview.NeedsOperatorItem;
 import de.planmarshall.api.overview.NeedsOperatorKind;
@@ -30,7 +31,6 @@ import de.planmarshall.api.time.WaitSubjectKind;
 import de.planmarshall.operator.OperatorUrlUtil;
 import de.planmarshall.operator.overview.OverviewFormatting;
 import de.planmarshall.operator.planview.PlanFacts.Asked;
-import lombok.experimental.UtilityClass;
 
 /**
  * Reads what stands beside a plan's process on its page: the plan's own resource with its time, its
@@ -99,7 +99,7 @@ public class PlanFactsReader {
     private static boolean isHeld(ProcessTree tree, @Nullable PlanResource resource) {
         return "held".equalsIgnoreCase(tree.phaseState()) || resource != null && resource.time() != null
                             && resource.time().now() != null && resource.time().now().waits().stream()
-                                                .anyMatch(wait -> HOLDS.contains(wait.reason()));
+                            .anyMatch(wait -> HOLDS.contains(wait.reason()));
     }
 
     private static @Nullable HoldRecord hold(Holds holds, String planId) {

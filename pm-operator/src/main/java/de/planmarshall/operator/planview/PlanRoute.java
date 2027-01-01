@@ -523,7 +523,7 @@ final class PlanRoute {
                             "attempt", task.attempt()));
         return task.tokensSoFar() > 0
                             ? joined(List.of(line, text("common.tokens.total",
-                                                Map.of("figure", PlanViewFormatting.figure(locale, task.tokensSoFar())))))
+                            Map.of("figure", PlanViewFormatting.figure(locale, task.tokensSoFar())))))
                             : line;
     }
 
@@ -669,7 +669,7 @@ final class PlanRoute {
         var time = facts.time();
         return time == null || !node.phase() ? node.seconds()
                             : time.phases().stream().filter(phase -> node.name().equals(phase.phase())).findFirst()
-                                                .map(PhaseTime::total).map(Duration::toSeconds).orElse(node.seconds());
+                            .map(PhaseTime::total).map(Duration::toSeconds).orElse(node.seconds());
     }
 
     private String runs(int count) {

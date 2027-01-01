@@ -164,7 +164,7 @@ public final class EndedWorkLevel {
         if (items.isEmpty()) {
             var emptyText = projectId.isEmpty() ? MessageCatalogue.format(locale, "overview.ended.empty_all", Map.of())
                                 : MessageCatalogue.format(locale, "overview.ended.empty",
-                                                    Map.of("project", OverviewFormatting.clean(projectId)));
+                                Map.of("project", OverviewFormatting.clean(projectId)));
             return List.of(TuiRow.message(EMPTY_ENDED_ROW_ID, emptyText));
         }
 

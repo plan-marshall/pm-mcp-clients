@@ -14,13 +14,13 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import lombok.experimental.UtilityClass;
 
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.process.LeafTask;
 import de.planmarshall.api.process.ProcessNode;
 import de.planmarshall.api.process.ProcessTree;
 import de.planmarshall.api.report.TokenFormat;
-import lombok.experimental.UtilityClass;
 
 /**
  * A plan's tokens by phase and by role, as {@code t} shows and {@code plan --tokens} prints them

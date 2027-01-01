@@ -720,7 +720,7 @@ class WorkerActivityLevelTest {
                             () -> assertEquals(words, List.of(details.strip().split("\\s+")), "the whole text and nothing else"),
                             // The view draws a detail two cells further in than its row.
                             () -> assertTrue(details.lines().allMatch(line -> line.startsWith(" ".repeat(column - 2))
-                                                                    && line.charAt(column - 2) != ' '), details),
+                                                && line.charAt(column - 2) != ' '), details),
                             () -> assertTrue(details.lines().allMatch(line -> TuiLayout.displayWidth(line) <= 74), details),
                             () -> assertFalse(level.opens("activity:entry:0", locale, 80), "an open entry opens nothing more"));
     }

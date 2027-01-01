@@ -137,7 +137,7 @@ public record PlanPrint(OperatorContext context, ProcessTree tree, PlanFacts fac
             out.println(indent + painted(sign) + " ".repeat(signs - AsciiOutput.cells(out, sign.glyph()) + 1)
                                 + AsciiOutput.pad(out, word(sign, locale), words) + GAP
                                 + (time.isEmpty() ? first
-                                                    : AsciiOutput.pad(out, first, columns - start - timeColumns) + time));
+                                : AsciiOutput.pad(out, first, columns - start - timeColumns) + time));
             text.subList(1, text.size()).forEach(more -> out.println(" ".repeat(start) + more));
         }
     }

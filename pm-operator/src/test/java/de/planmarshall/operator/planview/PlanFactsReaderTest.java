@@ -82,7 +82,7 @@ class PlanFactsReaderTest {
 
     @ParameterizedTest(name = "process {0}, plan {1}, acts {2}: {4}")
     @CsvSource({"pausing, running, running, '', ''", "running, pausing, running, phase, phase",
-                "running, running, pausing, task, task", "running, running, running, task, "})
+                        "running, running, pausing, task, task", "running, running, running, task, "})
     @DisplayName("a plan is pausing as soon as one of the answers says so (CR2-108)")
     void pausing(String process, String plan, String acts, String point, @Nullable String expected) throws Exception {
         servePlan(",\"phase_state\":\"" + plan + "\"");
@@ -110,7 +110,7 @@ class PlanFactsReaderTest {
         servePlan(waiting("integrity_hold", ""));
 
         assertEquals(new PlanFacts.Asked(PlanFacts.Asked.What.HOLD, file + " changed outside plan-marshall",
-                            "plan resolve " + planId + " H-0007 --act retry | abort", Instant.parse("2026-10-20T11:27:00Z")),
+                                                "plan resolve " + planId + " H-0007 --act retry | abort", Instant.parse("2026-10-20T11:27:00Z")),
                             read("running", hold).asked());
     }
 

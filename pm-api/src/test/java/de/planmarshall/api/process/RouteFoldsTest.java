@@ -18,15 +18,14 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
-
-import de.planmarshall.api.json.JsonFormatException;
-import de.planmarshall.api.process.RouteFolds.Line;
-
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
+
+import de.planmarshall.api.json.JsonFormatException;
+import de.planmarshall.api.process.RouteFolds.Line;
 
 @DisplayName("RouteFolds")
 class RouteFoldsTest {
@@ -53,7 +52,7 @@ class RouteFoldsTest {
     @ParameterizedTest
     @EnumSource(Line.class)
     @DisplayName("a table that leaves out a line is refused, and the refusal names it")
-    void missingLine(Line line) throws IOException {
+    void missingLine(Line line) throws Exception {
         var json = resource().replace("\"" + line.wire() + "\"", "\"other\"");
 
         var refused = assertThrows(JsonFormatException.class, () -> RouteFolds.fromJson(json));
@@ -64,7 +63,7 @@ class RouteFoldsTest {
     @ParameterizedTest
     @ValueSource(strings = {"planning_phases", "one_line_from", "short_step_seconds", "fold_ends_when_the_plan_moves_in"})
     @DisplayName("a table that leaves out a rule is refused")
-    void missingRule(String rule) throws IOException {
+    void missingRule(String rule) throws Exception {
         var json = resource().replace("\"" + rule + "\"", "\"other\"");
 
         assertThrows(JsonFormatException.class, () -> RouteFolds.fromJson(json));

@@ -402,8 +402,8 @@ public final class WorkerActivityLevel {
         var name = nameOf(rowId);
         return name != null && names.contains(name) && !openedEntries.contains(name)
                             && ActivityLines.of(locale, clock, activity.entries()).stream()
-                                                .filter(line -> names.get(line.entryIndex()).equals(name))
-                                                .anyMatch(line -> !fits(line.text(), columns));
+                            .filter(line -> names.get(line.entryIndex()).equals(name))
+                            .anyMatch(line -> !fits(line.text(), columns));
     }
 
     private static @Nullable Long nameOf(@Nullable String rowId) {

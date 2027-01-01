@@ -121,10 +121,10 @@ class PlanViewCommandTest {
         assertAll(
                             () -> assertEquals(0, code, err.toString()),
                             () -> assertTrue(lines.containsAll(List.of(
-                                "plan fix-relay --all  alle Schritte des Prozesses",
-                                "plan fix-relay --tokens  Tokens bisher 412 Tsd.",
-                                "status --project pm-mcp-clients  sein Projekt",
-                                "epic relay-hardening  sein Epic")), out.toString()));
+                                                "plan fix-relay --all  alle Schritte des Prozesses",
+                                                "plan fix-relay --tokens  Tokens bisher 412 Tsd.",
+                                                "status --project pm-mcp-clients  sein Projekt",
+                                                "epic relay-hardening  sein Epic")), out.toString()));
     }
 
     @Test

@@ -12,6 +12,7 @@ package de.planmarshall.operator.planview;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import lombok.experimental.UtilityClass;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.message.MessageCatalogue;
@@ -20,7 +21,6 @@ import de.planmarshall.api.process.ProcessEnded;
 import de.planmarshall.api.process.ProcessTree;
 import de.planmarshall.operator.planview.PlanViewLevel.EndedInfo;
 import de.planmarshall.operator.tui.Glyphs;
-import lombok.experimental.UtilityClass;
 
 /**
  * How a plan ended, in the words of {@code doc/design/shared/work-actions.adoc#outcomes}.
@@ -66,8 +66,8 @@ final class PlanEnd {
         if (info != null) {
             return served == null ? new ProcessEnded(info.outcome(), info.reason(), info.endedAt())
                                 : new ProcessEnded(ProcessEnded.UNNAMED.equals(served.outcome()) ? info.outcome() : served.outcome(),
-                                                    served.reason() == null ? info.reason() : served.reason(),
-                                                    served.endedAt() == null ? info.endedAt() : served.endedAt());
+                                served.reason() == null ? info.reason() : served.reason(),
+                                served.endedAt() == null ? info.endedAt() : served.endedAt());
         }
         if (served != null) {
             return served;
