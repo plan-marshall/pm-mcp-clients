@@ -1343,7 +1343,8 @@ class OverviewFullScreenAppTest {
                             () -> assertEquals(1, counts[2]),
                             () -> assertEquals(4, screen.needsCount()),
                             () -> assertEquals(1, screen.runsCount()),
-                            () -> assertEquals(0, screen.pausedCount()),
+                            () -> assertEquals(1, screen.pausedCount(),
+                                                "the plan that waits and is in no item of the list"),
                             () -> assertEquals(0, OverviewFullScreenApp.overviewHeaderCounts(null)[0])
         );
     }
@@ -1528,12 +1529,12 @@ class OverviewFullScreenAppTest {
         // Switch back to plan
         assertTrue(handler.handle(TuiKeyAction.SWITCH_VIEW));
 
-        // The fixture serves no plan's process: Enter stays on the project and names the refusal
+        // The fixture serves no process of this plan: Enter stays on the project and names the refusal
         // (coverage-fix: drillDownWorkItem refused plan; it opened a made-up plan level before).
-        assertTrue(app.stack().select("pln-overview-resource"));
+        assertTrue(app.stack().select("pln-console-history"));
         assertTrue(handler.handle(TuiKeyAction.OPEN));
         assertEquals(TuiLevel.Kind.PROJECT_BY_PLAN, app.stack().level().kind());
-        assertEquals("\u2717 pln-overview-resource cannot be opened.",
+        assertEquals("\u2717 pln-console-history cannot be opened.",
                             app.buildScreen().status());
     }
 

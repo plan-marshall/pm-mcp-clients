@@ -538,6 +538,10 @@ List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
         var result = new ArrayList<TuiRow>();
         for (int index = 0; index < bands.size(); index++) {
             var band = bands.get(index);
+            if (limits[index] <= 0) {
+                result.add(foldedBand(band, locale));
+                continue;
+            }
             result.add(bandHeading(band, locale));
             var shown = visibleRows(band, limits[index]);
             result.addAll(shown);
@@ -596,7 +600,7 @@ List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
      * @param bands      the bands
      * @param bodyHeight the lines of the view
      * @param columns    the terminal width
-     * @return the rows each band may show; a band without any keeps its heading and its {@code N more} row
+     * @return the rows each band may show; a band without any is folded to its heading
      */
     private static int[] bandLimits(List<Band> bands, int bodyHeight, int columns) {
         var limits = new int[bands.size()];
@@ -664,6 +668,9 @@ List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
         int total = 0;
         for (int index = 0; index < bands.size(); index++) {
             total++;
+            if (limits[index] <= 0) {
+                continue;
+            }
             var shown = visibleRows(bands.get(index), limits[index]);
             total += shown.size();
             if (hiddenCount(bands.get(index), shown) > 0) {
@@ -683,12 +690,22 @@ List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
     }
 
     private TuiRow bandHeading(Band band, String locale) {
+        return TuiRow.heading(bandRowId(band.id()), headingSegments(band, locale), true, false);
+    }
+
+    /**
+     * @param band   a band none of whose rows fits
+     * @param locale the target locale
+     * @return its heading as a row the arrows reach and {@code Enter} opens, because nothing below it leads there
+     */
+    private static TuiRow foldedBand(Band band, String locale) {
+        return new TuiRow(bandRowId(band.id()), headingSegments(band, locale), null, false, true);
+    }
+
+    private static List<TuiSegment> headingSegments(Band band, String locale) {
         var name = MessageCatalogue.format(locale, band.nameKey(), Map.of());
-        return TuiRow.heading(bandRowId(band.id()),
-                            List.of(TuiSegment.styled(band.glyph() + " ", band.glyphRole()),
-                                                TuiSegment.styled(name, Style.Role.PLACE),
-                                                TuiSegment.plain(" " + band.count())),
-                            true, false);
+        return List.of(TuiSegment.styled(band.glyph() + " ", band.glyphRole()),
+                            TuiSegment.styled(name, Style.Role.PLACE), TuiSegment.plain(" " + band.count()));
     }
 
     private TuiRow moreRow(Band band, String locale, int count) {

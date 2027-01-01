@@ -698,7 +698,7 @@ class ProjectsOverviewLevelTest {
 
     @ParameterizedTest(name = "{0} rows")
     @ValueSource(ints = {20, 21, 22, 24})
-    @DisplayName("the needs are reached with the arrows however low the view is, and N more counts the needs not named")
+    @DisplayName("the needs are reached with the arrows however low the view is, folded to their heading too (CR2-061)")
     void needsStayReachableInALowView(int height) {
         var plans = new ArrayList<ActivePlanSummary>();
         var endedItems = new ArrayList<EndedWorkItem>();
@@ -720,7 +720,7 @@ class ProjectsOverviewLevelTest {
         assertAll(
                             () -> assertTrue(rows.size() <= height - 4, rows.toString()),
                             () -> assertTrue(needsSlice.stream().anyMatch(TuiRow::selectable), needsSlice.toString()),
-                            () -> assertEquals(groups == 4 ? List.of() : List.of((4 - groups) + " more"),
+                            () -> assertEquals(groups == 4 || groups == 0 ? List.of() : List.of((4 - groups) + " more"),
                                                 more.stream().map(row -> row.line().strip()).toList(), rows.toString()));
     }
 

@@ -12,7 +12,6 @@ package de.planmarshall.operator.overview;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.cuioss.test.generator.junit.EnableGeneratorController;
@@ -31,7 +30,9 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 import de.planmarshall.api.overview.NeedsOperatorItem;
+import de.planmarshall.api.overview.NeedsOperatorKind;
 import de.planmarshall.api.overview.NeedsOperatorPage;
+import de.planmarshall.api.overview.WorkLocation;
 import de.planmarshall.api.testsupport.FakeRuntimeServer;
 import de.planmarshall.api.testsupport.RuntimeFixture;
 import de.planmarshall.operator.ClientEnvironment;
@@ -401,15 +402,17 @@ class OverviewKeysTest {
         bodyOf.put("/api/v1/machine/needs-operator", needs(decision("Q-1"), setupItem()));
         open(80, 24);
         keys.filter("Project One");
-        var decideRow = ProjectsOverviewLevel.groupRowId(OverviewGroup.DECIDE);
-        var machineRow = ProjectsOverviewLevel.groupRowId(OverviewGroup.MACHINE);
-        assertFalse(app.stack().visibleRows().stream().anyMatch(row -> row.id().equals(decideRow)));
-        assertTrue(app.stack().visibleRows().stream().anyMatch(row -> row.id().equals(machineRow)));
+        var setupRow = ProjectsOverviewLevel.rowIdOf(new NeedsOperatorItem(NeedsOperatorKind.SETUP, null,
+                            new WorkLocation(PROJECT, "Project One", null), null, null,
+                            Instant.parse("2026-10-20T10:00:00Z"), "nothing"));
+        app.stack().last();
+        var last = app.stack().selected().id();
 
         assertTrue(keys.handle(TuiKeyAction.DIGIT_1));
-        assertNotEquals(decideRow, app.stack().selected().id());
+        assertEquals(last, app.stack().selected().id(), "no need to decide matches");
+        app.stack().first();
         assertTrue(keys.handle(TuiKeyAction.DIGIT_2));
-        assertEquals(machineRow, app.stack().selected().id());
+        assertEquals(setupRow, app.stack().selected().id());
     }
 
     @Test

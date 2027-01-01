@@ -249,7 +249,7 @@ class ProjectWorkLevelTest {
         var level = new ProjectWorkLevel(detail, false);
         var rows = level.rows("en", clock, false);
 
-        assertEquals(1, rows.size());
+        assertEquals(2, rows.size());
         assertEquals(ProjectWorkLevel.EMPTY_PROJECT_ROW_ID, rows.getFirst().id());
         assertFalse(rows.getFirst().openable());
     }

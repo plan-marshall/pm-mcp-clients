@@ -3584,11 +3584,15 @@ public final class OverviewFullScreenApp {
             }
             var group = overview.groupAtNumber(digit);
             if (group != null) {
-                var rowId = ProjectsOverviewLevel.groupRowId(group);
-                if (rows.stream().anyMatch(row -> row.id().equals(rowId))) {
-                    stack.select(rowId);
-                }
+                // A filter shows the needs of a group without its row: the digit leads to the first of them.
+                rows.stream().map(TuiRow::id).filter(id -> group == ProjectsOverviewLevel.groupOfRowId(id)
+                                    || isNeedOf(overview, group, id)).findFirst().ifPresent(stack::select);
             }
+        }
+
+        private static boolean isNeedOf(ProjectsOverviewLevel overview, OverviewGroup group, String rowId) {
+            var item = overview.needsItemOf(rowId);
+            return item != null && OverviewGroup.of(item.kind()) == group;
         }
 
         private void nextBand() {
