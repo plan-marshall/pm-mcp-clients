@@ -115,6 +115,11 @@ This table names the keys for reading; their values are texts of the catalogue, 
 |`ask_steward`
 |`roles.review`
 
+|`s`
+|`e`
+|`settings` (back to the settings: the way out of a later run, where the state has a way back of its own)
+|`store.confirm-move`
+
 |`v`
 |`d`
 |`speech` (the speech role)

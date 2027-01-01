@@ -57,6 +57,9 @@ public final class AspectRunSource implements StateDialogue.Source {
     private static final String STEP_OUT_LINK = "step_out";
     /** The catalogue key of the fixed reason a step out carries, because the link requires one. */
     private static final String STEP_OUT_REASON_KEY = "onboard.step_out.reason";
+    private static final String SPEECH_STATES = "roles.speech";
+    /** The links that leave a state of the speech role without an answer to record. */
+    private static final Set<String> WITHOUT_RECORD = Set.of("back", "no", STEP_OUT_LINK, SETTINGS_LINK);
     private static final String RECONFIGURE_PREFIX = "reconfigure:";
     private static final String KIND = "kind";
     private static final String FETCH_ICONS = "fetch_icons";
@@ -113,6 +116,10 @@ public final class AspectRunSource implements StateDialogue.Source {
     private Map<String, Object> lastFacts = Map.of();
     private String lastStateId = "";
     private StoreMove.Run storeRun = StoreMove.Run.NONE;
+    /** Whether the last answer left the run by its way out. */
+    private boolean steppedOut;
+    /** Whether the run answered a state of the speech role, which is recorded by itself before the run ends. */
+    private boolean speechAnswered;
     /**
      * The run's own state: the first state after the aspect's link that asks for no consent and whose
      * preselected link sends its values. The engine has no state of a later run's own, so the state's
@@ -262,6 +269,14 @@ public final class AspectRunSource implements StateDialogue.Source {
      */
     public String lastStateId() {
         return lastStateId;
+    }
+
+    /**
+     * @return whether the run was left by its way out with nothing recorded; a speech role answered on the way
+     *         is recorded, whatever becomes of the run
+     */
+    public boolean leftUnchanged() {
+        return steppedOut && !speechAnswered;
     }
 
     /**
@@ -801,6 +816,8 @@ public final class AspectRunSource implements StateDialogue.Source {
             throw new OperatorRefusedException("the onboarding step", response);
         }
         storeRun = storeRun.answered(lastStateId, lastFacts, body);
+        steppedOut = STEP_OUT_LINK.equals(chosenLinkId);
+        speechAnswered |= lastStateId.startsWith(SPEECH_STATES) && !WITHOUT_RECORD.contains(chosenLinkId);
         return StateDialogue.fromJson(response.bodyText(), 1, false);
     }
 

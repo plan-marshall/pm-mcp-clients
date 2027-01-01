@@ -12396,13 +12396,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             return;
         }
         if (STATE_STORE_CHOOSE_LATER.equals(state)) {
-            var store = JsonTree.string(body, KEY_CURRENT);
-            storeMoveFrom = machineCredentialStore;
-            storeMoveTo = store != null && !store.isBlank() ? store : machineCredentialStore;
-            if (onboardingChangeFromResult) {
-                // Before the setup is accepted no token lies anywhere: the choice alone is recorded.
-                machineCredentialStore = storeMoveTo;
-            }
+            recordStoreChoice(body);
             return;
         }
         if (STATE_PROVIDERS_LATER.equals(state)) {
@@ -12415,6 +12409,21 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 machineProvidersVerified = false;
             }
             verifiedCredential = null;
+        }
+    }
+
+    /**
+     * Notes the store a later run chose, which is recorded once the move of the tokens is confirmed.
+     *
+     * @param body the step's request body
+     */
+    private void recordStoreChoice(Map<String, Object> body) {
+        var store = JsonTree.string(body, KEY_CURRENT);
+        storeMoveFrom = machineCredentialStore;
+        storeMoveTo = store != null && !store.isBlank() ? store : machineCredentialStore;
+        if (onboardingChangeFromResult) {
+            // Before the setup is accepted no token lies anywhere: the choice alone is recorded.
+            machineCredentialStore = storeMoveTo;
         }
     }
 
