@@ -642,7 +642,10 @@ describe('an edit of the roles that the state took in, or that was replaced, is 
     render(OnboardingView);
 
     expect(screen.getByTestId('speech-back')).toHaveTextContent(/^Back$/);
-    expect(screen.queryByRole('button', { name: 'Back to the settings' })).toBeNull();
+    // The way to the settings is an act of its own beside it.
+    expect(screen.getByRole('button', { name: 'Back to the settings' })).toBe(
+      screen.getByTestId('speech-step-out'),
+    );
   });
 
   it('keeps a decision across the choice of the dictation methods', async () => {

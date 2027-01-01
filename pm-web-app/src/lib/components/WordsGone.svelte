@@ -65,7 +65,7 @@
   <ul class="words-gone" data-testid="words-gone">
     {#each words as one, index (index)}
       <li class="words-gone__item">
-        <p class="words-gone__line" id={`words-gone-${index}`}>
+        <p class="words-gone__line" role="status" id={`words-gone-${index}`}>
           {$t('decomposition.words_gone', { plan: one.plan })}
         </p>
         <p class="words-gone__words">{one.words}</p>

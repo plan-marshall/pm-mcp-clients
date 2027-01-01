@@ -41,7 +41,7 @@
   data-testid="project-identity-unsent"
 >
   <h3 class="unsent-identity__title" id="unsent-identity">{$t('project.identity.unsent.title')}</h3>
-  <p class="unsent-identity__line">{$t('project.identity.unsent.line')}</p>
+  <p class="unsent-identity__line" role="status">{$t('project.identity.unsent.line')}</p>
   <ul class="unsent-identity__fields">
     {#each fields as field (field.label)}
       <li data-testid="project-identity-unsent-row">

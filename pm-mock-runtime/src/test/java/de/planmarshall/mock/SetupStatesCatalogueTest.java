@@ -47,6 +47,9 @@ import de.planmarshall.mock.scenario.ScenarioLoader;
 class SetupStatesCatalogueTest {
 
     /** The states of the machine's setup the engine's catalogue defines, by file and in its order. */
+    /** The waits of the speech role, which one definition serves in the first run and in a later one. */
+    private static final Set<String> SPEECH_WALK = Set.of("roles.speech", "roles.speech-consent");
+
     private static final Set<String> CATALOGUE = Stream.of("""
             onboard.entry onboard.mode onboard.auto onboard.language onboard.ecosystems
             onboard.harnesses onboard.models onboard.assign-roles onboard.credential-store
@@ -144,7 +147,8 @@ class SetupStatesCatalogueTest {
         var states = ScenarioLoader.load(name).states();
         var laterWrong = new TreeSet<String>();
         for (var entry : states.entrySet()) {
-            if (!entry.getKey().contains("@later")) {
+            var speechWalk = SPEECH_WALK.contains(entry.getKey());
+            if (!entry.getKey().contains("@later") && !speechWalk) {
                 continue;
             }
             var representation = JsonTree.asObject(entry.getValue().representation());
@@ -184,7 +188,8 @@ class SetupStatesCatalogueTest {
             if (params == null || !"text[1..2000]".equals(JsonTree.string(params, "reason"))) {
                 laterWrong.add(entry.getKey() + ": step_out reason grammar");
             }
-            var declaresBack = "store.confirm-move".equals(MockRuntimeEngine.servedStateId(entry.getKey()));
+            var declaresBack = "store.confirm-move".equals(MockRuntimeEngine.servedStateId(entry.getKey()))
+                    || "roles.speech".equals(entry.getKey());
             if (ids.contains("back") != declaresBack || ids.contains("settings")) {
                 laterWrong.add(entry.getKey() + ": serves an invented way out beside step_out");
             }
@@ -198,9 +203,9 @@ class SetupStatesCatalogueTest {
     void shouldOfferNoStepOutOnAFirstRunState(String name) {
         var firstRunWithStepOut = ScenarioLoader.load(name).states().entrySet().stream()
                 .filter(entry -> !entry.getKey().contains("@later"))
-                // The walk of the speech role has one definition for both runs: what it offers depends
-                // on the overview it was opened from, which LaterRunRecordsScenarioTest holds.
-                .filter(entry -> !entry.getKey().startsWith("roles.speech"))
+                // One definition for both runs: that the first run is not served the link is held
+                // against the running mock in LaterRunRecordsScenarioTest.
+                .filter(entry -> !SPEECH_WALK.contains(entry.getKey()))
                 .filter(entry -> {
                     var representation = JsonTree.asObject(entry.getValue().representation());
                     var links = JsonTree.asArray(representation == null ? null : representation.get("links"));
