@@ -24,6 +24,13 @@ import { type Address, type ObjectTab, formatAddress, parseAddress } from '../ro
 /** The key of the app's mark inside `history.state`. */
 export const APP_MARK = 'pmApp';
 
+/**
+ * The key of the entry's position inside `history.state`: the app's entries are numbered in
+ * history order, so a step the browser took over a changed form is taken back by the difference of
+ * the positions (`writeAddress` is the one writer; every other `replaceState` keeps the position).
+ */
+export const APP_POSITION = 'pmPosition';
+
 /** How a write changes the history: one new entry, or the current one replaced. */
 export type WriteIntent = 'push' | 'replace';
 
@@ -31,6 +38,49 @@ export type WriteIntent = 'push' | 'replace';
 interface MarkedState {
   path: string;
   [APP_MARK]: true;
+  [APP_POSITION]: number;
+}
+
+/**
+ * Reads the position of a history state.
+ *
+ * @param state the state read from `history.state`, or another state to test
+ * @returns the position, or `null` for an entry the app did not write
+ */
+export function positionOfState(state: unknown = history.state): number | null {
+  if (typeof state !== 'object' || state === null) return null;
+  const position = (state as Record<string, unknown>)[APP_POSITION];
+  return typeof position === 'number' && Number.isInteger(position) ? position : null;
+}
+
+/** The position of the entry at load, before the framework replaced the state on hydration. */
+const initialPosition = typeof history !== 'undefined' ? positionOfState(history.state) : null;
+
+/** The position of the entry the app currently shows, or `null` for an entry it did not write. */
+let trackedPosition: number | null = initialPosition;
+
+/**
+ * @returns the position of the entry the app currently shows, or `null` for one it did not write
+ */
+export function currentHistoryPosition(): number | null {
+  return trackedPosition;
+}
+
+/**
+ * Records the position of the entry the app now shows, after a browser step it adopted or took
+ * back.
+ *
+ * @param position the position of the entry, or `null` for one the app did not write
+ */
+export function adoptHistoryPosition(position: number | null): void {
+  trackedPosition = position;
+}
+
+/**
+ * Reads the position of the current entry again, for a test that starts another page.
+ */
+export function resetHistoryPosition(): void {
+  trackedPosition = positionOfState(window.history.state);
 }
 
 /**
@@ -66,14 +116,21 @@ export function openedFromOutside(): boolean {
     typeof history !== 'undefined' &&
     !carriesAppMark(history.state)
   ) {
+    const current =
+      typeof history.state === 'object' && history.state !== null
+        ? (history.state as Record<string, unknown>)
+        : {};
+    const position = positionOfState(history.state) ?? initialPosition;
     window.history.replaceState(
       {
-        ...(typeof history.state === 'object' && history.state !== null ? history.state : {}),
+        ...current,
         path: `${window.location.pathname}${window.location.search}`,
         [APP_MARK]: true,
+        ...(position !== null ? { [APP_POSITION]: position } : {}),
       },
       '',
     );
+    if (position !== null) trackedPosition = position;
   }
   return startMark ?? false;
 }
@@ -251,12 +308,15 @@ export function writeAddress(address: Address, intent: WriteIntent): boolean {
   const path = formatAddress(address);
   if (!path) return false;
   if (shows(path) || (intent === 'replace' && showsPlaceWithin(path))) return false;
-  const state: MarkedState = { path, [APP_MARK]: true };
+  const present = positionOfState(window.history.state);
+  const position = intent === 'push' ? (present ?? -1) + 1 : (present ?? 0);
+  const state: MarkedState = { path, [APP_MARK]: true, [APP_POSITION]: position };
   if (intent === 'push') {
     window.history.pushState(state, '', path);
   } else {
     window.history.replaceState(state, '', path);
   }
+  trackedPosition = position;
   return true;
 }
 

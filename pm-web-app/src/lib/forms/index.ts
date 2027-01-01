@@ -11,6 +11,11 @@
 
 import { derived, writable } from 'svelte/store';
 import { t } from '../i18n';
+import {
+  adoptHistoryPosition,
+  currentHistoryPosition,
+  positionOfState,
+} from '../navigation/history';
 
 /**
  * Finds the control of the first invalid field: the element that carries the field key as its
@@ -433,11 +438,21 @@ export function registerLeaveGuard(mounted: MountedLeaveGuard): () => void {
   };
 }
 
+/** The position of the browser step whose question stands, or `null` when no step waits. */
+let pendingStepTarget: number | null = null;
+/** The position a step taken back by the guard returns to; its popstate adopts nothing. */
+let restoringTo: number | null = null;
+/** Whether the browser step the operator confirmed is being taken. */
+let takingStep = false;
+
 /** Forgets the mounted guards and a leave being repeated, for a test that starts another page. */
 export function resetLeaveGuards(): void {
   mountedLeaveGuards.clear();
   repeatingConfirmedLeave = false;
   confirmedTarget = null;
+  pendingStepTarget = null;
+  restoringTo = null;
+  takingStep = false;
 }
 
 /**
@@ -527,7 +542,10 @@ export function passesLeaveGuards(repeat: () => void): boolean {
     if (mounted.asking()) return false;
     if (!mounted.guard.shouldAsk()) continue;
     void mounted.guard.canLeave().then((leave) => {
-      if (!leave) return;
+      if (!leave) {
+        pendingStepTarget = null;
+        return;
+      }
       if (!mounted.guard.shouldAsk()) {
         // The question closed because its form is no longer changed: nobody chose to leave, so
         // the change is made again as a new one, and another changed form of the page is asked.
@@ -544,4 +562,71 @@ export function passesLeaveGuards(repeat: () => void): boolean {
     return false;
   }
   return true;
+}
+
+/** Takes the browser step the operator confirmed, from the entry the step was taken back to. */
+function takePendingBrowserStep(): void {
+  const target = pendingStepTarget;
+  pendingStepTarget = null;
+  if (target === null) return;
+  const origin = currentHistoryPosition();
+  if (origin === null || target === origin) return;
+  takingStep = true;
+  window.history.go(target - origin);
+}
+
+/**
+ * Asks the mounted guards before the browser's Back or Forward takes a changed form away.
+ *
+ * Every app-written entry carries its position in `history.state`. A step whose target carries a
+ * position is taken back by the difference of the positions, the app's own dialog asks through the
+ * same guards and the same one question as every other leave, and _Leave_ takes the same step once.
+ * A question whose form is saved while it stands goes on to the step, as on every other leave. No
+ * question is asked for a form without changes, for a step to an entry the app did not write (no
+ * position, so nothing can be taken back) or for a step out of the app (the browser's own prompt
+ * has it). While a question stands, a second step is taken back and its destination kept, so the
+ * one question ends at the entry the later step led to.
+ *
+ * @param event the browser's popstate event, whose state is the entry the browser moved to
+ * @param adopt takes the address the browser moved to into the app
+ * @returns `true` when the address was adopted, `false` while the step was taken back or held
+ */
+export function passesBrowserStep(event: PopStateEvent, adopt: () => void): boolean {
+  const target = positionOfState(event.state);
+  if (takingStep) {
+    takingStep = false;
+    adoptHistoryPosition(target);
+    adopt();
+    return true;
+  }
+  if (restoringTo !== null && target === restoringTo) {
+    restoringTo = null;
+    return false;
+  }
+  const origin = currentHistoryPosition();
+  if (origin === null || target === null || target === origin) {
+    adoptHistoryPosition(target);
+    adopt();
+    return true;
+  }
+  if (pendingStepTarget !== null) {
+    pendingStepTarget = target;
+    restoringTo = origin;
+    window.history.go(origin - target);
+    return false;
+  }
+  if (leaveQuestionStands()) {
+    restoringTo = origin;
+    window.history.go(origin - target);
+    return false;
+  }
+  if (passesLeaveGuards(takePendingBrowserStep)) {
+    adoptHistoryPosition(target);
+    adopt();
+    return true;
+  }
+  pendingStepTarget = target;
+  restoringTo = origin;
+  window.history.go(origin - target);
+  return false;
 }

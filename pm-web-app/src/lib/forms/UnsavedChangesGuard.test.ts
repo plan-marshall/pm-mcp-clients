@@ -7,7 +7,14 @@ import type * as AppNavigation from '$app/navigation';
 import UnsavedChangesGuard from './UnsavedChangesGuard.svelte';
 import { currentLocale, messagesStore } from '../i18n';
 import { loadMessages } from '../../test/catalogue-fixture';
-import { passesLeaveGuards, resetLeaveGuards } from './index';
+import { passesBrowserStep, passesLeaveGuards, resetLeaveGuards } from './index';
+import {
+  APP_MARK,
+  APP_POSITION,
+  adoptHistoryPosition,
+  resetHistoryPosition,
+  writeAddress,
+} from '../navigation/history';
 
 /** The navigation SvelteKit hands a `beforeNavigate` callback. */
 type BeforeNavigate = Parameters<Parameters<typeof AppNavigation.beforeNavigate>[0]>[0];
@@ -632,7 +639,7 @@ describe('UnsavedChangesGuard', () => {
     });
   });
 
-  it("does not cancel the browser's Back or Forward: the shell adopts their address whatever is answered", async () => {
+  it("lets SvelteKit's own popstate navigation pass (an entry the app did not write)", async () => {
     render(UnsavedChangesGuard, { props: { dirty: true } });
     const back = navigationTo('popstate', TARGET);
 
@@ -644,5 +651,123 @@ describe('UnsavedChangesGuard', () => {
     const link = navigationTo('link', TARGET);
     navigate(link);
     expect(link.cancel).toHaveBeenCalledOnce();
+  });
+});
+
+describe('a step of the browser over a changed form', () => {
+  /** @param position the position of the entry the browser moved to @returns its popstate event */
+  function popTo(position: number | null): PopStateEvent {
+    return new PopStateEvent('popstate', {
+      state: position === null ? null : { path: '/x', [APP_MARK]: true, [APP_POSITION]: position },
+    });
+  }
+
+  beforeEach(() => {
+    window.history.replaceState(null, '', '/');
+    resetHistoryPosition();
+    resetLeaveGuards();
+    vi.restoreAllMocks();
+  });
+
+  it('takes the step back by the difference of the positions and asks, staying leaves all as it was', async () => {
+    writeAddress({ route: 'overview' }, 'replace');
+    writeAddress({ route: 'start' }, 'push');
+    writeAddress({ route: 'settings' }, 'push');
+    const go = vi.spyOn(window.history, 'go').mockImplementation(() => {});
+    const adopt = vi.fn();
+    render(UnsavedChangesGuard, { props: { dirty: true } });
+
+    expect(passesBrowserStep(popTo(1), adopt)).toBe(false);
+    expect(go).toHaveBeenCalledWith(1);
+    expect(adopt).not.toHaveBeenCalled();
+    const dialog = await screen.findByTestId('unsaved-changes-dialog');
+    expect(dialog).toHaveTextContent('Leave this page?');
+
+    await fireEvent.click(screen.getByTestId('confirm-dialog-cancel'));
+    await waitFor(() => expect(screen.queryByTestId('unsaved-changes-dialog')).toBeNull());
+    expect(go).toHaveBeenCalledTimes(1);
+    expect(adopt).not.toHaveBeenCalled();
+
+    // A second Back asks again.
+    expect(passesBrowserStep(popTo(1), adopt)).toBe(false);
+    expect(go).toHaveBeenCalledTimes(2);
+    expect(await screen.findByTestId('unsaved-changes-dialog')).toBeInTheDocument();
+  });
+
+  it('takes the same step once on Leave, and adopts the target entry when the browser arrives', async () => {
+    writeAddress({ route: 'overview' }, 'replace');
+    writeAddress({ route: 'start' }, 'push');
+    const go = vi.spyOn(window.history, 'go').mockImplementation(() => {});
+    const adopt = vi.fn();
+    render(UnsavedChangesGuard, { props: { dirty: true } });
+
+    passesBrowserStep(popTo(0), adopt);
+    expect(go).toHaveBeenCalledWith(1);
+    await screen.findByTestId('unsaved-changes-dialog');
+    await fireEvent.click(screen.getByTestId('confirm-dialog-confirm'));
+    await waitFor(() => expect(go).toHaveBeenCalledWith(-1));
+    expect(adopt).not.toHaveBeenCalled();
+
+    expect(passesBrowserStep(popTo(0), adopt)).toBe(true);
+    expect(adopt).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the latest destination of two quick steps and asks one question', async () => {
+    writeAddress({ route: 'overview' }, 'replace');
+    writeAddress({ route: 'projects' }, 'push');
+    writeAddress({ route: 'start' }, 'push');
+    const go = vi.spyOn(window.history, 'go').mockImplementation(() => {});
+    const adopt = vi.fn();
+    render(UnsavedChangesGuard, { props: { dirty: true } });
+
+    passesBrowserStep(popTo(1), adopt);
+    expect(go).toHaveBeenCalledWith(1);
+    passesBrowserStep(popTo(0), adopt);
+    expect(go).toHaveBeenCalledWith(2);
+    expect(await screen.findAllByTestId('unsaved-changes-dialog')).toHaveLength(1);
+    await fireEvent.click(screen.getByTestId('confirm-dialog-confirm'));
+
+    await waitFor(() => expect(go).toHaveBeenCalledWith(-2));
+    expect(passesBrowserStep(popTo(0), adopt)).toBe(true);
+    expect(adopt).toHaveBeenCalledOnce();
+  });
+
+  it('leaves an unchanged form without a question', () => {
+    writeAddress({ route: 'overview' }, 'replace');
+    writeAddress({ route: 'start' }, 'push');
+    const go = vi.spyOn(window.history, 'go').mockImplementation(() => {});
+    const adopt = vi.fn();
+    render(UnsavedChangesGuard, { props: { dirty: false } });
+
+    expect(passesBrowserStep(popTo(0), adopt)).toBe(true);
+    expect(adopt).toHaveBeenCalledOnce();
+    expect(go).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('unsaved-changes-dialog')).toBeNull();
+  });
+
+  it('leaves a step to an entry the app did not write unasked', () => {
+    adoptHistoryPosition(2);
+    const adopt = vi.fn();
+    render(UnsavedChangesGuard, { props: { dirty: true } });
+
+    expect(passesBrowserStep(popTo(null), adopt)).toBe(true);
+    expect(adopt).toHaveBeenCalledOnce();
+    expect(screen.queryByTestId('unsaved-changes-dialog')).toBeNull();
+  });
+
+  it('goes on to the step when the form is saved while the question stands', async () => {
+    writeAddress({ route: 'overview' }, 'replace');
+    writeAddress({ route: 'start' }, 'push');
+    const go = vi.spyOn(window.history, 'go').mockImplementation(() => {});
+    const adopt = vi.fn();
+    const { rerender } = render(UnsavedChangesGuard, { props: { dirty: true } });
+
+    passesBrowserStep(popTo(0), adopt);
+    await screen.findByTestId('unsaved-changes-dialog');
+    await rerender({ dirty: false });
+
+    await waitFor(() => expect(go).toHaveBeenCalledWith(-1));
+    expect(passesBrowserStep(popTo(0), adopt)).toBe(true);
+    expect(adopt).toHaveBeenCalledOnce();
   });
 });

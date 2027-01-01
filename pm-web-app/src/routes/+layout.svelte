@@ -16,7 +16,7 @@
     retryEventStream,
     stopRuntimeRecovery,
   } from '../lib/stores/runtime';
-  import { passesLeaveGuards } from '../lib/forms';
+  import { passesBrowserStep, passesLeaveGuards } from '../lib/forms';
   import { apiClient } from '../lib/api/client';
   import { attentionStore } from '../lib/stores/attention';
   import { ROUTE_TITLES, parseAddress, replaceLegacyAddress, type AppRoute } from '../lib/routes';
@@ -339,7 +339,9 @@
       if (address) writeAddress(address, 'replace');
       adoptRouteFromLocation();
     }
-    const onPop = () => adoptRouteFromLocation();
+    const onPop = (event: PopStateEvent) => {
+      passesBrowserStep(event, adoptRouteFromLocation);
+    };
     window.addEventListener('popstate', onPop);
     onDestroy(() => window.removeEventListener('popstate', onPop));
     onDestroy(

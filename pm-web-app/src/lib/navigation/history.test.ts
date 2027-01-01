@@ -3,15 +3,20 @@ import type { Address } from '../routes';
 import { formatAddress, parseAddress } from '../routes';
 import {
   APP_MARK,
+  APP_POSITION,
   addressOf,
   carriesAppMark,
   currentAddress,
+  currentHistoryPosition,
   intentFor,
   levelOf,
   lensOf,
   parentOf,
+  positionOfState,
+  resetHistoryPosition,
   switchTab,
   writeAddress,
+  writeEndedPage,
 } from './history';
 
 /** The plan of a project, the object every case of the plan's own column starts from. */
@@ -287,5 +292,53 @@ describe('the mark of a load', () => {
     window.history.replaceState(null, '', '/system#code=abc-123');
     expect(writeAddress({ route: 'system' }, 'replace')).toBe(true);
     expect(window.location.hash).toBe('');
+  });
+});
+
+describe('the position of an entry', () => {
+  beforeEach(() => {
+    window.history.replaceState(null, '', '/');
+    resetHistoryPosition();
+  });
+
+  it('numbers every pushed entry and keeps the number on a replace', () => {
+    writeAddress(OVERVIEW, 'replace');
+    expect(positionOfState()).toBe(0);
+    writeAddress(PLAN, 'push');
+    expect(positionOfState()).toBe(1);
+    writeAddress({ ...PLAN, tab: 'intent' }, 'replace');
+    expect(positionOfState()).toBe(1);
+    writeAddress({ route: 'task', planId: 'fix-relay', taskId: 'TASK-4' }, 'push');
+    expect(positionOfState()).toBe(2);
+    expect(currentHistoryPosition()).toBe(2);
+  });
+
+  it('reads no position from an entry the app did not write', () => {
+    window.history.replaceState({ from: 'outside' }, '', '/');
+    expect(positionOfState()).toBeNull();
+    expect(currentHistoryPosition()).toBeNull();
+  });
+
+  it('keeps the position when the ended-work page is written into the entry', () => {
+    writeAddress(OVERVIEW, 'push');
+    const position = positionOfState();
+    writeEndedPage(2);
+    expect(positionOfState()).toBe(position);
+    expect(window.history.state).toMatchObject({ endedPage: 2, [APP_MARK]: true });
+  });
+
+  it('keeps the position when the framework drops the state on a reload and it is marked again', async () => {
+    vi.resetModules();
+    window.history.replaceState({ path: '/overview', [APP_POSITION]: 4, [APP_MARK]: true }, '', '/overview');
+    vi.spyOn(performance, 'getEntriesByType').mockReturnValue([
+      { type: 'reload' } as unknown as PerformanceNavigationTiming,
+    ]);
+    const { openedFromOutside, positionOfState: positionOf } = await import('./history');
+    expect(positionOf()).toBe(4);
+
+    window.history.replaceState({ from: 'sveltekit' }, '', '/overview');
+    expect(openedFromOutside()).toBe(false);
+    expect(positionOf()).toBe(4);
+    expect(window.history.state).toMatchObject({ from: 'sveltekit', [APP_POSITION]: 4 });
   });
 });
