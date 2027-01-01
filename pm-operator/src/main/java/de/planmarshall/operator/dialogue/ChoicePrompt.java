@@ -147,6 +147,8 @@ public final class ChoicePrompt {
     private @Nullable String keepLabel;
     private boolean keyed;
     private boolean quietLeave;
+    /** Whether a secret was asked just before: a refused line may be that secret and is never repeated. */
+    private boolean afterSecret;
     private @Nullable String leaveKeyLabel;
     private @Nullable String consentPromptLabel;
     private final AtomicBoolean interruptRequested = new AtomicBoolean();
@@ -1081,6 +1083,7 @@ public final class ChoicePrompt {
         if (noInput) {
             throw new StartPrompt.MissingInputException(stateId, label, null);
         }
+        afterSecret = true;
         if (buffered != null) {
             out.print(label + ": " + Glyphs.CHEVRON + " ");
             out.flush();
@@ -1482,7 +1485,9 @@ public final class ChoicePrompt {
     }
 
     private void printNotOffered(String line, String offered) {
-        out.println(MessageCatalogue.format(locale, "operator.dialogue.not_offered",
+        out.println(afterSecret
+                            ? MessageCatalogue.format(locale, "operator.dialogue.not_offered_unnamed", Map.of("offered", offered))
+                            : MessageCatalogue.format(locale, "operator.dialogue.not_offered",
                             Map.of("input", line, "offered", offered)));
         out.flush();
     }

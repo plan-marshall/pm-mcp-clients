@@ -29,6 +29,7 @@ import de.planmarshall.operator.dialogue.AspectRunSource;
 import de.planmarshall.operator.dialogue.ChoicePrompt;
 import de.planmarshall.operator.dialogue.LineReaders;
 import de.planmarshall.operator.dialogue.StateDialogue;
+import de.planmarshall.operator.dialogue.StoreMove;
 
 import picocli.CommandLine.Model.CommandSpec;
 
@@ -52,6 +53,9 @@ final class ConfigAspectRun {
     /** The store step names its fact {@code current}; the operator types {@code --store}. */
     private static final String STORE_FACT = "current";
     private static final String STORE_OPTION = "store";
+    private static final String CREDENTIALS = "credentials";
+    /** The machine settings' link that checks the providers of one credential: a check, not an aspect run again. */
+    static final String CHECK_PROVIDERS = "verify_providers";
     /** The options that answer no fact of a state: the level, the consents, how the run asks, and the help. */
     private static final Set<String> NO_FACT_OPTIONS = Set.of("--project", "--plan", "--no-input", "--consent",
                         "--no-icons", "--no-advice", "--help");
@@ -286,7 +290,8 @@ final class ConfigAspectRun {
 
     private Outcome execute(String aspect, @Nullable Terminal terminal) throws IOException {
         var source = new AspectRunSource(context.runtime(true), context.gate(),
-                            new AspectRunSource.Scope(AspectRunSource.reconfigureLink(aspect), locale, project,
+                            new AspectRunSource.Scope(CHECK_PROVIDERS.equals(aspect) ? aspect
+                                                : AspectRunSource.reconfigureLink(aspect), locale, project,
                                                 optionsHere()),
                             answers.facts(), answers.consents(),
                             new AspectRunSource.Flags(answers.noIcons(), answers.noAdvice(), answers.yes(),
@@ -327,15 +332,28 @@ final class ConfigAspectRun {
             err.flush();
             return outcome(source, PmOperator.EXIT_FAILURE);
         } catch (IOException _) {
-            err.println(OperatorStyle.refused(MessageCatalogue.format(locale, "operator.config.aspect_failed", Map.of(ASPECT, aspect))));
+            err.println(OperatorStyle.refused(MessageCatalogue.format(locale, "operator.config.aspect_failed",
+                                Map.of(ASPECT, CHECK_PROVIDERS.equals(aspect) ? CREDENTIALS : aspect))));
             err.flush();
             return outcome(source, PmOperator.EXIT_FAILURE);
         }
         reportUnused(source);
-        reportChanges(source, aspect);
-        out.println(OperatorStyle.done(MessageCatalogue.format(locale, "operator.config.aspect_done", Map.of(ASPECT, aspect)), OperatorStyle.of(context)));
+        if (!CHECK_PROVIDERS.equals(aspect)) {
+            reportResult(source, aspect);
+        }
         out.flush();
         return outcome(source, 0);
+    }
+
+    /** Says what the run did; the credentials name their move, every other aspect its values. */
+    private void reportResult(AspectRunSource source, String aspect) {
+        var moved = CREDENTIALS.equals(aspect) ? StoreMove.result(locale, source.lastStateId(), source.storeMove(),
+                            answers.facts().get(STORE_FACT)) : null;
+        if (moved == null) {
+            reportChanges(source, aspect);
+            moved = MessageCatalogue.format(locale, "operator.config.aspect_done", Map.of(ASPECT, aspect));
+        }
+        out.println(OperatorStyle.done(moved, OperatorStyle.of(context)));
     }
 
     /**

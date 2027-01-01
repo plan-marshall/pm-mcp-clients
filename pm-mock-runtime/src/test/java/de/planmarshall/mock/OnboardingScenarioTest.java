@@ -475,10 +475,50 @@ class OnboardingScenarioTest {
                 var auth = Map.of("Authorization", "Bearer " + runtime.token());
 
                 assertEquals("store.choose", step(client, auth, "change:store").get("state"));
-                // The scenario names settings.store-credential for this set. The engine returns a
-                // Change opened from the result to the result instead, skipping that step: the
+                // The scenario names store.confirm-move for this set. The engine returns a
+                // Change opened from the result to the result instead, skipping the move: the
                 // scenario's settings return is the settings-opened run's, not the result's.
                 assertEquals("auto.result", step(client, auth, "set").get("state"));
+            }
+        }
+
+        @Test
+        @DisplayName("asks for the move of the tokens before another store is recorded, naming both stores")
+        void shouldAskForTheMoveOfTheStore() throws Exception {
+            try (var runtime = MockRuntime.start(StandardScenarios.ONBOARDING)) {
+                runtime.goToState("settings.choose");
+                var client = new UnixSocketHttpClient(runtime.socketPath());
+                var auth = Map.of("Authorization", "Bearer " + runtime.token());
+
+                step(client, auth, "reconfigure:credentials");
+                var kept = step(client, auth, "set");
+                step(client, auth, "reconfigure:credentials");
+                var asked = stepBody(client, auth, Map.of("link", "set", "current", "file"));
+                var moving = step(client, auth, "move");
+
+                assertAll(
+                        () -> assertEquals("settings.choose", kept.get("state"), "the same store moves nothing"),
+                        () -> assertEquals("store.confirm-move", asked.get("state")),
+                        () -> assertEquals("os", asked.get("from")),
+                        () -> assertEquals("file", asked.get("to")),
+                        () -> assertEquals(2, JsonTree.integer(asked, "count")),
+                        () -> assertEquals("store.move", moving.get("state")));
+            }
+        }
+
+        @Test
+        @DisplayName("checks the providers of the credential the settings name, as the catalogue's own link")
+        void shouldCheckTheProvidersOfOneCredential() throws Exception {
+            try (var runtime = MockRuntime.start(StandardScenarios.ONBOARDING)) {
+                runtime.goToState("settings.choose");
+                var client = new UnixSocketHttpClient(runtime.socketPath());
+                var auth = Map.of("Authorization", "Bearer " + runtime.token());
+
+                var asked = stepBody(client, auth, Map.of("link", "verify_providers", "key", "sonar"));
+
+                assertAll(
+                        () -> assertEquals("settings.verify-providers", asked.get("state")),
+                        () -> assertEquals("sonar", asked.get("key")));
             }
         }
 
@@ -1603,9 +1643,14 @@ class OnboardingScenarioTest {
 
     private static Map<String, Object> step(UnixSocketHttpClient client, Map<String, String> auth, String link)
             throws Exception {
-        var res = client.send(HttpRequest.json("POST", "/api/v1/onboarding/step",
-                "{\"link\":\"" + link + "\"}").withHeader("Authorization", auth.get("Authorization")));
-        assertEquals(200, res.status(), "step '" + link + "' must be accepted");
+        return stepBody(client, auth, Map.of("link", link));
+    }
+
+    private static Map<String, Object> stepBody(UnixSocketHttpClient client, Map<String, String> auth,
+            Map<String, Object> body) throws Exception {
+        var res = client.send(HttpRequest.json("POST", "/api/v1/onboarding/step", JsonTree.write(body))
+                .withHeader("Authorization", auth.get("Authorization")));
+        assertEquals(200, res.status(), "step " + body + " must be accepted");
         var map = JsonTree.asObject(JsonTree.parse(new String(res.body(), StandardCharsets.UTF_8)));
         assertNotNull(map);
         return map;

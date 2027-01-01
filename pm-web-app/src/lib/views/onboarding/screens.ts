@@ -45,6 +45,7 @@ import HarnessNoneScreen from './HarnessNoneScreen.svelte';
 import TokensScreen from './TokensScreen.svelte';
 import ModelsScreen from './ModelsScreen.svelte';
 import RolesScreen from './RolesScreen.svelte';
+import StoreMoveScreen from './StoreMoveScreen.svelte';
 import StoreScreen from './StoreScreen.svelte';
 import ProvidersScreen from './ProvidersScreen.svelte';
 import ProvidersFailedScreen from './ProvidersFailedScreen.svelte';
@@ -347,6 +348,7 @@ const WORKING_STATES = new Set([
   'roles.speech-write',
   'store.check',
   'store.record',
+  'store.move',
   'providers.verify',
   'providers.record',
   'defaults.validate',
@@ -503,6 +505,11 @@ export const SCREEN_RULES: readonly ScreenRule[] = [
     id: 'store',
     claims: (stateId) => stateId === 'store.choose',
     screen: StoreScreen,
+  },
+  {
+    id: 'store-move',
+    claims: (stateId) => stateId === 'store.confirm-move',
+    screen: StoreMoveScreen,
   },
   {
     id: 'providers',

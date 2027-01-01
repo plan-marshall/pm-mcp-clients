@@ -159,7 +159,7 @@ describe('a token a provider needs (providers.credentials)', () => {
     expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Store the SonarCloud token' })).toBeNull();
     expect(screen.getByTestId('provider-token')).toHaveTextContent(
-      'Stored in the credential store of this machine (macOS Keychain); it is never shown again and never reaches a model or a log.',
+      'Will be stored in the credential store of this machine (macOS Keychain); it is never shown again and never reaches a model or a log.',
     );
   });
 
@@ -248,6 +248,35 @@ describe('a token a provider needs (providers.credentials)', () => {
     render(OnboardingView);
 
     expect(screen.getByRole('button', { name: 'Speichere und prüfe es' })).toBeInTheDocument();
+  });
+});
+
+describe('the move of the tokens to another store (store.confirm-move)', () => {
+  it('names both stores and the number of tokens, and the act sends the move', async () => {
+    arrange(scenarioState('store.confirm-move@later'), true);
+    const step = stepSpy();
+
+    render(OnboardingView);
+
+    const card = screen.getByTestId('store-move');
+    expect(card).toHaveTextContent('Move the tokens to files on this machine?');
+    expect(card).toHaveTextContent(
+      "3 tokens from the operating system's store to files on this machine",
+    );
+    await fireEvent.click(screen.getByRole('button', { name: 'Move 3 tokens' }));
+    await waitFor(() => expect(step).toHaveBeenCalledWith('move', {}));
+  });
+
+  it('says it in German', () => {
+    speak('de');
+    arrange(scenarioState('store.confirm-move@later'), true);
+
+    render(OnboardingView);
+
+    expect(screen.getByTestId('store-move')).toHaveTextContent(
+      '3 Tokens vom Betriebssystem-Speicher in Dateien auf dieser Maschine',
+    );
+    expect(filledActs().map((act) => act.textContent?.trim())).toEqual(['Verschiebe 3 Tokens']);
   });
 });
 
@@ -877,7 +906,7 @@ describe('the review of the providers screens (PLAN-UI3-10, onboarding lane)', (
     render(OnboardingView);
 
     expect(screen.getByTestId('provider-token')).toHaveTextContent(
-      'Stored in the credential store of this machine (Files in ~/.plan-marshall-mcp/credentials/); it is never shown again and never reaches a model or a log.',
+      'Will be stored in the credential store of this machine (Files in ~/.plan-marshall-mcp/credentials/); it is never shown again and never reaches a model or a log.',
     );
   });
 });

@@ -26,23 +26,23 @@ import de.planmarshall.api.json.JsonTree;
 
 /**
  * Resource representation of a credential entry's status
- * ({@code GET /api/v1/credentials/{credential_key}}): whether the entry exists, the path of the
- * token it reads, and when that token expires. The secret itself never leaves the runtime and is
+ * ({@code GET /api/v1/credentials/{credential_key}}): whether the entry exists, the store that
+ * keeps its token, and when that token expires. The secret itself never leaves the runtime and is
  * never part of this representation.
  *
  * @param status    whether the credential entry is present
- * @param tokenPath the path of the token, or {@code null} when no entry is present
+ * @param store     the store that keeps the token, or {@code null} when the runtime names none
  * @param expiry    when the token expires, or {@code null} when there is no known expiry
  * @param links     the links of the resource
  */
 public record CredentialStatusResource(
         Availability status,
-        @Nullable String tokenPath,
+        @Nullable Store store,
         @Nullable Instant expiry,
         List<ResourceLink> links
 ) {
     public static final String FIELD_STATUS = "status";
-    public static final String FIELD_TOKEN_PATH = "token_path";
+    public static final String FIELD_STORE = "store";
     public static final String FIELD_EXPIRY = "expiry";
 
     /**
@@ -108,6 +108,45 @@ public record CredentialStatusResource(
         }
     }
 
+    /**
+     * The closed set of the stores a token can lie in.
+     */
+    public enum Store {
+
+        /** The keychain of macOS. */
+        KEYCHAIN("keychain"),
+
+        /** The Secret Service of a Linux desktop. */
+        SECRET_SERVICE("secret-service"),
+
+        /** Files in the machine's own directory. */
+        FILE("file");
+
+        private final String wire;
+
+        Store(String wire) {
+            this.wire = wire;
+        }
+
+        /**
+         * @return the wire representation of this store
+         */
+        public String wire() {
+            return wire;
+        }
+
+        /**
+         * Resolves a wire value to its store.
+         *
+         * @param wire the wire representation
+         * @return the matching store, or {@code null} if none matches
+         */
+        public static @Nullable Store fromWire(@Nullable String wire) {
+            return Arrays.stream(values()).filter(store -> store.wire.equalsIgnoreCase(wire)).findFirst()
+                    .orElse(null);
+        }
+    }
+
     public CredentialStatusResource {
         Objects.requireNonNull(status, FIELD_STATUS);
         links = links == null ? List.of() : List.copyOf(links);
@@ -121,8 +160,8 @@ public record CredentialStatusResource(
     public Map<String, Object> toMap() {
         var map = new LinkedHashMap<String, Object>();
         map.put(FIELD_STATUS, status.wire());
-        if (tokenPath != null) {
-            map.put(FIELD_TOKEN_PATH, tokenPath);
+        if (store != null) {
+            map.put(FIELD_STORE, store.wire());
         }
         if (expiry != null) {
             map.put(FIELD_EXPIRY, expiry.toString());
@@ -164,9 +203,14 @@ public record CredentialStatusResource(
         if (status == null) {
             throw new JsonFormatException("Unknown credential availability: " + wire);
         }
+        var storeWire = JsonTree.string(map, FIELD_STORE);
+        var store = Store.fromWire(storeWire);
+        if (storeWire != null && store == null) {
+            throw new JsonFormatException("Unknown credential store: " + storeWire);
+        }
         return new CredentialStatusResource(
                 status,
-                JsonTree.string(map, FIELD_TOKEN_PATH),
+                store,
                 instantOf(map, FIELD_EXPIRY),
                 ResourceLink.fromArray(map.get(ResourceLink.FIELD_LINKS)));
     }
