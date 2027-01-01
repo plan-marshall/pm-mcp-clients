@@ -399,6 +399,7 @@ class PlanViewFullScreenTest {
             await(() -> virtual.alternateScreenActive() && shows(virtual, "TASK-003"));
             virtual.typeUntil("g", () -> selects(virtual, "init"));
             assertTrue(shows(virtual, "more below"), String.join("\n", virtual.screen().lines()));
+            assertEquals(1, virtual.screen().invertedRows().size(), "nothing of the row selected before stays inverted (CR2-351): " + virtual.screen().invertedRows() + virtual.screen().lines());
 
             virtual.typeUntil("G", () -> selects(virtual, "All steps"));
 

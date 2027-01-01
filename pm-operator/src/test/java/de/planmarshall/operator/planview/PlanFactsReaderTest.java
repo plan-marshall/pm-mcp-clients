@@ -1,0 +1,143 @@
+/*
+ * Copyright © 2026-present Oliver Wolff
+ *
+ * SPDX-License-Identifier: LicenseRef-Proprietary
+ *
+ * All rights reserved. This file is part of plan-marshall-mcp, which is proprietary software.
+ * No right to use, copy, modify or distribute this file is granted; see the LICENSE.md file at
+ * the root of this repository.
+ */
+package de.planmarshall.operator.planview;
+
+import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+
+import de.cuioss.test.generator.Generators;
+import de.cuioss.test.generator.junit.EnableGeneratorController;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import org.jspecify.annotations.Nullable;
+
+import de.planmarshall.api.control.HoldRecord;
+import de.planmarshall.api.http.HttpResponse;
+import de.planmarshall.api.overview.NeedsOperatorItem;
+import de.planmarshall.api.overview.NeedsOperatorKind;
+import de.planmarshall.api.overview.WorkLocation;
+import de.planmarshall.api.process.ProcessTree;
+
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
+@DisplayName("PlanFactsReader")
+@EnableGeneratorController
+class PlanFactsReaderTest {
+
+    private static final Instant NOW = Instant.parse("2026-10-20T12:00:00Z");
+
+    private final String planId = "plan-" + Generators.letterStrings(4, 8).next().toLowerCase(Locale.ROOT);
+    private final Map<String, String> answers = new HashMap<>();
+
+    private ProcessTree tree(String state) throws IOException {
+        return ProcessTree.fromJson("{\"plan_id\":\"" + planId + "\",\"current_phase\":\"execute\",\"phase_state\":\"" + state
+                            + "\",\"nodes\":[]}");
+    }
+
+    private void servePlan(String fields) {
+        answers.put("/api/v1/plans/" + planId, "{\"plan_id\":\"" + planId + "\"" + fields + "}");
+    }
+
+    private void serveActions(String state, String point) {
+        answers.put("/api/v1/plans/" + planId + "/actions", "{\"subject_kind\":\"plan\",\"subject_id\":\"" + planId + "\",\"state\":\"" + state
+                            + "\",\"actions\":[]" + (point.isEmpty() ? "" : ",\"pausing_point\":\"" + point + "\"") + "}");
+    }
+
+    private PlanFacts read(String state, @Nullable HoldRecord hold, NeedsOperatorItem... needs) throws IOException {
+        return PlanFactsReader.read(request -> {
+            var body = answers.get(request.target());
+            return new HttpResponse(body == null ? 404 : 200, "application/json",
+                                (body == null ? "{}" : body).getBytes(StandardCharsets.UTF_8));
+        }, _ -> {
+            if (hold == null) {
+                throw new IOException("the hold could not be read");
+            }
+            return hold;
+        }, tree(state), List.of(needs), "en", NOW);
+    }
+
+    private static String waiting(String reason, String subject) {
+        return ",\"time\":{\"started_at\":\"2026-10-20T08:00:00Z\",\"as_of\":\"2026-10-20T12:00:00Z\",\"total_seconds\":14400,"
+                            + "\"now\":{\"node_id\":\"execute\",\"entered_at\":\"2026-10-20T11:00:00Z\",\"waits\":[{\"group\":\"operator\","
+                            + "\"reason\":\"" + reason + "\",\"since\":\"2026-10-20T11:30:00Z\"" + subject + "}]},"
+                            + "\"split\":[],\"reasons\":[],\"phases\":[]}";
+    }
+
+    @ParameterizedTest(name = "process {0}, plan {1}, acts {2}: {4}")
+    @CsvSource({"pausing, running, running, '', ''", "running, pausing, running, phase, phase",
+                "running, running, pausing, task, task", "running, running, running, task, "})
+    @DisplayName("a plan is pausing as soon as one of the answers says so (CR2-108)")
+    void pausing(String process, String plan, String acts, String point, @Nullable String expected) throws Exception {
+        servePlan(",\"phase_state\":\"" + plan + "\"");
+        serveActions(acts, point);
+
+        assertEquals(expected, read(process, null).pausingPoint());
+    }
+
+    @Test
+    @DisplayName("without the acts the plan's own answer still says that it is pausing")
+    void pausingWithoutTheActs() throws Exception {
+        assertAll(
+                            () -> assertEquals("", read("pausing", null).pausingPoint()),
+                            () -> assertNull(read("running", null).pausingPoint()),
+                            () -> assertNull(read("running", null).resource()));
+    }
+
+    @Test
+    @DisplayName("a held plan names the file that changed, and the command with the acts of the hold")
+    void held() throws Exception {
+        var file = Generators.letterStrings(4, 9).next() + ".json";
+        var hold = HoldRecord.fromMap(Map.of("hold_id", "H-0007", "subject_id", planId, "subject_kind", "plan",
+                            "kind", "integrity_hold", "cause", "changed", "file_path", file, "acts", List.of("retry", "abort"),
+                            "since", "2026-10-20T11:27:00Z"));
+        servePlan(waiting("integrity_hold", ""));
+
+        assertEquals(new PlanFacts.Asked(PlanFacts.Asked.What.HOLD, file + " changed outside plan-marshall",
+                            "plan resolve " + planId + " H-0007 --act retry | abort", Instant.parse("2026-10-20T11:27:00Z")),
+                            read("running", hold).asked());
+    }
+
+    @Test
+    @DisplayName("a plan that waits for a decision names it from the list of needs, and only its own")
+    void decisionOfTheNeeds() throws Exception {
+        var question = Generators.letterStrings(8, 16).next();
+        var other = need(planId + "-2", "Q-1", question);
+
+        assertAll(
+                            () -> assertEquals(new PlanFacts.Asked(PlanFacts.Asked.What.DECISION, "Q-014 " + question, "answer Q-014",
+                                                NOW), read("waiting_for_you", null, other, need(planId, "Q-014", question)).asked()),
+                            () -> assertNull(read("waiting_for_you", null, other).asked()));
+    }
+
+    private static NeedsOperatorItem need(String plan, String id, String title) {
+        return new NeedsOperatorItem(NeedsOperatorKind.DECISION, "/api/v1/plans/" + plan + "/decisions/" + id, null, null,
+                            new WorkLocation(plan, plan, null), NOW, "plan", title, null);
+    }
+
+    @Test
+    @DisplayName("the question the plan's own wait names stands where the list of needs does not have it")
+    void decisionOfTheWait() throws Exception {
+        var question = Generators.letterStrings(8, 16).next();
+        servePlan(waiting("decision", ",\"subject\":{\"kind\":\"decision\",\"address\":\"/api/v1/plans/" + planId
+                            + "/decisions/Q-014\",\"label\":\"" + question + "\"}"));
+
+        assertEquals(new PlanFacts.Asked(PlanFacts.Asked.What.DECISION, "Q-014 " + question, "answer Q-014",
+                            Instant.parse("2026-10-20T11:30:00Z")), read("waiting_for_you", null).asked());
+    }
+}

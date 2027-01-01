@@ -21,6 +21,8 @@ import org.jline.keymap.BindingReader;
 import org.jline.keymap.KeyMap;
 import org.jline.terminal.Attributes;
 import org.jline.terminal.Terminal;
+import org.jline.utils.AttributedString;
+import org.jline.utils.AttributedStyle;
 import org.jline.utils.Display;
 import org.jline.utils.InfoCmp;
 import org.jline.utils.NonBlockingReader;
@@ -584,8 +586,28 @@ public final class TuiScreenDriver {
             display.reset();
         }
         display.update(frame.lines(), 0);
+        clearBehindTheSelection(frame.lines(), columns);
         drawLinks(frame.links());
         return screen;
+    }
+
+    /**
+     * Clears the last column behind every inverted line. The layout leaves that column empty, and
+     * {@link Display} goes to the next line with a blank there in the attributes of the line: behind the
+     * selected row it is inverted, and as no line owns it, it stayed when the selection went on (CR2-351).
+     */
+    private void clearBehindTheSelection(List<AttributedString> lines, int columns) {
+        terminal.writer().write("\u001b7");
+        terminal.puts(InfoCmp.Capability.exit_attribute_mode);
+        for (int index = 0; index < lines.size(); index++) {
+            var line = lines.get(index);
+            if (line.length() > 0 && AttributedStyle.DEFAULT.inverse().equals(line.styleAt(line.length() - 1))) {
+                terminal.puts(InfoCmp.Capability.cursor_address, index, columns - 1);
+                terminal.puts(InfoCmp.Capability.clr_eol);
+            }
+        }
+        terminal.writer().write("\u001b8");
+        terminal.flush();
     }
 
     /**

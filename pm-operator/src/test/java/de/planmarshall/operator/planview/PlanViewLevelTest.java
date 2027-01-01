@@ -161,7 +161,7 @@ class PlanViewLevelTest {
     class Route {
 
         @Test
-        @DisplayName("folds what is done, opens where the plan is, and has the time at the right end (CR2-055, CR2-108)")
+        @DisplayName("folds what is done, opens where the plan is, and has the time at the right end (DR-22, DR-31)")
         void foldsWhatIsDone() throws Exception {
             assertEquals(List.of(
                                 at("\u2713 init and refine", "16 min"),
@@ -202,7 +202,7 @@ class PlanViewLevelTest {
         }
 
         @Test
-        @DisplayName("says each of several waits on a line of its own, below the phase that waits (CR2-001)")
+        @DisplayName("says each of several waits on a line of its own, below the phase that waits (DR-07, DR-10)")
         void severalWaits() throws Exception {
             var view = view(TREE, null, facts("execute.envelope", WAITS, null));
 
@@ -428,7 +428,7 @@ class PlanViewLevelTest {
     class AllSteps {
 
         @Test
-        @DisplayName("replace the route with every phase, what is not in the plan counted at the end (CR2-057)")
+        @DisplayName("replace the route with every phase, what is not in the plan counted at the end (DR-22, DR-31)")
         void everyPhase() throws Exception {
             var view = view();
 
@@ -471,7 +471,7 @@ class PlanViewLevelTest {
     class Head {
 
         @Test
-        @DisplayName("says what the plan does and since when, what runs, and how far it is (CR2-002, CR2-108)")
+        @DisplayName("says what the plan does and since when, what runs, and how far it is (CR2-055)")
         void running() throws Exception {
             assertEquals(List.of(
                                 "\u25b6 A model works  6 min",
@@ -480,7 +480,7 @@ class PlanViewLevelTest {
         }
 
         @Test
-        @DisplayName("has the tokens and the change from 100 columns; where both have no room, the tokens lose their split")
+        @DisplayName("has the tokens and the change from 100 columns; where both have no room, the tokens lose their split (CR2-057)")
         void wide() throws Exception {
             var tree = TREE.replace(POSITION, "\"change\": {\"files\": 12, \"insertions\": 340, \"deletions\": 27, \"unplanned\": 2}, " + POSITION);
 
@@ -544,6 +544,16 @@ class PlanViewLevelTest {
                                 "  execute 2/4 \u00b7 started 08:05 \u00b7 3 h 55 min in all \u00b7 #214",
                                 "  execute 2/4 \u00b7 started 08:05 \u00b7 3 h 55 min in all \u00b7 #214",
                                 "  execute 2/4 \u00b7 3 h 55 min in all"), List.of(head(view, "en", 80).getLast(), head(view, "en", 60).getLast(), head(view, "en", 40).getLast()));
+        }
+
+        @ParameterizedTest
+        @CsvSource({"task, en, \u25b6 Pausing after the task \u00b7 a model works  6 min", "phase, en, \u25b6 Pausing after the phase \u00b7 a model works  6 min",
+                    "task, de, \u25b6 H\u00e4lt nach der Aufgabe an \u00b7 ein Modell arbeitet  6 min"})
+        @DisplayName("says that the plan is pausing and where, before what still runs (CR2-108)")
+        void pausing(String point, String locale, String sentence) throws Exception {
+            var facts = new PlanFacts(null, CLOCK.instant(), null, point);
+
+            assertEquals(sentence, head(view(TREE, null, facts), locale, 80).getFirst());
         }
 
         @Test

@@ -81,6 +81,65 @@ class PlanViewCommandTest {
     @Test
     @DisplayName("prints the head, the route with the word of each sign, and the commands that lead on (DR-32)")
     void shouldRenderIndentedProcessTree() throws Exception {
+        serveFixRelay();
+
+        int code = execute("plan", "fix-relay");
+        var output = out.toString();
+
+        assertEquals(0, code);
+        assertEquals("""
+                            Fix Relay Transport
+                              ▶ A model works  6 min
+                                TASK-003 implement
+                                execute 1/2 · 2 h 10 min in all
+                                #214 https://github.com/plan-marshall/pm-mcp-clients/pull/214
+                                in pm-mcp-clients · epic relay-hardening
+
+                              ✓ done     init                                                          2 min
+                              ▶ running  execute  1 of 2 tasks                                        25 min
+                                ✓ done     TASK-001 implement                                         10 min
+                                ▶ running  TASK-003 implement                                          6 min
+                              ○ to come  finalize
+
+                              plan fix-relay --all             every step of the process
+                              plan fix-relay --tokens          tokens so far 412 k
+                              status --project pm-mcp-clients  its project
+                              epic relay-hardening             its epic
+                            """, output);
+    }
+
+    @Test
+    @DisplayName("German prints the commands as they must be typed, and translates what they lead to (CR2-088)")
+    void germanKeepsTheCommands() throws Exception {
+        serveFixRelay();
+
+        int code = execute(Clock.systemUTC(), "de", "plan", "fix-relay", "--print");
+        var lines = out.toString().lines().map(line -> line.strip().replaceAll(" {2,}", "  ")).toList();
+
+        assertAll(
+                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertTrue(lines.containsAll(List.of(
+                                "plan fix-relay --all  alle Schritte des Prozesses",
+                                "plan fix-relay --tokens  Tokens bisher 412 Tsd.",
+                                "status --project pm-mcp-clients  sein Projekt",
+                                "epic relay-hardening  sein Epic")), out.toString()));
+    }
+
+    @Test
+    @DisplayName("--tokens prints the tokens by phase and by role below the route (CR2-001)")
+    void tokensByPhaseAndRole() throws Exception {
+        serveFixRelay();
+
+        int code = execute("plan", "fix-relay", "--tokens");
+        var lines = out.toString().lines().map(line -> line.strip().replaceAll(" {2,}", "  ")).toList();
+
+        assertAll(
+                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertTrue(lines.containsAll(List.of("by phase", "execute  60 k", "by role", "implement  60 k")),
+                                                out.toString()));
+    }
+
+    private void serveFixRelay() throws IOException {
         fixture.start((request, response) -> {
             if ("/api/v1/plans/fix-relay/process".equals(request.target()) && "GET".equals(request.method())) {
                 response.json(200, """
@@ -179,30 +238,6 @@ class PlanViewCommandTest {
                 response.send(404, null, "");
             }
         });
-
-        int code = execute("plan", "fix-relay");
-        var output = out.toString();
-
-        assertEquals(0, code);
-        assertEquals("""
-                            Fix Relay Transport
-                              ▶ A model works  6 min
-                                TASK-003 implement
-                                execute 1/2 · 2 h 10 min in all
-                                #214 https://github.com/plan-marshall/pm-mcp-clients/pull/214
-                                in pm-mcp-clients · epic relay-hardening
-
-                              ✓ done     init                                                          2 min
-                              ▶ running  execute  1 of 2 tasks                                        25 min
-                                ✓ done     TASK-001 implement                                         10 min
-                                ▶ running  TASK-003 implement                                          6 min
-                              ○ to come  finalize
-
-                              plan fix-relay --all             every step of the process
-                              plan fix-relay --tokens          tokens so far 412 k
-                              status --project pm-mcp-clients  its project
-                              epic relay-hardening             its epic
-                            """, output);
     }
 
     @Test
