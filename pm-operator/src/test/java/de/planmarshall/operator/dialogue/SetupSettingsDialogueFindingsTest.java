@@ -121,10 +121,12 @@ class SetupSettingsDialogueFindingsTest {
     @DisplayName("CR2-030: a failed harness check shows every stage with its mark, cause and fix")
     void failedHarnessCheckShowsStagesAndFix() {
         var harnessName = Generators.letterStrings(4, 10).next();
+        var finding = Generators.letterStrings(4, 10).next();
+        var fix = Generators.letterStrings(4, 10).next();
         var verification = map("stages", map("identity", "passed", "usage", "failed"),
                             "findings", List.of(map("stage", "usage",
-                                                "finding", "no cache figures were reported",
-                                                "fix", "name the field that carries the cache figures")),
+                                                "finding", finding,
+                                                "fix", fix)),
                             "usage", map("coverage", "partial",
                             "figures", map("input", "reported",
                             "cache_write", "not_reported")));
@@ -137,8 +139,8 @@ class SetupSettingsDialogueFindingsTest {
         assertAll(
                             () -> assertTrue(content.contains("\u2713  identity  passed"), content),
                             () -> assertTrue(content.contains("\u2717  usage  failed"), content),
-                            () -> assertTrue(content.contains("no cache figures were reported"), content),
-                            () -> assertTrue(content.contains("name the field that carries the cache figures"), content));
+                            () -> assertTrue(content.contains(finding), content),
+                            () -> assertTrue(content.contains(fix), content));
     }
 
     @Test
@@ -174,12 +176,13 @@ class SetupSettingsDialogueFindingsTest {
     @DisplayName("CR2-224: a role proposal renders harness, model and effort in words")
     void roleProposalRendersInWords() {
         var role = map("role", "qgate", "class", "read_only", "phase", "review",
-                            "harness_id", "opencode", "model_id", "qwen-coder-32b", "effort", "",
+                            "harness_id", "opencode", "model_id", "qwen-coder-32b", "effort", "high",
                             "origin", "steward",
-                            "departure", map("harness_id", "opencode", "model_id", "qwen-coder-32b", "effort", ""));
+                            "departure", map("harness_id", "claude", "model_id", "opus-5.5", "effort", "medium"));
         var frame = new StateDialogue.Frame("roles.review", "operator_wait", 5, 8, "Give every role a harness and a model",
                             map("summary", "Give every role a harness and a model",
-                                                "harnesses", List.of(map("harness_id", "opencode", "name", "OpenCode")),
+                                                "harnesses", List.of(map("harness_id", "opencode", "name", "OpenCode"),
+                                                                    map("harness_id", "claude", "name", "Claude Code")),
                                                 "roles", List.of(role)),
                             List.of());
 
@@ -189,7 +192,11 @@ class SetupSettingsDialogueFindingsTest {
                             () -> assertTrue(content.contains("qgate"), content),
                             () -> assertTrue(content.contains("OpenCode"), content),
                             () -> assertTrue(content.contains("qwen-coder-32b"), content),
+                            () -> assertTrue(content.contains("high"), content),
                             () -> assertTrue(content.contains("Proposed:"), content),
+                            () -> assertTrue(content.contains("Claude Code"), content),
+                            () -> assertTrue(content.contains("opus-5.5"), content),
+                            () -> assertTrue(content.contains("medium"), content),
                             () -> assertFalse(content.contains("{harness_id="), content));
     }
 
@@ -197,9 +204,10 @@ class SetupSettingsDialogueFindingsTest {
     @DisplayName("CR2-027: a role without a model is marked and not offered for plain acceptance")
     void roleWithoutModelIsMarked() throws Exception {
         var roleName = Generators.letterStrings(4, 10).next();
+        var advisory = Generators.letterStrings(4, 10).next();
         var role = map("role", roleName, "class", "zero_tool", "phase", "review",
                             "harness_id", "", "model_id", "", "effort", "", "origin", "unmet",
-                            "advisory", map("why", "No chosen model is of the fast tier."));
+                            "advisory", map("why", advisory));
         var frame = new StateDialogue.Frame("roles.review", "operator_wait", 5, 8, "Give every role a harness and a model",
                             map("summary", "Give every role a harness and a model", "roles", List.of(role)),
                             List.of(new StateDialogue.Link("set", "submit", true),
@@ -220,7 +228,7 @@ class SetupSettingsDialogueFindingsTest {
                             () -> assertTrue(content.contains(roleName), content),
                             () -> assertTrue(content.contains("no tools"), content),
                             () -> assertTrue(content.contains("no harness"), content),
-                            () -> assertTrue(content.contains("No chosen model is of the fast tier."), content),
+                            () -> assertTrue(content.contains(advisory), content),
                             () -> assertTrue(output.contains(roleName), output),
                             () -> assertFalse(output.contains("Record this choice"), output));
     }
@@ -228,11 +236,14 @@ class SetupSettingsDialogueFindingsTest {
     @Test
     @DisplayName("CR2-228: failed harness checks carry a cross, the cause and the fix arrow; missing figures are named")
     void failedChecksAndMissingFiguresAreMarked() {
+        var cause = Generators.letterStrings(4, 10).next();
+        var fix = Generators.letterStrings(4, 10).next();
+        var secondCause = Generators.letterStrings(4, 10).next();
+        var secondFix = Generators.letterStrings(4, 10).next();
         var checks = List.of(map("harness", "claude", "name", "Claude Code", "result", "fail",
-                            "cause", "not logged in", "fix", "claude login", "command", "claude login"),
+                            "cause", cause, "fix", fix, "command", fix),
                             map("harness", "opencode", "name", "OpenCode", "result", "fail",
-                                                "cause", "version 0.9.2 is not supported",
-                                                "fix", "install a version in 1.5 - 1.x"));
+                                                "cause", secondCause, "fix", secondFix));
         var failed = new StateDialogue.Frame("harness.probe-failed", "operator_wait", 3, 8, "No harness passed its check",
                             map("summary", "No harness passed its check", "checks", checks), List.of());
         var partial = new StateDialogue.Frame("harness.tokens-partial", "operator_wait", 3, 8,
@@ -248,8 +259,10 @@ class SetupSettingsDialogueFindingsTest {
 
         assertAll(
                             () -> assertTrue(failedContent.contains("\u2717 Claude Code"), failedContent),
-                            () -> assertTrue(failedContent.contains("not logged in"), failedContent),
-                            () -> assertTrue(failedContent.contains("\u2192 claude login"), failedContent),
+                            () -> assertTrue(failedContent.contains(cause), failedContent),
+                            () -> assertTrue(failedContent.contains("\u2192 " + fix), failedContent),
+                            () -> assertTrue(failedContent.contains(secondCause), failedContent),
+                            () -> assertTrue(failedContent.contains("\u2192 " + secondFix), failedContent),
                             () -> assertTrue(partialContent.contains("cache read, cache write"), partialContent),
                             () -> assertTrue(partialContent.contains("not reported: cache read, cache write"), partialContent));
     }

@@ -12,6 +12,7 @@ package de.planmarshall.operator;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.ByteArrayInputStream;
@@ -20,6 +21,8 @@ import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -535,8 +538,106 @@ class CredentialsCommandTest {
                             () -> assertTrue(text.contains("stored"), text),
                             () -> assertTrue(text.contains("system keychain"), text),
                             () -> assertTrue(text.contains(expiryPhrase(expiry)), text),
-                            () -> assertTrue(text.contains("credentials rotate 'github'"), text),
+                            () -> assertTrue(text.contains("credentials rotate github"), text),
                             () -> assertEquals("", err.toString()));
+    }
+
+    @Test
+    @DisplayName("a credential whose status says not_found is omitted from the list")
+    void usageSkipsACredentialTheStatusReportsAbsent() throws Exception {
+        var key = Generators.letterStrings(4, 8).next();
+        PmOperatorTest.writeLiveRecord(fixture);
+        fixture.start((request, response) -> {
+            if ("/api/v1/machine/settings".equals(request.target())) {
+                response.json(200, """
+                                    {"revision":1,"aspects":[],"consents":[],"credentials":[
+                                      {"key":"%s","provider":"GitHub","kind":"fine-grained",
+                                       "expires_in_days":9,"expired":false}]}
+                                    """.formatted(key));
+            } else if (("/api/v1/credentials/" + key).equals(request.target())) {
+                response.json(200, "{\"status\":\"not_found\"}");
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        var code = run(context(""), "credentials");
+
+        var text = TestText.plain(out.toString());
+        assertAll(
+                            () -> assertEquals(0, code, text + err),
+                            () -> assertTrue(text.contains("No credential entry is kept."), text),
+                            () -> assertFalse(text.contains(key), text));
+    }
+
+    @Test
+    @DisplayName("a status answer that is not a credential record fails the list")
+    void usageFailsOnAMalformedStatusAnswer() throws Exception {
+        var key = Generators.letterStrings(4, 8).next();
+        PmOperatorTest.writeLiveRecord(fixture);
+        fixture.start((request, response) -> {
+            if ("/api/v1/machine/settings".equals(request.target())) {
+                response.json(200, """
+                                    {"revision":1,"aspects":[],"consents":[],"credentials":[
+                                      {"key":"%s","provider":"GitHub","kind":"fine-grained",
+                                       "expires_in_days":9,"expired":false}]}
+                                    """.formatted(key));
+            } else if (("/api/v1/credentials/" + key).equals(request.target())) {
+                response.json(200, "[]");
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        var code = run(context(""), "credentials");
+
+        var text = TestText.plain(err.toString());
+        assertAll(
+                            () -> assertNotEquals(0, code, text),
+                            () -> assertTrue(text.contains("no credential record"), text),
+                            () -> assertFalse(out.toString().contains(key), out.toString()));
+    }
+
+    @Test
+    @DisplayName("a status expiry timestamp shows its remaining days")
+    void usageReadsAnExpiryTimestampFromTheStatus() throws Exception {
+        var key = Generators.letterStrings(4, 8).next();
+        var days = Generators.integers(2, 30).next();
+        var expiry = Instant.now().plus(Duration.ofDays(days)).toString();
+        PmOperatorTest.writeLiveRecord(fixture);
+        fixture.start((request, response) -> {
+            if ("/api/v1/machine/settings".equals(request.target())) {
+                response.json(200, """
+                                    {"revision":1,"aspects":[],"consents":[],"credentials":[
+                                      {"key":"%s","provider":"GitHub","kind":"fine-grained",
+                                       "expires_in_days":9,"expired":false}]}
+                                    """.formatted(key));
+            } else if (("/api/v1/credentials/" + key).equals(request.target())) {
+                response.json(200, """
+                                    {"status":"present","provider":"GitHub","kind":"fine-grained",
+                                     "expiry":"%s","token_path":"os"}
+                                    """.formatted(expiry));
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        var code = run(context(""), "credentials");
+
+        var text = TestText.plain(out.toString());
+        assertAll(
+                            () -> assertEquals(0, code, text + err),
+                            () -> assertTrue(text.contains("expires in " + days + " days"), text));
+    }
+
+    @Test
+    @DisplayName("a credential key is shell-safe in copied commands")
+    void shellQuoteKeepsSafeKeysAndQuotesOthers() {
+        var safe = Generators.letterStrings(4, 8).next();
+        var spaced = safe + " " + Generators.letterStrings(4, 8).next();
+        assertAll(
+                            () -> assertEquals(safe, CredentialsCommand.shellQuote(safe)),
+                            () -> assertEquals("\"" + spaced + "\"", CredentialsCommand.shellQuote(spaced)));
     }
 
     private static String expiryPhrase(int days) {

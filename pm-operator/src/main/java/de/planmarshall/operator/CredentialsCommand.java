@@ -159,7 +159,7 @@ public final class CredentialsCommand implements Callable<Integer> {
             if (statusFailed) {
                 return PmOperator.EXIT_FAILURE;
             }
-            if (status == null) {
+            if (status == null || isNotFound(status)) {
                 continue;
             }
             if (!printed) {
@@ -195,32 +195,82 @@ public final class CredentialsCommand implements Callable<Integer> {
     }
 
     private static String renewCommand(String locale, String key) {
-        var quote = String.valueOf('\'');
-        var safeKey = TerminalSanitizer.sanitizeLine(key);
-        var quoted = quote + safeKey.replace(quote, quote + "\\" + quote + quote) + quote;
-        return MessageCatalogue.format(locale, "operator.credentials.renew_command", Map.of(KEY, quoted));
+        return MessageCatalogue.format(locale, "operator.credentials.renew_command",
+                            Map.of(KEY, shellQuote(key)));
     }
 
-    private static String listExpiry(String locale, MachineCredentialStatus entry,
+    /**
+     * @param value a credential key as runtime or operator text
+     * @return the key as a shell word: unquoted when safe, double-quoted with the POSIX specials
+     *         escaped otherwise, which Windows Command Prompt also accepts as quoting
+     */
+    static String shellQuote(String value) {
+        var safe = TerminalSanitizer.sanitizeLine(value);
+        if (safe.matches("[A-Za-z0-9._-]+")) {
+            return safe;
+        }
+        var escaped = safe.replace("\\", "\\\\")
+                            .replace("\"", "\\\"")
+                            .replace("$", "\\$")
+                            .replace("`", "\\`");
+        return "\"" + escaped + "\"";
+    }
+
+    private static boolean isNotFound(Map<String, Object> status) {
+        return "not_found".equalsIgnoreCase(JsonTree.string(status, STATUS));
+    }
+
+    private String listExpiry(String locale, MachineCredentialStatus entry,
                         Map<String, Object> status) {
-        var expired = Boolean.TRUE.equals(JsonTree.bool(status, EXPIRED_FIELD)) || entry.expired();
+        var statusExpired = JsonTree.bool(status, EXPIRED_FIELD);
+        var expired = statusExpired != null ? statusExpired : entry.expired();
         if (expired) {
-            var held = JsonTree.string(status, HELD_PLAN_FIELD);
-            if (held == null || held.isBlank()) {
-                held = entry.heldPlan();
+            return expiredPlanText(locale, entry, status);
+        }
+        var expiry = JsonTree.string(status, EXPIRY);
+        if (expiry != null && !expiry.isBlank()) {
+            try {
+                var remaining = Duration.between(context.clock().instant(), Instant.parse(expiry));
+                if (remaining.isNegative() || remaining.isZero()) {
+                    return expiredPlanText(locale, entry, status);
+                }
+                var days = Math.max(1, (remaining.toSeconds() + 86_399) / 86_400);
+                return MessageCatalogue.format(locale, TOKEN_EXPIRES, Map.of(DAYS, days));
+            } catch (DateTimeParseException _) {
+                // An unreadable expiry timestamp falls back to a day count the status may carry.
             }
-            return MessageCatalogue.format(locale, held == null ? TOKEN_EXPIRED_UNKNOWN : TOKEN_EXPIRED_PLAN,
-                                held == null ? Map.of()
-                                                : Map.of("plan", TerminalSanitizer.sanitizeLine(held)));
         }
         var days = JsonTree.integer(status, EXPIRES_IN_DAYS_FIELD);
-        if (days == null) {
+        if (days == null && statusExpired == null) {
             days = entry.expiresInDays();
         }
         if (days != null) {
             return MessageCatalogue.format(locale, TOKEN_EXPIRES, Map.of(DAYS, days));
         }
         return MessageCatalogue.format(locale, NO_EXPIRY, Map.of());
+    }
+
+    private static String expiredPlanText(String locale, MachineCredentialStatus entry,
+                        Map<String, Object> status) {
+        var held = nonBlank(JsonTree.string(status, HELD_PLAN_FIELD));
+        if (held != null) {
+            return MessageCatalogue.format(locale, TOKEN_EXPIRED_PLAN,
+                                Map.of("plan", TerminalSanitizer.sanitizeLine(held)));
+        }
+        var count = JsonTree.integer(status, "held_plans");
+        if (count != null && count > 0) {
+            return MessageCatalogue.format(locale, TOKEN_EXPIRED, Map.of(COUNT, count));
+        }
+        var entryHeld = nonBlank(entry.heldPlan());
+        if (entryHeld != null) {
+            return MessageCatalogue.format(locale, TOKEN_EXPIRED_PLAN,
+                                Map.of("plan", TerminalSanitizer.sanitizeLine(entryHeld)));
+        }
+        return MessageCatalogue.format(locale, TOKEN_EXPIRED_UNKNOWN, Map.of());
+    }
+
+    private static @Nullable String nonBlank(@Nullable String value) {
+        return value == null || value.isBlank() ? null : value;
     }
 
     private String locale() {
@@ -243,21 +293,34 @@ public final class CredentialsCommand implements Callable<Integer> {
      */
     @Nullable
     private Map<String, Object> readStatus(PrintWriter err, String key) throws IOException {
+        var locale = locale();
         var response = context.runtime(true).send(HttpRequest.get(path(key)));
         if (response.status() == 200) {
-            return JsonTree.asObject(JsonTree.parse(response.body()));
+            try {
+                var parsed = JsonTree.asObject(JsonTree.parse(response.body()));
+                if (parsed != null) {
+                    return parsed;
+                }
+            } catch (IOException _) {
+                // falls through to the malformed-answer refusal
+            }
+            reportStatusFailure(err, key, MessageCatalogue.format(locale,
+                                "operator.credentials.status_malformed", Map.of()));
+            return null;
         }
         if (response.status() == 404) {
             return null;
         }
+        reportStatusFailure(err, key, new OperatorRefusedException(CREDENTIALS, response).message(locale));
+        return null;
+    }
+
+    private void reportStatusFailure(PrintWriter err, String key, String reason) {
         var locale = locale();
         err.println(OperatorStyle.refused(MessageCatalogue.format(locale, "operator.credentials.status_failed",
-                            Map.of(KEY, TerminalSanitizer.sanitizeLine(key), REASON,
-                                                new OperatorRefusedException(CREDENTIALS, response)
-                                                                    .message(locale)))));
+                            Map.of(KEY, TerminalSanitizer.sanitizeLine(key), REASON, reason))));
         err.flush();
         statusFailed = true;
-        return null;
     }
 
     static String stateText(@Nullable Map<String, Object> status, String locale) {

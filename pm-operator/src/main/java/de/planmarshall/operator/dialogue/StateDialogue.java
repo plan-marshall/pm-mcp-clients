@@ -1817,7 +1817,7 @@ public final class StateDialogue {
         }
         var path = stringOf(map, PATH);
         if (path != null) {
-            parts.add(TerminalSanitizer.sanitizeLine(path));
+            parts.add(format("onboard.field.path", Map.of()) + " " + TerminalSanitizer.sanitizeLine(path));
         }
         addHarnessFlags(parts, map);
         addUsagePart(parts, map);
@@ -2092,7 +2092,8 @@ public final class StateDialogue {
             if (!missing.isEmpty()) {
                 var renderedCoverage = rendered(coverage);
                 lines.add(format("onboard.state.usage_partial",
-                                    Map.of(COVERAGE, renderedCoverage == null ? coverage : renderedCoverage,
+                                    Map.of(COVERAGE, renderedCoverage == null
+                                                        ? TerminalSanitizer.sanitizeLine(coverage) : renderedCoverage,
                                                         FIGURES, figureNames(missing))));
             }
         }
@@ -2211,7 +2212,7 @@ public final class StateDialogue {
             return item;
         }
         var field = factLabel(frame.stateId(), key);
-        return field != null ? field : key;
+        return TerminalSanitizer.sanitizeLine(field != null ? field : key);
     }
 
     private @Nullable String itemLabel(String field) {

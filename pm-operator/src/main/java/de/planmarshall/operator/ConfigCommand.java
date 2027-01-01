@@ -340,7 +340,9 @@ public final class ConfigCommand implements Callable<Integer> {
         for (var credential : settings.credentials()) {
             items.add(new Item("operator.settings.tokens.title", TerminalSanitizer.sanitizeLine(credential.key()),
                                 providerLine(locale, credential),
-                                List.of(CREDENTIALS, ROTATE, credential.key())));
+                                List.of(CREDENTIALS, ROTATE,
+                                                    de.planmarshall.operator.CredentialsCommand.shellQuote(
+                                                                        credential.key()))));
         }
         items.add(new Item(null,
                             MessageCatalogue.format(locale, "operator.settings.consents.title", Map.of()),
