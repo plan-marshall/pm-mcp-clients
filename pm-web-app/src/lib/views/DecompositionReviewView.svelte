@@ -220,13 +220,13 @@
     if (!readBack) return;
     // A removed plan has nothing to instruct again; a whole-draft read-back carries both cuts.
     if (readBack.planId !== '' && !readBack.after) return;
-    const draftLast = lastSent !== null && lastSent.kind !== 'edit';
+    const draftLast = lastSent;
     const target: FormTarget = readBack.planId
       ? lastSent && (lastSent.kind !== 'edit' || lastSent.planId === readBack.planId)
         ? { kind: lastSent.kind, planId: lastSent.planId }
         : { kind: 'edit', planId: readBack.planId }
-      : draftLast
-        ? { kind: lastSent.kind, planId: lastSent.planId }
+      : draftLast && draftLast.kind !== 'edit'
+        ? { kind: draftLast.kind, planId: draftLast.planId }
         : { kind: 'draft', planId: null };
     const sent =
       lastSent && lastSent.kind === target.kind && lastSent.planId === target.planId
