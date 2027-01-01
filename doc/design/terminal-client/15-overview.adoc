@@ -490,8 +490,8 @@ level.
 ┌ keys ───────────────────────────────────────────────────────────────────────┐
 │ move     ↑ k ↓ j move   PgUp PgDn page   g first   G last                   │
 │ open     Enter → l o open                                                   │
-│ actions  Space fold   1 2 3 4 5 6 7 8 9 act on row   ! what waits   / filter│
-│          r reload                                                           │
+│ actions  Space fold   1 2 3 4 5 6 7 8 9 act on row   ! what needs you       │
+│          / filter   r reload                                                │
 │ views    Tab next band   E ended work   S system   R reports   ? help      │
 │ leave    q leave                                                            │
 │                                                                             │
