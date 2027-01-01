@@ -2,10 +2,10 @@
   "id": "PLAN-UI3-31",
   "slug": "typed-text-stays-or-is-asked-about",
   "workstream": "WS-05",
-  "status": "running",
+  "status": "shipped",
   "lane": "runbook",
   "plan_marshall_plan_id": "",
-  "pr": "",
-  "landing": "",
+  "pr": "#1090, #1095",
+  "landing": "landings/PLAN-UI3-31.md",
   "seq": 32
 }
