@@ -185,7 +185,7 @@ class SetupScreensTest {
         @DisplayName("a role the verb puts back begins with its departure rejected, and Enter records that")
         void rolePutBackBeginsRejected() throws Exception {
             var source = new SetupScreens.Served(
-                                RolesReview.rejecting(state("roles.review@later-proposed"), "outline"::equals), READY);
+                                RolesReview.begun(state("roles.review@later-proposed"), "outline"::equals, Map.of()), READY);
             source.later = true;
 
             var screen = run(source, "en", "\n");

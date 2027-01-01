@@ -674,7 +674,7 @@ class AspectRunSourceTest {
                             () -> assertTrue(String.valueOf(body.get("roles")).contains("role=" + role
                                                 + ", "), bodies + screen.toString()),
                             () -> assertTrue(bodies.get(1).contains("\"role\":\"screener\""), bodies.get(1)),
-                            () -> assertTrue(screen.toString().contains(role + " · claude · opus-5.5 · high"), screen.toString()),
+                            () -> assertTrue(screen.toString().contains("- " + role + " · Claude Code · opus-5.5 · high   ✎ Changed"), screen.toString()),
                             () -> assertTrue(bodies.get(1).contains("\"effort\":\"high\""), bodies.get(1)),
                             () -> assertTrue(bodies.get(1).contains("\"decision\":\"" + ("review".equals(role) ? "reject"
                                                 : "accept") + "\""), bodies.get(1)),

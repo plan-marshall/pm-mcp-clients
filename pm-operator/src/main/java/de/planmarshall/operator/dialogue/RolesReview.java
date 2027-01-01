@@ -259,14 +259,18 @@ final class RolesReview {
     /** @return the rows of the roles that have another assignment already: what the verb gave is seen before it is recorded */
     List<String> changedRows() {
         return IntStream.range(0, roles.size()).filter(index -> changed.containsKey(text(roles.get(index), ROLE)))
-                            .mapToObj(this::row).toList();
+                            .mapToObj(index -> "- " + assignmentOf(index)).toList();
     }
 
     private String row(int index) {
+        return (index + 1) + ") " + assignmentOf(index);
+    }
+
+    private String assignmentOf(int index) {
         var role = roles.get(index);
         var change = changed.get(text(role, ROLE));
         var mark = change != null ? "   " + Glyphs.EDITABLE + " " + format("onboard.roles.origin.changed", Map.of()) : "";
-        return (index + 1) + ") " + TerminalSanitizer.sanitizeLine(text(role, ROLE)) + Glyphs.SEP
+        return TerminalSanitizer.sanitizeLine(text(role, ROLE)) + Glyphs.SEP
                             + dialogue.assignment(frame, change != null ? change : role) + mark;
     }
 
