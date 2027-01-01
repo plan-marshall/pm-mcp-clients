@@ -27,6 +27,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -678,7 +679,9 @@ class CredentialsCommandTest {
     @Test
     @DisplayName("an entry that cannot be read is unknown in its row, and the list goes on")
     void listGoesOnPastAnUnreadableEntry() throws Exception {
-        serveCredentials(new TreeMap<>(Map.of("broken", "[]", "github", "{\"status\":\"present\",\"store\":\"file\"}")), null);
+        var name = Generators.letterStrings(4, 8).next().toLowerCase(Locale.ROOT);
+        var unreadable = "a" + name;
+        serveCredentials(new TreeMap<>(Map.of(unreadable, "[]", "b" + name, "{\"status\":\"present\",\"store\":\"file\"}")), null);
 
         var code = run(context(""), "credentials");
 
@@ -686,10 +689,10 @@ class CredentialsCommandTest {
         assertAll(
                             () -> assertEquals(1, code, out.toString()),
                             () -> assertEquals(2, rows.size(), rows.toString()),
-                            () -> assertTrue(rows.getFirst().startsWith("  broken   ")
+                            () -> assertTrue(rows.getFirst().startsWith("  " + unreadable + "   ")
                                                 && rows.getFirst().contains("   unknown   unknown   "), rows.toString()),
                             () -> assertTrue(rows.getLast().contains("files on this machine"), rows.toString()),
-                            () -> assertTrue(err.toString().contains("Failed to read broken"), err.toString()));
+                            () -> assertTrue(err.toString().contains("Failed to read " + unreadable), err.toString()));
     }
 
     /** Serves the settings with one row for each credential, and each credential's own status answer. */

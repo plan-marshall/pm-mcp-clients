@@ -12,7 +12,6 @@ package de.planmarshall.operator.dialogue;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import lombok.experimental.UtilityClass;
 import org.jspecify.annotations.Nullable;
 
@@ -31,8 +30,8 @@ public class StoreMove {
     private static final String CURRENT = "current";
     private static final String STORE_PREFIX = "store.";
     private static final String KEYS = "onboard.store.confirm-move.";
-    /** The links of the setup's own choice, each named after its store. */
-    private static final Set<String> STORE_LINKS = Set.of("os", "file");
+    /** The stores a token can be kept in, as the setup names them: its own choice has one link for each. */
+    public static final List<String> STORES = List.of("os", "file");
     private static final List<String> FIELDS = List.of("from", "to", "count");
 
     /**
@@ -113,7 +112,7 @@ public class StoreMove {
             if (named != null) {
                 return named;
             }
-            return STORE_LINKS.contains(link) ? link : proposed;
+            return STORES.contains(link) ? link : proposed;
         }
 
         private static @Nullable String text(@Nullable Object value) {

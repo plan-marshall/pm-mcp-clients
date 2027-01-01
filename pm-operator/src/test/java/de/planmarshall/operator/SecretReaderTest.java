@@ -436,7 +436,7 @@ class SecretReaderTest {
             var token = Generators.letterStrings(8, 20).next();
             var prompt = Generators.letterStrings(8, 20).next();
             var asked = new ArrayList<String>();
-            try (var terminal = processTerminal("x")) {
+            try (var terminal = processTerminal(Generators.letterStrings(1, 4).next())) {
                 var secret = SecretReader.readAt(prompt, terminal, new PrintWriter(written, true), "en", text -> {
                     asked.add(text);
                     return token.toCharArray();

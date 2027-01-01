@@ -508,6 +508,53 @@ class OnboardingScenarioTest {
         }
 
         @Test
+        @DisplayName("moves the tokens through the links' own addresses as through the step route")
+        void shouldMoveTheStoreThroughItsOwnLinks() throws Exception {
+            try (var runtime = MockRuntime.start(StandardScenarios.ONBOARDING)) {
+                runtime.goToState("store.choose@later");
+                var client = new UnixSocketHttpClient(runtime.socketPath());
+                var auth = Map.of("Authorization", "Bearer " + runtime.token());
+
+                var asked = facts(client, auth, "store/set", Map.of("current", "file"));
+                var before = storeOf(client, auth);
+                facts(client, auth, "store/move", Map.of());
+
+                assertAll(
+                        () -> assertEquals("os", asked.get("from")),
+                        () -> assertEquals("file", asked.get("to")),
+                        () -> assertEquals(2, JsonTree.integer(asked, "count")),
+                        () -> assertEquals("keychain", before, "nothing is recorded before the move is confirmed"),
+                        () -> assertEquals("file", storeOf(client, auth)));
+            }
+        }
+
+        @Test
+        @DisplayName("checks the named credential through the link's own address too")
+        void shouldCheckOneCredentialThroughItsOwnLink() throws Exception {
+            try (var runtime = MockRuntime.start(StandardScenarios.ONBOARDING)) {
+                runtime.goToState("settings.choose");
+                var client = new UnixSocketHttpClient(runtime.socketPath());
+                var auth = Map.of("Authorization", "Bearer " + runtime.token());
+
+                assertEquals("sonar", facts(client, auth, "settings/verify-providers/start", Map.of("key", "sonar")).get("key"));
+            }
+        }
+
+        private static Map<String, Object> facts(UnixSocketHttpClient client, Map<String, String> auth, String path,
+                Map<String, Object> body) throws Exception {
+            var res = client.send(HttpRequest.json("POST", "/api/v1/onboarding/" + path, JsonTree.write(body))
+                    .withHeader("Authorization", auth.get("Authorization")));
+            assertEquals(200, res.status(), path + " must be accepted");
+            return JsonTree.object(JsonTree.asObject(JsonTree.parse(new String(res.body(), StandardCharsets.UTF_8))), "facts");
+        }
+
+        private static Object storeOf(UnixSocketHttpClient client, Map<String, String> auth) throws Exception {
+            var res = client.send(HttpRequest.get("/api/v1/credentials/github")
+                    .withHeader("Authorization", auth.get("Authorization")));
+            return JsonTree.asObject(JsonTree.parse(new String(res.body(), StandardCharsets.UTF_8))).get("store");
+        }
+
+        @Test
         @DisplayName("checks the providers of the credential the settings name, as the catalogue's own link")
         void shouldCheckTheProvidersOfOneCredential() throws Exception {
             try (var runtime = MockRuntime.start(StandardScenarios.ONBOARDING)) {

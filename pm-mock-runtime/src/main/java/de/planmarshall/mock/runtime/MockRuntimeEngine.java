@@ -4002,13 +4002,15 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                     && ("choose".equals(linkName) || LINK_SET.equals(linkName))) {
                 recordHarnessChoice(answerBody);
             }
+            recordMoveAndCheck(activeStateId, linkName, answerBody);
             recordAspectAnswer(activeStateId, linkName, answerBody, channelOf(isWeb));
             transitionTo(onboardingTarget(activeStateId, linkName,
                     pastTokenState(activeStateId, linkName, answerBody, target)));
             var entered = this.currentStateId.get();
             var next = currentScenario.get().state(entered);
             var declared = next != null ? next.representation() : Map.of();
-            served = declared instanceof Map<?, ?> map ? speechRegistry.represent(entered, map) : declared;
+            served = declared instanceof Map<?, ?> map ? completed(entered, speechRegistry.represent(entered, map))
+                    : declared;
         }
 
         response.json(linkDef.status(), served);
@@ -4597,9 +4599,9 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      * @param store the recorded store, {@code os} or {@code file}
      * @return the store as the status of a credential names it; the mock's machine is a Mac
      */
-    private static CredentialStatusResource.Store servedStore(String store) {
-        return STORE_OS.equals(store) ? CredentialStatusResource.Store.KEYCHAIN
-                : CredentialStatusResource.Store.FILE;
+    private static WebCredentialResource.Store servedStore(String store) {
+        return STORE_OS.equals(store) ? WebCredentialResource.Store.KEYCHAIN
+                : WebCredentialResource.Store.FILE;
     }
 
     private void broadcastListenerChanged(ListenerState state) {
@@ -11666,8 +11668,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             var rep = speechRegistry.represent(stateId, declared);
             proposeRecordedLanguage(stateId, rep);
             proposeRecordedProviders(stateId, rep);
-            completeStoreFacts(stateId, rep);
-            completeProviderCheck(stateId, rep);
+            completed(stateId, rep);
             copyOperatorFacts(rep, body);
             copyOperatorScope(rep, body);
             var revision = rep.get(OperatorStateResource.FIELD_REVISION);
@@ -12175,17 +12176,29 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         if (state == null) {
             return;
         }
-        if (STATE_SETTINGS_CHOOSE.equals(state) && LINK_VERIFY_PROVIDERS.equals(linkName)) {
-            verifiedCredential = JsonTree.string(body, "key");
-        }
-        if (STATE_STORE_CONFIRM_MOVE.equals(state) && "move".equals(linkName)) {
-            machineCredentialStore = storeMoveTo;
-        }
+        recordMoveAndCheck(state, linkName, body);
         if (isLaterRunSubmit(state) || state.startsWith(STATE_VERIFY_PROVIDERS)) {
             recordAspectAnswer(state, linkName, body, channel);
         }
         if (state.startsWith("harness.") && ("choose".equals(linkName) || LINK_SET.equals(linkName))) {
             recordHarnessChoice(body);
+        }
+    }
+
+    /**
+     * Records the credential a check is asked for and the store a confirmed move goes to, whichever
+     * address the client took the link at.
+     *
+     * @param state    the state the step leaves
+     * @param linkName the link the step took
+     * @param body     the step's request body
+     */
+    private void recordMoveAndCheck(String state, @Nullable String linkName, Map<String, Object> body) {
+        if (STATE_SETTINGS_CHOOSE.equals(state) && LINK_VERIFY_PROVIDERS.equals(linkName)) {
+            verifiedCredential = JsonTree.string(body, "key");
+        }
+        if (STATE_STORE_CONFIRM_MOVE.equals(state) && "move".equals(linkName)) {
+            machineCredentialStore = storeMoveTo;
         }
     }
 
@@ -12324,6 +12337,12 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         completeFacts(representation, CONST_GITHUB.equals(key) ? Map.of("key", key)
                 : Map.of("key", key, KEY_PROVIDERS, List.of(Map.of(KEY_PROVIDER, key, KEY_READY, true)),
                 KEY_PLANS, ""));
+    }
+
+    private Map<Object, Object> completed(@Nullable String stateId, Map<Object, Object> representation) {
+        completeStoreFacts(stateId, representation);
+        completeProviderCheck(stateId, representation);
+        return representation;
     }
 
     private static void completeFacts(Map<Object, Object> representation, Map<String, Object> added) {

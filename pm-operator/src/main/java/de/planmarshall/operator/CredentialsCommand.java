@@ -24,6 +24,7 @@ import org.jline.reader.UserInterruptException;
 import org.jline.terminal.Terminal;
 import org.jspecify.annotations.Nullable;
 
+import de.planmarshall.api.entry.WebCredentialResource;
 import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.http.HttpResponse;
 import de.planmarshall.api.json.JsonTree;
@@ -436,7 +437,7 @@ public final class CredentialsCommand implements Callable<Integer> {
      *         client knows
      */
     private static @Nullable String storeKey(@Nullable Map<String, Object> status) {
-        var store = status != null ? CredentialStatusResource.Store.fromWire(JsonTree.string(status, STORE_FIELD)) : null;
+        var store = status != null ? WebCredentialResource.Store.fromWireOrNull(JsonTree.string(status, STORE_FIELD)) : null;
         return switch (store) {
             case KEYCHAIN -> "operator.credentials.store.keychain";
             case SECRET_SERVICE -> "operator.credentials.store.secret_service";

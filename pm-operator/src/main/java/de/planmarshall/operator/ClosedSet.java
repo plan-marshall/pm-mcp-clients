@@ -17,6 +17,7 @@ import java.util.Locale;
 import de.planmarshall.api.decomposition.InstructAction;
 import de.planmarshall.api.onboarding.DocumentsMode;
 import de.planmarshall.api.system.SystemWindow;
+import de.planmarshall.operator.dialogue.StoreMove;
 
 import picocli.CommandLine.ITypeConverter;
 import picocli.CommandLine.TypeConversionException;
@@ -83,7 +84,7 @@ abstract class ClosedSet implements ITypeConverter<String>, Iterable<String> {
     /** The store of {@code credentials migrate} and of {@code config credentials --store}. */
     static final class Stores extends ClosedSet {
         Stores() {
-            super("os", "file");
+            super(StoreMove.STORES.toArray(String[]::new));
         }
     }
 

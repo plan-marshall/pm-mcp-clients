@@ -36,6 +36,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
+import de.planmarshall.api.entry.WebCredentialResource;
 import de.planmarshall.api.json.JsonFormatException;
 import de.planmarshall.api.json.JsonTree;
 
@@ -236,7 +237,7 @@ class ApiContractTest {
     @DisplayName("the credential status resource round-trips present and absent")
     void credentialStatusRoundTrip() throws Exception {
         var present = new CredentialStatusResource(CredentialStatusResource.Availability.PRESENT,
-                CredentialStatusResource.Store.SECRET_SERVICE, STARTED_AT, List.of());
+                WebCredentialResource.Store.SECRET_SERVICE, STARTED_AT, List.of());
         var absent = new CredentialStatusResource(CredentialStatusResource.Availability.NOT_FOUND,
                 null, null, List.of());
 
@@ -246,8 +247,8 @@ class ApiContractTest {
         assertEquals(absent, CredentialStatusResource.fromMap(absent.toMap()));
         assertNull(CredentialStatusResource.fromJson(absent.toJson()).store());
         assertEquals(List.of("keychain", "secret-service", "file"),
-                Arrays.stream(CredentialStatusResource.Store.values())
-                        .map(CredentialStatusResource.Store::wire).toList());
+                Arrays.stream(WebCredentialResource.Store.values())
+                        .map(WebCredentialResource.Store::wire).toList());
         assertThrows(JsonFormatException.class,
                 () -> CredentialStatusResource.fromJson("{\"status\":\"present\",\"store\":\"os\"}"));
         assertThrows(JsonFormatException.class,

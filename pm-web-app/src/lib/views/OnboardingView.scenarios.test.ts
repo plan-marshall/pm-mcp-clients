@@ -1885,7 +1885,8 @@ describe('OnboardingView against the mock runtime states', () => {
       );
       const stepSpy = vi
         .spyOn(apiClient, 'stepOnboarding')
-        .mockResolvedValueOnce(onboardingState({ state: 'settings.store-credential' }));
+        .mockResolvedValueOnce(scenarioState('store.confirm-move@later'))
+        .mockResolvedValueOnce(onboardingState({ state: 'settings.choose' }));
 
       render(OnboardingView);
       await fireEvent.click(await screen.findByTestId('store-file'));
@@ -1893,6 +1894,11 @@ describe('OnboardingView against the mock runtime states', () => {
 
       // A later run offers `set`, not the first run's per-kind links: the choice is its body.
       await waitFor(() => expect(stepSpy).toHaveBeenCalledWith('set', { current: 'file' }));
+      // Nothing moves before the move is confirmed: the confirmation stands on the same page.
+      const confirmation = await screen.findByTestId('store-move');
+      expect(get(runtimeStore).currentRoute).toBe('onboarding');
+      await fireEvent.click(within(confirmation).getByRole('button', { name: /^Move \d+ tokens?$/ }));
+      await waitFor(() => expect(stepSpy).toHaveBeenLastCalledWith('move', {}));
       await waitFor(() => expect(get(runtimeStore).currentRoute).toBe('settings'));
       expect(screen.queryByTestId('missing-screen')).toBeNull();
     });
