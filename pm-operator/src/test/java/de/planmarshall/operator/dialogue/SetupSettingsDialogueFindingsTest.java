@@ -447,6 +447,6 @@ class SetupSettingsDialogueFindingsTest {
 
         var content = content(frame);
 
-        assertTrue(content.contains("Stored in the credential store of this machine (macOS Keychain)"), content);
+        assertTrue(content.contains("Will be stored in the credential store of this machine (macOS Keychain)"), content);
     }
 }

@@ -46,8 +46,9 @@ class OnboardingCatalogueTest {
     @DisplayName("every state the scenario reaches carries a title in both locales")
     void everyReachableStateHasATitle() throws Exception {
         var missing = new ArrayList<String>();
+        var states = scenarioStates().keySet();
         for (var stateId : reachableStates()) {
-            var key = titleKey(stateId);
+            var key = titleKey(stateId, states);
             for (var locale : LOCALES) {
                 if (!MessageCatalogue.hasKey(locale, key)) {
                     missing.add(locale + ": " + key);
@@ -134,17 +135,21 @@ class OnboardingCatalogueTest {
         assertNotNull(text);
     }
 
-    private static String titleKey(String stateId) {
+    private static String titleKey(String stateId, Set<String> served) {
+        if (stateId.endsWith("@later") && !served.contains(stateId.substring(0, stateId.indexOf('@')))) {
+            // A state only a later run stands in has one title: there is no first form to tell it from.
+            return titleKey(stateId.substring(0, stateId.indexOf('@')), served);
+        }
         // The scenario keys a second form of a state <state id>@<mark> and serves the state id alone.
         // A later run (@later) stands in a state of the first under a title of its own.
         var mark = stateId.indexOf('@');
-        var served = mark < 0 ? stateId : stateId.substring(0, mark);
+        var bare = mark < 0 ? stateId : stateId.substring(0, mark);
         if (stateId.contains("@later")) {
-            return "onboard." + StateDialogue.normalise(served) + ".title_later";
+            return "onboard." + StateDialogue.normalise(bare) + ".title_later";
         }
         // A state whose title the design keeps under another key is read where the dialogue reads it.
-        var own = SpeechDialogue.titleKey(served);
-        return own != null ? own : "onboard." + StateDialogue.normalise(served) + ".title";
+        var own = SpeechDialogue.titleKey(bare);
+        return own != null ? own : "onboard." + StateDialogue.normalise(bare) + ".title";
     }
 
     /**

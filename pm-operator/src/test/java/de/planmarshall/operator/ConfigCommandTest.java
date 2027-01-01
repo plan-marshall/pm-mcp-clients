@@ -429,7 +429,7 @@ class ConfigCommandTest {
         assertAll(
                             () -> assertEquals(0, code, text + err),
                             () -> assertTrue(lines.contains("Credentials \u00b7 machine"), text),
-                            () -> assertTrue(lines.contains("  Store   the system keychain   machine"), text),
+                            () -> assertTrue(lines.contains("  Store   the operating system's store   machine"), text),
                             () -> assertTrue(lines.contains("Change: pm-operator config credentials"), text),
                             () -> assertTrue(lines.contains("Configuration \u00b7 machine"), text),
                             () -> assertTrue(lines.contains("  web.port   7420   machine"), text),

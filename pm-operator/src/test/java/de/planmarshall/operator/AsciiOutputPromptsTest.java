@@ -600,7 +600,7 @@ class AsciiOutputPromptsTest {
     void credentialsStoreConfirmConvertsUnderLangC() throws Exception {
         fixture.start((request, response) -> {
             if ("GET".equals(request.method()) && "/api/v1/credentials/github".equals(request.target())) {
-                response.json(200, "{\"status\":\"present\",\"token_path\":\"os\"}");
+                response.json(200, "{\"status\":\"present\",\"store\":\"keychain\"}");
             } else {
                 response.json(200, "{\"status\":\"stored\"}");
             }

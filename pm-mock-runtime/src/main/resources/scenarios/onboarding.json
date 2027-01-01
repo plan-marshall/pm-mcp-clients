@@ -3222,6 +3222,12 @@
             "href": "/api/v1/onboarding/settings/reconfigure/providers"
           },
           {
+            "id": "verify_providers",
+            "rel": "alt",
+            "method": "POST",
+            "href": "/api/v1/onboarding/settings/verify-providers/start"
+          },
+          {
             "id": "reconfigure:plan-defaults",
             "rel": "alt",
             "method": "POST",
@@ -3296,6 +3302,11 @@
           "method": "POST",
           "href": "/api/v1/onboarding/settings/reconfigure/providers",
           "next": "providers.select@later"
+        },
+        "verify_providers": {
+          "method": "POST",
+          "href": "/api/v1/onboarding/settings/verify-providers/start",
+          "next": "settings.verify-providers"
         },
         "reconfigure:plan-defaults": {
           "method": "POST",
@@ -3953,8 +3964,115 @@
         "set": {
           "method": "POST",
           "href": "/api/v1/onboarding/store/set",
-          "next": "settings.store-credential"
+          "next": "store.confirm-move@later"
         }
+      }
+    },
+    "store.confirm-move@later": {
+      "representation": {
+        "scope": {
+          "kind": "machine"
+        },
+        "state": {
+          "state_id": "store.confirm-move",
+          "kind": "operator_wait",
+          "level": "machine"
+        },
+        "facts": {
+          "summary": "Move the tokens to another store?",
+          "aspect": "store",
+          "from": "os",
+          "to": "file",
+          "count": 3
+        },
+        "links": [
+          {
+            "id": "back",
+            "rel": "abort",
+            "method": "POST",
+            "href": "/api/v1/onboarding/store/back"
+          },
+          {
+            "id": "step_out",
+            "rel": "abort",
+            "method": "POST",
+            "href": "/api/v1/onboarding/settings",
+            "params": {
+              "reason": "text[1..2000]"
+            }
+          },
+          {
+            "id": "move",
+            "rel": "next",
+            "method": "POST",
+            "href": "/api/v1/onboarding/store/move",
+            "preselected": true
+          }
+        ]
+      },
+      "links": {
+        "back": {
+          "method": "POST",
+          "href": "/api/v1/onboarding/store/back",
+          "next": "store.choose@later"
+        },
+        "step_out": {
+          "method": "POST",
+          "href": "/api/v1/onboarding/settings",
+          "next": "settings.choose"
+        },
+        "move": {
+          "method": "POST",
+          "href": "/api/v1/onboarding/store/move",
+          "next": "store.move@later"
+        }
+      }
+    },
+    "store.move@later": {
+      "representation": {
+        "scope": {
+          "kind": "machine"
+        },
+        "state": {
+          "state_id": "store.move",
+          "kind": "working",
+          "level": "machine"
+        },
+        "facts": {
+          "summary": "Moving the tokens",
+          "aspect": "store",
+          "from": "os",
+          "to": "file"
+        },
+        "links": []
+      },
+      "auto": {
+        "after_ms": 250,
+        "next": "store.record@later"
+      }
+    },
+    "store.record@later": {
+      "representation": {
+        "scope": {
+          "kind": "machine"
+        },
+        "state": {
+          "state_id": "store.record",
+          "kind": "working",
+          "level": "machine"
+        },
+        "facts": {
+          "summary": "The store of the tokens is recorded",
+          "aspect": "store",
+          "recorded": {
+            "store": "macOS Keychain"
+          }
+        },
+        "links": []
+      },
+      "auto": {
+        "after_ms": 250,
+        "next": "settings.choose"
       }
     },
     "settings.store-credential": {
@@ -3968,8 +4086,7 @@
           "level": "machine"
         },
         "facts": {
-          "summary": "The token is stored; checking the providers that use it",
-          "current": "os"
+          "summary": "The token is stored; checking the providers that use it"
         },
         "links": [
           {
@@ -4013,7 +4130,9 @@
         "facts": {
           "summary": "Providers \u00b7 Checking the providers that use github",
           "kind": "verify_providers",
-          "current": "os",
+          "runs": "a call of each provider that uses the credential, with its token",
+          "never": "changes anything at the provider or sends the token anywhere else",
+          "tokens": "none",
           "key": "github",
           "providers": [
             {
@@ -4063,7 +4182,6 @@
         },
         "facts": {
           "summary": "The provider check is done",
-          "current": "os",
           "providers": [
             {
               "provider": "github",
