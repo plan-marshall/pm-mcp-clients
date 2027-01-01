@@ -418,12 +418,41 @@ class OverviewKeysTest {
     @Test
     @DisplayName("a on a row that carries no plan or epic says what it needs in the status row (CR2-081)")
     void actionsOnNonPlanRowSaysSo() throws Exception {
-        open(120, 30);
-        app.stack().select(ProjectsOverviewLevel.bandRowId(ProjectsOverviewLevel.BAND_NEEDS));
+        open(80, 24);
+        app.stack().select(ProjectsOverviewLevel.groupRowId(OverviewGroup.DECIDE));
 
         keys.handle(TuiKeyAction.ACTIONS);
 
         assertEquals("a opens the actions of a plan or epic row.", app.buildScreen().status());
+    }
+
+    @Test
+    @DisplayName("the needs of every page of the runtime's list are reached in the view (CR2-003)")
+    void needsOfEveryPage() throws Exception {
+        bodyOf.put("/api/v1/machine/needs-operator", needs(decision("Q-1")).replace("\"total_pages\":1", "\"total_pages\":2")
+                            .replace("\"has_older\":false", "\"has_older\":true").replace("\"total\":1", "\"total\":2"));
+        bodyOf.put("/api/v1/machine/needs-operator?page=2", needs(decision("Q-2")).replace("\"page\":1", "\"page\":2"));
+
+        open(120, 30);
+
+        assertEquals(2, app.stack().rows().stream().filter(row -> row.id()
+                            .startsWith(ProjectsOverviewLevel.NEEDS_ITEM_PREFIX)).count(), rowIds().toString());
+    }
+
+    @Test
+    @DisplayName("a on a running plan of the overview opens its actions (CR2-081)")
+    void actionsOfARunningPlan() throws Exception {
+        bodyOf.put("/api/v1/plans/" + PLAN + "/actions", "{\"subject_id\":\"" + PLAN
+                            + "\",\"subject_kind\":\"plan\",\"state\":\"running\",\"actions\":[{\"action\":\"pause\","
+                            + "\"available\":true}]}");
+        open(120, 30);
+        app.stack().select(PLAN);
+
+        keys.handle(TuiKeyAction.ACTIONS);
+
+        var menu = app.buildScreen().menu();
+        assertTrue(menu != null && menu.entries().stream().anyMatch(entry -> "pause".equals(entry.action())),
+                            String.valueOf(menu));
     }
 
     @Test
@@ -518,9 +547,17 @@ class OverviewKeysTest {
     }
 
     @Test
-    @DisplayName("Enter on a band heading opens the band and reload refreshes its rows preserving filter")
-    void bandHeadingOpensAndReloads() throws Exception {
-        open(120, 30);
+    @DisplayName("Enter on a band folded to its heading opens it, and reload refreshes its rows preserving the filter")
+    void foldedBandOpensAndReloads() throws Exception {
+        var states = List.of("running", "paused");
+        var plans = new ArrayList<String>();
+        for (int index = 10; index < 30; index++) {
+            plans.add("{\"plan_id\":\"plan-" + index + "\",\"title\":\"Plan " + index
+                                + "\",\"current_phase\":\"execute\",\"phase_state\":\"" + states.get(index % 2) + "\"}");
+        }
+        bodyOf.put("/api/v1/projects/" + PROJECT, detail().replace("\"plans\":[",
+                            "\"plans\":[" + String.join(",", plans) + ","));
+        open(80, 8);
         app.stack().select(ProjectsOverviewLevel.bandRowId(ProjectsOverviewLevel.BAND_RUNS));
         assertTrue(keys.handle(TuiKeyAction.OPEN));
         assertEquals(TuiLevel.Kind.BAND, app.stack().level().kind());

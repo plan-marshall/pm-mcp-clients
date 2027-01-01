@@ -1098,6 +1098,7 @@ public final class TuiLayout {
      *
      * @param lines    the body's lines
      * @param selected the selected row
+     * @param last     the index of the last row shown with it
      * @param height   the lines the body holds
      * @param total    the lines the body has
      * @return the index of the first line the window shows

@@ -216,16 +216,22 @@ class EndedWorkLevelTest {
         var epicItem = new EndedWorkItem("epc-1", "epic", "Epic Cancelled", null, "cancelled",
                             null, null, null, baseInstant.minusSeconds(7200), null);
 
-        var page = new EndedWorkPage("proj-a", List.of(planItem, epicItem), 1, 1, false, false, null);
+        var merged = new EndedWorkItem("pln-3", "plan", Generators.letterStrings(60, 80).next(), "merged", null,
+                            null, null, null, baseInstant.minusSeconds(10_800), null);
+
+        var page = new EndedWorkPage("proj-a", List.of(planItem, epicItem, merged), 1, 1, false, false, null);
         var level = new EndedWorkLevel(page);
         var rows = level.rows("de", clock, false);
 
-        assertEquals(2, rows.size());
+        assertEquals(3, rows.size());
+        assertTrue(rows.get(2).line().contains("zusammengef\u00fchrt"));
         assertTrue(rows.get(0).line().contains("ohne \u00c4nderung"));
         assertTrue(rows.get(1).line().contains("abgebrochen"));
         for (var row : rows) {
-            var state = row.layout().compose(100, true).getFirst().text();
-            assertFalse(state.contains("\u2026"), "the German state word fits the column: " + state);
+            for (int columns : new int[]{77, 100}) {
+                var state = row.layout().compose(columns, true).getFirst().text();
+                assertFalse(state.contains("\u2026"), "the German state word fits the column: " + state);
+            }
         }
     }
 

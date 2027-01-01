@@ -459,13 +459,12 @@ List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
     /**
      * Builds every row of one band for its full-screen list level.
      *
-     * @param band    the band identifier
-     * @param locale  the target locale
-     * @param clock   the reference clock
-     * @param columns the terminal width
+     * @param band   the band identifier
+     * @param locale the target locale
+     * @param clock  the reference clock
      * @return the band's rows, without a heading or overflow row
      */
-    public List<TuiRow> bandRows(@Nullable String band, String locale, Clock clock, int columns) {
+    public List<TuiRow> bandRows(@Nullable String band, String locale, Clock clock) {
         if (band == null) {
             return List.of();
         }
@@ -572,16 +571,12 @@ List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
         if (!BAND_NEEDS.equals(band.id())) {
             return rows.subList(0, limit);
         }
-        int headings = 0;
-        for (var row : rows) {
-            if (!row.id().startsWith(NEEDS_ITEM_PREFIX)) {
-                headings++;
-            }
+        var named = rows.stream().filter(row -> !row.id().startsWith(NEEDS_ITEM_PREFIX)).toList();
+        if (named.size() >= limit) {
+            // The needs give way before the groups, so that an unfolded group hides no other.
+            return named.subList(0, limit);
         }
-        if (headings >= limit) {
-            return rows.subList(0, limit);
-        }
-        int keepNeeds = limit - headings;
+        int keepNeeds = limit - named.size();
         int needIndex = 0;
         var kept = new ArrayList<TuiRow>(limit);
         for (var row : rows) {

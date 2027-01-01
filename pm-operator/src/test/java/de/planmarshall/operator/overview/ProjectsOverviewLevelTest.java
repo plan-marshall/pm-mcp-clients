@@ -568,16 +568,16 @@ class ProjectsOverviewLevelTest {
         var noNeeds = new ProjectsOverviewLevel(List.of());
 
         assertAll(
-                            () -> assertTrue(level.bandRows(ProjectsOverviewLevel.BAND_NEEDS, "en", clock, 120)
+                            () -> assertTrue(level.bandRows(ProjectsOverviewLevel.BAND_NEEDS, "en", clock)
                                                 .stream().anyMatch(row -> row.line().contains("Plan One"))),
-                            () -> assertFalse(level.bandRows(ProjectsOverviewLevel.BAND_RUNS, "en", clock, 120)
+                            () -> assertFalse(level.bandRows(ProjectsOverviewLevel.BAND_RUNS, "en", clock)
                                                 .isEmpty()),
-                            () -> assertFalse(level.bandRows(ProjectsOverviewLevel.BAND_WAITS, "en", clock, 120)
+                            () -> assertFalse(level.bandRows(ProjectsOverviewLevel.BAND_WAITS, "en", clock)
                                                 .isEmpty()),
-                            () -> assertFalse(level.bandRows(ProjectsOverviewLevel.BAND_ENDED, "en", clock, 120)
+                            () -> assertFalse(level.bandRows(ProjectsOverviewLevel.BAND_ENDED, "en", clock)
                                                 .isEmpty()),
-                            () -> assertTrue(level.bandRows("unknown", "en", clock, 120).isEmpty()),
-                            () -> assertTrue(noNeeds.bandRows(ProjectsOverviewLevel.BAND_NEEDS, "en", clock, 120)
+                            () -> assertTrue(level.bandRows("unknown", "en", clock).isEmpty()),
+                            () -> assertTrue(noNeeds.bandRows(ProjectsOverviewLevel.BAND_NEEDS, "en", clock)
                                                 .isEmpty())
         );
     }
@@ -722,6 +722,48 @@ class ProjectsOverviewLevelTest {
                             () -> assertTrue(needsSlice.stream().anyMatch(TuiRow::selectable), needsSlice.toString()),
                             () -> assertEquals(groups == 4 || groups == 0 ? List.of() : List.of((4 - groups) + " more"),
                                                 more.stream().map(row -> row.line().strip()).toList(), rows.toString()));
+    }
+
+    @Test
+    @DisplayName("an unfolded group hides no other group where the view is full: its needs give way (CR2-061)")
+    void unfoldedGroupHidesNoOther() {
+        var plans = new ArrayList<ActivePlanSummary>();
+        var endedItems = new ArrayList<EndedWorkItem>();
+        for (int index = 1; index <= 9; index++) {
+            plans.add(plan("plan-" + index, Generators.letterStrings(5, 12).next(), "execute", "running", 1, 2, null));
+            plans.add(plan("paused-" + index, Generators.letterStrings(5, 12).next(), "execute", "paused", 1, 2, null));
+            endedItems.add(endedItem("ended-" + index, Generators.letterStrings(5, 12).next(), "merged", 60 + index, index));
+        }
+        var items = new ArrayList<NeedsOperatorItem>();
+        for (int index = 1; index <= 5; index++) {
+            items.add(decisionItem("Q-" + index, Generators.letterStrings(5, 12).next(), 60 + index));
+        }
+        items.add(conditionItem("plan-c", "Two", 20));
+        items.add(setupItem("proj-a", "Three", 30));
+        var rows = level(needsPage(items.toArray(NeedsOperatorItem[]::new)), List.of(detail("proj-a", plans)),
+                            List.of(ended("proj-a", endedItems))).rows("en", clock, 80, 24, Set.of(OverviewGroup.DECIDE));
+
+        assertEquals(3, rows.stream().filter(row -> row.id().startsWith(ProjectsOverviewLevel.GROUP_PREFIX)).count(),
+                            rows.toString());
+    }
+
+    @Test
+    @DisplayName("the selection of a band folded to its heading leaves the heading once its rows are shown (CR2-062)")
+    void selectionLeavesTheUnfoldedHeading() {
+        var heading = ProjectsOverviewLevel.bandRowId(ProjectsOverviewLevel.BAND_NEEDS);
+        var stack = new TuiViewStack();
+        stack.push(TuiLevel.root(TuiLevel.Kind.OVERVIEW, "Overview"),
+                            List.of(new TuiRow(heading, List.of(TuiSegment.plain("Needs you 1")), null, false, true)), null);
+        var folded = stack.selected();
+        var item = decisionItem("Q-1", "One", 10);
+
+        stack.refresh(level(needsPage(item), List.of(), List.of()).rows("en", clock, 120, 24, Set.of()));
+        stack.select(heading);
+
+        var selected = stack.selected();
+        assertAll(
+                            () -> assertEquals(heading, folded == null ? null : folded.id()),
+                            () -> assertEquals(ProjectsOverviewLevel.rowIdOf(item), selected == null ? null : selected.id()));
     }
 
     @ParameterizedTest(name = "{0} columns")

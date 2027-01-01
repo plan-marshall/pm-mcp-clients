@@ -82,7 +82,7 @@ public final class TuiViewStack {
             visible = filter.isEmpty() ? rows : matching(filter.toLowerCase(Locale.ROOT));
             if (visible.isEmpty() || visible.stream().noneMatch(TuiRow::selectable)) {
                 selectedId = null;
-            } else if (selectedId == null || visible.stream().noneMatch(row -> row.id().equals(selectedId))) {
+            } else if (selectedId == null || visible.stream().noneMatch(row -> row.selectable() && row.id().equals(selectedId))) {
                 int nearest = fallbackIndex < 0 ? 0 : Math.min(fallbackIndex, visible.size() - 1);
                 selectedId = firstSelectableAtOrAfter(nearest);
             }
@@ -324,7 +324,7 @@ public final class TuiViewStack {
     }
 
     /**
-     * Selects the visible row with the given id, if it is visible.
+     * Selects the visible row with the given id, if it is visible and no heading or message.
      *
      * @param id the row id to select, or {@code null} to leave the selection unchanged
      * @return {@code true} when the row was found and selected
@@ -334,7 +334,7 @@ public final class TuiViewStack {
             return false;
         }
         var frame = current();
-        if (frame.visible.stream().noneMatch(row -> row.id().equals(id))) {
+        if (frame.visible.stream().noneMatch(row -> row.selectable() && row.id().equals(id))) {
             return false;
         }
         frame.selectedId = id;

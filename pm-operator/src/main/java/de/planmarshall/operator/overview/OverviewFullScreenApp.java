@@ -44,7 +44,6 @@ import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.http.HttpResponse;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
-import de.planmarshall.api.overview.ActivePlanSummary;
 import de.planmarshall.api.overview.EndedWorkItem;
 import de.planmarshall.api.overview.EndedWorkPage;
 import de.planmarshall.api.overview.NeedsOperatorItem;
@@ -664,7 +663,7 @@ public final class OverviewFullScreenApp {
         try {
             var response = read(runtime, HttpRequest.get(MachineApiPaths.NEEDS_OPERATOR));
             if (response.status() == 200) {
-                cachedNeedsOperator.set(parsed(response, NeedsOperatorPage::fromJson));
+                cachedNeedsOperator.set(withOlderPages(runtime, parsed(response, NeedsOperatorPage::fromJson)));
                 refuseNeeds(null);
                 return;
             }
@@ -674,6 +673,29 @@ public final class OverviewFullScreenApp {
         } catch (IOException _) {
             refuseNeeds(LoadRefusal.unreachable(locale, NEEDS_LEVEL));
         }
+    }
+
+    /**
+     * Reads the pages after the first: the heading of the band counts every need, so each of them has to be
+     * reached. A later page the runtime refuses ends the reading and leaves what was read.
+     *
+     * @param runtime the runtime client
+     * @param first   the first page
+     * @return one page with the needs of all pages that were read
+     */
+    private NeedsOperatorPage withOlderPages(RuntimeClient runtime, NeedsOperatorPage first) throws IOException {
+        var items = new ArrayList<>(first.items());
+        @Nullable NeedsOperatorPage page = first;
+        int number = 1;
+        while (page != null && page.hasOlder() && number < first.totalPages()) {
+            number++;
+            var response = read(runtime, HttpRequest.get(MachineApiPaths.NEEDS_OPERATOR + "?page=" + number));
+            page = response.status() == 200 ? parsed(response, NeedsOperatorPage::fromJson) : null;
+            if (page != null) {
+                items.addAll(page.items());
+            }
+        }
+        return new NeedsOperatorPage(1, 1, false, false, first.total(), items);
     }
 
     private void refuseNeeds(@Nullable LoadRefusal refusal) {
@@ -1201,7 +1223,7 @@ public final class OverviewFullScreenApp {
                                     unfoldedGroups, stack.filter()));
             }
         } else if (kind == TuiLevel.Kind.BAND && overviewModel != null && lvl.id() != null) {
-            stack.refresh(overviewModel.bandRows(lvl.id(), locale, clock, viewColumns()));
+            stack.refresh(overviewModel.bandRows(lvl.id(), locale, clock));
         } else if (kind == TuiLevel.Kind.PLAN_ACTIVITY) {
             refreshActivityRows();
         }
@@ -2200,7 +2222,7 @@ public final class OverviewFullScreenApp {
                 stack.refresh(levelModel.rows(locale, clock, viewColumns(), viewRows(), unfoldedGroups,
                                     stack.filter()));
             } else if (top.id() != null) {
-                stack.refresh(levelModel.bandRows(top.id(), locale, clock, viewColumns()));
+                stack.refresh(levelModel.bandRows(top.id(), locale, clock));
             }
         }
     }
@@ -3825,7 +3847,7 @@ public final class OverviewFullScreenApp {
             if (overview == null) {
                 return;
             }
-            var rows = overview.bandRows(band, locale, clock, viewColumns());
+            var rows = overview.bandRows(band, locale, clock);
             var title = ProjectsOverviewLevel.bandName(band, locale);
             stack.push(TuiLevel.of(TuiLevel.Kind.BAND, band, title), rows,
                                 ProjectsOverviewLevel.firstSelectableId(rows));
