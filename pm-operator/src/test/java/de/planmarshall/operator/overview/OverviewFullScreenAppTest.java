@@ -1159,7 +1159,7 @@ class OverviewFullScreenAppTest {
     }
 
     @Test
-    @DisplayName("Ctrl+C at the key a command waits for leaves without reading the level again (CR2-076)")
+    @DisplayName("Ctrl+C at the key a command waits for leaves without reading the level again (CR2-004)")
     void interruptAtTheAwaitedKeyReadsNothing() throws Exception {
         eventsServed = true;
         needsJson = THREE_NEEDS_JSON;
