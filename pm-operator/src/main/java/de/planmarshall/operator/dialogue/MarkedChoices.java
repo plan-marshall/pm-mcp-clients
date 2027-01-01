@@ -36,7 +36,7 @@ final class MarkedChoices {
     private static final String CURRENT = "current";
     private static final String STORES = "stores";
     private static final String GAP = "   ";
-    private static final Pattern NUMBERS = Pattern.compile("(\\d{1,3})(?:-(\\d{1,3}))?");
+    private static final Pattern NUMBERS = Pattern.compile("(\\d{1,9})(?:-(\\d{1,9}))?");
 
     /**
      * One parameter with its values.

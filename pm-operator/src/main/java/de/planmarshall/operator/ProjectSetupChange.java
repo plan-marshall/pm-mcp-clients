@@ -17,6 +17,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.function.UnaryOperator;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 
@@ -57,13 +58,8 @@ final class ProjectSetupChange {
     private static final Map<String, String> LINK_BY_STEP = linkByStep();
 
     /** The steps a link may open at: the architecture's run asks for the descriptions too. */
-    private static final Map<String, Set<String>> STEPS_BY_LINK = Map.of(
-                        RENAME, Set.of(IDENTITY),
-                        OPERATOR_VALUES, Set.of("own", "kit"),
-                        TEAM_SETTINGS, Set.of("team"),
-                        ARCHITECTURE, Set.of(ARCHITECTURE_STEP, "descriptions"),
-                        FINALIZE, Set.of("landing"),
-                        QUALIFICATION, Set.of("roles"));
+    private static final Map<String, Set<String>> STEPS_BY_LINK = LINK_BY_STEP.entrySet().stream().collect(
+                        Collectors.groupingBy(Map.Entry::getValue, Collectors.mapping(Map.Entry::getKey, Collectors.toSet())));
 
     private final StateDialogue.Source source;
     private final PrintWriter out;
@@ -133,8 +129,7 @@ final class ProjectSetupChange {
     }
 
     private static boolean opensAt(String link, StateDialogue.Frame frame) {
-        var steps = STEPS_BY_LINK.get(link);
-        return steps == null || steps.contains(StateDialogue.projectStepOf(frame.stateId()));
+        return STEPS_BY_LINK.getOrDefault(link, Set.of()).contains(StateDialogue.projectStepOf(frame.stateId()));
     }
 
     private Opened elsewhere(String key, String step, StateDialogue.Frame frame, StateDialogue dialogue) {
@@ -178,9 +173,11 @@ final class ProjectSetupChange {
             name = prompt.readField(keys).strip();
         }
         var next = source.choose(link, Map.of(NAME, name));
-        out.println(OperatorStyle.done(text("project.setup.renamed", Map.of("id",
-                            OutputSafety.stripControlSequences(projectId), NAME, OutputSafety.stripControlSequences(name))), style));
-        out.flush();
+        if (isRenamed(link, next)) {
+            out.println(OperatorStyle.done(text("project.setup.renamed", Map.of("id",
+                                OutputSafety.stripControlSequences(projectId), NAME, OutputSafety.stripControlSequences(name))), style));
+            out.flush();
+        }
         return next;
     }
 

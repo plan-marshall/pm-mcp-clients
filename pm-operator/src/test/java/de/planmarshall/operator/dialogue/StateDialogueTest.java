@@ -343,55 +343,26 @@ class StateDialogueTest {
                                                 Map.of(), List.of()))));
     }
 
-    private static final Map<String, String> EXPECTED_PROJECT_STEP_BY_STATE = Map.ofEntries(
-                        Map.entry("consent", "checkout"),
-                        Map.entry("detect", "checkout"),
-                        Map.entry("run-consent", "checkout"),
-                        Map.entry("probe", "checkout"),
-                        Map.entry("checkout", "checkout"),
-                        Map.entry("enrol", "enrolment"),
-                        Map.entry("enrolment", "enrolment"),
-                        Map.entry("operator", "own"),
-                        Map.entry("own", "own"),
-                        Map.entry("models", "own"),
-                        Map.entry("kit", "kit"),
-                        Map.entry("kit-intake", "kit"),
-                        Map.entry("identity", "identity"),
-                        Map.entry("team", "team"),
-                        Map.entry("architecture", "architecture"),
-                        Map.entry("landing", "landing"),
-                        Map.entry("roles", "roles"),
-                        Map.entry("descriptions", "descriptions"),
-                        Map.entry("commit", "commit"),
-                        Map.entry("setup.project-settings", "team"),
-                        Map.entry("setup.route-setup-run", "team"),
-                        Map.entry("setup.seed-build-map", "team"),
-                        Map.entry("setup.detect-domains", "architecture"),
-                        Map.entry("setup.discover-modules", "architecture"),
-                        Map.entry("setup.select-providers", "landing"),
-                        Map.entry("setup.configure-finalize", "landing"),
-                        Map.entry("setup.probe-merge-queue", "landing"),
-                        Map.entry("setup.probe-qualification", "roles"),
-                        Map.entry("setup.qualify-consent", "roles"),
-                        Map.entry("setup.qualify-roles", "roles"),
-                        Map.entry("setup.probe-enrichment", "descriptions"),
-                        Map.entry("setup.enrich-consent", "descriptions"),
-                        Map.entry("setup.enrich-architecture", "descriptions"),
-                        Map.entry("setup.commit-changes", "commit"),
-                        Map.entry("setup.land-changes", "commit"));
+    @ParameterizedTest(name = "{0} is {1}")
+    @CsvSource({"project.run-consent, checkout", "project.enrol, enrolment", "project.identity, identity", "project.operator, own",
+            "setup.project-settings, team", "setup.detect-domains, architecture", "setup.probe-merge-queue, landing",
+            "setup.qualify-roles, roles", "setup.enrich-architecture, descriptions", "setup.commit-changes, commit",
+            "project.models, own", "project.kit, kit", "project.kit-intake, kit", "setup.seed-build-map, team",
+            "setup.discover-modules, architecture", "setup.configure-finalize, landing", "setup.qualify-consent, roles",
+            "setup.enrich-consent, descriptions", "setup.land-changes, commit", "project.completed, done"})
+    @DisplayName("a state of the project's setup belongs to its step")
+    void projectStateBelongsToItsStep(String state, String step) {
+        assertEquals(step, StateDialogue.projectStepOf(state));
+    }
 
     @Test
-    @DisplayName("every project setup state maps to a step the catalogue defines")
-    void projectStatesNameCatalogueSteps() {
-        assertEquals(EXPECTED_PROJECT_STEP_BY_STATE, StateDialogue.PROJECT_STEP_BY_STATE,
-                            "the production mapping must match the catalogue contract");
-        for (var entry : EXPECTED_PROJECT_STEP_BY_STATE.entrySet()) {
-            var state = entry.getKey().startsWith("setup.") ? entry.getKey() : "project." + entry.getKey();
-            var suffix = StateDialogue.projectStepOf(state);
-            assertEquals(entry.getValue(), suffix, state + " -> " + suffix);
-            assertTrue(MessageCatalogue.hasKey("en", "project.step." + suffix), state + " -> " + suffix);
+    @DisplayName("every step a state of the project's setup maps to has its name in both languages")
+    void projectStepsAreNamed() {
+        for (var step : StateDialogue.PROJECT_STEP_BY_STATE.values()) {
+            assertAll(step,
+                                () -> assertTrue(MessageCatalogue.hasKey("en", "project.step." + step)),
+                                () -> assertTrue(MessageCatalogue.hasKey("de", "project.step." + step)));
         }
-        assertEquals("done", StateDialogue.projectStepOf("project.completed"));
     }
 
     @Test

@@ -180,6 +180,59 @@ class SetupAnswersScenarioTest {
 
         var renamed = read(send("POST", "/api/v1/projects/pm-mcp-core/setup", Map.of("link", "rename", "name", name)));
 
-        assertEquals(name + " is ready", renamed.get("summary"));
+        var detail = read(send("GET", "/api/v1/projects/pm-mcp-core", Map.of()));
+        assertAll(
+                () -> assertEquals(name + " is ready", renamed.get("summary")),
+                () -> assertEquals(name, detail.get("display_name")));
+    }
+
+    @Test
+    @DisplayName("a renamed project has its new name where the scenario serves it from a fixture")
+    void shouldNameTheRenamedProjectOfAFixture() throws Exception {
+        runtime.switchScenario(StandardScenarios.FULLY_ONBOARDED);
+        var name = Generators.letterStrings(5, 12).next();
+
+        read(send("POST", "/api/v1/projects/pm-mcp-core/setup", Map.of("link", "rename", "name", name)));
+
+        var detail = read(send("GET", "/api/v1/projects/pm-mcp-core", Map.of()));
+        var listed = new String(send("GET", "/api/v1/projects", Map.of()).body(), StandardCharsets.UTF_8);
+        var found = new String(send("GET", "/api/v1/find?q=" + name, Map.of()).body(), StandardCharsets.UTF_8);
+        assertAll(
+                () -> assertEquals(name, detail.get("display_name")),
+                () -> assertTrue(found.contains("\"" + name + "\""), found),
+                () -> assertTrue(listed.contains("\"display_name\":\"" + name + "\""), listed),
+                () -> assertFalse(listed.contains("\"display_name\":\"pm-mcp-core\""), listed));
+    }
+
+    @Test
+    @DisplayName("the address of the link itself refuses an impossible decision as the step route does")
+    void shouldRefuseAnImpossibleDecisionAtTheLink() throws Exception {
+        runtime.goToState(ROLES);
+
+        var refused = send("POST", "/api/v1/onboarding/roles/validate",
+                Map.of("departures", List.of(Map.of("role", "qgate", "decision", Generators.letterStrings(7, 12).next()))));
+
+        assertEquals(400, refused.status());
+        assertTrue(role(read(send("GET", "/api/v1/onboarding/state", Map.of())), "qgate").containsKey("departure"),
+                "the departure still waits");
+    }
+
+    @Test
+    @DisplayName("a check that follows the choice of the providers reports those, each in its recorded variant")
+    void shouldCheckTheChosenProviders() throws Exception {
+        runtime.goToState("providers.select@later");
+
+        var checked = step(Map.of("link", "set", "verify", "true",
+                "providers", List.of(Map.of("provider", "github", "variant", "native"), Map.of("provider", "sonar", "variant", "native"))));
+
+        var providers = Objects.requireNonNull(JsonTree.asArray(checked.get("providers")));
+        var github = Objects.requireNonNull(JsonTree.asObject(providers.getFirst()));
+        assertAll(
+                () -> assertEquals("providers.verified", checked.get("state")),
+                () -> assertEquals(2, providers.size(), providers.toString()),
+                () -> assertTrue(String.valueOf(providers.getLast()).contains("checks"), "SonarCloud keeps its checks: " + providers),
+                () -> assertEquals("github", github.get("provider")),
+                () -> assertEquals("native", github.get("variant")),
+                () -> assertFalse(github.containsKey("checks"), "the checks are those of the variant gh: " + github));
     }
 }

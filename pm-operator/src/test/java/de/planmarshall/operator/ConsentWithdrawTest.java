@@ -292,6 +292,21 @@ class ConsentWithdrawTest {
     }
 
     @Test
+    @DisplayName("?n explains an entry of the kind at the question which, as it does in the whole list")
+    void withdrawByKindExplainsAnEntry() throws Exception {
+        fixture(PROJECT_SETTINGS, 200, WITHDRAWN);
+
+        int code = run("?2\n2\n\n", CONFIG, CONSENTS, WITHDRAW, INSPECT_CHECKOUT);
+
+        var text = out.toString();
+        assertAll(
+                            () -> assertEquals(0, code, text + err),
+                            () -> assertTrue(text.contains("2) look at a project's checkout\n  pm-mcp-core") || text.replaceAll("\\s+", " ").contains("2) look at a project's checkout pm-mcp-core"), text),
+                            () -> assertFalse(text.contains("?2 is not offered"), text),
+                            () -> assertEquals(List.of(DELETE_CORE), acts));
+    }
+
+    @Test
     @DisplayName("--withdraw --yes with a kind remembered for several projects still asks which: --yes confirms an entry, it chooses none")
     void withdrawByKindWithYesStillAsksWhich() throws Exception {
         fixture(PROJECT_SETTINGS, 200, WITHDRAWN);

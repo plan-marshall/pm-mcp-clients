@@ -33,7 +33,7 @@ Machine settings
 ----
 
 * Each setting of the aspect stands once, by its label, its value now and the level it comes from, and the one a run was given names its argument; the last line says what was recorded (`operator.config.aspect_done.<aspect>`). A role that was set is named with its new assignment and the one it replaces.
-* *A value the state does not offer* (an unknown model, role, provider, harness, language, landing or token kind) is refused before anything is sent: one line names the argument, the value and the values the state offers (`--landing does not take x; it takes pull-request, main, files.`, `operator.config.value_not_offered`). The model language is `same` or any language tag (`es-419`), also one without a language pack. An option that takes one value takes no list of them. Every refused option is named. The state then asks, with the other single values it lists as its proposal; an option it cannot show that way, and a `--yes` the state asked in spite of, are named at the end as not used (`operator.config.argument_set_aside`). A role that `config roles` puts back and that then has no model is asked for, with its departure rejected as the proposal. A role that `--set` assigns while another one has no model stands above the prompt as changed and is sent with the answer; a `--reset` of a role without a departure, and a `--reset-all` or `--defaults` beside such a role, are named as not used. With `--no-input` the run ends with exit code `3`.
+* *A value the state does not offer* (an unknown model, role, provider, harness, language, landing or token kind) is refused and never sent; the steps before it, such as opening the aspect, may have been sent already. One line names the argument, the value and the values the state offers (`--landing does not take x; it takes pull-request, main, files.`, `operator.config.value_not_offered`). The model language is `same` or any language tag (`es-419`), also one without a language pack. An option that takes one value takes no list of them. Every refused option is named. The state then asks, with the other single values it lists as its proposal; an option it cannot show that way, and a `--yes` the state asked in spite of, are named at the end as not used (`operator.config.argument_set_aside`). A role that `config roles` puts back and that then has no model is asked for, with its departure rejected as the proposal. A role that `--set` assigns while another one has no model stands above the prompt as changed and is sent with the answer; a `--reset` of a role without a departure, and a `--reset-all` or `--defaults` beside such a role, are named as not used. With `--no-input` the run ends with exit code `3`.
 
 [#t-config-no-input]
 === Stopped at a Choice (`--no-input`)
@@ -48,9 +48,9 @@ $ echo $?
 $ pm-operator config harnesses --add codex --consent scan_harnesses --no-icons --consent probe_harness_login --no-input
   ✓  Looking for harnesses: 3 found
   –  Icons: no   (--no-icons)
-  ✓  Harnesses   Claude Code (default), Codex 0.32.0, OpenCode   (--add codex)
+  ✓  Harnesses   Claude Code (default), Codex 0.40.0, OpenCode   (--add codex)
   Codex
-    ✓  version 0.32.0 is supported (0.32 – 0.x)
+    ✓  version 0.40.0 is supported (0.32 – 0.x)
     ✓  logged in
 Harnesses · Enrol 3 harnesses
 Needs a choice: --yes
@@ -87,7 +87,7 @@ Record this choice? [Enter]   change: 1-6   b) back to the settings
 l) check again   q) leave   ?   › ⏎
   ✓ Consent remembered: check whether a harness is logged in
   Codex
-    ✓  version 0.32.0 is supported (0.32 – 0.x)
+    ✓  version 0.40.0 is supported (0.32 – 0.x)
     ✓  logged in
 Harnesses · Enrol 1 harness
     Codex   ★ default   new since the last run
@@ -95,11 +95,11 @@ Harnesses · Enrol 1 harness
       Tokens    not reported: its tasks are counted as not measured
       …
 Enrol 1 harness, Codex the default? [Enter]   b) back   q) leave   ?   › ⏎
-✓ 1 harness enrolled: Codex 0.32.0 (default)
+✓ 1 harness enrolled: Codex 0.40.0 (default)
   Codex has no model allowed yet: run ④ Models.
 ----
 
-* The proposal is the current state: every enrolled harness found is ticked, the default as recorded. A harness found that is not enrolled is offered unticked, marked `new since the last run`; ticking it adds it. An enrolled one no longer found is unticked and marked missing: it is offered for removal, and unticking an enrolled one found removes it too; `harness.confirm` lists it as `Remove OpenCode: its enrolment is deleted`. With nothing changed the prompt is `Keep as it is?`, and `Enter` ends the run without a change.
+* The proposal is the current state: every enrolled harness found is ticked, the default as recorded. A harness found that is not enrolled is offered unticked, marked `new since the last run`; ticking it adds it. An enrolled one no longer found is unticked and marked missing: it is offered for removal, and unticking an enrolled one found removes it too (`--remove` of the recorded default is refused unless `--default` names another one); `harness.confirm` lists it as `Remove OpenCode: its enrolment is deleted`. With nothing changed the prompt is `Keep as it is?`, and `Enter` ends the run without a change.
 * A harness that roles use cannot be removed, neither unticked nor as missing: it stays ticked, with the roles and the verb that reassigns them (link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#UC-ONB-6[UC-ONB-6]); its default mark can still move. The default harness cannot be removed before another is chosen as the default: unticking it says so (`operator.config.harnesses.default_locked`, xref:23-texts-settings.adoc#texts-settings[Texts]) and leaves it ticked.
 * The check and the confirmation cover the harnesses that change: a new one, and an enrolled one whose version or digest changed (`was 2.3.0: checked and enrolled again`). An unchanged one keeps its enrolment.
 * A new harness has no allowed model until `config models` runs; a removed one's allowed models go with it. A new default moves the steward of later advice to it (xref:07-transcripts-steps-4-7.adoc#t-roles-steward[Ask the Steward]); the roles keep their harnesses.

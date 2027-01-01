@@ -24,6 +24,8 @@ import java.util.stream.Stream;
 
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.mock.StandardScenarios;
+import de.planmarshall.operator.dialogue.RecordedChoices;
+import de.planmarshall.operator.tui.Style;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -270,11 +272,44 @@ class SettingsAnswersTest {
     @Test
     @DisplayName("CR2-225: a failed check stands with its cause and what to do about it")
     void failedCheckNamesCauseAndFix() {
+        var cause = "refused " + Generators.letterStrings(4, 9).next();
+        var fix = "enter " + Generators.letterStrings(4, 9).next();
         var facts = Map.<String, Object>of("providers", List.of(Map.of("provider", "sonar", "name", "SonarCloud", "ready", false,
-                            "checks", List.of(Map.of("check", "token", "result", "failed", "cause", "token refused: 401",
-                                                "fix", "enter the token again")))));
+                            "checks", List.of(Map.of("check", "token", "result", "failed", "cause", cause, "fix", fix)))));
+        var plain = new Style(false, false);
 
-        assertEquals(List.of("  SonarCloud   ✗ not ready", "    ✗  token refused: 401", "       → enter the token again"),
-                            ProviderChecks.lines("en", facts, Clock.systemUTC()));
+        assertAll(
+                            () -> assertEquals(List.of("  SonarCloud   ✗ not ready", "    ✗  " + cause, "       → " + fix),
+                                                ProviderChecks.printed("en", facts, Clock.systemUTC(), plain)),
+                            () -> assertEquals("✗ Providers checked: SonarCloud not ready.",
+                                                ProviderChecks.printedSummary("en", facts, plain)));
+    }
+
+    @Test
+    @DisplayName("a check without a provider says that none was checked, and a cause counts only where its check failed")
+    void emptyCheckAndCauseOfAFailure() {
+        var cause = Generators.letterStrings(4, 9).next();
+        var facts = Map.<String, Object>of("providers", List.of(
+                            Map.of("provider", "github", "ready", true, "checks", List.of(Map.of("result", "failed", "cause", "other"))),
+                            Map.of("provider", "sonar", "checks", List.of(Map.of("result", "ok", "cause", "other"),
+                                                Map.of("result", "failed", "cause", cause)))));
+
+        assertAll(
+                            () -> assertEquals("No provider was checked: none is chosen.",
+                                                ProviderChecks.summary("en", Map.of("providers", List.of()))),
+                            () -> assertTrue(ProviderChecks.anyNotReady(facts)),
+                            () -> assertEquals(cause, ProviderChecks.cause(facts)));
+    }
+
+    @Test
+    @DisplayName("a provider recorded by an option is said back by its name, without the row it was sent as")
+    void recordedProviderIsNamed() {
+        var id = Generators.letterStrings(4, 9).next().toLowerCase();
+        var name = "Provider " + Generators.letterStrings(4, 9).next();
+        var facts = Map.<String, Object>of("providers", List.of(Map.of("provider", id, "name", name)));
+
+        var choices = RecordedChoices.of("en", facts, Map.of("providers", List.of(Map.of("provider", id, "variant", "native"))));
+
+        assertEquals(List.of(name), choices.stream().map(RecordedChoices.Choice::value).toList());
     }
 }

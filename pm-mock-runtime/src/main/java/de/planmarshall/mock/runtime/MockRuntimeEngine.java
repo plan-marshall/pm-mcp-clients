@@ -1066,6 +1066,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     /** The build environment each being-added run was opened with, by the run's entry id. */
     private final Map<String, Map<String, String>> entryBuildEnvironments = new ConcurrentHashMap<>();
     private final Map<String, String> projectSetupStates = new ConcurrentHashMap<>();
+    /** The names projects were given in the run, by the id of the project. */
+    private final Map<String, String> projectNames = new ConcurrentHashMap<>();
     private final Object storeLock = new Object();
     private final Map<String, MockStore> mockStores = new LinkedHashMap<>();
     /** The enrolment files whose HMAC sidecar no longer matches, by project; guarded by {@link #storeLock}. */
@@ -3994,6 +3996,9 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
 
         var answer = parseBody(request.body());
         var answerBody = answer != null ? answer : Map.<String, Object>of();
+        if (refusedRoleAnswer(activeStateId, linkName, answerBody, response)) {
+            return true;
+        }
         Object served;
         synchronized (this) {
             if (refusedAsLeft(activeStateId, response)) {
@@ -9301,7 +9306,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         if ((PATH_PROJECTS.equals(path) || "/api/v1/overview".equals(path))
                 && map.get(CONST_PROJECTS) instanceof List<?> list) {
             var copy = orderedMap(map);
-            copy.put(CONST_PROJECTS, orderedProjects(withStartedEpicsCounted(list)));
+            copy.put(CONST_PROJECTS, orderedProjects(withStartedEpicsCounted(list.stream().map(this::underItsName).toList())));
             response.json(route.status(), copy);
             return;
         }
@@ -9315,9 +9320,25 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         response.json(route.status(), rep);
     }
 
+    /** A project the scenario lists, under the name it was given since. */
+    private Object underItsName(Object row) {
+        var renamed = row instanceof Map<?, ?> project && project.get(KEY_PROJECT_ID) instanceof String id
+                ? projectNames.get(id) : null;
+        if (renamed == null) {
+            return row;
+        }
+        var copy = orderedMap((Map<?, ?>) row);
+        copy.put(KEY_DISPLAY_NAME, renamed);
+        return copy;
+    }
+
     private void answerProjectDetail(RouteDefinition route, String path, Map<?, ?> map, MockHttpResponse response)
             throws IOException {
         var copy = orderedMap(map);
+        var renamed = projectNames.get(path.substring(PREFIX_PROJECTS.length()));
+        if (renamed != null) {
+            copy.put(KEY_DISPLAY_NAME, renamed);
+        }
         copy.put(KEY_PLANS, withQueuedRevisions(orderedActiveWork(rowsOf(copy, KEY_PLANS))));
         var epics = new ArrayList<Object>();
         for (var epicRow : rowsOf(copy, KEY_EPICS)) {
@@ -9671,7 +9692,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             if (!prj.contains("/")) {
                 response.json(200, Map.of(
                         KEY_PROJECT_ID, prj,
-                        KEY_DISPLAY_NAME, prj,
+                        KEY_DISPLAY_NAME, projectNames.getOrDefault(prj, prj),
                         KEY_PLANS, List.of(),
                         KEY_EPICS, startedEpicRows(prj, List.of()),
                         "alongside_landings", List.of()
@@ -9836,7 +9857,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             var isReleased = Boolean.TRUE.equals(JsonTree.bool(row, "is_released"))
                     || WORD_RELEASED.equals(JsonTree.string(row, "readiness"));
             if (id != null && !seen.contains(id) && !isReleased) {
-                var title = JsonTree.string(row, KEY_DISPLAY_NAME);
+                var title = projectNames.getOrDefault(id, JsonTree.string(row, KEY_DISPLAY_NAME));
                 if (matchesText(text, id, title, null)) {
                     matches.add(new FindMatch(FindKind.PROJECT, id, requireText(title, id), location(id, title),
                             null, null, false, null));
@@ -9914,7 +9935,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             }
             var detail = JsonTree.asObject(entry.getValue().representation());
             if (detail != null) {
-                var project = location(JsonTree.string(detail, KEY_PROJECT_ID),
+                var project = projectLocation(JsonTree.string(detail, KEY_PROJECT_ID),
                         JsonTree.string(detail, KEY_DISPLAY_NAME));
                 for (var raw : rowsOf(detail, KEY_PLANS)) {
                     var row = JsonTree.asObject(raw);
@@ -9977,7 +9998,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             }
             var rep = JsonTree.asObject(entry.getValue().representation());
             if (rep != null) {
-                var project = location(endedProjectOf(entry.getKey()), JsonTree.string(rep, KEY_DISPLAY_NAME));
+                var project = projectLocation(endedProjectOf(entry.getKey()), JsonTree.string(rep, KEY_DISPLAY_NAME));
                 for (var raw : endedRowsOf(rep)) {
                     var row = JsonTree.asObject(raw);
                     if (row != null) {
@@ -10040,6 +10061,11 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
 
     private static String endedProjectOf(String routeKey) {
         return routeKey.substring(PROJECT_ROUTE_PREFIX.length(), routeKey.length() - SEGMENT_ENDED.length());
+    }
+
+    /** The place of a project, under the name it was given in the run. */
+    private @Nullable WorkLocation projectLocation(@Nullable String id, @Nullable String title) {
+        return id == null ? null : location(id, projectNames.getOrDefault(id, title));
     }
 
     private static @Nullable WorkLocation location(@Nullable String id, @Nullable String title) {
@@ -12056,6 +12082,18 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         return next != null ? next : scenarioNext;
     }
 
+    /** Refuses an impossible decision about a role, whichever address the step came to: it records nothing. */
+    private boolean refusedRoleAnswer(String stateId, String linkName, Map<String, Object> body,
+            MockHttpResponse response) throws IOException {
+        var refusal = RoleAnswers.records(stateId, linkName) ? RoleAnswers.refusal(stateFacts(stateId), body) : null;
+        if (refusal == null) {
+            return false;
+        }
+        response.json(ApiErrorCode.INVALID_ARGUMENTS.status(), Map.of(KEY_ERROR,
+                ApiErrorCode.INVALID_ARGUMENTS.wire(), KEY_MESSAGE, refusal));
+        return true;
+    }
+
     private void handleOnboardingStep(MockHttpRequest request, MockHttpResponse response, boolean isWeb)
             throws IOException {
         var body = readBodyMap(request);
@@ -12075,11 +12113,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             return;
         }
         var chosen = chooseLink(state, linkName);
-        var roleRefusal = RoleAnswers.records(previousState, chosen.getKey())
-                ? RoleAnswers.refusal(stateFacts(previousState), body) : null;
-        if (roleRefusal != null) {
-            response.json(ApiErrorCode.INVALID_ARGUMENTS.status(), Map.of(KEY_ERROR,
-                    ApiErrorCode.INVALID_ARGUMENTS.wire(), KEY_MESSAGE, roleRefusal));
+        if (refusedRoleAnswer(previousState, chosen.getKey(), body, response)) {
             return;
         }
         var link = chosen.getValue();
@@ -12602,13 +12636,14 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             return;
         }
         var key = verifiedCredential;
+        var chosen = chosenProviderVariants();
         var added = new LinkedHashMap<String, Object>();
         if (key != null) {
             added.put("key", key);
         }
         var rows = ProviderCheckAnswers.providers(
-                JsonTree.asObject(representation.get(OperatorStateResource.FIELD_FACTS)), key, machineCredentials);
-        if (!rows.isEmpty()) {
+                JsonTree.asObject(representation.get(OperatorStateResource.FIELD_FACTS)), key, machineCredentials, chosen);
+        if (!rows.isEmpty() || key == null && chosen != null) {
             added.put(KEY_PROVIDERS, rows);
         } else if (key != null) {
             added.put(KEY_PROVIDERS, List.of(Map.of(KEY_PROVIDER, key, KEY_READY, true)));
@@ -12618,6 +12653,18 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             added.put(KEY_PLANS, "");
         }
         completeFacts(representation, added);
+    }
+
+    /** The providers a later run recorded, each with its variant; {@code null} before one recorded them. */
+    private @Nullable Map<String, String> chosenProviderVariants() {
+        synchronized (onboardingLock) {
+            if (!machineProvidersChosen) {
+                return null;
+            }
+            var chosen = new LinkedHashMap<String, String>();
+            machineProviders.forEach(choice -> chosen.put(choice.provider(), Objects.requireNonNullElse(choice.variant(), "")));
+            return chosen;
+        }
     }
 
     private Map<Object, Object> completed(@Nullable String stateId, Map<Object, Object> representation) {
@@ -13613,6 +13660,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             favouriteProjectIds.clear();
             beingAddedProjects.clear();
             projectSetupStates.clear();
+            projectNames.clear();
             // A reseed is a new machine: a capture of a previous run is not this run's.
             entryBuildEnvironments.clear();
 
@@ -14561,6 +14609,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             projectWork.remove(projectId);
             favouriteProjectIds.remove(projectId);
             projectSetupStates.remove(projectId);
+            projectNames.remove(projectId);
             identityMarks.forgetProject(projectId);
             synchronized (storeLock) {
                 mockStores.remove(projectId);
@@ -14654,6 +14703,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         if (name == null || name.isBlank()) {
             return;
         }
+        projectNames.put(projectId, name);
         synchronized (projectsLock) {
             enrolledProjects.replaceAll(p -> p.projectId().equals(projectId)
                     ? new EnrolledProject(p.projectId(), name, p.remoteUrl(), p.readiness(), p.setupNeedsSummary(),

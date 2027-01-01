@@ -35,19 +35,13 @@ class ProjectSetupStates {
     private static final String DISCOVER = "setup.discover-modules";
     private static final String ENRICH = "setup.enrich-consent";
 
-    private static final Map<String, String> STATE_BY_LINK = Map.of(
-            "reconcile", BUILD_MAP,
-            "aspect:operator_values", OWN,
-            "aspect:team_settings", TEAM,
-            "aspect:build_map", BUILD_MAP,
-            "aspect:providers", PROVIDERS,
-            "aspect:finalize", FINALIZE,
-            "aspect:qualification", QUALIFY,
-            "aspect:architecture", DISCOVER);
+    private static final String RENAME = "rename";
+
+    /** What a project that is set up offers, in the order it is offered, and the state each link leads to. */
+    private static final Map<String, String> STATE_BY_LINK = stateByLink();
 
     private static final Map<String, List<String>> LINKS_BY_STATE = Map.of(
-            COMPLETED, List.of("reconcile", "aspect:operator_values", "aspect:team_settings", "aspect:build_map",
-                    "aspect:providers", "aspect:finalize", "aspect:qualification", "aspect:architecture", "rename"),
+            COMPLETED, List.copyOf(STATE_BY_LINK.keySet()),
             OWN, List.of("continue"),
             TEAM, List.of("configure_project"),
             BUILD_MAP, List.of("confirm_build_map"),
@@ -59,6 +53,20 @@ class ProjectSetupStates {
     private static final Map<String, Integer> STEP_BY_STATE = Map.of(OWN, 4, TEAM, 5, BUILD_MAP, 5, DISCOVER, 6,
             PROVIDERS, 7, FINALIZE, 7, QUALIFY, 8, ENRICH, 9);
 
+    private static Map<String, String> stateByLink() {
+        var states = new LinkedHashMap<String, String>();
+        states.put("reconcile", BUILD_MAP);
+        states.put("aspect:operator_values", OWN);
+        states.put("aspect:team_settings", TEAM);
+        states.put("aspect:build_map", BUILD_MAP);
+        states.put("aspect:providers", PROVIDERS);
+        states.put("aspect:finalize", FINALIZE);
+        states.put("aspect:qualification", QUALIFY);
+        states.put("aspect:architecture", DISCOVER);
+        states.put(RENAME, COMPLETED);
+        return states;
+    }
+
     /** A state whose work is done when it is read again: only the discovery works without asking. */
     static String afterRead(String state) {
         return DISCOVER.equals(state) ? ENRICH : state;
@@ -69,7 +77,7 @@ class ProjectSetupStates {
         if (!LINKS_BY_STATE.getOrDefault(state, List.of()).contains(link)) {
             return state;
         }
-        return COMPLETED.equals(state) ? STATE_BY_LINK.getOrDefault(link, state) : COMPLETED;
+        return COMPLETED.equals(state) ? STATE_BY_LINK.get(link) : COMPLETED;
     }
 
     static int stepOf(String state) {
@@ -79,7 +87,7 @@ class ProjectSetupStates {
     static Map<String, Object> links(String state, String href) {
         var links = new LinkedHashMap<String, Object>();
         for (var link : LINKS_BY_STATE.getOrDefault(state, List.of())) {
-            links.put(link, "rename".equals(link)
+            links.put(link, RENAME.equals(link)
                     ? Map.of("href", href, METHOD, "POST", "params", Map.of("name", "text"))
                     : Map.of("href", href, METHOD, "POST"));
         }

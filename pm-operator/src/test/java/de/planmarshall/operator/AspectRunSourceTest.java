@@ -28,8 +28,11 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import de.planmarshall.api.host.ProfileDocumentReader.Profile;
+import de.planmarshall.api.host.ProfileDocumentReader;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.testsupport.RuntimeFixture;
 import de.planmarshall.operator.dialogue.AspectRunSource;
@@ -731,5 +734,35 @@ class AspectRunSourceTest {
         assertAll(
                             () -> assertEquals(Map.of("current", "file"), answered),
                             () -> assertEquals(Map.of(), source.ownAnswer()));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(textBlock = """
+                        claude, , --remove does not take claude; it takes opencode.
+                        claude, opencode,
+                        opencode, ,
+                        'claude,opencode', , --remove does not take claude; it takes opencode.
+                        """)
+    @DisplayName("the recorded default is removed only where the verb names another one")
+    void recordedDefaultIsNotRemoved(String removed, String chosen, String refusal) throws Exception {
+        serveOwnState(served("fully-onboarded", "harness.choose@later"));
+        var source = run(chosen == null ? Map.of("remove", removed) : Map.of("remove", removed, "default", chosen),
+                            List.of(), false, true);
+
+        source.fetch();
+
+        assertEquals(refusal, source.refusal());
+    }
+
+    @Test
+    @DisplayName("every harness with a shipped profile can be added, also one the scan did not find")
+    void shippedHarnessIsAdded() throws Exception {
+        serveOwnState(served("fully-onboarded", "harness.choose@later"));
+        var shipped = ProfileDocumentReader.readShippedProfiles().stream().map(Profile::clientId).collect(Collectors.joining(","));
+        var source = run(Map.of("add", shipped), List.of(), false, true);
+
+        source.fetch();
+
+        assertNull(source.refusal());
     }
 }

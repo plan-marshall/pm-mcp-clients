@@ -672,12 +672,11 @@ public final class CredentialsCommand implements Callable<Integer> {
             return outcome.exitCode();
         }
         var reported = outcome.facts();
+        ProviderChecks.printed(locale, reported, context.clock(), OperatorStyle.of(context)).forEach(out::println);
         var failure = verificationFailure(outcome, reported, key, locale);
         if (failure != null) {
             return refusedVerify(err, locale, failure);
         }
-        ProviderChecks.lines(locale, reported, context.clock()).forEach(line ->
-                            out.println(OperatorStyle.done(line, OperatorStyle.of(context))));
         printVerified(out, locale, key, reported);
         return 0;
     }
@@ -706,7 +705,7 @@ public final class CredentialsCommand implements Callable<Integer> {
         if ("providers.failed".equals(outcome.lastStateId())
                             || Boolean.TRUE.equals(reported.get("failed"))
                             || reported.containsKey("cause")) {
-            // A failed check is the verb's refusal: it goes to stderr with its cause, stdout carries none.
+            // A failed check is the verb's refusal: it goes to stderr with its cause; stdout has the single checks.
             // A check that names no cause still gets one: the catalogue's, never an empty reason.
             var cause = TerminalSanitizer.sanitize(Objects.toString(reported.get("cause"), "")).strip();
             return cause.isEmpty()
@@ -722,6 +721,10 @@ public final class CredentialsCommand implements Callable<Integer> {
                             && !Boolean.TRUE.equals(reported.get(VERIFIED))
                             && !Boolean.TRUE.equals(reported.get("ready"))) {
             return MessageCatalogue.format(locale, "operator.credentials.verify_no_result", Map.of());
+        }
+        if (ProviderChecks.anyNotReady(reported)) {
+            var cause = ProviderChecks.cause(reported);
+            return cause == null ? MessageCatalogue.format(locale, "operator.credentials.verify_no_cause", Map.of()) : cause;
         }
         return null;
     }

@@ -20,14 +20,19 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import de.cuioss.test.generator.Generators;
+import de.cuioss.test.generator.junit.EnableGeneratorController;
+
 import java.io.BufferedReader;
 import java.io.PrintWriter;
 import java.io.StringReader;
 import java.io.StringWriter;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
+import java.util.stream.IntStream;
 
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.operator.StartPrompt;
@@ -41,6 +46,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /** How the setup asks, over the mock's own states: what Enter records, the keys, the help and the weights. */
+@EnableGeneratorController
 @DisplayName("the prompts of the setup, over the mock's own states")
 class SetupChoicesTest {
 
@@ -142,7 +148,7 @@ class SetupChoicesTest {
             assertAll(
                                 () -> assertEquals(List.of(Map.of("harnesses", List.of("opencode"), "default", "opencode")),
                                                     source.bodies, screen),
-                                () -> assertFalse(Pattern.compile("\\d\\) \\S* ?\\S* ?Codex").matcher(screen).find(), screen),
+                                () -> assertFalse(Pattern.compile("\\d\\) (?:\\[[ x]] )?Codex").matcher(screen).find(), screen),
                                 () -> assertTrue(screen.contains("4) OpenCode \u270e"), screen));
         }
 
@@ -247,7 +253,7 @@ class SetupChoicesTest {
         @ParameterizedTest
         @CsvSource({"en, l) check again", "de, e) erneut pr\u00fcfen"})
         @DisplayName("checking again has one key wherever Enter does not take it")
-        void recheckHasOneKey(String locale, String key) throws Exception {
+        void recheckHasOneKey(String locale, String key) {
             assertAll(
                                 () -> assertTrue(prompt("providers.failed", locale).contains(key), prompt("providers.failed", locale)),
                                 () -> assertTrue(prompt("harness.choose", locale).contains(key), prompt("harness.choose", locale)),
@@ -516,7 +522,7 @@ class SetupChoicesTest {
     @DisplayName("a role without a model is open no longer once its departure gives it one")
     void departureClosesAnOpenRole() throws Exception {
         var role = Map.of("role", "screener", "class", "no_tools", "origin", "unmet", "departure",
-                            Map.of("harness_id", "claude", "model_id", "sonnet-5.5", "effort", "low", "reason", "it is fast enough"));
+                            Map.of("harness_id", "claude", "model_id", "sonnet-5.5", "effort", "low", "reason", Generators.letterStrings(4, 20).next()));
         var review = new StateDialogue.Frame("roles.review", "operator_wait", 5, SetupScreens.STEPS, null,
                             Map.of("roles", List.of(role), "models", List.of(Map.of("harness_id", "claude", "model_id", "sonnet-5.5"))),
                             List.of(new StateDialogue.Link("accept", "submit", true)));
@@ -545,5 +551,24 @@ class SetupChoicesTest {
         assertAll(
                             () -> assertEquals(List.of("accept"), source.sent, screen),
                             () -> assertTrue(screen.contains("cannot be entered here"), screen));
+    }
+
+    @Test
+    @DisplayName("every number the prompt offers is taken, also one of four digits")
+    void fourDigitNumberIsTaken() throws Exception {
+        var choice = SetupScreens.state("catalogue.select");
+        var prefix = Generators.letterStrings(3, 6).next();
+        var facts = new LinkedHashMap<>(choice.facts());
+        facts.put("models", IntStream.rangeClosed(1, 1000).mapToObj(number -> Map.of("harness_id", "claude", "model_id", prefix + number))
+                            .toList());
+        var source = new SetupScreens.Served(new StateDialogue.Frame(choice.stateId(), choice.kind(), choice.step(),
+                            choice.totalSteps(), choice.summary(), facts, choice.links()), SetupScreens.READY);
+
+        var screen = SetupScreens.run(source, "en", "1000\n1001\n\n");
+
+        assertAll(
+                            () -> assertEquals(List.of("set"), source.sent),
+                            () -> assertTrue(screen.contains("1001 is not offered here")),
+                            () -> assertTrue(screen.contains(prefix + "1000 \u270e")));
     }
 }

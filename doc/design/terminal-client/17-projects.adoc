@@ -123,7 +123,7 @@ plan-marshall  Projects                                                         
 |add a project: leaves the view and starts `project add`
 |===
 
-The keys of the explorer are keys of navigation, the same in every language, like those of the overview (xref:15-overview.adoc#full-screen-keys[Keys]). The two _Add_ actions leave the view and start `epic add` and `plan add` for the project (xref:18-starting.adoc[Starting Work]); _Setup_ leaves the view and starts `project setup <project_id>`, which asks what to change, releasing and unenrolling among the choices (<<release>>).
+The keys of the explorer are keys of navigation, the same in every language, like those of the overview (xref:15-overview.adoc#full-screen-keys[Keys]). The two _Add_ actions leave the view and start `epic add` and `plan add` for the project (xref:18-starting.adoc[Starting Work]); _Setup_ leaves the view and starts `project setup <project_id>`, which asks what to change; releasing and unenrolling are verbs of their own, `project release` and `project unenrol` (<<release>>).
 
 [#onboarding]
 == Onboarding a Project

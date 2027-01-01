@@ -1758,7 +1758,7 @@ public final class PmConsole {
         // Enter on the empty prompt continues the first open setup: the block says which one.
         badges.get().stream().filter(PmConsole::continuesOnEnter).findFirst()
                             .ifPresent(setup -> out.println(AsciiOutput.text(context, MessageCatalogue.format(locale(),
-                                                "operator.console.open_setup", Map.of("setup", setup.text())))));
+                                                "operator.console.open_setup", Map.of(SETUP, setup.text())))));
         out.flush();
     }
 

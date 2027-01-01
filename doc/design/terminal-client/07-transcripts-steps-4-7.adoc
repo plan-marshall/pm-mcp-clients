@@ -52,26 +52,23 @@ s) ask the steward to refine   v) dictation   q) leave   ?   ›
 
 [source,text]
 ----
-› 4
-[5/8] Roles · 2 roles to look at
-  Review
-    12) screener    zero_tool   —            —           —        ⚠ no model of tier fast
-  Decisions
-    27) judge       zero_tool   —            —           —        ⚠ no model of tier fast
-
-Select roles to assign: numbers or ranges, a) all shown   ?n advisory   b) back   › 12 27
-  Harness   1) Claude Code   2) OpenCode            › 2
-  Model     1) qwen-coder-32b   2) deepseek-v4      › 1
-  Effort    (OpenCode has no effort setting)
-    12) screener    zero_tool   OpenCode     qwen-coder  —        ✎ changed
-    27) judge       zero_tool   OpenCode     qwen-coder  —        ✎ changed
-
-Save 31 roles? [Enter]   e) adjust more   r) reset to default   b) back   q) leave   ?   › ⏎
-  ✓  31 roles valid
-✓ 31 roles assigned
+› e
+  1) outline · Claude Code · opus-5.5 · high
+  2) implement · Claude Code · sonnet-5.5 · medium
+  3) qgate · OpenCode · qwen-coder-32b
+  4) refine · Claude Code · opus-5.5 · high
+  5) screener · no harness
+Roles to assign: numbers or ranges   Take the open role? [Enter]   1-5
+q) leave   ?   › ⏎
+Harness   1) Claude Code   2) OpenCode   q) leave   ?   › 1
+Model   1) opus-5.5   2) sonnet-5.5   q) leave   ?   › 2
+Effort   1) no effort setting   2) low   3) medium   4) high   q) leave   ?   › 2
+  5) screener · Claude Code · sonnet-5.5 · low   ✎ Changed
+Save 5 roles? [Enter]   1-2) accept or reject   e) adjust roles
+s) ask the steward to refine   v) dictation   q) leave   ?   › ⏎
 ----
 
-* `e` from the overview lists every role, grouped by phase, with the columns of the web table as fields: number, role, class, harness, model, effort, origin (`default`, `✎ steward`, `✎ changed`, `⚠ <reason>`). A filter is typed as `/text`.
+* `e` from the overview lists every role with its number and what it runs on now. `Enter` takes the open roles; a number of a departure typed after such a change accepts the departure and takes the change back.
 * `?<n>` prints the advisory of role `n` in place (link:../web-app/onboarding-steps-4-7.adoc#roles[Web App, Onboarding, Roles]), here of `outline`:
 
 [source,text]

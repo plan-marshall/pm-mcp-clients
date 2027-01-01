@@ -553,8 +553,9 @@ public final class ProjectCommand implements Callable<Integer> {
                                     projectId, text -> CommandWords.here(context, text, List.of(projectId)))
                                     .open(step, stateId -> new ChoicePrompt(startPrompt, stateId)
                                                         .style(OperatorStyle.of(context)), dialogue);
-                if (opened.exitCode() != null) {
-                    return opened.exitCode();
+                var ended = opened.exitCode();
+                if (ended != null) {
+                    return ended;
                 }
                 dialogue.initialFrame(Objects.requireNonNull(opened.frame()));
                 // A project setup that ends without reaching its final state did not complete: the

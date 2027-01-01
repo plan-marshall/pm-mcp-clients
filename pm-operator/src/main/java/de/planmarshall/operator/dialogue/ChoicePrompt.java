@@ -70,6 +70,8 @@ public final class ChoicePrompt {
         }
     }
 
+    /** The line that asks for the explanation. */
+    private static final String EXPLAIN = "?";
     private static final String PRESELECT_ARROW = " " + Glyphs.ARROW_LEFT;
     private static final String NO_DEFAULT_KEY = "operator.dialogue.enter_no_default";
     private static final String KEY = "key";
@@ -1002,7 +1004,7 @@ public final class ChoicePrompt {
 
     private @Nullable String chooseState(List<StateChoice> stateChoices, @Nullable String keepLabel,
                         @Nullable StateChoice primary, String line) {
-        if ("?".equals(line)) {
+        if (EXPLAIN.equals(line)) {
             printExplanation();
             return null;
         }
@@ -1062,18 +1064,23 @@ public final class ChoicePrompt {
             if (isQuit(line)) {
                 throw left();
             }
-            if ("?".equals(line)) {
-                printExplanation();
-            } else if (line.isEmpty()) {
-                printLine(rememberable ? "operator.dialogue.consent.type_ynr"
-                                    : "operator.dialogue.consent.type_yn", Map.of());
-            } else {
-                var matched = consentChoiceFor(line, stateChoices, keys);
-                if (matched != null) {
-                    return matched.id();
-                }
-                printNotOffered(line, offered.offered());
+            var matched = line.isEmpty() || EXPLAIN.equals(line) ? null : consentChoiceFor(line, stateChoices, keys);
+            if (matched != null) {
+                return matched.id();
             }
+            answerConsentLine(line, rememberable, offered);
+        }
+    }
+
+    /** Answers a line that chooses nothing: the explanation, or which keys there are. */
+    private void answerConsentLine(String line, boolean rememberable, PromptKeys offered) {
+        if (EXPLAIN.equals(line)) {
+            printExplanation();
+        } else if (line.isEmpty()) {
+            printLine(rememberable ? "operator.dialogue.consent.type_ynr"
+                                : "operator.dialogue.consent.type_yn", Map.of());
+        } else {
+            printNotOffered(line, offered.offered());
         }
     }
 
@@ -1106,7 +1113,7 @@ public final class ChoicePrompt {
             if (isQuit(line)) {
                 throw left();
             }
-            if (!"?".equals(line)) {
+            if (!EXPLAIN.equals(line)) {
                 return line;
             }
             printLine("operator.dialogue.field_explain", Map.of());
@@ -1468,7 +1475,7 @@ public final class ChoicePrompt {
     }
 
     private boolean explainedState(String line) {
-        if (!"?".equals(line)) {
+        if (!EXPLAIN.equals(line)) {
             return false;
         }
         printExplanation();
@@ -1479,7 +1486,7 @@ public final class ChoicePrompt {
         if (explainedState(line)) {
             return true;
         }
-        if (line.startsWith("?") && line.length() > 1) {
+        if (line.startsWith(EXPLAIN) && line.length() > 1) {
             printItemExplanation(line.substring(1).trim());
             return true;
         }

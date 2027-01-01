@@ -364,12 +364,12 @@ final class ConfigAspectRun {
         if (moved == null) {
             reportChanges(source, aspect);
             if (ProviderChecks.STATE.equals(source.lastStateId())) {
-                ProviderChecks.lines(locale, source.lastFacts(), context.clock())
-                                    .forEach(line -> out.println(OperatorStyle.done(line, OperatorStyle.of(context))));
-                moved = Glyphs.CHECK + " " + ProviderChecks.summary(locale, source.lastFacts());
-            } else {
-                moved = MessageCatalogue.format(locale, "operator.config.aspect_done." + aspect, Map.of());
+                var style = OperatorStyle.of(context);
+                ProviderChecks.printed(locale, source.lastFacts(), context.clock(), style).forEach(out::println);
+                out.println(ProviderChecks.printedSummary(locale, source.lastFacts(), style));
+                return;
             }
+            moved = MessageCatalogue.format(locale, "operator.config.aspect_done." + aspect, Map.of());
         }
         out.println(OperatorStyle.done(moved, OperatorStyle.of(context)));
     }

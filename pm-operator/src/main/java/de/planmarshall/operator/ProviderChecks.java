@@ -22,6 +22,7 @@ import org.jspecify.annotations.Nullable;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.operator.tui.Glyphs;
+import de.planmarshall.operator.tui.Style;
 
 /**
  * What a check of the providers found, in lines: each provider with its result, the time and the result
@@ -34,6 +35,7 @@ class ProviderChecks {
     static final String STATE = "providers.verified";
 
     private static final String READY = "ready";
+    private static final String CHECKS = "checks";
     private static final String EXPIRES = "expires_in_days";
     private static final String CHECK_PREFIX = "operator.providers.check.";
     /** A token that expires within these days is named in the result. */
@@ -48,7 +50,7 @@ class ProviderChecks {
     static List<String> lines(String locale, Map<String, Object> facts, Clock clock) {
         var lines = new ArrayList<String>();
         for (var provider : providers(facts)) {
-            var checks = rows(provider, "checks");
+            var checks = rows(provider, CHECKS);
             if (checks.isEmpty()) {
                 continue;
             }
@@ -67,9 +69,36 @@ class ProviderChecks {
     /**
      * @param locale the interface locale
      * @param facts  the facts of the finished check
+     * @param clock  the clock a time is shown against
+     * @param style  the style the terminal allows
+     * @return the lines as they are printed: a check that passed has its mark painted, and every other line keeps
+     *         the mark it has, so that a failure never gets that of a success
+     */
+    static List<String> printed(String locale, Map<String, Object> facts, Clock clock, Style style) {
+        return lines(locale, facts, clock).stream().map(line -> line.stripLeading().startsWith(Glyphs.CHECK)
+                            ? OperatorStyle.done(line, style) : line).toList();
+    }
+
+    /**
+     * @param locale the interface locale
+     * @param facts  the facts of the finished check
+     * @param style  the style the terminal allows
+     * @return the summary with the mark of the result: a success only where every provider is ready
+     */
+    static String printedSummary(String locale, Map<String, Object> facts, Style style) {
+        var summary = summary(locale, facts);
+        return anyNotReady(facts) ? OperatorStyle.refused(summary) : OperatorStyle.done(summary, style);
+    }
+
+    /**
+     * @param locale the interface locale
+     * @param facts  the facts of the finished check
      * @return the line that sums the check up, with each token that expires soon
      */
     static String summary(String locale, Map<String, Object> facts) {
+        if (providers(facts).isEmpty()) {
+            return format(locale, "operator.providers.none_checked", Map.of());
+        }
         var results = new ArrayList<String>();
         var expiring = new StringBuilder();
         for (var provider : providers(facts)) {
@@ -84,17 +113,33 @@ class ProviderChecks {
         return format(locale, "operator.providers.checked", Map.of("results", String.join(", ", results))) + expiring;
     }
 
+    /**
+     * @param facts the facts of the finished check
+     * @return whether the check says of a provider that it is not ready
+     */
+    static boolean anyNotReady(Map<String, Object> facts) {
+        return providers(facts).stream().anyMatch(provider -> !ready(provider));
+    }
+
+    /**
+     * @param facts the facts of the finished check
+     * @return the cause of the first failed check of a provider that is not ready, or {@code null} where none names one
+     */
+    static @Nullable String cause(Map<String, Object> facts) {
+        return providers(facts).stream().filter(provider -> !ready(provider))
+                            .flatMap(provider -> rows(provider, CHECKS).stream()).filter(ProviderChecks::failed)
+                            .map(check -> JsonTree.string(check, "cause")).filter(Objects::nonNull)
+                            .map(TerminalSanitizer::sanitizeLine).findFirst().orElse(null);
+    }
+
     private static void addCheck(List<String> lines, String locale, Map<String, Object> check) {
-        var failed = "failed".equals(JsonTree.string(check, "result"));
+        var failed = failed(check);
         var arguments = new HashMap<String, Object>();
         check.forEach((name, value) -> arguments.put(name,
                             value instanceof String text ? TerminalSanitizer.sanitizeLine(text) : value));
         var id = Objects.requireNonNullElse(JsonTree.string(check, "check"), "");
-        var key = CHECK_PREFIX + id;
-        var cause = JsonTree.string(check, "cause");
-        var text = failed && cause != null ? TerminalSanitizer.sanitizeLine(cause)
-                            : MessageCatalogue.hasKey(locale, key)
-                            ? MessageCatalogue.formatIfComplete(locale, key, arguments).orElse("") : "";
+        var cause = failed ? JsonTree.string(check, "cause") : null;
+        var text = cause != null ? TerminalSanitizer.sanitizeLine(cause) : words(locale, CHECK_PREFIX + id, arguments);
         if (text.isBlank()) {
             // A check this client has no words for still counts: its id stands, never nothing.
             text = TerminalSanitizer.sanitizeLine(id);
@@ -108,6 +153,15 @@ class ProviderChecks {
         if (failed && fix != null) {
             lines.add("       " + Glyphs.ARROW_RIGHT + " " + TerminalSanitizer.sanitizeLine(fix));
         }
+    }
+
+    private static boolean failed(Map<String, Object> check) {
+        return "failed".equals(JsonTree.string(check, "result"));
+    }
+
+    private static String words(String locale, String key, Map<String, Object> arguments) {
+        return MessageCatalogue.hasKey(locale, key)
+                            ? MessageCatalogue.formatIfComplete(locale, key, arguments).orElse("") : "";
     }
 
     private static String result(String locale, Map<String, Object> row) {

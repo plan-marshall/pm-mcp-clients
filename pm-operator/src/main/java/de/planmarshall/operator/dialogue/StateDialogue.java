@@ -209,7 +209,6 @@ public final class StateDialogue {
     private static final String TOKEN_STORED = "token_stored";
     private static final String NOT_AVAILABLE = "onboard.providers.select.not_available";
     private static final String HARNESS_NONE = "harness.none";
-    private static final String ROLES_REVIEW = "roles.review";
     private static final String JOB_KIND = "job";
     /** The outcomes a job reports to the runtime: nobody chooses them. */
     private static final Set<String> JOB_OUTCOMES = Set.of("submitted", "infeasible", "lost");
@@ -819,7 +818,7 @@ public final class StateDialogue {
      */
     private static boolean endedInFailure(Frame next) {
         var id = next.stateId();
-        if (id.endsWith("failed") || id.endsWith(".blocked") || id.endsWith(".unavailable") || HARNESS_NONE.equals(id)) {
+        if (id.endsWith(FAILED) || id.endsWith(".blocked") || id.endsWith(".unavailable") || HARNESS_NONE.equals(id)) {
             return true;
         }
         if (next.facts().get(VERIFICATION) instanceof Map<?, ?> verification
@@ -864,7 +863,7 @@ public final class StateDialogue {
 
     private String explanationFor(Frame frame) {
         var title = titleKey(frame.stateId());
-        var key = title.substring(0, title.length() - "title".length()) + "explain";
+        var key = title.substring(0, title.length() - TITLE_FIELD.length()) + "explain";
         if (MessageCatalogue.hasKey(locale, key)) {
             return MessageCatalogue.format(locale, key, Map.of());
         }
@@ -897,6 +896,11 @@ public final class StateDialogue {
         if (choices != null) {
             return askMarked(prompt, frame, choices);
         }
+        return askLinks(prompt, frame, consent);
+    }
+
+    /** Asks for one of the links of a state, and for the values the chosen one takes. */
+    private Chosen askLinks(ChoicePrompt prompt, Frame frame, boolean consent) {
         while (true) {
             var id = consent ? prompt.askStateConsent(consentChoices(frame))
                                 : prompt.askState(stateChoices(frame), null);
@@ -2714,24 +2718,24 @@ public final class StateDialogue {
         return NAME.equals(key) || HARNESS_ID.equals(key) || MODEL_ID.equals(key) || STORE_FIELD.equals(key) || ROLE.equals(key);
     }
 
+    private void addListFlag(List<String> parts, String key, @Nullable String label, boolean flag) {
+        if (flag && !fixedFlagField(key) && label != null) {
+            parts.add(Glyphs.CHECK + " " + label);
+        } else if (!flag && negativeStatusField(key)) {
+            parts.add(Glyphs.CROSS + " " + format(negativeKey(key), Map.of()));
+        }
+    }
+
     /** Adds a field of a list's row under its label; a field the catalogue has no label for is left out. */
     private void addListField(List<String> parts, Frame frame, String key, @Nullable Object raw) {
         var label = labelOf(frame, key);
         if (raw instanceof Boolean flag) {
-            if (Boolean.TRUE.equals(flag) && !fixedFlagField(key) && label != null) {
-                parts.add(Glyphs.CHECK + " " + label);
-            } else if (Boolean.FALSE.equals(flag) && negativeStatusField(key)) {
-                parts.add(Glyphs.CROSS + " " + format(negativeKey(key), Map.of()));
-            }
-        } else if (label == null) {
-            return;
-        } else if (raw != null && !(raw instanceof Map<?, ?>) && !(raw instanceof List<?>)) {
+            addListFlag(parts, key, label, flag);
+        } else if (label != null && raw != null && !(raw instanceof Map<?, ?>) && !(raw instanceof List<?>)) {
             var value = rendered(frame, key, raw);
             if (value != null && !value.isBlank()) {
-                if (ASPECT.equals(key) || REASON.equals(key) || PROVIDER.equals(key)) {
-                    value = itemValue(key, value);
-                }
-                parts.add(label + " " + TerminalSanitizer.sanitizeLine(value));
+                var named = ASPECT.equals(key) || REASON.equals(key) || PROVIDER.equals(key);
+                parts.add(label + " " + TerminalSanitizer.sanitizeLine(named ? itemValue(key, value) : value));
             }
         }
     }

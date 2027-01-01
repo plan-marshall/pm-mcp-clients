@@ -258,4 +258,42 @@ class ProjectSetupChangeTest {
                             () -> assertTrue(screen.toString().contains("not landing. Nothing was recorded."), screen.toString()),
                             () -> assertTrue(screen.toString().contains("here: project setup " + READY), screen.toString()));
     }
+
+    @Test
+    @DisplayName("a rename is reported only once the project says that it is set up again")
+    void renameIsNotReportedBeforeItIsConfirmed() throws Exception {
+        var ready = new StateDialogue.Frame("project.completed", "completed", 0, 10, null, Map.of(),
+                            List.of(new StateDialogue.Link("rename", "alt", false)));
+        var other = new StateDialogue.Frame("project.team-settings", "operator_wait", 5, 10, null, Map.of(),
+                            List.of(new StateDialogue.Link("set", "submit", true)));
+        var name = Generators.letterStrings(4, 12).next();
+        var source = new StateDialogue.Source() {
+            @Override
+            public StateDialogue.Frame fetch() {
+                return ready;
+            }
+
+            @Override
+            public StateDialogue.Frame choose(String linkId) {
+                return other;
+            }
+
+            @Override
+            public StateDialogue.Frame choose(String linkId, Map<String, Object> values) {
+                return other;
+            }
+        };
+        var screen = new StringWriter();
+        var out = new PrintWriter(screen, true);
+        var typed = new BufferedReader(new StringReader(name + "\n"));
+        Function<String, ChoicePrompt> prompts = id -> new ChoicePrompt(typed, out, "en", id);
+
+        var opened = new ProjectSetupChange(source, out, "en", new Style(false, false), READY, text -> text)
+                            .open("identity", prompts, new StateDialogue(source, out, "en", prompts));
+
+        assertAll(
+                            () -> assertEquals(3, opened.exitCode()),
+                            () -> assertFalse(screen.toString().contains("is now called"), screen.toString()),
+                            () -> assertTrue(screen.toString().contains("not identity. Nothing was recorded."), screen.toString()));
+    }
 }

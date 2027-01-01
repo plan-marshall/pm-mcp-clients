@@ -24,6 +24,8 @@ import java.util.stream.Stream;
 import lombok.experimental.UtilityClass;
 import org.jspecify.annotations.Nullable;
 
+import de.planmarshall.api.host.ProfileDocumentReader.Profile;
+import de.planmarshall.api.host.ProfileDocumentReader;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.operator.tui.Glyphs;
 
@@ -52,9 +54,8 @@ class OfferedValues {
     private static final String RESET = "reset";
     private static final String DEFAULT = "default";
     private static final Pattern LANGUAGE_TAG = Pattern.compile("([a-z]{2})(?:-[A-Za-z]{4})?(?:-(?:([A-Za-z]{2})|\\d{3}))?");
-    private static final List<String> EFFORTS = List.of("low", "medium", "high");
-    /** The harnesses whose profiles are shipped: one that was not found yet is added by its id too. */
-    private static final List<String> SHIPPED = List.of("claude", "opencode", "codex", "antigravity");
+    /** The efforts an assignment can name. */
+    static final List<String> EFFORTS = List.of("low", "medium", "high");
 
     /**
      * A value a state does not take.
@@ -101,8 +102,8 @@ class OfferedValues {
             case "model" -> isLanguage(value) || "same".equals(value) ? null
                                 : new Refused(field, value, List.of("same", "en", "de", Glyphs.ELLIPSIS));
             case ADD -> unknownOfList(field, value, Stream.concat(ids(frame, HARNESSES, HARNESS_ID, _ -> true).stream(),
-                                SHIPPED.stream()).distinct().toList());
-            case REMOVE -> unknownOfList(field, value, enrolled(frame));
+                                shippedHarnesses()).distinct().toList());
+            case REMOVE -> refusedRemoval(frame, facts, value);
             case DEFAULT -> refusedDefault(frame, facts, value);
             case "allow" -> unknownOfList(field, value, models(frame));
             case RESET -> unknown(field, value, ids(frame, ROLES, ROLE, _ -> true));
@@ -197,6 +198,22 @@ class OfferedValues {
         return new Refused(REMOVE, value, enrolled.stream().filter(harness -> !harness.equals(value)).toList());
     }
 
+    /** The recorded default is not removed unless the verb names another one; a default it names is checked as such. */
+    private static @Nullable Refused refusedRemoval(StateDialogue.Frame frame, Map<String, String> facts, String value) {
+        var enrolled = enrolled(frame);
+        if (!facts.containsKey(DEFAULT) && frame.facts().get(DEFAULT) instanceof String recorded
+                            && enrolled.contains(recorded) && parts(value).anyMatch(recorded::equals)) {
+            return new Refused(REMOVE, recorded,
+                                enrolled.stream().filter(harness -> !harness.equals(recorded)).toList());
+        }
+        return unknownOfList(REMOVE, value, enrolled);
+    }
+
+    /** The harnesses whose profiles are shipped: one that was not found yet is added by its id too. */
+    private static Stream<String> shippedHarnesses() {
+        return ProfileDocumentReader.readShippedProfiles().stream().map(Profile::clientId);
+    }
+
     /** The harnesses that are enrolled once the verb has added and removed its own. */
     private static List<String> remaining(StateDialogue.Frame frame, Map<String, String> facts) {
         var removed = parts(facts.getOrDefault(REMOVE, "")).toList();
@@ -255,7 +272,7 @@ class OfferedValues {
     private static List<String> closed(StateDialogue.Frame frame, String field) {
         var primary = frame.primary();
         var type = primary == null ? null : primary.params().get(field);
-        if (type != null && type.startsWith(ENUM) && type.indexOf(']') > 0) {
+        if (type != null && type.startsWith(ENUM) && type.contains("]")) {
             return List.of(type.substring(ENUM.length(), type.indexOf(']')).split("\\|"));
         }
         return switch (field) {

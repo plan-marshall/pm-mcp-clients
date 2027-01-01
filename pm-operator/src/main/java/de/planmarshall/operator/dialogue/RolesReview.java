@@ -19,6 +19,7 @@ import java.util.TreeSet;
 import java.util.function.BiConsumer;
 import java.util.function.Predicate;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.json.JsonTree;
@@ -43,7 +44,8 @@ final class RolesReview {
     private static final String NAME = "name";
     private static final String COUNT = "count";
     private static final String SPLIT = "[\\s,]+";
-    private static final List<String> EFFORTS = List.of("", "low", "medium", "high");
+    /** The efforts of the menu: the harness's own one, and those an option of the verb takes. */
+    private static final List<String> EFFORTS = Stream.concat(Stream.of(""), OfferedValues.EFFORTS.stream()).toList();
     /** The client's own mark on a role whose departure the verb rejected; no runtime serves it. */
     private static final String PUT_BACK = "put_back_by_verb";
     /** The client's own mark on a role the verb assigned, with the assignment; no runtime serves it. */
@@ -117,8 +119,7 @@ final class RolesReview {
      */
     static List<String> openRoles(StateDialogue.Frame frame, Predicate<String> accepted) {
         return STATE.equals(frame.stateId())
-                            ? rowsOf(frame, FACT_ROLES).stream().filter(StateDialogue::roleUnmet)
-                            .filter(row -> !departs(row) || !accepted.test(text(row, ROLE)))
+                            ? rowsOf(frame, FACT_ROLES).stream().filter(row -> isUnmet(row, accepted.test(text(row, ROLE))))
                             .map(row -> text(row, ROLE)).toList() : List.of();
     }
 
@@ -128,10 +129,25 @@ final class RolesReview {
      * @return the decision on every departure of the overview; none for any other state
      */
     static List<Map<String, String>> decisions(StateDialogue.Frame frame, Predicate<String> otherwise) {
-        return STATE.equals(frame.stateId())
-                            ? rowsOf(frame, FACT_ROLES).stream().filter(RolesReview::departs).map(row -> text(row, ROLE))
-                            .map(role -> Map.of(ROLE, role, "decision", otherwise.test(role) ? "reject" : "accept")).toList()
-                            : List.of();
+        if (!STATE.equals(frame.stateId())) {
+            return List.of();
+        }
+        return rowsOf(frame, FACT_ROLES).stream().filter(RolesReview::departs).map(row -> text(row, ROLE))
+                            .map(role -> Map.of(ROLE, role, "decision", otherwise.test(role) ? "reject" : "accept")).toList();
+    }
+
+    /** Whether a role has no model: an accepted departure gives it one, a rejected one leaves it what it replaces. */
+    private static boolean isUnmet(Map<String, Object> row, boolean accepted) {
+        if (!departs(row)) {
+            return StateDialogue.roleUnmet(row);
+        }
+        return !accepted && StateDialogue.roleUnmet(replacedBy(row));
+    }
+
+    /** What a role runs on without its departure. */
+    private static Map<String, Object> replacedBy(Map<String, Object> row) {
+        var replaced = JsonTree.asObject(row.get("default"));
+        return replaced == null ? row : replaced;
     }
 
     private static boolean departs(Map<String, Object> row) {
@@ -214,7 +230,7 @@ final class RolesReview {
     /** A role is open until it is given a model: by the operator, or by a departure that is not rejected. */
     private boolean isOpen(Map<String, Object> row) {
         var role = text(row, ROLE);
-        return StateDialogue.roleUnmet(row) && !changed.containsKey(role) && (!departs(row) || rejected.contains(role));
+        return !changed.containsKey(role) && isUnmet(row, !rejected.contains(role));
     }
 
     private List<String> departures() {
@@ -239,7 +255,9 @@ final class RolesReview {
             return null;
         }
         var role = departures.get(Integer.parseInt(typed) - 1);
-        var nowRejected = rejected.add(role);
+        // A role that was given another assignment has its departure rejected by it: accepting takes both back.
+        var assigned = changed.remove(role) != null;
+        var nowRejected = !assigned && rejected.add(role);
         if (!nowRejected) {
             rejected.remove(role);
         }
@@ -266,12 +284,17 @@ final class RolesReview {
         return (index + 1) + ") " + assignmentOf(index);
     }
 
+    /** What a role runs on as it is decided now: a rejected departure leaves it what it replaces. */
+    private Map<String, Object> runsOn(Map<String, Object> role) {
+        return departs(role) && rejected.contains(text(role, ROLE)) ? replacedBy(role) : role;
+    }
+
     private String assignmentOf(int index) {
         var role = roles.get(index);
         var change = changed.get(text(role, ROLE));
         var mark = change != null ? "   " + Glyphs.EDITABLE + " " + format("onboard.roles.origin.changed", Map.of()) : "";
         return TerminalSanitizer.sanitizeLine(text(role, ROLE)) + Glyphs.SEP
-                            + dialogue.assignment(frame, change != null ? change : role) + mark;
+                            + dialogue.assignment(frame, change != null ? change : runsOn(role)) + mark;
     }
 
     /**

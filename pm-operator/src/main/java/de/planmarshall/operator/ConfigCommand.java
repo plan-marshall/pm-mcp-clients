@@ -1540,7 +1540,7 @@ public final class ConfigCommand implements Callable<Integer> {
     private static Map<String, Object> doneArguments(String key, String value, @Nullable String project,
                         @Nullable String plan) {
         var name = plan != null ? plan : project;
-        return Map.of("key", key, VALUE, value, "level", writeLevel(project, plan).wire(), "name",
+        return Map.of("key", key, VALUE, value, LEVEL, writeLevel(project, plan).wire(), "name",
                             name == null ? "" : TerminalSanitizer.sanitizeLine(name));
     }
 
@@ -2196,10 +2196,10 @@ public final class ConfigCommand implements Callable<Integer> {
                             String kind) throws IOException {
             printChoice(out, locale, ofTheKind, kind);
             try (var lease = context.openTerminal()) {
-                var answer = StartPrompt.on(context, out, lease.terminal(), locale).askOnce(
-                                    PromptKeys.of(locale).numbers(ofTheKind.size(),
-                                                        MessageCatalogue.format(locale, "operator.consents.withdraw_prompt", Map.of())),
-                                    CONSENTS_LABEL,
+                var keys = PromptKeys.of(locale).numbers(ofTheKind.size(),
+                                    MessageCatalogue.format(locale, "operator.consents.withdraw_prompt", Map.of()));
+                explainEach(keys, locale, ofTheKind);
+                var answer = StartPrompt.on(context, out, lease.terminal(), locale).askOnce(keys, CONSENTS_LABEL,
                                     MessageCatalogue.format(locale, "operator.consents.explain_withdraw", Map.of()));
                 return ofTheKind.get(Integer.parseInt(answer) - 1);
             }

@@ -36,8 +36,7 @@ class ConsoleGreetingTest {
 
             var greeting = TestText.plain(session.virtual().rawOutput());
 
-            assertTrue(greeting.contains(". Enter continues it."), greeting);
-            assertTrue(greeting.indexOf("Open: ") < greeting.indexOf(". Enter continues it."), greeting);
+            assertTrue(greeting.contains("Open: setup cui-parent 2/10. Enter continues it."), greeting);
         }
     }
 }

@@ -22,11 +22,15 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import de.cuioss.test.generator.Generators;
+import de.cuioss.test.generator.junit.EnableGeneratorController;
+
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
@@ -46,6 +50,7 @@ import org.junit.jupiter.params.provider.ValueSource;
  * What the setup prints and sends at the states the mock itself serves: every frame here is read from its
  * scenario, so a test cannot pass on a frame no runtime reports.
  */
+@EnableGeneratorController
 @DisplayName("the screens of the setup, over the mock's own states")
 class SetupScreensTest {
 
@@ -63,7 +68,7 @@ class SetupScreensTest {
 
         /** A name with an underscore, a placeholder of the catalogue, and the bare names the lists once printed. */
         private static final Pattern RAW = Pattern.compile(
-                            "[{}]|(?<![\\w/.-])[a-z]+_[a-z_]+|(?:^|   )(?:source|kind|step|summary|harness|origin) \\S");
+                            "[{}]|(?<![\\w/.-])[a-z]++_[a-z_]|(?:^|   )(?:source|kind|step|summary|harness|origin) \\S");
 
         @ParameterizedTest
         @ValueSource(strings = {"en", "de"})
@@ -106,7 +111,7 @@ class SetupScreensTest {
 
         @Test
         @DisplayName("the providers say their variant and whether a token is missing")
-        void providersSayTheirVariant() throws Exception {
+        void providersSayTheirVariant() {
             assertAll(
                                 () -> assertEquals(List.of("Providers",
                                                                         "1) [x] GitHub   \u2713 available   variant gh   \u2713 token stored",
@@ -198,6 +203,54 @@ class SetupScreensTest {
         }
 
         @Test
+        @DisplayName("accepting a departure takes back the assignment the role was given by hand")
+        void acceptingTakesTheAssignmentBack() throws Exception {
+            var source = new SetupScreens.Served(state("roles.review@later-proposed"), READY);
+
+            var screen = run(source, "en", "e\n1\n1\n1\n3\n1\n\n");
+
+            assertAll(
+                                () -> assertTrue(screen.contains("1) outline \u00b7 accepted"), screen),
+                                () -> assertEquals(List.of(Map.of("departures", List.of(Map.of("role", "outline", "decision", "accept")))),
+                                                    source.bodies, screen));
+        }
+
+        @Test
+        @DisplayName("accepting a departure takes back the assignment an option gave the role")
+        void acceptingTakesTheAssignmentOfAnOptionBack() throws Exception {
+            var given = Map.<String, Object>of("harness_id", "claude", "model_id", "opus-5.5", "effort", "low");
+            var source = new SetupScreens.Served(RolesReview.begun(state("roles.review@later-proposed"), "outline"::equals,
+                                Map.of("outline", given)), READY);
+
+            var screen = run(source, "en", "1\n\n");
+
+            assertEquals(List.of(Map.of("departures", List.of(Map.of("role", "outline", "decision", "accept")))),
+                                source.bodies, screen);
+        }
+
+        @Test
+        @DisplayName("a role whose rejected departure leaves it without a model is open, whatever its row shows")
+        void rejectedDepartureOpensTheRole() throws Exception {
+            var model = Generators.letterStrings(4, 9).next();
+            var departure = Map.of("harness_id", "claude", "model_id", model, "effort", "low");
+            var role = new LinkedHashMap<String, Object>(departure);
+            role.putAll(Map.of("role", "screener", "origin", "steward", "default", Map.of(), "departure", departure));
+            var review = new StateDialogue.Frame(REVIEW, "operator_wait", 5, STEPS, null, Map.of("roles", List.of(role),
+                                "models", List.of(Map.of("harness_id", "claude", "model_id", model))),
+                                List.of(new StateDialogue.Link("accept", "submit", true)));
+            var source = new SetupScreens.Served(review, READY);
+
+            var screen = run(source, "en", "1\n\n");
+
+            assertAll(
+                                () -> assertEquals(List.of(), source.sent, screen),
+                                () -> assertTrue(screen.contains("Assign the 1 open role first"), screen),
+                                () -> assertTrue(run(new SetupScreens.Served(review), "en", "1\ne\nq\n").contains("1) screener \u00b7 no harness"), screen),
+                                () -> assertEquals(List.of("screener"), RolesReview.openRoles(review, _ -> false)),
+                                () -> assertEquals(List.of(), RolesReview.openRoles(review, _ -> true)));
+        }
+
+        @Test
         @DisplayName("a range names several roles, and a number no role has is refused")
         void rangesNameRoles() throws Exception {
             var source = new SetupScreens.Served(state(REVIEW), READY);
@@ -226,7 +279,7 @@ class SetupScreensTest {
 
         @Test
         @DisplayName("a departure shows what it replaces behind the arrow, here and at the proposal")
-        void arrowsPointToTheProposal() throws Exception {
+        void arrowsPointToTheProposal() {
             assertAll(
                                 () -> assertTrue(content(REVIEW, "en").contains("1) qgate \u00b7 reads only \u00b7 OpenCode \u00b7 "
                                                                         + "qwen-coder-32b \u2190 Claude Code \u00b7 sonnet-5.5 \u00b7 medium"),
@@ -249,7 +302,7 @@ class SetupScreensTest {
 
         @Test
         @DisplayName("no harness found names what was searched, where, and how to install one")
-        void noHarnessNamesTheSearch() throws Exception {
+        void noHarnessNamesTheSearch() {
             assertAll(
                                 () -> assertEquals(List.of("Looked for claude, opencode, codex, agy in your PATH, ~/.local/bin, "
                                                     + "/Applications, /opt/homebrew/bin. Nothing was found.",
@@ -356,16 +409,18 @@ class SetupScreensTest {
         @Test
         @DisplayName("a passed check between failed ones gets its check mark")
         void passedCheckIsMarked() {
-            var checks = List.of(Map.of("harness", "claude", "name", "Claude Code", "result", "pass"),
-                                Map.of("harness", "opencode", "name", "OpenCode", "result", "fail"));
+            var passed = Generators.letterStrings(4, 12).next();
+            var failed = Generators.letterStrings(4, 12).next();
+            var checks = List.of(Map.of("harness", "claude", "name", passed, "result", "pass"),
+                                Map.of("harness", "opencode", "name", failed, "result", "fail"));
             var frame = new StateDialogue.Frame("harness.probe-failed", "operator_wait", 3, STEPS, null,
                                 Map.of("checks", checks), List.of());
 
             var content = dialogue(new SetupScreens.Served(frame), "en", "", new StringWriter()).content(frame);
 
             assertAll(
-                                () -> assertTrue(content.contains("\u2713 Claude Code"), content.toString()),
-                                () -> assertTrue(content.stream().anyMatch(line -> line.startsWith("\u2717 OpenCode")), content.toString()));
+                                () -> assertTrue(content.contains("\u2713 " + passed), content.toString()),
+                                () -> assertTrue(content.stream().anyMatch(line -> line.startsWith("\u2717 " + failed)), content.toString()));
         }
     }
 }
