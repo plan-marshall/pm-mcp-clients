@@ -238,7 +238,7 @@ class SettingsAnswersTest {
         assertAll(
                             () -> assertTrue(text.contains("1) [x] opus-5.5   Claude Code"), text),
                             () -> assertTrue(text.contains("toggle: 1-3"), text),
-                            () -> assertTrue(text.contains("1) [ ] opus-5.5   Claude Code ✎"), text),
+                            () -> assertTrue(text.contains("1) [ ] opus-5.5 ✎   Claude Code"), text),
                             () -> assertTrue(text.lines().anyMatch(line -> line.startsWith("  ✓ ") && line.contains("sonnet-5.5")
                                                 && !line.contains("opus-5.5")), text));
     }
